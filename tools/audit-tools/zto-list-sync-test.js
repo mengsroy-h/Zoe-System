@@ -1600,7 +1600,7 @@ function firstBody(requests) {
                 { path: 'src/domain/origin-hold.ts', expose: ['originText', 'originCountry', 'originHoldMs'] },
                 { path: 'src/services/scan-import-proof.ts', expose: ['scanImportProofValid', 'SCAN_IMPORT_CACHE_TTL_MS'] },
                 { path: 'src/domain/scan-protocol.ts', expose: ['scanOperationValid', 'scanOperationSame', 'scanRegistryOwned', 'SCAN_OPERATIONS_ROOT', 'SCAN_PENDING_ROOT'] },
-                { path: 'src/services/scan-row-claim.ts', expose: ['takeScanRowClaim', 'releaseScanRowClaim', 'resolveScanRowTarget', 'scanRowClaimKey'] },
+                { path: 'src/services/scan-row-claim.ts', expose: ['takeScanRowClaim', 'releaseScanRowClaim', 'resolveScanRowTarget', 'scanRowClaimKey', 'SCAN_ROW_LOOKS_MAX', 'settledScanRow'] },
                 { path: 'src/services/scan-operation.ts', expose: ['cancelScanOperation', 'finishScanImportCollected', 'importPickupEpoch'] }
             ]).code, box);
             vm.runInContext(scanEvidenceRuntime(ROOT, APP_SRC) + '\n' + CLOCK_CONSTS.join('\n') + '\n'
@@ -2611,7 +2611,7 @@ function firstBody(requests) {
             { path: 'src/domain/ledger.ts', expose: ['ledgerLatestMonths', 'ledgerOpRing', 'ledgerTokenSeen'] },
             { path: 'src/domain/barcode.ts', expose: ['generateUniqueId', 'normalizeBarcodesOf', 'barcodeEntriesOf', 'itemHasRestoreMarkers', 'applyBarcodeCloseState', 'barcodeSignIdentity'] },
             { path: 'src/services/network.ts', expose: ['dbOp', 'withTimeout', 'DB_OP_TIMEOUT_MS'] },
-            { path: 'src/services/scan-row-claim.ts', expose: ['takeScanRowClaim', 'releaseScanRowClaim', 'resolveScanRowTarget', 'scanRowClaimKey'] },
+            { path: 'src/services/scan-row-claim.ts', expose: ['takeScanRowClaim', 'releaseScanRowClaim', 'resolveScanRowTarget', 'scanRowClaimKey', 'SCAN_ROW_LOOKS_MAX', 'settledScanRow'] },
             { path: 'src/services/scan-operation.ts', expose: ['claimScanOperation', 'saveScanOperation', 'cancelScanOperation', 'scanImportCollectedOwned'] }
         ]);
         vm.runInContext(runtime.code + '\n' + scanEvidenceRuntime(ROOT, APP_SRC) + '\n' + entryConsts.join('\n') + '\n'

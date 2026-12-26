@@ -22,7 +22,7 @@ import { returnCancelledScan } from '../features/scan-queue';
 import { persistZtoImportVerdict } from '../features/zto-status';
 import { scanImportProofValid, SCAN_IMPORT_CACHE_TTL_MS } from './scan-import-proof';
 import { rowOperationActive } from './row-operation-lock';
-import { releaseScanRowClaim, resolveScanRowTarget, scanRowClaimKey, takeScanRowClaim, type ScanRowClaim } from './scan-row-claim';
+import { releaseScanRowClaim, resolveScanRowTarget, scanRowClaimKey, SCAN_ROW_LOOKS_MAX, settledScanRow, takeScanRowClaim, type ScanRowClaim } from './scan-row-claim';
 import { dbOp, DB_OP_TIMEOUT_MS, withTimeout } from './network';
 import { EVIDENCE_RETENTION_MS } from './evidence-retention';
 import { nativeRecoveryRound, nativeScanUnsent } from './native-write-recovery';
@@ -526,6 +526,7 @@ export async function saveScanOperation(handle: PendingScanHandle, phone, locker
     if (pendingScanIsLive(original.id, handle)) originalScanHandles.add(handle);
     activeScans.set(original.id, handle);
     let rowClaim: ScanRowClaim | null = null;
+    const patience = { looks: 0 };
     const claimCurrent = () => scanMayStartEffect(handle, original);
     const releaseCurrent = () => operationCurrent(handle, original);
     try {
@@ -549,8 +550,12 @@ export async function saveScanOperation(handle: PendingScanHandle, phone, locker
         let preparedHere = false;
         if (operation.phase === 'admitted') {
             const existing = localRow();
-            if (rowOperationActive(existing)) { await cancelScanOperation(handle); return 'unknown'; }
             let targetId = existing?.id;
+            if (rowOperationActive(existing)) {
+                const settled = await settledScanRow(handle.sdk, handle.db, targetId, patience, claimCurrent);
+                if (!settled) { await cancelScanOperation(handle); return 'unknown'; }
+                if (!scanRowJoinable(settled.row, original.scanDate, phone, closedAt)) targetId = undefined;
+            }
             if (!targetId) {
                 const resolved = await resolveScanRowTarget(handle.sdk, handle.db, rowClaim, freshTarget,
                     row => scanRowJoinable(row, original.scanDate, phone, closedAt), claimCurrent);
@@ -579,9 +584,16 @@ export async function saveScanOperation(handle: PendingScanHandle, phone, locker
             return stagedScanRow(value, operation, phone, locker, closedAt, handle.record.src) || undefined;
         };
         stage.txOutcomeWitness = value => scanPendingMatches(value, operation) ? 'applied' : null;
+        const stageRow = () => handle.sdk.runTransaction(handle.sdk.ref(handle.db, 'zoew_scan_history_cod_dod/' + operation.targetId), stage, { applyLocally: false });
         let result;
-        try { result = await handle.sdk.runTransaction(handle.sdk.ref(handle.db, 'zoew_scan_history_cod_dod/' + operation.targetId), stage, { applyLocally: false }); }
-        catch (e) {
+        try {
+            result = await stageRow();
+            while (result?.committed === false && patience.looks++ < SCAN_ROW_LOOKS_MAX) {
+                const settled = await settledScanRow(handle.sdk, handle.db, operation.targetId, patience, claimCurrent);
+                if (!settled?.row || !stagedScanRow(settled.row, operation, phone, locker, closedAt, handle.record.src)) break;
+                result = await stageRow();
+            }
+        } catch (e) {
             const row = await readOperationNode(handle, operation, 'zoew_scan_history_cod_dod/' + operation.targetId);
             if (!scanPendingMatches(row, operation)) {
                 if (e?.txOutcome === 'not-applied' || scanRefused(e)) await cancelScanOperation(handle);

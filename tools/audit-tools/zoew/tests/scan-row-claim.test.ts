@@ -12,6 +12,7 @@ import { addOrUpdateEntry } from '../../../../ZoeW/src/features/scan-action';
 import { clearZtoPickupStatusStore } from '../../../../ZoeW/src/features/zto-status';
 import { txResolvingPaths, withTransactionOutcomeResolution } from '../../../../ZoeW/src/services/tx-outcome';
 import { scanRowClaimKey, scanRowClaimsUsable, sweepScanRowClaims } from '../../../../ZoeW/src/services/scan-row-claim';
+import * as toast from '../../../../ZoeW/src/ui/toast';
 
 // Firebase ៖ ឧបករណ៍ពីរស្កេនលេខថ្មីដដែលក្នុងពេលតែមួយ ➜ ជួរតែមួយ តាម claim ក្នុង zoew_scan_row_claims (A756)។
 
@@ -377,4 +378,75 @@ it('A756 ៖ key claim ៖ តួអក្សរហាមក្នុង key ត
     expect(scanRowClaimKey('24/10/2026', '012', false)).toBeNull();
     expect(scanRowClaimsUsable({ __supabase: true, runTransaction() {}, ref() {} })).toBe(false);
     expect(scanRowClaimsUsable({ runTransaction() {}, ref() {} })).toBe(true);
+});
+
+// A1003 ៖ ជួរភ្ញៀវមាននៅលើអេក្រង់រួច តែឧបករណ៍ផ្សេងកំពុងបញ្ចប់ការងារលើវា ➜ រង់ចាំខ្លី ហើយរក្សាទុក។
+const OTHER_SCAN = { intent: 'scan_other_device_intent', actorUid: 'other', code: 'OTHERDEV0001', birth: NOW - 100, slot: '0', payloadHash: 'h' };
+const OTHER_PRICE = { token: 'price_' + 'c0de5eed00000002' + 'ab'.repeat(8), actorUid: 'other', code: 'OTHERDEV0001', slot: '0', birth: NOW - 5000, rowBirth: NOW - 5000,
+    scanDate: '2026-10-24', priorCod: 3, priorDod: 0, wantCod: 4, wantDod: 0, phase: 'admitted' };
+const seeRow = (id: string, extra: any = {}) => { seedOtherDevice(id, extra); dataState.scanHistory.push(get(H + '/' + id)); };
+const heard = () => { const said: string[] = []; vi.spyOn(toast, 'showToast').mockImplementation((message: any) => { said.push(String(message)); return 0 as any; }); return said; };
+const readsOf = (id: string) => trace.filter(step => step.kind === 'rest' && step.path === H + '/' + id).length;
+
+it.each([['ស្កេនកញ្ចប់ផ្សេងចូលជួរនេះ', { scanPending: OTHER_SCAN }], ['កែតម្លៃកញ្ចប់ក្នុងជួរនេះ', { pricePending: OTHER_PRICE }]] as [string, any][])(
+    'A1003 ៖ ឧបករណ៍ផ្សេងកំពុង%s ➜ រង់ចាំវាចប់ ហើយរក្សាទុកក្នុងជួរដដែល', async (_work, extra) => {
+        makeNative(); seeRow('id_seen_row', extra); const said = heard();
+        setTimeout(() => { for (const key of Object.keys(extra)) put(H + '/id_seen_row/' + key, null); }, 600);
+        await expect(addOrUpdateEntry(CODE, PHONE, 5, 0, 'B', NOW, 0)).resolves.toBe(true);
+        expect(rowsOf().map(row => [row.id, codesOf(row)])).toEqual([['id_seen_row', ['CLAIMSCAN0001', 'OTHERDEV0001']]]);
+        expect(get(D + '/' + day())).toMatchObject({ codDollar: 15, totalCount: 2 });
+        expect(get(M + '/' + month())).toMatchObject({ codDollar: 15, totalCount: 2 });
+        expect(said, 'គ្មានសារថាមិនបានរក្សាទុក').toEqual([]);
+    }, 10000);
+
+it('A1003 ៖ ឧបករណ៍ផ្សេងចាប់ជួរនោះរវាងការពិនិត្យ និងការដាក់កញ្ចប់ ➜ រង់ចាំ ហើយរក្សាទុក', async () => {
+    const { sdk, db } = makeNative(); seeRow('id_seen_row');
+    const run = sdk.runTransaction; let grabbed = false; void db;
+    vi.spyOn(firebaseState, 'fb', 'get').mockReturnValue(new Proxy(sdk, { get: (target, key) => key !== 'runTransaction' ? target[key] : (ref: any, ...rest: any[]) => {
+        if (!grabbed && ref.path === H + '/id_seen_row') {
+            grabbed = true; put(H + '/id_seen_row/scanPending', OTHER_SCAN);
+            setTimeout(() => put(H + '/id_seen_row/scanPending', null), 500);
+        }
+        return run(ref, ...rest);
+    } }));
+    await expect(addOrUpdateEntry(CODE, PHONE, 5, 0, 'B', NOW, 0)).resolves.toBe(true);
+    expect(grabbed).toBe(true);
+    expect(rowsOf().map(codesOf)).toEqual([['CLAIMSCAN0001', 'OTHERDEV0001']]);
+    expect(get(D + '/' + day())).toMatchObject({ codDollar: 15, totalCount: 2 });
+}, 10000);
+
+it('A1003 ៖ ការងាររបស់ឧបករណ៍ផ្សេងមិនចប់ ➜ ឈប់ក្នុងពិដាន · មិនបូកលុយ · Barcode ស្កេនម្តងទៀតបាន · សារប្រាប់', async () => {
+    makeNative(); seeRow('id_seen_row', { scanPending: OTHER_SCAN }); const said = heard(); resetTrace();
+    const started = performance.now();
+    await expect(addOrUpdateEntry(CODE, PHONE, 5, 0, 'B', NOW, 0)).resolves.not.toBe(true);
+    expect(performance.now() - started, 'ការរង់ចាំមានពិដាន').toBeLessThan(5000);
+    expect(readsOf('id_seen_row'), 'ចំនួនអានមានពិដាន').toBeLessThanOrEqual(15);
+    expect(codesOf(get(H + '/id_seen_row'))).toEqual(['OTHERDEV0001']);
+    expect(get(D + '/' + day())).toMatchObject({ codDollar: 10, totalCount: 1 });
+    expect(get(R + '/' + CODE), 'Barcode ត្រូវបានដោះលែង').toBeNull();
+    expect(Object.values(get(OPS)).map((operation: any) => operation.phase)).toEqual(['cancelled']);
+    expect(said.join(), 'សារប្រាប់').toContain('មិនបានរក្សាទុក');
+}, 10000);
+
+it('A1003 ៖ ពេលរង់ចាំ ជួរនោះចូលធុងសំរាម ➜ កញ្ចប់ថ្មីចូលជួរថ្មី មិនធ្វើឲ្យជួរចាស់ត្រឡប់មកវិញ', async () => {
+    makeNative(); seeRow('id_seen_row', { scanPending: OTHER_SCAN });
+    setTimeout(() => { put('zoew_recently_deleted_cod_dod/id_seen_row', { ...otherRow('id_seen_row'), deletedAt: NOW }); put(H + '/id_seen_row', null); }, 500);
+    await expect(addOrUpdateEntry(CODE, PHONE, 5, 0, 'B', NOW, 0)).resolves.toBe(true);
+    const rows = rowsOf();
+    expect(rows.map(codesOf)).toEqual([['CLAIMSCAN0001']]);
+    expect(rows[0].id).not.toBe('id_seen_row');
+}, 10000);
+
+it('A1003 ៖ អាន Server មិនបានពេលរង់ចាំ ➜ មិនបូកលុយ ហើយ Barcode ត្រូវដោះលែង', async () => {
+    makeNative(); seeRow('id_seen_row', { scanPending: OTHER_SCAN });
+    failRead = path => path === H + '/id_seen_row';
+    await expect(addOrUpdateEntry(CODE, PHONE, 5, 0, 'B', NOW, 0)).resolves.not.toBe(true);
+    expect(get(D + '/' + day())).toMatchObject({ codDollar: 10, totalCount: 1 });
+    expect([get(R + '/' + CODE), Object.values(get(OPS)).map((operation: any) => operation.phase)]).toEqual([null, ['cancelled']]);
+}, 20000);
+
+it('A1003 ៖ ជួរមិនរវល់ ➜ គ្មានការអានបន្ថែម និងគ្មានការរង់ចាំ', async () => {
+    makeNative(); seeRow('id_seen_row'); resetTrace();
+    await expect(addOrUpdateEntry(CODE, PHONE, 5, 0, 'B', NOW, 0)).resolves.toBe(true);
+    expect(readsOf('id_seen_row'), 'តែការផ្ទៀងក្រោយដាក់').toBeLessThanOrEqual(1);
 });

@@ -8,6 +8,7 @@ import { getFormattedDate } from '../core/timezone';
 export const SCAN_ROW_CLAIMS_ROOT = 'zoew_scan_row_claims';
 export const SCAN_ROW_CLAIM_WAIT_MS = 3000;
 export const SCAN_ROW_CLAIM_POLL_MS = 250;
+export const SCAN_ROW_LOOKS_MAX = Math.ceil(SCAN_ROW_CLAIM_WAIT_MS / SCAN_ROW_CLAIM_POLL_MS);
 export const SCAN_ROW_CLAIM_KEEP_DAYS = 2;
 export const SCAN_ROW_CLAIM_SWEEP_BATCH = 200;
 
@@ -63,11 +64,22 @@ function trashedLocally(id: string) {
 
 const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
+export async function settledScanRow(sdk, db, id: string, patience: { looks: number }, current: () => boolean): Promise<{ row: any } | null> {
+    try {
+        while (patience.looks++ < SCAN_ROW_LOOKS_MAX && current()) {
+            const row = await readRestoreServerNode(sdk, db, HISTORY_ROOT + '/' + id);
+            if (!rowOperationActive(row)) return { row };
+            await pause(SCAN_ROW_CLAIM_POLL_MS);
+        }
+    } catch (error) {}
+    return null;
+}
+
 export async function resolveScanRowTarget(sdk, db, claim: ScanRowClaim | null, fresh: string, accepts: (row) => boolean,
     current: () => boolean, replaceDepth = 0): Promise<{ id: string; claim: ScanRowClaim | null }> {
     if (!claim) return { id: fresh, claim: null };
     if (claim.mine) return { id: claim.id, claim };
-    let waits = Math.ceil(SCAN_ROW_CLAIM_WAIT_MS / SCAN_ROW_CLAIM_POLL_MS);
+    let waits = SCAN_ROW_LOOKS_MAX;
     let stale = false;
     let trashChecked = false;
     try {

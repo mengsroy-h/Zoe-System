@@ -21,6 +21,9 @@ jobs:
           - { lab: tooktwo, engine: chromium, set: 'LAB_BACKEND=firebase,LAB_OPS=remove,LAB_ACT=turnround' }
           - { lab: tooktwo, engine: chromium, set: 'LAB_BACKEND=supabase,LAB_OPS=restore,LAB_ACT=turnround' }
           - { lab: tooktwo, engine: chromium, set: 'LAB_BACKEND=firebase,LAB_OPS=delete,LAB_ACT=turnround' }
+          - { lab: tooktwo, engine: chromium, set: 'LAB_BACKEND=firebase,LAB_OPS=restore,LAB_ACT=turnround' }
+          - { lab: tooktwo, engine: chromium, set: 'LAB_BACKEND=supabase,LAB_OPS=purge,LAB_ACT=turnround' }
+          - { lab: tooktwo, engine: chromium, set: 'LAB_BACKEND=firebase,LAB_OPS=phone,LAB_ACT=turnround' }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7

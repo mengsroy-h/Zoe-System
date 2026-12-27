@@ -276,7 +276,7 @@ export function createNativeWriteRecovery(sdk, auth, db, current, report, leaseF
                     const proven = row.proof ? await rowProof(row.proof) : null;
                     if (proven === 'applied') { if (current()) remove(row.opId); return; }
                     if (proven !== 'not-applied') { holdRow(row); return; }
-                    row.queuedAt = getServerNow();
+                    row.queuedAt = clockOperation.current() ? getServerNow() : 0;
                     if (!current() || !clockOperation.current() || !journal.put(row)) { state.deferred = true; return; }
                 } else if (youngestAge < 0 || oldestAge > NATIVE_RECEIPT_RETENTION_MS) { state.deferred = true; return; }
                 if (await sendAtomic(row, clockOperation) === false) return;

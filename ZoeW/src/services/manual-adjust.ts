@@ -7,7 +7,7 @@ import { txReadServerValue, txRestUrl } from './tx-outcome';
 
 export type ManualAdjustStatus = { ok: boolean, stale?: boolean, pending?: boolean };
 
-const MANUAL_ADJUST_TRIES = 3;
+const MANUAL_ADJUST_TRIES_MAX = 3;
 const DAILY_ROOT = 'zoew_daily_revenue_cod_dod/';
 const MONTHLY_ROOT = 'zoew_monthly_revenue_cod_dod';
 
@@ -57,7 +57,7 @@ export async function commitManualAdjustment(scanDate: string, cod: number, dod:
     };
     let refused = '';
     let sentWhole = false;
-    for (let attempt = 0; attempt < MANUAL_ADJUST_TRIES; attempt++) {
+    for (let attempt = 0; attempt < MANUAL_ADJUST_TRIES_MAX; attempt++) {
         let sent: Promise<void> | null = null;
         try {
             const [day, months] = await Promise.all([DAILY_ROOT + scanDate, MONTHLY_ROOT].map((path) => read(path, attempt > 0)));

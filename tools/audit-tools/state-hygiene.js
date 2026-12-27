@@ -59,6 +59,7 @@ const ACCEPTED = {
         accountOperation: 'សញ្ញាម្ចាស់ register/reset ជា object ទទេ គ្មាន username, password, code ឬទិន្នន័យអតិថិជន; ជំនួសរាល់សំណើថ្មី។ Callback ពិនិត្យ owner, authGeneration, auth, SDK, app និង Supabase scope មុនប្តូរ UI ឬដោះ busy; សញ្ញាដែលនៅសល់មិនរក្សា closure របស់សំណើ (tools/audit-tools/zoew/tests/account-session-race.test.ts)។',
         pickupResumeOwner: 'ម្ចាស់ការស្តារ journal រក្សា database/SDK/authGeneration/scope/uid ដើម; resumePickupIntents បោះម្ចាស់ចាស់ពេល pickupContextIsCurrent មិនត្រូវ ហើយ finally ដោះតែម្ចាស់របស់ខ្លួន។ មិនផ្ទុកកញ្ចប់ ឬ credentials ហើយមិនអាចដោះ busy របស់ session ថ្មី។',
         scanEvidenceNotice: 'memo ព្រមានមាន authGeneration និង scope+pending IDs; មិនមែនភស្តុតាងបញ្ចប់ ឬសិទ្ធិ replay។ Session ថ្មីត្រូវព្រមានម្ដងទៀត ទោះ shop/UID និង pending ដដែល (scan-pending tests); session ដដែលទប់ toast ស្ទួនប៉ុណ្ណោះ។',
+        lastLookAt: 'ម៉ោងនៃការមើលចុងក្រោយរបស់អ្នកយាមចំនួនកញ្ចប់ (A1006) មានតែលេខម៉ោងមួយ; គ្មានទិន្នន័យអតិថិជន ឬ credentials។ ការឃើញចន្លោះចងនឹង scope និង authGeneration រួចហើយ ➜ session ថ្មីរង់ចាំ ១០ នាទីរបស់ខ្លួន (package-count-guard tests)។',
         unfinishedRestoreNotice: 'memo ព្រមានអំពីការស្តារមិនទាន់ចប់ មានតែ authGeneration, scope និង ID ជួរធុងសំរាម; គ្មានទិន្នន័យអតិថិជន ឬ credentials។ Session ថ្មីត្រូវព្រមានម្ដងទៀត ទោះ scope និងជួរដដែល (restore-terminal-cancel tests); session ដដែលទប់ toast ស្ទួនប៉ុណ្ណោះ។',
         pickupResetCheck: 'ការពិនិត្យ Reset មុន ភ្ជាប់នឹង authGeneration ៖ logout បង្កើនលេខនោះ ➜ គណនីបន្ទាប់មិនរាប់វា (A1001) · finally ចាស់ដោះតែរបស់ខ្លួន · គ្មានទិន្នន័យអតិថិជន (tools/audit-tools/zoew/tests/pickup-reset-definite-outcome.test.ts)។',
         pickupResetOwner: 'សញ្ញាម្ចាស់ Reset ជា object ទទេតែមួយ គ្មានទិន្នន័យអតិថិជនឬ credentials; រក្សាទុកក្រោយបញ្ចប់ ហើយជំនួសរាល់ Reset ថ្មី។ Logout បង្កើន authGeneration ភ្លាមៗ; updater/ACK/finally ចាស់ត្រូវផ្គូផ្គងទាំង owner, database និង authGeneration មុនសរសេរឬដោះ busy flag (tools/audit-tools/zoew/tests/pickup-reset-session.test.ts)។',
@@ -265,7 +266,7 @@ const CONTAINERS = {
     ZoeW: [
         ['គ្រឿងរបស់ទំព័រ (store · DOM · binder · script ដែលផ្ទុក) គ្មានទិន្នន័យអតិថិជន', 'registry ranThisPage elements binders nativeBinders loadedScriptPromises'],
         ['សោការងារតាម id ឬ token ៖ ការងារនីមួយៗដោះសោរបស់ខ្លួនក្នុង finally ឬពេលចប់ ⛔ សម្អាតពេលចេញ = ការងារចាស់ និងថ្មីជាន់គ្នា',
-            'cleanupInFlight cleanupOperationOwners cleanupJournalLive staleRestoreMarkerSweeps cleanupKeySweepInFlight staleClearClaimSweeps liveTrashClaims restoreInFlight purgeInFlight restoreCancellationInFlight '
+            'cleanupInFlight cleanupOperationOwners cleanupJournalLive staleRestoreMarkerSweeps cleanupKeySweepInFlight staleClearClaimSweeps liveTrashClaims expiredClaimSweeps restoreInFlight purgeInFlight restoreCancellationInFlight '
             + 'livePriceTokens activeScans answering recoveryAttempts attemptOutcomes scanEvidenceLive scanEvidenceLocks pickupIntentsLive pickupLocks pickupOwners activeJobs busyActions exporting nativePaths connectionLeases txResolvingPaths'],
         ['id ចៃដន្យនៃការស្កេនដែល App ដឹងថាមិនបានផ្ញើ (A842) ៖ ត្រូវរស់ឆ្លងការចាកចេញ ទើបការស្តាររបស់គណនីនោះបិទភស្តុតាងបាន · គ្មាន Barcode ឬប្រាក់', 'unsentScans'],
         ['Promise ឬសោនៃជុំដែលកំពុងរត់ ៖ ម្ចាស់ផ្ទៀង db និង generation', 'cleanupResumeBarrier pickupCleanupBatch palmSignCameraStart shopDeviceLabelSaving'],

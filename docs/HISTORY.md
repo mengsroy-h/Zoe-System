@@ -108,6 +108,24 @@
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
 
+### ZoeW [2.50.302] — 2026-12-27 · 📦 សារ «ចំនួនកញ្ចប់មិនត្រូវគ្នា» ក្រោយទូរស័ព្ទភ្ញាក់ពីដេក · 🗑️ កញ្ចប់ជាប់ក្រោយលុប ឬដកពាក់កណ្តាល · 🔒 cursor ក្នុងប្រអប់ PIN (A1006–A1010)
+
+**ZoeW** (`zoew-v565` ➜ `zoew-v566`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ គ្មាន SQL · rules · env · package ថ្មី · Function · Android native · ឯកសារជាប់សោ។
+
+- **`src/features/package-count-guard.ts`** `runPackageCountGuard()` · `PACKAGE_GUARD_BREAK_MS` ៖ ការមើល ២ លើកឃ្លាតគ្នាលើស ៣ នាទី (ទូរស័ព្ទដេក · ទិដ្ឋភាពមិនទាន់ស្រស់) ➜ ការរង់ចាំ ១០ នាទី ចាប់ផ្តើមឡើងវិញ (A1006)។
+- **`src/domain/trash-claim.ts`** `releaseTrashClaims()` ៖ ជួរមិនទាន់មានក្នុង cache ហើយទិដ្ឋភាពប្រវត្តិមិនទាន់ស្រស់ ➜ សួរ Server មិនបោះបង់ (A1007) · `releaseExpiredTrashClaims()` (ជុំ ៦០ វិនាទី · `boot.ts`) ដោះ claim ដែលផុត ២៤ ម៉ោង (A1008)។
+- **`src/domain/pickup.ts`** · `barcode-ops.ts` · `entry-ops.ts` · `src/core/text.ts` `TRASH_CLAIM_CLOSE_TEXT` ៖ បិទ ឬបើកកញ្ចប់ដែលកំពុងលុប ឬដក ➜ សារប្រាប់មូលហេតុពិត (A1009)។
+- **`src/features/app-lock.ts`** `focusAppLockPin()` · **`src/app/components/AppLockScreen.tsx`** ៖ កាត «កំពុងផ្ទៀងផ្ទាត់វគ្គ…» បិទ ហើយ App នៅចាក់សោ ➜ cursor ត្រឡប់ទៅប្រអប់ PIN (A1010)។
+
+#### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
+
+- បើក App ក្រោយទូរស័ព្ទដេក ៖ សារ «⚠️ ចំនួនកញ្ចប់ថ្ងៃ … មិនត្រូវគ្នា … សូមប្រាប់ Admin ពិនិត្យ» ចេញតែពេលចន្លោះនៅមាន ១០ នាទីជាប់គ្នាក្រោយភ្ញាក់ (មុន ៖ ចេញភ្លាមពីទិន្នន័យចាស់លើអេក្រង់ ទោះឧបករណ៍ផ្សេងបានបញ្ចប់ការសម្អាតរួច)។ ចន្លោះពិតនៅតែប្រាប់ដដែល។
+- លុប ឬដកកញ្ចប់ ហើយអ៊ីនធឺណិតដាច់ រួច App ត្រូវបិទ ៖ បើក App លើទូរស័ព្ទនោះវិញ ➜ ឧបករណ៍ផ្សេងធ្វើការលើកញ្ចប់នោះបានភ្លាម (មុន ៖ អាចរង់ចាំដល់ ១ នាទី លើ Firebase)។ ទូរស័ព្ទនោះបាត់ ឬលុប App ➜ កញ្ចប់រួចពីការជាប់ក្រោយ ២៤ ម៉ោង (មុន ៖ បិទ ឬបើកមិនបានរហូត)។
+- បិទ ឬបើកកញ្ចប់ដែលឧបករណ៍មួយទៀតកំពុងលុប ឬដក ➜ «⏳ កញ្ចប់នេះកំពុងលុប ឬដកមិនទាន់ចប់ …» (មុន ៖ «⚠️ … ត្រូវបានផ្លាស់ប្តូរ ឬលុបពីឧបករណ៍ផ្សេង» ទោះកញ្ចប់នៅក្នុងបញ្ជី)។
+- បើក App ដែលមានសោ ៖ កាត «កំពុងផ្ទៀងផ្ទាត់វគ្គ…» បិទ ➜ cursor នៅប្រអប់ PIN ហើយលេខដែលវាយមុននៅដដែល (មុន ៖ ត្រូវចុចប្រអប់ម្តងទៀត)។
+- អ្នកយាម ៖ `tools/audit-tools/zoew/tests/package-count-guard.test.ts` (+២ ៖ ធ្លាក់ទាំង ២ លើកូដចាស់) · `tools/audit-tools/zoew/tests/daily-window.test.ts` (មើលរៀងរាល់នាទីដូច App) · `tools/audit-tools/zoew/tests/trash-claim-tabs.test.ts` (+១៥) · `tools/audit-tools/zoew/tests/pickup-reopen-delete-race.test.ts` (+៤) · `tools/audit-tools/zoew/tests/session-clock-policy.test.tsx` (+៣)។
+- **សកម្មភាពដោយដៃ** ៖ គ្មាន។
+
 ### ZoeW [2.50.301] · ZoeKeyGen [2.25.5] — 2026-12-24 · 🔫 ស្កេនពេលបញ្ជីអូសឡើង · 🔙 Back លើ Android web/PWA · Sign ជាប់ៗគ្នា · សំណួរលុបអចិន្ត្រៃយ៍ · ចុច ២ ដង · ពិដាន និងបាតកែទឹកប្រាក់ · សំណួរបិទ/លុបប្រាប់លេខទូរស័ព្ទ · អក្សរវែងលើទូរស័ព្ទតូច · រកក្នុងធុងសំរាម · បណ្តាញយឺត និងឧបករណ៍ ២ · ម៉ឺនុយ «⋯» លើ iPhone · ការស្តារដែលដាច់ពាក់កណ្តាល · ផ្ទាំង browser ២ · បើក App ពេលអ៊ីនធឺណិតយឺត · Setup Link មុនចូលគណនី · «🔎 មើលលេខ» ពេល ZTO យឺត · «🔔» ពីលើផ្ទាំងដែលកំពុងប្រើ · ផ្ទាំង Activation Key · 🔒 ចាក់សោពេលបើក App និង Sign · «យករួច» និង «💵 ចំណូលប្រចាំថ្ងៃ» ពេលឧបករណ៍ ២ ប៉ះកញ្ចប់តែមួយ · ស្កេនលើអេក្រង់ចាក់សោ PIN និងប្រអប់តម្លៃ · 🩺 និងធុងសំរាមពេលសម្អាត · ស្លាកព្រីនដាច់កណ្តាលទី · លេខមុនទិន្នន័យដំបូង · ដំណើរការ «លុបទាំងអស់» និង Reset · «✅ បិទ» និង «បើកវិញ» ដែលដាច់កណ្តាលទី · Config ពីផ្ទាំងចូលប្រព័ន្ធ · អក្សរពណ៌ភ្លឺ · តួលេខសរុបពេលកែតម្លៃ · មូលហេតុពេលវគ្គចប់ · សារពេលអេក្រង់លាក់ · 🔔 ពេលទូរស័ព្ទបិទការជូនដំណឹង · លេខរៀងក្នុងបញ្ជី · ទូរស័ព្ទបិទកណ្តាលការរក្សាទុក (A858–A969)
 
 **ZoeW** (`zoew-v564` ➜ `zoew-v565`)។ **ZoeKeyGen** (`zoekeygen-v176` ➜ `zoekeygen-v177`) ៖ `app.js` · `boot-flags.js` · `index.html` (A973 · A974)។ គ្មាន SQL · rules · env · package ថ្មី · Function ៖ `_shared/zto-palm-sign-restart.js` (A977) · `_shared/zto-palm-sign-journal.js` (A982 · Netlify និង Supabase Edge deploy ដោយខ្លួនឯងពេល merge) · Android native ៖ `DeviceInfoPlugin.java` (A961 ➜ ត្រូវដំឡើង APK ថ្មី) · ឯកសារជាប់សោដែលប្រែ (ម្ចាស់គម្រោងអនុញ្ញាត) ៖ `zto-list-sync.ts` (A926) · `chrome-autohide.ts` (A929) · ការរមូរបញ្ជី ៖ `HistoryTableBody.tsx` (A927 · Android) · `ReadingPlace.tsx` (A930 · Safari ចាស់) · Tab ក្នុងបញ្ជី ៖ `react-root.css` (A928) · ឯកសារជាប់សោផ្សេងទៀតមិនប៉ះ។ សំណើម្ចាស់គម្រោង ៖ «រួច QA ឡើងទាំងអស់ម្តងទៀត» · «QA UI/UX, touch, scroll, modal, focus, hardware scanner … ឱ្យជ្រៅ»។
@@ -814,6 +832,18 @@ iPhone ៖ ផ្ទាំង Sign លេចមកដោយរលាយ (មិ�
 App បិទ ឬបណ្តាញដាច់ពេលការសម្អាតស្វ័យប្រវត្តិទើបចាប់ផ្តើមលើថ្ងៃ ឬខែដែលគ្មាន ring ➜ បើកវិញ ការស្កេន និងការរក្សាទុកដំណើរការធម្មតា (មុននេះ ៖ ហាង Firebase ពេលឧបករណ៍ផ្សេងស្កេនថ្ងៃនោះមុនបើកវិញ ឬឧបករណ៍គ្មាន Web Locks ➜ រាល់ការសរសេរ «រង់ចាំផ្ទៀងផ្ទាត់» រហូតម្ចាស់ចុច ☰ ឧបករណ៍ ➜ «លុបការសរសេររង់ចាំ» · ហាង Supabase ៖ ការផ្ញើម្តងទៀតត្រូវបដិសេធ ឬបើកវិញក្រោយ ២៤ ម៉ោងហើយថ្ងៃនោះប្រែ ➜ ដូចគ្នា)។ អ្នកយាម ៖ `tools/audit-tools/zoew/tests/cleanup-anchor-recovery.test.ts` (ថ្មី ១៣ ករណី · `cleanupLedgerPrior()` · `commitDailyRevenueDelta()` ពិត · Firebase `withTransactionOutcomeResolution` + native write recovery · Supabase adapter ពិត) ៖ `main` `d91ae18` FAIL ៦ · វិធី `txAdvisory` (`ad6b0cb`) FAIL ៧ លើ ១១ ករណីដំបូង · ក្រោយកែ 13/13។ សកម្មភាពដោយដៃ ៖ គ្មាន។ ជួរ anchor ដែល 2.50.264 កត់រួចលើឧបករណ៍សាកល្បង មានរាងដូចគ្នា ➜ បើក 2.50.265 ម្តង ➜ recovery ដោះស្រាយដោយខ្លួនឯង។ ករណីដែលនៅសល់ (ការសរសេរ ledger ផ្សេងគណនាលើ anchor ហើយ anchor មិនដែលចុះ ហើយឧបករណ៍ផ្សេងប្តូរថ្ងៃនោះមុនបើកវិញ) នៅ HOLD ដូចមុន ➜ «លុបការសរសេររង់ចាំ»។
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
+
+### 2026-12-27 · អ្នកយាមចំនួនកញ្ចប់ក្រោយទូរស័ព្ទភ្ញាក់ · កញ្ចប់ជាប់ក្រោយលុប ឬដកពាក់កណ្តាល · cursor ក្នុងប្រអប់ PIN (A1006–A1010 · ZoeW 2.50.302)
+
+- **A1006 · សារ «ចំនួនកញ្ចប់មិនត្រូវគ្នា» ពីទិន្នន័យចាស់លើអេក្រង់ (Low · សារខុស · លុយ និងកញ្ចប់ត្រូវ · backend ទាំង ២)**៖ Sentry `JAVASCRIPT-REACT-21` (iPhone · ZoeW 2.50.298 · 2026-12-24) រាយការណ៍ ២ ដងថាថ្ងៃ 2026-12-18 ខ្វះ ៤ កញ្ចប់។ កំណត់ត្រាលើ Server (អានតែប៉ុណ្ណោះ) ៖ ម៉ោង 04:54 UTC ទូរស័ព្ទមួយដក ៤ កញ្ចប់ត្រឡប់ចេញពីប្រវត្តិ ហើយបិទមុនសរសេរចូលធុងសំរាម ➜ សារទី ១ (07:31) ត្រឹមត្រូវនៅពេលនោះ · 07:47 ទូរស័ព្ទនោះបើកវិញ ហើយ `resumeInterruptedCleanups()` បញ្ចប់ដោយខ្លួនឯង (ស្កេន ១៧ = យក ១៧ · គ្មានកញ្ចប់បាត់) ➜ សារទី ២ (08:04) ខុស ៖ iPhone ទើបភ្ញាក់ បញ្ជីលើអេក្រង់នៅចាស់ (`Database link unresponsive` មួយនាទីក្រោយ)។ មូលហេតុ ៖ ១០ នាទីនៃការរង់ចាំរាប់ទាំងពេលទូរស័ព្ទដេក ➜ ជុំដំបូងក្រោយភ្ញាក់ចាត់ទុកថាចន្លោះ «មិនប្រែ ១០ នាទី» ដោយបានមើលតែម្តង។ កែ ៖ ការមើល ២ លើកត្រូវឃ្លាតគ្នាមិនលើស `PACKAGE_GUARD_BREAK_MS` (៣ នាទី · ជុំធម្មតា ៦០ វិនាទី) បើមិនដូច្នោះ ការរង់ចាំចាប់ផ្តើមឡើងវិញ។
+- **អ្នកយាម A1006** ៖ `tools/audit-tools/zoew/tests/package-count-guard.test.ts` (+២ ៖ ដេក ហើយ Sync ទាន់ ➜ គ្មានសារ · ចន្លោះពិតក្រោយភ្ញាក់ ➜ សារម្តងនៅនាទីទី ១០ · ធ្លាក់ទាំង ២ លើកូដចាស់)។ តេស្តចាស់ដើរម្តងមួយនាទីដូច `boot.ts` ដោយការរំពឹងទុកនៅដដែល · `tools/audit-tools/zoew/tests/daily-window.test.ts` ៖ ដក `dailyScopeLoaded()` ចេញពីអ្នកយាម ➜ ធ្លាក់។
+- **ទុកដដែលដោយចេតនា** ៖ «លុប» កញ្ចប់ដោយរក្សាលុយ រួច ✖️ លុបអចិន្ត្រៃយ៍ ➜ ចំនួនថ្ងៃនោះនៅលើស ហើយសារនៅចេញ ៖ ជាដានថាមានកញ្ចប់ត្រូវបានលុបចោលដោយដៃ។
+- **A1007 · ទូរស័ព្ទដែលលុបពាក់កណ្តាលបើកវិញ ប៉ុន្តែកញ្ចប់នៅជាប់ដល់ជុំ ៦០ វិនាទីបន្ទាប់ (Low · Firebase · គ្មានកញ្ចប់ ឬលុយបាត់)**៖ ជុំទី ២ នៃការសាកលើ App ពេញ (Firefox ២ ជួរ ៖ `tooktwo` «delete down#2» រួចឧបករណ៍ទី ២ បើកវិញ ឬលុប)។ មូលហេតុ ៖ `resumeInterruptedCleanups()` ដំបូងរត់មុនប្រវត្តិមកដល់ ៖ SDK Firebase ហៅ updater ជាមួយ `null` · `releaseTrashClaims()` ឆ្លើយ `undefined` ➜ បោះបង់ដោយមិនសួរ Server · ជុំទី ២ (ក្រោយប្រវត្តិមកដល់) ត្រូវរំលងព្រោះជុំទី ១ នៅអាន journal (`cleanupResumeInFlight`) ➜ claim នៅរហូតដល់ជុំនាទី។ កែ ៖ `null` + ទិដ្ឋភាពមិនទាន់ស្រស់ ➜ ឆ្លើយ `null` ដូច updater ផ្សេងទាំងអស់ ➜ Server ប្រៀបធៀប hash ហើយហៅម្តងទៀតជាមួយជួរពិត (ជួរដែលមាននៅលើ Server មិនអាចត្រូវលុបដោយផ្លូវនេះទេ)។
+- **A1008 · ទូរស័ព្ទដែលលុប ឬដកពាក់កណ្តាលមិនដែលបើកវិញ (បាត់ · លុប App · លុបទិន្នន័យ) ➜ បិទ ឬបើកកញ្ចប់នោះមិនបានរហូត (Medium · backend ទាំង ២)**៖ claim ផុត ២៤ ម៉ោង «មិនកាន់អ្វីទៀត» សម្រាប់ដក · លុប · សម្អាត ប៉ុន្តែ `pickupClosePlanState()` បដិសេធគ្រប់ `trashClaim` ហើយគ្មានឧបករណ៍ណាដោះវា។ កែ ៖ `releaseExpiredTrashClaims()` រៀងរាល់នាទី (ម៉ោង Server ទុកចិត្ត · ភ្ជាប់ · ប្រវត្តិស្រស់ · ហាងដឹងច្បាស់ · ជួរមិនជាប់ប្រតិបត្តិការលុយ) ➜ `releaseTrashClaims(…, staleOnly)` ដែលពិនិត្យអាយុម្តងទៀតលើ Server ក្នុង transaction។
+- **A1009 · សារខុសមូលហេតុពេលបិទ ឬបើកកញ្ចប់ដែលកំពុងលុប ឬដក (Low)**៖ «ត្រូវបានផ្លាស់ប្តូរ ឬលុបពីឧបករណ៍ផ្សេង» ខណៈកញ្ចប់នៅក្នុងបញ្ជី ➜ `TRASH_CLAIM_CLOSE_TEXT`។
+- **អ្នកយាម A1007–A1009** ៖ `tools/audit-tools/zoew/tests/trash-claim-tabs.test.ts` (+១៥ ៖ cache ទទេ · ជួរលែងមាន · ប្តូរ session · claim ផុត/នៅរស់ · ម៉ោងមិនទុកចិត្ត · ទិដ្ឋភាពចាស់ · ក្រៅបណ្តាញ · ជុំជាន់គ្នា ៖ គ្មានសំណើ Server ពេលគ្មាន claim ផុត) · `tools/audit-tools/zoew/tests/pickup-reopen-delete-race.test.ts` (+៤ ៖ barcode មួយ · ទាំងជួរ)។ ធ្លាក់ ១៧ លើកូដចាស់ · mutation ១២ ចាប់បានទាំងអស់។
+- **A1010 · បើក App ដែលមានសោ ៖ cursor បាត់ពីប្រអប់ PIN ក្រោយផ្ទៀងផ្ទាត់វគ្គ (Low · backend ទាំង ២)**៖ អេក្រង់ PIN បង្ហាញមុន រួចកាត «កំពុងផ្ទៀងផ្ទាត់វគ្គ…» បាំងវាមួយភ្លែត (គណនីត្រូវបានស្តារ · ម៉ោង Server មិនទាន់មក) ➜ browser ដក focus ចេញ ហើយគ្មានអ្វីដាក់វិញ ៖ លេខ PIN និង Enter ដែលវាយក្នុងចន្លោះនោះមិនទៅណា ហើយមនុស្សត្រូវចុចប្រអប់ម្តងទៀត។ ឃើញក្នុងជុំទី ២ ៖ lab `droid` វាយ PIN ភ្លាមពេល App បើក ➜ App នៅចាក់សោ ➜ ការងារ Sign ដែលរក្សាទុករួច រង់ចាំពីក្រោយសោ (មិនបាត់ · ផ្ញើពេលដោះសោ)។ កែ ៖ កាតបិទ ➜ `focusAppLockPin()` (មិនប្លន់ពេល App មិនចាក់សោ ឬផ្ទាំង «ភ្លេច PIN?» កំពុងបើក · លេខដែលវាយមុននៅដដែល)។ PIN នៅតែមិនអាចរំលងការផ្ទៀងផ្ទាត់វគ្គ។
+- **អ្នកយាម A1010** ៖ `tools/audit-tools/zoew/tests/session-clock-policy.test.tsx` (+៣ ៖ cursor ត្រឡប់ និងលេខនៅដដែល · «ភ្លេច PIN?» · App មិនចាក់សោ)។ ធ្លាក់ ១ លើកូដចាស់ · mutation ៥ ចាប់បានទាំងអស់។
 
 ### 2026-12-27 · របាយការណ៍ម្ចាស់គម្រោង ៖ «បញ្ហា login ចូល account ZTO អត់ចូល» · «ប្រើ Login ZTO របស់ហាង បាន តែ ចូលដោយបញ្ចូលដោយដៃមិនបាន» (A1030 · Function តែប៉ុណ្ណោះ · មិនឡើងកំណែ App)
 
@@ -1963,7 +1993,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/origin-hold-rule.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/origin-probe-palm-session.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/owned-rtdb-command.test.ts` | ផ្នែក ២ | — |
-| `tools/audit-tools/zoew/tests/package-count-guard.test.ts` | ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/package-count-guard.test.ts` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/palm-calendar-boundaries.test.tsx` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/palm-sign-camera.test.ts` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/palm-sign-close-day.test.ts` | — | ផ្នែក ៨ |
@@ -2093,6 +2123,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/second-tap-browser.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/secret-pem-redaction.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/seller-notices.test.tsx` | — | ផ្នែក ៧ |
+| `tools/audit-tools/zoew/tests/session-clock-policy.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/session-end-reason.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/session-expiry-race.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/session-listener-scope.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
@@ -2198,6 +2229,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/toast-live-expiry.test.tsx` | — | ផ្នែក ៧ |
 | `tools/audit-tools/zoew/tests/toast-parity.test.tsx` | — | ផ្នែក ៦ |
 | `tools/audit-tools/zoew/tests/toast-visibility.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ |
+| `tools/audit-tools/zoew/tests/trash-claim-tabs.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/trash-cleanup-pace.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/trash-reason-filter.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/trash-retry-session.test.ts` | ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |

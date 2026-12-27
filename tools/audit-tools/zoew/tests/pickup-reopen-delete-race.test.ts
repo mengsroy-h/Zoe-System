@@ -18,6 +18,7 @@ import * as pickup from '../../../../ZoeW/src/domain/pickup';
 import { applyBarcodeCloseChange } from '../../../../ZoeW/src/features/barcode-ops';
 import { toggleCloseStatus } from '../../../../ZoeW/src/features/entry-ops';
 import { activeRestoreClaims, restoreInFlight } from '../../../../ZoeW/src/features/restore';
+import { releaseExpiredTrashClaims } from '../../../../ZoeW/src/domain/trash-claim';
 
 const clockLab = vi.hoisted(() => ({ widenMs: 0 }));
 vi.mock('../../../../ZoeW/src/core/clock', async (load) => {
@@ -2399,4 +2400,40 @@ it('A992 control ៖ parcels picked up yesterday are reopened today, the money w
     await resumeNow();
     expect(pickup.readPickupJournal()).toEqual([]);
     expect([pickupKeys(), mirrorKeys()]).toEqual([[], []]);
+});
+
+/** A1008/A1009 ៖ a phone claims the row for a Delete and its line dies before the move ➜ the claim stays on the row until that phone returns */
+async function heldByAnotherPhone(at: number) {
+    seedItem(ID, CODES, CODES);
+    await pickup.capturePickupContext(DAY);
+    const row = getAt(HISTORY + '/' + ID);
+    row.barcodes.forEach((b: any) => { b.trashClaim = 'tc_other_device'; b.trashClaimAt = at; });
+    setAt(HISTORY + '/' + ID, row);
+    loadViewsFromServer();
+}
+const claimsLeft = () => (getAt(HISTORY + '/' + ID)?.barcodes || []).filter((b: any) => 'trashClaim' in b || 'trashClaimAt' in b).length;
+const texts = () => uiState.toasts.map((t: any) => String(t.msg));
+const REOPENS: [string, () => Promise<unknown>, string[]][] = [
+    ['one barcode', () => applyBarcodeCloseChange(ID, CODES[0], false, { showModal: false }), CODES.slice(1)],
+    ['the whole row', () => toggleCloseStatus(ID), []]
+];
+it.each(REOPENS)('A1009 ៖ %s reopened while another phone is still deleting it ➜ nothing changes and the message says so, never «changed or deleted»', async (_name, reopen) => {
+    await heldByAnotherPhone(NOW - H);
+    await reopen();
+    await sleep(30);
+    expect(texts().filter((t) => t.includes('កំពុងលុប ឬដកមិនទាន់ចប់'))).toHaveLength(1);
+    expect(texts().filter((t) => t.includes('ត្រូវបានផ្លាស់ប្តូរ'))).toEqual([]);
+    expect([claimsLeft(), pickupKeys(), pickup.readPickupJournal()]).toEqual([CODES.length, KEYS, []]);
+    expect(getAt(HISTORY + '/' + ID).barcodes.map((b: any) => b.isClosed)).toEqual([true, true, true]);
+});
+it.each(REOPENS)('A1008 ៖ %s ៖ that phone never comes back ➜ after the 24 h of its claim any phone frees the row and it can be reopened', async (_name, reopen, stillClosed) => {
+    await heldByAnotherPhone(NOW - 25 * H);
+    await releaseExpiredTrashClaims();
+    loadViewsFromServer();
+    expect(claimsLeft()).toBe(0);
+    await reopen();
+    await sleep(30);
+    expect(getAt(HISTORY + '/' + ID).barcodes.filter((b: any) => b.isClosed).map((b: any) => b.code)).toEqual(stillClosed);
+    expect([pickupKeys(), pickup.readPickupJournal()]).toEqual([stillClosed.map(key).sort(), []]);
+    expect([getAt(DAILY + '/' + DAY), trashItems()]).toEqual([{ codDollar: 100, dodDollar: 10, totalCount: 10 }, []]);
 });

@@ -330,6 +330,7 @@ function buildWorld(seed, opts) {
         shippedDecl(extractConst('COLLECTED_SETTLE_HOLD_MS'), 'COLLECTED_SETTLE_HOLD_MS', 'const COLLECTED_SETTLE_HOLD_MS = 120000;'),
         shippedDecl(extractConst('TRASH_FINAL_CONFIRM_NOTE'), 'TRASH_FINAL_CONFIRM_NOTE', "const TRASH_FINAL_CONFIRM_NOTE = '';"),
         shippedDecl(extractConst('RESTORE_IN_PROGRESS_CLOSE_TEXT'), 'RESTORE_IN_PROGRESS_CLOSE_TEXT', "const RESTORE_IN_PROGRESS_CLOSE_TEXT = '';"),
+        shippedDecl(extractConst('TRASH_CLAIM_CLOSE_TEXT'), 'TRASH_CLAIM_CLOSE_TEXT', "const TRASH_CLAIM_CLOSE_TEXT = '';"),
         shippedDecl(extractConst('ABANDON_AGE_MS'), 'ABANDON_AGE_MS', 'const ABANDON_AGE_MS = 604800000;'),
         shippedDecl(extractConst('TRASH_REASON_META'), 'TRASH_REASON_META', "const TRASH_REASON_META = { remove: { deducted: true }, returned: { deducted: true }, pickup: { deducted: false }, delete: { deducted: false } };"),
         shippedDecl(extractConst('DB_OP_TIMEOUT_MS'), 'DB_OP_TIMEOUT_MS', 'const DB_OP_TIMEOUT_MS = 15000;'),

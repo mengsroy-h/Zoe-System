@@ -167,6 +167,11 @@ export function showAppLockScreen(keepSessionFlag?) {
     try { focusField('appLockPinInput', appLockPinFocus()); } catch (e) { setAppLockMsg(''); }
 }
 
+export function focusAppLockPin() {
+    if (!securityState.appIsLocked || viewState.appLockForgetAsked || isFieldFocused('appLockPinInput')) return;
+    try { focusField('appLockPinInput', appLockPinFocus()); } catch (e) { setAppLockMsg(''); }
+}
+
 export function hideAppLockScreen() {
     appLockUnlockGeneration++;
     securityState.appIsLocked = false;

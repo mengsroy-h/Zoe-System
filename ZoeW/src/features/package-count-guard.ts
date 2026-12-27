@@ -12,11 +12,13 @@ import { TRASH_RETENTION_MS } from './session';
 import { showToast } from '../ui/toast';
 
 export const PACKAGE_GUARD_CONFIRM_MS = 10 * 60 * 1000;
+export const PACKAGE_GUARD_BREAK_MS = 3 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const PACKAGE_GUARD_VIEWS = [DB_LISTENER_KEY_DAILY_REVENUE, DB_LISTENER_KEY_DAILY_PICKUP, DB_LISTENER_KEY_HISTORY, DB_LISTENER_KEY_DELETED];
 
 const sightings = new Map<string, { at: number; day: string }>();
 const reported = new Map<string, string>();
+let lastLookAt = -Infinity;
 
 function busyDays(): Set<string> {
     const days = new Set<string>();
@@ -53,13 +55,15 @@ function runPackageCountGuard(now: number): PackageCountGap[] {
         history: dataState.scanHistory, trash: dataState.deletedItems,
         sinceDay: getFormattedDate(new Date(now - TRASH_RETENTION_MS + DAY_MS))
     }).filter((gap) => !busy.has(gap.day) && dailyScopeLoaded(gap.day));
+    const watchBroke = now - lastLookAt > PACKAGE_GUARD_BREAK_MS;
+    lastLookAt = now;
     const seen = new Set<string>();
     const confirmed: PackageCountGap[] = [];
     gaps.forEach((gap) => {
         const key = scope + '|' + gap.day + '|' + gap.gap;
         seen.add(key);
         const first = sightings.get(key);
-        if (first === undefined) { sightings.set(key, { at: now, day: gap.day }); return; }
+        if (first === undefined || watchBroke && !reported.has(key)) { sightings.set(key, { at: now, day: gap.day }); return; }
         if (now - first.at < PACKAGE_GUARD_CONFIRM_MS) return;
         confirmed.push(gap);
         if (reported.has(key)) return;

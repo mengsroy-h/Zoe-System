@@ -528,7 +528,7 @@ describe('A695 ៖ អេក្រង់ និងការសម្រេចដ
         expect(dataState.dailyRevenueData['2026-12-15'].totalCount).toBe(4);
         expect(firebaseState.dailyArchiveState).toBe('pending');
         expect(checkPackageCountGuard(NOW)).toEqual([]);
-        expect(checkPackageCountGuard(NOW + PACKAGE_GUARD_CONFIRM_MS)).toEqual([]);
+        for (let at = NOW + 60000; at <= NOW + PACKAGE_GUARD_CONFIRM_MS; at += 60000) expect(checkPackageCountGuard(at)).toEqual([]);
         expect(captured.filter((c) => c.extra?.zone === 'money')).toHaveLength(0);
         deliver(PICK, archiveRows(PICK));
         expect(firebaseState.dailyArchiveState).toBe('ready');

@@ -20,7 +20,7 @@ import { askInApp } from '../ui/ask';
 import { closeModal, openModalHelper } from '../ui/modal';
 import { recalcItemMoneyFromBarcodes } from '../ui/modal-stack';
 import { showToast } from '../ui/toast';
-import { RESTORE_IN_PROGRESS_CLOSE_TEXT, ZTO_SIGNED_REOPEN_TEXT } from '../core/text';
+import { RESTORE_IN_PROGRESS_CLOSE_TEXT, TRASH_CLAIM_CLOSE_TEXT, ZTO_SIGNED_REOPEN_TEXT } from '../core/text';
 import { itemOriginOf, originLabel } from './barcode-origin';
 import { barcodeSignedInZto } from './zto-final-marks';
 import { getManualZtoTrashMode } from './lookup-config';
@@ -474,6 +474,7 @@ export async function applyBarcodeCloseChange(itemId, barcodeCode, desiredClosed
     let serverCollectedKeys = null;
     let signedRefused = false;
     let restoreHeld = false;
+    let claimHeld = false;
     let basisHeld = false;
     let rowBusy = false;
     const pickupJournal = pickupIntentTracker(closeIsCurrent, itemId);
@@ -548,7 +549,7 @@ export async function applyBarcodeCloseChange(itemId, barcodeCode, desiredClosed
             if (acknowledged !== null && (!basisHeld || pickupJournal.originalCloseAborted(barcodeCloseResult))) pickupJournal.cancel();
             revertBarcodeCloseLocally();
             pickupJournal.finish();
-            showToast(signedRefused ? ZTO_SIGNED_REOPEN_TEXT : restoreHeld ? RESTORE_IN_PROGRESS_CLOSE_TEXT : rowBusy ? `⏳ Barcode (${barcodeCode}) កំពុងផ្ទៀងប្រាក់ — ស្ថានភាពថ្មីមិនត្រូវបានរក្សាទុក។ សូមរង់ចាំបន្តិច រួចសាកម្តងទៀត។` : `⚠️ Barcode (${barcodeCode}) ត្រូវបានផ្លាស់ប្តូរ ឬលុបពីឧបករណ៍ផ្សេង — ស្ថានភាពថ្មីមិនត្រូវបានរក្សាទុក។`);
+            showToast(signedRefused ? ZTO_SIGNED_REOPEN_TEXT : restoreHeld ? RESTORE_IN_PROGRESS_CLOSE_TEXT : claimHeld ? TRASH_CLAIM_CLOSE_TEXT : rowBusy ? `⏳ Barcode (${barcodeCode}) កំពុងផ្ទៀងប្រាក់ — ស្ថានភាពថ្មីមិនត្រូវបានរក្សាទុក។ សូមរង់ចាំបន្តិច រួចសាកម្តងទៀត។` : `⚠️ Barcode (${barcodeCode}) ត្រូវបានផ្លាស់ប្តូរ ឬលុបពីឧបករណ៍ផ្សេង — ស្ថានភាពថ្មីមិនត្រូវបានរក្សាទុក។`);
             return false;
         }
         if (acknowledged !== undefined) serverPickupMarks = acknowledged;
@@ -586,6 +587,7 @@ export async function applyBarcodeCloseChange(itemId, barcodeCode, desiredClosed
             serverPickupMarks = null;
             serverCollectedKeys = null;
             signedRefused = false;
+            claimHeld = false;
             basisHeld = false;
             rowBusy = rowOperationActive(currentItem);
             if (rowBusy) { basisHeld = true; return; }
@@ -594,6 +596,7 @@ export async function applyBarcodeCloseChange(itemId, barcodeCode, desiredClosed
             if (planned) {
                 restoreHeld = !!planned.restoreHeld;
                 signedRefused = !!planned.signed;
+                claimHeld = !!planned.claimed;
                 if (planned.kind === 'conflict') { basisHeld = true; return; }
                 serverPickupMarks = planned.marks;
                 serverCollectedKeys = [pickupBarcodeKey(barcodeCode)].filter(Boolean);

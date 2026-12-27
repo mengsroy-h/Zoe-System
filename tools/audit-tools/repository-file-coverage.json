@@ -4125,6 +4125,9 @@
     "tools/audit-tools/zoew/tests/zto-palm-cross-route.test.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/zto-palm-edge-runtime.test.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/zto-palm-harness.ts": {
       "policy": "zoew-self-verification"
     },
@@ -5608,6 +5611,9 @@
       "policy": "source-function-report"
     },
     "tools/audit-tools/zoew/scripts/zto-edge-bundle.mjs": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/scripts/zto-edge-runtime-driver.mjs": {
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/source-function-reachability.test.ts": {

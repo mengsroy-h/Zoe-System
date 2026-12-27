@@ -7,7 +7,7 @@ import { fieldValue, focusField, setFieldValue } from '../app/refs';
 import { domText, viewState } from '../core/view-state';
 import { dataState, firebaseState, uiState } from '../core/state';
 import { captureClockOperation, getServerNow } from '../core/clock';
-import { RESTORE_IN_PROGRESS_CLOSE_TEXT, TRASH_FINAL_CONFIRM_NOTE, ZTO_SIGNED_REOPEN_TEXT, normalizeStoredPhone } from '../core/text';
+import { RESTORE_IN_PROGRESS_CLOSE_TEXT, TRASH_CLAIM_CLOSE_TEXT, TRASH_FINAL_CONFIRM_NOTE, ZTO_SIGNED_REOPEN_TEXT, normalizeStoredPhone } from '../core/text';
 import { getFormattedDate } from '../core/timezone';
 import { applyBarcodeCloseState, barcodeEntriesOf, barcodeZtoSigned, itemHasRestoreMarkers, normalizeBarcodesOf, rowCodes, stampBarcodeCloser, stampTrashPolicy, stripHistoryOnlyMarkers, trashEntryIsFinal } from '../domain/barcode';
 import { deviceCloserKey } from './device-info';
@@ -264,6 +264,7 @@ export async function toggleCloseStatus(id?) {
     let serverPickupMarks = null;
     let signedRefused = false;
     let restoreHeld = false;
+    let claimHeld = false;
     let basisHeld = false;
     let rowBusy = false;
     const pickupJournal = pickupIntentTracker(closeIsCurrent, id);
@@ -357,7 +358,7 @@ export async function toggleCloseStatus(id?) {
             if (acknowledged !== null && (!basisHeld || pickupJournal.originalCloseAborted(closeResult))) pickupJournal.cancel();
             revertCloseLocally();
             pickupJournal.finish();
-            showToast(signedRefused ? ZTO_SIGNED_REOPEN_TEXT : restoreHeld ? RESTORE_IN_PROGRESS_CLOSE_TEXT : rowBusy ? '⏳ បញ្ជីនេះកំពុងផ្ទៀងប្រាក់ — ស្ថានភាពថ្មីមិនត្រូវបានរក្សាទុក។ សូមរង់ចាំបន្តិច រួចសាកម្តងទៀត។' : '⚠️ បញ្ជីនេះត្រូវបានផ្លាស់ប្តូរ ឬលុបពីឧបករណ៍ផ្សេង — ស្ថានភាពថ្មីមិនត្រូវបានរក្សាទុក។');
+            showToast(signedRefused ? ZTO_SIGNED_REOPEN_TEXT : restoreHeld ? RESTORE_IN_PROGRESS_CLOSE_TEXT : claimHeld ? TRASH_CLAIM_CLOSE_TEXT : rowBusy ? '⏳ បញ្ជីនេះកំពុងផ្ទៀងប្រាក់ — ស្ថានភាពថ្មីមិនត្រូវបានរក្សាទុក។ សូមរង់ចាំបន្តិច រួចសាកម្តងទៀត។' : '⚠️ បញ្ជីនេះត្រូវបានផ្លាស់ប្តូរ ឬលុបពីឧបករណ៍ផ្សេង — ស្ថានភាពថ្មីមិនត្រូវបានរក្សាទុក។');
             return false;
         }
         if (acknowledged !== undefined) serverPickupMarks = acknowledged;
@@ -387,6 +388,7 @@ export async function toggleCloseStatus(id?) {
             serverApplied = false;
             serverPickupMarks = null;
             signedRefused = false;
+            claimHeld = false;
             basisHeld = false;
             rowBusy = rowOperationActive(currentItem);
             if (rowBusy) { basisHeld = true; return; }
@@ -404,6 +406,7 @@ export async function toggleCloseStatus(id?) {
             if (planned) {
                 restoreHeld = !!planned.restoreHeld;
                 signedRefused = !!planned.signed;
+                claimHeld = !!planned.claimed;
                 if (planned.kind === 'conflict') { basisHeld = true; return; }
                 serverPickupMarks = planned.marks;
                 pickupScanDate = currentItem.scanDate;

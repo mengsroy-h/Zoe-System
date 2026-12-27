@@ -4,6 +4,7 @@ import { APP_VERSION } from '../../core/version';
 import { elapsedSince } from '../../core/elapsed';
 import { safeFocusScanner } from '../../core/timezone';
 import { resumeInterruptedCleanups, runScheduledCleanup } from '../../domain/cleanup';
+import { releaseExpiredTrashClaims } from '../../domain/trash-claim';
 import { initAppLock, setAppLockPinFocusOptions } from '../../features/app-lock';
 import { initBiometricUi } from '../../features/biometric';
 import { applySetupLinkFromUrl } from '../../features/config';
@@ -205,6 +206,7 @@ function startPeriodicTasks(scope: LifecycleScope): void {
         refreshZtoPalmSession();
         probeDatabaseLivenessIfIdle();
         checkPackageCountGuard();
+        void releaseExpiredTrashClaims();
         runShopExpiryLicenseCheck();
     });
     scope.listen(document, 'visibilitychange', () => {

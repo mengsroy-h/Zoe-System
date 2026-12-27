@@ -41,7 +41,8 @@ paths:
   only a claim's owner can remove that barcode, so a lost reply is decided by the token on the server (claim: our token on every stamped barcode ➜ applied ·
   move: our token still there ➜ not applied, gone ➜ applied) ⛔ never by comparing a value another device could have produced · a barcode another
   operation holds is skipped by cleanup, answered «busy» by Remove and Delete, and keeps Delete all off its row (`itemHasLiveTrashClaim()` ➜
-  `CLEAR_HISTORY_IN_PROGRESS`) · a claim older than `trashClaimPolicy().staleMs` or stamped past `futureMs` holds nothing (taken over); a move
+  `CLEAR_HISTORY_IN_PROGRESS`) · a claim older than `trashClaimPolicy().staleMs` or stamped past `futureMs` holds nothing (taken over, and
+  `releaseExpiredTrashClaims()` strips it on the 60 s cycle of any device ⛔ never leave it: closing and reopening refuse every claim); a move
   never uses an own claim older than `refreshMs` (the next round re-stamps it) and releases, in the same write, its own claims on barcodes no longer
   eligible · an operation that ends without consuming its claims releases them through the database, SDK and generation it captured
   (`trashClaimOwner()`) ⛔ never through the live session · claim startup awaits its device journal before sending (`zoew_trash_claims_v2`,
@@ -49,6 +50,7 @@ paths:
   `ownLeftoverTrashClaim()` permits immediate reuse only within the same document and shop, after the live operation has ended.
   `resumeInterruptedCleanups()` releases another document's recorded claim only after acquiring its available Web Lock, or after the server lease
   expires when that lock cannot establish ownership. Legacy v1 journals remain untouched; older tabs cannot read new claim records.
+  A release that meets an empty SDK cache under a stale history view answers `null` (the server compares and calls again) ⛔ never `undefined` (the SDK gives up unasked).
   Recovery still writes through the captured server owner, retaining the journal until a commit or a fresh history view proves the row gone;
   stale local absence never proves release. Shared local storage is not transactional. Trash copies omit claim fields (`stripHistoryOnlyMarkers()`),
   and history writers retain barcode fields outside their own operation.

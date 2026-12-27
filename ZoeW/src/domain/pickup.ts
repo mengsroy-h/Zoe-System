@@ -793,7 +793,7 @@ function pickupClosePlanState(entry, item) {
     const barcodes = plan.targets.map((target) => all.filter((barcode) => pickupBarcodeKey(barcode?.code) === target.key));
     if (barcodes.some((found) => found.length !== 1)) return { kind: 'conflict' };
     const selected = barcodes.map((found) => found[0]);
-    if (selected.some((barcode) => barcode.trashClaim !== undefined || barcode.trashClaimAt !== undefined)) return { kind: 'conflict' };
+    if (selected.some((barcode) => barcode.trashClaim !== undefined || barcode.trashClaimAt !== undefined)) return { kind: 'conflict', claimed: true };
     if (!plan.desiredClosed && selected.some(barcodeZtoSigned)) return { kind: 'conflict', signed: true };
     const bases = selected.map((barcode) => pickupCloseBasis(item, barcode));
     const changed = plan.targets.filter((target) => target.closed !== plan.desiredClosed);
@@ -1037,7 +1037,7 @@ async function pickupForeignCloseSatisfied(entry, context) {
     return { item: truth.history.find((item) => item.id === entry.item), record: after };
 }
 
-type PickupCloseApplication = { kind: string; item?: any; marks?: any[]; signed?: boolean; restoreHeld?: boolean };
+type PickupCloseApplication = { kind: string; item?: any; marks?: any[]; signed?: boolean; claimed?: boolean; restoreHeld?: boolean };
 
 function applyPickupClosePlan(entry, item): PickupCloseApplication {
     if (!entry || entry.stage !== 'started' || entry.scope !== liveShopScope() || entry.uid !== firebaseState.auth?.currentUser?.uid) return { kind: 'conflict' };

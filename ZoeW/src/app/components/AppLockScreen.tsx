@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { firebaseState, securityState } from '../../core/state';
 import { sessionVerificationRequired } from '../../core/session-verification';
 import { viewState } from '../../core/view-state';
+import { focusAppLockPin } from '../../features/app-lock';
 import { onAct } from '../actions';
 import { useStoreValue } from '../hooks/useStore';
 import { refTo } from '../refs';
@@ -52,6 +53,14 @@ export function AppLockScreen() {
     const biometricVisible = useStoreValue(viewState, (s) => s.appLockBiometricVisible);
     const busy = useStoreValue(securityState, (s) => s.appLockBusy);
     const forgetAsked = useStoreValue(viewState, (s) => s.appLockForgetAsked) && !verifying;
+    const wasVerifying = useRef(false);
+    useEffect(() => {
+        const cardEnded = wasVerifying.current && !verifying;
+        wasVerifying.current = verifying;
+        if (!cardEnded) return undefined;
+        const timer = setTimeout(focusAppLockPin, 0);
+        return () => clearTimeout(timer);
+    }, [verifying]);
     return (
         <div className={open ? 'app-lock is-open' : 'app-lock'} id="appLockScreen" aria-hidden={open ? 'false' : 'true'}>
             {verifying && <SessionVerificationCard expired={expired} />}

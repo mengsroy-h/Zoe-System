@@ -1,8 +1,8 @@
 import { rowOperationActive } from '../services/row-operation-lock';
-import { firebaseState } from '../core/state';
+import { dataState, firebaseState } from '../core/state';
 import { captureClockOperation, getServerClockBounds, getServerNow } from '../core/clock';
 import { appLocalStore, safeStoreGet, safeStoreRemove, safeStoreSet } from '../core/storage';
-import { liveShopScope } from '../core/shop-scope';
+import { liveShopScope, shopScopePending } from '../core/shop-scope';
 import { barcodeEntriesOf, ensureBarcodeArrayForItem, itemHasRestoreMarkers, normalizeBarcodesOf, stripTrashClaim } from './barcode';
 import { dbOp, dbOpStalled } from '../services/network';
 import { dbListenerViewIsStale } from '../services/db-listeners';
@@ -164,7 +164,9 @@ export function releaseTrashClaims(itemId, token, owner = trashClaimOwner(), sta
         held = false;
         blocked = rowOperationActive(item) || !!clock && !clock.current();
         if (blocked) return;
-        if (!trashClaimOwnerIsCurrent(owner) || !item || typeof item !== 'object') return;
+        if (!trashClaimOwnerIsCurrent(owner)) return;
+        if (item === null && dbListenerViewIsStale(DB_LISTENER_KEY_HISTORY)) return null;
+        if (!item || typeof item !== 'object') return;
         if (staleOnly && barcodeEntriesOf(item.barcodes).some(({ barcode }) => barcode?.trashClaim === token && trashClaimMayBeLive(barcode))) {
             held = true;
             return;
@@ -252,5 +254,24 @@ export async function releaseLeftoverTrashClaims(scope, isCurrent) {
                 await releaseTrashClaims(record.itemId, record.token, owner, true);
             }
         } catch (e) {}
+    }
+}
+
+const expiredClaimSweeps = new Set();
+
+export async function releaseExpiredTrashClaims() {
+    if (!firebaseState.isDatabaseConnected || shopScopePending() || dbListenerViewIsStale(DB_LISTENER_KEY_HISTORY) || !getServerClockBounds()) return;
+    const owner = trashClaimOwner();
+    for (const item of [...(dataState.scanHistory || [])]) {
+        if (!item || rowOperationActive(item)) continue;
+        const expired = new Set<string>(barcodeEntriesOf(item.barcodes)
+            .filter(({ barcode }) => barcode && typeof barcode.trashClaim === 'string' && !liveTrashClaims.has(barcode.trashClaim) && !trashClaimMayBeLive(barcode))
+            .map(({ barcode }) => barcode.trashClaim));
+        for (const token of expired) {
+            const sweep = item.id + '|' + token;
+            if (expiredClaimSweeps.has(sweep)) continue;
+            expiredClaimSweeps.add(sweep);
+            try { await releaseTrashClaims(item.id, token, owner, true); } finally { expiredClaimSweeps.delete(sweep); }
+        }
     }
 }

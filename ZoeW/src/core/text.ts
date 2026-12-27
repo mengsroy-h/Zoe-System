@@ -25,6 +25,8 @@ export const ZTO_RESTORE_FINAL_TEXT = '🔒 កញ្ចប់នេះមិន
 
 export const RESTORE_IN_PROGRESS_CLOSE_TEXT = '⏳ កញ្ចប់នេះកំពុងស្តារពីធុងសំរាម — សូមបញ្ចប់ការស្តារ (⏳🔄 ក្នុង 🗑️) មុនបិទ ឬបើក។';
 
+export const TRASH_CLAIM_CLOSE_TEXT = '⏳ កញ្ចប់នេះកំពុងលុប ឬដកមិនទាន់ចប់ — ស្ថានភាពថ្មីមិនត្រូវបានរក្សាទុក។ សូមរង់ចាំបន្តិច រួចសាកម្តងទៀត · បើនៅដដែល សូមបើក App លើឧបករណ៍ដែលកំពុងលុប ឬដក។';
+
 export const TRASH_FINAL_CONFIRM_NOTE = '\n⚠️ ZTO Login ឬកញ្ចប់ Sign រួចក្នុង ZTO ៖ ចូលធុងសំរាមហើយមិនអាចស្តារបានទេ។';
 
 export const STATS_DAILY_VIEW_KEYS = [DB_LISTENER_KEY_DAILY_REVENUE, DB_LISTENER_KEY_HISTORY, DB_LISTENER_KEY_DELETED];

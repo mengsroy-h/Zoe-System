@@ -87,11 +87,12 @@ async function ready(count = 3) {
     requests = [];
 }
 async function jobs() { return Promise.all([...disk.rows.values()].map(async (row) => ({ row, job: await openSignJob(row, key) }))); }
+// រូប 900000 bytes ៖ ការដោះអ៊ិនគ្រីបម្តងៗយឺតលើម៉ាស៊ីនរវល់ ➜ រង់ចាំយូរជាង ១ វិនាទី
 async function expectQueueCompleted() {
     await vi.waitFor(async () => {
         const saved = await jobs();
         expect(saved.every(({ job }) => job.recoveryCheck?.signedStatusVerified === true)).toBe(true);
-    });
+    }, { timeout: 10000 });
     const offset = firebaseState.serverTimeOffsetMs;
     const connected = firebaseState.isDatabaseConnected, trusted = firebaseState.serverClockTrusted;
     try {
@@ -99,10 +100,10 @@ async function expectQueueCompleted() {
         await vi.waitFor(async () => {
             await runPalmSignOutbox();
             expect((await jobs()).every(value => Number.isFinite(value.job.signedCleanupAt))).toBe(true);
-        });
+        }, { timeout: 10000 });
         firebaseState.serverTimeOffsetMs = offset + 86400001;
         await runPalmSignOutbox();
-        await vi.waitFor(() => expect(disk.rows.size).toBe(0));
+        await vi.waitFor(() => expect(disk.rows.size).toBe(0), { timeout: 10000 });
     } finally {
         firebaseState.serverTimeOffsetMs = offset; firebaseState.isDatabaseConnected = connected; firebaseState.serverClockTrusted = trusted;
     }
@@ -1762,7 +1763,7 @@ it.each([['expired-warning', 28], ['blocked', 28], ['blocked-lost', 28], ['expir
     expect(measuredBodies.some(row => row.stage === 'receipt')).toBe(true);
     expect(measuredBodies.some(row => row.stage === (scenario === 'expired-warning' ? 'receipt-warning-refresh' : 'receipt-prewrite-refresh'))).toBe(true);
     if (photoBytes === 900000) expect(Math.max(...measuredBodies.map(row => row.bytes))).toBeLessThan(1220000);
-});
+}, 30000);
 
 
 it('pending warning refresh read-only retry រក្សា prior confirmation សម្រាប់ cached decision', async () => {

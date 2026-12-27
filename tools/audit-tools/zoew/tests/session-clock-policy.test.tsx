@@ -174,6 +174,49 @@ it('ផ្ទាំងផ្ទៀងផ្ទាត់បាំងទិន្�
     expect(document.body.classList.contains('app-locked')).toBe(false);
 });
 
+async function verifyBehindPin(before: () => void = () => {}) {
+    firebaseState.sessionExpiryCheck = 'unverified';
+    step(() => { securityState.appIsLocked = true; viewState.appLockOpen = true; before(); });
+    mount(<AppLockScreen />);
+    const pin = document.getElementById('appLockPinInput') as HTMLInputElement;
+    pin.value = '1357';
+    pin.blur();
+    expect(document.querySelector('[data-session-verification]')).not.toBeNull();
+    await new Promise((done) => setTimeout(done, 5));
+    expect(document.activeElement).not.toBe(pin);
+    step(sample);
+    await runSessionExpiryCheck();
+    step(() => {});
+    expect(document.querySelector('[data-session-verification]')).toBeNull();
+    await new Promise((done) => setTimeout(done, 5));
+    return pin;
+}
+
+it('ផ្ទាំងផ្ទៀងផ្ទាត់វគ្គបិទ ហើយ App នៅចាក់សោ ៖ cursor ត្រឡប់ទៅប្រអប់ PIN ហើយលេខដែលវាយមុននៅដដែល (A1010)', async () => {
+    const pin = await verifyBehindPin();
+    expect(document.activeElement).toBe(pin);
+    expect(pin.value).toBe('1357');
+    expect(securityState.appIsLocked).toBe(true);
+});
+
+it('ផ្ទាំង «ភ្លេច PIN?» កំពុងបើក ៖ cursor មិនត្រូវប្លន់ទៅប្រអប់ PIN ដែលលាក់ (A1010)', async () => {
+    const pin = await verifyBehindPin(() => { viewState.appLockForgetAsked = true; });
+    expect(document.activeElement).not.toBe(pin);
+    viewState.appLockForgetAsked = false;
+});
+
+it('App មិនចាក់សោ ៖ ការផ្ទៀងផ្ទាត់វគ្គរួច មិនប្លន់ cursor ពីប្រអប់ដែលមនុស្សកំពុងប្រើ (A1010)', async () => {
+    firebaseState.sessionExpiryCheck = 'unverified';
+    mount(<><AppLockScreen /><input id="workBox" /></>);
+    const box = document.getElementById('workBox') as HTMLInputElement;
+    box.focus();
+    step(sample);
+    await runSessionExpiryCheck();
+    step(() => {});
+    await new Promise((done) => setTimeout(done, 5));
+    expect(document.activeElement).toBe(box);
+});
+
 it('ពេលមិនទាន់ផ្ទៀងផ្ទាត់ សកម្មភាព និង Android Back មិនបើកទិន្នន័យពីក្រោយផ្ទាំង', () => {
     firebaseState.sessionExpiryCheck = 'unverified';
     act('switchAppPage', 'data');

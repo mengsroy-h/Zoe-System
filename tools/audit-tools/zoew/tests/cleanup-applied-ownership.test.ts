@@ -6,7 +6,7 @@ import { dataState, firebaseState, uiState, ztoState } from '../../../../ZoeW/sr
 import { getServerNow, resetServerClock } from '../../../../ZoeW/src/core/clock';
 import { beginCleanupOperation, releaseCleanupOperation, claimAndCleanupItem, claimCleanupTrashSlot, cleanupInFlight, cleanupJournalLive, cleanupPartialTrashId, markCleanupJournalLive, noteCleanupJournalEntry, readCleanupJournal, releaseCleanupJournalLive, resumeCleanupJournalEntry } from '../../../../ZoeW/src/domain/cleanup';
 import { dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
-import { ABANDON_AGE_MS, TWO_HOURS_MS } from '../../../../ZoeW/src/features/session';
+import { ABANDON_AGE_MS, TWO_HOURS_MS } from '../../../../ZoeW/src/domain/time-limits';
 import { CLEANUP_JOURNAL_KEY } from '../../../../ZoeW/src/core/storage-keys';
 import { deleteSingleItem } from '../../../../ZoeW/src/features/entry-ops';
 import { removeSingleBarcode } from '../../../../ZoeW/src/features/barcode-ops';

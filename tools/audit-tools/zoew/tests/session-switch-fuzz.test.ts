@@ -28,7 +28,7 @@ import { activeRestoreClaims, cancelBlockedRestore, executePermanentDelete, exec
 import { addOrUpdateEntry } from '../../../../ZoeW/src/features/scan-action';
 import { enqueueScannedBarcodes, importScanQueue, resetScanQueue, scanQueueState } from '../../../../ZoeW/src/features/scan-queue';
 import { lookupFastCache } from '../../../../ZoeW/src/features/auto-lookup';
-import { ABANDON_AGE_MS, TWO_HOURS_MS } from '../../../../ZoeW/src/features/session';
+import { ABANDON_AGE_MS, TWO_HOURS_MS } from '../../../../ZoeW/src/domain/time-limits';
 import { activeClearHistoryClaims } from '../../../../ZoeW/src/ui/history-render';
 import { ZTO_TRASH_MODE_ACTIVE_MS, ZTO_TRASH_MODE_PATH, markZtoTrashMode, noteZtoTrashMode, pruneZtoTrashMode, resetZtoTrashMode, withdrawLeftZtoTrashModes, withdrawZtoTrashMode, ztoTrashModeDeviceKey } from '../../../../ZoeW/src/services/zto-trash-mode';
 import { ZTO_SWEEP_LANE_PATH, claimZtoSweepLane, noteZtoSweepLane, resetZtoSweepLane, ztoSweepLaneTurn } from '../../../../ZoeW/src/services/zto-sweep-lane';

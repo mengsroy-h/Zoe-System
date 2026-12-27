@@ -21,7 +21,7 @@ import { getServerNow } from '../../../../ZoeW/src/core/clock';
 import { appLocalStore } from '../../../../ZoeW/src/core/storage';
 import { dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
 import { CLEANUP_KEY_SWEEP_GRACE_MS, claimAndCleanupItem, cleanupInFlight, cleanupJournalLive, runCleanupLedgerKeySweep, trashRetentionMs } from '../../../../ZoeW/src/domain/cleanup';
-import { RETURNED_TRASH_RETENTION_MS } from '../../../../ZoeW/src/features/session';
+import { RETURNED_TRASH_RETENTION_MS } from '../../../../ZoeW/src/domain/time-limits';
 import { TRASH_REASON_META, buildTrashGroups, trashDisplayReasonOf, trashReasonOf } from '../../../../ZoeW/src/features/trash';
 import { removedParcelsView } from '../../../../ZoeW/src/features/notifications';
 import { activeRestoreClaims, executeRestoreItem, restoreLedgerKeyFor } from '../../../../ZoeW/src/features/restore';

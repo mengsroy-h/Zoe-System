@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { dataState, firebaseState, uiState } from '../../../../ZoeW/src/core/state';
 import { viewState } from '../../../../ZoeW/src/core/view-state';
 import { dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
-import { ABANDON_AGE_MS, RETURNED_TRASH_RETENTION_MS } from '../../../../ZoeW/src/features/session';
+import { ABANDON_AGE_MS, RETURNED_TRASH_RETENTION_MS } from '../../../../ZoeW/src/domain/time-limits';
 import { CHINA_HOLD_MS } from '../../../../ZoeW/src/domain/origin-hold';
 import * as notifications from '../../../../ZoeW/src/features/notifications';
 import { openNotifyDrawer } from '../../../../ZoeW/src/features/notifications';

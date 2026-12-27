@@ -44,16 +44,6 @@ import { SESSION_ENDED_TEXT, localAuthSessionCurrent, localLogoutIntent } from '
 
 export const FOUR_HOURS_MS = 4 * 60 * 60 * 1000;
 
-export const TWO_HOURS_MS = 2 * 60 * 60 * 1000;
-
-export const ABANDON_AGE_MS = 7 * 24 * 60 * 60 * 1000;
-
-export const RETURNED_TRASH_RETENTION_MS = 2 * 24 * 60 * 60 * 1000;
-
-export const TRASH_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
-
-export const TRASH_WRITE_SLOW_NOTICE_MS = 15000;
-
 export function clearRememberedSession(keepEmail) {
     sessionAuthTime = null;
     safeStoreRemove(appLocalStore, 'zoew_login_time');

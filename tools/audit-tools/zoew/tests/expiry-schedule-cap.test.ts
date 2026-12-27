@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ABANDON_AGE_MS } from '../../../../ZoeW/src/features/session';
+import { ABANDON_AGE_MS } from '../../../../ZoeW/src/domain/time-limits';
 import { expiryScheduleTimes, NOTIFY_SCHEDULE_MAX, NOTIFY_SCHEDULE_STEP_MS } from '../../../../ZoeW/src/features/notifications';
 
 const NOW = Date.UTC(2026, 9, 26, 3);

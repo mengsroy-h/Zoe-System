@@ -13,7 +13,7 @@ import { collectedMarksFor, healPickupKeysLeftRow, holdCollectedSettle, markColl
 import { capturePickupContext, getPickupPhoneKey, markPickupBarcodes, pickupBarcodeKey, pickupIntentTracker, preparePickupClose, failPickupClose } from '../domain/pickup';
 import { beginTrashClaim, claimTrashBarcodes, trashClaimOwned } from '../domain/trash-claim';
 import { clearScannedRemovalInFlight } from './scan-remove';
-import { TRASH_WRITE_SLOW_NOTICE_MS } from './session';
+import { TRASH_WRITE_SLOW_NOTICE_MS } from '../domain/time-limits';
 import { armLateCommit, dbOp, dbOpStalled, notifyIfSlow, retryAsync, viewListModalShowing } from '../services/network';
 import { refreshCurrentHistoryView } from '../ui/history-refresh';
 import { askInApp } from '../ui/ask';

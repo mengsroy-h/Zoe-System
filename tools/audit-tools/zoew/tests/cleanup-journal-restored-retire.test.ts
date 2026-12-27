@@ -13,7 +13,7 @@ import { claimAndCleanupItem, cleanupInFlight, cleanupJournalLive, readCleanupJo
 import { activeRestoreClaims, executeRestoreItem } from '../../../../ZoeW/src/features/restore';
 import { removeSingleBarcode } from '../../../../ZoeW/src/features/barcode-ops';
 import { deleteSingleItem } from '../../../../ZoeW/src/features/entry-ops';
-import { ABANDON_AGE_MS } from '../../../../ZoeW/src/features/session';
+import { ABANDON_AGE_MS } from '../../../../ZoeW/src/domain/time-limits';
 
 const HISTORY = 'zoew_scan_history_cod_dod';
 const TRASH = 'zoew_recently_deleted_cod_dod';

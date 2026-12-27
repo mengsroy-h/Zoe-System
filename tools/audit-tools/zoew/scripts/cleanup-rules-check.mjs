@@ -45,9 +45,9 @@ const D15 = '2026-09-15';
 const D14 = '2026-09-14';
 
 /* ⛔ ព្រំដែនអានចេញពីកូដពិត — មិនមែនលេខថេរទី ២ */
-const sessionSrc = fs.readFileSync(path.join(ROOT, 'src/features/session.ts'), 'utf8');
+const limitsSrc = fs.readFileSync(path.join(ROOT, 'src/domain/time-limits.ts'), 'utf8');
 const readMs = (name) => {
-    const m = sessionSrc.match(new RegExp('export const ' + name + ' = ([0-9 *]+);'));
+    const m = limitsSrc.match(new RegExp('export const ' + name + ' = ([0-9 *]+);'));
     if (!m) throw new Error('រក ' + name + ' មិនឃើញ');
     return m[1].split('*').reduce((a, b) => a * Number(b.trim()), 1);
 };

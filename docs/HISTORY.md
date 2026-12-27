@@ -108,6 +108,18 @@
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
 
+### ZoeW [2.50.306] — 2026-12-27 · 🧭 ថេរពេលវេលារបស់កញ្ចប់រស់នៅ `src/domain` (ឥរិយាបថ App មិនប្តូរ)
+
+**ZoeW** (`zoew-v568` ➜ `zoew-v570`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ គ្មាន SQL · rules · env · package ថ្មី · Function · Android native · ឯកសារជាប់សោ។ លេខ `2.50.305` ទុកសម្រាប់ PR #519។
+
+- **`src/domain/time-limits.ts`** (ថ្មី) ៖ `TWO_HOURS_MS` · `ABANDON_AGE_MS` · `TRASH_RETENTION_MS` · `RETURNED_TRASH_RETENTION_MS` · `TRASH_WRITE_SLOW_NOTICE_MS` ផ្លាស់ពី `src/features/session.ts` ដោយឈ្មោះ និងតម្លៃដដែល។ `FOUR_HOURS_MS` (អាយុ session) នៅកន្លែងដើម។
+
+#### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
+
+- អ្នកប្រើមិនឃើញអ្វីខុសទេ ៖ រយៈពេល ២ ម៉ោង · ៧ ថ្ងៃ · ២ ថ្ងៃ · ៣០ ថ្ងៃ នៅដដែល។
+- អ្នកយាម ៖ `npm --prefix ZoeW run rules:check` · `scan-month-fixture-date-test` អានថេរពីឯកសារថ្មី។
+- **សកម្មភាពដោយដៃ** ៖ គ្មាន។ ទូរស័ព្ទ APK ដំឡើងកំណែថ្មីពេលណាក៏បាន។
+
 ### ZoeW [2.50.304] — 2026-12-27 · 💰 «កែប្រែ COD, DOD & កញ្ចប់ដោយដៃ» លើ Firebase ៖ ថ្ងៃ និងខែចុះក្នុងការសរសេរតែមួយ (A1017–A1019)
 
 **ZoeW** (`zoew-v567` ➜ `zoew-v568`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ គ្មាន SQL · rules · env · package ថ្មី · Function · Android native · ឯកសារជាប់សោ។ ហាង Supabase មិនប៉ះ។
@@ -862,6 +874,13 @@ iPhone ៖ ផ្ទាំង Sign លេចមកដោយរលាយ (មិ�
 App បិទ ឬបណ្តាញដាច់ពេលការសម្អាតស្វ័យប្រវត្តិទើបចាប់ផ្តើមលើថ្ងៃ ឬខែដែលគ្មាន ring ➜ បើកវិញ ការស្កេន និងការរក្សាទុកដំណើរការធម្មតា (មុននេះ ៖ ហាង Firebase ពេលឧបករណ៍ផ្សេងស្កេនថ្ងៃនោះមុនបើកវិញ ឬឧបករណ៍គ្មាន Web Locks ➜ រាល់ការសរសេរ «រង់ចាំផ្ទៀងផ្ទាត់» រហូតម្ចាស់ចុច ☰ ឧបករណ៍ ➜ «លុបការសរសេររង់ចាំ» · ហាង Supabase ៖ ការផ្ញើម្តងទៀតត្រូវបដិសេធ ឬបើកវិញក្រោយ ២៤ ម៉ោងហើយថ្ងៃនោះប្រែ ➜ ដូចគ្នា)។ អ្នកយាម ៖ `tools/audit-tools/zoew/tests/cleanup-anchor-recovery.test.ts` (ថ្មី ១៣ ករណី · `cleanupLedgerPrior()` · `commitDailyRevenueDelta()` ពិត · Firebase `withTransactionOutcomeResolution` + native write recovery · Supabase adapter ពិត) ៖ `main` `d91ae18` FAIL ៦ · វិធី `txAdvisory` (`ad6b0cb`) FAIL ៧ លើ ១១ ករណីដំបូង · ក្រោយកែ 13/13។ សកម្មភាពដោយដៃ ៖ គ្មាន។ ជួរ anchor ដែល 2.50.264 កត់រួចលើឧបករណ៍សាកល្បង មានរាងដូចគ្នា ➜ បើក 2.50.265 ម្តង ➜ recovery ដោះស្រាយដោយខ្លួនឯង។ ករណីដែលនៅសល់ (ការសរសេរ ledger ផ្សេងគណនាលើ anchor ហើយ anchor មិនដែលចុះ ហើយឧបករណ៍ផ្សេងប្តូរថ្ងៃនោះមុនបើកវិញ) នៅ HOLD ដូចមុន ➜ «លុបការសរសេររង់ចាំ»។
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
+
+### 2026-12-27 · សំណើម្ចាស់គម្រោង ៖ កាត់ import ពី `src/domain` ឡើងលើ · ជំហាន ១ ថេរពេលវេលា (ZoeW 2.50.306)
+
+- **វាស់លើ `e1a66d8`** ៖ ៨ ឯកសារ domain · ២៥ import · ៥១ ឈ្មោះ ពី `src/features` និង `src/ui`។ ក្រោយផ្លាស់ ៖ ៦ · ២២ · ៤៣។ `barcode.ts` និង `origin-hold.ts` ស្អាត · `cleanup.ts` លែង import ពី `features/session`។
+- **ភស្តុតាងថាឥរិយាបថមិនប្តូរ** ៖ test ២៩ ឯកសារ (១១៣០ ករណី) ដែលអានថេរពីកន្លែងចាស់ បៃតងដោយមិនកែអក្សរណា ពេលមាន re-export បណ្តោះអាសន្ន ➜ បន្ទាប់មកប្តូរតែផ្លូវ import · `rules:check` លើកូដមុន និងក្រោយ ៖ ៨៥/៨៥ ដូចគ្នា · `money-core.js` មិនប្រែ។
+- **លំដាប់រត់ module** ៖ ការដក import ក្នុងវង់ជុំប្តូរលំដាប់ ៩៩ module ក្នុង bundle។ អានដោយ AST ៖ កូដ top-level អានអថេររបស់ module ផ្សេង ១០០ កន្លែង ➜ គ្មានមួយអានមុនវាកើត (មុន ០ · ក្រោយ ០ · ផ្លាស់អថេរ ៣ ទៅចុងដោយចេតនា ➜ ចាប់បានទាំង ៣)។
+- **ដែនកំណត់** ៖ `ZTO_STATUS_TTL_MS` នៅ `features/zto-status.ts` ព្រោះឯកសារនោះជាប់សោ ZTO។
 
 ### 2026-12-27 · ការកែស្ថិតិដោយដៃលើ Firebase ចុះថ្ងៃ និងខែដាច់គ្នា (A1017 · ZoeW 2.50.304)
 
@@ -1736,7 +1755,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `rules-duplicate-keys` | — | ផ្នែក ៣ · ផ្នែក ៧ |
 | `runall-runner-test` | ផ្នែក ២ | ផ្នែក ៧ · ផ្នែក ៩ |
 | `scan-engine-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៦ · ផ្នែក ៨ · ផ្នែក ៩ |
-| `scan-month-fixture-date-test` | — | ផ្នែក ៩ |
+| `scan-month-fixture-date-test` | ផ្នែក ១ | ផ្នែក ៩ |
 | `scan-month-orchestration-test` | ផ្នែក ២ | ផ្នែក ៩ |
 | `scan-remove-mode-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `sdk-offline-boot-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៨ · ផ្នែក ៩ |

@@ -12,7 +12,7 @@ vi.mock('../../../../ZoeW/src/features/zto-palm-login', async (importOriginal) =
 
 import { firebaseState } from '../../../../ZoeW/src/core/state';
 import { getServerNow } from '../../../../ZoeW/src/core/clock';
-import { ABANDON_AGE_MS } from '../../../../ZoeW/src/features/session';
+import { ABANDON_AGE_MS } from '../../../../ZoeW/src/domain/time-limits';
 import { barcodeOrigin, noteKnownOrigins, originProbeHolds } from '../../../../ZoeW/src/features/origin-probe';
 
 const FIREBASE_HOST = 'https://shop.firebaseio.com';

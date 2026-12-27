@@ -6,7 +6,7 @@ import { getServerNow } from '../../../../ZoeW/src/core/clock';
 import { claimAndCleanupItem, cleanupInFlight, cleanupJournalLive, readCleanupJournal, resumeInterruptedCleanups, trashSendTracker } from '../../../../ZoeW/src/domain/cleanup';
 import { dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
 import { deleteSingleItem } from '../../../../ZoeW/src/features/entry-ops';
-import { ABANDON_AGE_MS } from '../../../../ZoeW/src/features/session';
+import { ABANDON_AGE_MS } from '../../../../ZoeW/src/domain/time-limits';
 
 // 🛡️ ម្ចាស់គម្រោង ៖ «ចាំជួយពនិត្យមើល ទិន្នន័យបាត់ 1» · «ចាំកែកូដហើយសាងកូដតេស្តនឹងអ្នកយាមកុំអោយកើតករណីហ្នឹងទៀត»
 // ធ្នូ 2026 ៖ ការសម្អាតស្វ័យប្រវត្តិ (ZTO ត្រឡប់) លុបជួរចេញពីប្រវត្តិ ហើយការសរសេរធុងសំរាមមិនដែលដល់ server ➜ កញ្ចប់ 1 មិននៅប្រវត្តិ

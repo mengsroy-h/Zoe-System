@@ -99,7 +99,7 @@ for (const mode of ['receipt', 'absent', 'foreign', 'extra']) it('native restart
     vi.stubGlobal('fetch', async (url: any) => Response.json(String(url).includes(SCAN_OPERATIONS_ROOT) ? receipt : null));
     const app = { options: { databaseURL: host } }; const db = { app };
     const auth = { app, currentUser: { uid: 'user', getIdToken: async () => 'fixture' } };
-    const sent = vi.fn(async () => {});
+    const sent = vi.fn(async (_ref: unknown, _patch: Record<string, unknown>) => {});
     const raw = { getAuth: () => auth, getDatabase: () => db, ref: (_db: any, path = '') => ({ toString: () => host + '/' + path }),
         update: sent, set: sent, runTransaction: vi.fn(), deleteApp: async () => {}, get: async () => ({ val: () => null }) };
     const sdk = withTransactionOutcomeResolution(raw); sdk.getAuth(app); sdk.getDatabase(app);
@@ -109,11 +109,11 @@ for (const mode of ['receipt', 'absent', 'foreign', 'extra']) it('native restart
     acceptFixtureSession();
     try {
         const verdict = await sdk.set(sdk.ref(db, 'zoew_settings/exchange_rate'), 4200).then(() => 'sent', (error: any) => error.code);
-        const proven = mode === 'receipt';
-        expect(verdict).toBe(proven ? 'sent' : 'write_recovery_pending');
-        expect(sent).toHaveBeenCalledTimes(proven ? 1 : 0);
-        expect(journal.list(scope, 'firebase')).toHaveLength(proven ? 0 : 1);
-        expect(nativeWriteRecoveryState(db).blocked).toBe(proven ? 0 : 1);
+        const held = mode === 'extra';
+        expect(verdict).toBe(held ? 'write_recovery_pending' : 'sent');
+        expect(sent.mock.calls.map(([, patch]) => Object.keys(patch).filter(path => !path.startsWith('zoew_write_receipts/'))), 'ប្រាក់មិនដែលបូកម្ដងទៀត').toEqual(held ? [] : [['zoew_settings/exchange_rate']]);
+        expect(journal.list(scope, 'firebase')).toHaveLength(held ? 1 : 0);
+        expect(nativeWriteRecoveryState(db).blocked).toBe(held ? 1 : 0);
     } finally { await sdk.deleteApp(app); }
 });
 

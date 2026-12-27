@@ -23,7 +23,7 @@ vi.mock('../../../../ZoeW/src/features/phone-suggest', () => ({ hidePhoneSuggest
 vi.mock('../../../../ZoeW/src/features/locker', () => ({ expandedTrashGroups: new Set() }));
 vi.mock('../../../../ZoeW/src/services/scan-engine', () => ({ resetScanConfirm: vi.fn() }));
 vi.mock('../../../../ZoeW/src/features/batch-scan', () => ({ SCAN_FLOW_MODALS: [], resetBatchScan: vi.fn() }));
-vi.mock('../../../../ZoeW/src/features/config', () => ({ isPinFlowPending: () => false, checkPinAndOpenConfig: vi.fn() }));
+vi.mock('../../../../ZoeW/src/features/config', () => ({ isPinFlowPending: () => false, checkPinAndOpenConfig: vi.fn(), setupLinkInUse: () => null, continueSetupLink: vi.fn() }));
 vi.mock('../../../../ZoeW/src/features/config-qr', () => ({ closeConfigQrScanner: vi.fn() }));
 vi.mock('../../../../ZoeW/src/features/zto-palm-login', () => ({ resetZtoPalmRefresh: vi.fn(), cancelZtoPalmLogin: vi.fn() }));
 vi.mock('../../../../ZoeW/src/features/zto-list-sync', () => ({ ztoListSignedProbe: new Map() }));

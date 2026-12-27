@@ -3,7 +3,7 @@ import { uiState } from '../../core/state';
 import { APP_VERSION } from '../../core/version';
 import { NOTIFY_EXPIRY_HOURS_MAX, NOTIFY_GROUP_EXPIRY, NOTIFY_GROUP_REMOVED, NOTIFY_RETURN_DUE_TEXT, NOTIFY_RETURN_POLICY_TEXT, NOTIFY_RETURN_SOON_TEXT, NOTIFY_RETURN_STEP_TEXT, newerAppVersion, visibleNotifyFeed, type NotifyExpiryRow, type NotifyFeedItem, type NotifyRemovedRow, type NotifyRemovedView, type NotifyView } from '../../features/notifications';
 import { APK_ERROR_TEXT, type ApkReleaseState, type ApkUpdateState } from '../../features/apk-update';
-import { PUSH_STATUS_TEXT, type PushStatus } from '../../features/push';
+import { pushStatusText, type PushStatus } from '../../features/push';
 import type { ShopExpiryNotice } from '../../features/shop-expiry';
 import { isNativeApp } from '../../platform/native';
 import { onAct } from '../actions';
@@ -30,7 +30,7 @@ function PushSection({ status }: { status: PushStatus }) {
     return (
         <section className="notify-section" id="notifyPushSection">
             <div className="notify-section-title">📲 ជូនដំណឹងលើទូរស័ព្ទ</div>
-            <div className={cls} id="notifyPushStatus">{PUSH_STATUS_TEXT[status] || PUSH_STATUS_TEXT.unknown}</div>
+            <div className={cls} id="notifyPushStatus">{pushStatusText(status)}</div>
             {canToggle || status === 'busy' ? (
                 <button
                     type="button"

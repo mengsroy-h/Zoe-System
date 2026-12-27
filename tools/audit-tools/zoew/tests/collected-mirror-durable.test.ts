@@ -939,7 +939,7 @@ it.each(['barcode', 'whole'].flatMap(kind => ['present', 'missing', 'overwritten
     await resumeDoors();
     expect(actualMirror()).toEqual({ [DAY + '/MX1F0011']: { c: 4, d: 1 } });
     expect(actualMirror()).toEqual(expectedMirror());
-    if (proof === 'present') {
+    if (proof !== 'missing') {
         expect(getPath(PICKUP + '/' + DAY)).toEqual({ pickupRevision: pickupBefore.pickupRevision + 1, pickupResetEpoch: 0, packagesPickedUp: 1,
             pickedUpPhones: { [PHONE]: 1 }, pickedUpBarcodes: { MX1F0011: PHONE } });
         expect(pickupJournal()).toEqual([]);

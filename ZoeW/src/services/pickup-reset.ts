@@ -1,3 +1,4 @@
+import { elapsedSince } from '../core/elapsed';
 import { firebaseState } from '../core/state';
 import { liveShopScope } from '../core/shop-scope';
 import { appLocalStore, safeStoreRemove, safeStoreSet } from '../core/storage';
@@ -8,11 +9,14 @@ import { pickupResetAppliedReceipt, pickupResetAttemptId, pickupResetBatchHash, 
 import { dbOp, dbOpStalled } from './network';
 import { txReadServerValue, txRestUrl } from './tx-outcome';
 
-export const PICKUP_RESET_PENDING_TEXT = '⏳ Reset មិនទាន់ផ្ទៀងផ្ទាត់ — ភស្តុតាងការងារត្រូវបានរក្សាទុក។ សូមកុំ Reset ម្តងទៀត រហូតបានផ្ទៀងផ្ទាត់លទ្ធផល។';
+export const PICKUP_RESET_LANDING_MS = 5 * 60000;
+export const PICKUP_RESET_PENDING_TEXT = '⏳ Reset មិនទាន់ផ្ទៀងផ្ទាត់ — ភស្តុតាងការងារត្រូវបានរក្សាទុក។ សូមពិនិត្យអ៊ីនធឺណិត រង់ចាំ ៥ នាទី ហើយចុច Reset ម្តងទៀត ៖ App ពិនិត្យលទ្ធផលជាមួយ Server មុន។';
+export const PICKUP_RESET_CHECKED_TEXT = '✅ បានពិនិត្យ Reset មុនជាមួយ Server រួច — សូមមើលចំនួន «យករួច» ហើយចុច Reset ម្តងទៀត បើនៅត្រូវការ។';
 export const PICKUP_RESET_UNAVAILABLE_TEXT = '⏳ មិនអាចពិនិត្យភស្តុតាង Reset ក្នុងឧបករណ៍នេះបានទេ — មិនផ្ញើ Reset ថ្មី។ សូមពិនិត្យទំហំផ្ទុក និង Sync។';
 const PREFIX = 'zoew_pickup_reset_pending_v2:';
 const LEGACY = 'zoew_pickup_reset_pending_v1:';
 const active = new Map<string, string>();
+const answering = new Set<string>();
 const object = value => !!value && typeof value === 'object' && !Array.isArray(value);
 const text = value => typeof value === 'string' && value.length > 0;
 const nativeRealm = value => text(value) && !/[\s\u0000-\u001F\u007F]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/u.test(value);
@@ -73,7 +77,7 @@ function journalOf(value) {
             const attempt = day.attempts[attemptIndex], context = pickupResetContextOf(attempt?.context), cas = pickupResetCasOf(attempt?.casText);
             if (!context || !cas || cas.day !== day.day || attempt.tenant !== value.tenant || attempt.actorUid !== value.actorUid
                 || context.scope !== value.scope || context.batchId !== value.id || context.batchHash !== value.batchHash || context.day !== day.day
-                || !/^[a-f0-9]{64}$/.test(attempt.attemptId) || !['pending', 'applied', 'not-applied'].includes(attempt.outcome)
+                || !/^[a-f0-9]{64}$/.test(attempt.attemptId) || !['pending', 'applied', 'not-applied', 'lapsed'].includes(attempt.outcome)
                 || attemptIndex + 1 < day.attempts.length && attempt.outcome !== 'not-applied') return null;
             const expected = pickupResetAppliedReceipt(value.tenant, value.actorUid, context, attempt.attemptId, attempt.casText,
                 value.backend === 'native' ? 'native-day' : 'operation');
@@ -111,6 +115,11 @@ export function pickupResetPendingState(scope, uid, ownedKey?) {
         }
         return '';
     } catch (error) { return 'unavailable'; }
+}
+
+async function serverDay(owner, day) {
+    const ref = owner.sdk.ref(owner.db, 'zoew_daily_pickup_cod_dod/' + day), url = txRestUrl(ref);
+    return url ? txReadServerValue(url) : (await dbOp(owner.sdk.get(ref))).val();
 }
 
 function refusalStatus(owner) {
@@ -204,10 +213,7 @@ export async function runPickupResetBatch(dates, isCurrent = () => true, onAppli
                     if (!owns()) break days;
                     const ref = owner.sdk.ref(owner.db, 'zoew_daily_pickup_cod_dod/' + day.day);
                     let basis;
-                    try {
-                        const url = txRestUrl(ref);
-                        basis = url ? await txReadServerValue(url) : (await dbOp(owner.sdk.get(ref))).val();
-                    } catch (error) { break days; }
+                    try { basis = await serverDay(owner, day.day); } catch (error) { break days; }
                     if (!owns()) break days;
                     let casText;
                     try { casText = pickupResetCasText(day.day, basis, pickupResetRecord(basis)); } catch (error) { break days; }
@@ -249,7 +255,10 @@ export async function runPickupResetBatch(dates, isCurrent = () => true, onAppli
                             break days;
                         }
                         if (!definiteRejection(error)) {
-                            if (write && dbOpStalled(error)) Promise.resolve(write).then(saved => annotateLate(owner, key, token, request, saved), () => {}).catch(() => {});
+                            if (write && dbOpStalled(error)) {
+                                answering.add(key);
+                                Promise.resolve(write).then(saved => annotateLate(owner, key, token, request, saved), () => {}).catch(() => {}).finally(() => answering.delete(key));
+                            }
                             break days;
                         }
                         attempt.outcome = 'not-applied'; encoded = persist(key, encoded, value); summary.failedCount++;
@@ -298,7 +307,8 @@ export async function resumePickupResetOutcomes() {
                 if (!stored || stored.value.tenant !== owner.tenant || stored.value.backend !== owner.backend) { summary.held = true; continue; }
                 const value = stored.value;
                 if (value.settled) { retireSettledJournal(key, stored.encoded); continue; }
-                if (!value.owner.ended && !value.owner.locked || active.has(suffix(owner.scope, owner.uid))) { summary.held = true; continue; }
+                const landed = elapsedSince(value.at) >= PICKUP_RESET_LANDING_MS;
+                if (!landed && (!value.owner.ended && !value.owner.locked || answering.has(key)) || active.has(suffix(owner.scope, owner.uid))) { summary.held = true; continue; }
                 let encoded = stored.encoded;
                 const batchHash = await pickupResetBatchHash(owner.tenant, owner.scope, owner.uid, value.id, value.dates);
                 if (!owner.current() || raw(key) !== encoded || batchHash !== value.batchHash) { summary.held = true; continue; }
@@ -318,7 +328,13 @@ export async function resumePickupResetOutcomes() {
                         let status;
                         try { status = await dbOp(owner.sdk.pickupResetStatus(owner.sdk.ref(owner.db, 'zoew_daily_pickup_cod_dod/' + day.day), request, current)); }
                         catch (error) { summary.held = true; continue; }
-                        if (!current() || status?.outcome !== 'applied' || !pickupResetReceiptMatches(status.pickupReset, expected)) { summary.held = true; continue; }
+                        if (!current() || status?.outcome !== 'applied' || !pickupResetReceiptMatches(status.pickupReset, expected)) {
+                            if (landed && current()) {
+                                try { await serverDay(owner, day.day); } catch (error) { summary.held = true; continue; }
+                                if (current()) { attempt.outcome = 'lapsed'; encoded = persist(key, encoded, value); continue; }
+                            }
+                            summary.held = true; continue;
+                        }
                         attempt.outcome = 'applied'; attempt.receipt = { ...expected };
                         value.complete = value.days.every(entry => last(entry)?.outcome === 'applied');
                         encoded = persist(key, encoded, value); summary.resolved++;

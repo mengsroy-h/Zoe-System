@@ -12,6 +12,9 @@ import { addOrUpdateEntry } from '../../../../ZoeW/src/features/scan-action';
 import { drawerResolveScanEvidenceFlow, resolveScanEvidence } from '../../../../ZoeW/src/features/pending-writes';
 import { withTransactionOutcomeResolution } from '../../../../ZoeW/src/services/tx-outcome';
 import { SideDrawer } from '../../../../ZoeW/src/app/components/SideDrawer';
+import { AskModal } from '../../../../ZoeW/src/app/components/modals/AskModal';
+import { ASK_CHANGED_TEXT } from '../../../../ZoeW/src/ui/ask';
+import { modalIsOpen } from '../../../../ZoeW/src/core/modals';
 import '../../../../ZoeW/src/app/flush';
 import { mount, step, unmount } from './native/react-harness';
 
@@ -112,6 +115,36 @@ it('offline or a cancelled confirm drops nothing', async () => {
     expect(count()).toBe(4);
     expect(uiState.toasts.some((toast: any) => toast.msg.includes('ត្រូវភ្ជាប់ Server មុន'))).toBe(true);
     expect((window as any).ZoeErrors.capture.mock.calls.filter((call: any[]) => call[1]?.context === 'resolveRetainedScanEvidence')).toEqual([]);
+});
+
+it('the in-app question ៖ back or a signed-out account while it is open drops nothing · yes finishes', async () => {
+    connect();
+    const { scope, otherTab } = seed();
+    const native = vi.fn(() => true);
+    vi.stubGlobal('confirm', native);
+    mount(<AskModal />);
+    const answer = async (id: string, meanwhile = () => {}) => {
+        uiState.toasts = [];
+        const run = resolveScanEvidence();
+        await vi.waitFor(() => expect(modalIsOpen('askModal')).toBe(true));
+        step(() => {});
+        expect(uiState.askQuestion?.text).toContain('បញ្ចប់ភស្តុតាងស្កេនរង់ចាំ 4?');
+        meanwhile();
+        step(() => document.getElementById(id)!.click());
+        return run;
+    };
+    const left = () => [...journal().list(scope), ...journal(1).list(scope)].map(row => row.id);
+    const auth: any = firebaseState.auth, user = auth.currentUser;
+    try {
+        expect([await answer('askCancelBtn'), left().length]).toEqual([false, 4]);
+        expect([await answer('askYesBtn', () => { auth.currentUser = null; }), left().length]).toEqual([false, 4]);
+        expect(uiState.toasts.map((toast: any) => toast.msg)).toEqual([ASK_CHANGED_TEXT]);
+        auth.currentUser = user;
+        expect([await answer('askYesBtn'), left()]).toEqual([true, [otherTab.id]]);
+        expect(native).not.toHaveBeenCalled();
+    } finally {
+        unmount(); document.body.innerHTML = '';
+    }
 });
 
 it('the drawer offers the exit only while this shop/account holds unfinished scan evidence, behind its own PIN prompt', () => {

@@ -7,6 +7,7 @@
  * · pin (config ខុស ➜ 503 មុន ZTO) · Netlify គ្មានសោឃ្លាំងពេលផ្លូវ = edge ➜ 503 · ផ្លាស់ Netlify Blobs ➜ Supabase។
  * ឃ្លាំង SQL ពិតក្រោម race ៖ zto-palm-store.pg.test.ts។
  */
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -494,6 +495,76 @@ describe('session ZTO ផុតកំណត់ពេលផ្លូវទាំ�
         expect(reads.every((o) => o.status === 200)).toBe(true);
         expect(scans() - before).toBe(1);
         expect(count('saveBillPic')).toBe(1);
+    });
+});
+
+describe('សោភ្ជាប់ហាង ឬ secret របស់ server ប្តូរ ខណៈ Sign មួយមិនទាន់ចប់ (A982)', () => {
+    const NEXT = 'cross-route-next-key-9876543210';
+    const headers = (kind: string): Record<string, string> => ({ 'x-zoe-proxy-key': kind === 'key' ? NEXT : KEY });
+    const journal = () => [...store.rows].filter(([key]) => key.startsWith('palm-sign-v1/'));
+
+    async function unfinishedThenRotated(route: 'netlify' | 'edge', kind: string, phase: string) {
+        zto.arrived = true;
+        const { sessionToken } = await login(route);
+        const input = await dispatch(route, sessionToken);
+        const { body } = await reserve(route, sessionToken, input);
+        if (phase === 'sending') {
+            zto.fail = (path) => path.endsWith('saveScanInfo') && zto.dispatched ? new Error('lost') : null;
+            expect((await send(route, 'palm=sign', body, sessionToken)).body.uncertain).toBe(true);
+            zto.fail = null;
+        }
+        expect(journal()).toHaveLength(1);
+        if (kind === 'key') vi.stubEnv('ZTO_PROXY_KEY', NEXT);
+        else vi.stubEnv('ZTO_PALM_SESSION_SECRET', 'cross-route-next-session-secret-at-least-32-chars');
+        core.resetCachesForTests();
+        ps.resetRouteRepliesForTests();
+        servers.netlify = netlifyServer();
+        servers.edge = edgeServer();
+        await probeBoth();
+        store.setRoute('edge');
+        const again = await send(route, 'palm=login', { username: 'first-operator', password: 'test', deviceSn: 'zoew-cross-route' }, '', headers(kind));
+        expect(again.body.success).toBe(true);
+        const next = signInput();
+        const binding = { barcode: next.barcode, requestId: next.requestId, photoProtocol: next.photoProtocol, originalSHA256: next.originalSHA256, reservationProtocol: 'original-reservation-v1',
+            originalFingerprint: createHash('sha256').update(JSON.stringify([next.barcode, next.requestId, next.signMan, next.photo])).digest('hex') };
+        const ask = (stage: string, patch: Record<string, unknown> = {}) => send(route, 'palm=sign', { ...binding, stage, ...patch }, again.body.sessionToken, headers(kind));
+        return { ask, input, next };
+    }
+    const age = (ms: number) => { for (const [, row] of journal()) row.metadata = { ...row.metadata, at: Number(row.metadata.at) - ms }; };
+
+    it.each([['netlify', 'key', 'reserved'], ['netlify', 'secret', 'sending'], ['edge', 'key', 'sending'], ['edge', 'secret', 'reserved']] as const)(
+        '%s · ប្តូរ %s · កំណត់ត្រាចាស់ %s ៖ សំណើថ្មីដឹងថាមានសំណើផ្សេង ➜ ចាប់ផ្តើមថ្មីបានតាមផ្លូវការពារដដែល', async (route, kind, phase) => {
+            const { ask, input, next } = await unfinishedThenRotated(route, kind, phase);
+            const writes = scans() + count('saveBillPic');
+            const sealed = journal()[0][1].value;
+            const first = await ask('receipt-status');
+            expect([first.status, first.body.code, first.body.reason, first.body.requestId]).toEqual([409, 'ZTO_PALM_SIGN_MANUAL_REVIEW_REQUIRED', 'different_request', next.requestId]);
+            expect(first.body.reservationToken).toBeUndefined();
+            const early = await ask('receipt-restart-check', { restartFromRequestId: input.requestId });
+            expect(early.body.code).toBe('ZTO_PALM_SIGN_RESTART_WAIT');
+            expect(early.body.retryAfterMs).toBeGreaterThan(14 * 60000);
+            age(16 * 60000);
+            const check = await ask('receipt-restart-check', { restartFromRequestId: input.requestId });
+            expect(check.body.code).toBe('ZTO_PALM_SIGN_RESTART_CONFIRM_REQUIRED');
+            const refused = await ask('receipt-restart-confirm', { restartFromRequestId: input.requestId, restartToken: check.body.restartToken });
+            expect(refused.body.restarted).not.toBe(true);
+            expect(journal()[0][1].value).toBe(sealed);
+            const started = await ask('receipt-restart-confirm', { restartFromRequestId: input.requestId, restartToken: check.body.restartToken, restartConsent: true });
+            expect(started.body).toMatchObject({ code: 'ZTO_PALM_SIGN_RESUME_READY', restarted: true, requestId: next.requestId });
+            expect((await ask('receipt-status')).body).toMatchObject({ code: 'ZTO_PALM_SIGN_RESUME_READY', requestId: next.requestId });
+            expect(journal()).toHaveLength(1);
+            expect(scans() + count('saveBillPic')).toBe(writes);
+        });
+
+    it('ZTO បង្ហាញថា Sign រួចហើយ ៖ មិនចាប់ផ្តើមថ្មី ហើយកំណត់ត្រាចាស់មិនប៉ះ', async () => {
+        const { ask, input } = await unfinishedThenRotated('edge', 'key', 'sending');
+        zto.signed = true;
+        age(16 * 60000);
+        const sealed = journal()[0][1].value;
+        const out = await ask('receipt-restart-check', { restartFromRequestId: input.requestId });
+        expect(out.body).toMatchObject({ code: 'ZTO_PALM_SIGN_RESTART_BLOCKED', reason: 'signed' });
+        expect(out.body.restartToken).toBeUndefined();
+        expect(journal()[0][1].value).toBe(sealed);
     });
 });
 

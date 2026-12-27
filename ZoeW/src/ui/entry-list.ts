@@ -2,12 +2,15 @@ import { fieldValue } from '../app/refs';
 import { viewState } from '../core/view-state';
 import { dataState, uiState } from '../core/state';
 import { getServerNow } from '../core/clock';
-import { latinDigits, sanitizePhoneNumber } from '../core/text';
+import { DB_LISTENER_KEY_HISTORY, sanitizePhoneNumber, searchText } from '../core/text';
 import { getFormattedDate } from '../core/timezone';
 import { parseTimestampFromId } from '../domain/barcode';
 import { parseParcelNumber } from '../domain/parcel-number';
 import { ENTRY_LIST_MAX_ROWS, LOCKER_LIST_MAX_ROWS, buildLockerBarcodeIndex } from '../features/locker';
 import { PHONE_QUERY_PATTERN, phoneHasDigits, phoneQueryDigits } from '../features/phone-suggest';
+import { viewCountText } from '../services/db-listeners';
+
+const LIST_NO_MATCH_TEXT = 'រកមិនឃើញកញ្ចប់ដែលត្រូវនឹងការស្វែងរកនេះទេ';
 
 export function entryPageIsVisible() {
     return uiState.currentAppPage === 'entry';
@@ -24,8 +27,8 @@ export function refreshEntryPagePanels() {
 }
 
 export function renderEntryList() {
-    const search = fieldValue('entryListSearchInput').trim().toLowerCase();
-    const searchDigits = PHONE_QUERY_PATTERN.test(latinDigits(search)) ? phoneQueryDigits(search) : [];
+    const search = searchText(fieldValue('entryListSearchInput'));
+    const searchDigits = PHONE_QUERY_PATTERN.test(search) ? phoneQueryDigits(search) : [];
     const todayStr = getFormattedDate(new Date(getServerNow()));
 
     let rows = dataState.scanHistory.filter((it) => it && it.scanDate === todayStr);
@@ -34,16 +37,17 @@ export function renderEntryList() {
             const phone = sanitizePhoneNumber(it.phone || '');
             if (phoneHasDigits(phone, searchDigits)) return true;
             const codes = (Array.isArray(it.barcodes) ? it.barcodes : []).map((b) => String((b && b.code) || ''));
-            return codes.some((c) => c.toLowerCase().includes(search));
+            return codes.some((c) => searchText(c).includes(search));
         });
     }
     rows = rows.slice().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
 
-    viewState.entryListCountText = String(rows.reduce((sum, it) => sum + (Array.isArray(it.barcodes) ? it.barcodes.length : 0), 0));
+    viewState.entryListCountText = viewCountText(rows.reduce((sum, it) => sum + (Array.isArray(it.barcodes) ? it.barcodes.length : 0), 0), [DB_LISTENER_KEY_HISTORY]);
 
     if (!rows.length) {
         uiState.entryListView = [];
         uiState.touch();
+        viewState.entryListEmptyText = search ? LIST_NO_MATCH_TEXT : 'មិនទាន់មានកញ្ចប់បញ្ចូលថ្ងៃនេះទេ';
         viewState.entryListEmpty = true;
         return;
     }
@@ -115,6 +119,7 @@ export function renderLockerList() {
     if (!assigned.length) {
         uiState.lockerListView = { rows: [], overflow: 0 };
         uiState.touch();
+        viewState.lockerListEmptyText = search || lockerFilter ? LIST_NO_MATCH_TEXT : 'មិនទាន់មានទិន្នន័យកំណត់ទីតាំងនៅឡើយទេ';
         viewState.lockerListEmpty = true;
         return;
     }

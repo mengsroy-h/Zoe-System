@@ -148,7 +148,7 @@ async function downloadWithStallGuard(AU: any, version: string, seq: number): Pr
 
 async function openInstaller(AU: any, version: string): Promise<'opened' | 'denied'> {
     for (let round = 0; round < 2; round++) {
-        noteAppLockExcuse();
+        if (round || !documentIsHidden()) noteAppLockExcuse();
         const res: any = await withTimeout(Promise.resolve().then(() => AU.install({ version: version })), APK_INSTALL_TIMEOUT_MS, 'APK install timed out');
         const status = res && res.status;
         if (status === 'opened') return 'opened';

@@ -327,9 +327,11 @@ function stickyFootTop(node: Element, field: Element, box: DOMRect): number {
 
 export function revealFocusedModalField(): void {
     const field = focusedModalField();
-    if (!field) return;
-    const modal = field.closest('.modal');
-    for (let node = field.parentElement; node && node !== modal; node = node.parentElement) {
+    if (field) revealUpTo(field, field.closest('.modal'));
+}
+
+export function revealUpTo(field: HTMLElement, end: Element | null): void {
+    for (let node = field.parentElement; node && node !== end; node = node.parentElement) {
         if (!scrollsY(node)) continue;
         const box = node.getBoundingClientRect();
         const rect = field.getBoundingClientRect();

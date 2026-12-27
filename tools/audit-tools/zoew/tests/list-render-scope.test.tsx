@@ -15,7 +15,7 @@ import vm from 'node:vm';
  *    អត្រាប្តូរ · listener ធ្លាក់ពេលបញ្ជីទទេ · បញ្ជីស្កេន/Locker/ធុងសំរាមថ្មី។
  */
 import { memo } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const rowRenders = vi.hoisted(() => ({ n: 0 }));
 
@@ -113,10 +113,13 @@ function text(id: ListId): string {
     return el.textContent || '';
 }
 
+beforeEach(() => { firebaseState.isDatabaseInitialized = true; });
+
 afterEach(() => {
     unmount();
     dbListenerFailedPaths.clear();
     firebaseState.dbListenersFailed = false;
+    firebaseState.isDatabaseInitialized = false;
     uiState.historyView = null;
     uiState.entryListView = null;
     uiState.lockerListView = null;

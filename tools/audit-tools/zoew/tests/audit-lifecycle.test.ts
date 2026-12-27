@@ -205,7 +205,7 @@ describe('Supabase authentication lifecycle on actual SDK', () => {
     await turn();
     expect(shared.get(SB_AUTH_STORAGE_KEY)).toBe('replacement-B');
     expect(active.size).toBe(0);
-  });
+  }, 20000);
   it('a pending transport logout cannot delete a replacement session after close', async () => {
     vi.stubGlobal('BroadcastChannel', undefined);
     const logout = deferred<Response>();

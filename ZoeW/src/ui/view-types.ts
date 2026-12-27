@@ -47,4 +47,6 @@ export interface ToastView {
     kind: ToastKind;
     show: boolean;
     live: string | null;
+    job?: boolean;
+    momentary?: boolean;
 }

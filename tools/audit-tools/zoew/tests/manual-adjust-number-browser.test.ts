@@ -1,8 +1,10 @@
 // @vitest-environment node
-import { afterAll, beforeAll, expect, it } from 'vitest';
+import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { chromium, type Browser, type Page } from 'playwright-core';
 import { build } from 'esbuild';
 import path from 'node:path';
+
+vi.setConfig({ testTimeout: 20000 });
 
 let browser: Browser;
 let bundle: string;

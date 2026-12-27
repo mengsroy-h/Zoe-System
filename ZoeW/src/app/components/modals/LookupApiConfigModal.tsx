@@ -12,9 +12,10 @@ const MODE_TABS = [
 
 export function LookupApiConfigModal() {
     const v = useStoreFields(viewState, ['lookupHeaderValuePlaceholder', 'lookupUrlKeyNote', 'lookupTestBusy', 'lookupTestResult', 'palmLoginBusy', 'palmLoginConnected', 'palmLoginStatus',
-        'lookupMode', 'sheetKeyPlaceholder', 'palmProxyKeyOpen']);
+        'lookupMode', 'sheetKeyPlaceholder', 'palmProxyKeyOpen', 'lookupSecretUnreadable']);
     const mode = v.lookupMode;
     const zto = mode === 'zto';
+    const lost = zto || v.lookupSecretUnreadable === 'zto' || mode === 'sheet' && v.lookupSecretUnreadable === 'custom' ? '' : v.lookupSecretUnreadable;
     const waitingLogin = zto && !v.palmLoginConnected;
     const loginForm = (
         <form className="lkp-login-form" onSubmit={onAct('submitZtoPalmLogin', { evt: true })} autoComplete="off">
@@ -26,7 +27,7 @@ export function LookupApiConfigModal() {
                 <summary>🔑 សោភ្ជាប់ ZoeW {v.palmProxyKeyOpen ? '(សុំពីអ្នកលក់)' : '(មានរួច)'}</summary>
                 <input id="ztoPalmProxyKeyInput" ref={refTo('ztoPalmProxyKeyInput')} type="password" autoComplete="off" spellCheck={false} disabled={v.palmLoginBusy} maxLength={512}
                     placeholder={v.palmProxyKeyOpen ? 'សោដែលអ្នកលក់ផ្តល់ឲ្យ' : '•••••••• (មានរួច — ទុកទទេ)'} aria-label="សោភ្ជាប់ ZoeW" />
-                <p className="lkp-hint">អ្នកលក់ផ្តល់ឲ្យ ឬមកជាមួយ Link/QR ពីអ្នកលក់ · មានរួច ➜ ទុកទទេ</p>
+                <p className="lkp-hint">{'អ្នកលក់ផ្តល់ឲ្យ ឬមកជាមួយ Link/QR ពីអ្នកលក់' + (v.palmProxyKeyOpen ? '' : ' · មានរួច ➜ ទុកទទេ')}</p>
             </details>
             <div className="modal-btns">
                 <div className="modal-btns-row">
@@ -56,6 +57,9 @@ export function LookupApiConfigModal() {
                     {v.palmLoginConnected && <button type="button" className="btn-cancel lkp-disconnect" disabled={v.palmLoginBusy} onClick={onAct('disconnectZtoPalm')}>🔌 ផ្តាច់ ZTO លើទូរស័ព្ទនេះ</button>}
                     <p id="ztoPalmModeNote" className="lkp-hint">របៀប ZTO បំពេញលេខទូរស័ព្ទ និង COD/DOD ពេលស្កេន · ☰ ZTO ៖ ទាញបញ្ជីកញ្ចប់មកដល់ និងបិទតាម ZTO ដោយផ្ទៀងប្រវត្តិស្កេនមកដល់ និង «ចុះហត្ថលេខា» របស់សាខា។ របារ «ZTO មិនទាន់បិទ» រំលឹកកញ្ចប់ដែលបិទក្នុង ZoeW តែ ZTO មិនទាន់ចុះហត្ថលេខា។</p>
                 </div>
+                {lost ? <p id="lookupSecretUnreadable" className="lookup-status" role="alert">
+                    {'⚠️ PIN នេះបើក ' + (lost === 'sheet' ? 'API_KEY' : 'តម្លៃ Header') + ' ដែលរក្សាទុកមិនបាន (ឧ. ក្រោយលុប PIN ចាស់) — សូមវាយវាម្តងទៀត។'}
+                </p> : null}
                 <div className="lkp-pane" hidden={mode !== 'sheet'}>
                     <ol className="lkp-steps">
                         <li>Sheet មាន tab <b>Customers</b> ៖ Barcode · DOD · COD · Phone</li>

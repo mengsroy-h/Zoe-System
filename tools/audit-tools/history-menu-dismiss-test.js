@@ -217,7 +217,9 @@ async function checkMenuAnimation(page) {
 async function checkMenuFollowsSearchPullDown(browser, origin, iosGate) {
     const mode = iosGate ? 'iOS Home Screen' : 'ទូរស័ព្ទ (មិនមែន iOS)';
     console.log('\n=== ' + mode + ' — ម៉ឺនុយតាមប៊ូតុងពេលប្រអប់ស្វែងរកទាញចុះ ===');
-    for (const [kind, selector] of [['row', '#historyTableBody .more-btn'], ['header', '.header-more-btn']]) {
+    const buttons = [['row', '#historyTableBody .more-btn', false], ['header', '.header-more-btn', false]];
+    if (iosGate) buttons.push(['row · WebKit re-snap', '#historyTableBody .more-btn', true], ['header · WebKit re-snap', '.header-more-btn', true]);
+    for (const [kind, selector, resnap] of buttons) {
         const context = await browser.newContext({ viewport: { width: 393, height: 760 }, hasTouch: true, isMobile: true });
         const page = await context.newPage();
         const errors = [];
@@ -238,11 +240,26 @@ async function checkMenuFollowsSearchPullDown(browser, origin, iosGate) {
         await page.locator('#searchPhoneInput').tap();
         await page.waitForFunction(() => window.uiState.dataPanelSearchFocus === true);
         await page.waitForTimeout(800);
+        // WebKit re-snap ក្រោយ layout ៖ ទំព័រត្រូវរុញ ហើយ App ទាញវាមកវិញ (`setElementScrollTop(pages, 0)`) ➜ `scroll` លើ #appPages គ្មាន input
+        //    អេក្រង់មិនប្តូរកម្ពស់ (ម៉ាស៊ីនស្កេន Bluetooth ➜ គ្មាន keyboard លើអេក្រង់) ➜ មុនការកែ ម៉ឺនុយបិទ ~170ms ក្រោយបើក។
+        if (resnap) await page.evaluate(() => {
+            const pages = document.getElementById('appPages');
+            const side = document.getElementById('dataSideSection');
+            window.__resnaps = 0;
+            pages.addEventListener('scroll', () => { window.__resnaps++; });
+            new MutationObserver(() => {
+                if (side.classList.contains('search-focus') || window.__resnapped) return;
+                window.__resnapped = true;
+                pages.scrollTop = 300;
+                requestAnimationFrame(() => { pages.scrollTop = 0; window.__resnapEnd = performance.now(); });
+            }).observe(side, { attributes: true, attributeFilter: ['class'] });
+        });
         const before = await page.locator(selector).first().boundingBox();
         await page.evaluate(selector => {
             const btn = document.querySelector(selector);
             const menu = document.getElementById('globalMoreMenu');
             const samples = [];
+            const pages = document.getElementById('appPages');
             window.__menuFollow = samples;
             const t0 = performance.now();
             const sample = () => {
@@ -251,7 +268,8 @@ async function checkMenuFollowsSearchPullDown(browser, origin, iosGate) {
                 const open = menu.classList.contains('show');
                 const below = Math.abs(r.top - (b.bottom + 4));
                 const above = Math.abs(r.bottom - (b.top - 4));
-                samples.push({ t: Math.round(performance.now() - t0), open, btnTop: Math.round(b.top), menuTop: Math.round(r.top), off: Math.round(Math.min(below, above)) });
+                samples.push({ t: Math.round(performance.now() - t0), open, btnTop: Math.round(b.top), menuTop: Math.round(r.top), off: Math.round(Math.min(below, above)),
+                    pushed: pages.scrollTop !== 0 || performance.now() - window.__resnapEnd < 60 });
                 if (performance.now() - t0 < 1400) requestAnimationFrame(() => setTimeout(sample, 0));
             };
             requestAnimationFrame(() => setTimeout(sample, 0));
@@ -262,11 +280,14 @@ async function checkMenuFollowsSearchPullDown(browser, origin, iosGate) {
         const open = samples.filter(s => s.open);
         const end = samples[samples.length - 1];
         const moved = end.btnTop - Math.round(before.y);
+        if (resnap) check(await page.evaluate(() => window.__resnaps) > 0, kind + ': លក្ខខណ្ឌ ៖ ទំព័ររមូរដោយ layout ក្រោយចុច (គ្មាន input)');
         check(!await page.evaluate(() => window.uiState.dataPanelSearchFocus) && moved > 150,
             kind + ': លក្ខខណ្ឌ ៖ ចុចប៊ូតុង ➜ ប្រអប់ស្វែងរកទាញចុះ ហើយប៊ូតុងរំកិលចុះ > 150px', 'moved=' + moved);
         check(end.open && end.off <= 1,
             kind + ': ⛔ កាតរអិលចុះចប់ ➜ ម៉ឺនុយនៅជាប់ប៊ូតុង (ក្រោម ឬលើ 4px) មិននៅទីតាំងចាស់', JSON.stringify(end));
-        const worst = open.filter(s => s.t > 200).reduce((m, s) => Math.max(m, s.off), 0);
+        // ស៊ុមដែលតេស្តនេះខ្លួនឯងរុញទំព័រ 300px (និងស៊ុមបន្ទាប់) មិនមែនជាចលនារបស់កាត ➜ វាស់តែស៊ុមផ្សេង
+        const worst = open.filter(s => s.t > 200 && !(resnap && s.pushed)).reduce((m, s) => Math.max(m, s.off), 0);
+        if (resnap) check(samples.filter(s => s.pushed).length <= samples.length / 3, kind + ': លក្ខខណ្ឌ ៖ ស៊ុមដែលរុញជាភាគតិច', samples.filter(s => s.pushed).length + '/' + samples.length);
         check(open.length > 10 && worst <= 6,
             kind + ': ម៉ឺនុយរំកិលជាមួយប៊ូតុងរាល់ស៊ុមពេលកាតកំពុងរអិល (គម្លាត ≤ 6px រួមទាំងចលនាបើក 4px)', 'worst=' + worst + ' frames=' + open.length);
         check(errors.length === 0, kind + ': គ្មានកំហុស runtime', JSON.stringify(errors));

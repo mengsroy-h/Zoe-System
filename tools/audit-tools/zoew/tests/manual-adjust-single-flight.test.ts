@@ -8,6 +8,8 @@ vi.mock('../../../../ZoeW/src/app/refs', async (original) => {
 
 import { dataState, firebaseState, uiState } from '../../../../ZoeW/src/core/state';
 import { viewState } from '../../../../ZoeW/src/core/view-state';
+import { registerModalMeta, unregisterModalMeta } from '../../../../ZoeW/src/core/modals';
+import { DB_LISTENER_KEY_DAILY_REVENUE, dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
 import { openManualAdjustModal, submitManualAdjustment } from '../../../../ZoeW/src/features/stats-modals';
 import { clearSensitiveModalFields } from '../../../../ZoeW/src/features/session';
 
@@ -114,6 +116,29 @@ describe('កែស្ថិតិដោយដៃ៖ មួយប្រតិប
         vi.mocked(console.error).mockRestore();
     });
 
+    it.each([['manualCodChangeInput', '-7710000', 'COD -$7710000'], ['manualDodChangeInput', '7710000', 'DOD $7710000'], ['manualCountChangeInput', '-7710000', 'ចំនួនកញ្ចប់ -7710000']])(
+        'លេខធំខុសធម្មតាក្នុង %s (%s) ➜ បដិសេធ ហើយសារបង្ហាញលេខ និងសញ្ញាដូចដែលវាយ', async (field, value, shown) => {
+            fields[field] = value;
+            submitManualAdjustment();
+            await flush();
+            expect(pending).toHaveLength(0);
+            expect(uiState.toasts.map((t: any) => t.msg)).toEqual([expect.stringContaining('⚠️ ' + shown + ' ធំខុសធម្មតា')]);
+        });
+
+    it('ដកពីថ្ងៃចាស់ដែលឧបករណ៍មិនទាន់ទាញមក ➜ មិនបដិសេធដោយខ្លួនឯង · Server គិតពីលេខពិត', async () => {
+        firebaseState.dailyWindowFrom = '2026-10-24'; firebaseState.dailyArchiveState = 'off' as any;
+        dataState.dailyRevenueData = {};
+        fields.manualCodChangeInput = '-5'; fields.manualDodChangeInput = '0'; fields.manualCountChangeInput = '0';
+        try {
+            submitManualAdjustment();
+            expect(uiState.toasts.map((t: any) => t.msg).filter((m: string) => m.includes('មានតែ'))).toEqual([]);
+            expect(pending.map((p) => p.path)).toContain(DAILY);
+            commit();
+            await flush();
+            expect(server[DAILY]).toMatchObject({ codDollar: 5, dodDollar: 2, totalCount: 2 });
+        } finally { firebaseState.dailyWindowFrom = '' as any; }
+    });
+
     it('ប្រតិបត្តិការចប់៖ អាចចាប់ផ្តើមការកែថ្មីបាន', async () => {
         submitManualAdjustment();
         commit();
@@ -193,5 +218,89 @@ describe('កែស្ថិតិដោយដៃ៖ មួយប្រតិប
         await flush();
         expect(server[DAILY]).toMatchObject({ totalCount: 102 });
         expect(server[MONTHLY][MONTH]).toMatchObject({ totalCount: 102 });
+    });
+});
+
+describe('A867 · លុយ ៖ លេខ Barcode ស្កេនចូលប្រអប់កែស្ថិតិ', () => {
+    const CASES = [['manualCodChangeInput', '77130500000012'], ['manualDodChangeInput', '-77130500000012'], ['manualCountChangeInput', '77130500000012'], ['manualCodChangeInput', '100000.01'], ['manualCountChangeInput', '-100001']];
+
+    beforeEach(() => { registerModalMeta('manualAdjustModal', {}); openManualAdjustModal(); fill(); });
+    afterEach(() => unregisterModalMeta('manualAdjustModal'));
+
+    for (const [field, value] of CASES) {
+        it('⛔ ' + field + ' = ' + value + ' ➜ មិនសរសេរ · ផ្ទាំងនៅបើក · ប្រាប់មូលហេតុ', async () => {
+            fields[field] = value;
+            uiState.toasts = [];
+            submitManualAdjustment();
+            await flush();
+            expect(pending).toHaveLength(0);
+            expect(viewState.manualAdjustBusy).toBe(false);
+            expect(uiState.modalDisplay.manualAdjustModal).toBe('flex');
+            expect(uiState.toasts.map((t: any) => t.msg).join(' ')).toContain('ធំខុសធម្មតា');
+            expect(server[DAILY]).toEqual({ codDollar: 10, dodDollar: 2, totalCount: 2 });
+        });
+    }
+
+    it('ទិសផ្ទុយ ៖ ត្រឹម 100000 (បូក · ដក) ➜ សរសេរធម្មតា', async () => {
+        dataState.dailyRevenueData = { [DAY]: { codDollar: 10, dodDollar: 100000, totalCount: 2 } };
+        Object.assign(fields, { manualCodChangeInput: '100000', manualDodChangeInput: '-100000', manualCountChangeInput: '100000' });
+        submitManualAdjustment();
+        await flush();
+        expect(pending.length).toBeGreaterThan(0);
+    });
+});
+
+describe('A873 · លុយ ៖ ដកលើសចំនួនដែលស្ថិតិថ្ងៃនោះមាន', () => {
+    beforeEach(() => {
+        registerModalMeta('manualAdjustModal', {});
+        dbListenerPendingPaths.clear();
+        dbListenerFailedPaths.clear();
+        openManualAdjustModal();
+        fill();
+    });
+    afterEach(() => unregisterModalMeta('manualAdjustModal'));
+
+    const adjust = async (cod: string, dod: string, count: string, date = DAY) => {
+        Object.assign(fields, { manualDateInput: date, manualCodChangeInput: cod, manualDodChangeInput: dod, manualCountChangeInput: count });
+        uiState.toasts = [];
+        submitManualAdjustment();
+        await flush();
+        return uiState.toasts.map((t: any) => t.msg).join(' ');
+    };
+
+    for (const [cod, dod, count, says] of [['-10.01', '', '2', '$10.00'], ['5', '-2.5', '', '$2.00'], ['', '', '-3', '2 កញ្ចប់']]) {
+        it('⛔ COD ' + (cod || 0) + ' · DOD ' + (dod || 0) + ' · ចំនួន ' + (count || 0) + ' ➜ មិនសរសេរ (សូម្បីប្រអប់ផ្សេងដែលត្រូវ) · ផ្ទាំងនៅបើក · ប្រាប់ចំនួនដែលមាន', async () => {
+            const said = await adjust(cod, dod, count);
+            expect(pending).toHaveLength(0);
+            expect(viewState.manualAdjustBusy).toBe(false);
+            expect(uiState.modalDisplay.manualAdjustModal).toBe('flex');
+            expect(said).toContain(DAY);
+            expect(said).toContain(says);
+            expect(dataState.dailyRevenueData[DAY]).toEqual({ codDollar: 10, dodDollar: 2, totalCount: 2 });
+        });
+    }
+
+    it('⛔ ថ្ងៃដែលគ្មានស្ថិតិ ➜ ដកមិនបាន ហើយមិនបង្កើតថ្ងៃនោះ', async () => {
+        expect(await adjust('-1', '', '', '2026-10-20')).toContain('$0.00');
+        expect(pending).toHaveLength(0);
+        expect(dataState.dailyRevenueData['2026-10-20']).toBeUndefined();
+    });
+
+    it('ទិសផ្ទុយ ៖ ដកអស់គត់ (10 · 2 · 2) ➜ ថ្ងៃ និងខែនៅ 0 ពិត', async () => {
+        await adjust('-10', '-2', '-2');
+        commit();
+        await flush();
+        expect(server[DAILY]).toMatchObject({ codDollar: 0, dodDollar: 0, totalCount: 0 });
+        expect(server[MONTHLY][MONTH]).toMatchObject({ codDollar: 0, dodDollar: 0, totalCount: 0 });
+        expect(uiState.toasts.some((toast: any) => /^✅/.test(toast.msg))).toBe(true);
+    });
+
+    it('ទិសផ្ទុយ ៖ ស្ថិតិថ្ងៃមិនទាន់ Sync ➜ មិនវិនិច្ឆ័យពីលេខចាស់ (Server សម្រេច)', async () => {
+        dbListenerPendingPaths.add(DB_LISTENER_KEY_DAILY_REVENUE);
+        try {
+            server[DAILY] = { codDollar: 50, dodDollar: 2, totalCount: 2 };
+            await adjust('-20', '', '');
+            expect(pending.length).toBeGreaterThan(0);
+        } finally { dbListenerPendingPaths.clear(); }
     });
 });

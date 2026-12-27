@@ -16,6 +16,7 @@ const h = vi.hoisted(() => ({
 vi.mock('../../../../ZoeW/src/ui/toast', async (orig) => ({ ...(await orig<any>()), showToast: (m: string) => { h.toasts.push(String(m)); } }));
 vi.mock('../../../../ZoeW/src/platform/native', async (orig) => ({ ...(await orig<any>()), isNativeApp: () => false }));
 
+import { securityState } from '../../../../ZoeW/src/core/state';
 import { BIOMETRIC_STORAGE_KEY } from '../../../../ZoeW/src/core/storage-keys';
 import { biometricUnlockPin, startBiometricEnrollment } from '../../../../ZoeW/src/features/biometric';
 
@@ -115,5 +116,13 @@ describe('ក្រយៅដៃ/មុខ web លើ Android ៖ PRF តែល�
         expect(unsupportedToast()).toBeTruthy();
         expect(unsupportedToast()).toContain('Google Password Manager');
         expect(unsupportedToast()).toContain('PIN');
+    });
+
+    it('ការស្កេនមួយកំពុងបើក ➜ ចុចម្តងទៀតមិនសុំក្រយៅដៃជាន់គ្នា', async () => {
+        securityState.biometricUnlockInFlight = true;
+        try {
+            await startBiometricEnrollment(PIN);
+            expect([h.creates.length, h.gets, h.toasts, h.alerts, stored(), securityState.biometricUnlockInFlight]).toEqual([0, 0, [], [], null, true]);
+        } finally { securityState.biometricUnlockInFlight = false; }
     });
 });

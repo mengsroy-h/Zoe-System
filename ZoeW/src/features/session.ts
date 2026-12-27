@@ -2,7 +2,7 @@ import { cancelLicenseInvitation, clearLicenseInvitationIntent } from './license
 import { resetHealthCheck } from './health-check';
 import { blankElementById } from '../app/slot-resets';
 import { MODAL_IDS } from '../core/modals';
-import { setFieldChecked, setFieldValue } from '../app/refs';
+import { fieldValue, setFieldChecked, setFieldValue } from '../app/refs';
 import { viewState } from '../core/view-state';
 import { dataState, firebaseState, lookupState, scanState, securityState, uiState, ztoState } from '../core/state';
 import { getServerClockBounds, pendingHistoryPatches, pendingRegistryReleases, requestServerClockRefresh, serverClockIsTrustworthy, serverClockSettled } from '../core/clock';
@@ -10,7 +10,7 @@ import { appLocalStore, safeStoreRemove, safeStoreSet } from '../core/storage';
 import { ENTRY_SCAN_MODE_KEY } from '../core/storage-keys';
 import { hasPendingInvite, routePendingInvite } from './account';
 import { cancelPendingLookupUnlock, clearLookupStatus } from './auto-lookup';
-import { isPinFlowPending } from './config';
+import { continueSetupLink, isPinFlowPending, setupLinkInUse } from './config';
 import { forgetRememberedLogin, loginBackendScope, rememberedLoginFor } from './login-memory';
 import { forgetLoginPassword, prefillRememberedPassword } from './password-memory';
 import { closeConfigQrScanner } from './config-qr';
@@ -37,10 +37,10 @@ import { invalidateLookupKeyRestore } from '../services/crypto';
 import { showAppChrome } from '../ui/chrome-autohide';
 import { closeModal, openModalHelper } from '../ui/modal';
 import { endPanelGlideSnapPause } from '../app/behaviors/panel-motion';
-import { reannounceOrShowToast, refreshLiveToasts } from '../ui/toast';
+import { paintToast, reannounceOrShowToast, refreshLiveToasts, settleLiveToast } from '../ui/toast';
 import { detachDatabaseListeners } from '../services/db-listeners';
-import { hideAppLockScreen } from './app-lock';
-import { localAuthSessionCurrent, localLogoutIntent } from '../services/local-logout-intent';
+import { forgetAppLockAbsence, hideAppLockScreen } from './app-lock';
+import { SESSION_ENDED_TEXT, localAuthSessionCurrent, localLogoutIntent } from '../services/local-logout-intent';
 
 export const FOUR_HOURS_MS = 4 * 60 * 60 * 1000;
 
@@ -120,6 +120,27 @@ export const SESSION_SIGNED_OUT_TOAST = '⚠️ បានចាកចេញព�
 
 export const LOCAL_LOGOUT_UNPERSISTED_TOAST = '⚠️ មិនទាន់អាចចាកចេញ ឬរក្សាស្ថានភាពចាកចេញបានទេ។ កុំបិទ ឬ Refresh App និងកុំបើក tab ថ្មី; សូមអនុញ្ញាត Storage រួចសាកចាកចេញម្ដងទៀត។';
 
+let openSession = null;
+
+export function explainSessionEnd(reason) {
+    if (openSession) openSession.explained = true;
+    const msg = '⚠️ ' + reason;
+    const starting = uiState.toasts.find((toast) => toast.live === 'signin');
+    if (!starting) {
+        reannounceOrShowToast(msg);
+        return;
+    }
+    paintToast(starting.id, msg, 'warn');
+    settleLiveToast(starting.id);
+}
+
+export function closeOpenSession() {
+    const ended = openSession;
+    openSession = null;
+    const ownEnd = firebaseState.sessionExpiryCheck === 'signed-out' || firebaseState.sessionExpiryCheck === 'expired';
+    if (ended && ended.auth === firebaseState.auth && !ended.explained && !ownEnd) explainSessionEnd(SESSION_ENDED_TEXT);
+}
+
 export function forceExpireSession() {
     const expiryGeneration = ++firebaseState.authGeneration;
     const expiryAuth = firebaseState.auth;
@@ -146,6 +167,7 @@ export function forceExpireSession() {
 
 export function armSessionExpiryCheck(user, generation) {
     if (!localAuthSessionCurrent(firebaseState.auth, loginBackendScope(), user)) return false;
+    if (openSession?.uid !== user.uid || openSession.auth !== firebaseState.auth) openSession = { auth: firebaseState.auth, uid: user.uid, explained: false };
     if (sessionExpiryArm?.current() && sessionExpiryArm.user === user && sessionExpiryArm.generation === generation) return true;
     const owner = sessionExpiryOwner(user);
     if (generation !== owner.generation || !owner.current()) return false;
@@ -210,6 +232,8 @@ export function clearSensitiveModalFields(preserveInvitationLink = false) {
     closeModal('ztoPalmSignModal');
     endScanFlow();
     viewState.manualAdjustBusy = false;
+    viewState.editPriceBusy = null;
+    viewState.editPhoneBusy = null;
     viewState.scanEvidenceRetained = 0;
     viewState.priceOperationsStuck = 0;
     viewState.configPendingLink = null;
@@ -254,11 +278,13 @@ export function clearSensitiveModalFields(preserveInvitationLink = false) {
     uiState.entryScanMode = 'parcel';
     safeStoreSet(appLocalStore, ENTRY_SCAN_MODE_KEY, 'parcel');
     securityState.appLockExcuseAt = 0;
-    securityState.appLockVeiled = false;
+    forgetAppLockAbsence();
     uiState.deletedSearchQuery = '';
     uiState.trashReasonFilter = '';
     expandedTrashGroups.clear();
     uiState.activeParentItemId = null;
+    uiState.editingPhoneShown = null;
+    uiState.editingPriceShown = null;
     invalidateLookupKeyRestore();
     securityState.lookupSecretKey = null;
     resetChangePin();
@@ -317,14 +343,18 @@ export function clearSensitiveModalFields(preserveInvitationLink = false) {
 }
 
 export function showLoginModalWithPrefill() {
+    const setupLink = setupLinkInUse();
+    const typedPin = setupLink?.pinWindow ? (['securityPinInput', 'newSecurityPinInput', 'confirmSecurityPinInput'] as const).map((id) => ({ id, digits: fieldValue(id) })) : [];
     viewState.loginMode = 'login';
     clearSensitiveModalFields(true);
+    typedPin.forEach(({ id, digits }) => setFieldValue(id, digits));
     refreshLiveToasts();
     closeConfigQrScanner();
     MODAL_IDS.forEach((id) => {
-        if (id !== 'loginModal') closeModal(id);
+        if (id !== 'loginModal' && id !== setupLink?.pinWindow) closeModal(id);
     });
     openModalHelper('loginModal');
+    if (setupLink) continueSetupLink(setupLink);
     const scope = loginBackendScope();
     const savedEmail = rememberedLoginFor(scope);
     if (savedEmail) {

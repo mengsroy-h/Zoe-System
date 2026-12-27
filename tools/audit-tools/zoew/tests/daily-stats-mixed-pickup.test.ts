@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { dataState, uiState } from '../../../../ZoeW/src/core/state';
+import { dataState, firebaseState, uiState } from '../../../../ZoeW/src/core/state';
 import { viewState } from '../../../../ZoeW/src/core/view-state';
 import { updateDailyScheduleStats } from '../../../../ZoeW/src/features/daily-stats';
 
@@ -9,6 +9,7 @@ const mixed = () => ({ id: 'mixed', phone: '010000001', isClosed: false, barcode
 ] });
 const counts = () => [viewState.dataSummary.todayPackagesPickedUpCount, viewState.dataSummary.todayClosedCount];
 beforeEach(() => {
+    firebaseState.isDatabaseInitialized = true;
     dataState.dailyPickupData = {};
     dataState.dailyRevenueData = {};
     dataState.exchangeRateRiel = 4100;

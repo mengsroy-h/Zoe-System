@@ -10,6 +10,12 @@ import { ZTO_BRANCH_UNSET_TEXT, palmRefreshHeld, ztoBranchUnsetReason } from '..
 import { resolveNativeApiUrl, ztoIdentityTargetTrusted } from '../platform/native';
 import { decryptLookupSecret } from './crypto';
 
+export const PALM_KEY_REFUSED_TEXT = 'Server មិនទទួលសោភ្ជាប់ ZoeW របស់ទូរស័ព្ទនេះ។ បើក ☰ ➜ API ស្វែងរកអតិថិជន ➜ 🔐 ZTO ហើយវាយ «🔑 សោភ្ជាប់ ZoeW» ម្ដងទៀត។';
+
+export function palmKeyRefused(out) {
+    return out?.res?.status === 401 && !out.body?.code;
+}
+
 export function failureMessage(code: string, reason = '', cfg?) {
     if (code === 'ZTO_AUTH_EXPIRED' && cfg && palmRefreshHeld(cfg)) return ZTO_BRANCH_UNSET_TEXT + ' — Login ZTO នៅរក្សាទុក ហើយដំណើរការវិញដោយខ្លួនឯង។';
     if (ztoBranchUnsetReason({ code, reason })) return ZTO_BRANCH_UNSET_TEXT + '។';

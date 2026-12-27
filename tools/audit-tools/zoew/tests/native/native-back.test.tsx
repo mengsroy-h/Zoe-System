@@ -76,6 +76,16 @@ describe('handleNativeBack', () => {
         expect(byId('loginModal').style.display).toBe('flex');
     });
 
+    it('⛔ ម៉ឺនុយ (...) បើកពីលើប្រអប់ចូល ➜ Back បិទម៉ឺនុយមុន (មិនបង្រួម)', () => {
+        step(() => { uiState.modalDisplay = {}; uiState.modalStack = []; openModalHelper('loginModal'); uiState.moreMenuOpen = true; });
+        const minimize = vi.fn();
+        step(() => handleNativeBack(minimize));
+        expect([uiState.moreMenuOpen, minimize.mock.calls.length]).toEqual([false, 0]);
+        step(() => handleNativeBack(minimize));
+        expect(minimize).toHaveBeenCalledTimes(1);
+        expect(byId('loginModal').style.display).toBe('flex');
+    });
+
     it('របា Slide បើក ➜ បិទវា', () => {
         step(() => openSideDrawer());
         expect(byId('sideDrawer').classList.contains('open')).toBe(true);

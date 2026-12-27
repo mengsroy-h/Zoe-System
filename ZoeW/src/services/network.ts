@@ -1,6 +1,6 @@
 import { modalIsOpen } from '../core/modals';
 import { addPreconnectHint } from '../platform/document-io';
-import { lookupState, uiState, ztoState } from '../core/state';
+import { firebaseState, lookupState, uiState, ztoState } from '../core/state';
 import { CLEANUP_SWEEP_BATCH, resumeInterruptedCleanups, runAutomaticCleanupRules } from '../domain/cleanup';
 import { resumePickupIntents } from '../domain/pickup';
 import { AUTO_LOOKUP_FAIL_COOLDOWN_MS, AUTO_LOOKUP_TRANSIENT_COOLDOWN_MS } from '../features/auto-lookup';
@@ -13,6 +13,8 @@ import { showToast } from '../ui/toast';
 import { elapsedSince } from '../core/elapsed';
 import { nativeFunctionRequest } from '../platform/native';
 import { refreshNotifyView } from '../features/notifications';
+import { refreshOpenParcelWindows } from '../features/parcel-windows';
+import { warnUnfinishedRestores } from '../features/restore';
 import { probeDatabaseLiveness } from './connection';
 import { captureConnectionOperation } from './connection-flow';
 import { warnPendingScans } from './scan-pending';
@@ -50,12 +52,17 @@ export function waitForFirebaseSDK(timeoutMs = 15000) {
         const notReadyErr: any = new Error('Firebase SDK failed to load (network/CDN issue)');
         notReadyErr.code = 'SDK_UNAVAILABLE';
         let timer = null;
+        const onFailed = () => { firebaseState.firebaseSdkUnavailable = true; };
         const onReady = () => {
             clearTimeout(timer);
+            window.removeEventListener('firebasesdkfailed', onFailed);
             resolve(window.firebaseSDK);
         };
+        if (window.firebaseSDKFailed) onFailed();
+        window.addEventListener('firebasesdkfailed', onFailed, { once: true });
         window.addEventListener('firebasesdkready', onReady, { once: true });
         timer = setTimeout(() => {
+            window.removeEventListener('firebasesdkfailed', onFailed);
             window.removeEventListener('firebasesdkready', onReady);
             if (window.firebaseSDK) resolve(window.firebaseSDK);
             else reject(notReadyErr);
@@ -78,12 +85,13 @@ export const debouncedRenderAfterHistorySync = debounce(() => {
         resumePickupIntents();
         resumePendingScanOperations();
         resumePriceOperations();
-    }
-    warnPendingScans();
+    } else warnPendingScans();
+    warnUnfinishedRestores();
     refreshCurrentHistoryView();
     updateRecentPhonesList();
     refreshEntryPagePanels();
     refreshNotifyView();
+    refreshOpenParcelWindows();
 }, 120);
 
 export function withTimeout(promise, ms, timeoutMsg) {
@@ -160,7 +168,7 @@ export function notifyIfSlow(promise, ms, message, gapMs = 0) {
             if (elapsedSince(memo.shownAt.get(message)) < gapMs) return;
             memo.shownAt.set(message, Date.now());
         }
-        showToast(message);
+        showToast(message, undefined, true);
     }, ms);
     const stop = () => {
         if (timer === null) return;
@@ -265,6 +273,11 @@ export function fetchWithTimeout(url, options, ms, timeoutMsg, readBody?): Promi
             reject(err);
         });
     });
+}
+
+export function fetchFailureText(error) {
+    if (error && error.name === 'TypeError') return 'ភ្ជាប់មិនបាន — សូមពិនិត្យអ៊ីនធឺណិត ហើយសាកម្តងទៀត (បើអ៊ីនធឺណិតល្អ សូមពិនិត្យ URL)';
+    return String((error && error.message) || error || '');
 }
 
 export function retryAsync(fn, attempts, delayMs, lease = null) {

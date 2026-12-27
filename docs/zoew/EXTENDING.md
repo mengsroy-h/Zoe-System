@@ -130,8 +130,11 @@ oncePerPage('my-setup', setupSomething);         // ម្តងក្នុង�
 
 ## ៥. ប៊ូតុង Back និងប្រវត្តិ
 
-- **ស្រទាប់** (ម៉ឺនុយ · ប្រអប់ · របា Slide) ៖ `closeTopmostLayer()`
+- **ស្រទាប់** (ម៉ឺនុយ ➜ របា Slide ➜ ប្រអប់ ៖ លំដាប់ដែលមើលឃើញ) ៖ `closeTopmostLayer()`
   ([`layers.ts`](../../ZoeW/src/app/lifecycle/layers.ts)) — អ្នកសម្រេចតែមួយនៃ Escape និង Back
+- **Back លើ Android web/PWA** ៖ [`web-back.ts`](../../ZoeW/src/app/lifecycle/web-back.ts) បើក `CloseWatcher` មួយ
+  ពេល `backLayerOpen()` ហើយហៅ `closeTopmostLayer()` ពេល Chrome ស្នើបិទ។ ប្រអប់ថ្មីចូលដោយស្វ័យប្រវត្តិ
+  (`MODAL_IDS`)។ ⛔ កុំប្រើ `history.pushState()` ដើម្បីចាប់ Back ៖ អូសថយក្រោយលើ iPhone នឹងប្រែ
 - **ប្រវត្តិ** ៖ [`back-history.ts`](../../ZoeW/src/app/lifecycle/back-history.ts) សង្កេត
   `uiState.currentAppPage` និង `uiState.entryScanMode` ➜ ទំព័រ/របៀបថ្មីដែលកំណត់
   តាមឃ្លាំង ចូលប្រវត្តិដោយស្វ័យប្រវត្តិ។ អេក្រង់ថ្មីដែលត្រូវការ Back ៖ បន្ថែមវាល

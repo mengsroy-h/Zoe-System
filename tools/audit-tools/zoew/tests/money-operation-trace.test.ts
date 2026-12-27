@@ -37,6 +37,13 @@ it('ភ្ជាប់ action និង CAS hash ទៅសំណើនិង ACK
     expect(recorder.snapshot().websocketBoundary).toBe('server-wire-not-app-settlement');
     expect(JSON.stringify(recorder.snapshot())).not.toMatch(/PRIVATE|900000000001201|"cod":|"phone":|"trashClaim":/);
 });
+it('ACK៖ ពាក្យរបស់ protocol នៅដដែល (server បិទមួយរយៈ ➜ unavailable) ហើយពាក្យក្រៅបញ្ជីមិនត្រូវចម្លង', () => {
+    const context = ctx(), recorder = trace(context), socket = wire(context);
+    const words = ['ok', 'datastale', 'permission_denied', 'maxretry', 'error', 'unavailable', 'too_big', 'PRIVATE_WORD'];
+    words.forEach((word, i) => { send(socket, i + 1, fixtureHistory, fixtureRow()); ack(socket, i + 1, word); });
+    expect(recorder.snapshot().events.filter((e: any) => e.phase === 'ws-ack').map((e: any) => e.status)).toEqual([...words.slice(0, -1), 'other']);
+    expect(JSON.stringify(recorder.snapshot())).not.toMatch(/PRIVATE/);
+});
 it('ចាប់ server push ដែលគ្មានលេខសំណើ ហើយប្រៀបធៀប digest និង alias ជាមួយសំណើឆ្លង context', () => {
     const a = ctx(), b = ctx(), ra = trace(a), rb = trace(b), sa = wire(a), sb = wire(b), row = fixtureRow();
     send(sa, 11, fixtureHistory, row);

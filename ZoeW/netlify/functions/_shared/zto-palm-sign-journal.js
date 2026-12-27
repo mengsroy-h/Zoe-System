@@ -2,6 +2,8 @@
 
 const crypto = require('node:crypto');
 const { withReservation, RESERVATION_PHASES } = require('./zto-palm-sign-reservation');
+const SEALED_BY_OTHER_KEY = Object.freeze({ kind: 'sign-journal', owner: 'sealed-by-other-key', requestId: 'sealed-by-other-key', fingerprint: '0'.repeat(64), originalSHA256: '0'.repeat(64),
+    reservationProtocol: 'original-reservation-v1', phase: 'reservation-v1:sending', photoAccepted: false, leaseUntil: 0 });
 
 function reply(statusCode, body) {
     return { statusCode, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }, body: JSON.stringify(body) };
@@ -31,8 +33,8 @@ async function withSignJournal(input, session, deps, proof, run, checkStatus, ch
         const found = await limited(() => store.getWithMetadata(key, { type: 'text', consistency: 'strong' }));
         if (!found) { etag = ''; saved = null; return; }
         if (!found.etag || typeof found.data !== 'string') throw new Error('journal:shape');
-        const value = proof.open(found.data);
-        if (!value || value.kind !== 'sign-journal' || !RESERVATION_PHASES.includes(value.phase) || typeof value.requestId !== 'string'
+        const value = proof.open(found.data) || SEALED_BY_OTHER_KEY;
+        if (value.kind !== 'sign-journal' || !RESERVATION_PHASES.includes(value.phase) || typeof value.requestId !== 'string'
             || typeof value.fingerprint !== 'string' || typeof value.owner !== 'string' || !Number.isFinite(value.leaseUntil)
             || typeof value.photoAccepted !== 'boolean') throw new Error('journal:shape');
         etag = found.etag;

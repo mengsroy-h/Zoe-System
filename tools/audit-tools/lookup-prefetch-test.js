@@ -576,7 +576,7 @@ scenario('ការស្វែងរកស្វ័យប្រវត្តិ 
             const heldDecl = (SRC.match(/^ *const lookupAnswersHeldWhileSaving = .*$/m) || [])[0];
             vm.runInContext(shippedDecl(heldDecl, 'lookupAnswersHeldWhileSaving', 'const lookupAnswersHeldWhileSaving = new Map();'), ctx);
             ['clearLookupStatus', 'openModalHelper', 'closeModal', 'isPinFlowPending',
-                'requestPinBeforeConfig', 'capturePinFlow', 'unlockLookupSecretForPin', 'completePinUnlock'].forEach((n) => {
+                'requestPinBeforeConfig', 'capturePinFlow', 'keepLookupKeyInUse', 'unlockLookupSecretForPin', 'completePinUnlock'].forEach((n) => {
                 const fnSrc = sliceFn(n);
                 ok('រកឃើញ function ' + n + '() សម្រាប់ខ្សែសង្វាក់ PIN', !!fnSrc);
                 if (fnSrc) vm.runInContext(fnSrc, ctx);
@@ -714,9 +714,10 @@ scenario('ការទាញតារាង API ធម្មតាក៏ retry H
         withReact(ctx);
         ['lookupApiIsZto', 'lookupApiIsPalm', 'lookupApiIsAppsScript', 'lookupApiSendsHeader',
             'lookupApiSupportsList', 'buildCustomerListApiUrl',
-            'retryTransientLookupResponse', 'noteSheetScriptVersion', 'retryAsync'].forEach((name) => {
+            'retryTransientLookupResponse', 'noteSheetScriptVersion', 'retryAsync', 'fetchFailureText', 'customerTableFailureText'].forEach((name) => {
             vm.runInContext(sliceFn(name), ctx);
         });
+        vm.runInContext(/const SCRIPT_REFUSAL_TEXT = \{[^}]*\};/.exec(SRC)[0], ctx);
         ['lookupSecretLocked', 'lookupKeyedUrl', 'lookupUrlWithKey'].forEach((n) => { const helper = sliceFn(n); if (helper) vm.runInContext(helper, ctx); });
         vm.runInContext(listSrc, ctx);
         return ctx;

@@ -197,6 +197,24 @@ describe('pending row ៖ ទ្វារសាធារណៈមិនកែជ
         });
     }
 
+    const said = () => uiState.toasts.map((toast: any) => String(toast.msg)).join(' | ');
+    for (const kind of ['scanPending', 'pricePending'] as const) {
+        it.each(routes.filter(route => ['locker', 'row close', 'barcode close'].includes(route.name)))('A991 ៖ authoritative $name លើជួរដែល App កំពុងផ្ទៀងប្រាក់ ប្រាប់មូលហេតុពិត មិនបន្ទោសឧបករណ៍ផ្សេង '+kind, async ({ run }) => {
+            lock(kind, false);
+            await run(); await settle();
+            expect(said()).toContain('កំពុងផ្ទៀងប្រាក់');
+            expect(said()).toContain('រង់ចាំ');
+            expect(said()).not.toContain('ឧបករណ៍ផ្សេង');
+        });
+    }
+    it.each(routes.filter(route => ['locker', 'row close', 'barcode close'].includes(route.name)))('A991 ទិសផ្ទុយ ៖ $name ពេលឧបករណ៍ផ្សេងដកកញ្ចប់ពិត នៅតែប្រាប់ថាឧបករណ៍ផ្សេង', async ({ run }) => {
+        buildLockerBarcodeIndex();
+        const value = row(); value.barcodes = [{ ...value.barcodes[0], code: 'C300000003' }]; setAt(H + '/itemI', value);
+        await run(); await settle();
+        expect(said()).toContain('ឧបករណ៍ផ្សេង');
+        expect(said()).not.toContain('កំពុងផ្ទៀងប្រាក់');
+    });
+
     it('Clear batch ចម្រុះរាយការណ៍ជាផ្នែក និងទុក row មានសោដដែល', async () => {
         const unblocked = { ...row(), id: 'itemFree', phone: '012123456', barcode: 'B200000002', barcodes: [{ ...row().barcodes[0], code: 'B200000002' }] };
         setAt(H + '/itemFree', unblocked); lock('scanPending', false);

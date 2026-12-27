@@ -1,6 +1,6 @@
 import { REGISTRY_RELEASES_ROOT, REGISTRY_PURGE_MAX_BYTES, boundedRegistryPurgeIntent, registryPurgeIntent, registryPurgeReceiptMatches } from '../domain/registry-purge-proof';
 import { createLocalWriteJournal } from './write-journal';
-import { TX_ROOT_READ_TIMEOUT_MS, txReadServerValue, txReadWasRefused, txRestUrl, txSameValue } from './tx-outcome';
+import { TX_ROOT_READ_TIMEOUT_MS, txHoldServerValue, txReadServerValue, txReadWasRefused, txRestUrl, txSameValue } from './tx-outcome';
 import { ledgerCompanionCopyState, ledgerCompanionState, ledgerJournalRecord, ledgerJournalUpdate, ledgerJournalWitness, ledgerRecordTokens, ledgerOpRing } from '../domain/ledger';
 import { txMutationSources } from './tx-disconnect';
 import { captureClockOperation, getServerClockBounds, getServerNow } from '../core/clock';
@@ -8,6 +8,7 @@ import { elapsedSince } from '../core/elapsed';
 import { appLocalStore, safeStoreGet, safeStoreRemove, safeStoreSet } from '../core/storage';
 import { scanTransportIntent, scanTransportReceipt } from '../domain/scan-transport-proof';
 import { SCAN_OPERATIONS_ROOT } from '../domain/scan-protocol';
+import { unprovenWriteOwner } from '../domain/unproven-write';
 
 const nativeRecoveryStates = new WeakMap<object, any>();
 export const NATIVE_WRITE_RECEIPTS = 'zoew_write_receipts';
@@ -21,7 +22,17 @@ export const NATIVE_RECEIPT_PURGE_STAMP_KEY = 'zoew_receipt_purge_v1:';
 const NATIVE_COPY_ROOTS = ['zoew_scan_history_cod_dod', 'zoew_recently_deleted_cod_dod'];
 
 export function nativeWriteRecoveryState(db) {
-    return db && nativeRecoveryStates.get(db) || { blocked: 0, recovering: false, deferred: false, pending: 0 };
+    return db && nativeRecoveryStates.get(db) || { blocked: 0, recovering: false, deferred: false, pending: 0, pendingSince: null };
+}
+
+export async function nativeRecoveryRound(db) {
+    const state = db && nativeRecoveryStates.get(db);
+    if (state) await state.round();
+}
+
+export function nativeScanUnsent(db, id) {
+    const state = db && nativeRecoveryStates.get(db);
+    return !!state && !state.pending && !state.owes((op) => op?.p?.[0] === SCAN_OPERATIONS_ROOT && op.p[1] === id);
 }
 
 export function createNativeWriteRecovery(sdk, auth, db, current, report, leaseFactory) {
@@ -48,12 +59,20 @@ export function createNativeWriteRecovery(sdk, auth, db, current, report, leaseF
     } catch (e) { throw new Error('Database recovery scope unavailable'); }
     const scope = endpointScope + '|' + uid;
     const topic = 'firebase';
-    const state = { blocked: 0, recovering: true, deferred: false, external: 0, pending: 0, purged: false };
+    const pendingStarts: number[] = [];
     const externalRows = [];
     const journaled = journal.available();
+    const state = { blocked: 0, recovering: true, deferred: false, external: 0, pending: 0, pendingSince: null as number | null, purged: false,
+        round: () => recovery, owes: (test) => journal.list(scope, topic).some((row) => row.ops.some(test)) };
     nativeRecoveryStates.set(db, state);
-    const changed = () => { if (current()) report(); };
+    const retired = [];
+    const changed = () => { if (current()) report({ blocked: state.blocked, retired: retired.splice(0) }); };
     const remove = (id) => journal.remove(scope, topic, id);
+    const holdRow = (row) => {
+        const owner = unprovenWriteOwner(row.ops, row.intent);
+        if (owner && remove(row.opId)) retired.push({ owner, ops: row.ops });
+        else state.blocked++;
+    };
     const payloadHash = async (ops) => {
         const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(ops)));
         return Array.from(new Uint8Array(bytes), n => n.toString(16).padStart(2, '0')).join('');
@@ -141,7 +160,7 @@ export function createNativeWriteRecovery(sdk, auth, db, current, report, leaseF
             if (!current() || e.code === 'CONNECTION_SCOPE_CHANGED') throw e;
             if (purgeLike(row.ops) && txReadWasRefused(e)) { state.blocked++; return; }
             if (e.receiptRefused || (row.hash || plainCasRow(row)) && txReadWasRefused(e)) { remove(row.opId); return; }
-            if (txReadWasRefused(e) || e.noRetry || /permission[_ ]denied/i.test(String(e.code || e.message))) { state.blocked++; return; }
+            if (txReadWasRefused(e) || e.noRetry || /permission[_ ]denied/i.test(String(e.code || e.message))) { holdRow(row); return; }
             throw e;
         }
     };
@@ -201,6 +220,11 @@ export function createNativeWriteRecovery(sdk, auth, db, current, report, leaseF
         if (held !== 'absent' || !(Number(companion.createdAt) > 0)) return held;
         return ledgerCompanionCopyState(await copyRoots(), companion);
     };
+    const replay = async (op, updater) => {
+        const ref = sdk.ref(db, op.p.join('/'));
+        const release = await txHoldServerValue(sdk, ref);
+        try { return await sdk.runTransaction(ref, updater); } finally { if (release) release(); }
+    };
     const undoAppliedDelta = async (op, intent) => {
         const undo = { ...intent, token: String(intent.token).replace(/^op_/, 'op_r'), cod: -(Number(intent.cod) || 0), dod: -(Number(intent.dod) || 0), count: -(Number(intent.count) || 0) };
         delete undo.companion;
@@ -208,7 +232,7 @@ export function createNativeWriteRecovery(sdk, auth, db, current, report, leaseF
             if (!current() || ledgerJournalWitness(latest, null, undo) === 'applied') return;
             return ledgerJournalUpdate(latest, undo);
         }, { txOutcomeWitness: (server, prior) => ledgerJournalWitness(server, prior, undo) });
-        await sdk.runTransaction(sdk.ref(db, op.p.join('/')), updater);
+        await replay(op, updater);
     };
     const settleRow = async (row, canReplay, copyRoots) => {
         if (!current()) return;
@@ -240,7 +264,7 @@ export function createNativeWriteRecovery(sdk, auth, db, current, report, leaseF
                 if (!bounds) { state.deferred = true; return; }
                 const youngestAge = bounds.lowerMs - row.queuedAt, oldestAge = bounds.upperMs - row.queuedAt;
                 if (!(row.queuedAt > 0) || !Number.isFinite(youngestAge) || !Number.isFinite(oldestAge)
-                    || oldestAge < 0 || youngestAge > NATIVE_RECEIPT_RETENTION_MS) { state.blocked++; return; }
+                    || oldestAge < 0 || youngestAge > NATIVE_RECEIPT_RETENTION_MS) { holdRow(row); return; }
                 if (youngestAge < 0 || oldestAge > NATIVE_RECEIPT_RETENTION_MS) { state.deferred = true; return; }
                 if (await sendAtomic(row, clockOperation) === false) return;
             }
@@ -280,7 +304,7 @@ export function createNativeWriteRecovery(sdk, auth, db, current, report, leaseF
                     }
                     return next;
                 }, { txOutcomeWitness: (server, prior) => ledgerJournalWitness(server, prior, intent) });
-                const result = await sdk.runTransaction(sdk.ref(db, op.p.join('/')), updater);
+                const result = await replay(op, updater);
                 if (result && (result.committed || ledgerJournalWitness(result.snapshot?.val(), op.x, intent) === 'applied')) continue;
                 resolved = false; continue;
             }
@@ -288,7 +312,7 @@ export function createNativeWriteRecovery(sdk, auth, db, current, report, leaseF
             const token = op.v && typeof op.v === 'object' && op.v.op;
             if (token && value && (value.op === token || value.ops && value.ops[token])) continue;
             if (canReplay && op.k === 'cas' && token && txSameValue(value, op.x)) {
-                const result = await sdk.runTransaction(sdk.ref(db, op.p.join('/')), latest => {
+                const result = await replay(op, latest => {
                     if (!current() || !txSameValue(latest, op.x)) return;
                     return op.v;
                 });
@@ -297,7 +321,7 @@ export function createNativeWriteRecovery(sdk, auth, db, current, report, leaseF
             }
             if (token && !identityOnlyCas(op)) resolved = false;
         }
-        if (current()) { if (resolved) remove(row.opId); else state.blocked++; }
+        if (current()) { if (resolved) remove(row.opId); else holdRow(row); }
     };
     let recovery: Promise<void> = Promise.resolve();
     let rerun = false;
@@ -355,7 +379,9 @@ export function createNativeWriteRecovery(sdk, auth, db, current, report, leaseF
     runRecovery();
     const verified = async () => {
         for (;;) {
-            await recovery;
+            const round = recovery;
+            await round;
+            if (round !== recovery) continue;
             if (!state.deferred || !current()) return;
             await new Promise(resolve => setTimeout(resolve, NATIVE_RECOVERY_RETRY_GAP_MS));
             if (!current()) return;
@@ -394,10 +420,13 @@ export function createNativeWriteRecovery(sdk, auth, db, current, report, leaseF
         const opId = 'native_' + crypto.randomUUID().replace(/-/g, '');
         const source = { promise: null };
         let verifyAfter = false;
+        const startedAt = performance.now();
+        pendingStarts.push(startedAt);
         state.pending++;
+        state.pendingSince = pendingStarts[0];
         const running = operationLock(opId, false, async () => {
             await verified();
-            if (!current() || state.blocked) throw Object.assign(new Error('Write outcome needs verification'), { code: 'write_recovery_pending', noRetry: true });
+            if (!current() || state.blocked) throw Object.assign(new Error('Write outcome needs verification'), { code: 'write_recovery_pending', noRetry: true, txOutcome: 'not-applied' });
             for (const external of externalRows) {
                 await operationLock(external.opId, false, async allowed => {
                     const row = journal.list(scope, topic).find(r => r.opId === external.opId);
@@ -405,7 +434,7 @@ export function createNativeWriteRecovery(sdk, auth, db, current, report, leaseF
                 });
             }
             state.external = 0;
-            if (!current() || state.blocked) throw Object.assign(new Error('Write outcome needs verification'), { code: 'write_recovery_pending', noRetry: true });
+            if (!current() || state.blocked) throw Object.assign(new Error('Write outcome needs verification'), { code: 'write_recovery_pending', noRetry: true, txOutcome: 'not-applied' });
             const path = ownedPath === undefined ? new URL(String(ref)).pathname.split('/').filter(Boolean).map(decodeURIComponent)
                 : String(ownedPath).split('/').filter(Boolean);
             const clockOperation = captureClockOperation();
@@ -474,7 +503,9 @@ export function createNativeWriteRecovery(sdk, auth, db, current, report, leaseF
             }
         });
         running.finally(() => {
+            pendingStarts.splice(pendingStarts.indexOf(startedAt), 1);
             state.pending = Math.max(0, state.pending - 1);
+            state.pendingSince = pendingStarts[0] ?? null;
             if (verifyAfter && current()) reverify();
         }).catch(() => {});
         txMutationSources.set(running, source);

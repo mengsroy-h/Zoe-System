@@ -1,4 +1,4 @@
-const APP_VERSION = '2.25.4';
+const APP_VERSION = '2.25.5';
 
 const appLocalStore = (function () { try { return window.localStorage; } catch (e) { return null; } })();
 const appSessionStore = (function () { try { return window.sessionStorage; } catch (e) { return null; } })();
@@ -565,7 +565,7 @@ function scheduleFirebaseSdkRetry() {
 }
 
 function retryFirebaseSdkNow() {
-    if (!firebaseSdkUnavailable || isDatabaseInitialized || isInitializingFirebase) return;
+    if (!firebaseSdkUnavailable || isDatabaseInitialized) return;
     if (navigator.onLine === false) return;
     if (firebaseSdkNeedsRefresh()) return;
     const sinceLastAttempt = elapsedSince(lastFirebaseSdkAttemptAt);
@@ -992,12 +992,17 @@ function waitForFirebaseSDK(timeoutMs = 15000) {
         const notReadyErr = new Error('Firebase SDK failed to load (network/CDN issue)');
         notReadyErr.code = 'SDK_UNAVAILABLE';
         let timer = null;
+        const onFailed = () => { firebaseSdkUnavailable = true; };
         const onReady = () => {
             clearTimeout(timer);
+            window.removeEventListener('firebasesdkfailed', onFailed);
             resolve(window.firebaseSDK);
         };
+        if (window.firebaseSDKFailed) onFailed();
+        window.addEventListener('firebasesdkfailed', onFailed, { once: true });
         window.addEventListener('firebasesdkready', onReady, { once: true });
         timer = setTimeout(() => {
+            window.removeEventListener('firebasesdkfailed', onFailed);
             window.removeEventListener('firebasesdkready', onReady);
             if (window.firebaseSDK) resolve(window.firebaseSDK);
             else reject(notReadyErr);

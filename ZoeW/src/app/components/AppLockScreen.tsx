@@ -30,6 +30,19 @@ function SessionVerificationCard({ expired }: { expired: boolean }) {
     );
 }
 
+function ForgotPinCard({ message }: { message: string }) {
+    return (
+        <div className="app-lock-card" data-forgot-pin>
+            <div className="app-lock-icon">🔑</div>
+            <h2 className="app-lock-title">លុប PIN ហើយចាកចេញ?</h2>
+            <p className="app-lock-note" style={{ whiteSpace: 'pre-line', textAlign: 'left' }}>{'· ទិន្នន័យអាជីវកម្មមិនរងផលទេ\n· ត្រូវចូលប្រព័ន្ធម្តងទៀតដោយគណនី និងពាក្យសម្ងាត់\n· Login ZTO និង API ដែលរក្សាទុកដោយ PIN នេះ ត្រូវកំណត់ម្តងទៀត\n· ការងារ Sign ដែលមិនទាន់ផ្ញើ អានបានតែដោយ PIN ចាស់'}</p>
+            <button type="button" className="app-lock-submit" id="appLockForgetBackBtn" ref={refTo('appLockForgetBackBtn')} onClick={onAct('askForgetAppLockPin', { args: [false] })}>ត្រឡប់ក្រោយ</button>
+            <div className="app-lock-msg">{message}</div>
+            <button type="button" className="app-lock-forgot" id="appLockForgetYesBtn" style={{ minHeight: 44 }} onClick={onAct("forgetAppLockPin")}>លុប PIN ហើយចាកចេញ</button>
+        </div>
+    );
+}
+
 export function AppLockScreen() {
     const pinOpen = useStoreValue(viewState, (s) => s.appLockOpen);
     const verifying = useStoreValue(firebaseState, sessionVerificationRequired);
@@ -38,10 +51,12 @@ export function AppLockScreen() {
     const message = useStoreValue(viewState, (s) => s.appLockMessage);
     const biometricVisible = useStoreValue(viewState, (s) => s.appLockBiometricVisible);
     const busy = useStoreValue(securityState, (s) => s.appLockBusy);
+    const forgetAsked = useStoreValue(viewState, (s) => s.appLockForgetAsked) && !verifying;
     return (
         <div className={open ? 'app-lock is-open' : 'app-lock'} id="appLockScreen" aria-hidden={open ? 'false' : 'true'}>
             {verifying && <SessionVerificationCard expired={expired} />}
-            <div className={verifying ? 'app-lock-card hidden' : 'app-lock-card'}>
+            {forgetAsked && <ForgotPinCard message={message} />}
+            <div className={verifying || forgetAsked ? 'app-lock-card hidden' : 'app-lock-card'}>
                 <div className="app-lock-icon">🔒</div>
                 <h2 className="app-lock-title">ZoeW ត្រូវបានចាក់សោ</h2>
                 <p className="app-lock-note">សូមវាយលេខកូដ PIN ឬស្កេនក្រយៅដៃ/មុខ ដើម្បីបន្តប្រើប្រាស់។ ការចងចាំការចូលប្រព័ន្ធ ៤ ម៉ោង នៅដដែល។</p>
@@ -67,7 +82,7 @@ export function AppLockScreen() {
                     <BiometricLabel busy={busy} />
                 </button>
                 <div className="app-lock-msg" id="appLockMsg">{message}</div>
-                <button type="button" className="app-lock-forgot" onClick={onAct("forgetAppLockPin")}>ភ្លេច PIN? — ចាកចេញ រួចចូលប្រព័ន្ធសាជាថ្មី</button>
+                <button type="button" className="app-lock-forgot" onClick={onAct("askForgetAppLockPin")}>ភ្លេច PIN? — ចាកចេញ រួចចូលប្រព័ន្ធសាជាថ្មី</button>
             </div>
         </div>
     );

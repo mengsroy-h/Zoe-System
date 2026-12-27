@@ -38,6 +38,10 @@ export function barcodeEntriesOf(value) {
     return [];
 }
 
+export function rowCodes(row): string[] {
+    return barcodeEntriesOf(row?.barcodes).map(({ barcode }) => String(barcode.code));
+}
+
 export function normalizeBarcodesOf(item) {
     if (!item || typeof item !== 'object') return item;
     if (item.barcodes === null || item.barcodes === undefined) return item;

@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import { parse } from 'acorn';
 import { afterEach, beforeEach, expect, it } from 'vitest';
-import { dataState, uiState } from '../../../../ZoeW/src/core/state';
+import { dataState, firebaseState, uiState } from '../../../../ZoeW/src/core/state';
 import { MonthlyReportModal } from '../../../../ZoeW/src/app/components/modals/MonthlyReportModal';
 import { AppPages } from '../../../../ZoeW/src/app/components/AppPages';
 import { MONTHLY_REPORT_HEADERS } from '../../../../ZoeW/src/features/monthly-report';
@@ -28,6 +28,7 @@ function probe(style = getComputedStyle) {
     })(MONTHLY_REPORT_HEADERS);
 }
 beforeEach(() => {
+    firebaseState.isDatabaseInitialized = true;
     uiState.monthlyReportMonth = '2026-11';
     uiState.modalDisplay = { monthlyReportModal: 'flex' };
     dataState.dailyRevenueData = { '2026-11-18': { codDollar: 10, dodDollar: 0, totalCount: 1 } };
@@ -35,7 +36,7 @@ beforeEach(() => {
     dataState.scanHistory = []; dataState.deletedItems = [];
     mount(<><AppPages /><MonthlyReportModal /></>);
 });
-afterEach(unmount);
+afterEach(() => { unmount(); firebaseState.isDatabaseInitialized = false; });
 it('អ្នកវាស់ layout រក្សា node ដែល React កាន់ រួចគូរថ្មីមិនបាត់កាត App', () => {
     const host = document.getElementById('monthlyReportBody')!;
     const nodes = Array.from(host.childNodes);

@@ -18,7 +18,7 @@ export function HealthCheckModal() {
             <div className="modal-content">
                 <h3>🩺 ពិនិត្យសុខភាពប្រព័ន្ធ</h3>
                 <DeviceInfoLine id="healthDeviceInfo" />
-                <div id="healthCheckList" className="health-list">
+                <div id="healthCheckList" className="health-list" tabIndex={0} aria-label="លទ្ធផលពិនិត្យសុខភាព">
                     <HealthCheckList />
                 </div>
                 <HealthAdviceBox />

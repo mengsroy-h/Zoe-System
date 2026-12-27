@@ -127,7 +127,7 @@ export function scheduleFirebaseSdkRetry() {
 }
 
 export function retryFirebaseSdkNow() {
-    if (!firebaseState.firebaseSdkUnavailable || firebaseState.isDatabaseInitialized || firebaseState.isInitializingFirebase) return;
+    if (!firebaseState.firebaseSdkUnavailable || firebaseState.isDatabaseInitialized) return;
     if ((navigator.onLine as boolean) === false) return;
     if (firebaseSdkNeedsRefresh()) return;
     const sinceLastAttempt = elapsedSince(firebaseState.lastFirebaseSdkAttemptAt);

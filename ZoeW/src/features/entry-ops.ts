@@ -2,13 +2,14 @@ import { captureConnectionOperation } from '../services/connection-flow';
 import { captureTrashGenerationOwner, trashGenerationOwnerCurrent } from '../services/trash-generation';
 import { rowOperationActive } from '../services/row-operation-lock';
 import type { ParcelRow } from '../domain/parcel';
+import { modalIsOpen } from '../core/modals';
 import { fieldValue, focusField, setFieldValue } from '../app/refs';
 import { domText, viewState } from '../core/view-state';
 import { dataState, firebaseState, uiState } from '../core/state';
 import { captureClockOperation, getServerNow } from '../core/clock';
 import { RESTORE_IN_PROGRESS_CLOSE_TEXT, TRASH_FINAL_CONFIRM_NOTE, ZTO_SIGNED_REOPEN_TEXT, normalizeStoredPhone } from '../core/text';
 import { getFormattedDate } from '../core/timezone';
-import { applyBarcodeCloseState, barcodeEntriesOf, barcodeZtoSigned, itemHasRestoreMarkers, normalizeBarcodesOf, stampBarcodeCloser, stampTrashPolicy, stripHistoryOnlyMarkers, trashEntryIsFinal } from '../domain/barcode';
+import { applyBarcodeCloseState, barcodeEntriesOf, barcodeZtoSigned, itemHasRestoreMarkers, normalizeBarcodesOf, rowCodes, stampBarcodeCloser, stampTrashPolicy, stripHistoryOnlyMarkers, trashEntryIsFinal } from '../domain/barcode';
 import { deviceCloserKey } from './device-info';
 import { getManualZtoTrashMode } from './lookup-config';
 import { CLEANUP_STAGE_SLOT, cleanupAdmissionMatches, prepareCleanupTrashGeneration, cleanupInFlight, beginCleanupOperation, releaseCleanupOperation, clearCleanupJournalEntry, claimCleanupTrashSlot, trashSendTracker, markCleanupJournalLive, noteCleanupJournalEntry, patchCleanupJournalEntry, readCleanupJournal, restoreClaimedItemToScanHistory } from '../domain/cleanup';
@@ -58,6 +59,7 @@ export function setCallMark(mark?) {
     const item = dataState.scanHistory.find(i => i.id === uiState.markingItemId);
     if (rowOperationActive(item)) { showToast('⏳ កញ្ចប់នេះកំពុងផ្ទៀងប្រាក់ — សូមរង់ចាំប្រតិបត្តិការបញ្ចប់។'); return; }
     let savePromise = null;
+    const marked = !!uiState.markingItemId;
     if (item) {
         if (!firebaseState.dbRefHistory || !firebaseState.db || !firebaseState.fb) {
             showToast('⚠️ មិនទាន់ភ្ជាប់ Firebase ទេ — ការសម្គាល់មិនត្រូវបានផ្លាស់ប្តូរ។');
@@ -80,7 +82,10 @@ export function setCallMark(mark?) {
         refreshCurrentHistoryView();
     }
     closeModal('callMarkModal');
-    if (!savePromise) return Promise.resolve(false);
+    if (!savePromise) {
+        if (marked) showToast('⚠️ កញ្ចប់នេះលែងមានក្នុងបញ្ជីទៀតហើយ (ប្រហែលត្រូវបានលុប ឬដកពីឧបករណ៍ផ្សេង) — ការសម្គាល់មិនត្រូវបានរក្សាទុកទេ។');
+        return Promise.resolve(false);
+    }
     return Promise.resolve(savePromise).then((saved) => {
         if (saved === 'pending') return saved;
         if (saved === 'queued') {
@@ -97,6 +102,8 @@ export function openEditModal(id?) {
     const item = dataState.scanHistory.find(i => i.id === id);
     if(!item) return;
 
+    viewState.editPhoneBusy = null;
+    uiState.editingPhoneShown = item.phone;
     viewState.editModalBarcodeText = domText(item.barcode);
     setFieldValue('editPhoneInput', item.phone === "គ្មានលេខ" ? "" : item.phone);
 
@@ -108,6 +115,7 @@ export function openEditModal(id?) {
 }
 
 export async function saveEditedPhone() {
+    if (viewState.editPhoneBusy) return Promise.resolve(false);
     let newPhone = normalizeStoredPhone(fieldValue('editPhoneInput'));
     if (!newPhone) {
         newPhone = "គ្មានលេខ";
@@ -120,13 +128,22 @@ export async function saveEditedPhone() {
             showToast('⚠️ មិនទាន់ភ្ជាប់ Firebase ទេ — លេខទូរស័ព្ទមិនត្រូវបានផ្លាស់ប្តូរ។');
             return Promise.resolve(false);
         }
+        if (uiState.editingPhoneShown && item.phone !== uiState.editingPhoneShown && item.phone !== newPhone) {
+            uiState.editingPhoneShown = item.phone;
+            showToast(`⚠️ លេខទូរស័ព្ទកញ្ចប់នេះបានប្តូរទៅ «${item.phone || 'គ្មានលេខ'}» ពេលផ្ទាំងនេះបើក — មិនទាន់រក្សាទុកទេ។ បើចង់ជំនួស សូមចុចរក្សាទុកម្ដងទៀត។`);
+            return Promise.resolve(false);
+        }
         const phoneAuthGeneration = firebaseState.authGeneration;
         const phoneDatabase = firebaseState.db;
         const phoneSaveIsCurrent = () => phoneAuthGeneration === firebaseState.authGeneration && phoneDatabase === firebaseState.db;
         const phonePickupJournal = pickupIntentTracker(phoneSaveIsCurrent, item.id);
         const phonePickupKeys = collectPickupMarks(item).map((mark) => mark.key);
+        const saving = {};
+        viewState.editPhoneBusy = saving;
         const phonePickupContext = phonePickupKeys.length ? await phonePickupJournal.prepare(item.scanDate || getFormattedDate(), phonePickupKeys, true) : null;
-        if (!phoneSaveIsCurrent() || phonePickupKeys.length && (!phonePickupContext || !phonePickupJournal.start())) { phonePickupJournal.release(); return false; }
+        const windowStays = viewState.editPhoneBusy === saving && modalIsOpen('editPhoneModal');
+        if (viewState.editPhoneBusy === saving) viewState.editPhoneBusy = null;
+        if (!phoneSaveIsCurrent() || phonePickupKeys.length && (!phonePickupContext || !phonePickupJournal.startPhoneMove(getPickupPhoneKey({ ...item, phone: newPhone })))) { phonePickupJournal.release(); return false; }
         const prevPhone = item.phone;
         const patchFields: any = { phone: newPhone };
         const previousFields: any = { phone: prevPhone };
@@ -164,9 +181,10 @@ export async function saveEditedPhone() {
         let serverPickupKey = null;
         const reconcilePickupRefWithServer = () => {
             if (!serverPickupSource || (prevPickupKey === nextPickupKey && serverPickupKey === nextPickupKey)) return;
-            pickupMoved = reapplyPickupMarks(pickupMoved || { context: phonePickupContext }, closedPickupMarks(serverPickupSource), pickupDate, true);
+            pickupMoved = healPickupKeysLeftRow(item.id, reapplyPickupMarks(pickupMoved || { context: phonePickupContext }, closedPickupMarks(serverPickupSource), pickupDate, true));
             phonePickupJournal.note(pickupMoved);
         };
+        let phoneNotApplied = false;
         const settlePhoneSave = async (saved) => {
             if (!phoneSaveIsCurrent()) { phonePickupJournal.release(); return; }
             if (saved) {
@@ -180,7 +198,7 @@ export async function saveEditedPhone() {
                 if (phoneSaveIsCurrent()) showToast(pickupSaved ? '✅ កែប្រែលេខទូរស័ព្ទ និងរក្សាទុកទៅ Firebase រួចរាល់!' : '⏳ កែលេខទូរស័ព្ទរួច — ស្ថិតិយកនៅរង់ចាំផ្ទៀងផ្ទាត់។');
             } else {
                 revertPickupRefMove();
-                await phonePickupJournal.finish();
+                await phonePickupJournal.finish(phoneNotApplied || undefined);
                 updateRecentPhonesList();
                 applyCurrentFilter();
             }
@@ -188,7 +206,7 @@ export async function saveEditedPhone() {
         const phoneSavePromise = patchHistoryItemFields(item, patchFields, previousFields, (serverItem) => {
             serverPickupSource = serverItem;
             serverPickupKey = getPickupPhoneKey(serverItem);
-        }, { onLateSettled: settlePhoneSave }).then(async (saved) => {
+        }, { onLateSettled: settlePhoneSave, onNotApplied: () => { phoneNotApplied = phonePickupJournal.cancel(); } }).then(async (saved) => {
             if (!phoneSaveIsCurrent()) return false;
             if (saved !== 'pending') await settlePhoneSave(saved);
             return saved;
@@ -199,9 +217,11 @@ export async function saveEditedPhone() {
             return false;
         });
         updateRecentPhonesList();
-        setFieldValue('searchPhoneInput', '');
-        applyCurrentFilter();
-        closeModal('editPhoneModal');
+        if (windowStays) {
+            setFieldValue('searchPhoneInput', '');
+            closeModal('editPhoneModal');
+        }
+        refreshCurrentHistoryView();
         return phoneSavePromise;
     }
 
@@ -219,11 +239,13 @@ export async function toggleCloseStatus(id?) {
     if (!item) return;
     const actionText = item.isClosed ? "បើក" : "បិទ";
     const desiredClosed = !item.isClosed;
+    const asked = new Set(rowCodes(item));
     const askedRowHolds = () => {
         const row = dataState.scanHistory.find(i => i.id === id);
-        return !!row && !rowOperationActive(row) && !row.isClosed === desiredClosed;
+        return !!row && !rowOperationActive(row) && !row.isClosed === desiredClosed && rowCodes(row).every((code) => asked.has(code));
     };
-    if (!await askInApp(`តើអ្នកប្រាកដជាចង់${actionText}បញ្ជីនេះមែនទេ?`, item.isClosed ? '❌ បើក' : '✅ បិទ', askedRowHolds)) return;
+    const parcels = barcodeEntriesOf(item.barcodes).filter(({ barcode }) => !barcode.isClosed === desiredClosed).length || item.count || 1;
+    if (!await askInApp(`តើអ្នកប្រាកដជាចង់${actionText}បញ្ជី «${item.phone || 'គ្មានលេខ'}» (${parcels} កញ្ចប់) មែនទេ?`, item.isClosed ? '❌ បើក' : '✅ បិទ', askedRowHolds)) return;
     const closer = deviceCloserKey();
     if (!firebaseState.db || !firebaseState.fb || !/^[a-zA-Z0-9_-]+$/.test(id)) {
         showToast('⚠️ មិនទាន់ភ្ជាប់ Firebase ឬ ID មិនត្រឹមត្រូវ — ស្ថានភាពបញ្ជីមិនត្រូវបានផ្លាស់ប្តូរ។');
@@ -243,8 +265,10 @@ export async function toggleCloseStatus(id?) {
     let signedRefused = false;
     let restoreHeld = false;
     let basisHeld = false;
+    let rowBusy = false;
     const pickupJournal = pickupIntentTracker(closeIsCurrent, id);
-    const pickupContext = await pickupJournal.prepare(freshItem?.scanDate || getFormattedDate(), closeKeys, false);
+    const pickupContext = await pickupJournal.prepare(freshItem?.scanDate || getFormattedDate(), closeKeys, false,
+        desiredClosed ? collectPickupMarks(freshItem).filter((mark) => !mark.closed).map((mark) => mark.key) : []);
     if (!pickupContext || !closeIsCurrent() || !pickupJournal.startClose(freshItem, desiredClosed, true)) { pickupJournal.release(); return false; }
     const reconcilePickupDeltaWithServer = () => {
         if (!serverPickupMarks) return;
@@ -296,7 +320,7 @@ export async function toggleCloseStatus(id?) {
     const revertCloseLocally = () => {
         if (!closeIsCurrent()) return;
         if (previousState) {
-            const revertItem = dataState.scanHistory.find(i => i.id === id);
+            const revertItem = dataState.scanHistory.find(i => i === freshItem);
             if (revertItem) {
                 revertItem.isClosed = previousState.isClosed;
                 if (previousState.closedAt !== undefined) revertItem.closedAt = previousState.closedAt;
@@ -333,7 +357,7 @@ export async function toggleCloseStatus(id?) {
             if (acknowledged !== null && (!basisHeld || pickupJournal.originalCloseAborted(closeResult))) pickupJournal.cancel();
             revertCloseLocally();
             pickupJournal.finish();
-            showToast(signedRefused ? ZTO_SIGNED_REOPEN_TEXT : restoreHeld ? RESTORE_IN_PROGRESS_CLOSE_TEXT : '⚠️ បញ្ជីនេះត្រូវបានផ្លាស់ប្តូរ ឬលុបពីឧបករណ៍ផ្សេង — ស្ថានភាពថ្មីមិនត្រូវបានរក្សាទុក។');
+            showToast(signedRefused ? ZTO_SIGNED_REOPEN_TEXT : restoreHeld ? RESTORE_IN_PROGRESS_CLOSE_TEXT : rowBusy ? '⏳ បញ្ជីនេះកំពុងផ្ទៀងប្រាក់ — ស្ថានភាពថ្មីមិនត្រូវបានរក្សាទុក។ សូមរង់ចាំបន្តិច រួចសាកម្តងទៀត។' : '⚠️ បញ្ជីនេះត្រូវបានផ្លាស់ប្តូរ ឬលុបពីឧបករណ៍ផ្សេង — ស្ថានភាពថ្មីមិនត្រូវបានរក្សាទុក។');
             return false;
         }
         if (acknowledged !== undefined) serverPickupMarks = acknowledged;
@@ -364,7 +388,8 @@ export async function toggleCloseStatus(id?) {
             serverPickupMarks = null;
             signedRefused = false;
             basisHeld = false;
-            if (rowOperationActive(currentItem)) { basisHeld = true; return; }
+            rowBusy = rowOperationActive(currentItem);
+            if (rowBusy) { basisHeld = true; return; }
             const closedSlots = (value) => {
                 const seen = new Map<string, number>();
                 return barcodeEntriesOf(value).map(({ barcode }) => {
@@ -437,11 +462,13 @@ export async function deleteSingleItem(id, opts?) {
 
     const finalNote = trashEntryIsFinal(getManualZtoTrashMode(), dataState.scanHistory[index]) ? TRASH_FINAL_CONFIRM_NOTE : '';
     if (!(opts && opts.confirmed)) {
+        const item = dataState.scanHistory[index];
+        const codes = rowCodes(item);
         const askedRowHolds = () => {
             const row = dataState.scanHistory.find(i => i.id === id);
-            return !!row && !rowOperationActive(row) && !cleanupInFlight.has(id) && (trashEntryIsFinal(getManualZtoTrashMode(), row) ? TRASH_FINAL_CONFIRM_NOTE : '') === finalNote;
+            return !!row && !rowOperationActive(row) && !cleanupInFlight.has(id) && rowCodes(row).every((code) => codes.includes(code)) && (trashEntryIsFinal(getManualZtoTrashMode(), row) ? TRASH_FINAL_CONFIRM_NOTE : '') === finalNote;
         };
-        if (!await askInApp(`តើអ្នកពិតជាចង់លុបទិន្នន័យនេះមែនទេ?${finalNote}`, '🗑️ លុប', askedRowHolds)) return 'cancelled';
+        if (!await askInApp(`តើអ្នកពិតជាចង់លុបបញ្ជី «${item.phone || 'គ្មានលេខ'}» (${codes.length || item.count || 1} កញ្ចប់) មែនទេ?${finalNote}`, '🗑️ លុប', askedRowHolds)) return 'cancelled';
         return deleteSingleItem(id, { ...opts, confirmed: true });
     }
 
@@ -468,6 +495,7 @@ export async function deleteSingleItem(id, opts?) {
     let claimBusy = false;
     let preparedTrash = null;
     let plannedSource = null;
+    let shownRow = dataState.scanHistory[index];
     const trashClaim = beginTrashClaim(id);
     const claimToken = trashClaim.token;
     const settleClaim = trashClaim.settle;
@@ -512,7 +540,7 @@ export async function deleteSingleItem(id, opts?) {
         if (!claimedWhole) {
             if (preparedTrash) clearCleanupJournalEntry(preparedTrash.id, preparedTrash);
             if (!clearClaimBlocked) {
-                const staleIdx = dataState.scanHistory.findIndex(i => i.id === id);
+                const staleIdx = dataState.scanHistory.indexOf(shownRow);
                 if (staleIdx !== -1) dataState.scanHistory.splice(staleIdx, 1);
             }
             refreshCurrentHistoryView();
@@ -520,7 +548,7 @@ export async function deleteSingleItem(id, opts?) {
             say(clearClaimBlocked ? "⚠️ ធាតុនេះកំពុងត្រូវបានលុបជាក្រុមដោយសុវត្ថិភាព។ សូមរង់ចាំបន្តិច។" : "⚠️ ទិន្នន័យនេះត្រូវបានលុបដោយឧបករណ៍ផ្សេងរួចហើយ!");
             return clearClaimBlocked ? 'blocked' : 'missing';
         }
-        const localIdx = dataState.scanHistory.findIndex(i => i.id === id);
+        const localIdx = dataState.scanHistory.indexOf(shownRow);
         if (localIdx !== -1) dataState.scanHistory.splice(localIdx, 1);
 
         const removed = stripHistoryOnlyMarkers({ ...claimedWhole, id: preparedTrash.id, trashGeneration: preparedTrash.trashGeneration });
@@ -586,7 +614,7 @@ export async function deleteSingleItem(id, opts?) {
         if (claim.state !== 'idle' && (claim.state !== 'claimed' || claim.blocked)) {
             if (claim.state === 'none') {
                 settleClaim(true);
-                const goneIdx = dataState.scanHistory.findIndex(i => i.id === id);
+                const goneIdx = dataState.scanHistory.indexOf(shownRow);
                 if (goneIdx !== -1) dataState.scanHistory.splice(goneIdx, 1);
                 refreshCurrentHistoryView();
                 updateRecentPhonesList();
@@ -596,7 +624,7 @@ export async function deleteSingleItem(id, opts?) {
             refreshCurrentHistoryView();
             if (claim.state === 'busy' || claim.blocked) {
                 say(claim.reason === 'restore'
-                    ? "⏳ កញ្ចប់នេះកំពុងស្តារ — សូមរង់ចាំឲ្យចប់ រួចសាកលុបម្តងទៀត។"
+                    ? "⏳ កញ្ចប់នេះកំពុងស្តារពីធុងសំរាម — សូមបញ្ចប់ការស្តារ (⏳🔄 ក្នុង 🗑️) រួចសាកលុបម្តងទៀត។"
                     : "⏳ ទិន្នន័យនេះកំពុងដំណើរការ (ស្តារ · ដក · សម្អាត · លុបជាក្រុម) — សូមរង់ចាំបន្តិច រួចសាកលុបម្តងទៀត។");
                 return 'blocked';
             }
@@ -616,6 +644,7 @@ export async function deleteSingleItem(id, opts?) {
         markCleanupJournalLive(preparedTrash.id, operation);
         noteCleanupJournalEntry({ id, reason: 'delete', journalId: operation.journalId, journalAt: getServerNow(), stage: CLEANUP_STAGE_SLOT, trashItem: preparedTrash, revenue: null });
         if (!readCleanupJournal().some(entry => entry.trashItem.id === preparedTrash.id && entry.trashItem.trashGeneration === preparedTrash.trashGeneration && entry.trashItem.deletedAt === preparedTrash.deletedAt)) throw new Error('write_journal_unavailable');
+        shownRow = dataState.scanHistory.find(i => i.id === id);
         const deleteTx = firebaseState.fb.runTransaction(firebaseState.fb.ref(firebaseState.db, `zoew_scan_history_cod_dod/${id}`), deleteUpdater);
         let result;
         try {
@@ -634,7 +663,7 @@ export async function deleteSingleItem(id, opts?) {
                     refreshCurrentHistoryView();
                     updateRecentPhonesList();
                     showToast(restoreClaimBlocked
-                        ? "⏳ កញ្ចប់នេះកំពុងស្តារ — សូមរង់ចាំឲ្យចប់ រួចសាកលុបម្តងទៀត។"
+                        ? "⏳ កញ្ចប់នេះកំពុងស្តារពីធុងសំរាម — សូមបញ្ចប់ការស្តារ (⏳🔄 ក្នុង 🗑️) រួចសាកលុបម្តងទៀត។"
                         : "⚠️ លុបមិនបានជោគជ័យ! សូមសាកល្បងម្តងទៀត។");
                     if (lateErr && window.ZoeErrors) ZoeErrors.capture(lateErr, { zone: 'data', context: 'deleteSingleItem late transaction failed', itemId: id });
                 }, 'deleteSingleItem');
@@ -647,7 +676,7 @@ export async function deleteSingleItem(id, opts?) {
             if (!deleteIsCurrent()) { if (preparedTrash) noteDeleteSessionSwitch(); return 'stale'; }
             if (result && result.committed === false && preparedTrash) clearCleanupJournalEntry(preparedTrash.id, preparedTrash);
             if (restoreClaimBlocked) {
-                say("⏳ កញ្ចប់នេះកំពុងស្តារ — សូមរង់ចាំឲ្យចប់ រួចសាកលុបម្តងទៀត។");
+                say("⏳ កញ្ចប់នេះកំពុងស្តារពីធុងសំរាម — សូមបញ្ចប់ការស្តារ (⏳🔄 ក្នុង 🗑️) រួចសាកលុបម្តងទៀត។");
                 return 'blocked';
             }
             if (claimBusy) {

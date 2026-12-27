@@ -27,6 +27,7 @@ afterEach(() => {
     vi.restoreAllMocks();
     delete (window as any).ZoeLicense;
     delete (window as any).firebaseSDK;
+    delete (window as any).firebaseSDKFailed;
     document.body.innerHTML = '';
 });
 
@@ -208,6 +209,30 @@ describe('Firebase SDK មិនមក', () => {
             await pass(0);
             expect(calls, open).toEqual(['init']);
         }
+    });
+
+    it('អ៊ីនធឺណិតត្រឡប់មកវិញខណៈកំពុងរង់ចាំ SDK ➜ ផ្ទុកទំព័រឡើងវិញភ្លាម មិនរង់ចាំជណ្តើរ (A973)', async () => {
+        reachable();
+        run('isInitializingFirebase = true; firebaseSdkRetryAttempt = FIREBASE_SDK_RETRY_STEPS_MS.length; retryFirebaseSdkNow();');
+        await pass(0);
+        expect([calls, run('firebaseSdkRetryAttempt')]).toEqual([['reload'], 0]);
+    });
+
+    it.each(['មុន', 'ខណៈ'])('ការទាញ SDK បរាជ័យ%sរង់ចាំលើកដំបូង ➜ អ៊ីនធឺណិតត្រឡប់មកវិញ ផ្ទុកទំព័រឡើងវិញភ្លាម (A973)', async (when) => {
+        reachable();
+        const fail = () => { (window as any).firebaseSDKFailed = true; window.dispatchEvent(new Event('firebasesdkfailed')); };
+        run('firebaseSdkUnavailable = false; isInitializingFirebase = true;');
+        if (when === 'មុន') fail();
+        const waiting = run('waitForFirebaseSDK(15000)').catch((error: any) => error.code);
+        if (when === 'ខណៈ') { run('retryFirebaseSdkNow()'); await pass(0); expect(calls).toEqual([]); fail(); }
+        run('retryFirebaseSdkNow()');
+        await pass(0);
+        expect(calls).toEqual(['reload']);
+        await pass(15000);
+        await expect(waiting).resolves.toBe('SDK_UNAVAILABLE');
+        run('firebaseSdkUnavailable = false');
+        window.dispatchEvent(new Event('firebasesdkfailed'));
+        expect(run('firebaseSdkUnavailable')).toBe(false);
     });
 
     it('សាកជាប់គ្នាញាប់ពេក ➜ ពន្យារដល់ពេលសមរម្យ មិនបោះចោល', async () => {

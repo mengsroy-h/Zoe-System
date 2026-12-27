@@ -27,7 +27,9 @@ import { cancelPinEntryFlow } from '../../../../ZoeW/src/features/config';
 import { getLookupApiConfig, refreshShopBoundUi } from '../../../../ZoeW/src/features/lookup-config';
 import { fetchCustomerDataTableRows } from '../../../../ZoeW/src/features/customer-table';
 import { runCustomerTableRetry } from '../../../../ZoeW/src/features/customer-table-prefetch';
-import { verifySecurityPin } from '../../../../ZoeW/src/features/pin';
+import { requestPinBeforeConfig, verifySecurityPin } from '../../../../ZoeW/src/features/pin';
+import { hideAppLockScreen, noteAppLockAway, relockAppAfterAway, verifyAppLockPin } from '../../../../ZoeW/src/features/app-lock';
+import { attemptAutoLookup } from '../../../../ZoeW/src/features/auto-lookup';
 import { cancelZtoPalmSign, palmSignProof } from '../../../../ZoeW/src/features/zto-palm-sign';
 import { decryptLookupSecret, deriveLookupSecretKey, encryptLookupSecret, hashPin } from '../../../../ZoeW/src/services/crypto';
 import { buildHistoryRowModel } from '../../../../ZoeW/src/app/components/history/rowModel';
@@ -295,5 +297,47 @@ describe('📊 តារាងអតិថិជន និង «📥 ទាញ�
         runCustomerTableRetry();
         expect(modalIsOpen('pinModal')).toBe(false);
         expect(fetch).not.toHaveBeenCalled();
+    });
+});
+
+// A917 ៖ វាយ PIN ដដែលខណៈសោនៅក្នុង memory ➜ សោដដែល (object ដដែល) ដើម្បីកុំឲ្យចម្លើយដែលកំពុងមកត្រូវបោះបង់
+describe('🔑 PIN ដដែល ➜ សោដដែល · ចម្លើយ ZTO ដែលកំពុងមកនៅប្រើបាន', () => {
+    const lockApp = () => { appLocalStore.setItem('zoew_app_lock_v1', '1'); noteAppLockAway(); relockAppAfterAway(); expect(securityState.appIsLocked).toBe(true); };
+    const appPin = async (pin = PIN) => { setFieldValue('appLockPinInput', pin); await verifyAppLockPin(); };
+    const configPin = async (pin = PIN) => { requestPinBeforeConfig(() => {}, 'config'); expect(modalIsOpen('pinModal')).toBe(true); await enterPin(pin); expect(modalIsOpen('pinModal')).toBe(false); };
+    const DOORS: [string, () => void, (pin?: string) => Promise<void>][] = [['ចាក់សោពេលបើក App', lockApp, appPin], ['ផ្ទាំង PIN មុន Config', () => {}, configPin]];
+    const lookup = async () => {
+        await palm({ phoneField: 'phone', codField: 'cod', dodField: 'dod' }); let answer = (_: Response) => {}; const said: string[] = []; const filled: unknown[] = [];
+        vi.stubGlobal('fetch', vi.fn((url) => String(url).includes(CODE) ? new Promise<Response>((resolve) => { answer = resolve; }) : Promise.resolve(json({}))));
+        const run = attemptAutoLookup(CODE, { status: (_kind, text) => said.push(text), miss: (text) => said.push(text), fill: (...row) => filled.push(row.slice(0, 3)), busy: () => said.push('busy'), locked: () => said.push('locked') });
+        await vi.waitFor(() => expect(vi.mocked(fetch).mock.calls.some(([url]) => String(url).includes(CODE))).toBe(true));
+        return { said, filled, finish: async () => { answer(json({ success: true, phone: '0965550001', cod: 5, dod: 1 })); await run; } };
+    };
+    beforeEach(() => { refTo('appLockPinInput')(document.createElement('input')); });
+    afterEach(() => { hideAppLockScreen(); Object.assign(securityState, { appLockAwayNoted: false, appLockVeiled: false }); });
+
+    it.each(DOORS)('%s ➜ សោនៅ object ដដែល ហើយនៅអានអ្វីដែលបានចាក់សោពីមុន', async (_name, before, unlock) => {
+        const held = securityState.lookupSecretKey; const sealed = await encryptLookupSecret('synthetic');
+        before(); await unlock();
+        expect(securityState.appIsLocked).toBe(false); expect(securityState.lookupSecretKey).toBe(held); expect(await decryptLookupSecret(sealed)).toBe('synthetic');
+    });
+    it.each(DOORS)('%s ខណៈ ZTO កំពុងឆ្លើយ ➜ ចម្លើយនៅប្រើ · មិនថា «ZTO ត្រូវបានកំណត់ឡើងវិញ»', async (_name, before, unlock) => {
+        const run = await lookup(); before(); await unlock(); await run.finish();
+        expect(run.filled).toEqual([['0965550001', 5, 1]]); expect(run.said.join(' ')).not.toContain('កំណត់ឡើងវិញ');
+    });
+    it('ទិសផ្ទុយ ៖ PIN ត្រូវបានប្តូរពីផ្ទាំង browser ផ្សេង ➜ សោថ្មី ហើយចម្លើយចាស់មិនយក', async () => {
+        const run = await lookup(); const held = securityState.lookupSecretKey; const other = '735190';
+        lockApp(); appLocalStore.setItem('zoew_security_pin_hash', await hashPin(other)); await appPin(other); await run.finish();
+        expect(securityState.appIsLocked).toBe(false); expect(securityState.lookupSecretKey).not.toBe(held); expect(run.filled).toEqual([]); expect(run.said.join(' ')).toContain('កំណត់ឡើងវិញ');
+        const sealed = await encryptLookupSecret('ថ្មី'); securityState.lookupSecretKey = await deriveLookupSecretKey(other) as any; expect(await decryptLookupSecret(sealed)).toBe('ថ្មី');
+    });
+    it('ទិសផ្ទុយ ៖ សោត្រូវបានដកចេញពេលចេញពី App ចាក់សោ ➜ PIN បង្កើតសោវិញ ហើយចម្លើយចាស់មិនយក', async () => {
+        const run = await lookup(); const sealed = await encryptLookupSecret('synthetic');
+        lockApp(); noteAppLockAway(); expect(securityState.lookupSecretKey).toBeNull(); relockAppAfterAway(); await appPin(); await run.finish();
+        expect(await decryptLookupSecret(sealed)).toBe('synthetic'); expect(run.filled).toEqual([]); expect(run.said.join(' ')).toContain('កំណត់ឡើងវិញ');
+    });
+    it('PIN ខុស ➜ App នៅចាក់សោ ហើយសោមិនប្រែ', async () => {
+        const held = securityState.lookupSecretKey; lockApp(); await appPin('111111');
+        expect(securityState.appIsLocked).toBe(true); expect(securityState.lookupSecretKey).toBe(held);
     });
 });

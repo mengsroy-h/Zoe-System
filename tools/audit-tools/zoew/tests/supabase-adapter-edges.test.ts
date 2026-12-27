@@ -262,3 +262,33 @@ it('សិទ្ធិសរសេររបស់វគ្គចប់ពេល�
         expect([await outcome, sent()]).toEqual([['PERMISSION_DENIED', 'not-applied', true], 0]);
     } finally { db.close('test'); }
 });
+
+/** A940 · `val()` ផ្តល់ array មានរន្ធ ពេល Barcode ខ្វះលេខលំដាប់កណ្តាល ({0, 2}) ដូច Firebase ➜ App សរសេរជួរនោះត្រឡប់ទៅវិញ (ឧ. «ស្តារ»)
+ *  ត្រូវបានទទួល ⛔ មុន ៖ adapter បោះ `Invalid key "undefined"` មុនផ្ញើ ខណៈ SDK Firebase រំលងរន្ធ។ */
+it('⛔ ជួរដែលខ្វះលេខលំដាប់ Barcode ➜ អាន រួចសរសេរត្រឡប់បាន (transaction · set · update) ហើយលេខលំដាប់នៅដដែល', async () => {
+    const sent: any[] = [];
+    let row: any = { id: 'r1', barcodes: { 0: { code: 'A' }, 2: { code: 'C' } } };
+    let seq = 1;
+    const db: any = createSupabaseDatabase({ subscribe: () => () => {}, ping: async () => true, rpc: async (fn: string, args: any) => {
+        if (fn === 'zoe_now') return Date.now();
+        if (fn === 'zoe_write_v2') {
+            sent.push(structuredClone(args.p_ops[0].v));
+            row = args.p_ops[0].v; seq++;
+            return { ok: true, seq, docs: [{ r: 'zoew_recently_deleted_cod_dod', k: 'r1', v: row, s: seq }], now: Date.now() };
+        }
+        return { seq, more: false, reset: true, head: seq, tenant: 'A', now: Date.now(), rows: [{ r: 'zoew_recently_deleted_cod_dod', k: 'r1', v: row, s: seq }] };
+    } } as any, hooks() as any, { retryStepsMs: [5], pollFallbackMs: 86400000 } as any);
+    db.setTenantTopic('zoe:A'); db.setAuthed(true, 'project|user');
+    try {
+        await vi.waitFor(() => expect(db.isReady()).toBe(true));
+        const ref = db.ref('zoew_recently_deleted_cod_dod/r1');
+        const claimed = await db.runTransaction(ref, (current: any) => { expect(Object.keys(current.barcodes)).toEqual(['0', '2']); current.restoreClaim = { token: 't' }; return current; });
+        expect(claimed.committed).toBe(true);
+        const list: any[] = [{ code: 'A' }]; list[2] = { code: 'C' };
+        await db.set(ref, { id: 'r1', barcodes: list });
+        await db.update(db.ref('zoew_recently_deleted_cod_dod'), { r1: { id: 'r1', barcodes: list } });
+        expect(sent.map((value) => JSON.stringify(value.barcodes))).toEqual(Array(3).fill('{"0":{"code":"A"},"2":{"code":"C"}}'));
+        expect(() => db.set(ref, { barcodes: [{ code: 'A' }, undefined] })).toThrow(/undefined in property/);
+        expect(sent.length).toBe(3);
+    } finally { db.close('test'); }
+});

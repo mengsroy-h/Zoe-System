@@ -364,6 +364,52 @@ it('M-12a៖ executeRestoreItem ដែលបរាជ័យមុន applyClaime
     expect(pickup.readPickupJournal()).toEqual([]);
 });
 
+/** ⛔ A995 ៖ ការស្តារដែលត្រូវរង់ចាំឧបករណ៍ផ្សេង ជារឿងធម្មតាក្នុងហាងដែលមានទូរស័ព្ទ ២ ៖ អ្នកប្រើត្រូវដឹងថារង់ចាំអ្វី មិនមែន «❌ … RESTORE_IN_PROGRESS» ទេ */
+it.each([
+    ['ឧបករណ៍ផ្សេងកំពុងស្តារកញ្ចប់ដដែល', 'RESTORE_IN_PROGRESS', 'ឧបករណ៍ផ្សេងកំពុងស្តារកញ្ចប់នេះ'],
+    ['បញ្ជីរបស់អតិថិជននោះកំពុងបញ្ចូលកញ្ចប់', 'ROW_OPERATION_BUSY', 'សូមរង់ចាំបន្តិច រួចស្តារម្តងទៀត']
+])('A995៖ ស្តារពេល %s ➜ សារប្រាប់ឲ្យរង់ចាំ គ្មានលេខកូដ គ្មាន «❌»', async (_what, code, text) => {
+    seedItem('a995', ['A995001', 'A995002'], ['A995001'], 40, 2);
+    loadViewsFromServer();
+    expect(await removeSingleBarcode('a995', 'A995001')).toBe('done');
+    await sleep(30);
+    const trashId = Object.keys(getAt(TRASH) || {})[0];
+    if (code === 'RESTORE_IN_PROGRESS') setAt(TRASH + '/' + trashId + '/restoreClaim', { token: 'other-device-token', targetId: 'a995', claimedAt: NOW });
+    else setAt(HISTORY + '/a995/scanPending', { id: 'other-device-scan' });
+    loadViewsFromServer();
+    uiState.toasts = [];
+    const reported = vi.fn();
+    (window as any).ZoeErrors = { capture: reported };
+    uiState.pendingRestoreId = trashId;
+    await executeRestoreItem();
+    await sleep(30);
+    const said = uiState.toasts.map((toast: any) => String(toast.msg));
+    expect(said.join('\n')).toContain(text);
+    expect(said.join('\n')).not.toMatch(/❌|[A-Z]+_[A-Z_]+/);
+    expect(reported.mock.calls.map(([error]) => error?.message)).not.toContain(code);
+    expect(getAt(TRASH + '/' + trashId), 'កញ្ចប់នៅក្នុងធុងសំរាម').toBeTruthy();
+});
+
+it('A995៖ បរាជ័យដែលមិនរំពឹង ➜ នៅប្រាប់ «❌» និងមូលហេតុ ហើយរាយការណ៍', async () => {
+    seedItem('a995b', ['A995B01', 'A995B02'], ['A995B01'], 40, 2);
+    loadViewsFromServer();
+    expect(await removeSingleBarcode('a995b', 'A995B01')).toBe('done');
+    await sleep(30);
+    const trashId = Object.keys(getAt(TRASH) || {})[0];
+    loadViewsFromServer();
+    uiState.toasts = [];
+    const reported = vi.fn();
+    (window as any).ZoeErrors = { capture: reported };
+    const fb: any = firebaseState.fb, send = fb.runTransaction;
+    fb.runTransaction = (ref: any, updater: any) => ref.path === HISTORY + '/a995b' ? Promise.reject(new Error('disk on fire')) : send(ref, updater);
+    uiState.pendingRestoreId = trashId;
+    await executeRestoreItem();
+    await sleep(30);
+    fb.runTransaction = send;
+    expect(uiState.toasts.map((toast: any) => String(toast.msg)).join('\n')).toMatch(/❌ ស្តារទិន្នន័យបរាជ័យ![^]*disk on fire/);
+    expect(reported.mock.calls.map(([error]) => error?.message)).toContain('disk on fire');
+});
+
 it('M-12b៖ restore កញ្ចប់ remove ដែលបិទរួច មិនត្រូវលុប pickup journal មុន reconcileCollectedHistory ជោគជ័យ — resume ត្រូវសង្គ្រោះ daily_collected', async () => {
     seedItem('m12b', ['M12B001', 'M12B002'], ['M12B001'], 45, 3);
     loadViewsFromServer();

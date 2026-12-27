@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { waitForFirebaseSDK } from '../../../../ZoeW/src/services/network';
+import { firebaseState } from '../../../../ZoeW/src/core/state';
 
 const LOADER = fs.readFileSync(path.join(__dirname, '../../../../ZoeW', 'public', 'firebase-loader.js'), 'utf8');
 
@@ -39,6 +40,9 @@ function runLoader(storage: 'supabase' | 'firebase' | 'none' | 'throws', module:
 afterEach(() => {
     delete (window as any).loadFirebaseSDK;
     delete (window as any).firebaseSDK;
+    delete (window as any).firebaseSDKFailed;
+    firebaseState.firebaseSdkUnavailable = false;
+    vi.useRealTimers();
 });
 
 describe('firebase-loader ៖ ទាញ SDK Firebase តែពេលត្រូវការ', () => {
@@ -74,7 +78,8 @@ describe('firebase-loader ៖ ទាញ SDK Firebase តែពេលត្រូ
         expect(Object.keys(sdk).length).toBeGreaterThanOrEqual(25);
         const failed = runLoader('firebase', (url) => (url.includes('auth') ? Promise.reject(new Error('offline')) : module(url)));
         await new Promise((resolve) => setTimeout(resolve, 10));
-        expect([failed.win.firebaseSDK, failed.win.dispatchEvent.mock.calls.length]).toEqual([undefined, 0]);
+        expect([failed.win.firebaseSDK, failed.win.firebaseSDKFailed, failed.win.dispatchEvent.mock.calls.map(([event]: any) => event.type)]).toEqual([undefined, true, ['firebasesdkfailed']]);
+        expect(win.firebaseSDKFailed).toBe(undefined);
     });
 
     it('Config Supabase ➜ loadFirebaseSDK() ទាញម្តងគត់ ទោះហៅច្រើនដង', () => {
@@ -92,6 +97,30 @@ describe('firebase-loader ៖ ទាញ SDK Firebase តែពេលត្រូ
         });
         await expect(waitForFirebaseSDK(1000)).resolves.toBe(sdk);
         expect((window as any).loadFirebaseSDK).toHaveBeenCalledTimes(1);
+    });
+
+    it.each(['មុន', 'ខណៈ'])('⛔ ការទាញ SDK បរាជ័យ%sរង់ចាំ ➜ App ដឹងភ្លាមថាគ្មាន SDK (`online` អាចសាកភ្លាម) ខណៈការរង់ចាំនៅចប់តាមពេលដដែល (A973)', async (when) => {
+        vi.useFakeTimers();
+        const fail = () => { (window as any).firebaseSDKFailed = true; window.dispatchEvent(new Event('firebasesdkfailed')); };
+        if (when === 'មុន') fail();
+        const settled = vi.fn();
+        const waiting = waitForFirebaseSDK(15000).catch((error) => { settled(error.code); });
+        if (when === 'ខណៈ') { expect(firebaseState.firebaseSdkUnavailable).toBe(false); fail(); }
+        expect(firebaseState.firebaseSdkUnavailable).toBe(true);
+        await vi.advanceTimersByTimeAsync(14999);
+        expect(settled).not.toHaveBeenCalled();
+        await vi.advanceTimersByTimeAsync(1);
+        await waiting;
+        expect(settled).toHaveBeenCalledWith('SDK_UNAVAILABLE');
+    });
+
+    it('⛔ ការទាញបរាជ័យក្រោយការរង់ចាំចប់ ➜ មិនប៉ះហាងដែលប្ដូរទៅ Supabase រួច (A973)', async () => {
+        vi.useFakeTimers();
+        const waiting = waitForFirebaseSDK(15000).catch((error) => error.code);
+        await vi.advanceTimersByTimeAsync(15000);
+        await expect(waiting).resolves.toBe('SDK_UNAVAILABLE');
+        window.dispatchEvent(new Event('firebasesdkfailed'));
+        expect(firebaseState.firebaseSdkUnavailable).toBe(false);
     });
 
     it('SDK មានរួច ➜ មិនហៅ loadFirebaseSDK() ទៀត', async () => {

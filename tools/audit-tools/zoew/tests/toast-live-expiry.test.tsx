@@ -9,7 +9,7 @@ import { firebaseState, uiState } from '../../../../ZoeW/src/core/state';
 import { viewState } from '../../../../ZoeW/src/core/view-state';
 import { dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
 import { renderConnectionStatus } from '../../../../ZoeW/src/services/connection';
-import { TOAST_LIFETIME_MS, TOAST_LIVE_LIMIT_MS, TOAST_STALLED_MS, showLiveToast } from '../../../../ZoeW/src/ui/toast';
+import { refreshLiveToasts, TOAST_LIFETIME_MS, TOAST_LIVE_LIMIT_MS, TOAST_STALLED_MS, showLiveToast } from '../../../../ZoeW/src/ui/toast';
 import { acceptFixtureSession, configureFixtureBackend } from './helpers/accepted-session';
 
 const texts = () => uiState.toasts.map((t: any) => t.msg);
@@ -103,4 +103,18 @@ describe('toast រស់ផុតពិដាន', () => {
         renderConnectionStatus();
         expect(texts().some((t) => /^✅/.test(t))).toBe(false);
     });
+});
+
+it('A894 ៖ គណនីបើកយឺត ➜ ប្រាប់ថាមិនបាច់ចូលឡើងវិញ · គណនីមកដល់ ➜ សារបាត់ ហើយមិនលេចម្តងទៀត', () => {
+    firebaseState.authRecoveryTimeout = setTimeout(() => {}, 600000) as any;
+    try {
+        showLiveToast('start');
+        expect(texts()).toEqual([expect.stringMatching(/អ៊ីនធឺណិតយឺត.*មិនបាច់ចូលឡើងវិញ/)]);
+        firebaseState.authRecoveryTimeout = null;
+        refreshLiveToasts();
+        vi.advanceTimersByTime(TOAST_LIFETIME_MS + 1000);
+        expect(texts()).toEqual([]);
+        expect(showLiveToast('start')).toBeNull();
+        expect(texts()).toEqual([]);
+    } finally { firebaseState.authRecoveryTimeout = null; }
 });

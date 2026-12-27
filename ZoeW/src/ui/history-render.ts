@@ -1,9 +1,11 @@
 import { uiState } from '../core/state';
 import { viewState } from '../core/view-state';
 import { dataState } from '../core/state';
+import { DB_LISTENER_KEY_HISTORY } from '../core/text';
 import { scheduleZtoFinalMarks } from '../features/zto-final-marks';
 import { renderZtoSyncViews, scheduleZtoStatusSweep } from '../features/zto-status';
 import { isAndroidDevice } from '../platform/native';
+import { viewCountText } from '../services/db-listeners';
 
 export const HISTORY_PAGE_ROWS = 50;
 
@@ -28,7 +30,7 @@ export function renderHistory(dataToRender = dataState.scanHistory, viewKey = ''
         uiState.historyViewKey = viewKey;
         uiState.historyRenderLimit = HISTORY_PAGE_ROWS;
     }
-    viewState.historyCountText = String(dataToRender.length);
+    viewState.historyCountText = viewCountText(dataToRender.length, [DB_LISTENER_KEY_HISTORY]);
 
     uiState.historyView = dataToRender;
     uiState.historyRenderSeq = uiState.historyRenderSeq + 1;

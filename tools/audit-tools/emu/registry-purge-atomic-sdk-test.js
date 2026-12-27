@@ -174,9 +174,10 @@ const FAMILY = {
     backend: ['backend-attempt-reached', 'backend-refused', 'zero-effects', 'money-unchanged'],
     barrier: ['preflight-gate-reached', 'controller-committed', 'refused', 'intervening-state-preserved', 'money-unchanged'],
     lost: ['commit-before-loss', 'one-commit', 'same-original-intent', 'proof-completed', 'money-unchanged'],
-    unknown: ['commit-before-loss', 'proof-fault-reached', 'full-journal-hold', 'no-reexecute', 'proof-completed', 'money-unchanged'],
+    unknown: { native: ['commit-before-loss', 'proof-fault-reached', 'full-journal-hold', 'no-reexecute', 'proof-completed', 'money-unchanged'],
+        supabase: ['commit-before-loss', 'proof-fault-reached', 'row-left-to-next-purge', 'no-reexecute', 'next-purge-proves', 'money-unchanged'] },
     storage: ['storage-fault-reached', 'zero-dispatch', 'zero-effects', 'money-unchanged'],
-    postgc: ['real-lost-ack-journal', 'original-op-gone', 'proof-result', 'same-original-intent', 'zero-replay', 'new-incarnation-preserved', 'money-unchanged'],
+    postgc: ['real-lost-ack-journal', 'original-op-gone', 'proof-result', 'same-original-intent', 'device-free', 'zero-replay', 'new-incarnation-preserved', 'money-unchanged'],
     bytes: ['otherwise-complete-packet', 'over-byte-envelope', 'zero-dispatch', 'zero-effects', 'money-unchanged'],
     control: ['backend-attempt-reached', 'backend-accepted', 'all-original-effects', 'money-unchanged'],
     replay: ['first-applied', 'backend-attempt-reached', 'backend-refused', 'zero-effects', 'money-unchanged'],
@@ -647,6 +648,7 @@ async function bootstrap(base) {
         "export { createSupabaseTransport } from './ZoeW/src/services/supabase-transport';",
         "export { SB_OPS_PER_WRITE } from './ZoeW/src/services/supabase-rtdb';",
         "export { boundedRegistryPurgeIntent, registryPurgeIntent, registryPurgeBindingHash, registryPurgeReceiptMatches } from './ZoeW/src/domain/registry-purge-proof';",
+        ...(fs.existsSync(path.join(ROOT, 'ZoeW/src/domain/unproven-write.ts')) ? ["export { unprovenWriteOwner } from './ZoeW/src/domain/unproven-write';"] : []),
         "export { liveShopScope } from './ZoeW/src/core/shop-scope';",
         "export { firebaseState, dataState } from './ZoeW/src/core/state';"
     ].join('\n');
@@ -760,7 +762,7 @@ class NativeProvider {
     constructor(runtime, namespace, scenario, row) {
         this.kind = 'native'; this.runtime = runtime; this.namespace = namespace; this.base = namespace.base; this.row = row; this.scenario = scenario;
         this.trace = new NativeWireTrace(this.base, namespace.ns);
-        this.uid = 'f03-native-owner'; this.stats = stats(); this.faults = {}; this.client = null; this.serial = 0;
+        this.uid = 'f03-native-owner'; this.stats = stats(); this.faults = {}; this.client = null; this.serial = 0; this.retired = [];
         this.ns = namespace.ns; this.endpoint = this.base.origin + '/?ns=' + this.ns;
         this.tasks = new Set(); this.taskLabels = new Map(); this.startedTasks = 0; this.settledTasks = 0; this.closing = false; this.clientEpoch = 0;
         for (const name of ['setup', 'owner', 'guardFetch', 'open', 'purge', 'retry', 'patch', 'rawBackend']) {
@@ -892,6 +894,7 @@ class NativeProvider {
                 return out;
             }) };
         const sdk = api.withTransactionOutcomeResolution(raw);
+        sdk.setConnectionFlowReporter(note => { this.retired.push(...(note?.retired || []).map(row => row.owner)); });
         sdk.getAuth(app); sdk.getDatabase(app);
         this.assertOpen(epoch); this.client = { app, db, auth, sdk }; this.pendingApp = null; activate(api, this.client);
         this.scope = api.liveShopScope();
@@ -1256,7 +1259,7 @@ async function verifySupabasePreflightTrace() {
 class SupabaseProvider {
     constructor(runtime, harness, scenario, row) {
         this.kind = 'supabase'; this.runtime = runtime; this.harness = harness; this.scenario = scenario; this.row = row;
-        this.uid = harness.uid; this.stats = stats(); this.faults = {}; this.client = null; this.rawMode = false;
+        this.uid = harness.uid; this.stats = stats(); this.faults = {}; this.client = null; this.rawMode = false; this.retired = [];
         this.preflightTrace = new SupabasePreflightTrace();
     }
     async setup(seed) {
@@ -1276,6 +1279,7 @@ class SupabaseProvider {
         let body = null; try { body = init?.body ? JSON.parse(String(init.body)) : null; } catch (error) {}
         const proofRead = target.pathname.endsWith('/zoe_purge_status_v1')
             || target.pathname.endsWith('/zoe_read') && [P, W].includes(body?.p_root);
+        if (this.faults.proofDown && proofRead) { this.stats.deniedReads++; return Promise.reject(new TypeError('synthetic proof READ unreachable')); }
         if (this.faults.denyProof && proofRead) {
             this.stats.deniedReads++; return Promise.resolve(new Response(JSON.stringify({ code: '42501', message: 'synthetic proof READ unavailable' }), { status: 403 }));
         }
@@ -1294,7 +1298,8 @@ class SupabaseProvider {
             const result = event.result?.[0]?.r;
             if (result?.ok === true && result.purge?.outcome === 'applied' && !result.replayed) this.stats.commits++;
             if (this.faults.drop && result?.ok === true) {
-                this.faults.drop = false; this.stats.dropped++; this.faults.denyProof = !!this.faults.denyAfterDrop; return 'drop';
+                this.faults.drop = false; this.stats.dropped++; this.faults.denyProof = !!this.faults.denyAfterDrop;
+                this.faults.proofDown = !!this.faults.downAfterDrop; return 'drop';
             }
         }
     }
@@ -1303,7 +1308,8 @@ class SupabaseProvider {
         const local = memoryStorage(), session = memoryStorage();
         const base = api.createSupabaseSdk(cfg => api.createSupabaseTransport(cfg, { localStorage: local, sessionStorage: session,
             fetch: (url, init) => this.guardFetch(url, init) }), {
-            onListenerError: () => {}, onAccountBlocked: () => {}, onTxOutcomeUnknown: () => {}, onWriteRecovery: () => {},
+            onListenerError: () => {}, onAccountBlocked: () => {}, onTxOutcomeUnknown: () => {},
+            onWriteRecovery: note => { this.retired.push(...(note?.retired || []).map(row => row.owner)); }, unprovenWrite: api.unprovenWriteOwner,
             docsCache: null, registryPurge: { intent: api.boundedRegistryPurgeIntent, hash: api.registryPurgeBindingHash },
             dbOptions: { retryStepsMs: [50, 100], pollFallbackMs: 600000 }
         });
@@ -1411,6 +1417,18 @@ function fullMembersMatch(api, provider, entry, actual) {
         const original = entry.row.ops.find(op => op.p[0] === P && op.p[1] === receipt.id)?.v;
         return equal(receipt, expected) && api.registryPurgeReceiptMatches(original, receipt);
     });
+}
+/** The answer is lost, the proof cannot be reached and the phone is switched off: the original journal row stays behind. */
+async function abandonedAfterLostAck(provider) {
+    if (provider.kind === 'native') return retainedAfterLostAck(provider);
+    provider.faults.drop = true; provider.faults.downAfterDrop = true;
+    const pending = provider.purge().catch(() => false);
+    await until(() => provider.stats.dropped === 1 && provider.stats.deniedReads > 0, 'lost ACK with an unreachable proof');
+    const entry = originalJournal(provider.row.id);
+    if (!entry || provider.stats.commits !== 1) throw new Error('Actual committed lost ACK left no original journal');
+    await provider.closeClient();
+    if (await bounded(pending, 'purge of the closed client') !== false) throw new Error('A purge without its answer or proof must stay unproven');
+    return clone(entry);
 }
 async function retainedAfterLostAck(provider) {
     provider.faults.drop = true; provider.faults.denyAfterDrop = true;
@@ -2264,6 +2282,20 @@ async function runCase(runtime, provider, scenario) {
         check('money-unchanged', equal(moneyOf(after.logical), initialMoney));
         return { logical: logicalForComparison(after.logical), capture: intentIdentity(original) };
     }
+    if (scenario.family === 'unknown' && provider.kind === 'supabase') {
+        provider.faults.drop = true; provider.faults.denyAfterDrop = true;
+        const outcome = await observePurge(provider), count = provider.stats.executeRequests, original = provider.stats.captures[0]?.journal;
+        check('commit-before-loss', provider.stats.dropped === 1 && provider.stats.commits === 1);
+        check('proof-fault-reached', provider.stats.deniedReads > 0);
+        check('row-left-to-next-purge', outcome === false && await fullJournalValid(runtime.api, provider, original)
+            && !originalJournal(provider.row.id) && provider.recovery().blocked === 0);
+        provider.faults.denyProof = false;
+        const next = await observePurge(provider), after = await provider.snapshot();
+        check('no-reexecute', provider.stats.executeRequests === count);
+        check('next-purge-proves', next === true && !originalJournal(provider.row.id) && provider.recovery().blocked === 0);
+        check('money-unchanged', equal(moneyOf(after.logical), initialMoney));
+        return { logical: logicalForComparison(after.logical), capture: intentIdentity(original), readFault: 'transport-only proof READ fault, no Auth/rules mutation' };
+    }
     if (scenario.family === 'unknown') {
         const held = await retainedAfterLostAck(provider), count = provider.stats.executeRequests;
         check('commit-before-loss', provider.stats.dropped === 1 && provider.stats.commits === 1);
@@ -2290,7 +2322,7 @@ async function runCase(runtime, provider, scenario) {
         return { logical: logicalForComparison(after.logical) };
     }
     if (scenario.family === 'postgc') {
-        const held = await retainedAfterLostAck(provider);
+        const held = await abandonedAfterLostAck(provider);
         const identity = intentIdentity(held), dispatches = provider.stats.executeRequests;
         check('real-lost-ack-journal', await fullJournalValid(runtime.api, provider, held) && equal(identity, intentIdentity(originalJournal(provider.row.id))));
         await provider.closeClient();
@@ -2315,13 +2347,14 @@ async function runCase(runtime, provider, scenario) {
         if (scenario.fault === 'partial') await provider.patch(P + '/' + releases[0].p[1], null);
         if (scenario.fault === 'absent') for (const release of releases) await provider.patch(P + '/' + release.p[1], null);
         const controlled = await provider.snapshot();
-        provider.faults.denyProof = false;
+        provider.faults.denyProof = false; provider.faults.proofDown = false; provider.retired.length = 0;
         await provider.open();
         await bounded(provider.retry().catch(() => {}), 'postGC original proof'); await provider.settle();
         const after = await provider.snapshot(), retained = originalJournal(provider.row.id);
         const completed = scenario.fault === 'full';
-        check('proof-result', completed ? !retained && provider.recovery().blocked === 0 : !!retained && provider.recovery().blocked > 0);
-        check('same-original-intent', completed ? equal(intentIdentity(existing), identity) : equal(intentIdentity(retained), identity));
+        check('proof-result', !retained && equal(provider.retired, completed ? [] : ['purge']));
+        check('same-original-intent', equal(intentIdentity(existing), identity));
+        check('device-free', provider.recovery().blocked === 0);
         check('zero-replay', provider.stats.executeRequests === dispatches);
         check('new-incarnation-preserved', equal(after, controlled));
         check('money-unchanged', equal(moneyOf(after.logical), initialMoney));

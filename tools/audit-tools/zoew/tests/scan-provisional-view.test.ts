@@ -1,5 +1,5 @@
 import { beforeEach, expect, it } from 'vitest';
-import { dataState, uiState } from '../../../../ZoeW/src/core/state';
+import { dataState, firebaseState, uiState } from '../../../../ZoeW/src/core/state';
 import { viewState } from '../../../../ZoeW/src/core/view-state';
 import { dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
 import { buildExportRows, collectedValueIsMeasurable, uncollectedItemValue, uncollectedValueByDate } from '../../../../ZoeW/src/features/export';
@@ -14,7 +14,7 @@ function item() {
 }
 
 beforeEach(() => {
-    dataState.scanHistory = [item()]; dataState.deletedItems = [];
+    dataState.scanHistory = [item()]; dataState.deletedItems = []; firebaseState.isDatabaseInitialized = true;
     uiState.currentFilterMode = 'all'; dbListenerFailedPaths.clear(); dbListenerPendingPaths.clear();
 });
 

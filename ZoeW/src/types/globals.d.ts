@@ -24,6 +24,7 @@ declare global {
         ZoeErrors?: ZoeErrorsApi;
         ZoeLicense?: ZoeLicenseApi;
         firebaseSDK?: import('../services/backend-types').BackendSdk;
+        firebaseSDKFailed?: boolean;
         loadFirebaseSDK?: () => void;
         XLSX?: any;
         ZXingWASM?: any;

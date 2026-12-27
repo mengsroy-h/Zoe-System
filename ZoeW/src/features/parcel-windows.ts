@@ -1,0 +1,19 @@
+import { dataState, uiState } from '../core/state';
+import { DB_LISTENER_KEY_HISTORY } from '../core/text';
+import { cleanupInFlight } from '../domain/cleanup';
+import { dbListenerViewIsStale } from '../services/db-listeners';
+import { viewListModalShowing } from '../services/network';
+import { closeModal } from '../ui/modal';
+import { showToast } from '../ui/toast';
+import { openViewListModal } from './barcode-ops';
+import { refreshScannedRemovalPreview } from './scan-remove';
+
+export function refreshOpenParcelWindows() {
+    refreshScannedRemovalPreview();
+    const itemId = uiState.activeParentItemId;
+    if (!viewListModalShowing(itemId)) return;
+    if (dataState.scanHistory.some(i => i.id === itemId)) { openViewListModal(itemId); return; }
+    if (dbListenerViewIsStale(DB_LISTENER_KEY_HISTORY)) return;
+    closeModal('viewListModal');
+    if (!cleanupInFlight.has(itemId)) showToast('⚠️ កញ្ចប់នេះលែងមានក្នុងបញ្ជីទៀតហើយ (ប្រហែលត្រូវបានលុប ឬដកពីឧបករណ៍ផ្សេង)។');
+}

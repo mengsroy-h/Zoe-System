@@ -118,7 +118,7 @@ for (const app of APPS) {
     const js = read(app + '/app.js');
     const css = read(app + '/style.css');
 
-    ok(app + ' ៖ showToast ទទួល kind', /function showToast\(msg, kind\)/.test(js));
+    ok(app + ' ៖ showToast ទទួល kind', /function showToast\(msg, kind[,)]/.test(js));
     ok(app + ' ៖ មាន toastKindOf អានសញ្ញាចេញពីសារ', /function toastKindOf\(/.test(js));
     ok(app + ' ៖ paintToast សរសេរឈ្មោះ class ពេញ (មិនផ្គុំតាម string)',
         KINDS.every((kind) => js.indexOf("'toast-" + kind + "'") !== -1));

@@ -14,7 +14,7 @@ export function CollectedStatsModal() {
                     <b>៧ ថ្ងៃចុងក្រោយ</b>
                     ។
                 </p>
-                <div id="collectedStatsContainer" style={{ maxHeight: "260px", overflowY: "auto", marginBottom: "8px" }}>
+                <div id="collectedStatsContainer" tabIndex={0} aria-label="បញ្ជីចំណូលតាមថ្ងៃយក" style={{ maxHeight: "260px", overflowY: "auto", marginBottom: "8px" }}>
                     <CollectedStatsCards />
                 </div>
                 <p className="mrep-foot">

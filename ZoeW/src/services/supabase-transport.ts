@@ -17,6 +17,10 @@ export const SB_RESTORE_CEILING_MS = 3000;
 
 export const SB_SIGN_OUT_CEILING_MS = 3000;
 
+export const SB_REFRESH_PASSING_STATUSES = [402, 408, 409, 425, 429];
+
+export const SB_DATABASE_ERROR_CODE = /^(?:PGRST[0-9A-Z]+|[0-9A-Z]{5})$/;
+
 export function claimSessionStorageFor(storage, url) {
     const owner = storage.getItem(SB_AUTH_OWNER_KEY);
     if (owner !== null && owner !== url) {
@@ -152,10 +156,20 @@ export function sbFetchWithCeiling(fetchImpl, input, init, timeoutMs) {
     });
 }
 
-export function sbSoftenRefreshRateLimit(input, res) {
+export function sbRefreshRefusalIsFinal(status, text) {
+    if (status === 401) return true;
+    if (status < 400 || status >= 500 || SB_REFRESH_PASSING_STATUSES.indexOf(status) !== -1) return false;
+    let body = null;
+    try { body = JSON.parse(text); } catch (e) { body = null; }
+    return !!body && [body.error_code, body.code, body.error, body.msg].some((mark) => typeof mark === 'string' && !!mark);
+}
+
+export function sbSoftenRefreshAnswer(input, res) {
     const url = String(input && input.url ? input.url : input);
-    if (!res || res.status !== 429 || url.indexOf('/auth/v1/token') === -1 || url.indexOf('grant_type=refresh_token') === -1) return res;
-    return res.text().then((body) => new Response(body, { status: 503, statusText: 'Service Unavailable', headers: res.headers }));
+    if (!res || res.ok || url.indexOf('/auth/v1/token') === -1 || url.indexOf('grant_type=refresh_token') === -1) return res;
+    return res.text().then((body) => new Response(body, sbRefreshRefusalIsFinal(res.status, body)
+        ? { status: res.status, statusText: res.statusText, headers: res.headers }
+        : { status: 503, statusText: 'Service Unavailable', headers: res.headers }));
 }
 
 export function sbWithin(promise, timeoutMs) {
@@ -168,6 +182,13 @@ export function sbWithin(promise, timeoutMs) {
 
 export function sbStatusIsGateway(status) {
     return status === 502 || status === 503 || status === 504 || (status >= 520 && status <= 530);
+}
+
+export function sbFrontDoorFailure(status, code) {
+    if (sbStatusIsGateway(status)) return new SbNetworkError('HTTP ' + status);
+    if (SB_DATABASE_ERROR_CODE.test(code)) return null;
+    if (status === 402 || status === 429 || status === 540) return new SbNetworkError('HTTP ' + status, true);
+    return status >= 500 || status === 403 || status === 408 ? new SbNetworkError('HTTP ' + status) : null;
 }
 
 export function rpcErrorFrom(status, text) {
@@ -214,7 +235,7 @@ export function createSupabaseTransport(config, deps?) {
                 const epoch = generation;
                 return sbFetchWithCeiling(fetchImpl, input, init, fetchTimeoutMs).then((res) => {
                     if (closed || epoch !== generation) throw new SbNetworkError('session-ended', true);
-                    return sbSoftenRefreshRateLimit(input, res);
+                    return sbSoftenRefreshAnswer(input, res);
                 });
             }
         }
@@ -320,8 +341,9 @@ export function createSupabaseTransport(config, deps?) {
             }
         }
         if (!res.ok) {
-            if (sbStatusIsGateway(res.status)) throw new SbNetworkError('HTTP ' + res.status);
             const err = rpcErrorFrom(res.status, res.text);
+            const frontDoor = sbFrontDoorFailure(res.status, err.code);
+            if (frontDoor) throw frontDoor;
             if (res.status === 500 && err.code === '57014') throw new SbNetworkError('HTTP 500 57014');
             throw err;
         }

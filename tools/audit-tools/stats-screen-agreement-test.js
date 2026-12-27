@@ -67,7 +67,7 @@ const WANT = ['sanitizeInput', 'ledgerNumber', 'statsMonthOf', 'statsPositive', 
     'uncollectedValueByDate', 'collectedValueOf',
     'collectedMoneyText', 'collectedRielText', 'monthlyReportRiel', 'buildStatCardItem',
     'buildMonthlyReport', 'openDailyStatsModal', 'renderDailyStatsView',
-    'dbListenerViewIsStale', 'anyDbListenerViewIsStale', 'emptyViewMessage'];
+    'dbListenerViewIsStale', 'anyDbListenerViewIsStale', 'viewIsMeasurable', 'emptyViewMessage'];
 function readAppConst(name) {
     const m = new RegExp('const\\s+' + name + "\\s*=\\s*'([^']*)'").exec(SRC);
     return m ? m[1] : '\u0001none\u0001';

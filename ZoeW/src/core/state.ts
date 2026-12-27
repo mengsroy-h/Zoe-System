@@ -214,7 +214,7 @@ export interface ScanState {
     currentVideoTrack: any;
     torchOn: boolean;
     pendingBarcode: string;
-    pendingScanSession: { db: BackendDatabase; auth: number } | null;
+    pendingScanSession: { db: BackendDatabase; auth: number; early?: boolean } | null;
     pendingScanSource: 'zto' | 'sheet' | '';
     pendingZtoAnswered: boolean;
     phoneModalTyped: boolean;
@@ -289,6 +289,8 @@ export interface UiState {
     currentFilterMode: string;
     customFilterDate: string;
     editingItemId: string | null;
+    editingPhoneShown: string | null;
+    editingPriceShown: string | null;
     markingItemId: string | null;
     activeEditingBarcode: string | null;
     activeParentItemId: string | null;
@@ -402,6 +404,8 @@ export const uiState = createStore<UiState>('uiState', {
     currentFilterMode: 'today',
     customFilterDate: '',
     editingItemId: null,
+    editingPhoneShown: null,
+    editingPriceShown: null,
     markingItemId: null,
     activeEditingBarcode: null,
     activeParentItemId: null,
@@ -558,6 +562,7 @@ export interface SecurityState {
     appIsLocked: boolean;
     appLockBusy: boolean;
     appLockExcuseAt: number;
+    appLockExcuseTrips: number;
     appLockVeiled: boolean;
     appLockAwayNoted: boolean;
     configQrReader: any;
@@ -574,6 +579,7 @@ export const securityState = createStore<SecurityState>('securityState', {
     appIsLocked: false,
     appLockBusy: false,
     appLockExcuseAt: 0,
+    appLockExcuseTrips: 0,
     appLockVeiled: false,
     appLockAwayNoted: false,
     configQrReader: null,

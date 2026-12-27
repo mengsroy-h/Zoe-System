@@ -131,6 +131,18 @@ describe('checkPackageCountGuard (runtime, read-only)', () => {
         expect(checkPackageCountGuard(now + 4 * PACKAGE_GUARD_CONFIRM_MS)).toHaveLength(1);
     });
 
+    it.each(['committed', 'compensated'])('A958 ៖ ថ្ងៃដែលធ្លាប់កែតម្លៃកញ្ចប់មួយ (marker settled · %s នៅលើជួររហូតជួរចេញ) ➜ នៅតែពិនិត្យចន្លោះ', (outcome) => {
+        const pricePending = { token: 'price_' + 'c0de5eed00000002' + '0011223344556677', actorUid: 'u', code: 'A', slot: '0', birth: 1, rowBirth: 1, scanDate: '2026-12-01',
+            priorCod: 1, priorDod: 0, wantCod: 2, wantDod: 0, phase: 'settled', outcome };
+        dataState.dailyRevenueData = { '2026-12-01': { totalCount: 30 } } as any;
+        dataState.scanHistory = [row('p1', '2026-12-01', [b('A', { cod: 2 })], { pricePending })] as any;
+        expect(checkPackageCountGuard(now)).toEqual([]);
+        expect(checkPackageCountGuard(now + PACKAGE_GUARD_CONFIRM_MS).map((gap) => [gap.day, gap.gap])).toEqual([['2026-12-01', 1]]);
+        dataState.scanHistory = [row('p1', '2026-12-01', [b('A', { cod: 2 })], { pricePending: { ...pricePending, phase: 'admitted', outcome: undefined } })] as any;
+        checkPackageCountGuard(now + 2 * PACKAGE_GUARD_CONFIRM_MS);
+        expect((window as any).ZoeErrors.capture).toHaveBeenCalledTimes(1);
+    });
+
     it('A641 ៖ ចន្លោះដែលរាយការណ៍រួច ហើយថ្ងៃនោះជាប់រវល់មួយជុំ (ស្កេនកំពុងរក្សាទុក) ➜ មិនរាយការណ៍ម្តងទៀតក្នុងវគ្គដដែល', () => {
         checkPackageCountGuard(now);
         checkPackageCountGuard(now + PACKAGE_GUARD_CONFIRM_MS);

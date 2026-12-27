@@ -11,6 +11,7 @@ import { firebaseState, securityState, ztoState } from '../../../../ZoeW/src/cor
 import { appLocalStore } from '../../../../ZoeW/src/core/storage';
 import { viewState } from '../../../../ZoeW/src/core/view-state';
 import { getLookupApiConfig } from '../../../../ZoeW/src/features/lookup-config';
+import { unlockLookupSecretForPin } from '../../../../ZoeW/src/features/pin';
 import { clearSensitiveModalFields } from '../../../../ZoeW/src/features/session';
 import { runZtoListSyncPreview } from '../../../../ZoeW/src/features/zto-list-sync';
 import { ztoPickupStatus } from '../../../../ZoeW/src/features/zto-status';
@@ -18,7 +19,7 @@ import {
     PALM_REFRESH_AGE_MS, PALM_REFRESH_REJECTED_GAP_MS, PALM_REFRESH_RETRY_MS, disconnectZtoPalm, noteZtoPalmSessionRejected,
     refreshZtoPalmSession, resetZtoPalmRefresh
 } from '../../../../ZoeW/src/features/zto-palm-login';
-import { decryptLookupSecret, encryptLookupSecret } from '../../../../ZoeW/src/services/crypto';
+import { decryptLookupSecret, deriveLookupSecretKey, encryptLookupSecret, hashPin } from '../../../../ZoeW/src/services/crypto';
 import {
     ARRIVED, NOW, deferred, identityToken, palmLoginBody, pulledRows, setupWorld, signIn, storePalmConfig, teardownWorld, toastTexts,
     world, type Backend, type IdentityMode
@@ -33,8 +34,9 @@ afterEach(() => {
     teardownWorld();
 });
 
-async function palmWorld(backend: Backend, mode: IdentityMode = 'off', ageMs = PALM_REFRESH_AGE_MS + 60000) {
+async function palmWorld(backend: Backend, mode: IdentityMode = 'off', ageMs = PALM_REFRESH_AGE_MS + 60000, pin = '') {
     const out = await setupWorld(backend, mode);
+    if (pin) securityState.lookupSecretKey = await deriveLookupSecretKey(pin) as any;
     resetZtoPalmRefresh();
     const body = await palmLoginBody('palm-user', mode === 'require' ? identityToken(backend) : '');
     await storePalmConfig(backend, body.sessionToken, undefined, {
@@ -229,6 +231,35 @@ describe.each(BACKENDS)('ZTO Palm Login ឡើងវិញនៅ background ល�
         expect(appLocalStore.getItem(STORE)).toBe(snapshot);
         if (expected) expect(await sessionNow()).toBe(expected);
         else if (action !== 'ចាកចេញ') expect(await sessionNow()).toBe(session);
+        expect(toastTexts().filter((t) => t.includes('Login ZTO'))).toEqual([]);
+    });
+
+    it.each([
+        ['សោនៅក្នុងអង្គចងចាំ ➜ រក្សាទុក Login ថ្មី', false, 'renewed'],
+        ['សោត្រូវបោះបង់ (ចេញម្តងទៀតពីអេក្រង់ PIN) ➜ មិនសរសេរ', true, 'skipped']
+    ] as const)('App ចាក់សោ រួចវាយ PIN ដដែល ពេលកំពុង Login ឡើងវិញ ៖ %s', async (_name, dropped, result) => {
+        const PIN = '482951';
+        const { session } = await palmWorld(backend, 'off', undefined, PIN);
+        const hash = await hashPin(PIN);
+        appLocalStore.setItem('zoew_security_pin_hash', hash);
+        const before = stored();
+        const reached = deferred();
+        const release = deferred();
+        world.gate = async (kind) => {
+            if (kind !== 'login') return;
+            reached.resolve();
+            await release.promise;
+        };
+        const run = refreshZtoPalmSession();
+        await reached.promise;
+        if (dropped) securityState.lookupSecretKey = null;
+        expect(await unlockLookupSecretForPin(PIN, hash, () => true)).toBe(true);
+        release.resolve();
+        expect(await run).toBe(result);
+        if (dropped) expect(stored()).toEqual(before);
+        else expect(stored().palmRefreshTokenEnc).not.toEqual(before.palmRefreshTokenEnc);
+        expect(await sessionNow() !== session).toBe(!dropped);
+        expect(world.logins).toHaveLength(1);
         expect(toastTexts().filter((t) => t.includes('Login ZTO'))).toEqual([]);
     });
 

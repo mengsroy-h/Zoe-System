@@ -79,7 +79,7 @@ ok('JSX (ZoeW/src/app) មិនទទេ (>= 400 បន្ទាត់)', HTML.
 
 const REQUIRED_FNS = [
     'getFilterTargetDateKey', 'getPickupResetTargetDates', 'getCurrentFilterLabel',
-    'countPickedUpCustomers', 'resetPickupStats', 'requestPinBeforeResetPickup',
+    'countPickedUpCustomers', 'toldPickupResetRuns', 'resetPickupStats', 'requestPinBeforeResetPickup',
     'moreMenuResetPickup', 'collectPickupMarks',
     'pickupBarcodeKey', 'barcodeRegistryKey', 'pickupSetSize', 'ledgerNumber',
     'getPickupPhoneKey', 'updateDailyScheduleStats', 'pickupStatsAreMeasurable', 'dbListenerViewIsStale'
@@ -177,7 +177,7 @@ const pickupRuntime = moduleRuntime(ROOT, SRC, ['src/domain/barcode-key.ts', 'sr
     { path: 'src/domain/pickup-reset-proof.ts', expose: ['assertPickupResetApplied', 'preservePickupResetApplied', 'pickupResetAppliedReceipt', 'pickupResetAttemptId', 'pickupResetBatchHash', 'pickupResetBoundReceipt', 'pickupResetCasOf', 'pickupResetCasText', 'pickupResetContextOf', 'pickupResetReceiptMatches'] },
     'src/domain/pickup.ts',
     { path: 'src/services/tx-outcome.ts', expose: ['executeNativePickupReset', 'nativePickupResetStatus'] },
-    { path: 'src/services/pickup-reset.ts', expose: ['PICKUP_RESET_PENDING_TEXT', 'PICKUP_RESET_UNAVAILABLE_TEXT', 'pickupResetPendingState', 'runPickupResetBatch'] },
+    { path: 'src/services/pickup-reset.ts', expose: ['PICKUP_RESET_CHECKED_TEXT', 'PICKUP_RESET_PENDING_TEXT', 'PICKUP_RESET_UNAVAILABLE_TEXT', 'pickupResetPendingState', 'resumePickupResetOutcomes', 'runPickupResetBatch'] },
     'src/domain/parcel-number.ts', 'src/domain/collected.ts', { path: 'src/features/restore.ts', expose: ['clearRestoreFinalization'] }]);
 const toastRuntime = moduleRuntime(ROOT, SRC, [{ path: 'src/ui/toast.ts', expose: ['toastKindOf'] }]);
 
@@ -210,6 +210,7 @@ function makeCtx(opts) {
         clearTimeout,
         askInApp: async () => (opts.confirmResult !== false),
         showToast: (m) => toasts.push(m),
+        startJobToast: () => ({ step() {}, end() {} }),
         refreshCurrentHistoryView: () => { sandbox.__refreshed = (sandbox.__refreshed || 0) + 1; },
         getServerNow: () => NOW,
         getServerClockBounds: () => ({ estimateMs: NOW, lowerMs: NOW, upperMs: NOW }),
@@ -507,7 +508,8 @@ async function runReset(opts) {
             const { ctx, sandbox } = makeCtx({ mode: 'today', ledger: { [DAY]: counted() }, fb: fb });
             Object.assign(sandbox, {
                 dbRefHistory: {}, scanHistory: [parcel()], editingItemId: 'p1',
-                fieldValue: () => NEW, setFieldValue: () => {}, closeModal: () => {},
+                fieldValue: () => NEW, setFieldValue: () => {}, closeModal: () => {}, modalIsOpen: () => true,
+                uiState: {}, viewState: {},
                 updateRecentPhonesList: () => {}, applyCurrentFilter: () => {},
                 probeDatabaseLiveness: () => Promise.resolve(null)
             });

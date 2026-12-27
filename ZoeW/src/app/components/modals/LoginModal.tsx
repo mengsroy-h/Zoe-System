@@ -4,11 +4,12 @@ import { onAct } from '../../actions';
 import { useStoreFields } from '../../hooks/useStore';
 import { refTo } from '../../refs';
 
-function AccountLinks({ busy }: { busy: boolean }) {
+function LoginLinks({ busy, account }: { busy: boolean; account: boolean }) {
     return (
         <div className="login-alt-links">
-            <button type="button" className="login-alt-btn" onClick={onAct("openRegisterForm")} disabled={busy}>📝 ចុះឈ្មោះដោយកូដអញ្ជើញ</button>
-            <button type="button" className="login-alt-btn" onClick={onAct("openResetPasswordForm")} disabled={busy}>🔑 ភ្លេចពាក្យសម្ងាត់?</button>
+            {account ? <button type="button" className="login-alt-btn" onClick={onAct("openRegisterForm")} disabled={busy}>📝 ចុះឈ្មោះដោយកូដអញ្ជើញ</button> : null}
+            {account ? <button type="button" className="login-alt-btn" onClick={onAct("openResetPasswordForm")} disabled={busy}>🔑 ភ្លេចពាក្យសម្ងាត់?</button> : null}
+            <button type="button" id="loginConfigBtn" className="login-alt-btn" onClick={onAct("drawerConfigFlow")}>⚙️ ភ្ជាប់ហាងផ្សេង (Config)</button>
         </div>
     );
 }
@@ -172,7 +173,7 @@ export function LoginModal() {
                                 <button type="submit" className="btn-confirm" id="loginBtn" disabled={v.loginBusy}>{v.loginBusy ? 'កំពុងចូល...' : 'ចូលប្រព័ន្ធ'}</button>
                             </div>
                         </form>
-                        {supabase ? <AccountLinks busy={v.loginBusy} /> : null}
+                        <LoginLinks busy={v.loginBusy} account={supabase} />
                     </>
                 )}
                 <a

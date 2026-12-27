@@ -19,7 +19,8 @@ import { clearCustomerDataTableCache, seedCustomerTableFromImport } from './cust
 import { scheduleCustomerTableSoonRefresh } from './customer-table-prefetch';
 import { loadScriptOnce } from './export';
 import { requestPinBeforeConfig } from './pin';
-import { fetchWithTimeout } from '../services/network';
+import { fetchFailureText, fetchWithTimeout } from '../services/network';
+import { askInApp } from '../ui/ask';
 import { closeModal, openModalHelper } from '../ui/modal';
 import { drawerAction } from '../ui/page-nav';
 import { showToast } from '../ui/toast';
@@ -383,7 +384,7 @@ export async function callSheetImportApi(action, extra, url?, password?) {
             redirect: 'follow'
         }, SHEET_IMPORT_TIMEOUT_MS, 'សំណើអស់ពេល — សូមពិនិត្យបណ្តាញ', (r) => r.text());
     } catch (e) {
-        const err: any = e instanceof Error ? e : new Error(String(e));
+        const err: any = e instanceof Error && e.name !== 'TypeError' ? e : new Error(fetchFailureText(e));
         err.outcomeUnknown = true;
         throw err;
     }
@@ -442,6 +443,17 @@ function captureSheetImportOperation() {
     return () => generation === sheetOperationGeneration && shopScope() === shop
         && firebaseState.authGeneration === authEpoch && sheetImportState.sheetImportKey === key
         && sheetImportState.sheetImportUrl === url && sheetImportState.sheetImportPassword === password;
+}
+
+function captureSheetImportAsk() {
+    const shop = shopScope();
+    const key = sheetImportState.sheetImportKey, url = sheetImportState.sheetImportUrl;
+    const password = sheetImportState.sheetImportPassword, fileRows = sheetImportState.sheetImportSheetRows;
+    const choice = () => JSON.stringify([fieldValue('siModeSel'), sheetImportHeaderRowNumber(), currentSheetImportMapping()]);
+    const asked = choice();
+    return () => !sheetImportState.sheetImportBusy && !sheetPreparePending && shopScope() === shop && sheetImportState.sheetImportKey === key
+        && sheetImportState.sheetImportUrl === url && sheetImportState.sheetImportPassword === password
+        && sheetImportState.sheetImportSheetRows === fileRows && choice() === asked;
 }
 
 export async function refreshSheetImportStatus() {
@@ -548,6 +560,16 @@ export function sheetImportLibFailureMessage(e) {
     return e && e.message ? e.message : String(e);
 }
 
+function readSheetImportWorkbook(bytes, options) {
+    try {
+        return XLSX.read(bytes, options);
+    } catch (e) {
+        throw new Error(/password|encrypt/i.test(String(e?.message || e))
+            ? 'ឯកសារនេះចាក់សោដោយពាក្យសម្ងាត់ — សូមដោះពាក្យសម្ងាត់ក្នុង Excel រួចជ្រើសម្តងទៀត'
+            : 'ឯកសារនេះមិនមែនជា Excel ឬ CSV ឬឯកសារខូច — សូមជ្រើស .xlsx · .xls · .csv ម្តងទៀត', { cause: e });
+    }
+}
+
 let sheetFileGeneration = 0;
 
 export async function handleSheetImportFile(file) {
@@ -573,7 +595,7 @@ export async function handleSheetImportFile(file) {
         const delimiter = validateSheetImportDelimitedBytes(sheetImportBytes, file.name || '');
         const options = sheetImportReadOptions(sheetImportBytes);
         if (delimiter) options.FS = delimiter;
-        sheetImportState.sheetImportWorkbook = XLSX.read(sheetImportBytes, options);
+        sheetImportState.sheetImportWorkbook = readSheetImportWorkbook(sheetImportBytes, options);
         const names = sheetImportState.sheetImportWorkbook.SheetNames || [];
         if (!names.length) throw new Error('ឯកសារនេះគ្មាន tab ទេ');
         patchSheetImportView({ sheetNames: names, sheetValue: names[0] || '' });
@@ -777,7 +799,7 @@ export async function runSheetImport() {
         return;
     }
     const keep = unmapped.length ? { dod: mapping.dod < 0, cod: mapping.cod < 0, phone: mapping.phone < 0 } : null;
-    if (mode === 'replace' && !confirm('ជួរដេកទាំងអស់ក្នុង Sheet នឹងត្រូវលុប រួចជំនួសដោយ ' + rows.length + ' ជួរដេកពីឯកសារនេះ។ តើបន្តទេ?')) return;
+    if (mode === 'replace' && !await askInApp('ជួរដេកទាំងអស់ក្នុង Sheet នឹងត្រូវលុប រួចជំនួសដោយ ' + rows.length + ' ជួរដេកពីឯកសារនេះ។ តើបន្តទេ?', '♻️ ជំនួសទាំងអស់', captureSheetImportAsk())) return;
     const owner = {};
     sheetConfigOwner = owner;
     const current = captureSheetImportOperation();
@@ -833,7 +855,7 @@ export async function runSheetImport() {
 
 export async function runSheetImportClear() {
     if (sheetImportState.sheetImportBusy) return;
-    if (!confirm('ជួរដេកទាំងអស់ក្នុង tab គោលដៅនឹងត្រូវលុប ដោយទុកតែជួរ header។ សកម្មភាពនេះមិនអាចដកវិញបានទេ។ តើបន្តទេ?')) return;
+    if (!await askInApp('ជួរដេកទាំងអស់ក្នុង tab គោលដៅនឹងត្រូវលុប ដោយទុកតែជួរ header។ សកម្មភាពនេះមិនអាចដកវិញបានទេ។ តើបន្តទេ?', '🗑️ លុបទាំងអស់', captureSheetImportAsk())) return;
     const owner = {};
     sheetConfigOwner = owner;
     const current = captureSheetImportOperation();

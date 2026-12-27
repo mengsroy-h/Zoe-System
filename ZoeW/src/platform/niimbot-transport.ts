@@ -1,5 +1,5 @@
 import type { ConnectionInfo, NiimbotAbstractClient } from '@mmote/niimbluelib';
-import { noteAppLockExcuse } from '../features/app-lock';
+import { endAppLockExcuse, noteAppLockExcuse } from '../features/app-lock';
 import { isNativeAndroid } from './native';
 
 export type LabelPrinterSupport = 'native' | 'web' | 'none';
@@ -110,16 +110,23 @@ async function nativeClient(): Promise<NiimbotAbstractClient> {
 
         async connect(): Promise<ConnectionInfo> {
             await this.disconnect();
-            noteAppLockExcuse();
-            await BleClient.initialize({ androidNeverForLocation: true });
-            noteAppLockExcuse();
-            const device = await BleClient.requestDevice({ optionalServices: [...NIIMBOT_BLE_SERVICES] });
+            let excuse = noteAppLockExcuse();
+            let device: Awaited<ReturnType<typeof BleClient.requestDevice>>;
+            try {
+                await BleClient.initialize({ androidNeverForLocation: true });
+                if (await BleClient.isEnabled().catch(() => true) === false) throw new Error('Bluetooth is disabled');
+                excuse = noteAppLockExcuse();
+                device = await BleClient.requestDevice({ optionalServices: [...NIIMBOT_BLE_SERVICES] });
+                const deviceId = device.deviceId;
+                await BleClient.connect(deviceId, () => {
+                    if (this.deviceId !== deviceId) return;
+                    this.resetLink();
+                    this.emit('disconnect', new lib.DisconnectEvent());
+                });
+            } finally {
+                endAppLockExcuse(excuse);
+            }
             const deviceId = device.deviceId;
-            await BleClient.connect(deviceId, () => {
-                if (this.deviceId !== deviceId) return;
-                this.resetLink();
-                this.emit('disconnect', new lib.DisconnectEvent());
-            });
             this.deviceId = deviceId;
             const services = await BleClient.getServices(deviceId);
             let found: { service: string; characteristic: string } | undefined;

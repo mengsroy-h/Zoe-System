@@ -2,9 +2,10 @@ import { viewState } from '../core/view-state';
 import { securityState } from '../core/state';
 import { appLocalStore, safeStoreGet } from '../core/storage';
 import { BIOMETRIC_STORAGE_KEY } from '../core/storage-keys';
-import { noteAppLockExcuse } from './app-lock';
+import { endAppLockExcuse, noteAppLockExcuse } from './app-lock';
 import { capturePinFlow, completePinUnlock, requestPinBeforeConfig } from './pin';
 import { verifyStoredPin } from '../services/crypto';
+import { askInApp } from '../ui/ask';
 import { showToast } from '../ui/toast';
 import { isNativeApp } from '../platform/native';
 
@@ -163,22 +164,26 @@ export async function enrollBiometricRecord(pin) {
 }
 
 export async function biometricUnlockPin() {
-    noteAppLockExcuse();
     const rec = readBiometricRecord();
     if (!rec) return '';
-    if (rec.mode === 'native') {
-        const result = await (await import('../platform/native-biometric')).nativeUnlockPin();
-        if (result.status === 'ok') return result.pin;
-        if (result.status === 'invalidated') {
-            clearBiometricRecord();
-            refreshBiometricUi();
-            showToast('⚠️ ក្រយៅដៃ/មុខក្នុងទូរស័ព្ទត្រូវបានប្តូរ ➜ ការចងចាស់លែងប្រើបាន! សូមវាយ PIN រួចបើកវាឡើងវិញក្នុងម៉ឺនុយការកំណត់។');
+    const excuse = noteAppLockExcuse();
+    try {
+        if (rec.mode === 'native') {
+            const result = await (await import('../platform/native-biometric')).nativeUnlockPin();
+            if (result.status === 'ok') return result.pin;
+            if (result.status === 'invalidated') {
+                clearBiometricRecord();
+                refreshBiometricUi();
+                showToast('⚠️ ក្រយៅដៃ/មុខក្នុងទូរស័ព្ទត្រូវបានប្តូរ ➜ ការចងចាស់លែងប្រើបាន! សូមវាយ PIN រួចបើកវាឡើងវិញក្នុងម៉ឺនុយការកំណត់។');
+            }
+            return '';
         }
-        return '';
+        const rawKey = await biometricPrfBytes(rec.credentialId);
+        if (!rawKey) return '';
+        return await unwrapPinWithRawKey(rec.wrapped, rawKey);
+    } finally {
+        endAppLockExcuse(excuse);
     }
-    const rawKey = await biometricPrfBytes(rec.credentialId);
-    if (!rawKey) return '';
-    return await unwrapPinWithRawKey(rec.wrapped, rawKey);
 }
 
 export function setBiometricLabel(target, busy) {
@@ -230,7 +235,6 @@ export async function runBiometricUnlock() {
 }
 
 export async function startBiometricEnrollment(verifiedPin) {
-    noteAppLockExcuse();
     if (securityState.biometricUnlockInFlight) return;
     if (!verifiedPin) {
         alert('មិនអាចបើកបានទេ! សូមវាយលេខកូដ PIN ម្តងទៀត។');
@@ -243,6 +247,7 @@ export async function startBiometricEnrollment(verifiedPin) {
         return;
     }
     securityState.biometricUnlockInFlight = true;
+    const excuse = noteAppLockExcuse();
     try {
         const rec = await enrollBiometricRecord(verifiedPin);
         if (!rec) {
@@ -258,13 +263,14 @@ export async function startBiometricEnrollment(verifiedPin) {
     } catch (e) {
         showToast('❌ បានបោះបង់ ឬមិនអាចចងក្រយៅដៃ ឬមុខបានទេ!');
     } finally {
+        endAppLockExcuse(excuse);
         securityState.biometricUnlockInFlight = false;
     }
 }
 
-export function toggleBiometricUnlock() {
+export async function toggleBiometricUnlock() {
     if (isBiometricEnabled()) {
-        if (!confirm('បិទការចូលដោយក្រយៅដៃ ឬមុខ? អ្នកនឹងត្រូវវាយលេខកូដ PIN ដូចមុនវិញ។')) return;
+        if (!await askInApp('បិទការចូលដោយក្រយៅដៃ ឬមុខ?\n\nអ្នកនឹងត្រូវវាយលេខកូដ PIN ដូចមុនវិញ។', '🔒 បិទ', isBiometricEnabled)) return;
         if (!clearBiometricRecord()) {
             showToast('❌ មិនអាចបិទការចូលដោយក្រយៅដៃ ឬមុខបានទេ — ការកំណត់នៅដដែល។');
             return;

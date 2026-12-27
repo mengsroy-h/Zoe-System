@@ -41,6 +41,8 @@ paths:
 - Wrong PIN ➜ setup form, never delete the record; logout ➜ `clearSheetImportSession()` keeps the encrypted connection.
 - `sheetImportReadOptions(bytes)`: `raw: true` only for non-containers (ZIP `50 4b` · OLE `d0 cf 11 e0`, by bytes)
   ⛔ never for `.xlsx`.
+- A file dropped anywhere on the import window goes through the same action as the file button; drags without `Files` stay native, and before the connection step nothing is read
+  ⛔ never tell «left the window» from `relatedTarget` (Safari leaves it empty): compare with the last entered element. Reader failures are shown as Khmer reasons (`sheet-import-drop.test.tsx`).
 - SheetJS is vendored (`ZoeW/public/vendor/xlsx.full.min.js`) ⛔ no CDN ⛔ no plaintext `IMPORT_PASSWORD` in storage.
 - `tools/zto-import/` (standalone, writes) and `tools/zto-import/google-sheets-api/` (bound, reads) are separate projects with separate
   `CacheService`; `Code.gs` fails closed without ScriptProperty `API_KEY`.
@@ -53,7 +55,8 @@ paths:
   one tap ⛔ never auto-save a URL link — it can come from anyone); in-modal QR/image/paste save at once via
   `connectSetupPayload()` (a rejected config ➜ not saved, manual section opens); ZoeKeyGen emits the payload in the fragment
   (`#setup=` ➜ never in server logs, `Referer` or Service Worker requests) and ZoeW reads `#setup=` first, still accepts `?setup=`
-  (provisioning tool · printed QR) and removes both via `history.replaceState`; a link opened in a tab that already runs ZoeW changes only the fragment ➜ the same read runs on `hashchange` (`listenSetupLinkNavigation()`); abandoned links don't survive logout, active PIN flows keep them (`isPinFlowPending()`).
+  (provisioning tool · printed QR) and removes both via `history.replaceState`; a link opened in a tab that already runs ZoeW changes only the fragment ➜ the same read runs on `hashchange` (`listenSetupLinkNavigation()`); a link in use (its PIN window with the digits already typed, or its server card) stays on top of the sign-in window when nobody is signed in or the session ends (`setupLinkInUse()`; the card asks the PIN again, its key died with the session), an abandoned link or another PIN flow closes (`tools/audit-tools/zoew/tests/setup-link-signed-out.test.tsx`); clearing the session's fields forgets `pinTargetAction` only while no PIN window is open (`isPinFlowPending()`).
+- Signed out, the sign-in window covers ☰ ➜ it has its own way to Config on both backends (`loginConfigBtn` ➜ `drawerConfigFlow()` ➜ PIN ➜ Config above it; cancel returns to what was typed), usable while a sign-in still waits for a dead server ⛔ else a wrong or old Config locks the device out. Each action reachable from that window is listed in `SIGNED_OUT_ACTIONS` (the SDK may still hold the old user) · same test file.
   Lookup-only links require an existing shop; combined links accept Firebase/Supabase. Lookup metadata (including HTTPS URL and optional Supabase project/tenant `shop` target)
   is authenticated with AES-GCM; `keyEnc` (`v: 2`, AAD prefix `zoe-setup-lookup-v2`) uses PBKDF2-SHA256 and a separately delivered
   cryptographically random 16-character Crockford code (80 bits, `XXXX-XXXX-XXXX-XXXX`; `lookupSetupCodeText()` in both apps

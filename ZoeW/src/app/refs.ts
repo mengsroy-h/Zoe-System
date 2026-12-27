@@ -3,6 +3,7 @@ import { commitNow } from './flush';
 export const REF_NAMES = [
     'activationKeyInput',
     'appLockPinInput',
+    'appLockForgetBackBtn',
     'askCancelBtn',
     'appPages',
     'batchBarcodeInput',
@@ -185,16 +186,36 @@ export function typeIntoElement(target: Element | null, text: string): boolean {
     return true;
 }
 
+function putNativeValue(el: HTMLElement, value: string): void {
+    const owner = el.tagName === 'SELECT' ? HTMLSelectElement : el.tagName === 'TEXTAREA' ? HTMLTextAreaElement : HTMLInputElement;
+    Object.getOwnPropertyDescriptor(owner.prototype, 'value')!.set!.call(el, value);
+}
+
 export function untypeFromElement(target: Element | null, typedValue: string, previous: string): boolean {
     const el = target as HTMLInputElement | null;
     if (!el || !el.isConnected || !fieldTakesText(el) || el.value !== typedValue) return false;
-    try { el.value = previous; } catch { return false; }
+    try { putNativeValue(el, previous); } catch { return false; }
     try { el.dispatchEvent(new Event('input', { bubbles: true })); } catch {}
     return true;
 }
 
 export function insertFieldText(name: RefName, text: string): boolean {
     return typeIntoElement(elementOf(name), text);
+}
+
+function caretToEnd(el: HTMLInputElement): void {
+    if (typeof el.setSelectionRange !== 'function' || typeof el.value !== 'string') return;
+    try { el.setSelectionRange(el.value.length, el.value.length); } catch {}
+}
+
+export function replaceFieldText(name: RefName, text: string): void {
+    const el = elementOf<HTMLInputElement>(name);
+    if (!el) return;
+    const changed = el.value !== text;
+    if (changed) setFieldValue(name, text);
+    if (document.activeElement === el && el.selectionStart !== text.length) caretToEnd(el);
+    if (!changed) return;
+    try { el.dispatchEvent(new Event('input', { bubbles: true })); } catch {}
 }
 
 export function fieldChecked(name: RefName): boolean {
@@ -218,11 +239,16 @@ export function focusField(name: RefName, options?: FocusOptions): void {
     }
 }
 
+export function focusFieldSoon(name: RefName, delayMs: number, wanted: () => boolean): void {
+    const before = document.activeElement;
+    setTimeout(() => {
+        const chosenByPerson = document.activeElement !== before && activeElementIsTextField() && activeElementIsInModal();
+        if (!chosenByPerson && wanted()) focusField(name);
+    }, delayMs);
+}
+
 export function focusElementWithoutScroll(el: HTMLElement): boolean {
-    const field = el as HTMLInputElement;
-    if (document.activeElement !== el && typeof field.setSelectionRange === 'function' && typeof field.value === 'string') {
-        try { field.setSelectionRange(field.value.length, field.value.length); } catch {}
-    }
+    if (document.activeElement !== el) caretToEnd(el as HTMLInputElement);
     el.focus({ preventScroll: true });
     return document.activeElement === el;
 }
@@ -286,6 +312,10 @@ function fieldTakesText(el: HTMLInputElement): boolean {
     return el.tagName === 'INPUT' && TEXT_ENTRY_TYPES.has(String(el.type || '').toLowerCase());
 }
 
+export function targetTakesText(target: EventTarget | null): boolean {
+    return !!target && fieldTakesText(target as HTMLInputElement);
+}
+
 export function activeElementTakesText(): boolean {
     const el = document.activeElement as HTMLInputElement | null;
     if (!el || el.disabled || el.readOnly) return false;
@@ -297,6 +327,25 @@ export function activeElementPicksValue(): boolean {
     const el = document.activeElement as HTMLInputElement | null;
     if (!el || el.disabled) return false;
     return el.tagName === 'SELECT' || (el.tagName === 'INPUT' && VALUE_PICKER_TYPES.has(String(el.type || '').toLowerCase()));
+}
+
+export interface PickedValue {
+    el: HTMLInputElement | HTMLSelectElement;
+    value: string;
+}
+
+export function pickedValue(): PickedValue | null {
+    if (!activeElementPicksValue()) return null;
+    const el = document.activeElement as HTMLInputElement | HTMLSelectElement;
+    return { el, value: el.value };
+}
+
+export function restorePickedValue({ el, value }: PickedValue): void {
+    if (!el.isConnected) return;
+    const changed = el.value !== value;
+    putNativeValue(el, value);
+    if (!changed) return;
+    for (const type of ['input', 'change']) el.dispatchEvent(new Event(type, { bubbles: true }));
 }
 
 export function pageTextIsSelected(): boolean {

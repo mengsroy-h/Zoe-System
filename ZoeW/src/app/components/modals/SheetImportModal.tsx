@@ -25,7 +25,8 @@ export function SheetImportModal() {
         'siClearBtnBusy', 'siDropHot']);
     const part = (base: string, id: string) => (v.siParts[id] ? base : (base ? base + ' hidden' : 'hidden'));
     return (
-        <Modal id="sheetImportModal" close="closeSheetImportModal" role="dialog" aria-modal="true" aria-labelledby="sheetImportTitle">
+        <Modal id="sheetImportModal" close="closeSheetImportModal" role="dialog" aria-modal="true" aria-labelledby="sheetImportTitle"
+            onDragEnter={sheetDropEnter} onDragOver={sheetDropEnter} onDragLeave={sheetDropLeave} onDrop={sheetDropFile}>
             <div className="modal-content si-modal-content">
                 <h3 id="sheetImportTitle">📥 នាំចូល Excel ទៅ Sheet</h3>
                 <p>អាន .xlsx · .xls · .csv ពីឧបករណ៍ រួចសរសេរចូល Google Sheet ដដែលដែល «API ស្វែងរកអតិថិជន» ទាញយក។</p>
@@ -74,8 +75,7 @@ export function SheetImportModal() {
                             <span className="si-step">2</span>
                             {' '}ជ្រើសឯកសារ
                         </h4>
-                        <button type="button" className={v.siDropHot ? 'si-drop si-drop-hot' : 'si-drop'} id="siDrop" onClick={onAct("pickSheetImportFile")}
-                            onDragEnter={sheetDropEnter} onDragOver={sheetDropEnter} onDragLeave={sheetDropLeave} onDrop={sheetDropFile}>
+                        <button type="button" className={v.siDropHot ? 'si-drop si-drop-hot' : 'si-drop'} id="siDrop" onClick={onAct("pickSheetImportFile")}>
                             <strong>ចុចដើម្បីជ្រើសឯកសារ</strong>
                             <span>ឬទម្លាក់ឯកសារនៅទីនេះ — .xlsx · .xls · .csv</span>
                         </button>

@@ -302,6 +302,7 @@ export function attachInfoListeners() {
     const sdk = firebaseState.fb;
     const native = sdk.__supabase !== true;
     let timeSyncPending = false;
+    let timeSyncAgain = false;
     let activationClockSample = null;
     const retryActivationWithSample = (sample) => {
         if (sample === activationClockSample) return;
@@ -325,19 +326,25 @@ export function attachInfoListeners() {
     };
     const syncVerifiedTime = async () => {
         const library = window.ZoeLicense;
-        if (!current() || timeSyncPending || typeof library?.syncServerTime !== 'function'
+        if (!current() || typeof library?.syncServerTime !== 'function'
             || typeof library.getServerTimeGeneration !== 'function') return;
+        if (timeSyncPending) { timeSyncAgain = true; return; }
         timeSyncPending = true;
+        timeSyncAgain = false;
         try {
             library.getServerTimeGeneration();
             const synced = await library.syncServerTime({ priority: true });
             if (!synced || !current() || library !== window.ZoeLicense) return;
             acceptVerifiedTime(library);
-        } catch (e) {} finally { timeSyncPending = false; }
+        } catch (e) {} finally {
+            timeSyncPending = false;
+            if (timeSyncAgain && current()) requestServerClockRefresh();
+        }
     };
-    const observeNativeTime = () => {
+    const observeNativeTime = (lineReturned = false) => {
         try { acceptVerifiedTime(window.ZoeLicense); } catch (e) {}
-        serverClockIsTrustworthy();
+        if (lineReturned) requestServerClockRefresh();
+        else serverClockIsTrustworthy();
     };
     setServerClockRefresh(() => {
         if (!current() || (navigator.onLine as boolean) === false) return;
@@ -354,7 +361,7 @@ export function attachInfoListeners() {
         firebaseState.isDatabaseConnected = snap.val() === true;
         if (firebaseState.isDatabaseConnected) {
             firebaseState.hasEverConnectedToDatabase = true;
-            if (native) observeNativeTime();
+            if (native) observeNativeTime(true);
             firebaseState.lastDbLivenessOkAt = Date.now();
             clearReconnectWatchdog();
             retryFailedDbListenersNow();

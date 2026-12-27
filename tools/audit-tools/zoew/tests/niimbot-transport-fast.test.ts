@@ -12,6 +12,10 @@ const priorities: number[] = [];
 let notify: ((v: DataView) => void) | null = null;
 let mtu: number | Error = 247;
 let failWriteAt = -1;
+let bluetoothOn: boolean | Error = true;
+let asked = 0;
+let onInitialize: () => void = () => {};
+let chooserCancelled = false;
 const NIIMBOT = 'e7810a71-73ae-499d-8c15-faa9aef0c3f2';
 const CHANNEL = 'bef8d6c9-9c21-4c9e-b632-bd58c1009f9f';
 const service = (uuid: string, characteristic: string, properties: Record<string, boolean> = { notify: true, writeWithoutResponse: true }) => ({ uuid, characteristics: [{ uuid: characteristic, properties }] });
@@ -27,16 +31,12 @@ vi.mock('../../../../ZoeW/src/platform/native', async (orig) => ({
     isNativeAndroid: () => android
 }));
 
-vi.mock('../../../../ZoeW/src/features/app-lock', async (orig) => ({
-    ...(await orig<typeof import('../../../../ZoeW/src/features/app-lock')>()),
-    noteAppLockExcuse: () => {}
-}));
-
 vi.mock('@capacitor-community/bluetooth-le', () => ({
     ConnectionPriority: { CONNECTION_PRIORITY_BALANCED: 0, CONNECTION_PRIORITY_HIGH: 1, CONNECTION_PRIORITY_LOW_POWER: 2 },
     BleClient: {
-        initialize: async () => {},
-        requestDevice: async () => ({ deviceId: 'dev-1', name: 'B1-TEST' }),
+        initialize: async () => { onInitialize(); },
+        isEnabled: async () => { if (bluetoothOn instanceof Error) throw bluetoothOn; return bluetoothOn; },
+        requestDevice: async () => { asked++; if (chooserCancelled) throw new Error('requestDevice cancelled'); return { deviceId: 'dev-1', name: 'B1-TEST' }; },
         connect: async (_id: string, onLost: () => void) => { lost = onLost; },
         disconnect: async (id: string) => { dropped.push(id); },
         getServices: async () => services,
@@ -53,6 +53,9 @@ vi.mock('@capacitor-community/bluetooth-le', () => ({
 }));
 
 import * as lib from '@mmote/niimbluelib';
+import { securityState } from '../../../../ZoeW/src/core/state';
+import { appLocalStore } from '../../../../ZoeW/src/core/storage';
+import { noteAppLockAway, relockAppAfterAway } from '../../../../ZoeW/src/features/app-lock';
 import {
     createNiimbotClient, niimbotFastLink, niimbotPackLimit, niimbotRowFrame, NiimbotRowPacker, NIIMBOT_LINK_IDLE_MS, NIIMBOT_PACK_MAX_BYTES
 } from '../../../../ZoeW/src/platform/niimbot-transport';
@@ -120,6 +123,10 @@ beforeEach(() => {
     notify = null;
     mtu = 247;
     failWriteAt = -1;
+    bluetoothOn = true;
+    asked = 0;
+    onInitialize = () => {};
+    chooserCancelled = false;
     services = [service(NIIMBOT, CHANNEL)];
     channel = [];
     lost = null;
@@ -332,5 +339,71 @@ describe('APK ៖ ផ្ញើតាម BleClient ពិត (NiimBlue ពិត)
         await client.connect();
         await vi.waitFor(() => expect(dropped).toEqual(['dev-1']));
         expect(client.isConnected()).toBe(false);
+    });
+});
+
+describe('A908 ៖ Bluetooth របស់ទូរស័ព្ទបិទ', () => {
+    it('បិទ ➜ មិនបើកបញ្ជីរកម៉ាស៊ីនទទេ · ប្រាប់មូលហេតុ', async () => {
+        const client = await createNiimbotClient();
+        bluetoothOn = false;
+        await expect(client!.connect()).rejects.toThrow(/bluetooth.*disabled/i);
+        expect(asked).toBe(0);
+        expect(client!.isConnected()).toBe(false);
+    });
+    it('បើក ឬសួរមិនបាន ➜ បើកបញ្ជីដូចធម្មតា', async () => {
+        for (const state of [true, new Error('not implemented')]) {
+            bluetoothOn = state; asked = 0;
+            const { client } = await connected(false);
+            expect(asked).toBe(1);
+            await client.disconnect();
+        }
+    });
+});
+
+describe('A910 ៖ សោ App ពេលភ្ជាប់ម៉ាស៊ីនព្រីន', () => {
+    const unlocked = () => Object.assign(securityState, { appIsLocked: false, appLockVeiled: false, appLockAwayNoted: false });
+    const leaveAndReturn = () => {
+        noteAppLockAway();
+        relockAppAfterAway();
+        const locked = securityState.appIsLocked;
+        unlocked();
+        return locked;
+    };
+    beforeEach(() => {
+        appLocalStore.setItem('zoew_security_pin_hash', 'test-hash');
+        appLocalStore.setItem('zoew_app_lock_v1', '1');
+        securityState.appLockExcuseAt = 0;
+        unlocked();
+    });
+    afterEach(() => {
+        appLocalStore.removeItem('zoew_security_pin_hash');
+        appLocalStore.removeItem('zoew_app_lock_v1');
+        securityState.appLockExcuseAt = 0;
+        unlocked();
+    });
+
+    it('⛔ សិទ្ធិ Bluetooth មានរួច ➜ ភ្ជាប់រួច ចេញពី App ➜ ត្រឡប់មកវិញ ចាក់សោ', async () => {
+        const { client } = await connected(false);
+        expect(leaveAndReturn()).toBe(true);
+        await client.disconnect();
+    });
+
+    it('⛔ មិនជ្រើសម៉ាស៊ីន ឬ Bluetooth បិទ ➜ ចាក់សោដដែល', async () => {
+        const client = await createNiimbotClient();
+        chooserCancelled = true;
+        await expect(client!.connect()).rejects.toThrow(/cancel/);
+        expect(leaveAndReturn()).toBe(true);
+        bluetoothOn = false;
+        await expect(client!.connect()).rejects.toThrow(/disabled/);
+        expect(leaveAndReturn()).toBe(true);
+    });
+
+    it('ប្រអប់សុំសិទ្ធិ Bluetooth ផ្អាក App ➜ មិនចាក់សោ', async () => {
+        const during: boolean[] = [];
+        onInitialize = () => { during.push(leaveAndReturn()); };
+        const { client } = await connected(false);
+        expect(during).toEqual([false]);
+        expect(leaveAndReturn()).toBe(true);
+        await client.disconnect();
     });
 });

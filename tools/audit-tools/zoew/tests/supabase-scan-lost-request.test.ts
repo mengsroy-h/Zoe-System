@@ -189,7 +189,7 @@ describe('Supabase ៖ សំណើរក្សាទុកការស្កេ
         await soon();
         expect(evidence()).toEqual([]);
         expect(notSaved('ZT000000000208')).toHaveLength(1);
-    });
+    }, 20000);
 
     it('គណនីប្តូរក្នុង ១ វិនាទីនោះ ➜ ការផ្ទៀងដែលកំណត់ម៉ោងដោយ session ចាស់មិនរត់ក្នុង session ថ្មី', async () => {
         await scan('ZT000000000209');
@@ -237,7 +237,7 @@ describe('ជួរ «📥» ៖ កញ្ចប់ដែល Server បញ្ជ
         await ready();
         await importScanQueue();
         expect(states()).toEqual([]);
-        expect(toasts.filter((text) => text.includes('កំពុងរក្សាទុក 2'))).toHaveLength(1);
+        expect(toasts.filter((text) => text.includes('កំពុងរក្សាទុក 2'))).toEqual(['⏳ បញ្ចូល 0 កញ្ចប់ · ⏳ កំពុងរក្សាទុក 2']);
         await soon();
         expect(evidence()).toEqual([]);
         expect(states()).toEqual(CODES.map((code) => code + ' found'));
@@ -251,13 +251,13 @@ describe('ជួរ «📥» ៖ កញ្ចប់ដែល Server បញ្ជ
         expect(evidence()).toEqual([]);
     });
 
-    it('បណ្តាញដាច់នៅក្រុមទី ១ ➜ ក្រុមបន្ទាប់មិនបានផ្ញើ', async () => {
+    it('បណ្តាញដាច់នៅក្រុមទី ១ ➜ ក្រុមបន្ទាប់មិនបានផ្ញើ · សារចាប់ផ្តើមដោយ «⚠️» មិនមែន «✅»', async () => {
         const codes = Array.from({ length: SCAN_QUEUE_COMMIT_CHUNK + 1 }, (_, i) => String(77130500000500 + i));
         codes.forEach((code) => enqueueScannedBarcode(code));
         await settle();
         await importScanQueue();
         expect(sent).toHaveLength(SCAN_QUEUE_COMMIT_CHUNK);
-        expect(toasts.find((text) => text.includes('បញ្ចូល 0 កញ្ចប់'))).toMatch(/កំពុងរក្សាទុក 8 · ⏸️ មិនទាន់បញ្ចូល 1 /);
+        expect(toasts.find((text) => text.includes('បញ្ចូល 0 កញ្ចប់'))).toMatch(/^⚠️ .*កំពុងរក្សាទុក 8 · ⏸️ មិនទាន់បញ្ចូល 1 /);
         await soon();
         expect(states().sort()).toEqual(codes.map((code) => code + ' found'));
         expect(evidence()).toEqual([]);

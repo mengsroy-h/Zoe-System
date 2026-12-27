@@ -68,13 +68,13 @@ function readNumConst(name, fallback) {
 }
 
 // ⛔ រកឈ្មោះមិនឃើញ ➜ **stub** មិនមែន exit (បើអត់ ការអះអាងខាងក្រោមត្រូវបិទបាំង)។
-const WANT = ['latinDigits', 'sanitizePhoneNumber', 'normalizePhoneDigits', 'phoneQueryDigits', 'phoneHasDigits', 'sanitizeInput', 'ledgerNumber', 'statsMonthOf', 'statsPositive', 'statsMoney',
+const WANT = ['latinDigits', 'searchText', 'sanitizePhoneNumber', 'normalizePhoneDigits', 'phoneQueryDigits', 'phoneHasDigits', 'sanitizeInput', 'ledgerNumber', 'statsMonthOf', 'statsPositive', 'statsMoney',
     'statsCount', 'countPickedUpCustomers', 'uncollectedBarcodeValue', 'uncollectedItemValue',
     'uncollectedValueByDate', 'collectedValueOf', 'collectedMoneyText',
     'collectedRielText', 'monthlyReportRiel', 'buildStatCardItem', 'buildMonthlyReport', 'buildMonthlyReportView',
     'openDailyStatsModal', 'renderDailyStatsView', 'openCollectedStatsModal', 'renderCollectedStatsView', 'renderMonthlyReport',
     'monthlyReportMismatchNote', 'renderHistory', 'renderRecentlyDeleted',
-    'buildTrashGroups', 'trashGroupMatchesQuery', 'trashFilterOf', 'trashGroupInFilter', 'renderTrashSummary', 'trashGroupRowHtml',
+    'buildTrashGroups', 'trashGroupMatchesQuery', 'trashCodeMatchesQuery', 'trashCodesFoundFirst', 'trashFilterOf', 'trashGroupInFilter', 'renderTrashSummary', 'trashGroupRowHtml',
     'trashSummaryCardHtml', 'trashReasonOf', 'trashItemTotals', 'parseTimestampFromId',
     'trashGroupKeyOf', 'trashGroupSignature', 'trashItemCodes', 'trashItemPhone',
     'barcodeEntriesOf', 'formatScanStamp', 'buildHistoryRowContent', 'escapeAttr',
@@ -82,7 +82,7 @@ const WANT = ['latinDigits', 'sanitizePhoneNumber', 'normalizePhoneDigits', 'pho
     // ⛔ React ៖ ធុងសំរាមផលិត view model (`trashSummary` · `trashView`) ជំនួស HTML
     'buildTrashSummaryModel', 'buildTrashRowModel',
     'collectedValueIsMeasurable', 'pickupStatsAreMeasurable', 'dbListenerViewIsStale',
-    'anyDbListenerViewIsStale', 'emptyViewMessage',
+    'anyDbListenerViewIsStale', 'viewIsMeasurable', 'emptyViewMessage', 'viewCountText',
     // ⛔ អេក្រង់ទី ៦ និងទី ៧ ៖ របា និងប្រអប់ «ZTO មិនទាន់បិទ» — ពួកវាកើតក្រោយ
     // ច្បាប់នេះ ហើយជុំមុន **stub ពួកវាចោល** ➜ ស្នាមភ្ជាប់គ្មានតេស្តសោះ។
     'barcodeRegistryKey', 'pickupBarcodeKey', 'loadZtoPickupStatusOnce',
@@ -163,7 +163,7 @@ function buildSandbox(state) {
         lookupApiIsZto: () => true,
         lookupApiIsPalm: () => false,
         deletedSearchQuery: state.query || '',
-        expandedTrashGroups: new Set(),
+        expandedTrashGroups: new Set(), trashRowBusy: () => false,
         DELETED_LIST_MAX_ROWS: 200,
         PICKUP_DATE_KEY_PATTERN: /^\d{4}-\d{2}-\d{2}$/,
         MONTHLY_REPORT_MONTH_PATTERN: /^\d{4}-\d{2}$/,
@@ -179,6 +179,8 @@ function buildSandbox(state) {
         DB_LISTENER_KEY_DAILY_COLLECTED: readConst('DB_LISTENER_KEY_DAILY_COLLECTED', 'dailyCollected'),
         VIEW_NOT_MEASURABLE_TEXT: NOT_MEASURABLE,
         VIEW_NOT_MEASURABLE_NOTICE: '⏳ ' + NOT_MEASURABLE,
+        VIEW_UNKNOWN_VALUE: readConst('VIEW_UNKNOWN_VALUE', '\u0001NO-SUCH-CONST\u0001'),
+        isDatabaseInitialized: state.opened !== false,
         dbListenerPendingPaths: new Set(state.pending || []),
         dbListenerFailedPaths: new Set(state.failed || []), dbListenerReportedFailures: new Set(),
         monthlyReportMonth: state.month || '2026-09',
@@ -298,6 +300,20 @@ scenario('⛔ listener មិនទាន់មកដល់ (pending) ➜ ត្
                 text.indexOf(NOT_MEASURABLE) !== -1, text);
         });
     });
+});
+
+// ------------------------------------------------------------------
+// ថ្នាក់កំហុសពិត (A895) ៖ គណនីមិនទាន់បើករួច ➜ គ្មាន listener ណាភ្ជាប់ ដូច្នេះគ្មាន pending គ្មាន failed
+// ក៏នៅតែមិនទាន់ដឹងអ្វីទាំងអស់ — រួមទាំងការស្វែងរកក្នុងធុងសំរាម
+scenario('⛔ ទិន្នន័យមិនទាន់បើក (គណនីកំពុងមក) ➜ ត្រូវរាយ «វាស់មិនបាន»', () => {
+    SCREENS.forEach((screen) => {
+        const text = screenText(screen, { opened: false, pending: [], failed: [], scanHistory: [] });
+        ok(screen.name + ' · មុនទិន្នន័យបើក ➜ មិនអះអាង «គ្មានទិន្នន័យ»', text.indexOf(NOT_MEASURABLE) !== -1, text);
+    });
+    const searched = screenText(SCREENS[3], { opened: false, pending: [], failed: [], query: 'zzz' });
+    ok('🗑️ ស្វែងរកក្នុងធុងសំរាម មុនទិន្នន័យបើក ➜ មិនអះអាង «រកមិនឃើញ»', searched.indexOf(NOT_MEASURABLE) !== -1, searched);
+    const waiting = screenText(SCREENS[3], { pending: ['deleted'], failed: [], query: 'zzz' });
+    ok('🗑️ ស្វែងរកក្នុងធុងសំរាម ពេលធុងសំរាមកំពុងទាញ ➜ មិនអះអាង «រកមិនឃើញ»', waiting.indexOf(NOT_MEASURABLE) !== -1, waiting);
 });
 
 // ------------------------------------------------------------------

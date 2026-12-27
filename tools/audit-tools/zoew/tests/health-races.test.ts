@@ -40,7 +40,7 @@ beforeEach(() => {
     firebaseState.sessionExpiryCheck = ''; firebaseState.dbListenersFailed = false;
     firebaseState.dbLivenessProbe = null;
     dbListenerFailedPaths.clear(); dbListenerPendingPaths.clear();
-    uiState.modalDisplay = { healthCheckModal: 'flex' }; viewState.healthRecheckBusy = false;
+    uiState.modalDisplay = { healthCheckModal: 'flex' }; uiState.healthRows = null; uiState.healthAdvice = null; viewState.healthRecheckBusy = false;
     workers = Object.assign(new EventTarget(), { controller: null });
     originalWorker = Object.getOwnPropertyDescriptor(navigator, 'serviceWorker');
     vi.spyOn(navigator, 'onLine', 'get').mockImplementation(() => online);

@@ -6,6 +6,7 @@ export const ACTION_ALLOWLIST = [
     "submitZtoPalmLogin",
     "applySetupLinkFromInput",
     "applySheetImportHeaderRow",
+    "askForgetAppLockPin",
     "backToLoginForm",
     "cancelApkUpdate",
     "cancelLocationChange",

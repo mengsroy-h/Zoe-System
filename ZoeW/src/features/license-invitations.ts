@@ -57,6 +57,7 @@ export function cancelLicenseInvitation() {
 export function editLicenseInvitation(input: { value?: string }) {
     cancelLicenseInvitation();
     viewState.invitationCode = typeof input?.value === 'string' ? input.value.slice(0, 64) : '';
+    viewState.flush();
 }
 
 export function clearLicenseInvitationIntent() {

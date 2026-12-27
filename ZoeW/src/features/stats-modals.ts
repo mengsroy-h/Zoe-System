@@ -1,8 +1,8 @@
-import { fieldHasBadInput, fieldValue, setFieldValue } from '../app/refs';
+import { fieldHasBadInput, fieldValue, focusField, setFieldValue } from '../app/refs';
 import { viewState } from '../core/view-state';
 import { dataState, firebaseState, uiState } from '../core/state';
 import { modalIsOpen } from '../core/modals';
-import { DB_LISTENER_KEY_MONTHLY_REVENUE, STATS_COLLECTED_VIEW_KEYS, STATS_DAILY_VIEW_KEYS } from '../core/text';
+import { DB_LISTENER_KEY_DAILY_REVENUE, DB_LISTENER_KEY_MONTHLY_REVENUE, STATS_COLLECTED_VIEW_KEYS, STATS_DAILY_VIEW_KEYS } from '../core/text';
 import { getFormattedDate } from '../core/timezone';
 import { sanitizeInput } from '../domain/barcode';
 import { COLLECTED_CLOSER_UNKNOWN, COLLECTED_CLOSER_ZTO, DAILY_COLLECTED_DAY_PATTERN, DAILY_COLLECTED_KEEP_DAYS, collectedClosersOfDay, collectedTotalsOfDay } from '../domain/collected';
@@ -13,11 +13,13 @@ import { collectedValueIsMeasurable, collectedValueOf, uncollectedValueByDate } 
 import { statsCount, statsMoney } from './monthly-report';
 import { dbListenerViewIsStale, emptyViewMessage, requestDailyArchive } from '../services/db-listeners';
 import { dailyArchiveNote, dailyScopeLoaded, watchDailyArchive } from '../services/daily-window';
+import { askInApp } from '../ui/ask';
 import { refreshCurrentHistoryView } from '../ui/history-refresh';
 import { closeModal, openModalHelper } from '../ui/modal';
 import { buildCollectedCardItem, buildStatCardItem } from '../ui/modal-stack';
 import { showToast } from '../ui/toast';
 import { moneyEditBlockText } from './data-source';
+import { SCAN_MONEY_MAX } from './scan-action';
 
 export function isMonthKeyRetained(ymKey) {
     const keys = new Set(Object.keys(dataState.monthlyRevenueData));
@@ -36,7 +38,11 @@ export function openManualAdjustModal() {
     openModalHelper('manualAdjustModal');
 }
 
-export function submitManualAdjustment() {
+function manualAdjustTyped() {
+    return [fieldValue('manualDateInput'), fieldValue('manualCodChangeInput'), fieldValue('manualDodChangeInput'), fieldValue('manualCountChangeInput')].join('\n');
+}
+
+export async function submitManualAdjustment(oldMonthAgreed = '') {
     if (viewState.manualAdjustBusy) return;
     const blocked = moneyEditBlockText();
     if (blocked) { showToast(blocked); return; }
@@ -53,6 +59,18 @@ export function submitManualAdjustment() {
     }
     codChange = Math.round(codChange * 100) / 100;
     dodChange = Math.round(dodChange * 100) / 100;
+
+    const tooLarge = ([
+        { field: 'manualCodChangeInput', label: 'COD', unit: '$', value: codChange },
+        { field: 'manualDodChangeInput', label: 'DOD', unit: '$', value: dodChange },
+        { field: 'manualCountChangeInput', label: 'ចំនួនកញ្ចប់', unit: '', value: countChange }
+    ] as const).find(({ value }) => Math.abs(value) > SCAN_MONEY_MAX);
+    if (tooLarge) {
+        const { field, label, unit, value } = tooLarge;
+        showToast(`⚠️ ${label} ${value < 0 ? '-' : ''}${unit}${Math.abs(value)} ធំខុសធម្មតា (លើស ${unit}${SCAN_MONEY_MAX}) — ប្រហែលជាលេខ Barcode ឬលេខទូរស័ព្ទចូលខុសប្រអប់។ មិនបានកែប្រែទេ ៖ សូមកែ ${label} ហើយចុច «បញ្ជាក់ការកែប្រែ» ម្ដងទៀត។`);
+        focusField(field);
+        return;
+    }
 
     if (!codChange && !dodChange && !countChange) {
         alert("សូមបញ្ចូលយ៉ាងហោចណាស់ការកែប្រែ COD, DOD ឬចំនួនកញ្ចប់មួយ!");
@@ -76,6 +94,20 @@ export function submitManualAdjustment() {
         return;
     }
 
+    if (dailyScopeLoaded(dateVal) && !dbListenerViewIsStale(DB_LISTENER_KEY_DAILY_REVENUE)) {
+        const day = dataState.dailyRevenueData[dateVal] || {};
+        const tooLow = ([
+            { field: 'manualCodChangeInput', change: codChange, stored: statsMoney(day.codDollar), text: (value) => 'COD $' + value.toFixed(2) },
+            { field: 'manualDodChangeInput', change: dodChange, stored: statsMoney(day.dodDollar), text: (value) => 'DOD $' + value.toFixed(2) },
+            { field: 'manualCountChangeInput', change: countChange, stored: statsCount(day.totalCount), text: (value) => value + ' កញ្ចប់' }
+        ] as const).find(({ change, stored }) => Math.round((stored + change) * 100) < 0);
+        if (tooLow) {
+            showToast('⚠️ ថ្ងៃ ' + dateVal + ' មានតែ ' + tooLow.text(tooLow.stored) + ' — ដក ' + tooLow.text(-tooLow.change) + ' មិនបានទេ។ សូមពិនិត្យលេខ ហើយរក្សាទុកម្តងទៀត។');
+            focusField(tooLow.field);
+            return;
+        }
+    }
+
     const adjYmKey = dateVal.substring(0, 7);
     const monthKept = isMonthKeyRetained(adjYmKey);
     if (!monthKept) {
@@ -83,7 +115,10 @@ export function submitManualAdjustment() {
             showToast("⏳ ស្ថិតិប្រចាំខែមិនទាន់ Sync — សូមរង់ចាំបន្តិច ហើយកែម្ដងទៀត។");
             return;
         }
-        if (!confirm("⚠️ ខែ " + adjYmKey + " ចាស់ជាង ៣ ខែដែលសរុបប្រចាំខែរក្សាទុក ➜ ការកែប្រែរក្សាទុកតែក្នុងស្ថិតិថ្ងៃ " + dateVal + " (របាយការណ៍ប្រចាំខែគណនាពីថ្ងៃ)។ តើអ្នកចង់បន្តទេ?")) {
+        const typed = manualAdjustTyped();
+        if (oldMonthAgreed !== typed) {
+            if (await askInApp("ខែ " + adjYmKey + " ចាស់ជាង ៣ ខែដែលសរុបប្រចាំខែរក្សាទុក ➜ ការកែប្រែរក្សាទុកតែក្នុងស្ថិតិថ្ងៃ " + dateVal + " (របាយការណ៍ប្រចាំខែគណនាពីថ្ងៃ)។ តើអ្នកចង់បន្តទេ?", '✅ បន្ត',
+                () => modalIsOpen('manualAdjustModal') && manualAdjustTyped() === typed)) await submitManualAdjustment(typed);
             return;
         }
     }
@@ -183,7 +218,8 @@ export async function renameShopDevice(closer) {
     const named = shopDeviceNameOf(key);
     const typed = prompt('ឈ្មោះទូរស័ព្ទ «' + current.name + '» (យ៉ាងច្រើន ' + SHOP_DEVICE_LABEL_MAX + ' តួ · ទុកទទេ ➜ បង្ហាញម៉ូដែល)៖', named ? named.label : '');
     if (typed === null) return;
-    if (!shopDeviceLabelText(typed) && named && named.label && !confirm('លុបឈ្មោះ «' + named.label + '» ហើយបង្ហាញម៉ូដែលវិញ?')) return;
+    if (!shopDeviceLabelText(typed) && named && named.label
+        && !await askInApp('លុបឈ្មោះ «' + named.label + '» ហើយបង្ហាញម៉ូដែលវិញ?', '🗑️ លុបឈ្មោះ', () => shopDeviceNameOf(key)?.label === named.label)) return;
     shopDeviceLabelSaving.closer = key;
     let result;
     try {

@@ -253,7 +253,11 @@ export function txDailyDayOf(ref) {
 }
 
 function txHoldDailyDay(sdk, ref, day = txDailyDayOf(ref)) {
-    if (!day || dailyScopeLoaded(day) || !sdk || typeof sdk.onValue !== 'function') return null;
+    return !day || dailyScopeLoaded(day) ? null : txHoldServerValue(sdk, ref);
+}
+
+export function txHoldServerValue(sdk, ref): Promise<() => void> | null {
+    if (!sdk || typeof sdk.onValue !== 'function') return null;
     const owner = captureConnectionOperation();
     return new Promise<() => void>((resolve, reject) => {
         let off = null;
@@ -277,9 +281,9 @@ function txHoldDailyDay(sdk, ref, day = txDailyDayOf(ref)) {
             } else resolve(release);
         };
         try {
-            off = sdk.onValue(ref, () => finish(), (error) => finish(error || new Error('Daily day read failed')));
+            off = sdk.onValue(ref, () => finish(), (error) => finish(error || new Error('Server value read failed')));
         } catch (e) {
-            finish(e || new Error('Daily day read failed'));
+            finish(e || new Error('Server value read failed'));
         }
         if (released) release();
         if (!settled) {

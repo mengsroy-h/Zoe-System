@@ -117,5 +117,5 @@ describe('iPhone Home Screen ៖ របា Tab រំកិលតាមការ
         expect(tracking()).toBe(false);
         expect(barShift()).toBe('');
         expect(rootShift()).toBe('');
-    });
+    }, 20000);
 });

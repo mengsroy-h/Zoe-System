@@ -264,7 +264,7 @@ const settle = (ms) => new Promise((r) => setTimeout(r, ms));
     ['TX_OUTCOME_READ_TIMEOUT_MS', 'TX_OUTCOME_RETRY_GAP_MS', 'TX_OUTCOME_MAX_GAP_MS', 'TX_OUTCOME_MAX_REFUSALS', 'TX_OUTCOME_GATE_RELEASE_FAILS', 'txResolvingPaths', 'txDisconnectResolving', 'txMutationSources', 'TX_DAILY_WINDOW_ROOTS', 'LEDGER_OP_RING_MAX'].forEach((c) => { const s = sliceConst(SRC, c); if (s) parts.push(s); });
     const FNS = ['elapsedSince', 'withTimeout', 'fetchWithTimeout', 'transactionOutcomeUnknown', 'txCloneJson', 'txCanonical', 'txSameValue', 'txRestUrl',
         'txReadServerValue', 'txDelay', 'txReadWasRefused', 'txResolveOutcome', 'txPathKey', 'txResolvingBlockers', 'txTrackResolving',
-        'txSnapshotOf', 'reportTxOutcomeUnknown', 'noteTxOutcomeUnknown', 'txDailyDayOf', 'txHoldDailyDay', 'runTransactionLoaded', 'runTransactionResolved',
+        'txSnapshotOf', 'reportTxOutcomeUnknown', 'noteTxOutcomeUnknown', 'txDailyDayOf', 'txHoldDailyDay', 'txHoldServerValue', 'runTransactionLoaded', 'runTransactionResolved',
         'barcodeRegistryKey', 'claimBarcodeInRegistry', 'runLedgerTransaction', 'ledgerTokenSeen', 'ledgerRecordTokens', 'ledgerTotalsOf', 'ledgerNumber', 'ledgerAppliedDelta', 'ledgerOpRingOf', 'ledgerOpRing', 'ledgerOpWitness', 'ledgerTagged'];
     const missing = FNS.filter((n) => !sliceFrom(SRC, n));
     check(missing.length === 0, 'wrapper ពិតរបស់ App មានក្នុងកូដ ship', missing);

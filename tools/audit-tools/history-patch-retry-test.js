@@ -78,7 +78,7 @@ const FNS = ['patchHistoryItemFields', 'historyPatchErrorIsDisconnect', 'queueHi
     'elapsedSince', 'fetchWithTimeout', 'transactionOutcomeUnknown', 'txCloneJson', 'txCanonical', 'txSameValue',
     'txRestUrl', 'txReadServerValue', 'txDelay', 'txReadWasRefused', 'txResolveOutcome', 'txPathKey', 'txResolvingBlockers', 'txTrackResolving',
     'txSnapshotOf', 'reportTxOutcomeUnknown', 'noteTxOutcomeUnknown',
-    'transactionDisconnectPending', 'txDailyDayOf', 'txHoldDailyDay', 'runTransactionLoaded', 'runTransactionResolved', 'withTransactionOutcomeResolution'];
+    'transactionDisconnectPending', 'txDailyDayOf', 'txHoldDailyDay', 'txHoldServerValue', 'runTransactionLoaded', 'runTransactionResolved', 'withTransactionOutcomeResolution'];
 const src = {};
 FNS.forEach((n) => {
     src[n] = sliceFn(n);

@@ -13,7 +13,7 @@ const readyMs = Number(/const MONEY_SWEEP_READY_MS = (\d+);/.exec(source)?.[1]
 const declarations: Record<string, string> = {};
 simple(parse(source, { ecmaVersion: 'latest' }), {
     VariableDeclarator(node: any) {
-        if (node.id.name === 'waitForGate' || node.id.name === 'start' && source.slice(node.start, node.end).includes('__moneySweepResults')) {
+        if (node.id.name === 'waitForGate' || node.id.name === 'seesAge' || node.id.name === 'start' && source.slice(node.start, node.end).includes('__moneySweepResults')) {
             declarations[node.id.name] = source.slice(node.init.start, node.init.end);
         }
     }
@@ -57,7 +57,7 @@ async function fixture(preparationMs: number, write = true) {
         code: 'TARGET', target: { id: 'target', code: 'TARGET' }, wanted: 'sweep', pick: 0, expectedSignedAt: 1,
         stage: 'move', movement: 'pickup2h', authMode: 'palm', signedTrash: false, flow: 'pickup2h', mode: 'close-after-commit',
         MONEY_SWEEP_READY_MS: readyMs };
-    expect(Object.keys(declarations).sort()).toEqual(['start', 'waitForGate']);
+    expect(Object.keys(declarations).sort()).toEqual(['seesAge', 'start', 'waitForGate']);
     const start = runInNewContext('(' + declarations.start + ')', context);
     const waitForGate = runInNewContext('(' + declarations.waitForGate + ')', context);
     active.push({ gate, window });
@@ -94,4 +94,32 @@ it('prerequisite ព្យួរហួសពិដានដើម ត្រូ�
     await row.watched;
     expect(row.result()?.error?.message).toContain('ZTO prerequisite');
     expect(row.gate.hits).toBe(0);
+});
+
+it('⛔ អាយុថ្មីរបស់កញ្ចប់មកដល់ទូរស័ព្ទយឺត ➜ រង់ចាំវាមុនបញ្ជាសម្អាត · មិនមកដល់ក្នុង 10s ➜ ធ្លាក់ដោយប្រាប់មូលហេតុ', async () => {
+    vi.useFakeTimers();
+    const window: any = { scanHistory: [{ id: 'target', createdAt: 5 }, { id: 'other', createdAt: 1 }] };
+    let online = 0;
+    const seesAge = runInNewContext('(' + declarations.seesAge + ')', { window, Date, db: {}, fb: { goOnline: () => { online++; } },
+        assert: require('node:assert/strict'), sleep: (ms: number) => new Promise(resolve => setTimeout(resolve, ms)) });
+    const dev = { page: { evaluate: (fn: any, argument: any) => Promise.resolve(fn(argument)) } };
+    const seen: string[] = [];
+    const first = seesAge(dev, 'target', 'createdAt', 2).then(() => seen.push('ready'));
+    await vi.advanceTimersByTimeAsync(2500);
+    expect(seen).toEqual([]);
+    window.scanHistory = [{ id: 'target', createdAt: 2 }];
+    await vi.advanceTimersByTimeAsync(100);
+    await first;
+    expect([seen, online]).toEqual([['ready'], 1]);
+    const never = seesAge(dev, 'target', 'createdAt', 3).catch((error: Error) => seen.push(error.message));
+    await vi.advanceTimersByTimeAsync(10100);
+    await never;
+    expect(seen[1]).toContain('មិនទាន់ឃើញអាយុថ្មី');
+});
+
+it('⛔ ការប្តូរអាយុលើ server គ្រប់កន្លែងមុនបញ្ជាទូរស័ព្ទ ត្រូវរង់ចាំទូរស័ព្ទឃើញ', () => {
+    const stage = source.slice(source.indexOf("if (stage === 'move' && movement === 'pickup2h') {"), source.indexOf('const expectedSignedAt = '));
+    expect(stage.match(/await write\(/g)).toHaveLength(2);
+    expect(stage.match(/if \(mode !== 'offline-online'\) await seesAge\(dev, id, '(closedAt|createdAt)', old\.\1\);/g)).toHaveLength(2);
+    expect(stage).not.toMatch(/'offline-online'\) await dev\.page/);
 });

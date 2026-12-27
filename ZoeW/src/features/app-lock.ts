@@ -4,7 +4,7 @@ import { dataState, firebaseState, securityState, uiState } from '../core/state'
 import { viewState } from '../core/view-state';
 import { elapsedSince } from '../core/elapsed';
 import { appLocalStore, appSessionStore, safeStoreGet, safeStoreRemove, safeStoreSet } from '../core/storage';
-import { APP_LOCK_PREF_KEY, APP_LOCK_SESSION_KEY } from '../core/storage-keys';
+import { APP_LOCK_AWAY_KEY, APP_LOCK_PREF_KEY, APP_LOCK_SESSION_KEY } from '../core/storage-keys';
 import { safeFocusScanner } from '../core/timezone';
 import { biometricUnlockPin, clearBiometricRecord, isBiometricEnabled, refreshBiometricUi } from './biometric';
 import { resetClearHistoryOperationState } from './clear-history';
@@ -12,6 +12,7 @@ import { clearCustomerDataTableCache } from './customer-table';
 import { loginBackendScope } from './login-memory';
 import { requestPinBeforeConfig, unlockLookupSecretForPin } from './pin';
 import { LOCAL_LOGOUT_UNPERSISTED_TOAST, clearRememberedSession, showLoginModalWithPrefill } from './session';
+import { documentIsHidden } from '../platform/document-io';
 import { forgetStoredLookupSecretKey, verifyStoredPin } from '../services/crypto';
 import { detachDatabaseListeners, resetDbListenerHealthState } from '../services/db-listeners';
 import { localLogoutIntent } from '../services/local-logout-intent';
@@ -31,6 +32,8 @@ export function setAppLockPinFocusOptions(options: () => FocusOptions | undefine
 }
 
 export const APP_LOCK_EXCUSE_WINDOW_MS = 60000;
+export const APP_LOCK_EXCUSE_AWAY_MS = 300000;
+export const APP_LOCK_RELOAD_WINDOW_MS = 60000;
 
 export const APP_LOCK_EXCUSE_SELECTOR = 'a[href^="tel:"], a[href^="mailto:"], a[download], a[target="_blank"], input[type="file"]';
 
@@ -75,16 +78,42 @@ export function appLockShouldArm() {
     return appLockIsEnabled() && !appLockUnlockedThisSession();
 }
 
-export function noteAppLockExcuse() {
+export function noteAppLockExcuse(trips = 1) {
     securityState.appLockExcuseAt = Date.now();
+    securityState.appLockExcuseTrips = trips;
+    return securityState.appLockExcuseAt;
 }
 
-export function noteAppLockAway() {
+export function endAppLockExcuse(excuse?: number) {
+    if (excuse !== undefined && (!excuse || securityState.appLockExcuseAt !== excuse)) return;
+    securityState.appLockExcuseAt = 0;
+    securityState.appLockExcuseTrips = 0;
+}
+
+function appLockAbsenceNeedsPin() {
+    const mark = safeStoreGet(appSessionStore, APP_LOCK_AWAY_KEY);
+    if (!mark || !appLockIsEnabled()) return false;
+    const [leftAt, allowed] = mark.split(':').map(Number);
+    return !(elapsedSince(leftAt) < allowed);
+}
+
+export function forgetAppLockAbsence() {
+    securityState.appLockVeiled = false;
+    safeStoreRemove(appSessionStore, APP_LOCK_AWAY_KEY);
+}
+
+export function noteAppLockAway(reloading = false) {
     if (securityState.appLockAwayNoted) return;
     securityState.appLockAwayNoted = true;
     const excused = elapsedSince(securityState.appLockExcuseAt) < APP_LOCK_EXCUSE_WINDOW_MS;
     securityState.appLockExcuseAt = 0;
-    if (excused || !appLockIsEnabled()) return;
+    securityState.appLockExcuseTrips = excused ? securityState.appLockExcuseTrips - 1 : 0;
+    if (!appLockIsEnabled()) return;
+    if (!securityState.appIsLocked) {
+        const allowed = excused ? APP_LOCK_EXCUSE_AWAY_MS : reloading ? APP_LOCK_RELOAD_WINDOW_MS : 0;
+        safeStoreSet(appSessionStore, APP_LOCK_AWAY_KEY, Date.now() + ':' + allowed);
+    }
+    if (excused) return;
     appLockUnlockGeneration++;
     if (securityState.appIsLocked) {
         securityState.lookupSecretKey = null;
@@ -96,8 +125,13 @@ export function noteAppLockAway() {
 
 export function relockAppAfterAway() {
     securityState.appLockAwayNoted = false;
-    if (!securityState.appLockVeiled) return;
-    securityState.appLockVeiled = false;
+    const locks = securityState.appLockVeiled || appLockAbsenceNeedsPin();
+    forgetAppLockAbsence();
+    if (!locks) {
+        if (!securityState.appLockExcuseAt && securityState.appLockExcuseTrips > 0) noteAppLockExcuse(securityState.appLockExcuseTrips);
+        return;
+    }
+    endAppLockExcuse();
     showAppLockScreen();
     if (isBiometricEnabled()) runAppLockBiometric(true);
 }
@@ -122,6 +156,7 @@ export function showAppLockScreen(keepSessionFlag?) {
     securityState.appIsLocked = true;
     if (keepSessionFlag !== true) clearAppUnlockedForSession();
     viewState.appLockOpen = true;
+    viewState.appLockForgetAsked = false;
     setAppLockMsg('');
     setAppLockBusy(false);
     refreshAppLockUi();
@@ -135,8 +170,9 @@ export function showAppLockScreen(keepSessionFlag?) {
 export function hideAppLockScreen() {
     appLockUnlockGeneration++;
     securityState.appIsLocked = false;
-    securityState.appLockVeiled = false;
+    forgetAppLockAbsence();
     viewState.appLockOpen = false;
+    viewState.appLockForgetAsked = false;
     setFieldValue('appLockPinInput', '');
     setAppLockMsg('');
     setAppLockBusy(false);
@@ -255,11 +291,23 @@ export async function runAppLockBiometric(silent?) {
 
 export const APP_LOCK_SIGN_OUT_MS = 15000;
 
+function appLockLogoutUnderWay() {
+    return !!appLockLogoutOwner && !appLockLogoutOwner.late && appLockLogoutOwner.auth === firebaseState.auth && appLockLogoutOwner.sdk === firebaseState.fb
+        && appLockLogoutOwner.uid === firebaseState.auth?.currentUser?.uid && appLockLogoutOwner.authGeneration === firebaseState.authGeneration;
+}
+
+export function askForgetAppLockPin(asked = true) {
+    if (asked && appLockLogoutUnderWay()) return;
+    viewState.appLockForgetAsked = asked;
+    if (asked) focusField('appLockForgetBackBtn');
+    else focusField('appLockPinInput', appLockPinFocus());
+}
+
 export function forgetAppLockPin() {
-    if (appLockLogoutOwner && !appLockLogoutOwner.late && appLockLogoutOwner.auth === firebaseState.auth && appLockLogoutOwner.sdk === firebaseState.fb
-        && appLockLogoutOwner.uid === firebaseState.auth?.currentUser?.uid && appLockLogoutOwner.authGeneration === firebaseState.authGeneration) return;
-    if (!confirm('លុប Security PIN នៃឧបករណ៍នេះ រួចចាកចេញពីប្រព័ន្ធ?\n\n· ទិន្នន័យអាជីវកម្មមិនរងផលទេ\n· អ្នកនឹងត្រូវចូលប្រព័ន្ធដោយអ៊ីមែល និងពាក្យសម្ងាត់ម្តងទៀត\n· ការតភ្ជាប់ដែលអ៊ិនគ្រីបដោយ PIN ចាស់ ត្រូវកំណត់ថ្មី')) return;
+    viewState.appLockForgetAsked = false;
+    if (appLockLogoutUnderWay()) return;
     const signedInUid = firebaseState.auth?.currentUser?.uid;
+    if (signedInUid) clearRememberedSession(false);
     const intentDurable = !signedInUid || localLogoutIntent.note(loginBackendScope(), signedInUid);
     let pinRemoved = false;
     if (intentDurable) {
@@ -380,6 +428,8 @@ export function disableAppLockAfterPin() {
 export function initAppLock() {
     refreshAppLockUi();
     setupAppLockAwayGuard();
+    if (appLockAbsenceNeedsPin()) clearAppUnlockedForSession();
+    if (!documentIsHidden()) safeStoreRemove(appSessionStore, APP_LOCK_AWAY_KEY);
     if (!appLockShouldArm()) {
         markAppUnlockedForSession();
         return;

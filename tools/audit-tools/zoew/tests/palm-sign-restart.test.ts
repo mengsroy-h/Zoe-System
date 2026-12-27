@@ -138,13 +138,32 @@ it('restart ACK បាត់៖ check បន្ទាប់បាន capability 
     expect(f.row().data).toBe(state); expect(f.store.set).toHaveBeenCalledOnce();
 });
 
-it.each(['reservation-v1:sending', 'reservation-v1:photo', 'reservation-v1:image-sending'])('សំណើចាស់ %s restart រក្សាភស្តុតាងរូបចាស់ មិនអះអាងថាថ្មីបានទៅដល់', async phase => {
+it.each(['reservation-v1:sending', 'reservation-v1:photo', 'reservation-v1:image-sending', 'reservation-v1:rejected'])('សំណើចាស់ %s restart រក្សាភស្តុតាងរូបចាស់ មិនអះអាងថាថ្មីបានទៅដល់', async phase => {
     const f = fixture(); f.setState({ phase, photoAccepted: phase !== 'reservation-v1:image-sending' });
     const token = await challenge(f); const out = await f.call({ stage: 'receipt-restart-confirm', restartToken: token, restartConsent: true });
     expect(out.body.restarted).toBe(true); const state = JSON.parse(f.row().data);
     expect(state.photoAccepted).toBe(false); expect(state.restartAudit.predecessor.phase).toBe(phase);
     expect(state.restartAudit.predecessor.photoAccepted).toBe(phase !== 'reservation-v1:image-sending');
     expect(out.body.photoAccepted).toBeUndefined(); expect(out.body.photoProof).toBeUndefined();
+});
+it.each(['signed', 'closed-observed', 'cancelled'])('សំណើចាស់ %s មិន restart ទោះអាយុគ្រប់ និង ZTO បង្ហាញមិនទាន់ Sign', async phase => {
+    const f = fixture(); f.setState({ phase: 'reservation-v1:' + phase, photoAccepted: phase === 'signed' });
+    const out = await f.call(); expect(out.body).toMatchObject({ code: 'ZTO_PALM_SIGN_RESTART_BLOCKED', reason: 'not_restartable' });
+    expect(out.body.restartToken).toBeUndefined(); expect(f.store.set).not.toHaveBeenCalled(); expect(f.request).not.toHaveBeenCalled();
+});
+it.each(['recent', 'signed-meanwhile', 'no-consent'])('សំណើដែល ZTO បដិសេធ (rejected) នៅត្រូវអាយុ ស្ថានភាព និងការយល់ព្រម ៖ %s', async kind => {
+    const f = fixture(); f.setState({ phase: 'reservation-v1:rejected', photoAccepted: true });
+    if (kind === 'recent') f.setRow({ metadata: { at: Date.now() - 899000 } });
+    if (kind === 'signed-meanwhile') f.verdict({ signed: true });
+    const out = await f.call();
+    if (kind === 'recent') expect(out.body.code).toBe('ZTO_PALM_SIGN_RESTART_WAIT');
+    if (kind === 'signed-meanwhile') expect(out.body).toMatchObject({ code: 'ZTO_PALM_SIGN_RESTART_BLOCKED', reason: 'signed' });
+    if (kind === 'no-consent') {
+        expect(out.body.restartToken).toEqual(expect.any(String));
+        const confirmed = await f.call({ stage: 'receipt-restart-confirm', restartToken: out.body.restartToken });
+        expect(confirmed.status).toBeGreaterThanOrEqual(400); expect(confirmed.body.restarted).not.toBe(true);
+    } else expect(out.body.restartToken).toBeUndefined();
+    expect(f.store.set).not.toHaveBeenCalled(); expect(JSON.parse(f.row().data).phase).toBe('reservation-v1:rejected');
 });
 it('successor restart អាច prewrite-refresh ដាច់ដោយឡែក មុនទាមទារភស្តុតាងចែកចាយថ្មី', async () => {
     const f = fixture();

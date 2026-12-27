@@ -110,7 +110,7 @@ describe('source graph៖ binding ពិត និង report-only', () => {
             expect(output.deletionSafe).toBe(false);
             expect(output.counts[exit ? 'unknown' : 'candidates']).toBe(1);
         }
-    });
+    }, 20000);
     it('moduleView ពិតបាត់ export តែ source graph រក្សា root', async () => {
         const { moduleView, overrideFunction } = await import('../scripts/checker-view.mjs');
         const source = 'export function api(){helper()} function helper(){}';

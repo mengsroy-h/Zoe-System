@@ -1,9 +1,11 @@
 import type { CSSProperties } from 'react';
-import { scanState, uiState } from '../../core/state';
+import { firebaseState, scanState, uiState } from '../../core/state';
+import { DB_LISTENER_KEY_HISTORY } from '../../core/text';
 import { viewState, type EntryMode } from '../../core/view-state';
 import { BLANK_VIDEO_POSTER, applyCameraZoomFromSlider } from '../../services/camera';
+import { emptyViewMessage } from '../../services/db-listeners';
 import { onAct } from '../actions';
-import { useStoreFields, useStoreValue } from '../hooks/useStore';
+import { useStore, useStoreFields, useStoreValue } from '../hooks/useStore';
 import { refTo } from '../refs';
 import { hardwareScannerKeyPress } from '../behaviors/scanner-input';
 import { togglePanelFromHandle } from '../behaviors/panel-motion';
@@ -24,6 +26,11 @@ const MODES: ReadonlyArray<{ mode: EntryMode; id: string; label: string; extra?:
 
 function displayStyle(display: string): CSSProperties | undefined {
     return display ? { display } : undefined;
+}
+
+function HistoryEmptyText({ text }: { text: string }) {
+    useStore(firebaseState);
+    return <>{emptyViewMessage([DB_LISTENER_KEY_HISTORY], text)}</>;
 }
 
 const videoRef = refTo('video');
@@ -97,8 +104,8 @@ export function PageEntry() {
     const active = useStoreValue(uiState, (s) => s.currentAppPage === 'entry');
     const collapsed = useStoreValue(uiState, (s) => s.entryPanelCollapsed);
     const searching = useStoreValue(uiState, (s) => s.entryPanelCollapsed && s.entrySearchActive);
-    const v = useStoreFields(viewState, ['entryModeShown', 'removeScanDetail', 'entryListCountText', 'entryListEmpty',
-        'lockerListEmpty', 'activeLockerLabel', 'batchScanStatus']);
+    const v = useStoreFields(viewState, ['entryModeShown', 'removeScanDetail', 'entryListCountText', 'entryListEmpty', 'entryListEmptyText',
+        'lockerListEmpty', 'lockerListEmptyText', 'activeLockerLabel', 'batchScanStatus']);
     const mode = v.entryModeShown;
     let pageCls = active ? 'app-page active' : 'app-page';
     if (mode === 'remove') pageCls += ' remove-scan-active';
@@ -221,7 +228,7 @@ export function PageEntry() {
                         </div>
                         <div id="entryListEmptyState" className={v.entryListEmpty ? 'empty-state' : 'empty-state hidden'}>
                             <span className="emoji">📭</span>
-                            មិនទាន់មានកញ្ចប់បញ្ចូលថ្ងៃនេះទេ
+                            <HistoryEmptyText text={v.entryListEmptyText} />
                         </div>
                     </div>
                 </div>
@@ -266,7 +273,7 @@ export function PageEntry() {
                         </div>
                         <div id="lockerListEmptyState" className={v.lockerListEmpty ? 'empty-state' : 'empty-state hidden'}>
                             <span className="emoji">📭</span>
-                            មិនទាន់មានទិន្នន័យកំណត់ទីតាំងនៅឡើយទេ
+                            <HistoryEmptyText text={v.lockerListEmptyText} />
                         </div>
                     </div>
                 </div>

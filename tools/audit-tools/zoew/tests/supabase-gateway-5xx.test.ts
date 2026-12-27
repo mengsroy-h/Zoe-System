@@ -119,11 +119,67 @@ describe('transport Supabase ៖ gateway 5xx ➜ បណ្តាញ (មិន�
     }
 
     it('ទិសផ្ទុយ ៖ កំហុស PostgREST ពិត (400 · 403 · 500 JSON) នៅតែជា SbRpcError (ចុងក្រោយ)', async () => {
-        for (const [status, code] of [[400, '22023'], [403, '42501'], [500, 'XX000']] as Array<[number, string]>) {
+        for (const [status, code] of [[400, '22023'], [403, '42501'], [500, 'XX000'], [500, 'PGRSTX00'], [500, 'PGRST300']] as Array<[number, string]>) {
             const backend = fakeBackend();
             backend.faults.push({ status, body: JSON.stringify({ code, message: 'pg ' + code, details: null }), afterCommit: false });
             const err: any = await transportFor(backend).rpc('zoe_echo', {}, 5000).then(() => null, (e: any) => e);
             expect(err).toBeInstanceOf(SbRpcError);
+            expect(err.status).toBe(status);
+        }
+    });
+
+    const FRONT = (status: number) => JSON.stringify({ message: 'front door ' + status });
+
+    for (const status of [540, 544, 545, 546]) {
+        it('⛔ HTTP ' + status + ' (កូដរបស់ Supabase ផ្ទាល់ ៖ ផ្អាក · gateway ហួសពេល) ➜ SbNetworkError', async () => {
+            for (const body of [FRONT(status), GATEWAY_HTML, JSON.stringify({ code: 'gateway_timeout', message: 'x' })]) {
+                const backend = fakeBackend();
+                backend.faults.push({ status, body, afterCommit: false });
+                const err: any = await transportFor(backend).rpc('zoe_echo', {}, 5000).then(() => null, (e: any) => e);
+                expect(err, body).toBeInstanceOf(SbNetworkError);
+            }
+        });
+    }
+
+    it('⛔ 500 · 403 · 408 ដែលគ្មានកូដរបស់ PostgREST (ទំព័រ HTML ឬ `{message}`) ➜ លទ្ធផលមិនស្គាល់ មិនមែន «បដិសេធ»', async () => {
+        for (const status of [500, 501, 403, 408]) for (const body of [FRONT(status), GATEWAY_HTML, JSON.stringify({ code: 'FORBIDDEN_BY_WAF', message: 'x' }), '']) {
+            const backend = fakeBackend();
+            backend.faults.push({ status, body, afterCommit: false });
+            const err: any = await transportFor(backend).rpc('zoe_echo', {}, 5000).then(() => null, (e: any) => e);
+            expect(err, status + ' ' + body).toBeInstanceOf(SbNetworkError);
+            expect(err.unsent, status + ' ' + body).toBeFalsy();
+        }
+    });
+
+    it('⛔ មូលដ្ឋានទិន្នន័យមិនទាន់ឆ្លើយបាន ទោះមានកូដ (503 PGRST002 · 504 PGRST003 · 503 PT503 · 500 57014) ➜ សាកឡើងវិញ មិនមែន «បដិសេធ»', async () => {
+        for (const [status, code] of [[503, 'PGRST002'], [504, 'PGRST003'], [503, 'PT503'], [500, '57014']] as Array<[number, string]>) {
+            const backend = fakeBackend();
+            backend.faults.push({ status, body: JSON.stringify({ code, message: 'x' }), afterCommit: false });
+            const err: any = await transportFor(backend).rpc('zoe_echo', {}, 5000).then(() => null, (e: any) => e);
+            expect(err, status + ' ' + code).toBeInstanceOf(SbNetworkError);
+            expect(err.unsent, status + ' ' + code).toBeFalsy();
+        }
+    });
+
+    it('⛔ 402 · 429 · 540 ៖ ច្រកមុខមិនឲ្យសំណើចូល ➜ SbNetworkError ដែលដឹងថាមិនបានធ្វើ (`unsent`)', async () => {
+        for (const status of [402, 429, 540]) for (const body of [FRONT(status), GATEWAY_HTML, JSON.stringify({ code: 'PROJECT_PAUSED', message: 'x' })]) {
+            const backend = fakeBackend();
+            backend.faults.push({ status, body, afterCommit: false });
+            const err: any = await transportFor(backend).rpc('zoe_echo', {}, 5000).then(() => null, (e: any) => e);
+            expect(err, status + ' ' + body).toBeInstanceOf(SbNetworkError);
+            expect(err.unsent, status + ' ' + body).toBe(true);
+        }
+    });
+
+    it('ទិសផ្ទុយ ៖ ចម្លើយដែលផ្ញើម្តងទៀតក៏ដដែល (400 · 404 · 413 គ្មានកូដ) និងកូដពិតនៅ 402/403/429 នៅតែចុងក្រោយ', async () => {
+        const cases: Array<[number, string]> = [[400, FRONT(400)], [404, FRONT(404)], [413, GATEWAY_HTML],
+            [402, JSON.stringify({ code: 'PT402', message: 'raised by SQL' })], [403, JSON.stringify({ code: '42501', message: 'permission_denied' })],
+            [429, JSON.stringify({ code: 'PT429', message: 'raised by SQL' })], [404, JSON.stringify({ code: 'PGRST202', message: 'no function' })]];
+        for (const [status, body] of cases) {
+            const backend = fakeBackend();
+            backend.faults.push({ status, body, afterCommit: false });
+            const err: any = await transportFor(backend).rpc('zoe_echo', {}, 5000).then(() => null, (e: any) => e);
+            expect(err, status + ' ' + body).toBeInstanceOf(SbRpcError);
             expect(err.status).toBe(status);
         }
     });
@@ -155,6 +211,75 @@ describe('adapter Supabase ៖ commit រួច ➜ gateway 5xx ➜ op_id ដដ
         expect(backend.applied.length).toBe(1);
         expect(backend.doc('zoew_scan_history_cod_dod/p1')).toEqual({ isClosed: true });
         db.close('test');
+    });
+
+    for (const [status, body] of [[544, JSON.stringify({ message: 'Request timed out' })], [500, GATEWAY_HTML], [403, GATEWAY_HTML]] as Array<[number, string]>) {
+        it('⛔ commit ➜ ' + status + ' របស់ច្រកមុខ ➜ transaction ledger និងការសរសេរធម្មតា បញ្ចប់តែម្តង មិនប្រាប់ថាបរាជ័យ', async () => {
+            const backend = fakeBackend();
+            const { db, unknown } = await openDb(backend);
+            backend.faults.push({ status, body, afterCommit: true });
+            const res: any = await db.runTransaction(db.ref('zoew_daily_revenue_cod_dod/2026-10-04'), (v: any) => ({ codDollar: ((v && v.codDollar) || 0) + 10, totalCount: ((v && v.totalCount) || 0) + 1 }))
+                .then((r: any) => r, (e: any) => ({ rejected: e }));
+            expect(res.rejected).toBeUndefined();
+            expect(res.txOutcome).toBe('applied');
+            expect(backend.doc('zoew_daily_revenue_cod_dod/2026-10-04')).toEqual({ codDollar: 10, totalCount: 1 });
+            backend.faults.push({ status, body, afterCommit: true });
+            expect(await db.set(db.ref('zoew_scan_history_cod_dod/p1'), { isClosed: true }).then(() => 'ok', (e: any) => e)).toBe('ok');
+            expect(backend.applied.length).toBe(2);
+            expect(unknown).toEqual([]);
+            db.close('test');
+        });
+    }
+
+    it('⛔ សេវាផ្អាក (402 · 540) ពេលសរសេរ ➜ ផ្ញើពេលសេវាមកវិញ ដោយមិនរាប់ជាលទ្ធផលមិនស្គាល់', async () => {
+        for (const status of [402, 540]) {
+            const backend = fakeBackend();
+            const { db, connected, unknown } = await openDb(backend);
+            const body = JSON.stringify({ message: 'front door' });
+            backend.faults.push({ status, body, afterCommit: false }, { status, body, afterCommit: false });
+            expect(await db.set(db.ref('zoew_scan_history_cod_dod/p2'), { isClosed: true }).then(() => 'ok', (e: any) => e)).toBe('ok');
+            expect(backend.applied.length).toBe(1);
+            expect(connected).toContain(false);
+            expect(unknown).toEqual([]);
+            db.close('test');
+        }
+    });
+
+    it('⛔ ការអានដែលច្រកមុខឆ្លើយដោយទំព័រ 403 ➜ មិនមែន «គ្មានសិទ្ធិ» ៖ ភ្ជាប់វិញដោយខ្លួនឯង · 42501 ពិតនៅតែគ្មានសិទ្ធិ', async () => {
+        for (const own of [false, true]) {
+            const backend = fakeBackend();
+            const forbidden: any[] = [];
+            let blocked = false;
+            const fetch = (input: any, init: any) => (blocked && /zoe_pull/.test(String(input && input.url ? input.url : input))
+                ? Promise.resolve(new Response(own ? JSON.stringify({ code: '42501', message: 'permission_denied' }) : GATEWAY_HTML, { status: 403 }))
+                : backend.fetch(input, init));
+            const transport = transportFor({ ...backend, fetch } as any);
+            const db = createSupabaseDatabase(transport, { onListenerError: () => {}, onSynced: () => {}, onForbidden: (e: any) => { forbidden.push(e); }, onTxOutcomeUnknown: () => {} },
+                { retryStepsMs: [5, 10, 20], pollFallbackMs: 15, rpcTimeoutMs: 1000 });
+            db.setTenantTopic('zoe:t1');
+            db.setAuthed(true, 'scope');
+            const connected: boolean[] = [];
+            const seen: any[] = [];
+            db.onValue(db.ref('.info/connected'), (s: any) => { connected.push(!!s.val()); });
+            db.onValue(db.ref('zoew_scan_history_cod_dod'), (s: any) => { seen.push(s.val()); }, () => { seen.push('cancelled'); });
+            for (let i = 0; i < 200 && !seen.length; i++) await sleep(5);
+            blocked = true;
+            for (let i = 0; i < 200 && !(own ? forbidden.length : connected.at(-1) === false); i++) await sleep(5);
+            if (own) {
+                expect(forbidden.length).toBe(1);
+                expect(seen.at(-1)).toBe('cancelled');
+            } else {
+                await sleep(60);
+                blocked = false;
+                for (let i = 0; i < 200 && connected.at(-1) !== true; i++) await sleep(5);
+                expect(connected.at(-1)).toBe(true);
+                expect(forbidden).toEqual([]);
+                expect(seen).not.toContain('cancelled');
+                expect(await db.set(db.ref('zoew_scan_history_cod_dod/p9'), { ok: 1 }).then(() => 'ok', (e: any) => e)).toBe('ok');
+                expect(seen.at(-1)).toEqual({ p9: { ok: 1 } });
+            }
+            db.close('test');
+        }
     });
 
     it('⛔ 503 មុន commit ២ ដង ➜ ការសរសេររង់ចាំ (`.info/connected` = false) ➜ រក្សាទុកពេល gateway មកវិញ', async () => {

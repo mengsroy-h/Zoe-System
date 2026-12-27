@@ -197,7 +197,7 @@ check(pinInputs.length === 4, 'រកឃើញវាល PIN ទាំង ៤ ក
 check(pinInputs.every((t) => /autocomplete="off"/.test(t)),
     '⛔ គ្រប់វាល PIN ប្រកាស `autocomplete="off"` (កុំឲ្យ password manager យក PIN)',
     pinInputs.filter((t) => !/autocomplete="off"/.test(t)).join(' | '));
-check(/data-act="forgetAppLockPin"/.test(html), 'មានផ្លូវចេញ «ភ្លេច PIN?» — សោមិនត្រូវក្លាយជាអន្ទាក់');
+check(/data-act="askForgetAppLockPin"/.test(html), 'មានផ្លូវចេញ «ភ្លេច PIN?» — សោមិនត្រូវក្លាយជាអន្ទាក់ (លំហូរពេញ ៖ ក្រុម ២៣)');
 
 const initFn = sliceFn(appJs, 'initAppLock');
 check(initFn !== '', 'មាន initAppLock() ក្នុង ZoeW/src/**');
@@ -266,8 +266,10 @@ check(awayFn !== '' && backFn !== '' && guardFn !== '',
     'មានផ្លូវចាក់សោពេលចាកចេញ/ត្រឡប់មក (noteAppLockAway · relockAppAfterAway · setupAppLockAwayGuard)');
 check(/visibilitychange/.test(guardFn),
     'ការចាកចេញត្រូវរកឃើញតាម `visibilitychange`', guardFn);
-check(!/addEventListener\('(blur|focus|pagehide)'/.test(guardFn),
+check(!/addEventListener\('(blur|focus)'/.test(guardFn),
     "⛔ **មិនប្រើ `blur`/`focus`** — ពួកវាបាញ់ពេលបើកប្រអប់ native ➜ សោក្លែងក្លាយ", guardFn);
+check((guardFn.match(/addEventListener\('pagehide'[^;]*;?/g) || []).join('|').replace(/\s+/g, ' ') === "addEventListener('pagehide', () => noteAppLockAway(true));",
+    '⛔ `pagehide` ប្រាប់តែ «ទំព័រកំពុងផ្ទុកឡើងវិញ» (`noteAppLockAway(true)`) ➜ វាមិនលុបទង់វគ្គ ហើយ PTR មិនសុំ PIN', guardFn);
 check(/setupAppLockAwayGuard\(\)/.test(initFn),
     'ការចុះឈ្មោះកើតឡើងក្នុង initAppLock() ➜ ដំណើរការទោះគ្មាន PIN (ការកំណត់ PIN ពាក់កណ្តាលវគ្គក៏គ្រប)', initFn);
 
@@ -516,7 +518,9 @@ async function withTimeout(promise, ms, label) {
     const browser = await chromium.launch({ executablePath: CHROME });
     const ctx = await browser.newContext({ viewport: { width: 412, height: 880 }, serviceWorkers: 'block' });
     const page = await ctx.newPage();
-    page.on('dialog', (d) => d.accept().catch(() => {}));
+    // ⛔ A935 ៖ គ្មានប្រអប់ `confirm()` របស់ browser លើអេក្រង់ចាក់សោ (Enter របស់ម៉ាស៊ីនស្កេនឆ្លើយវា «យល់ព្រម»)
+    const nativeDialogs = [];
+    page.on('dialog', (d) => { if (d.type() !== 'alert') nativeDialogs.push(d.type() + ' ៖ ' + d.message()); d.accept().catch(() => {}); });
     // ⛔ ការធ្លាក់ត្រូវមានឈ្មោះ ៖ កំហុស runtime ក្នុងទំព័រ ធ្វើឲ្យជំហានបន្ទាប់
     // ធ្លាក់ដោយហេតុផលមើលទៅមិនពាក់ព័ន្ធ។ ត្រូវរាយវាជាមួយការធ្លាក់នោះ។
     const pageErrors = [];
@@ -899,16 +903,39 @@ async function withTimeout(promise, ms, label) {
             check(s.bodyLocked && s.pages === 'hidden', '⛔ ការផ្ទុកឡើងវិញខណៈចាក់សោ ➜ នៅចាក់សោដដែល', s);
         });
 
-        await group('១៥. ⛔ ការទាញចុះ Refresh (PTR) ក្រោយបាំង ➜ **មិនចាក់សោ**', async () => {
+        await group('១៥. ⛔ ការទាញចុះ Refresh (PTR) ➜ **មិនចាក់សោ**', async () => {
+            await unlockFresh();
+            // ទំព័រដែលត្រូវដោះចេញពិត បាញ់ `pagehide` មុន `visibilitychange` ➜ App ដឹងថាវាជាការផ្ទុកឡើងវិញ មិនមែនការចាកចេញ
+            await page.evaluate(() => {
+                const note = (name) => sessionStorage.setItem('__order', (sessionStorage.getItem('__order') || '') + name + ' ');
+                sessionStorage.removeItem('__order');
+                window.addEventListener('pagehide', () => note('pagehide'));
+                document.addEventListener('visibilitychange', () => note(document.hidden ? 'hidden' : 'visible'));
+            });
+            await withTimeout(load(), 30000, 'ptr-reload');
+            await settle();
+            const order = await page.evaluate(() => sessionStorage.getItem('__order'));
+            check(/^pagehide( hidden)? $/.test(String(order)), 'browser ពិត ៖ ការផ្ទុកឡើងវិញបាញ់ `pagehide` មុនគេ', order);
+            const s = await state();
+            check(!s.bodyLocked && s.pages === 'visible' && s.unlockedFlag === '1',
+                '⛔ PTR/reload ➜ **មិនសុំ PIN** (បើអត់ ➜ រាល់ការទាញចុះក្លាយជាទោស)', s);
+        });
+
+        await group('១៥ខ. ⛔ ចេញពី App ហើយទូរស័ព្ទបិទទំព័រនៅពីក្រោយ ➜ បើកវិញ **ត្រូវចាក់សោ**', async () => {
             await unlockFresh();
             await leaveApp();
             const away = await state();
             check(away.bodyLocked && away.unlockedFlag === '1', 'បាំងរួច ហើយទង់វគ្គនៅដដែល', away);
-            await withTimeout(load(), 30000, 'ptr-reload-after-veil');
+            await withTimeout(load(), 30000, 'reopened-after-kill');
             await settle();
             const s = await state();
-            check(!s.bodyLocked && s.pages === 'visible',
-                '⛔ PTR/reload ក្រោយព្រឹត្តិការណ៍ `hidden` ➜ **មិនសុំ PIN** (បើអត់ ➜ រាល់ការទាញចុះក្លាយជាទោស)', s);
+            check(s.bodyLocked && s.pages === 'hidden' && s.unlockedFlag === null,
+                '⛔ ទំព័រស្លាប់ខណៈអ្នកប្រើនៅក្រៅ ➜ App បើកមកវិញ **សុំ PIN**', s);
+            await typePin(PIN);
+            await withTimeout(load(), 30000, 'ptr-after-unlock');
+            await settle();
+            const again = await state();
+            check(!again.bodyLocked, 'ទិសផ្ទុយ ៖ ដោះសោរួច ➜ ការទាញចុះមិនសុំ PIN ម្តងទៀត', again);
         });
 
         await group('១៦. ⛔ «📞 ខល» (`tel:`) ➜ ចាកចេញ ➜ ត្រឡប់មក ➜ **មិនចាក់សោ**', async () => {
@@ -943,17 +970,41 @@ async function withTimeout(promise, ms, label) {
 
         await group('១៧. ⛔ ការរើសឯកសារ (label ➜ input[type=file]) ➜ **មិនចាក់សោ**', async () => {
             await unlockFresh();
-            const clicked = await page.evaluate(() => {
+            const clickPicker = () => page.evaluate(() => {
                 const label = document.querySelector('label[for="fileInput"]');
                 if (!label) return false;
                 label.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
                 return true;
             });
+            // បញ្ជីរើសឯកសាររបស់ទូរស័ព្ទនៅបើក ខណៈ App នៅពីក្រោយ ៖ `change`/`cancel` មកក្រោយត្រឡប់វិញប៉ុណ្ណោះ។
+            // ⛔ បើគ្មានអ្នកស្តាប់ `filechooser` ➜ browser គ្មានអេក្រង់បិទបញ្ជីភ្លាម ➜ `cancel` មកមុនការចាកចេញ (មិនមែនលំដាប់ពិត)។
+            const picker = page.waitForEvent('filechooser', { timeout: 10000 });
+            picker.catch(() => {});
+            const clicked = await clickPicker();
             check(clicked, 'រកឃើញប៊ូតុង «យក Barcode ពីរូបភាព» ពិតក្នុង App', clicked);
+            const chooser = await picker;
             await leaveApp();
             await returnToApp();
             const s = await state();
             check(!s.bodyLocked, '⛔ ត្រឡប់មកក្រោយរើសរូបភាព ➜ មិនសុំ PIN', s);
+            await chooser.setFiles([]);
+            await leaveApp();
+            await returnToApp();
+            const later = await state();
+            check(later.bodyLocked, '⛔ ទិសផ្ទុយ ៖ រើសរូបចប់ រួចចេញពី App ➜ ចាក់សោដដែល', later);
+
+            // iPhone ៖ បញ្ជីរើសរូបបើកពីលើ App (App មិនលាក់) ➜ បិទវា រួចចេញពី App ➜ ត្រូវចាក់សោ។
+            await unlockFresh();
+            const closed = page.evaluate(() => new Promise((done) => {
+                document.addEventListener('cancel', () => done(true), { capture: true, once: true });
+                setTimeout(done, 8000, false);
+            }));
+            await clickPicker();
+            check(await closed, 'បញ្ជីរើសរូបបិទ ដោយ App មិនបានលាក់', '');
+            await leaveApp();
+            await returnToApp();
+            const after = await state();
+            check(after.bodyLocked, '⛔ បិទបញ្ជីរើសរូបដោយមិនបានចេញពី App រួចចេញពី App ➜ ចាក់សោ', after);
         });
 
         await group('១៨. ⛔ គ្មាន PIN ➜ ចាកចេញ/ត្រឡប់មក ➜ **មិនចាក់សោសោះ** (ទិសផ្ទុយ)', async () => {
@@ -1348,6 +1399,32 @@ async function withTimeout(promise, ms, label) {
             const fresh = await freshSession();
             check(fresh.bodyLocked && fresh.lockShown,
                 'ទិសផ្ទុយ ៖ បើករួច ➜ វគ្គថ្មី **ចាក់សោពិត**', fresh);
+        });
+
+        // ⛔ A935 ៖ «ភ្លេច PIN?» លុប PIN ហើយចាកចេញ ➜ សំណួរជាផ្នែកនៃផ្ទាំងចាក់សោ (ប្រអប់ផ្សេងលាក់ពេលចាក់សោ) ៖ focus លើ «ត្រឡប់ក្រោយ» ·
+        //    Enter = ត្រឡប់ · ចុចប៊ូតុងទី ២ ទើបធ្វើ។ `confirm()` របស់ browser ទទួល Enter ពីម៉ាស៊ីនស្កេនជា «យល់ព្រម» ➜ មិនប្រើ។
+        await group('២៣. ⛔⛔ «ភ្លេច PIN?» ➜ សំណួរក្នុងផ្ទាំងចាក់សោ', async () => {
+            const card = () => page.evaluate(() => {
+                const shown = (el) => !!el && el.getClientRects().length > 0;
+                return { asked: shown(document.querySelector('[data-forgot-pin]')), pin: shown(document.getElementById('appLockPinInput')), focus: (document.activeElement || {}).id || '',
+                    pinHash: !!localStorage.getItem('zoew_security_pin_hash'), signOuts: window.__signOutCalls };
+            });
+            const ask = async () => { await page.click('.app-lock-forgot', { timeout: 6000 }); await page.waitForTimeout(500); return card(); };
+            check((await state()).lockShown === true, 'ចាប់ផ្តើមពីអេក្រង់ចាក់សោ');
+            const asked = await ask();
+            check(asked.asked && !asked.pin && asked.focus === 'appLockForgetBackBtn' && asked.pinHash && asked.signOuts === 0,
+                '⛔ ចុចម្តង ➜ សួរ · focus លើ «ត្រឡប់ក្រោយ» · មិនទាន់ធ្វើអ្វី', asked);
+            await page.keyboard.press('Enter');
+            await page.waitForTimeout(500);
+            const back = await card();
+            check(!back.asked && back.pin && back.pinHash && back.signOuts === 0, '⛔ Enter ➜ ត្រឡប់ទៅប្រអប់ PIN · PIN និងគណនីនៅដដែល', back);
+            await ask();
+            await page.click('#appLockForgetYesBtn', { timeout: 6000 });
+            await page.waitForTimeout(1500);
+            const done = await card();
+            const after = await state();
+            check(!done.asked && !done.pinHash && done.signOuts === 1 && !after.lockShown, 'ចុច «លុប PIN ហើយចាកចេញ» ➜ លុប PIN · ចាកចេញម្តង · សោបើក', { done, after });
+            check(nativeDialogs.length === 0, '⛔⛔ គ្មានប្រអប់ `confirm()` · `prompt()` របស់ browser ក្នុងដំណើរការទាំងអស់', nativeDialogs);
         });
     } catch (e) {
         bad('ផ្នែក browser បោះកំហុស', String(e && e.message ? e.message : e));

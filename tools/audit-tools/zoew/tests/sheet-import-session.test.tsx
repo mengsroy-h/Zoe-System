@@ -159,9 +159,10 @@ it('អូសឯកសារមកទម្លាក់ ➜ ប្រអប់�
     vi.stubGlobal('XLSX', createRequire(import.meta.url)('../../../../ZoeW/public/vendor/xlsx.full.min.js'));
     (loadedScriptPromises as Record<string, unknown>).xlsx = Promise.resolve();
     Object.assign(sheetImportState, { sheetImportUrl: URL_A, sheetImportPassword: 'synthetic-password', sheetImportBusy: false });
+    step(() => showSheetImportConfigSummary());
     const drag = (kind: string, files: File[] = []) => {
         const event: any = new Event(kind, { bubbles: true, cancelable: true });
-        event.dataTransfer = { files };
+        event.dataTransfer = { files, types: ['Files'] };
         step(() => { byId('siDrop').dispatchEvent(event); });
         return [event.defaultPrevented, byId('siDrop').classList.contains('si-drop-hot')];
     };

@@ -9,7 +9,7 @@ export function PermanentDeleteWarningModal() {
             close="cancelPermanentDelete"
         >
             <div className="modal-content">
-                <h3 style={{ color: "#ef4444" }}>🗑️ លុបជាអចិន្ត្រៃយ៍</h3>
+                <h3 style={{ color: "var(--primary-text)" }}>🗑️ លុបជាអចិន្ត្រៃយ៍</h3>
                 <p>
                     ទិន្នន័យនេះនឹងបាត់អស់អចិន្ត្រៃយ៍{' '}
                     <strong>មិនអាចស្តារមកវិញបានទៀតទេ!</strong>

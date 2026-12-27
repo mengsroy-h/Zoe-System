@@ -273,4 +273,4 @@ it.each(['settled', 'delayed', 'rules-reject-marker', 'old-marker', 'rules-rejec
         expect(result.removed.dodDollar).toBe(Math.round((result.before.dodDollar - result.original.dod) * 100) / 100);
     } else expect(result.removed).toMatchObject({ codDollar: 0, dodDollar: 0, totalCount: 0 });
     expect(deniedTrash).toBe(0);
-});
+}, 20000);

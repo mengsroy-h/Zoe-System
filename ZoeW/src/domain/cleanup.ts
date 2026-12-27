@@ -25,7 +25,7 @@ import { ZTO_STATUS_TTL_MS, loadZtoPickupStatusOnce, ztoAbandonCleanupIsHeld, zt
 import { dbListenerViewIsStale } from '../services/db-listeners';
 import { runEvidenceRetentionSweep } from '../services/evidence-retention';
 import { saveSingleDeletedItemToFirebase } from '../services/history-write';
-import { LOCK_STALL_RELEASE_MS, armLateCommit, dbOp, dbOpStalled, notifyIfSlow, retryAsync, settleLockWithin } from '../services/network';
+import { DB_OP_TIMEOUT_MS, LOCK_STALL_RELEASE_MS, armLateCommit, dbOp, dbOpStalled, notifyIfSlow, retryAsync, settleLockWithin, withTimeout } from '../services/network';
 import { transactionOutcomeUnknown } from '../services/tx-outcome';
 import { recalcItemMoneyFromBarcodes } from '../ui/modal-stack';
 import { beginTrashClaim, claimTrashBarcodes, pendingTrashClaims, releaseLeftoverTrashClaims, trashClaimHeldByOther, trashClaimOwned } from './trash-claim';
@@ -1801,6 +1801,9 @@ let deletedCleanupCursor = null;
 export const PURGE_DEDUCTION_RETRY_MS = 10 * 60 * 1000;
 export const PURGE_DEDUCTION_RETRY_MAX_MS = 6 * 60 * 60 * 1000;
 export const purgeDeductionWaits = new Map();
+const TRASH_PURGE_ROW_MAX_MS = 90000;
+const PURGE_HOLD_NOTICE_MS = 30000;
+const purgeHolds = new Map();
 
 function purgeDeductionWaitKey(item) {
     return item.id + '|' + item.deletedAt;
@@ -1852,6 +1855,17 @@ export function notePurgeDeductionHeld(owner, item) {
     notePurgeDeductionWait(owner, item, 'held');
 }
 
+function holdTrashPurge(owner, item) {
+    const key = purgeDeductionWaitKey(item);
+    if (!purgeHolds.has(key)) purgeHolds.set(key, { owner, since: Date.now(), at: 0, gap: 0 });
+    const hold = purgeHolds.get(key);
+    if (elapsedSince(hold.since) < PURGE_HOLD_NOTICE_MS) return;
+    const told = [...purgeHolds.values()].some(other => other.gap);
+    hold.at = Date.now();
+    hold.gap = Math.min(hold.gap * 2 || PURGE_DEDUCTION_RETRY_MS, PURGE_DEDUCTION_RETRY_MAX_MS);
+    if (!told) showToast('⏳ ធុងសំរាមចាស់ខ្លះមិនទាន់បានផ្ទៀងការលុប។ ទិន្នន័យនៅរង់ចាំ Sync។');
+}
+
 function deletedCleanupCurrent(owner) {
     return !!owner && owner.db === firebaseState.db && owner.sdk === firebaseState.fb && owner.generation === firebaseState.authGeneration
         && owner.uid === firebaseState.auth?.currentUser?.uid && owner.scope === liveShopScope();
@@ -1884,48 +1898,50 @@ export async function runAutomaticDeletedCleanup() {
 
     if (!candidates.length) return;
 
-    dataState.deletedCleanupInFlight = true;
     const owner = { db: firebaseState.db, sdk: firebaseState.fb, generation: firebaseState.authGeneration,
         uid: firebaseState.auth?.currentUser?.uid, scope: liveShopScope() };
+    const keys = new Set(candidates.map(candidate => purgeDeductionWaitKey(candidate.source)));
+    [...purgeHolds].forEach(([key, hold]) => { if (!keys.has(key) || !samePurgeOwner(hold.owner, owner)) purgeHolds.delete(key); });
+    const due = candidates.filter(candidate => {
+        const hold = purgeHolds.get(purgeDeductionWaitKey(candidate.source));
+        return !hold || elapsedSince(hold.at) >= hold.gap;
+    });
+    if (!due.length) return;
+
+    dataState.deletedCleanupInFlight = true;
     deletedCleanupOwner = owner;
     const current = () => deletedCleanupOwner === owner && deletedCleanupCurrent(owner)
         && clock.current() && cleanupClockIsTrustworthy() && getServerClockBounds() !== null;
     if (!deletedCleanupCursor || !deletedCleanupCurrent(deletedCleanupCursor.owner)) deletedCleanupCursor = { owner, id: null };
     const cursor = deletedCleanupCursor;
-    const last = candidates.findIndex(candidate => candidate.id === cursor.id);
-    if (last >= 0) candidates.push(...candidates.splice(0, last + 1));
-    let held = false;
+    const last = due.findIndex(candidate => candidate.id === cursor.id);
+    if (last >= 0) due.push(...due.splice(0, last + 1));
+    const startedAt = performance.now();
     try {
-        await dbOp(Promise.resolve().then(async () => {
-            for (const candidate of candidates) {
-                if (!current() || sessionVerificationRequired()) return;
-                cursor.id = candidate.id;
-                const candidateCurrent = () => current() && (getServerClockBounds()?.lowerMs ?? NaN) - candidate.source.deletedAt > trashRetentionMs(candidate.source);
-                if (!candidateCurrent()) continue;
-                try {
-                    if (candidate.staleClaim && !await releaseStaleRestoreClaimForPurge(candidate.id, candidateCurrent)) { held = true; continue; }
-                    if (!current() || sessionVerificationRequired()) return;
-                    let done = await purgeTrashWithRegistry(candidate.source, candidateCurrent);
-                    if (!current()) return;
-                    if (done === null) {
-                        const day = await settlePurgeDeduction(candidate, owner, candidateCurrent);
-                        if (!current()) return;
-                        if (day) {
-                            done = await purgeTrashWithRegistry(candidate.source, candidateCurrent);
-                            if (!current()) return;
-                            if (done === null) notePurgeDeductionHeld(owner, candidate.source);
-                            else if (done) purgeDeductionWaits.delete(purgeDeductionWaitKey(candidate.source));
-                        }
-                    }
-                    if (!done) { if (done !== null) held = true; continue; }
-                    const captured = JSON.stringify(candidate.source);
-                    dataState.deletedItems = dataState.deletedItems.filter(item => item.id !== candidate.id || JSON.stringify(item) !== captured);
-                } catch (error) { held = true; }
-            }
-            if (held && current()) showToast('⏳ ធុងសំរាមចាស់ខ្លះមិនទាន់បានផ្ទៀងការលុប។ ទិន្នន័យនៅរង់ចាំ Sync។');
-        }));
-    } catch (error) {
-        if (current()) showToast('⏳ ការសម្អាតធុងសំរាមមិនទាន់បានផ្ទៀងបញ្ចប់។ ទិន្នន័យនៅរង់ចាំ Sync។');
+        for (const candidate of due) {
+            if (!current() || sessionVerificationRequired() || performance.now() - startedAt >= DB_OP_TIMEOUT_MS) return;
+            cursor.id = candidate.id;
+            const candidateCurrent = () => current() && (getServerClockBounds()?.lowerMs ?? NaN) - candidate.source.deletedAt > trashRetentionMs(candidate.source);
+            if (!candidateCurrent()) continue;
+            let done: any = false;
+            try {
+                done = await withTimeout(Promise.resolve().then(async () => {
+                    if (candidate.staleClaim && !await releaseStaleRestoreClaimForPurge(candidate.id, candidateCurrent)) return false;
+                    if (!current() || sessionVerificationRequired()) return null;
+                    const purged = await purgeTrashWithRegistry(candidate.source, candidateCurrent);
+                    if (purged !== null || !current() || !await settlePurgeDeduction(candidate, owner, candidateCurrent) || !current()) return purged;
+                    const settled = await purgeTrashWithRegistry(candidate.source, candidateCurrent);
+                    if (settled === null && current()) notePurgeDeductionHeld(owner, candidate.source);
+                    else if (settled) purgeDeductionWaits.delete(purgeDeductionWaitKey(candidate.source));
+                    return settled;
+                }), TRASH_PURGE_ROW_MAX_MS, 'Trash purge stalled');
+            } catch (error) {}
+            if (!current()) return;
+            if (done === false) holdTrashPurge(owner, candidate.source);
+            if (!done) continue;
+            const captured = JSON.stringify(candidate.source);
+            dataState.deletedItems = dataState.deletedItems.filter(item => item.id !== candidate.id || JSON.stringify(item) !== captured);
+        }
     } finally {
         if (deletedCleanupOwner === owner) { deletedCleanupOwner = null; dataState.deletedCleanupInFlight = false; }
     }

@@ -191,6 +191,10 @@ async function scenario(api) {
         .then(() => api.get(api.ref('sbp_t1/o'))).then((snap) => { const keys = []; snap.forEach((c) => { keys.push(c.key); }); return keys; }));
     await step('int keys with hole ➜ array', () => api.set(api.ref('sbp_t1/e'), { 0: 'x', 1: 'y', 3: 'z' }));
     await step('delete array element', () => api.update(api.ref('sbp_t1'), { 'e/1': null }));
+    await step('tx on array with hole', () => api.tx(api.ref('sbp_t1/e'), (v) => { if (v) v.push('w'); return v; }).then(txOut), { immediate: false });
+    await step('set array with hole', () => { const list = ['p']; list[2] = 'q'; return api.set(api.ref('sbp_t1/e'), list); });
+    await step('array with undefined ➜ throw', () => api.set(api.ref('sbp_t1/e'), ['p', undefined]));
+    await step('get array with hole', () => api.get(api.ref('sbp_t1/e')).then(snapVal));
     await step('empty object ➜ null', () => api.set(api.ref('sbp_t1/f'), {}));
     await step('nested nulls/empties', () => api.set(api.ref('sbp_t1/g'), { x: null, y: {}, z: { w: null } }));
     await step('increment new', () => api.set(api.ref('sbp_t1/h/count'), api.increment(2)));

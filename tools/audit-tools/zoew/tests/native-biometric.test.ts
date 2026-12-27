@@ -84,7 +84,7 @@ it.each([['អ្នកប្រើចុច «វាយ PIN»', '16', 'User can
 
 it('បិទការចូលដោយក្រយៅដៃ ➜ PIN ត្រូវលុបចេញពី Keystore', async () => {
     enroll();
-    toggleBiometricUnlock();
+    await toggleBiometricUnlock();
     expect(isBiometricEnabled()).toBe(false);
     await vi.waitFor(() => expect(plugin.deleteCredentials).toHaveBeenCalledWith({ server: NATIVE_BIOMETRIC_SERVER }));
 });

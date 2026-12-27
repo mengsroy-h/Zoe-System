@@ -206,7 +206,7 @@ Safari tabs keep 14px (`layout-check` wide cases, data and scan pages).
   a negative step that lands at the end of a scroller whose `scrollHeight` shrank is a clamp (the padding drop), not a
   scroll · every scroller that scrolled in a frame is counted, each against its own last position
   (WeakMap) ⛔ never reset the travel when the scroller changes (two scrollers interleaving cancelled it) · a downward finger
-  pull ≥ `SHOW_AFTER` on a scroller already at its top shows the bar with no scroll event (each ancestor's live `scrollTop`
+  pull ≥ `SHOW_AFTER`, or a wheel turned up, on a scroller already at its top shows the bar with no scroll event (each ancestor's live `scrollTop`
   up to `body` decides ⛔ never a remembered position: a stale one blocked the pull after a resize) ⛔ never
   `getComputedStyle` in the touch path (`layout-thrash`) · iOS Home Screen (`chromeTracksScroll()`, decided from
   `navigator.standalone`): the bar is scroll-linked like Facebook (owner: «research … Facebook» · «Ok ធ្វើទៅ»): each counted

@@ -3,15 +3,18 @@ import { elapsedSince } from '../core/elapsed';
 import { dataState, firebaseState, uiState } from '../core/state';
 import { viewState } from '../core/view-state';
 import { appLocalStore, safeStoreGet, safeStoreSet } from '../core/storage';
+import { isMobileDevice } from '../core/timezone';
 import { sameShop, shopScope } from '../core/shop-scope';
 import { DB_LISTENER_KEY_HISTORY } from '../core/text';
 import { isNativeAndroid } from '../platform/native';
+import { installedDisplay } from '../platform/orientation';
 import { dbListenerViewIsStale } from '../services/db-listeners';
 import { fetchWithTimeout, withTimeout } from '../services/network';
 import { LICENSE_APP_CODE } from './license';
 import { dismissNotifyFeed, expiryScheduleTimes, fetchNotifyFeed, openNotifyDrawer } from './notifications';
 import { shopExpiryScheduleTag } from './shop-expiry';
-import { noteAppLockExcuse } from './app-lock';
+import { endAppLockExcuse, noteAppLockExcuse } from './app-lock';
+import { phoneShowsNotifications } from './device-info';
 
 export type PushStatus = 'unknown' | 'unsupported' | 'needs-install' | 'native-unconfigured' | 'no-license'
     | 'no-account' | 'shop-inactive' | 'off' | 'off-pending' | 'busy' | 'on' | 'denied' | 'server-off' | 'error';
@@ -44,6 +47,12 @@ export const PUSH_STATUS_TEXT: Record<PushStatus, string> = {
     'server-off': '⚠️ Server មិនទាន់កំណត់ការជូនដំណឹង (VAPID/FCM) — សូមទាក់ទងអ្នកលក់',
     error: '⚠️ បើកការជូនដំណឹងមិនបាន — ពិនិត្យអ៊ីនធឺណិត រួចសាកម្តងទៀត'
 };
+export const PUSH_DENIED_BROWSER_TEXT = '⛔ Browser បដិសេធការជូនដំណឹង — បើក Settings របស់ Browser ➜ Notifications ➜ អនុញ្ញាត ZoeW';
+
+export function pushStatusText(status: PushStatus): string {
+    if (status === 'denied' && !isNativeAndroid() && (navigator as any).standalone !== true && !(isMobileDevice() && installedDisplay())) return PUSH_DENIED_BROWSER_TEXT;
+    return PUSH_STATUS_TEXT[status] || PUSH_STATUS_TEXT.unknown;
+}
 
 interface PushSaved {
     on: boolean;
@@ -65,6 +74,9 @@ export const pushRuntime = {
     nativeEnabling: false,
     nativeWanted: false,
     nativeWatchdogSeq: 0,
+    nativeModule: null as null | Promise<{ PN: any }>,
+    nativePermission: '',
+    nativePermissionSeq: 0,
     scheduleAttemptAt: 0,
     scheduleInFlight: false,
     nativePendingToken: '',
@@ -288,11 +300,38 @@ export function refreshPushStatus() {
         setStatus(saved.on && permission === 'granted' ? 'on' : offStatus(saved));
         return;
     }
-    setStatus(saved.on ? 'on' : offStatus(saved));
+    setStatus(saved.on ? nativeOnStatus(saved) : offStatus(saved));
+    if (saved.on) checkNativePermission();
 }
 
 function offStatus(saved: PushSaved): PushStatus {
     return saved.offToken ? 'off-pending' : 'off';
+}
+
+function nativeOnStatus(saved: PushSaved): PushStatus {
+    const receive = pushRuntime.nativePermission;
+    if (!receive || receive === 'granted') return 'on';
+    return receive === 'denied' ? 'denied' : offStatus(saved);
+}
+
+function noteNativePermission(perm: any) {
+    pushRuntime.nativePermissionSeq++;
+    pushRuntime.nativePermission = perm && typeof perm.receive === 'string' ? perm.receive : '';
+}
+
+async function withPhoneSetting(perm: any): Promise<any> {
+    if (!perm || perm.receive !== 'granted') return perm;
+    return await phoneShowsNotifications(FCM_CHANNEL_ID) ? perm : { receive: 'denied' };
+}
+
+function checkNativePermission() {
+    const seq = ++pushRuntime.nativePermissionSeq;
+    loadNativePush().then(({ PN }) => pushStep(PN.checkPermissions(), 'Push checkPermissions timed out')).then(withPhoneSetting).then((perm) => {
+        if (seq !== pushRuntime.nativePermissionSeq) return;
+        noteNativePermission(perm);
+        const saved = readSaved();
+        if (saved.on && uiState.pushStatus !== 'busy') setStatus(nativeOnStatus(saved));
+    }).catch(() => {});
 }
 
 function settlePushUnsubscribe(token: string, op: number, reply: { status: number; body: any } | null): boolean {
@@ -329,7 +368,8 @@ function retryPushUnsubscribe(saved: PushSaved): Promise<boolean> {
 async function subscribeWeb(current: () => boolean): Promise<PushStatus | null> {
     const cfg = await fetchPushConfig();
     if (!current()) return null;
-    if (!cfg || !cfg.web || !cfg.vapidPublicKey) return 'server-off';
+    if (!cfg) return 'error';
+    if (!cfg.web || !cfg.vapidPublicKey) return 'server-off';
     const reg: any = await withTimeout(navigator.serviceWorker.ready, PUSH_TIMEOUT_MS, 'Service worker not ready');
     if (!current()) return null;
     let sub: any = await pushStep(reg.pushManager.getSubscription(), 'Push getSubscription timed out');
@@ -363,7 +403,11 @@ async function subscribeWeb(current: () => boolean): Promise<PushStatus | null> 
 }
 
 function loadNativePush(): Promise<{ PN: any }> {
-    return import('@capacitor/push-notifications').then((m) => ({ PN: m.PushNotifications }));
+    if (!pushRuntime.nativeModule) {
+        pushRuntime.nativeModule = import('@capacitor/push-notifications').then((m) => ({ PN: m.PushNotifications }));
+        pushRuntime.nativeModule.catch(() => { pushRuntime.nativeModule = null; });
+    }
+    return pushRuntime.nativeModule;
 }
 
 function unsubscribeNativeToken(token: string) {
@@ -393,8 +437,7 @@ async function onNativeToken(token: string) {
         return;
     }
     if (replyOk(reply)) {
-        writeSaved({ on: true, kind: 'fcm', token: token, syncedAt: Date.now(), shop: shop, offToken: '', offFailedAt: 0 });
-        setStatus('on');
+        setStatus(nativeOnStatus(writeSaved({ on: true, kind: 'fcm', token: token, syncedAt: Date.now(), shop: shop, offToken: '', offFailedAt: 0 })));
         syncExpirySchedule(true);
         return;
     }
@@ -432,10 +475,13 @@ async function enableNative(): Promise<boolean> {
         let perm = await pushStep(PN.checkPermissions(), 'Push checkPermissions timed out');
         if (!current()) return false;
         if (perm.receive !== 'granted' && perm.receive !== 'denied') {
-            noteAppLockExcuse();
-            perm = await PN.requestPermissions();
+            const excuse = noteAppLockExcuse();
+            try { perm = await PN.requestPermissions(); } finally { endAppLockExcuse(excuse); }
             if (!current()) return false;
         }
+        perm = await withPhoneSetting(perm);
+        if (!current()) return false;
+        noteNativePermission(perm);
         if (perm.receive !== 'granted') { setStatus('denied'); return false; }
         await pushStep(PN.createChannel({
             id: FCM_CHANNEL_ID,

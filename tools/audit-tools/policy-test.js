@@ -109,7 +109,7 @@ function buildRunner(appFile) {
     const revenueLine = /const revenue = \{ scanDate: revenueScanDate, cod: revenueCod, dod: revenueDod, count: revenueCount \};/.exec(src);
     if (keyedStyle && !revenueLine) throw new Error('cleanup revenue event not found');
     const keyedHelpers = keyedStyle
-        ? ['ledgerNumber', 'ledgerOpRingOf', 'ledgerRecordTokens', 'ledgerTokenSeen', 'ledgerPriorSeen', 'ledgerDedOf', 'ledgerEventToken',
+        ? ['ledgerNumber', 'ledgerOpRingOf', 'ledgerRecordTokens', 'ledgerTokenSeen', 'ledgerPriorSeen', 'ledgerReceiptsStand', 'ledgerDedOf', 'ledgerEventToken',
             'ledgerEventDecision', 'cleanupEventAmounts', 'cleanupScanDateOf'].map((n) => fnBody(src, n)).join('\n') + '\n'
         : '';
     const ledgerCall = keyedStyle ? null : /addRevenueToDailyAndMonthlyRecord\(revenueScanDate,[^;]*?\)/.exec(src);

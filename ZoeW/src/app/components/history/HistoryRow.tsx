@@ -64,7 +64,7 @@ export const HistoryRow = memo(function HistoryRow({ row }: { row: HistoryRowMod
     const palmMode = useStoreValue(palmSignState, (state) => state.mode);
     return (
         <>
-            <td style={{ textAlign: 'center' }}>
+            <td className={row.rowNum > 999 ? 'row-num-long' : undefined} style={{ textAlign: 'center' }}>
                 {row.rowNumClass
                     ? <span className={`row-num-mark ${row.rowNumClass}`} title={row.rowNumLabel}>{row.rowNum}</span>
                     : row.rowNum}
@@ -83,7 +83,7 @@ export const HistoryRow = memo(function HistoryRow({ row }: { row: HistoryRowMod
                     <div className="phone-title">
                         {row.hasPhone
                             ? <span key="phone" className="phone-clickable" title="ចុចដើម្បីសម្គាល់ការខល" onClick={row.operationBusy ? undefined : onAct('openCallMarkModal', { args: [row.id] })}>{row.phone}</span>
-                            : <span key="nophone" style={{ color: '#ef4444', fontStyle: 'italic' }}>គ្មានលេខ</span>}
+                            : <span key="nophone" style={{ color: 'var(--primary-text)', fontStyle: 'italic' }}>គ្មានលេខ</span>}
                     </div>
                     {row.origin
                         ? <div className="origin-line">

@@ -169,31 +169,24 @@ export function flushPendingHistoryPatches() {
 }
 
 export function patchHistoryItemFields(item, fields, previousFields, onServerItem, opts?) {
-    if (rowOperationActive(item)) return Promise.resolve(false);
-    if (!firebaseState.dbRefHistory || !firebaseState.db || !firebaseState.fb) return Promise.resolve(false);
+    const noteNotApplied = () => {
+        if (opts && typeof opts.onNotApplied === 'function') opts.onNotApplied();
+        return false;
+    };
+    if (rowOperationActive(item) || !firebaseState.dbRefHistory || !firebaseState.db || !firebaseState.fb) return Promise.resolve(noteNotApplied());
     if (!item || !item.id || !/^[a-zA-Z0-9_-]+$/.test(item.id)) {
         const err = new Error('Refusing to patch history item with missing/unsafe id');
         console.error(err.message, item && item.id);
         if (window.ZoeErrors) ZoeErrors.capture(err, { zone: 'data', context: 'patchHistoryItemFields' });
         showToast("⚠️ បរាជ័យក្នុងការ Save ទៅ Firebase! (ID មិនត្រឹមត្រូវ)");
-        return Promise.resolve(false);
+        return Promise.resolve(noteNotApplied());
     }
     const patchAuthGeneration = firebaseState.authGeneration;
     const patchDatabase = firebaseState.db;
     const patchIsCurrent = () => patchAuthGeneration === firebaseState.authGeneration && patchDatabase === firebaseState.db;
-    const revertLocalFields = () => {
-        if (!previousFields) return;
-        const revertItem = dataState.scanHistory.find(i => i.id === item.id);
-        if (!revertItem) return;
-        Object.keys(previousFields).forEach((key) => {
-            if (previousFields[key] === undefined) delete revertItem[key];
-            else revertItem[key] = previousFields[key];
-        });
-        refreshCurrentHistoryView();
-    };
     const revertUnchangedFields = () => {
         if (!previousFields) return;
-        const revertItem = dataState.scanHistory.find(i => i.id === item.id);
+        const revertItem = dataState.scanHistory.find(i => i === item);
         if (!revertItem) return;
         let changed = false;
         Object.keys(previousFields).forEach((key) => {
@@ -220,6 +213,7 @@ export function patchHistoryItemFields(item, fields, previousFields, onServerIte
             if (!serverItemExisted) {
                 revertUnchangedFields();
                 showToast("⚠️ ទិន្នន័យនេះលែងមានក្នុងប្រព័ន្ធ! ការកែប្រែមិនត្រូវបានរក្សាទុកទេ។");
+                noteNotApplied();
                 settleLatePatch(false);
                 return;
             }
@@ -233,6 +227,7 @@ export function patchHistoryItemFields(item, fields, previousFields, onServerIte
                 console.error("Error patching history item (late): ", lateErr);
                 if (window.ZoeErrors) ZoeErrors.capture(lateErr, { zone: 'data', context: "Error patching history item (late): " });
             }
+            if (lateErr ? lateErr.txOutcome === 'not-applied' : lateResult?.committed === false) noteNotApplied();
             revertUnchangedFields();
             if (!lateErr && lateResult?.committed === false && serverRowBusy) {
                 if (opts && typeof opts.onRowBusy === 'function') opts.onRowBusy();
@@ -245,7 +240,8 @@ export function patchHistoryItemFields(item, fields, previousFields, onServerIte
         }
         console.error("Error patching history item: ", error);
         if (window.ZoeErrors) ZoeErrors.capture(error, { zone: 'data', context: "Error patching history item: " });
-        revertLocalFields();
+        if (error?.txOutcome === 'not-applied') noteNotApplied();
+        revertUnchangedFields();
         showToast("⚠️ បរាជ័យក្នុងការ Save ទៅ Firebase! ស្ថានភាពក្នុង App ត្រូវបានត្រឡប់ដើមវិញ។");
         return false;
     };
@@ -274,7 +270,8 @@ export function patchHistoryItemFields(item, fields, previousFields, onServerIte
     return dbOp(patchTransaction).then((result) => {
         if (!patchIsCurrent()) return false;
         if (!serverItemExisted || !(result && result.committed)) {
-            revertLocalFields();
+            noteNotApplied();
+            revertUnchangedFields();
             if (serverRowBusy && result?.committed === false) {
                 if (opts && typeof opts.onRowBusy === 'function') opts.onRowBusy();
                 showToast('⏳ កញ្ចប់នេះកំពុងរង់ចាំផ្ទៀងប្រតិបត្តិការ។ សូមរង់ចាំសិន។');

@@ -196,7 +196,7 @@ function splitSelectors(prelude: string): string[] {
 
 const COLOR_PROPS = /^(color|background|background-color|background-image|border|border-(top|right|bottom|left)|border(-(top|right|bottom|left))?-color|box-shadow|outline|outline-color|fill|stroke|text-decoration-color|caret-color|accent-color)$/;
 const LITERAL_COLOR = /#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(|\b(white|black)\b/i;
-const FILL_TOKEN_AS_TEXT = /var\(--(action-primary|action-danger|action-success|action-warning|primary|danger)\)/;
+const FILL_TOKEN_AS_TEXT = /var\(--(action-primary|action-danger|action-success|action-warning|primary|danger|warning)\)/;
 
 function needsDarkDecision(rule: CssRule): boolean {
     if (rule.media.some((m) => /\bprint\b/.test(m) && !/\bscreen\b/.test(m))) return false;
@@ -369,6 +369,95 @@ it('⛔ style inline ក្នុង JSX មិនប្រើពណ៌ប៊ូ
     }
     expect(inlineTokens).toBeGreaterThan(3);
     expect(bad).toEqual([]);
+});
+
+/* ---------- កម្រិតពន្លឺក្នុងពណ៌ភ្លឺ (A956) ---------- */
+// lab `lightlook` (axe លើ App ពិត) ៖ ៧៥ កន្លែងក្រោម 4.5 ក្នុងពណ៌ភ្លឺ (សារជោគជ័យ 2.5 · «ភ្ជាប់ Server រួចរាល់» 2.5 · «✔️ ខល» 2.6 · ជួរយកហើយ 2.6 · ស្លាក Barcode 3.4)
+// ➜ ពិបាកអានក្រោមពន្លឺថ្ងៃ។ `app.css` ជាប់សោ ➜ token និងច្បាប់ជាន់រស់ក្នុង `theme-dark.css` `:root` និង `react-root.css`។
+
+type LightRule = { color?: string; bg?: string; opacity?: string };
+function lightTheme(dark: Record<string, string> = {}) {
+    const rules = ['app.css', 'react-root.css', 'theme-dark.css'].flatMap((file) => parseCss(read(file)))
+        .filter((rule) => !rule.media.some((m) => /\bprint\b/.test(m) && !/\bscreen\b/.test(m)) && !rule.selectors.some((sel) => sel.includes('data-theme')));
+    const tokens = Object.fromEntries(rules.filter((rule) => !rule.media.length && rule.selectors.includes(':root')).flatMap((rule) => rule.decls.filter(([p]) => p.startsWith('--'))));
+    Object.assign(tokens, dark);
+    const color = (value?: string): Rgba | null => {
+        let v = String(value || '').replace(/!important/, '').trim();
+        for (let m = v.match(/^var\((--[\w-]+)\)$/); m; m = v.match(/^var\((--[\w-]+)\)$/)) v = tokens[m[1]] || '';
+        const short = v.match(/^#([0-9a-f])([0-9a-f])([0-9a-f])$/i);
+        if (short) v = '#' + short.slice(1).map((c) => c + c).join('');
+        return /^#[0-9a-f]{6}$|^rgba?\(|^white$/i.test(v) ? parseColor(v) : null;
+    };
+    const read1 = (rule: CssRule): LightRule => Object.fromEntries(rule.decls.flatMap(([p, v]) => p === 'color' ? [['color', v]] : /^background(-color)?$/.test(p) ? [['bg', v]] : p === 'opacity' ? [['opacity', v]] : []));
+    const base = new Map<string, LightRule>(), looks = new Map<string, LightRule>();
+    for (const rule of rules) for (const sel of rule.selectors) {
+        const at = rule.media.join(' ');
+        if (!at) base.set(sel, { ...base.get(sel), ...read1(rule) });
+        else looks.set(at + ' ' + sel, { ...base.get(sel), ...looks.get(at + ' ' + sel), ...read1(rule) });
+    }
+    for (const [sel, look] of base) looks.set(sel, look);
+    return { color, looks: [...looks].map(([at, look]) => ({ sel: at.replace(/^@.*\) /, ''), look })) };
+}
+const LIGHT_KEEP: [RegExp, string][] = [
+    [/^\.locker-cell:active$/, 'ពណ៌ពេលម្រាមដៃកំពុងចុច ៖ លេខទូនៅអានបានមុន និងក្រោយ'],
+    [/^\.drawer-toggle\.is-unsupported$/, 'មុខងារដែលឧបករណ៍គ្មាន ៖ ជួរស្រអាប់ដោយចេតនា (ធាតុអសកម្ម)'],
+    [/^body\.perf-lite \.scan-line$/, 'បន្ទាត់ស្កេន ៖ មិនមែនអក្សរ'],
+    [/^#ztoPalmSignModal \.palm-sign-thumb-empty$/, 'រូបតំណាង 📷 (aria-hidden) ៖ មិនមែនអក្សរ']
+];
+
+it('⛔ token អក្សរដែលមានពណ៌ពីរ (`--primary-text` · `--warning-text` …) ≥ 4.5 លើផ្ទៃងងឹតដែរ', () => {
+    const { color } = lightTheme(Object.fromEntries(parseCss(read('theme-dark.css')).find((r) => r.selectors.includes(DARK_PREFIX))!.decls.filter(([p]) => p.startsWith('--'))));
+    const low = ['--text-muted', '--accent-blue', '--success', '--primary-text', '--warning-text'].flatMap((ink) => ['--body-bg', '--card-bg', '--surface-2', '--surface-3'].flatMap((surface) => {
+        const r = ratio(color('var(' + ink + ')')!, color('var(' + surface + ')')!);
+        return r < 4.5 ? [ink + ' / ' + surface + ' = ' + r.toFixed(2)] : [];
+    }));
+    expect(low).toEqual([]);
+});
+
+it('⛔ ពណ៌ភ្លឺ ៖ token អក្សរ ≥ 4.5 លើផ្ទៃភ្លឺគ្រប់កន្លែងដែល App ដាក់វា', () => {
+    const { color } = lightTheme();
+    const tints = ['#ffffff', 'var(--body-bg)', '#f1f5f9', '#eef2f7', 'var(--border-color)', 'var(--accent-blue-light)', '#eff6ff', '#fff7ed', 'var(--primary-light)'];
+    const low: string[] = [];
+    for (const [ink, surfaces] of Object.entries({
+        '--text-muted': tints,
+        '--accent-blue': ['#ffffff', 'var(--body-bg)', 'var(--accent-blue-light)', '#eff6ff'],
+        '--success': ['#ffffff', 'var(--body-bg)', 'var(--success-light)'],
+        '--primary-text': ['#ffffff', 'var(--body-bg)', 'var(--primary-light)'],
+        '--warning-text': ['#ffffff', 'var(--body-bg)']
+    })) for (const surface of surfaces) {
+        const ink4 = color('var(' + ink + ')'), under = color(surface);
+        const r = ink4 && under ? ratio(ink4, under) : 0;
+        if (r < 4.5) low.push(ink + ' / ' + surface + ' = ' + r.toFixed(2));
+    }
+    expect(low).toEqual([]);
+});
+
+it('⛔ ពណ៌ភ្លឺ ៖ រាល់ច្បាប់ដែលដាក់ទាំងអក្សរ និងផ្ទៃ ≥ 4.5 · គ្មានអក្សរស្រអាប់ (opacity < 0.85) ក្រៅពីប៊ូតុងដែលចុចមិនបាន · KEEP គ្មានធាតុងាប់', () => {
+    const { color, looks } = lightTheme();
+    const low: string[] = [], keepUsed = new Set<number>();
+    let pairs = 0;
+    for (const { sel, look } of looks) {
+        const ink = color(look.color), under = color(look.bg);
+        const solid = ink && under && under[3] === 1;
+        if (solid) pairs++;
+        const why = [
+            solid && !/:disabled\b/.test(sel) && ratio(over(ink, under), under) < 4.5 ? ratio(over(ink, under), under).toFixed(2) : '',
+            look.opacity && +look.opacity > 0 && +look.opacity < 0.85 && !/:disabled\b/.test(sel) ? 'opacity ' + look.opacity : ''
+        ].filter(Boolean).join(' · ');
+        if (!why) continue;
+        const k = LIGHT_KEEP.findIndex(([re]) => re.test(sel));
+        if (k !== -1) keepUsed.add(k); else low.push(sel + ' = ' + why);
+    }
+    expect(pairs).toBeGreaterThan(80);
+    expect(low).toEqual([]);
+    expect(LIGHT_KEEP.filter((_, i) => !keepUsed.has(i)).map(([, why]) => why)).toEqual([]);
+});
+
+it('⛔ style inline ក្នុង JSX ៖ ពណ៌អក្សរជា token ជានិច្ច (លេខពណ៌ផ្ទាល់មិនដើរតាម theme និងមិនត្រូវវាស់)', () => {
+    const SRC = path.resolve(__dirname, '../../../../ZoeW/src');
+    const literal = (fs.readdirSync(SRC, { recursive: true }) as string[]).filter((file) => file.endsWith('.tsx')).flatMap((file) =>
+        [...fs.readFileSync(path.join(SRC, file), 'utf8').matchAll(/\bcolor\s*:\s*['"](?!var\(|inherit|currentColor)([^'"]+)['"]/g)].map((m) => file + ' ' + m[1]));
+    expect(literal).toEqual([]);
 });
 
 /* ---------- សៀវភៅណែនាំ (guide.html) ---------- */

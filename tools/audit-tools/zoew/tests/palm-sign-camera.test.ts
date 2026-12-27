@@ -9,9 +9,9 @@ import {
 } from '../../../../ZoeW/src/services/palm-sign-camera';
 import { readCanvasSymbols } from '../../../../ZoeW/src/services/scan-engine';
 import { attachPalmSignStream, videoElement } from '../../../../ZoeW/src/app/refs';
-import { noteAppLockExcuse } from '../../../../ZoeW/src/features/app-lock';
+import { endAppLockExcuse, noteAppLockExcuse } from '../../../../ZoeW/src/features/app-lock';
 import { createScratchCanvas, loadScratchImage } from '../../../../ZoeW/src/platform/document-io';
-vi.mock('../../../../ZoeW/src/features/app-lock', () => ({ noteAppLockExcuse: vi.fn() }));
+vi.mock('../../../../ZoeW/src/features/app-lock', () => ({ noteAppLockExcuse: vi.fn(() => 41), endAppLockExcuse: vi.fn() }));
 vi.mock('../../../../ZoeW/src/core/clock', () => ({ getServerNow: () => Date.now() }));
 vi.mock('../../../../ZoeW/src/services/network', () => ({ withTimeout: (work: Promise<unknown>) => work }));
 vi.mock('../../../../ZoeW/src/core/state', () => ({ scanState: { currentStream: null, codeReader: null, nativeDetector: null } }));
@@ -23,6 +23,7 @@ let stream: MediaStream;
 let frameNumber: number;
 beforeEach(() => {
     vi.mocked(noteAppLockExcuse).mockClear();
+    vi.mocked(endAppLockExcuse).mockClear();
     stopTrack = vi.fn();
     stream = { getTracks: () => [{ stop: stopTrack }], getVideoTracks: () => [{ readyState: 'live' }] } as any;
     scanState.currentStream = null;
@@ -74,6 +75,34 @@ it('ខ្ចី stream កាមេរ៉ាដែលបើករួច ➜ ប
     expect(noteAppLockExcuse).not.toHaveBeenCalled();
     expect(stopTrack).not.toHaveBeenCalled();
 });
+const endable = () => {
+    const track = Object.assign(new EventTarget(), { readyState: 'live', stop: () => { track.readyState = 'ended'; } });
+    return { getTracks: () => [track], getVideoTracks: () => [track], stop: track.stop, taken: () => { track.stop(); track.dispatchEvent(new Event('ended')); } } as any;
+};
+it.each([['App ផ្សេងយកកាមេរ៉ារបស់ផ្ទាំង Sign', false, 'taken'], ['App ផ្សេងយកកាមេរ៉ាខ្ចីពីទំព័រស្កេន', true, 'taken'], ['ទំព័រលាក់ ➜ App បិទកាមេរ៉ាទំព័រស្កេនដែលផ្ទាំង Sign កំពុងខ្ចី (គ្មាន event)', true, 'stop']])(
+    '⛔ A887 · %s ➜ កញ្ចប់បន្ទាប់មិនយករូបកករបស់កញ្ចប់មុន · ផ្ទាំងដោះរូប ហើយប្រាប់តែម្តង · បិទផ្ទាំងហើយ ➜ ស្ងាត់', async (_name, borrowed, how) => {
+        const live = endable(), late = endable(), onError = vi.fn(), quiet = vi.fn();
+        const open = async (camera: any, error: typeof onError) => {
+            if (borrowed) scanState.currentStream = camera; else vi.mocked(navigator.mediaDevices.getUserMedia).mockResolvedValue(camera);
+            vi.mocked(videoElement).mockReturnValue({ readyState: 4, videoWidth: 1920, videoHeight: 1080, srcObject: camera } as any);
+            const close = startPalmSignCamera(vi.fn(), error);
+            await vi.waitFor(() => expect(attachPalmSignStream).toHaveBeenLastCalledWith(camera));
+            return close;
+        };
+        const close = await open(live, onError);
+        expect(await capturePalmSignPhoto()).toBe('frame-1');
+        live[how]();
+        expect(await capturePalmSignPhoto()).toBe('');
+        await vi.waitFor(() => expect(onError.mock.calls).toEqual([[true]]));
+        expect(attachPalmSignStream).toHaveBeenLastCalledWith(null);
+        await new Promise((resolve) => setTimeout(resolve, PALM_SIGN_LIVE_GAP_MS * 4));
+        expect(onError).toHaveBeenCalledOnce();
+        close();
+        (await open(late, quiet))();
+        late[how]();
+        await new Promise((resolve) => setTimeout(resolve, PALM_SIGN_LIVE_GAP_MS * 4));
+        expect(quiet).not.toHaveBeenCalled();
+    });
 it('Barcode ដដែលនៅមុខកាមេរ៉ា ហើយមានរូបរួច ➜ មិនបង្កើត JPEG ឡើងវិញរៀងរាល់ frame', async () => {
     scanState.nativeDetector = { detect: vi.fn(async () => [{ rawValue: '77130500000012' }]) };
     const encoded = vi.fn(() => 'data:image/jpeg;base64,frame');
@@ -558,4 +587,44 @@ it('📍 GPS callback ពីផ្ទាំងដែលបិទរួច មិ
         callbacks[1]({ coords: { latitude: 12.3, longitude: 105.4, accuracy: 10 } });
         expect(palmSignCurrentFix()).toMatchObject({ lat: 12.3, lng: 105.4 });
     } finally { second(); }
+});
+
+// ⛔ ការលើកលែងសោ App គ្របតែប្រអប់សុំសិទ្ធិ ៖ ចម្លើយមកដល់ ឬផ្ទាំងបិទ ➜ ការលើកលែងចប់ (មុនកែ នៅសល់ ៦០ វិនាទី ➜ ដាក់ App ចុះ ហើយត្រឡប់មកវិញ App មិនចាក់សោ)
+for (const refused of [false, true]) {
+    it('🔒 កាមេរ៉ា Sign ' + (refused ? 'ត្រូវបានបដិសេធ' : 'បើករួច') + ' ➜ ការលើកលែងសោចប់', async () => {
+        let answer!: () => void;
+        vi.mocked(navigator.mediaDevices.getUserMedia).mockReturnValue(new Promise((yes, no) => { answer = () => (refused ? no(new Error('denied')) : yes(stream)); }));
+        const onError = vi.fn();
+        const close = startPalmSignCamera(vi.fn(), onError);
+        await vi.waitFor(() => expect(noteAppLockExcuse).toHaveBeenCalledOnce());
+        expect(endAppLockExcuse).not.toHaveBeenCalled();
+        answer();
+        await vi.waitFor(() => (refused ? expect(onError).toHaveBeenCalled() : expect(attachPalmSignStream).toHaveBeenCalledWith(stream)));
+        expect(endAppLockExcuse).toHaveBeenCalledWith(41);
+        close();
+    });
+}
+for (const how of ['ទទួលកូអរដោនេ', 'បដិសេធ', 'បិទផ្ទាំងមុនចម្លើយ']) {
+    it('🔒 សំណួរសិទ្ធិទីតាំង ៖ ' + how + ' ➜ ការលើកលែងសោចប់', async () => {
+        let ok!: (p: unknown) => void, no!: (e: { code: number }) => void;
+        const watchPosition = vi.fn((yes, fail) => { ok = yes; no = fail; return 31; });
+        vi.stubGlobal('navigator', { geolocation: { watchPosition, clearWatch: vi.fn() }, permissions: { query: async () => ({ state: 'prompt' }) } });
+        const stop = startPalmSignLocation();
+        await vi.waitFor(() => expect(watchPosition).toHaveBeenCalledOnce());
+        expect(endAppLockExcuse).not.toHaveBeenCalled();
+        if (how === 'ទទួលកូអរដោនេ') ok({ coords: { latitude: 12.3, longitude: 105.4, accuracy: 10 } });
+        else if (how === 'បដិសេធ') no({ code: 1 });
+        else stop();
+        expect(endAppLockExcuse).toHaveBeenCalledWith(41);
+        stop();
+    });
+}
+
+it.each([['គ្មានវីដេអូ', null], ['មិនទាន់មានស៊ុម', { readyState: 1, videoWidth: 1920, videoHeight: 1080 }],
+    ['ទទឹង 0', { readyState: 4, videoWidth: 0, videoHeight: 1080 }], ['កម្ពស់ 0', { readyState: 4, videoWidth: 1920, videoHeight: 0 }]
+])('📷 កាមេរ៉ាមិនទាន់មានរូប (%s) ➜ មិនបង្កើតរូបទទេសម្រាប់ Sign', async (_what, video) => {
+    vi.mocked(videoElement).mockReturnValue(video as any);
+    vi.mocked(createScratchCanvas).mockClear();
+    expect(await capturePalmSignPhoto()).toBe('');
+    expect(createScratchCanvas).not.toHaveBeenCalled();
 });

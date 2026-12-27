@@ -285,6 +285,7 @@ async function sampleFixture(env: unknown, firstProbe: SamplerProbe = { ...compl
     const files = new Map<string, string>();
     const binding = { ...owner(1024), pid: 123, jstat: '/owned/jstat' };
     const targetArgs = ['-Xmx1024m', '-Xlog:gc*:file=/owned/jvm-gc.log:utctime,uptimemillis,level,tags:filecount=1,filesize=8M',
+        '-Dakka.actor.default-dispatcher.fork-join-executor.parallelism-factor=0.01',
         '-jar', '/owned/emulator.jar', '--port', '19001', '--host', '127.0.0.1'];
     let now = 1000;
     const fakeProcess = { argv: ['node', '/owned/owned-jvm.cjs', 'sample', '/owned'], pid: 456, exitCode: 0, env,

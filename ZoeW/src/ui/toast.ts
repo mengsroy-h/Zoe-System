@@ -1,6 +1,7 @@
 import { securityState, uiState } from '../core/state';
 import { sessionVerificationRequired } from '../core/session-verification';
 import { viewState } from '../core/view-state';
+import { documentIsHidden } from '../platform/document-io';
 
 let toastSeq = 0;
 const toastTimers = new Map();
@@ -35,6 +36,8 @@ export const TOAST_LIFETIME_MS = 3000;
 
 export const TOAST_LIVE_LIMIT_MS = 20000;
 
+export const JOB_TOAST_DELAY_MS = 700;
+
 export const TOAST_STALLED_MS = 5000;
 
 export const TOAST_STALLED_SUFFIX = ' — យូរជាងធម្មតា App នៅព្យាយាមបន្ត';
@@ -59,6 +62,7 @@ export function expireLiveToast(toast) {
     toast.msg = toastBackendText(stalled);
     toast.kind = 'warn';
     toast.show = true;
+    toast.momentary = true;
     uiState.touch();
     armToastDismiss(toast.id, TOAST_STALLED_MS);
     return true;
@@ -92,11 +96,15 @@ export function paintToast(el, msg, kind) {
     uiState.touch();
 }
 
+function toastsUnseen(item?) {
+    return securityState.appIsLocked || sessionVerificationRequired() || documentIsHidden() && !item?.momentary;
+}
+
 export function armToastDismiss(el, delay) {
     const item = toastItem(el);
     if (!item) return;
     clearToastTimer(item.id);
-    if (securityState.appIsLocked || sessionVerificationRequired()) {
+    if (toastsUnseen(item)) {
         heldToastDelays.set(item.id, delay);
         return;
     }
@@ -105,7 +113,7 @@ export function armToastDismiss(el, delay) {
         toastTimers.delete(item.id);
         const live = toastItem(item.id);
         if (!live) return;
-        if (securityState.appIsLocked || sessionVerificationRequired()) {
+        if (toastsUnseen(live)) {
             heldToastDelays.set(item.id, delay);
             return;
         }
@@ -133,7 +141,7 @@ export function dropOldestToast(_container?) {
     let victim = null;
     for (let k = 0; k < order.length && !victim; k++) {
         for (let i = 0; i < list.length; i++) {
-            if (list[i].live !== null || list[i].kind !== order[k]) continue;
+            if (list[i].live !== null || list[i].job || list[i].kind !== order[k]) continue;
             victim = list[i];
             break;
         }
@@ -151,7 +159,7 @@ export function toastBackendText(msg) {
     return msg.replace(TOAST_BACKEND_WORD, 'Supabase');
 }
 
-export function showToast(msg, kind?) {
+export function showToast(msg, kind?, momentary = false) {
     msg = toastBackendText(msg);
     while (uiState.toasts.length >= 4) dropOldestToast();
     const id = ++toastSeq;
@@ -160,7 +168,8 @@ export function showToast(msg, kind?) {
         msg: msg,
         kind: TOAST_CLASSES[kind] ? kind : toastKindOf(msg),
         show: false,
-        live: null
+        live: null,
+        momentary: momentary
     }]);
     requestAnimationFrame(() => {
         const item = toastItem(id);
@@ -172,10 +181,11 @@ export function showToast(msg, kind?) {
     return id;
 }
 
-export function settleLiveToast(el) {
+export function settleLiveToast(el, momentary = false) {
     const item = toastItem(el);
     if (!item) return;
     item.live = null;
+    item.momentary = momentary || item.kind === 'success';
     uiState.touch();
     armToastDismiss(item.id, TOAST_LIFETIME_MS);
 }
@@ -193,6 +203,35 @@ export function reannounceOrShowToast(msg) {
     return showToast(msg);
 }
 
+export function startJobToast(text) {
+    let id = null;
+    let ended = false;
+    const draw = () => {
+        if (toastItem(id)) { paintToast(id, text, 'info'); return; }
+        id = showToast(text, 'info');
+        toastItem(id).job = true;
+        clearToastTimer(id);
+        heldToastDelays.delete(id);
+    };
+    const delay = setTimeout(draw, JOB_TOAST_DELAY_MS);
+    return {
+        step(next) {
+            text = next;
+            if (id !== null && !ended) draw();
+        },
+        end() {
+            if (ended) return;
+            ended = true;
+            clearTimeout(delay);
+            const item = toastItem(id);
+            if (!item) return;
+            item.show = false;
+            uiState.touch();
+            setTimeout(() => removeToastItem(id), 300);
+        }
+    };
+}
+
 let liveSuccessAnnounced = 0;
 
 export function liveSuccessCount() {
@@ -203,7 +242,7 @@ export function showLiveToast(key) {
     expiredLiveKeys.delete(key);
     const state = liveToastState(key);
     if (!state) return null;
-    const id = showToast(state.msg, state.kind);
+    const id = showToast(state.msg, state.kind, state.settled && state.kind === 'success');
     if (id !== null && state.settled && state.kind === 'success') liveSuccessAnnounced++;
     if (id === null || state.settled) return id;
     const item = toastItem(id);
@@ -217,7 +256,7 @@ export function refreshLiveToasts() {
     for (let i = 0; i < live.length; i++) {
         const el = live[i];
         const state = liveToastState(el.live);
-        if (!state) { settleLiveToast(el.id); continue; }
+        if (!state) { settleLiveToast(el.id, true); continue; }
         paintToast(el.id, state.msg, state.kind);
         if (state.settled) {
             if (el.live === 'network') networkToastEpisode = false;
@@ -229,9 +268,9 @@ export function refreshLiveToasts() {
         const state = liveToastState(key);
         if (state && !state.settled) return;
         expiredLiveKeys.delete(key);
-        if (state && state.kind === 'success' && showToast(state.msg, 'success') !== null) liveSuccessAnnounced++;
+        if (state && state.kind === 'success' && showToast(state.msg, 'success', true) !== null) liveSuccessAnnounced++;
     });
-    if (!securityState.appIsLocked && !sessionVerificationRequired()) releaseHeldToasts(false);
+    if (!toastsUnseen()) releaseHeldToasts(false);
 }
 
 let networkToastEpisode = false;
@@ -293,6 +332,11 @@ export function liveToastState(key) {
             return { msg: '🔄 ភ្ជាប់ Server វិញ — កំពុងទាញទិន្នន័យ...', kind: 'info', settled: false };
         }
         return liveWritePhaseState('ភ្ជាប់ Server វិញ') || { msg: '✅ ភ្ជាប់ Server វិញ — ទិន្នន័យទាន់សម័យ', kind: 'success', settled: true };
+    }
+    if (key === 'start') {
+        return firebaseState.authRecoveryTimeout
+            ? { msg: '🔄 អ៊ីនធឺណិតយឺត — កំពុងបើកគណនីរបស់អ្នក មិនបាច់ចូលឡើងវិញទេ...', kind: 'info', settled: false }
+            : null;
     }
     if (key !== 'signin' && key !== 'config') return null;
     if (key === 'signin' && firebaseState.sessionExpiryCheck === 'signed-out' && firebaseState.auth?.currentUser) {

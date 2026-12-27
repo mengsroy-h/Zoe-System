@@ -17,11 +17,14 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
 import { SHOP_DEVICE_HEARTBEAT_MS, SHOP_DEVICE_RETRY_MS, noteShopDevice } from '../../../../ZoeW/src/features/shop-device';
+import { performLogin } from '../../../../ZoeW/src/features/auth';
 import { appSerialOf, loadDeviceInfo } from '../../../../ZoeW/src/features/device-info';
 import { loadSupabaseFb } from '../../../../ZoeW/src/services/firebase-init';
 import { SB_ACCOUNT_STORAGE_KEY, SB_AUTH_STORAGE_KEY } from '../../../../ZoeW/src/services/supabase-transport';
 
 const harness: { fetch: any; local: any } = { fetch: null, local: null };
+
+vi.mock('../../../../ZoeW/src/features/license', async (original) => ({ ...await original<any>(), proceedAfterLogin: vi.fn(async () => false) }));
 
 vi.mock('../../../../ZoeW/src/services/supabase-backend', async () => {
     const sdkMod: any = await vi.importActual('../../../../ZoeW/src/services/supabase-sdk');
@@ -57,11 +60,12 @@ function row(tenant: string) {
 
 function fakeNetwork(tenant: string) {
     const state = { notes: [] as any[], fail: false, auth: [] as string[], hold: null as null | Promise<void>, mode: '' as '' | 'network' | 'hang' | 'revoked',
-        logouts: 0, evidence: 0 };
+        logouts: 0, evidence: 0, password: false };
     const json = (body: any, status: number) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
     const fetch = async (input: any, init: any) => {
         const u = String(input && input.url ? input.url : input);
         if (u.includes('/auth/v1/logout')) { state.logouts += 1; return new Response(null, { status: 204 }); }
+        if (u.includes('/auth/v1/token') && state.password) return json(savedSession('u1'), 200);
         if (u.includes('/auth/v1/token')) return json({ error: 'invalid_grant', error_description: 'refused' }, 400);
         if (u.includes('/rest/v1/rpc/my_account')) return json([row(tenant)], 200);
         if (u.includes('/rest/v1/rpc/zoe_evidence_candidates_page')) { state.evidence += 1; return json({ docs: [] }, 200); }
@@ -106,12 +110,16 @@ async function settle(done: () => boolean, maxFakeMs = 3000, maxRealMs = 2000) {
 
 let apps: { sdk: any; app: any }[] = [];
 
-async function bootShop(tenant: string, uid = 'u1') {
+const savedSession = (uid: string) => ({ access_token: 'live.token.' + uid, refresh_token: 'r', token_type: 'bearer', expires_in: 3600,
+    expires_at: nowSec() + 3600, user: { id: uid, email: 'a@users.zoew.invalid', aud: 'authenticated' } });
+
+async function bootShop(tenant: string, uid = 'u1', signedIn = true) {
     const net = fakeNetwork(tenant);
     const local = memStore();
-    local.setItem(SB_AUTH_STORAGE_KEY, JSON.stringify({ access_token: 'live.token.' + uid, refresh_token: 'r', token_type: 'bearer', expires_in: 3600,
-        expires_at: nowSec() + 3600, user: { id: uid, email: 'a@users.zoew.invalid', aud: 'authenticated' } }));
-    local.setItem(SB_ACCOUNT_STORAGE_KEY, JSON.stringify({ uid, row: row(tenant) }));
+    if (signedIn) {
+        local.setItem(SB_AUTH_STORAGE_KEY, JSON.stringify(savedSession(uid)));
+        local.setItem(SB_ACCOUNT_STORAGE_KEY, JSON.stringify({ uid, row: row(tenant) }));
+    }
     harness.fetch = net.fetch;
     harness.local = local;
     appLocalStore.setItem('zoew_firebase_config', JSON.stringify({ supabaseUrl: SB_URL, supabaseKey: 'sb_publishable_test' }));
@@ -120,7 +128,7 @@ async function bootShop(tenant: string, uid = 'u1') {
     firebaseState.firebaseConfig = app.options;
     firebaseState.fb = sdk;
     firebaseState.auth = sdk.getAuth(app);
-    sdk.onAuthStateChanged(firebaseState.auth, (user: any) => { if (user) { acceptFixtureSession(); sdk.resumeAcceptedSession(firebaseState.auth); } });
+    if (signedIn) sdk.onAuthStateChanged(firebaseState.auth, (user: any) => { if (user) { acceptFixtureSession(); sdk.resumeAcceptedSession(firebaseState.auth); } });
     apps.push({ sdk, app });
     return { sdk, app, net };
 }
@@ -162,6 +170,17 @@ describe('Supabase ៖ កត់ឧបករណ៍តាមហាង (`note_my_d
         expect(await noteShopDevice()).toBe(true);
         expect(await noteShopDevice()).toBe(true);
         expect(b.net.state.notes.length, 'វដ្ត ៦០ វិ. មិនផ្ញើស្ទួន').toBe(1);
+    });
+
+    it('⛔ វាយពាក្យសម្ងាត់ចូល (លេខទូរស័ព្ទដឹងរួច) ➜ ទូរស័ព្ទចូលបញ្ជីហាងភ្លាម មិនរង់ចាំវដ្ត ៦០ វិ.', async () => {
+        vi.useFakeTimers();
+        await loadDeviceInfo();
+        const b = await bootShop('tenant-login', 'u1', false);
+        b.net.state.password = true;
+        await performLogin('a', 'synthetic-password', false, false);
+        expect(firebaseState.auth.currentUser?.uid, 'ចូលបាន').toBe('u1');
+        await settle(() => b.net.state.notes.length >= 1);
+        expect(b.net.state.notes.length).toBe(1);
     });
 
     it('⛔ ធ្លាក់ (server 500) ➜ មិនសាករាល់វដ្ត · សាកម្តងទៀតក្រោយ SHOP_DEVICE_RETRY_MS ➜ ជោគជ័យ', async () => {

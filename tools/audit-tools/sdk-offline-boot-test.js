@@ -237,6 +237,61 @@ const LICENSE_STUB = `window.ZoeLicense = {
     check(kgAfter.initCalls >= 1, 'ZoeKeyGen ៖ SDK មកយឺត (`firebasesdkready`) ➜ initFirebase() ចាប់ផ្តើមពិត (initializeApp ត្រូវហៅ)', kgAfter);
     check(kgLateRefErrors.length === 0, 'ZoeKeyGen ៖ ⛔ listener SDK យឺតមិនបោះ ReferenceError', kgLateRefErrors);
     await kgCtx.close();
+
+    // ៤. ⛔ អ៊ីនធឺណិតត្រឡប់មកវិញ **ក្នុងការរង់ចាំ SDK លើកដំបូង** (១៥ វិនាទី · មិនបង្រួម) ៖ ការទាញ SDK បរាជ័យរួចហើយ ➜ `online` ត្រូវសាក
+    //    host ហើយផ្ទុកទំព័រឡើងវិញភ្លាម ក្នុង App ទាំង ២ (A973)។
+    console.log('\n=== អ៊ីនធឺណិតត្រឡប់មកវិញខណៈរង់ចាំ SDK លើកដំបូង (App ទាំង ២) ===');
+    const waits = `
+        window.__sdkWaits = 0;
+        window.__origSetTimeout = window.setTimeout;
+        window.setTimeout = function (fn, ms) { if (ms === 15000) window.__sdkWaits++; return window.__origSetTimeout(fn, ms); };
+    `;
+    const shopConfig = JSON.stringify({ apiKey: 'k', authDomain: 'p.firebaseapp.com', databaseURL: 'https://fake-default-rtdb.firebaseio.com', projectId: 'p', appId: 'a' });
+    // ⛔ ZoeKeyGen ប្រើ `license-verify.js` ពិត ៖ stub ខ្វះមុខងារម៉ោងដែលការចាប់ផ្តើមរបស់វាហៅ ➜ handler `online` មិនត្រូវចុះឈ្មោះ
+    async function openPage(app, appPort, answer) {
+        const ctx = await browser.newContext({ viewport: { width: 412, height: 850 } });
+        const page = await ctx.newPage();
+        page.on('dialog', (d) => d.dismiss().catch(() => {}));
+        await page.route('**', (route) => {
+            const u = route.request().url();
+            if (app === 'ZoeW' && u.indexOf('/license-verify.js') !== -1) return route.fulfill({ status: 200, contentType: 'application/javascript', body: LICENSE_STUB });
+            if (u.startsWith('http://127.0.0.1:' + appPort)) return route.continue();
+            return answer(route, u);
+        });
+        await page.addInitScript(`window.localStorage.setItem('zoew_firebase_config', ${JSON.stringify(shopConfig)}); window.localStorage.setItem('zoew_security_pin_hash', 'pbkdf2:deadbeef'); window.sessionStorage.setItem('zoew_app_unlocked', '1');`);
+        await page.addInitScript(waits);
+        return { ctx, page };
+    }
+    const until = async (page, test, ms) => page.waitForFunction(test, null, { timeout: ms, polling: 50 }).then(() => true, () => false);
+    const zwServer = await serve(path.join(ROOT, 'ZoeW'));
+    for (const [app, appPort] of [['ZoeW', zwServer.address().port], ['ZoeKeyGen', kgPort]]) {
+        let up = false, probes = 0;
+        const { ctx, page } = await openPage(app, appPort, (route, u) => {
+            if (up && u.indexOf(kgProbeUrl) === 0) { probes++; return route.fulfill({ status: 204, body: '' }); }
+            return route.abort();
+        });
+        await page.addInitScript("if (!window.sessionStorage.getItem('test_back')) Object.defineProperty(Navigator.prototype, 'onLine', { configurable: true, get: () => !!window.sessionStorage.getItem('test_back') });");
+        await page.goto('http://127.0.0.1:' + appPort + '/', { waitUntil: 'commit', timeout: 20000 });
+        const waiting = await until(page, 'window.__sdkWaits > 0 && document.readyState === "complete"', 10000);
+        await page.waitForTimeout(500);
+        up = true;
+        const t = Date.now();
+        await page.evaluate(() => { window.sessionStorage.setItem('test_back', '1'); window.dispatchEvent(new Event('online')); });
+        const again = await until(page, `window.sessionStorage.getItem(${JSON.stringify(RELOAD_KEY)}) === '1'`, 6000);
+        check(waiting && again && probes >= 1, app + ' ៖ `online` ក្នុងការរង់ចាំលើកដំបូង ➜ សាក host SDK ហើយផ្ទុកទំព័រឡើងវិញភ្លាម', { waiting, again, probes, ms: Date.now() - t });
+        await ctx.close();
+    }
+    zwServer.close();
+
+    // ៥. ⛔ host SDK **ព្យួរ** (Wi-Fi គ្មានអ៊ីនធឺណិត ៖ មិនឆ្លើយ មិនបដិសេធ) ➜ ZoeKeyGen ត្រូវចាប់ផ្តើមធម្មតា។ `<script type="module">` គ្មាន `async`
+    //    ទប់ `DOMContentLoaded` រហូតដល់ import ចប់ ➜ App ទាំងមូលជាប់នៅផ្ទាំង boot (A974)។
+    const held = [];
+    const hang = await openPage('ZoeKeyGen', kgPort, (route) => { held.push(route); });
+    await hang.page.goto('http://127.0.0.1:' + kgPort + '/', { waitUntil: 'commit', timeout: 20000 });
+    const startedApp = await until(hang.page, 'window.__sdkWaits > 0', 6000);
+    const splashGone = await until(hang.page, '!document.getElementById("bootSplash") || getComputedStyle(document.getElementById("bootSplash")).display === "none"', 8000);
+    check(startedApp && splashGone && held.length > 0, 'ZoeKeyGen ៖ host SDK ព្យួរ ➜ App ចាប់ផ្តើម ហើយផ្ទាំង boot បាត់ ⛔ មិនរង់ចាំ SDK', { startedApp, splashGone, held: held.length });
+    await hang.ctx.close();
     kgServer.close();
 
     await browser.close();

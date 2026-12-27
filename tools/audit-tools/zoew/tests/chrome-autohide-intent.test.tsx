@@ -23,12 +23,15 @@
  *    ម្រាមដៃគ្មាន touch event CHROME_TOUCH_STALE_MS ➜ ចាត់ទុកថាលើក · បត់ទិសក្នុងការប៉ះមួយ ➜ របាប្តូរទិសក្រោយលើស CHROME_TRACK_REVERSE_PX
  *    (ម្ចាស់គម្រោង ៖ «scroll ចុះហើយ scroll ឡើងភ្លាម … ម្តងលាក់ម្តងឃើញ») · `showAppChrome()` ពីកន្លែងផ្សេងបញ្ចប់ការរំកិល។
  */
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { uiState } from '../../../../ZoeW/src/core/state';
 import { refTo, setElementScrollTop } from '../../../../ZoeW/src/app/refs';
 import { CHROME_FINGER_FRESH_MS, CHROME_FLIP_SETTLE_MS, CHROME_SCROLL_INTENT_MS, CHROME_TOUCH_STALE_MS, CHROME_TRACK_CHAIN_MS, CHROME_TRACK_MIN_PX, CHROME_TRACK_SETTLE_MS, FINGER_DIRECTION_SLOP_PX, chromeTracksScroll, setupChromeAutoHide } from '../../../../ZoeW/src/app/behaviors/chrome-autohide';
 
-const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** ម៉ោងក្លែង (setTimeout · rAF · performance.now) ៖ App វាស់ចន្លោះ 40–500ms រវាងការរមូរ ➜ ម៉ាស៊ីនដែលផ្អាក 200ms ធ្វើឱ្យ «បញ្ជីឈប់» ពិត ហើយតេស្តក្រហមដោយគ្មានកំហុស */
+beforeAll(() => { vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame', 'performance'] }); });
+afterAll(() => { vi.useRealTimers(); });
+const wait = (ms: number) => vi.advanceTimersByTimeAsync(ms);
 
 function fakeScroller(parent: HTMLElement) {
     // scrollTop ក្លែងមិន clamp ➜ តំណាង WebKit iOS ពេលលោតលើសចុង (rubber band) · Android មិនដែលចេញក្រៅចន្លោះ
@@ -396,6 +399,37 @@ describe('របា Tab ↔ ការរមូររបស់អ្នកប្�
         touchAt(list, 'touchend', null);
         uiState.flush();
         expect(uiState.chromeHidden).toBe(false);
+    });
+
+    for (const [where, standalone] of [['Android · PC', false], ['iOS Home Screen + trackpad', true]] as const) it(`⛔ mouse (${where}) ៖ របាលាក់ · បញ្ជីនៅកំពូលរួច (បញ្ជីខ្លី គ្មានអ្វីរមូរ) ➜ កង់ឡើង ➜ លេច · កង់ចុះ · ផ្តេក · បញ្ជីមិននៅកំពូល · ក្នុងផ្ទាំង · អេក្រង់ ≥ 992px ➜ នៅលាក់ (A929)`, async () => {
+        const wheel = (el: Element, deltaY: number) => {
+            el.dispatchEvent(new WheelEvent('wheel', { bubbles: true, deltaY }));
+            uiState.flush();
+            return uiState.chromeHidden;
+        };
+        const modal = document.createElement('div');
+        modal.className = 'modal';
+        modal.innerHTML = '<p></p>';
+        setStandalone(standalone);
+        try {
+            await settleAt(500);
+            await hideBar();
+            expect(wheel(list, -120)).toBe(true);
+            await settleAt(0);
+            await hideBar();
+            pagesEl.appendChild(modal);
+            expect(wheel(list, 120)).toBe(true);
+            expect(wheel(list, 0)).toBe(true);
+            expect(wheel(modal.firstElementChild!, -120)).toBe(true);
+            Object.defineProperty(window, 'innerWidth', { configurable: true, value: 992 });
+            expect(wheel(list, -120)).toBe(true);
+            Object.defineProperty(window, 'innerWidth', { configurable: true, value: 412 });
+            expect(wheel(list, -120)).toBe(false);
+        } finally {
+            Object.defineProperty(window, 'innerWidth', { configurable: true, value: 412 });
+            modal.remove();
+            setStandalone(false);
+        }
     });
 
     it('⛔ iOS ៖ scroller ពីរឆ្លាស់គ្នាក្នុងការអូសតែមួយ ➜ ចម្ងាយបញ្ជីមិនត្រូវលុប ➜ លាក់', async () => {

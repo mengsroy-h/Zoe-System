@@ -17,6 +17,8 @@ export const VIEW_NOT_MEASURABLE_TEXT = 'ទិន្នន័យមិនទា
 
 export const VIEW_NOT_MEASURABLE_NOTICE = '⏳ ' + VIEW_NOT_MEASURABLE_TEXT;
 
+export const VIEW_UNKNOWN_VALUE = '—';
+
 export const ZTO_SIGNED_REOPEN_TEXT = '🔒 កញ្ចប់នេះ Sign ក្នុង ZTO រួច — មិនអាចបើកវិញក្នុង ZoeW បានទេ។';
 
 export const ZTO_RESTORE_FINAL_TEXT = '🔒 កញ្ចប់នេះមិនអាចស្តារបានតាមគោលការណ៍ ZTO និងធុងសំរាម។';
@@ -37,6 +39,10 @@ export const dbListenerFailedPaths = new Set();
 
 export function latinDigits(text: string): string {
     return String(text).replace(/[\u17E0-\u17E9]/g, (d) => String(d.charCodeAt(0) - 0x17E0));
+}
+
+export function searchText(text: string): string {
+    return latinDigits(text).trim().toLowerCase();
 }
 
 export function sanitizePhoneNumber(phoneStr) {

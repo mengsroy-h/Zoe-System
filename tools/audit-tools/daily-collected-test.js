@@ -101,7 +101,7 @@ const WANT = ['collectedSetFromRecord', 'collectedMarkValueOf', 'collectedDayOfS
     'collectedTotalsOfDay', 'collectedRetentionCutoffKey', 'staleCollectedDays',
     'runAutomaticCollectedCleanup', 'openCollectedStatsModal', 'buildCollectedCardItem',
     'statsMoney', 'statsPositive', 'ledgerNumber', 'pickupBarcodeKey', 'barcodeRegistryKey', 'getZoneDateKey',
-    'appZoneParts', 'appZoneWallClockToMillis', 'sanitizeInput', 'emptyViewMessage',
+    'appZoneParts', 'appZoneWallClockToMillis', 'sanitizeInput', 'viewIsMeasurable', 'emptyViewMessage',
     'dbListenerViewIsStale', 'anyDbListenerViewIsStale',
     'renderCollectedStatsView', 'collectedCloserLabel', 'collectedClosersOfDay', 'collectedCloserOf', 'deviceCloserKey', 'barcodeEntriesOf'];
 const missing = WANT.filter((n) => !sliceFn(SRC, n));
@@ -453,7 +453,7 @@ function makeOperationSandbox(initial, now = NOW_B, sharedStore) {
         scanHistory: Object.values(clone(server[HISTORY] || {})), deletedItems: Object.values(clone(server[TRASH] || {})),
         ztoStatusLoaded: true, ztoPickupStatus: new Map(), ztoReturnedEvidence: new Map(),
         ztoState: { ztoTrashMode: { state: 'off', palmAt: 0, cookieAt: 0, failedAt: 0 }, ztoTrashModeWrote: { palmAt: 0, cookieAt: 0 } },
-        pendingRestoreId: null, activeRestoreClaims: new Map(), scanRemoveInFlight: null, closerKey: '',
+        pendingRestoreId: null, uiState: {}, viewState: {}, activeRestoreClaims: new Map(), scanRemoveInFlight: null, closerKey: '',
         dbListenerPendingPaths: new Set(), dbListenerFailedPaths: new Set(), dbListenerReportedFailures: new Set(),
         DB_LISTENER_KEY_DELETED: 'deleted', DB_LISTENER_KEY_DAILY_COLLECTED: 'dailyCollected',
         cleanupInFlight: new Set(), liveTrashClaims: new Set(), trashClaimPage: Math.random().toString(36).slice(2), cleanupOperationOwners: new Map(), cleanupJournalLive: new Map(), restoreInFlight: new Set(),
@@ -499,7 +499,7 @@ function makeOperationSandbox(initial, now = NOW_B, sharedStore) {
         PICKUP_DATE_KEY_PATTERN: /^\d{4}-\d{2}-\d{2}$/, DAILY_COLLECTED_DAY_PATTERN: /^\d{4}-\d{2}-\d{2}$/,
         getServerNow: () => now, getFormattedDate: () => shopDayKey(now),
         showToast: message => messages.push(message), refreshCurrentHistoryView() {}, closeModal() {},
-        askInApp: async () => true, updateRecentPhonesList() {}, openRecentlyDeletedModal() {}, openViewListModal() {}, viewListModalShowing: () => false,
+        askInApp: async () => true, updateRecentPhonesList() {}, openRecentlyDeletedModal() {}, renderRecentlyDeleted() {}, openViewListModal() {}, viewListModalShowing: () => false, modalIsOpen: () => false,
         generateUniqueId: (() => { let id = 0; return () => 'fixture_' + (++id); })(),
         // ⛔ `dbOp` ពិតហៅវាពេលព្យួរ ➜ stub «មិនវាស់» (ការវាស់ភាពរស់ពិតរស់ក្នុង `emu/app-network-e2e-test`)
         probeDatabaseLiveness: () => Promise.resolve(null)

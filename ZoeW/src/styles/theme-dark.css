@@ -1,7 +1,11 @@
 :root {
     --badge-old-bg: #fef3c7;
     --badge-old-text: #b45309;
-    --primary-text: var(--primary);
+    --text-muted: #55637a;
+    --success: #047857;
+    --accent-blue: #0369a1;
+    --primary-text: var(--primary-hover);
+    --warning-text: #b45309;
     --tabbar-glass-fill: linear-gradient(180deg, rgba(255, 255, 255, 0.62), rgba(255, 255, 255, 0.44));
     --tabbar-glass-edge: rgba(255, 255, 255, 0.75);
     --tabbar-glass-shadow: 0 8px 22px rgba(15, 23, 42, 0.16), 0 2px 6px rgba(15, 23, 42, 0.08), inset 0 1px 1px rgba(255, 255, 255, 0.95), inset 0 -1px 2px rgba(15, 23, 42, 0.06);
@@ -62,6 +66,7 @@
         --badge-old-bg: rgba(251, 191, 36, 0.14);
         --badge-old-text: #fbbf24;
         --primary-text: var(--ink-red);
+        --warning-text: var(--ink-amber);
         --modal-scrim: rgba(2, 6, 23, 0.72);
         --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.5);
         --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.45);
@@ -197,7 +202,7 @@
     :root[data-theme="dark"] .modal-content select:focus,
     :root[data-theme="dark"] .modal-content textarea:focus,
     :root[data-theme="dark"] .custom-date-row input[type="date"]:focus,
-    :root[data-theme="dark"] .trash-search-box:focus-within { background: #0e1729; }
+    :root[data-theme="dark"] .trash-search-box:focus-within { background: #0e1729; border-color: var(--accent-blue); }
 
     :root[data-theme="dark"] #phoneModal .modal-content input[readonly] { background: #182338; color: var(--text-muted); }
 

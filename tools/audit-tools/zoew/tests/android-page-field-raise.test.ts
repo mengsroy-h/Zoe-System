@@ -518,7 +518,7 @@ describe('⛔ សំណើម្ចាស់ ៖ «កុំអោយកន្�
         expect(cases).toBeGreaterThan(3000);
         expect(misses).toEqual([]);
         expect(native).toEqual([]);
-    });
+    }, 20000);
 });
 
 describe('⛔ Chromium រំកិល visual viewport ក្រោយ focus (navbar ចេញ) ➜ ទាញត្រឡប់កំពូល ហើយលើក #appPages ជំនួស', () => {

@@ -12,12 +12,14 @@ vi.mock('../../../../ZoeW/src/core/session-verification', () => ({ sessionUserAc
 vi.mock('../../../../ZoeW/src/core/shop-scope', () => ({ liveShopScope: () => pull.scope, shopScopePending: () => false }));
 vi.mock('../../../../ZoeW/src/domain/registry', () => ({ isBarcodeAlreadyUsed: (code: string) => code === 'OLD1' }));
 vi.mock('../../../../ZoeW/src/ui/toast', () => ({ showToast: (text: string) => { pull.toasts.push(text); } }));
-vi.mock('../../../../ZoeW/src/ui/modal', () => ({ closeModal: () => {} }));
+vi.mock('../../../../ZoeW/src/ui/modal', () => ({ closeModal: () => {}, openModalHelper: () => {} }));
 vi.mock('../../../../ZoeW/src/features/config', () => ({ isPinFlowPending: () => false }));
 vi.mock('../../../../ZoeW/src/features/pin', () => ({ requestPinBeforeConfig: () => {}, resumeInSameSession: (run: () => unknown) => run }));
 
-import { firebaseState, lookupState } from '../../../../ZoeW/src/core/state';
+import { registerModalMeta, unregisterModalMeta } from '../../../../ZoeW/src/core/modals';
+import { firebaseState, lookupState, uiState } from '../../../../ZoeW/src/core/state';
 import { pullSheetListToScanQueue } from '../../../../ZoeW/src/features/sheet-list-pull';
+import { acceptAsk, dropAsk } from '../../../../ZoeW/src/ui/ask';
 
 const freshRows = (rows: any[]) => async () => {
     lookupState.customerDataTableFetchGeneration++;
@@ -60,6 +62,39 @@ describe('ទាញបញ្ជីពី Sheet ៖ លំហូរពេញ', ()
         await pullSheetListToScanQueue();
         expect(pull.fetches).toBe(3);
         expect(pull.enqueued).toEqual([]);
+    });
+    /* សំណួរនេះលោតឡើងក្រោយរង់ចាំបណ្តាញ ➜ Enter ពីម៉ាស៊ីនស្កេនឆ្លើយ `confirm()` របស់ browser ជំនួសមនុស្ស */
+    it('សំណួរមុនដាក់ចូលជួរ ជាផ្ទាំងរបស់ App ៖ រង់ចាំមនុស្សឆ្លើយ · «ត្រឡប់ក្រោយ» ➜ មិនដាក់', async () => {
+        const native = vi.fn(() => true);
+        globalThis.confirm = native;
+        registerModalMeta('askModal', {});
+        try {
+            pull.fetch = freshRows([{ barcode: 'N1' }, { barcode: 'N2' }]);
+            const refused = pullSheetListToScanQueue();
+            await new Promise((resolve) => setTimeout(resolve, 0));
+            expect(native).not.toHaveBeenCalled();
+            expect(uiState.askQuestion.text).toMatch(/^ដាក់ 2 Barcode ពី Sheet ចូលជួរ/);
+            expect(pull.enqueued).toEqual([]);
+            dropAsk();
+            await refused;
+            expect(pull.enqueued).toEqual([]);
+
+            const accepted = pullSheetListToScanQueue();
+            await new Promise((resolve) => setTimeout(resolve, 0));
+            acceptAsk();
+            await accepted;
+            expect(pull.enqueued).toEqual([['N1', 'N2']]);
+
+            const otherShop = pullSheetListToScanQueue();
+            await new Promise((resolve) => setTimeout(resolve, 0));
+            pull.scope = 'shop-B';
+            acceptAsk();
+            await otherShop;
+            expect(pull.enqueued).toHaveLength(1);
+            expect(native).not.toHaveBeenCalled();
+        } finally {
+            unregisterModalMeta('askModal');
+        }
     });
     it('មិនមែន Sheet Lookup (ឧ. ភ្ជាប់ ZTO) ➜ មិនទាញទេ', async () => {
         pull.sheet = false;

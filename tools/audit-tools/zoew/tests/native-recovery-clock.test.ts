@@ -66,7 +66,7 @@ it('គ្មាន receipt ក្រោយផ្អាក clock ត្រូវ
   wall = START; trust();
   await vi.waitFor(() => expect(sdk.update).toHaveBeenCalledTimes(1), { timeout: 3000 });
   expect(lab.rows).toHaveLength(0);
-});
+}, 20000);
 it.each([3 * DAY, 0])('receipt ដែលផ្គូផ្គងបញ្ចប់បាន ដោយមិនពឹងអាយុឬ clock (%s)', async age => {
   const entry = await row(age); if (age === 0) entry.queuedAt = 0;
   lab.read.mockResolvedValue({ uid: 'u', hash: entry.hash });

@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { useVirtualizer } from '@tanstack/react-virtual';
+import { measureElement, observeElementOffset, observeElementRect, useVirtualizer, type Virtualizer } from '@tanstack/react-virtual';
 import { dataState, firebaseState, uiState } from '../../../core/state';
 import { getServerNow } from '../../../core/clock';
 import { sessionVerificationRequired, sessionUserActionAllowed } from '../../../core/session-verification';
@@ -12,9 +12,36 @@ import { act, onAct } from '../../actions';
 import { HISTORY_PAGE_ROWS, historyRenderCap, historyRowsWindowed } from '../../../ui/history-render';
 import { buildHistoryRowModel } from './rowModel';
 import { HistoryRow } from './HistoryRow';
+import { ReadingPlace, browserKeepsReadingPlace } from './ReadingPlace';
 import { elementOf, setElementScrollTop } from '../../refs';
 
 const TWENTY_FOUR_HOURS_MS = 24 * 60 * 60 * 1000;
+
+const ROW_ESTIMATE_PX = 160;
+
+type HistoryRows = Virtualizer<HTMLDivElement, HTMLTableRowElement>;
+
+function placeWhileHidden(): Pick<HistoryRows['options'], 'observeElementRect' | 'observeElementOffset'> {
+    let tell = (_top: number, _moving: boolean) => {};
+    return {
+        observeElementRect: (rows, report) => {
+            let hidden = false;
+            return observeElementRect(rows, (rect) => {
+                if (!(rect.height > 0)) { hidden = true; return; }
+                if (hidden) { hidden = false; tell(rows.scrollElement!.scrollTop, false); }
+                report(rect);
+            });
+        },
+        observeElementOffset: (rows, report) => {
+            let top = 0;
+            tell = (now, moving) => {
+                if (rows.scrollElement!.clientHeight > 0) top = now;
+                report(top, moving);
+            };
+            return observeElementOffset(rows, (now, moving) => tell(now, moving));
+        }
+    };
+}
 
 const HISTORY_VIEW_FIELDS = ['historyView', 'historyRenderSeq', 'historyRenderLimit', 'historyViewKey'] as const;
 
@@ -30,12 +57,17 @@ export function HistoryTableBody() {
         const list = keySource.view;
         return list?.[list.length - index - 1]?.id ?? index;
     }, [keySource]);
+    const [place] = useState(placeWhileHidden);
     const virtualizer = useVirtualizer<HTMLDivElement, HTMLTableRowElement>({
+        ...place,
         enabled: windowed && shown > 0,
         count: shown,
         getScrollElement: () => elementOf('tableResponsive') as HTMLDivElement | null,
         getItemKey,
-        estimateSize: () => 160,
+        anchorTo: windowed && (elementOf('tableResponsive')?.scrollTop ?? 0) > 0 ? 'end' : 'start',
+        scrollEndThreshold: -1,
+        estimateSize: () => ROW_ESTIMATE_PX,
+        measureElement: (row, entry, list) => measureElement(row, entry, list) || (list.itemSizeCache.get(getItemKey(list.indexFromElement(row))) ?? ROW_ESTIMATE_PX),
         overscan: 10,
         scrollMargin: headerHeight,
         useAnimationFrameWithResizeObserver: true,
@@ -52,6 +84,14 @@ export function HistoryTableBody() {
         return () => observer.disconnect();
     }, [windowed]);
     useLayoutEffect(() => {
+        if (!windowed) return;
+        queueMicrotask(() => {
+            const fresh = virtualizer.getVirtualItems().filter((row) => !virtualizer.itemSizeCache.has(row.key));
+            const heights = fresh.map((row) => virtualizer.elementsCache.get(row.key)?.offsetHeight ?? 0);
+            fresh.forEach((row, at) => { if (heights[at] > 0) virtualizer.resizeItem(row.index, heights[at]); });
+        });
+    }, [windowed, keySource, virtualizer]);
+    useLayoutEffect(() => {
         if (windowed) virtualizer.scrollToOffset(0);
         else setElementScrollTop(elementOf('tableResponsive'), 0);
     }, [windowed, history.historyViewKey, virtualizer]);
@@ -60,7 +100,7 @@ export function HistoryTableBody() {
     if (view.length === 0) {
         return (
             <tr>
-                <td colSpan={4} style={{ textAlign: 'center', color: '#888', padding: '16px' }}>
+                <td colSpan={4} style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '16px' }}>
                     {emptyViewMessage([DB_LISTENER_KEY_HISTORY], '📦 គ្មានទិន្នន័យបង្ហាញទេ')}
                 </td>
             </tr>
@@ -90,7 +130,7 @@ export function HistoryTableBody() {
     }
     if (windowed && virtualRows.length) rows.push(<HistorySpacer key="history-after" height={virtualizer.getTotalSize() - (virtualRows[virtualRows.length - 1].end - headerHeight)} />);
     if (stop > 0) rows.push(<HistoryMoreRow key="history-more" more={stop} shown={view.length - stop} />);
-    return <>{rows}</>;
+    return <>{rows}{!windowed && !browserKeepsReadingPlace && <ReadingPlace />}</>;
 }
 
 function HistorySpacer({ height }: { height: number }) {
@@ -115,7 +155,7 @@ function HistoryMoreRow({ more, shown }: { more: number; shown: number }) {
         return () => { fired = true; io.disconnect(); };
     }, [shown, sessionBlocked]);
     return (
-        <tr className="history-more-row" ref={ref}>
+        <tr className="history-more-row" ref={ref} style={{ overflowAnchor: 'none' }}>
             <td colSpan={4} style={{ textAlign: 'center', padding: '10px' }}>
                 <button type="button" className="btn-sm history-more-btn" onClick={onAct('showMoreHistoryRows')}>⬇️ បង្ហាញ {Math.min(more, HISTORY_PAGE_ROWS)} ជួរទៀត (នៅសល់ {more})</button>
             </td>

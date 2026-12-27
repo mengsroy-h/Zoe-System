@@ -1,13 +1,14 @@
-// A828 · ប្រអប់ស្វែងរកលេខទូរស័ព្ទទាំង ៥ (ទំព័រដើម · លេខស្នើ · បានបញ្ចូលថ្ងៃនេះ · ទីតាំង · ធុងសំរាម) ប្រើច្បាប់តែមួយ។
+// A828 · ប្រអប់ស្វែងរកលេខទូរស័ព្ទទាំង ៦ (ទំព័រដើម · លេខស្នើ · បានបញ្ចូលថ្ងៃនេះ · ទីតាំង · ធុងសំរាម · តារាងអតិថិជន) ប្រើច្បាប់តែមួយ។
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { refTo } from '../../../../ZoeW/src/app/refs';
 import { phoneSearchKeyDown, pickPhoneSuggestion } from '../../../../ZoeW/src/app/behaviors/phone-search';
-import { dataState, firebaseState, uiState } from '../../../../ZoeW/src/core/state';
+import { dataState, firebaseState, lookupState, uiState } from '../../../../ZoeW/src/core/state';
+import { filterCustomerDataTable } from '../../../../ZoeW/src/features/customer-table';
 import { collectPhoneSuggestions, renderPhoneSuggestions, searchByPhone } from '../../../../ZoeW/src/features/phone-suggest';
-import { trashGroupMatchesQuery } from '../../../../ZoeW/src/features/trash';
+import { renderRecentlyDeleted, trashGroupMatchesQuery } from '../../../../ZoeW/src/features/trash';
 import { renderEntryList, renderLockerList } from '../../../../ZoeW/src/ui/entry-list';
 
-const FIELDS = ['searchPhoneInput', 'entryListSearchInput', 'lockerListSearchInput'] as const;
+const FIELDS = ['searchPhoneInput', 'entryListSearchInput', 'lockerListSearchInput', 'customerDataTableSearchInput'] as const;
 const NOW = Date.parse('2026-12-24T15:00:00+07:00');
 const TAIL = '0978554321', OTHER = '022000002', TWO = '012345678/0968550007';
 const khmer = (digits: string) => digits.replace(/[0-9]/g, (d) => String.fromCharCode(0x17E0 + Number(d)));
@@ -18,7 +19,13 @@ const BOXES: Record<string, (query: string) => string[]> = {
     'លេខស្នើ': (query) => phones(collectPhoneSuggestions(query)),
     'បានបញ្ចូលថ្ងៃនេះ': (query) => { type('entryListSearchInput', query); renderEntryList(); return phones(uiState.entryListView); },
     'ទីតាំង': (query) => { type('lockerListSearchInput', query); renderLockerList(); return phones(uiState.lockerListView?.rows); },
-    'ធុងសំរាម': (query) => phones(dataState.scanHistory.filter((item) => trashGroupMatchesQuery({ phone: item.phone, codes: item.barcodes.map((b: any) => b.code) }, query.trim().toLowerCase())))
+    'ធុងសំរាម': (query) => phones(dataState.scanHistory.filter((item) => trashGroupMatchesQuery({ phone: item.phone, codes: item.barcodes.map((b: any) => b.code) }, query.trim().toLowerCase()))),
+    'តារាងអតិថិជន': (query) => {
+        lookupState.customerDataTableRows = dataState.scanHistory.map((item: any) => ({ barcode: item.barcodes[0].code, phone: item.phone, cod: 0, dod: 0 })) as any;
+        type('customerDataTableSearchInput', query);
+        filterCustomerDataTable();
+        return phones(lookupState.customerTableView?.rows);
+    }
 };
 
 beforeEach(() => {
@@ -33,6 +40,7 @@ beforeEach(() => {
 afterEach(() => {
     for (const name of FIELDS) { refTo(name)(null); document.getElementById(name)?.remove(); }
     dataState.scanHistory = [];
+    Object.assign(lookupState, { customerDataTableRows: null, customerTableView: null });
     vi.useRealTimers();
 });
 
@@ -62,6 +70,32 @@ it('អត្ថបទដែលមិនមែនលេខទូរស័ព្�
     expect(BOXES['ធុងសំរាម']('ztx1')).toEqual([OTHER]);
     expect(BOXES['បានបញ្ចូលថ្ងៃនេះ']('zz022')).toEqual([]);
     expect(BOXES['ធុងសំរាម']('zz022')).toEqual([]);
+});
+
+describe('A945 ៖ Barcode វាយជាលេខខ្មែរ (keyboard ខ្មែរលើទូរស័ព្ទ ឬកុំព្យូទ័រ)', () => {
+    const CODES = ['77161234567890', '77169999888877', 'SPXKH0277100555'];
+    const trash = (query: string) => { uiState.deletedSearchQuery = query; renderRecentlyDeleted(); return phones(uiState.trashView?.rows?.map((row: any) => ({ phone: row.phone ?? row.group?.phone }))); };
+    beforeEach(() => {
+        dataState.scanHistory.forEach((item: any, i) => { item.barcodes[0].code = CODES[i]; });
+        dataState.deletedItems = dataState.scanHistory.map((item: any, i) => ({ ...item, id: 'd' + i, trashReason: 'delete', isFromDeletion: true, deletedAt: NOW - i })) as any;
+        uiState.trashReasonFilter = '';
+    });
+    afterEach(() => { dataState.deletedItems = []; uiState.deletedSearchQuery = ''; });
+
+    it.each([['បានបញ្ចូលថ្ងៃនេះ', BOXES['បានបញ្ចូលថ្ងៃនេះ']], ['ធុងសំរាម', trash], ['តារាងអតិថិជន', BOXES['តារាងអតិថិជន']]] as Array<[string, (query: string) => string[]]>)('⛔ %s ៖ លេខពេញ · កន្ទុយ · អក្សរលាយលេខ ➜ រកឃើញដូចលេខឡាតាំង', (_name, search) => {
+        const seen = (query: string) => [search(query), search(khmer(query))];
+        expect(seen('77161234567890')).toEqual([[TAIL], [TAIL]]);
+        expect(seen('99888877')).toEqual([[OTHER], [OTHER]]);
+        expect(seen(' 7716')).toEqual([[OTHER, TAIL].sort(), [OTHER, TAIL].sort()]);
+        expect(seen('spxkh02771')).toEqual([[TWO], [TWO]]);
+        expect(seen('5550000')).toEqual([[], []]);
+    });
+
+    it('Barcode ចាស់ដែលរក្សាទុកជាលេខខ្មែរ ➜ នៅរកឃើញតាមលេខទាំង ២', () => {
+        (dataState.scanHistory[0] as any).barcodes[0].code = khmer(CODES[0]);
+        (dataState.deletedItems[0] as any).barcodes = [{ code: khmer(CODES[0]) }];
+        for (const query of [CODES[0], khmer(CODES[0])]) expect([BOXES['បានបញ្ចូលថ្ងៃនេះ'](query), trash(query)]).toEqual([[TAIL], [TAIL]]);
+    });
 });
 
 it.each(['+855 4321', '8554321', '4321'])('លេខស្នើ «%s» ៖ កន្ទុយត្រូវ ➜ មុន · ផ្តើមត្រូវ ➜ បន្ទាប់ · នៅកណ្តាល ➜ ក្រោយ ទោះកញ្ចប់ទាំងនោះថ្មីជាង', (query) => {

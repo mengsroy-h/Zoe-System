@@ -10,7 +10,7 @@ const day = '2026-11-18';
 const body = () => document.body.textContent || '';
 beforeEach(() => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-    dbListenerFailedPaths.clear(); dbListenerPendingPaths.clear();
+    dbListenerFailedPaths.clear(); dbListenerPendingPaths.clear(); firebaseState.isDatabaseInitialized = true;
     uiState.monthlyReportMonth = '2026-11';
     uiState.modalDisplay = { monthlyReportModal: 'flex' };
     dataState.dailyRevenueData = { [day]: { codDollar: 10, dodDollar: 2, totalCount: 1 } };

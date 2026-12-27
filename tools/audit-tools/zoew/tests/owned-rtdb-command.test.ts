@@ -27,7 +27,7 @@ function fakeRuntime(options: Record<string, any> = {}) {
         now: () => clock, delay: async (ms: number) => { clock += ms; },
         verifyJar() { if (options.jarMissing) { const e: any = new Error('Prepared RTDB JAR unavailable'); e.code = 'OWNED_RUNTIME_UNAVAILABLE'; throw e; } return { jar: '/verified/emulator.jar', sha256: (++jarChecks > 1 && options.jarDrift ? 'b' : 'a').repeat(64) }; },
         portFree: async () => { if (options.foreign || active) throw new Error('EADDRINUSE foreign or live engine'); },
-        launch: (_jar: string, _env: unknown, _log: string, heap = 512) => { launchedHeap = options.forceHeap || heap; events.push(['launch']); const h = handle('engine'); active++; return h; },
+        launch: (_jar: string, _env: unknown, log: string, heap = 512) => { launchedHeap = options.forceHeap || heap; events.push(['launch']); if (options.engineLog) fs.writeFileSync(log, options.engineLog); const h = handle('engine'); active++; return h; },
         identity: (pid: number) => ({ pid, start: options.changed ? 'changed' : '100', state: 'S', exe: '/java', args: ['java', ...helper.javaArguments('/verified/emulator.jar', launchedHeap)] }),
         ownsListener: () => options.listener !== false,
         readyRead: async () => { if (options.changeAfterRead) options.changed = true; return options.ready !== false; },
@@ -85,6 +85,26 @@ it('original command failure remains exact nonzero while a clean next scope may 
     const x = await execute({ code: 17 }); expect(x.result.code).toBe(17); expect(x.result.report.childResult.code).toBe(17); expect(x.result.report.cleanup).toBe(true);
     const next = await execute({}, { RUNALL_STRICT: '1' }, x.state); expect(next.result.code).toBe(0); expect(next.events.filter(x => x[0] === 'command')).toHaveLength(1);
 });
+const logLine = (level: string, text: string) => '21:12:05.123 [NamespaceSystem-akka.actor.default-dispatcher-5] ' + level + ' com.firebase.core.namespace.NamespaceActor - ' + text;
+it('emulator ជួបកំហុសខាងក្នុង ➜ របាយការណ៍នៃការធ្លាក់មានបន្ទាត់របស់វា (log លើ runner បាត់ពេល job ចប់)', async () => {
+    const engineLog = ['WARNING: A terminally deprecated method in sun.misc.Unsafe has been called', logLine('INFO', 'demo successfully activated'),
+        logLine('ERROR', 'Namespace failure for demo'), 'java.lang.IllegalStateException: boom', ...Array.from({ length: 30 }, (_, i) => '\tat com.firebase.Frame' + i), 'Caused by: java.lang.OutOfMemoryError: Java heap space',
+        '\tat com.firebase.Cause0', '', logLine('WARN', 'slow ' + 'x'.repeat(900)), logLine('INFO', 'demo stopped')].join('\n');
+    const { report, directory } = (await execute({ code: 1, engineLog })).result;
+    expect(report.engineLog).toEqual([logLine('ERROR', 'Namespace failure for demo'), 'java.lang.IllegalStateException: boom', '\tat com.firebase.Frame0', '\tat com.firebase.Frame1', '\tat com.firebase.Frame2', '\tat com.firebase.Frame3',
+        'Caused by: java.lang.OutOfMemoryError: Java heap space', '\tat com.firebase.Cause0', logLine('WARN', 'slow ' + 'x'.repeat(900)).slice(0, 300)]);
+    expect(JSON.parse(fs.readFileSync(path.join(directory, 'result.json'), 'utf8')).engineLog).toEqual(report.engineLog);
+});
+it('បន្ទាត់របស់ emulator មានកម្រិត ៖ ដើម ១៦ និងចុង ៨ · គ្មាន log ➜ null · PASS ➜ មិនរាយ', async () => {
+    const many = Array.from({ length: 5000 }, (_, i) => logLine('ERROR', 'n' + i)).join('\n');
+    const { report } = (await execute({ code: 1, engineLog: many })).result;
+    expect(report.engineLog).toHaveLength(25);
+    expect([0, 15, 16, 17, 24].map(i => report.engineLog[i])).toEqual([logLine('ERROR', 'n0'), logLine('ERROR', 'n15'), '… 4976 …', logLine('ERROR', 'n4992'), logLine('ERROR', 'n4999')]);
+    expect((await execute({ code: 1 })).result.report.engineLog).toBeNull();
+    const quiet = (await execute({ code: 1, engineLog: logLine('INFO', 'fine') })).result.report; expect(quiet.engineLog).toEqual([]);
+    expect((await execute({ engineLog: many })).result.report).not.toHaveProperty('engineLog');
+    expect((await execute({ foreign: true })).result.report).not.toHaveProperty('engineLog');
+});
 it('STRICT missing runtime fails without a child; nonSTRICT reports only UNRUN', async () => {
     const strict = await execute({ jarMissing: true }); expect(strict.result.code).toBe(1); expect(strict.result.report.commandStarted).toBe(false);
     const local = await execute({ jarMissing: true }, {}); expect(local.result.code).toBe(0); expect(local.result.report.status).toBe('UNRUN'); expect(local.events).toEqual([]);
@@ -97,6 +117,16 @@ it('conflicting external origin cannot bypass owned runtime in CI', async () => 
 });
 it('readiness HTTP response alone cannot adopt a foreign listener', async () => {
     const x = await execute({ listener: false }); expect(x.result.code).toBe(1); expect(x.events.filter(x => x[0] === 'command')).toEqual([]); expect(x.active()).toBe(0);
+});
+// A931 ៖ the emulator checks the writes of one batch in parallel threads that share one unguarded list ➜ on the JVM of CI an internal
+// error closed the shop for half a minute and a money check failed although the App was right.
+const oneWorker = '-Dakka.actor.default-dispatcher.fork-join-executor.parallelism-factor=0.01';
+it.each([512, 1024])('A931 ៖ the emulator (heap %s) checks rules with one worker, set before the JAR so the JVM reads it', heap => {
+    const args = helper.javaArguments('/verified/jar', heap);
+    expect(args).toContain(oneWorker);
+    expect(args.indexOf(oneWorker)).toBeLessThan(args.indexOf('-jar'));
+    const workflow = fs.readFileSync(path.join(repo, '.github/workflows/f03-native-diagnostic.yml'), 'utf8');
+    expect(workflow, 'workflow វាស់ F03 បើក emulator ដោយការកំណត់ដដែល').toContain(`'${oneWorker}'`);
 });
 it('exact identity binds start, executable and every Java argument', () => {
     const owner = { pid: 2, start: '3', exe: '/java', args: ['java', '-Xmx512m'] }; expect(helper.identityMatches(owner, { ...owner })).toBe(true);
@@ -119,7 +149,7 @@ it('listener tables: a host without IPv6 has no tcp6 table, yet the tcp table st
     expect(helper.listenerMatches(helper.listenerTables(none.exists, none.read), ['socket:[777]'])).toBe(false);
 });
 it('per-JVM heap remains512 and inherited Java option injection is removed only for owned Java', () => {
-    expect(helper.javaArguments('/verified/jar')).toEqual(['-Xmx512m', '-jar', '/verified/jar', '--port', '9000', '--host', '127.0.0.1']);
+    expect(helper.javaArguments('/verified/jar')).toEqual(['-Xmx512m', oneWorker, '-jar', '/verified/jar', '--port', '9000', '--host', '127.0.0.1']);
     const env = { JAVA_TOOL_OPTIONS: '-Xmx1g', JDK_JAVA_OPTIONS: 'x', _JAVA_OPTIONS: 'x', KEEP: 'yes' }; expect(helper.javaEnvironment(env)).toEqual({ KEEP: 'yes' }); expect(env.JAVA_TOOL_OPTIONS).toBe('-Xmx1g');
 });
 it('helper import is require-safe and unknown CLI arguments fail without starting a runtime', () => {
@@ -269,7 +299,7 @@ it.each([512, 1024])('launch ពិតផ្ញើ heap%s ទៅ spawn ដោយ
         await handle.spawned; expect(await handle.exit).toEqual({ code: 0, signal: null });
         expect(calls).toHaveLength(1);
         expect(calls[0].command).toBe('java');
-        expect(calls[0].args).toEqual(['-Xmx' + heap + 'm', '-jar', '/verified/emulator.jar', '--port', '9000', '--host', '127.0.0.1']);
+        expect(calls[0].args).toEqual(['-Xmx' + heap + 'm', oneWorker, '-jar', '/verified/emulator.jar', '--port', '9000', '--host', '127.0.0.1']);
         expect(calls[0].options.env).toEqual({ KEEP: 'yes' });
         expect(calls[0].options.shell).toBe(false); expect(calls[0].options.detached).toBe(false);
         expect(calls[0].options.stdio[0]).toBe('ignore');

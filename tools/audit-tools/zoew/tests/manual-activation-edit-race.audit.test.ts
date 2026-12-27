@@ -48,7 +48,7 @@ for (const outcome of ['failure', 'success', 'error']) for (const change of ['in
         const expectedInput = change === 'input-restored' ? 'ZOEKEY-synthetic-first' : 'ZOEKEY-synthetic-second';
         expect(current!()).toBe(change === 'none');
         if (outcome === 'error') reject(new Error('synthetic verification unavailable'));
-        else resolve({ valid: outcome === 'success', reason: 'network' });
+        else resolve({ valid: outcome === 'success', reason: 'revoked' });
         await pending;
         expect(fields.activationKeyInput).toBe(change === 'none' ? (outcome === 'error' ? 'ZOEKEY-synthetic-first' : '') : expectedInput);
         expect(viewState.activationBusy).toBe(false);

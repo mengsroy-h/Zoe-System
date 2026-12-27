@@ -4,10 +4,10 @@ const { video, frames, decode, connect, toast } = vi.hoisted(() => ({
     frames: [] as Array<() => void>, decode: vi.fn(), connect: vi.fn(), toast: vi.fn()
 }));
 vi.mock('../../../../ZoeW/src/app/refs', () => ({ videoElement: () => video, setFieldValue: vi.fn() }));
-vi.mock('../../../../ZoeW/src/features/app-lock', () => ({ noteAppLockExcuse: vi.fn() }));
+vi.mock('../../../../ZoeW/src/features/app-lock', () => ({ noteAppLockExcuse: vi.fn(), endAppLockExcuse: vi.fn() }));
 vi.mock('../../../../ZoeW/src/features/config', () => ({ connectSetupPayload: connect, parseSetupLinkText: () => ({ parsed: { config: 'old' } }) }));
 vi.mock('../../../../ZoeW/src/ui/modal', () => ({ openModalHelper: vi.fn(), closeModal: vi.fn() }));
-vi.mock('../../../../ZoeW/src/ui/toast', () => ({ showToast: toast }));
+vi.mock('../../../../ZoeW/src/ui/toast', () => ({ showToast: toast, reannounceOrShowToast: toast }));
 vi.mock('../../../../ZoeW/src/platform/document-io', () => ({ createScratchCanvas: () => ({ width: 0, height: 0, getContext: () => ({ drawImage: vi.fn() }) }), loadScratchImage: vi.fn() }));
 vi.mock('../../../../ZoeW/src/services/scan-engine', () => ({
     scanEngineReady: () => true, buildReaderOptions: () => ({}), CONFIG_QR_FORMAT_NAMES: [], CONFIG_QR_SCAN_WIDTH: 640,

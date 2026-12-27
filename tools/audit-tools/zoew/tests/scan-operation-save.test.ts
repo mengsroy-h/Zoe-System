@@ -398,10 +398,19 @@ describe('saveScanOperation', () => {
         expect(Object.keys(bench.memory.get(CLAIMS))).toEqual([DAY + '_c_' + PHONE]);
     });
 
-    it('ជួរក្នុងម៉ាស៊ីនកំពុងមានការងារ ➜ បោះបង់ គ្មានប្រាក់', async () => {
+    it('ជួរកំពុងមានការងារដែលមិនចប់ (ម៉ាស៊ីន និង Server) ➜ បោះបង់ គ្មានប្រាក់ ជួរនៅដដែល', async () => {
+        const busy = { id: 'row_old', phone: PHONE, scanDate: DAY, isClosed: false, barcodes: [{ code: 'OLD0001', createdAt: 1, cod: 0, dod: 0, isClosed: false }], scanPending: { intent: 'x' } };
+        dataState.scanHistory = [JSON.parse(JSON.stringify(busy))] as any; bench.memory.put(H + '/row_old', busy);
+        const handle = await claimed();
+        expect([await saveScanOperation(handle, PHONE, 'A'), lifecycle(handle), bench.money(), bench.memory.get(H)]).toEqual(['unknown', CLOSED_UNSAVED, NONE, { row_old: busy }]);
+    }, 10000);
+
+    it('ម៉ាស៊ីនឃើញជួរកំពុងមានការងារ តែ Server គ្មានជួរនោះទៀត ➜ ជួរថ្មី ប្រាក់ម្តង', async () => {
         dataState.scanHistory = [{ id: 'row_old', phone: PHONE, scanDate: DAY, isClosed: false, barcodes: [], scanPending: { intent: 'x' } }] as any;
         const handle = await claimed();
-        expect([await saveScanOperation(handle, PHONE, 'A'), lifecycle(handle), bench.money(), bench.memory.get(H)]).toEqual(['unknown', CLOSED_UNSAVED, NONE, null]);
+        expect([await saveScanOperation(handle, PHONE, 'A'), bench.money()]).toEqual([true, ONE]);
+        const rows = Object.values(bench.memory.get(H)) as any[];
+        expect([rows.length, rows[0].id === 'row_old', rows[0].barcodes.map((barcode: any) => barcode.code)]).toEqual([1, false, [handle.record.barcode]]);
     });
 
     it('ភស្តុតាងប្រើមិនបាន ➜ unknown ដោយមិនអាន', async () => {

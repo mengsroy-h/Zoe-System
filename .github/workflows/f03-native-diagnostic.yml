@@ -98,6 +98,7 @@ jobs:
           }
           function javaArguments(owner) {
               return ['-Xmx' + diagnosticHeap(owner.maxHeapMiB) + 'm', '-Xlog:gc*:file=' + owner.gcLog + ':utctime,uptimemillis,level,tags:filecount=1,filesize=8M',
+                  '-Dakka.actor.default-dispatcher.fork-join-executor.parallelism-factor=0.01',
                   '-jar', owner.jar, '--port', String(owner.port), '--host', '127.0.0.1'];
           }
           function identityMatches(owner, stat, args) {

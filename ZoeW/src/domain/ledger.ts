@@ -246,6 +246,17 @@ export function ledgerPriorSeen(record, prior) {
     return prior.some((token) => seen.indexOf(token) !== -1);
 }
 
+export function ledgerReceiptsStand(record) {
+    const tokens = Object.keys(ledgerOpRingOf(record));
+    if (tokens.length < LEDGER_OP_RING_MAX) return false;
+    const receipts = Object.keys(record.ded && typeof record.ded === 'object' ? record.ded : {}).flatMap((trashId) => {
+        const entry = ledgerDedOf(record, trashId);
+        return entry ? [ledgerEventToken(trashId, entry.at, 'd'), ledgerEventToken(trashId, entry.at, 'u')] : [];
+    });
+    return tokens.every((token) => !/^op_k[du][0-9a-z]{14}$/.test(token) || receipts.includes(token))
+        && (receipts.length > 0 || tokens.every((token) => /^op_m[0-9a-f]{32}$/.test(token)));
+}
+
 export function ledgerDedOf(record, trashId): LedgerDeduction | null {
     const ded = record && typeof record === 'object' && record.ded && typeof record.ded === 'object' ? record.ded : null;
     const entry = ded && typeof trashId === 'string' ? ded[trashId] : null;
@@ -313,10 +324,12 @@ export function ledgerEventDecision(daily, mode, record, trashId, at, prior, ded
     const tokenU = ledgerEventToken(trashId, at, 'u');
     const entry = ledgerDedOf(record, trashId);
     const same = !!entry && entry.at === at;
+    const untouchedSince = (tokens) => ledgerPriorSeen(record, tokens)
+        || Array.isArray(tokens) && tokens.length > 0 && !(entry && entry.at > at) && ledgerReceiptsStand(record);
     if (mode !== 'undo') {
         if (same) return { state: entry.back ? 'restored' : 'already', entry };
         if (ledgerTokenSeen(record, tokenD)) return { state: 'already' };
-        if (prior && !ledgerPriorSeen(record, prior)) return { state: 'unknown' };
+        if (prior && !untouchedSince(prior)) return { state: 'unknown' };
         return { state: 'apply', sign: -1 };
     }
     if (same && entry.back) return { state: 'already', undo: entry.undo, entry };
@@ -324,11 +337,11 @@ export function ledgerEventDecision(daily, mode, record, trashId, at, prior, ded
     if (daily) {
         if (ledgerTokenSeen(record, tokenU)) return { state: 'already', undo: true };
         if (ledgerTokenSeen(record, tokenD)) return { state: 'unknown' };
-        return { state: ledgerPriorSeen(record, prior) ? 'absent' : 'unknown' };
+        return { state: untouchedSince(prior) ? 'absent' : 'unknown' };
     }
     if (ledgerTokenSeen(record, tokenU)) return { state: 'already' };
-    if (prior && !ledgerPriorSeen(record, prior)) return { state: 'unknown' };
-    if (deductionPrior && !ledgerTokenSeen(record, tokenD)) return { state: ledgerPriorSeen(record, deductionPrior) ? 'absent' : 'unknown' };
+    if (prior && !untouchedSince(prior)) return { state: 'unknown' };
+    if (deductionPrior && !ledgerTokenSeen(record, tokenD)) return { state: untouchedSince(deductionPrior) ? 'absent' : 'unknown' };
     return { state: 'unknown' };
 }
 

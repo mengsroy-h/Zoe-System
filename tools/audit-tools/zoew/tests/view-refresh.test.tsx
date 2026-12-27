@@ -20,7 +20,7 @@ const recall = () => [...byId('historyTableBody').querySelectorAll('.call-btn-re
 
 beforeEach(() => {
     vi.useFakeTimers({ now: NOW, toFake: ['setTimeout', 'clearTimeout', 'Date'] });
-    Object.assign(firebaseState, { serverClockTrusted: true, serverTimeOffsetMs: 0 });
+    Object.assign(firebaseState, { serverClockTrusted: true, serverTimeOffsetMs: 0, isDatabaseInitialized: true });
     Object.assign(uiState, { currentFilterMode: 'today', customFilterDate: '', lockerFilterValue: '', lastRecallSignature: '', pendingHistoryViewRefresh: null, entryScanMode: 'parcel', currentAppPage: 'data' });
     dataState.scanHistory = [] as any;
     mount(<><PageData /><PageEntry /></>);

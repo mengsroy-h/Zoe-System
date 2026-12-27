@@ -1330,6 +1330,31 @@ function emuRunnerTargets(runAll) {
         'រកឃើញ ' + hits.length + ' ៖\n        ' + hits.slice(0, 10).join('\n        '));
 })();
 
+// ── អក្ខរាវិរុទ្ធខ្មែរក្នុងអត្ថបទ App ──────────────────────────────────────────────────────────
+// ⛔ ពាក្យខ្វះសញ្ញា ឬសរសេរតាមសំឡេង («ដាចការ» គ្មាន «់») មិនធ្វើឲ្យកូដខូច ហើយគ្មានតេស្តណាអានវា ➜ អ្នកប្រើឃើញជារៀងរាល់ដងដែល Server ដាច់។
+// បញ្ជីខាងក្រោមមានតែទម្រង់ដែលគ្មានន័យផ្សេង (lookbehind `(?<!្)` ៖ «ភ្លឺ» មាន «លឺ» ជាជើងអក្សរ) ⛔ មិនបន្ថែមពាក្យដែលវចនានុក្រមទទួលទាំង ២ ទម្រង់។
+(function () {
+    const WRONG = [
+        ['\u178A\u17B6\u1785(?!\u17CB)', 'ដាច់'], ['(?<!\u17D2)\u179B\u17BA', 'ឮ'], ['\u179F(?:\u1798\u17D2\u179B|\u17C6\u179B)\u17C1\u1784', 'សំឡេង'],
+        ['\u178F\u17D2\u179A\u179B\u1794\u17CB', 'ត្រឡប់'], ['\u17A2\u17C4\u1799', 'ឲ្យ'], ['\u179F\u17C6\u179A\u17B6\u1794\u17CB', 'សម្រាប់'],
+        ['\u1785\u17C6\u179B\u1784', 'ចម្លង'], ['\u178F\u17C6\u179B\u17C3', 'តម្លៃ'], ['\u1796\u178F\u17CC\u1798\u17B6\u1793', 'ព័ត៌មាន'],
+        ['\u1796\u17B7\u1793\u17B7\u178F(?!\u17D2\u1799)', 'ពិនិត្យ'], ['\u1780\u1789\u17D2\u1785\u1794(?!\u17CB)', 'កញ្ចប់'], ['\u1785\u17B6\u179F(?!\u17CB)', 'ចាស់']
+    ].map(([wrong, right]) => [new RegExp(wrong), right]);
+    const misspelled = (text) => WRONG.filter(([re]) => re.test(text)).map(([re, right]) => text.match(re)[0] + ' ➜ ' + right);
+    check(misspelled('\u178A\u17B6\u1785\u1780\u17B6\u179A').length === 1 && misspelled('ដាច់ការ · ភ្លឺ · ឮសំឡេង · ត្រឡប់ · ពិនិត្យ · កញ្ចប់ចាស់').length === 0,
+        'probe ៖ ការស្កេនចាប់ពាក្យខ្វះសញ្ញា ហើយមិនចាប់ពាក្យត្រឹមត្រូវ (ទិសផ្ទុយ)', JSON.stringify(misspelled('ដាច់ការ · ភ្លឺ · ឮសំឡេង · ត្រឡប់ · ពិនិត្យ · កញ្ចប់ចាស់')));
+    const files = ['ZoeKeyGen/app.js', 'ZoeKeyGen/index.html', 'ZoeW/app.js', 'ZoeW/index.html', 'ZoeW/guide.html', 'ZoeW/public/guide.html', 'ZoeW/announcements.json', 'ZoeW/public/announcements.json']
+        .filter((f) => fs.existsSync(path.join(ROOT, f)));
+    const hits = [];
+    files.forEach((f) => {
+        fs.readFileSync(path.join(ROOT, f), 'utf8').split('\n').forEach((line, i) => {
+            misspelled(line).forEach((hit) => hits.push(f + ':' + (i + 1) + '  ' + hit));
+        });
+    });
+    check(files.includes('ZoeKeyGen/app.js') && files.includes('ZoeW/app.js') && files.some((f) => /guide\.html$/.test(f)), 'ជាន់អប្បបរមា ៖ ស្កេនអត្ថបទ App ទាំង ២ និងសៀវភៅណែនាំ រកពាក្យសរសេរខុស', files.join(' · '));
+    check(hits.length === 0, '⛔ អត្ថបទ App គ្មានពាក្យខ្មែរសរសេរខុស — App ទាំង ២ និងសៀវភៅណែនាំ', 'រកឃើញ ' + hits.length + ' ៖\n        ' + hits.slice(0, 10).join('\n        '));
+})();
+
 // ════════════════════════════════════════════════════════════════════════
 // ⛔ អត្ថបទក្នុង App មិននិយាយពីអ្វីដែល «លែងមាន» ឬ «ធ្លាប់ដក» (ច្បាប់ ៧ · សំណើម្ចាស់គម្រោង ៖ «ក្នុង App ទាំងអស់កុំ mention អ្វីដែលលែងមាន
 //    អ្វីដែលធ្លាប់ដក») ➜ សរសេរតែ «វាដើរបែបនេះ» (បច្ចុប្បន្នកាល)។ វាស់បាន ៖ កំណត់ចំណាំកំណែក្នុង 🔔 រាយ «លែងបាំងរបា…ទៀតហើយ» ·
@@ -1348,6 +1373,8 @@ function emuRunnerTargets(runAll) {
     const NOTE_CHANGE_RE = /ពង្រឹង|កែលម្អ|កែ(?:ការ|បញ្ហា|កំហុស)|ជួសជុល/;
     // ⛔ «លឿនជាង» ដោយមិនប្រាប់ថាជាងអ្វី = ជាងកំណែមុន (A786) · «លឿនជាង Cookie» ប្រៀបជម្រើស ២ ដែលមានស្រាប់ ➜ នៅបាន
     const NOTE_COMPARE_RE = /(?:លឿន|រហ័ស|យឺត|រលូន|ស្រាល|ងាយ|ច្បាស់|ល្អ|ស្អាត|រឹងមាំ|ឆ្លាត|ត្រឹមត្រូវ)ជាង(?=\s*(?:$|[។,·;)»]|ហើយ|និង|ទោះ|ពេល))/;
+    // ⛔ កំណត់ចំណាំកំណែដាច់ខាត ៖ «(មុន ៖ ការស្កេនបាត់)» · «ការស្កេនលែងបាត់» · «លែងបិទ App» ប្រៀបនឹងកំណែមុន (2.50.301) ខណៈ STATIC_RE ស្គាល់តែកិរិយាសព្ទ ៨ ក្រោយ «លែង»
+    const NOTE_PAST_RE = /មុន\s*៖|(?<!្)លែង(?!ដៃ|អាច)/;
     const first = (cands) => cands.map((c) => path.join(ROOT, c)).find((f) => fs.existsSync(f)) || '';
     const read = (f) => { try { return fs.readFileSync(f, 'utf8'); } catch (e) { return ''; } };
     const htmlText = (src) => src.replace(/<!--[\s\S]*?-->/g, ' ').replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]+>/g, '\n');
@@ -1385,6 +1412,7 @@ function emuRunnerTargets(runAll) {
         items.forEach((it) => [it.title, it.body].concat(it.points || []).forEach((t) => {
             if (typeof t === 'string' && STATIC_RE.test(t)) hits.push(path.relative(ROOT, notes) + ' [' + it.id + '] «' + STATIC_RE.exec(t)[0] + '» ' + t.slice(0, 70));
             if (typeof t === 'string' && NOTE_COMPARE_RE.test(t)) hits.push(path.relative(ROOT, notes) + ' [' + it.id + '] «' + NOTE_COMPARE_RE.exec(t)[0] + '» ' + t.slice(0, 70));
+            if (typeof t === 'string' && NOTE_PAST_RE.test(t)) hits.push(path.relative(ROOT, notes) + ' [' + it.id + '] «' + NOTE_PAST_RE.exec(t)[0] + '» ' + t.slice(0, 70));
             if (typeof t === 'string' && NOTE_CHANGE_RE.test(t)) hits.push(path.relative(ROOT, notes) + ' [' + it.id + '] «' + NOTE_CHANGE_RE.exec(t)[0] + '» ' + t.slice(0, 70));
         }));
     }
@@ -1409,6 +1437,10 @@ function emuRunnerTargets(runAll) {
     const compareGood = ['ការបញ្ជូនតាម Palm លឿនជាង Cookie', 'ថ្ងៃចាស់ជាងនោះ App ទាញពេលបើក', 'រក្សាទុកបានរហ័ស ទោះ App ទើបភ្ជាប់'];
     check(compareBad.every((t) => NOTE_COMPARE_RE.test(t)) && compareGood.every((t) => !NOTE_COMPARE_RE.test(t)),
         'កំណត់ចំណាំកំណែ ៖ probe ទិសទាំង ២ (ការប្រៀបដែលមិនប្រាប់ថាជាងអ្វីត្រូវចាប់ · ប្រៀបជម្រើសពីរ · ល្បឿនបច្ចុប្បន្ន មិនចាប់)');
+    const pastBad = ['ផ្ទាំងស្កេនបើកវិញ (មុន ៖ ការស្កេនបាត់)', 'ការស្កេនលែងបាត់ពេលអូសបញ្ជីឡើង', 'ប៊ូតុង Back លើ Android លែងបិទ App ទាំងមូល'];
+    const pastGood = ['ស្កេនបានគ្រប់កន្លែង', 'ទាញបញ្ជី ➜ លែងដៃ ➜ App ផ្ទុក', 'App ពិនិត្យថ្ងៃមុនរក្សាទុក', 'Back បិទផ្ទាំង មុនចេញពី App'];
+    check(pastBad.every((t) => NOTE_PAST_RE.test(t)) && pastGood.every((t) => !NOTE_PAST_RE.test(t)),
+        'កំណត់ចំណាំកំណែ ៖ probe ទិសទាំង ២ («(មុន ៖ …)» · «លែងបាត់» · «លែងបិទ» ត្រូវចាប់ · «កន្លែង» · «លែងដៃ» · «មុនរក្សាទុក» មិនចាប់)');
     check(!!guide && !!kgHtml && !!notes && noteItems >= 1 && codeFiles.length >= 2,
         'អត្ថបទក្នុង App ៖ ជាន់អប្បបរមា — សៀវភៅ · ZoeKeyGen · កំណត់ចំណាំកំណែ (≥ ១ ៖ ម្ចាស់គម្រោងទុកតែធាតុ update ចុងក្រោយ) · កូដ App ទាំង ២',
         JSON.stringify({ guide: !!guide, kgHtml: !!kgHtml, notes: noteItems, code: codeFiles.length }));

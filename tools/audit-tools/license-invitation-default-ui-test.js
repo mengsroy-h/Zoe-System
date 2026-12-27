@@ -26,14 +26,17 @@ async function run() {
     const source = fs.readFileSync(path.join(ROOT, 'ZoeW/src/app/components/modals/ActivationModal.tsx'), 'utf8');
     const output = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022 } }).outputText;
     function customer(patch = {}) {
-        const state = { backendKind: 'firebase', invitationCode: '', invitationBusy: false, invitationMessage: '', invitationVerificationCode: '', activationMessage: '', activationBusy: false, seatEnrollmentBusy: false, seatEnrollmentOnly: false, seatEnrollmentJson: '', seatEnrollmentFingerprint: '', seatEnrollmentMessage: '', ...patch };
+        const state = { backendKind: 'firebase', invitationCode: '', invitationBusy: false, invitationMessage: '', invitationVerificationCode: '', activationMessage: '', activationAsksKey: true, activationBusy: false, seatEnrollmentBusy: false, seatEnrollmentOnly: false, seatEnrollmentJson: '', seatEnrollmentFingerprint: '', seatEnrollmentMessage: '', ...patch };
         const exports = {};
         const imports = {
             './Modal': { Modal: ({ id, children }) => React.createElement('div', { id }, children) },
+            '../../../core/session-verification': { sessionVerificationRequired: () => false },
+            '../../../core/state': { firebaseState: {}, securityState: { appIsLocked: false }, uiState: { modalDisplay: { activationModal: 'flex' } } },
+            '../../../core/timezone': { isDesktopUaTouchDevice: () => false, isMobileDevice: () => true },
             '../../../core/view-state': { viewState: state },
             '../../actions': { onAct: () => () => {} },
-            '../../hooks/useStore': { useStoreFields: () => state },
-            '../../refs': { refTo: () => undefined },
+            '../../hooks/useStore': { useStoreFields: () => state, useStoreValue: (store, select) => select(store) },
+            '../../refs': { focusField: () => {}, refTo: () => undefined },
             '../shell/SellerTelegramLink': { SellerTelegramLink: () => React.createElement('span', null, 'Telegram') }
         };
         vm.runInNewContext(output, { exports, require: id => imports[id] || appRequire(id) });

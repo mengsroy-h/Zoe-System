@@ -9,7 +9,7 @@ export function RestoreWarningModal() {
             close="cancelRestoreItem"
         >
             <div className="modal-content">
-                <h3 style={{ color: "var(--warning)" }}>⚠️ បញ្ជាក់ការស្តារទិន្នន័យ</h3>
+                <h3 style={{ color: "var(--warning-text)" }}>⚠️ បញ្ជាក់ការស្តារទិន្នន័យ</h3>
                 <p>តើអ្នកពិតជាចង់ស្តារទិន្នន័យកញ្ចប់អីវ៉ាន់នេះពីធុងសំរាមមែនទេ?</p>
                 <div className="modal-btns" style={{ marginTop: "10px" }}>
                     <div className="modal-btns-row">

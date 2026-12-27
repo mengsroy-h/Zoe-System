@@ -1,3 +1,4 @@
+import { modalIsOpen } from '../core/modals';
 import { dataState, firebaseState, uiState } from '../core/state';
 import { viewState, type ScanRemoveTextId } from '../core/view-state';
 import { appLocalStore, safeStoreSet } from '../core/storage';
@@ -54,10 +55,9 @@ export function clearScannedRemovalInFlight(itemId, barcodeCode, operationToken)
     safeFocusScanner();
 }
 
-export function showScannedRemovalPreview(target) {
+export function fillScannedRemovalPreview(target) {
     const barcode = target.barcode || {};
     const item = target.item || {};
-    uiState.pendingScannedRemoval = { itemId: target.itemId, barcodeCode: target.barcodeCode };
     const cod = parseFloat(barcode.cod) || 0;
     const dod = parseFloat(barcode.dod) || 0;
     setScannedRemovalText('scanRemoveBarcodeText', target.barcodeCode);
@@ -66,6 +66,18 @@ export function showScannedRemovalPreview(target) {
     setScannedRemovalText('scanRemoveStateText', barcode.isClosed ? 'យករួច / បិទ' : 'មិនទាន់យក / បើក');
     setScannedRemovalText('scanRemoveCodText', `$${cod.toFixed(2)}`);
     setScannedRemovalText('scanRemoveDodText', `$${dod.toFixed(2)}`);
+}
+
+export function refreshScannedRemovalPreview() {
+    const job = uiState.pendingScannedRemoval;
+    if (!job || !modalIsOpen('scanRemoveModal')) return;
+    const target = findScannedRemovalTarget(job.barcodeCode);
+    if (target && target.itemId === job.itemId) fillScannedRemovalPreview(target);
+}
+
+export function showScannedRemovalPreview(target) {
+    uiState.pendingScannedRemoval = { itemId: target.itemId, barcodeCode: target.barcodeCode };
+    fillScannedRemovalPreview(target);
     playBeep();
     if (navigator.vibrate) navigator.vibrate([80, 40, 80]);
     openModalHelper('scanRemoveModal');

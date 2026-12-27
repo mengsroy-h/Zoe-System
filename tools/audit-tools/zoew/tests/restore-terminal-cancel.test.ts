@@ -9,11 +9,13 @@ import { getServerNow } from '../../../../ZoeW/src/core/clock';
 import { appZoneParts } from '../../../../ZoeW/src/core/timezone';
 import { dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
 import { clearStaleRestoreMarkers, runAutomaticDeletedCleanup } from '../../../../ZoeW/src/domain/cleanup';
-import { activeRestoreClaims, applyClaimedRestoreToHistory, cancelBlockedRestore, claimDeletedItemForRestore, executeRestoreItem, releaseStaleRestoreClaimForPurge, restoreCancellationInFlight, restoreInFlight, restoreLostCodesText, restoreRecoveryHolds, resumeBlockedRestoreCancellations, storedRestoreClaims, RESTORE_RECOVERY_REQUIRED_TEXT } from '../../../../ZoeW/src/features/restore';
+import { activeRestoreClaims, applyClaimedRestoreToHistory, cancelBlockedRestore, claimDeletedItemForRestore, executeRestoreItem, releaseStaleRestoreClaimForPurge, restoreCancellationInFlight, restoreInFlight, restoreLostCodesText, restoreRecoveryHolds, resumeBlockedRestoreCancellations, saveRestoreClaim, storedRestoreClaims, RESTORE_RECOVERY_REQUIRED_TEXT } from '../../../../ZoeW/src/features/restore';
 import { buildTrashRowModel, trashRestoreHalf } from '../../../../ZoeW/src/app/components/trash/model';
 import { noteZtoReturnedEvidence, resetZtoFinalMarks, ztoReturnedEvidence } from '../../../../ZoeW/src/features/zto-final-marks';
-import { applyBarcodeCloseChange } from '../../../../ZoeW/src/features/barcode-ops';
-import { toggleCloseStatus } from '../../../../ZoeW/src/features/entry-ops';
+import { applyBarcodeCloseChange, openEditBarcodePriceModal, removeSingleBarcode } from '../../../../ZoeW/src/features/barcode-ops';
+import { deleteSingleItem, toggleCloseStatus } from '../../../../ZoeW/src/features/entry-ops';
+import { debouncedRenderAfterHistorySync } from '../../../../ZoeW/src/services/network';
+import { modalIsOpen } from '../../../../ZoeW/src/core/modals';
 import { RESTORE_IN_PROGRESS_CLOSE_TEXT } from '../../../../ZoeW/src/core/text';
 import { setZtoPickupVerdict, ztoPickupStatus } from '../../../../ZoeW/src/features/zto-status';
 
@@ -342,6 +344,16 @@ describe('terminal ZTO proof during restore cancels without credit', () => {
         expect(event?.[1]).toMatchObject({ zone: 'money', itemId: 'source', targetId: 'neighbor', lostCount: 1, lostBarcodes: '77130500000012' });
         expect(toasts()).not.toContain(RESTORE_RECOVERY_REQUIRED_TEXT);
     });
+    it.each(['held', 'refused'])('🔄 លើជួរដែលត្រូវបោះបង់ការស្តារ (%s) ➜ ប្រាប់ថាជាប់ ឬកំពុងបញ្ចប់ ឲ្យត្រូវនឹងការពិត', async (how) => {
+        prepared(how === 'held' ? undefined : '["77130500000012"]');
+        if (how === 'held') delete store[H].neighbor.restoreAddedCodes;
+        else (firebaseState.fb as any).runTransaction = async () => { throw Object.assign(new Error('PERMISSION_DENIED'), { code: 'PERMISSION_DENIED' }); };
+        const before = money();
+        await restore();
+        const stuck = toasts().includes(RESTORE_RECOVERY_REQUIRED_TEXT), wait = toasts().some((text) => text.startsWith('⏳ កំពុងបញ្ចប់ការបោះបង់ស្តារ'));
+        expect([stuck, wait], toasts().join(' | ')).toEqual(how === 'held' ? [true, false] : [false, true]);
+        expect(money()).toEqual(before);
+    });
     it('A413 ៖ a prepared row without provenance finishes normally (provenance is needed only to cancel)', async () => {
         prepared(undefined); delete store[H].neighbor.restoreAddedCodes; delete store[T].source.restoreBlocked;
         dataState.deletedItems = [clone(store[T].source)]; dataState.scanHistory = [at(`${H}/neighbor`)];
@@ -502,7 +514,7 @@ describe('pickup protocol restore admission', () => {
         expect(pickup.readPickupJournal()[0].allowedAddKeys).toEqual([]);
         expect(pickup.readPickupJournal()[0].transitionKnown).not.toBe(true);
         await pickup.resumePickupIntents();
-        expect(pickup.readPickupJournal()[0].hold).toBe('recovery-pending');
+        expect(pickup.readPickupJournal(), 'A951 ៖ it never got as far as its final write ➜ it owes nothing ➜ nothing waits').toEqual([]);
         expect(at('zoew_daily_pickup_cod_dod/' + DAY)).toMatchObject({ packagesPickedUp: 0, pickupResetEpoch: 1 });
         expect(money()).toEqual(before); expect(at(H + '/neighbor')).toEqual(neighbor); expect(at(F)).toBeNull();
     });
@@ -843,5 +855,98 @@ describe('trusted restore authorization admission', () => {
         expect(at(`${H}/${targetId}`).restoreAttestationId).toBeUndefined();
         expect(at('zoew_trash_consumptions/source')).toMatchObject({ targetId, token: auth.requests[0].token });
         expect(at(D + '/' + DAY)).toMatchObject({ codDollar: 100, dodDollar: 0, totalCount: 10 });
+    });
+});
+
+// A881 ៖ App ត្រូវបិទ (OS បិទវា ឬទូរស័ព្ទអស់ថ្ម) ពេលកំពុងស្តារ ➜ កញ្ចប់លេចក្នុងបញ្ជីរួច ប៉ុន្តែប្រភពនៅក្នុងធុងសំរាមជាមួយ `restoreClaim`
+//    (ប្រាក់ដែលបានដក មិនទាន់បូកវិញ)។ មុនកែ ៖ បើក App វិញ ➜ ស្ងាត់ · ដក ឬលុប ➜ «រង់ចាំឲ្យចប់» ទាំងដែលគ្មាននរណាបញ្ចប់វា។
+describe('ការស្តារដែល App ត្រូវបិទពាក់កណ្តាល', () => {
+    const CODE = '77130500000012';
+    function halfRestored() {
+        const token = prepared();
+        delete store[T].source.restoreBlocked;
+        saveRestoreClaim('source', { token, targetId: 'neighbor' });
+        activeRestoreClaims.clear();
+        dataState.deletedItems = [clone({ ...store[T].source, id: 'source' })]; dataState.scanHistory = [clone(store[H].neighbor)];
+        uiState.toasts = [];
+        return token;
+    }
+    async function sync() { vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }); try { debouncedRenderAfterHistorySync(); await vi.advanceTimersByTimeAsync(130); } finally { vi.useRealTimers(); } }
+    const told = () => toasts().filter(text => text.includes('មិនទាន់ចប់'));
+
+    it('⛔ បើក App វិញ ➜ ប្រាប់ម្តងថាការស្តារណាមិនទាន់ចប់ និងវិធីបញ្ចប់ · ចុច 🔄 ➜ បូកប្រាក់វិញតែម្តង ➜ លែងប្រាប់', async () => {
+        halfRestored();
+        await sync();
+        expect(told()).toHaveLength(1);
+        expect(told()[0]).toContain(CODE);
+        expect(told()[0]).toContain('⏳🔄');
+        expect(told()[0]).toContain('🗑️');
+        await sync(); await sync();
+        expect(told(), 'មិនប្រាប់ម្តងទៀតរាល់ Sync').toHaveLength(1);
+        firebaseState.authGeneration++;
+        acceptFixtureSession();
+        await sync(); await sync();
+        expect(told(), 'អ្នកប្រើចូលគណនីថ្មីលើឧបករណ៍ដដែល ➜ ប្រាប់ម្តងទៀត').toHaveLength(2);
+        await restore();
+        expect(at(`${T}/source`)).toBeNull();
+        expect(at(`${D}/${DAY}`)).toMatchObject({ codDollar: 100, totalCount: 10 });
+        expect(at(`${H}/neighbor`).barcodes.map((b: any) => b.code)).toEqual(['D', CODE]);
+        dataState.deletedItems = [];
+        uiState.toasts = []; await sync();
+        expect(told()).toEqual([]);
+    });
+
+    it('⛔ មានការស្តារពាក់កណ្តាលថ្មីមួយទៀត ➜ ប្រាប់ម្តងទៀតជាមួយចំនួនថ្មី · បញ្ជីគ្រាន់តែប្តូរលំដាប់ ➜ ស្ងាត់', async () => {
+        halfRestored();
+        await sync();
+        expect(told()).toHaveLength(1);
+        const first: any = dataState.deletedItems[0];
+        const half = (id: string) => {
+            saveRestoreClaim(id, { token: id + '_token', targetId: 'neighbor' });
+            return { ...clone(first), id, restoreClaim: { ...first.restoreClaim, token: id + '_token' } };
+        };
+        const second = half('source2');
+        dataState.deletedItems = [second, first];
+        await sync();
+        expect(told()).toHaveLength(2);
+        expect(told()[1]).toContain('ការស្តារ 2 មិនទាន់ចប់');
+        expect(told()[1], '២ កញ្ចប់ ➜ បង្ហាញគ្រប់លេខ').not.toContain('…');
+        dataState.deletedItems = [first, second];
+        await sync();
+        expect(told(), 'លំដាប់ប្តូរ មិនមែនជារឿងថ្មី').toHaveLength(2);
+        dataState.deletedItems = [first, half('source3')];
+        await sync();
+        expect(told(), 'មួយចប់ មួយថ្មីមកជំនួស ➜ ចំនួនដដែល តែជារឿងថ្មី').toHaveLength(3);
+        dataState.deletedItems = ['a', 'b', 'c', 'd'].map(half);
+        await sync();
+        expect(told().at(-1), 'លើសពី ៣ លេខ').toContain([CODE, CODE, CODE].join(', ') + ' …');
+    });
+
+    it('ស្ងាត់ពេលមិនមែនជារឿងរបស់ឧបករណ៍នេះ ៖ ឧបករណ៍ផ្សេងកំពុងស្តារ · ហាងផ្សេង · កំពុងស្តារនៅទីនេះ · ប្រភពជាប់សោ', async () => {
+        halfRestored(); localStorage.removeItem('zoew_restore_intents_v1'); await sync(); expect(told(), 'ឧបករណ៍ផ្សេង').toEqual([]);
+        halfRestored(); dataState.deletedItems[0].restoreClaim.token = 'taken_over'; await sync(); expect(told(), 'ឧបករណ៍ផ្សេងបន្តជំនួស').toEqual([]);
+        halfRestored(); localStorage.setItem('zoew_restore_intents_v1', localStorage.getItem('zoew_restore_intents_v1')!.replace('cancel.firebaseio', 'other.firebaseio')); await sync(); expect(told(), 'ហាងផ្សេង').toEqual([]);
+        halfRestored(); restoreInFlight.add('source'); await sync(); restoreInFlight.clear(); expect(told(), 'កំពុងរត់').toEqual([]);
+        halfRestored(); activeRestoreClaims.set('source', { token: 'old_token', targetId: 'neighbor' }); await sync(); activeRestoreClaims.clear(); expect(told(), 'បានប្រាប់លទ្ធផលរួចក្នុង session នេះ').toEqual([]);
+        halfRestored(); dataState.deletedItems[0].restoreBlocked = true; await sync(); expect(told(), 'ប្រភពជាប់សោ 🔒 មិនមែន ⏳🔄').toEqual([]);
+        halfRestored(); dbListenerPendingPaths.add('deleted'); await sync(); dbListenerPendingPaths.clear(); expect(told(), 'បញ្ជីធុងសំរាមមិនទាន់មកដល់').toEqual([]);
+        halfRestored(); await sync(); expect(told()).toHaveLength(1);
+    });
+
+    it.each([
+        ['ដក', () => removeSingleBarcode('neighbor', CODE)],
+        ['លុប', () => deleteSingleItem('neighbor', { confirmed: true })],
+        ['កែតម្លៃ', () => openEditBarcodePriceModal('neighbor', CODE)]
+    ])('⛔ %s លើជួរដែលស្តារមិនទាន់ចប់ ➜ មិនប៉ះទិន្នន័យ ហើយប្រាប់ថាត្រូវបញ្ចប់ការស្តារ (⏳🔄 ក្នុង 🗑️)', async (_name, act) => {
+        localStorage.setItem('zoew_lookup_api_config', JSON.stringify({ enabled: true, url: 'https://script.google.com/macros/s/AKfycbTEST/exec?code={barcode}' }));
+        halfRestored();
+        for (const row of [store[H].neighbor, dataState.scanHistory[0]]) row.barcodes.forEach((b: any) => { b.src = 'sheet'; });
+        const before = clone(store);
+        await act();
+        expect(toasts().join(' | ')).toContain('⏳🔄 ក្នុង 🗑️');
+        expect(at(`${H}/neighbor`)).toEqual(before[H].neighbor);
+        expect(at(`${T}/source`)).toEqual(before[T].source);
+        expect(money()).toEqual({ daily: before[D], monthly: before[M] });
+        expect(modalIsOpen('editBarcodePriceModal')).toBe(false);
     });
 });

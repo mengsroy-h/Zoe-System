@@ -68,9 +68,10 @@ function dispatcherContract(source) {
     const ast = parse(source), fn = ast.body.find(node => node.type === 'FunctionDeclaration' && node.id.name === 'act');
     if (!fn || !same(fn.params, expression('(name, ...args) => {}').params)) return false;
     const body = fn.body.body;
-    if (body.length !== 4 || !same(body[0], statement('if (!sessionUserActionAllowed(name)) return;'))
+    if (body.length !== 5 || !same(body[0], statement('if (!sessionUserActionAllowed(name)) return;'))
         || !same(body[1], statement('const fn = lookupAction(name);'))
-        || !same(body[3], statement('fn(...args);'))) return false;
+        || !same(body[3], statement('if (WRITE_ACTIONS.has(name) && writeLocked()) return;'))
+        || !same(body[4], statement('fn(...args);'))) return false;
     const guard = body[2];
     if (guard.type !== 'IfStatement' || guard.alternate || !same(guard.test, expression('!fn')) || guard.consequent.type !== 'BlockStatement') return false;
     const guarded = guard.consequent.body;

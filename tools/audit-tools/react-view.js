@@ -133,7 +133,7 @@ function scanRecoveryRuntime(root, src) {
         { path: 'src/domain/ledger.ts', expose: ['ledgerLatestMonths', 'ledgerOpRing', 'ledgerTokenSeen'] },
         'src/services/scan-evidence.ts', 'src/services/scan-pending.ts',
         { path: 'src/services/network.ts', expose: ['dbOp', 'withTimeout', 'DB_OP_TIMEOUT_MS'] },
-        { path: 'src/services/scan-row-claim.ts', expose: ['takeScanRowClaim', 'releaseScanRowClaim', 'resolveScanRowTarget', 'scanRowClaimKey'] },
+        { path: 'src/services/scan-row-claim.ts', expose: ['takeScanRowClaim', 'releaseScanRowClaim', 'resolveScanRowTarget', 'scanRowClaimKey', 'SCAN_ROW_LOOKS_MAX', 'settledScanRow'] },
         { path: 'src/services/scan-operation.ts', expose: ['resumePendingScanOperations'] }
     ]);
 }
@@ -279,7 +279,7 @@ function wrappedTransactionCallSites(sources) {
 
 const REACT_HELPERS = [
     'elementOf', 'field', 'fieldValue', 'fieldHasBadInput', 'setFieldValue', 'fieldChecked', 'setFieldChecked',
-    'focusField', 'focusFieldAsIs', 'openFilePicker', 'isFieldFocused',
+    'focusField', 'focusFieldSoon', 'focusFieldAsIs', 'openFilePicker', 'isFieldFocused',
     'activeElementIsTextField', 'activeElementIsInModal', 'blurActiveElement',
     'rectOfElement', 'elementSize', 'setScrollTop', 'setElementScrollTop', 'takeScriptScrollTop', 'scrollChildIntoView',
     'animateElement', 'videoElement',

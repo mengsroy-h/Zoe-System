@@ -8,8 +8,9 @@ const pause = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
 // `runPalmSignOutbox()` ពេលការរត់មួយកំពុងដំណើរការ ត្រឡប់ការរត់ **ចាស់** នោះ ហើយរត់ម្តងទៀតពីក្រោយ ➜
 // អាចមើលលទ្ធផលមុនការប្តូរ (A800)។ រង់ចាំរហូតដល់ការហៅមួយចាប់ផ្តើមការអានថ្មីដោយខ្លួនឯង។
+// ការហៅនីមួយៗពេលវាកំពុងរត់ សុំឱ្យវារត់ម្តងទៀត ➜ ចន្លោះរង់ចាំត្រូវវែងជាងការរត់មួយ ទោះ hash យឺតប៉ុណ្ណា ➜ ចន្លោះកើនជាលំដាប់រហូត ៤ វិនាទី។
 export async function settleOutbox() {
-    for (let wait = 0; wait <= 60; wait++) {
+    for (let wait = 0, spent = 0; spent < 4000; spent += wait, wait = Math.ceil(wait * 1.3) + 1) {
         const reads = vi.mocked(listSignJobs).mock.calls.length;
         const run = runPalmSignOutbox();
         const fresh = vi.mocked(listSignJobs).mock.calls.length > reads;

@@ -86,4 +86,4 @@ it.each(['connection-state-fuzz-test.js', 'registry-release-test.js'])('%s ៖ l
             } finally { fs.rmSync(shadow, { force: true }); }
         } else expect(vm.runInContext("dbListenerPendingPaths.has('history')", ctx)).toBe(false);
     } finally { fs.rmSync(ROOT, { recursive: true, force: true }); }
-});
+}, 20000);

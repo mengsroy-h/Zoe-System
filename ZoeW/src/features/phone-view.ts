@@ -1,8 +1,9 @@
 import { dataState, firebaseState } from '../core/state';
-import { normalizeStoredPhone } from '../core/text';
+import { DB_LISTENER_KEY_HISTORY, VIEW_NOT_MEASURABLE_NOTICE, normalizeStoredPhone } from '../core/text';
 import { getFormattedDate } from '../core/timezone';
 import { viewState } from '../core/view-state';
 import { hapticScan } from '../platform/haptics';
+import { dbListenerViewIsStale } from '../services/db-listeners';
 import { playBeep } from '../services/history-write';
 import { attemptAutoLookup, type LookupSink } from './auto-lookup';
 import { isPinFlowPending } from './config';
@@ -60,8 +61,10 @@ function phoneViewEntries(): PhoneViewEntry[] {
 }
 
 function putPhoneViewEntry(entry: PhoneViewEntry) {
-    viewState.phoneViewRecent = [entry, ...phoneViewEntries().filter((e) => e.seq !== entry.seq && e.code.toUpperCase() !== entry.code.toUpperCase())]
-        .slice(0, PHONE_VIEW_RECENT_MAX);
+    const entries = phoneViewEntries();
+    viewState.phoneViewRecent = entries.some((e) => e.seq === entry.seq)
+        ? entries.map((e) => e.seq === entry.seq ? entry : e)
+        : [entry, ...entries.filter((e) => e.code.toUpperCase() !== entry.code.toUpperCase())].slice(0, PHONE_VIEW_RECENT_MAX);
 }
 
 function phoneViewMoney(value): number {
@@ -113,6 +116,10 @@ function showWarning(seq: number, code: string, note: string, hit?: PhoneViewHit
     warnFeedback();
 }
 
+function historyHasArrived() {
+    return firebaseState.isDatabaseInitialized && !dbListenerViewIsStale(DB_LISTENER_KEY_HISTORY);
+}
+
 function captureSession() {
     const viewDb = firebaseState.db;
     const viewAuth = firebaseState.authGeneration;
@@ -152,7 +159,7 @@ function lookupPhone(seq: number, code: string, partial: PhoneViewHit | null) {
         if (!phoneViewEntries().some((e) => e.seq === seq)) return;
         const locker = partial ? partial.locker : '';
         if (outcome === 'fill' && found.phone) {
-            const saved = partial ? '' : PHONE_VIEW_NOT_SAVED_TEXT;
+            const saved = partial || !historyHasArrived() ? '' : PHONE_VIEW_NOT_SAVED_TEXT;
             showPhone(seq, code, { phone: found.phone, locker, cod: found.cod, dod: found.dod, date: (partial && partial.date) || getFormattedDate() }, 'lookup', [note, saved].filter(Boolean).join(' · '));
             return;
         }
@@ -208,7 +215,7 @@ export function showScannedPhone(raw): boolean {
     }
     showWarning(seq, code, historyHit
         ? '⚠️ កញ្ចប់នេះគ្មានលេខទូរស័ព្ទក្នុងប្រវត្តិ — ភ្ជាប់ API Lookup ដើម្បីរកពី ZTO'
-        : '⚠️ រកមិនឃើញក្នុងប្រវត្តិ — ភ្ជាប់ API Lookup ដើម្បីរកពី ZTO', historyHit, historyHit ? 'history' : '');
+        : historyHasArrived() ? '⚠️ រកមិនឃើញក្នុងប្រវត្តិ — ភ្ជាប់ API Lookup ដើម្បីរកពី ZTO' : VIEW_NOT_MEASURABLE_NOTICE, historyHit, historyHit ? 'history' : '');
     return false;
 }
 

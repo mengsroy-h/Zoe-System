@@ -44,6 +44,7 @@ beforeEach(() => {
         }
     } as any;
     uiState.pendingRestoreId = 'gone';
+    uiState.toasts = [];
 });
 
 afterEach(() => {
@@ -67,7 +68,8 @@ it('ការស្តារបរាជ័យ ➜ អានឡើងវិញ�
     expect((dataState.scanHistory[0] as any).barcodes.map((b: any) => b.code)).toEqual(['G1']);
     expect(captured.filter((event) => event.message === 'Skipped records without barcodes in snapshot').map((event) => event.context))
         .toEqual(['rawSnapshotToItemList history', 'rawSnapshotToItemList deleted']);
-    expect(window.alert).toHaveBeenCalledTimes(1);
+    expect(window.alert).not.toHaveBeenCalled();
+    expect(uiState.toasts.map((toast: any) => toast.msg).filter((text: string) => /ត្រូវបានស្តារ ឬលុបចោលរួចហើយ/.test(text))).toHaveLength(1);
 });
 
 it('control ៖ ទិដ្ឋភាពដែល listener ប្តូររួចកំពុងអាន មិនត្រូវសរសេរជាន់', async () => {

@@ -1,14 +1,25 @@
+import { useEffect } from 'react';
 import { Modal } from './Modal';
+import { sessionVerificationRequired } from '../../../core/session-verification';
+import { firebaseState, securityState, uiState } from '../../../core/state';
+import { isDesktopUaTouchDevice, isMobileDevice } from '../../../core/timezone';
 import { viewState } from '../../../core/view-state';
 import { onAct } from '../../actions';
-import { useStoreFields } from '../../hooks/useStore';
-import { refTo } from '../../refs';
+import { useStoreFields, useStoreValue } from '../../hooks/useStore';
+import { focusField, refTo } from '../../refs';
 import { SellerTelegramLink } from '../shell/SellerTelegramLink';
 
 export function ActivationModal() {
-    const v = useStoreFields(viewState, ['backendKind', 'invitationCode', 'invitationBusy', 'invitationMessage', 'invitationVerificationCode', 'activationMessage', 'activationBusy', 'seatEnrollmentBusy', 'seatEnrollmentOnly', 'seatEnrollmentJson', 'seatEnrollmentFingerprint', 'seatEnrollmentMessage']);
+    const v = useStoreFields(viewState, ['backendKind', 'invitationCode', 'invitationBusy', 'invitationMessage', 'invitationVerificationCode', 'activationMessage', 'activationAsksKey', 'activationBusy', 'seatEnrollmentBusy', 'seatEnrollmentOnly', 'seatEnrollmentJson', 'seatEnrollmentFingerprint', 'seatEnrollmentMessage']);
+    const open = useStoreValue(uiState, (s) => s.modalDisplay.activationModal === 'flex');
+    const locked = useStoreValue(securityState, (s) => s.appIsLocked);
+    const verifying = useStoreValue(firebaseState, sessionVerificationRequired);
+    const takesKey = open && !locked && !verifying && v.activationAsksKey && !v.seatEnrollmentOnly;
+    useEffect(() => {
+        if (takesKey && !isMobileDevice() && !isDesktopUaTouchDevice()) focusField('activationKeyInput');
+    }, [takesKey]);
     return (
-        <Modal id="activationModal" style={{ display: "none" }} noDismiss>
+        <Modal id="activationModal" style={{ display: "none" }} close="closeSeatEnrollment" noDismiss={!v.seatEnrollmentOnly}>
             <div className="modal-content">
                 <h3>{v.seatEnrollmentOnly ? '🔐 ចុះឈ្មោះឧបករណ៍' : '🔑 ត្រូវការ Activation Key'}</h3>
                 <p id="activationModalMsg">{v.activationMessage}</p>

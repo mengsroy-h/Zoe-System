@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { dataState, firebaseState, uiState } from '../../../../ZoeW/src/core/state';
 import { getServerNow, resetServerClock } from '../../../../ZoeW/src/core/clock';
 import { dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
-import { clearHistory, claimHistoryItemForClear } from '../../../../ZoeW/src/features/clear-history';
+import { clearHistory, claimHistoryItemForClear, requestPinBeforeClearHistory, resetClearHistoryOperationState } from '../../../../ZoeW/src/features/clear-history';
 import { getZtoTrashMode } from '../../../../ZoeW/src/features/lookup-config';
 import { activeClearHistoryClaims } from '../../../../ZoeW/src/ui/history-render';
 
@@ -256,6 +256,45 @@ describe('«លុបទាំងអស់» ៖ slot ធុងសំរាម�
         expect(getAt(TRASH + '/' + ID).trashReason).toBe('delete');
         expect(trashCopiesOf('C').length).toBe(1);
     }, 30000);
+});
+
+describe('«លុបទាំងអស់» ជាច្រើនធាតុ ៖ អ្នកប្រើឃើញថាការងារកំពុងដើរ', () => {
+    const slow = (ms: number) => {
+        const sdk = firebaseState.fb as any;
+        for (const name of ['runTransaction', 'update']) { const run = sdk[name]; sdk[name] = async (...args: any[]) => { await new Promise((resolve) => setTimeout(resolve, ms)); return run(...args); }; }
+    };
+    beforeEach(() => { vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }); });
+    afterEach(() => { vi.useRealTimers(); });
+    const wait = async (ms: number) => { for (let i = 0; i < ms; i += 50) { await vi.advanceTimersByTimeAsync(50); await new Promise((resolve) => setImmediate(resolve)); } };
+    const running = () => toastTexts().filter((t) => t.startsWith('⏳ កំពុងលុប'));
+
+    it('រាប់ធាតុដែលរួច · ចុចម្តងទៀត ➜ ប្រាប់ថាកំពុងដើរ មិនសួរ PIN ឡើងវិញ · ចប់ ➜ សល់តែលទ្ធផល', async () => {
+        install([itemOf(ID, 'C', 7), itemOf(ID2, 'E', 4)], {}); slow(900);
+        const run = clearHistory();
+        await wait(1000);
+        expect(dataState.clearHistoryInFlight).toBe(true);
+        expect(running()).toEqual(['⏳ កំពុងលុប 0/2 ធាតុ...']);
+        requestPinBeforeClearHistory();
+        expect(uiState.modalStack).toEqual([]);
+        expect(toastTexts().filter((t) => t.startsWith('⏳ ការលុបមុនកំពុងដំណើរការ'))).toHaveLength(1);
+        await clearHistory();
+        expect(toastTexts().filter((t) => t.startsWith('⏳ ការលុបមុនកំពុងដំណើរការ'))).toHaveLength(2);
+        for (let i = 0; i < 40 && !running().includes('⏳ កំពុងលុប 1/2 ធាតុ...'); i++) await wait(100);
+        expect(running()).toEqual(['⏳ កំពុងលុប 1/2 ធាតុ...']);
+        await wait(9000); await run;
+        expect(Object.keys(getAt(HISTORY) || {})).toEqual([]);
+        await wait(300);
+        expect(running()).toEqual([]);
+    });
+
+    it('គណនីប្តូរកណ្តាលការងារ ➜ សញ្ញាមិនជាប់លើគណនីថ្មី', async () => {
+        install([itemOf(ID, 'C', 7), itemOf(ID2, 'E', 4)], {}); slow(900);
+        const run = clearHistory(); await wait(1000);
+        expect(running()).toHaveLength(1);
+        firebaseState.authGeneration++; resetClearHistoryOperationState();
+        await wait(6000); await run; await wait(300);
+        expect(running()).toEqual([]);
+    });
 });
 
 it('clear claim ថ្មីមិនសរសេរក្រោយនាឡិកា Sync ឡើងវិញក្នុង updater', async () => {

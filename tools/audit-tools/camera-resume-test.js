@@ -145,6 +145,7 @@ console.log('\n=== ⛔ `navigator.mediaDevices` អវត្តមាន (បរ
                 document: { getElementById: () => null, querySelectorAll: () => [] },
                 window: {},
                 noteAppLockExcuse: () => {},
+                endAppLockExcuse: () => {},
                 warmZtoLookupProxyNow: () => false,
                 stopCurrentStream: () => {},
                 showToast: (m) => toasts.push(String(m)),

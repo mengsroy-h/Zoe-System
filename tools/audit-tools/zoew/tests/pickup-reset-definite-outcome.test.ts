@@ -1,15 +1,20 @@
 import { acceptFixtureSession } from './helpers/accepted-session';
 import { webcrypto } from 'node:crypto';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { dataState, firebaseState, uiState } from '../../../../ZoeW/src/core/state';
 import { appLocalStore } from '../../../../ZoeW/src/core/storage';
+import { resetPickupStats } from '../../../../ZoeW/src/domain/collected';
+import { resetClearHistoryOperationState } from '../../../../ZoeW/src/features/clear-history';
+import { dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
 import { executeNativePickupReset, nativePickupResetStatus } from '../../../../ZoeW/src/services/tx-outcome';
-import { pickupResetPendingState, resumePickupResetOutcomes, runPickupResetBatch } from '../../../../ZoeW/src/services/pickup-reset';
+import { PICKUP_RESET_CHECKED_TEXT, PICKUP_RESET_LANDING_MS, PICKUP_RESET_PENDING_TEXT, pickupResetPendingState, resumePickupResetOutcomes, runPickupResetBatch } from '../../../../ZoeW/src/services/pickup-reset';
 
 /**
  * Reset ៖ ការបដិសេធដែលច្បាស់ក្នុងប្រតិបត្តិការផ្ទាល់ (rules · CAS ប៉ះ writer ផ្សេង · មិនទាន់ផ្ញើ) ជា `not-applied` មិនមែន unknown ទេ ➜
  * journal បិទ (settled) · Reset ថ្ងៃផ្សេងនៅធ្វើបាន · គ្មាន HOLD អចិន្ត្រៃយ៍លើឧបករណ៍។
  * ការឆ្លើយបាត់ពិតប្រាកដ (unknown) នៅ HOLD ដដែល (control) ហើយ recovery អានតែ status ៖ គ្មាន receipt ➜ HOLD (CLAUDE.md «Reset recovery reads status only»)។
+ * HOLD មានចុងបញ្ចប់ (A999) ៖ ក្រោយ `PICKUP_RESET_LANDING_MS` សំណើចាស់លែងអាចទៅដល់ ➜ server ឆ្លើយថាថ្ងៃនោះគ្មាន receipt របស់យើង ➜ ការប៉ុនប៉ងបិទ
+ * ជា `lapsed` (⛔ មិនអះអាង applied ឬ not-applied · មិនផ្ញើ Reset) ➜ ទូរស័ព្ទដែលបិទកណ្តាលទី លែងជាប់សោ Reset ជារៀងរហូត។
  */
 
 const DAY = '2026-11-01', SCOPE = 'https://definite-reset.firebaseio.com', TENANT = 'definite-reset', UID = 'reset-owner';
@@ -151,4 +156,95 @@ it('control ៖ recovery keeps a HOLD when the epoch moved on without this attem
     const recovery = await resumePickupResetOutcomes();
     expect(recovery.held).toBe(true);
     expect(pickupResetPendingState(SCOPE, UID)).toBe('pending');
+});
+
+describe('HOLD មានចុងបញ្ចប់ (A999)', () => {
+    const real = Date.now.bind(Date); let later = 0;
+    const text = () => uiState.toasts.map((toast: any) => toast.msg);
+    beforeEach(() => { later = 0; vi.spyOn(Date, 'now').mockImplementation(() => real() + later); });
+    afterEach(() => { vi.restoreAllMocks(); });
+    /** ទូរស័ព្ទបិទកណ្តាលទី ៖ ការសរសេរមិនដែលចេញពីទូរស័ព្ទ · journal នៅសល់ដោយម្ចាស់មិនទាន់បញ្ចប់ */
+    const diedBeforeSend = async (locked = true) => {
+        mode = 'lost'; await runPickupResetBatch([DAY]); mode = 'normal';
+        const key = Object.keys(appLocalStore).find((k) => k.startsWith(PREFIX))!, value = JSON.parse(appLocalStore.getItem(key)!);
+        Object.assign(value.owner, { ended: false, locked }); appLocalStore.setItem(key, JSON.stringify(value));
+    };
+
+    it.each([true, false])('⛔ ទូរស័ព្ទបិទមុនសំណើចេញ (Web Lock=%s) ➜ ក្រោយពេលកំណត់ ការពិនិត្យបិទ HOLD ដោយមិនផ្ញើ · Reset ថ្មីដើរ', async (locked) => {
+        await diedBeforeSend(locked);
+        expect((await resumePickupResetOutcomes()).held, 'ភ្លាមៗ ៖ សំណើអាចនៅតាមផ្លូវ').toBe(true);
+        expect(pickupResetPendingState(SCOPE, UID)).toBe('pending');
+        later = PICKUP_RESET_LANDING_MS;
+        const calls = txCalls;
+        expect(await resumePickupResetOutcomes()).toEqual({ checked: 1, resolved: 0, held: false });
+        expect(txCalls, 'ការពិនិត្យអានតែប៉ុណ្ណោះ').toBe(calls);
+        expect(server[DAY]).toEqual(record());
+        expect(pickupResetPendingState(SCOPE, UID)).toBe(''); expect(journals()).toEqual([]);
+        expect(await runPickupResetBatch([DAY])).toMatchObject({ status: 'complete', doneCount: 1 });
+        expect(server[DAY].packagesPickedUp).toBe(0);
+    });
+
+    it('⛔ Reset ចាស់ចុះរួច តែភស្តុតាងត្រូវ Reset ថ្មីរបស់ឧបករណ៍ផ្សេងជំនួស ➜ HOLD បិទ · ការយកថ្មីនៅដដែល', async () => {
+        await diedBeforeSend();
+        const newer = { ...record(), pickupRevision: 9, pickupResetEpoch: 4, packagesPickedUp: 2, pickedUpBarcodes: { N1: '000000003', N2: '000000003' }, pickedUpPhones: { '000000003': 2 } };
+        server[DAY] = clone(newer); later = PICKUP_RESET_LANDING_MS;
+        expect((await resumePickupResetOutcomes()).held).toBe(false);
+        expect(server[DAY]).toEqual(newer); expect(pickupResetPendingState(SCOPE, UID)).toBe('');
+    });
+
+    it('control ៖ ហួសពេលកំណត់ តែ server មិនឆ្លើយ ➜ HOLD ដដែល · ឆ្លើយវិញ ➜ បិទ', async () => {
+        await diedBeforeSend(); later = PICKUP_RESET_LANDING_MS * 3;
+        const online = globalThis.fetch;
+        vi.stubGlobal('fetch', async () => { throw new TypeError('Failed to fetch'); });
+        expect((await resumePickupResetOutcomes()).held).toBe(true);
+        expect(pickupResetPendingState(SCOPE, UID)).toBe('pending');
+        vi.stubGlobal('fetch', online);
+        expect((await resumePickupResetOutcomes()).held).toBe(false);
+    });
+
+    it('control ៖ ហួសពេលកំណត់ ហើយ receipt របស់យើងនៅលើ server ➜ កត់ applied មិនមែន lapsed', async () => {
+        const run = raw.runTransaction;
+        raw.runTransaction = async (ref: any, updater: any) => { await run(ref, updater); throw Object.assign(new Error('disconnect'), { code: 'DISCONNECT', txOutcome: 'unknown' }); };
+        vi.stubGlobal('fetch', ((online) => async (url: any) => { if (txCalls) throw new TypeError('Failed to fetch'); return online(url); })(globalThis.fetch));
+        expect((await runPickupResetBatch([DAY])).status).toBe('hold');
+        raw.runTransaction = run; txCalls = 0; later = PICKUP_RESET_LANDING_MS;
+        expect(await resumePickupResetOutcomes()).toEqual({ checked: 1, resolved: 1, held: false });
+        expect(server[DAY].packagesPickedUp).toBe(0);
+    });
+
+    it('⛔ ចុច Reset ពេលជាប់ HOLD ៖ មុនពេលកំណត់ ➜ ប្រាប់ផ្លូវចេញ · ក្រោយ ➜ ពិនិត្យតែម្តងដោយមិនផ្ញើ · ការចុចបន្ទាប់ទើប Reset', async () => {
+        vi.stubGlobal('confirm', () => true); dbListenerFailedPaths.clear(); dbListenerPendingPaths.clear();
+        Object.assign(firebaseState, { isDatabaseInitialized: true, isDatabaseConnected: true, dbListenersFailed: false, dbRefDailyPickup: { path: 'zoew_daily_pickup_cod_dod' } });
+        dataState.pickupResetInFlight = false; uiState.currentFilterMode = 'all';
+        await diedBeforeSend(); const calls = txCalls;
+        await resetPickupStats(); expect(text()).toEqual([PICKUP_RESET_PENDING_TEXT]); expect(PICKUP_RESET_PENDING_TEXT).toContain('ចុច Reset ម្តងទៀត');
+        later = PICKUP_RESET_LANDING_MS; uiState.toasts = [];
+        const first = resetPickupStats(); await resetPickupStats(); await first;
+        expect(text().filter((msg: string) => msg.startsWith('✅'))).toEqual([PICKUP_RESET_CHECKED_TEXT]); expect(txCalls).toBe(calls);
+        expect(server[DAY]).toEqual(record());
+        await resetPickupStats(); expect(txCalls).toBe(calls + 1); expect(server[DAY].packagesPickedUp).toBe(0);
+        expect(text().at(-1)).toContain('ជោគជ័យ');
+    });
+
+    it('⛔ ចាកចេញពេល App កំពុងពិនិត្យ Reset មុន (server មិនឆ្លើយ) ➜ គណនីបន្ទាប់ Reset បានភ្លាម · ការពិនិត្យចាស់ដែលចប់យឺត មិនដោះសោការងារថ្មី (A1001)', async () => {
+        vi.stubGlobal('confirm', () => true); dbListenerFailedPaths.clear(); dbListenerPendingPaths.clear();
+        Object.assign(firebaseState, { isDatabaseInitialized: true, isDatabaseConnected: true, dbListenersFailed: false, dbRefDailyPickup: { path: 'zoew_daily_pickup_cod_dod' } });
+        dataState.pickupResetInFlight = false; uiState.currentFilterMode = 'all';
+        await diedBeforeSend(); later = PICKUP_RESET_LANDING_MS; uiState.toasts = [];
+        const sdk = firebaseState.fb as any, status = sdk.pickupResetStatus; let answer: (value: any) => void = () => {};
+        sdk.pickupResetStatus = () => new Promise((resolve) => { answer = resolve; });
+        const old = resetPickupStats(); await vi.waitFor(() => expect(text().some((msg: string) => msg.includes('កំពុងពិនិត្យ Reset មុន'))).toBe(true));
+        await resetPickupStats(); expect(text().at(-1), 'control ៖ ចុចម្តងទៀតពេលកំពុងពិនិត្យ').toContain('Reset មុនកំពុងដំណើរការ');
+        resetClearHistoryOperationState(); firebaseState.authGeneration++; uiState.toasts = []; sdk.pickupResetStatus = status;
+        let finish: null | (() => void) = null; const run = raw.runTransaction;
+        raw.runTransaction = async (ref: any, updater: any) => { await new Promise<void>((resolve) => { finish = resolve; }); return run(ref, updater); };
+        (firebaseState.auth as any).currentUser = { uid: 'reset-next', getIdToken: async () => 'synthetic-token' }; acceptFixtureSession();
+        sdk.executePickupReset = (ref: any, request: any, current: any) => executeNativePickupReset(raw, ref, request, current, { tenant: TENANT, actorUid: 'reset-next', tokenRealm: async () => TENANT });
+        const next = resetPickupStats(); await vi.waitFor(() => expect(finish || text().some((msg: string) => msg.includes('Reset មុនកំពុងដំណើរការ'))).toBeTruthy());
+        expect(text().some((msg: string) => msg.includes('Reset មុនកំពុងដំណើរការ')), 'គណនីបន្ទាប់មិនត្រូវរង់ចាំការពិនិត្យរបស់គណនីមុន').toBe(false);
+        answer({ outcome: 'unknown', pickupReset: null }); await old; uiState.toasts = [];
+        await resetPickupStats(); expect(text().at(-1), 'ការពិនិត្យចាស់មិនដោះសោរបស់ Reset ថ្មី').toContain('Reset មុនកំពុងដំណើរការ');
+        finish!(); await next;
+        expect(server[DAY].packagesPickedUp).toBe(0); expect(dataState.pickupResetInFlight).toBe(false);
+    });
 });

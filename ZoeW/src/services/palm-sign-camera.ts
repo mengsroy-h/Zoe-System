@@ -1,4 +1,4 @@
-import { noteAppLockExcuse } from '../features/app-lock';
+import { endAppLockExcuse, noteAppLockExcuse } from '../features/app-lock';
 import { attachPalmSignStream, videoElement } from '../app/refs';
 import { getServerNow } from '../core/clock';
 import { elapsedSince } from '../core/elapsed';
@@ -59,7 +59,7 @@ export type PalmSignFix = { lat: number; lng: number; at: number };
 
 export type PalmSignLocationStatus = 'idle' | 'waiting' | 'ready' | 'denied' | 'unavailable';
 
-export const palmSignLocation: { fix: PalmSignFix | null; watch: number | null; users: number; status: PalmSignLocationStatus } = { fix: null, watch: null, users: 0, status: 'idle' };
+export const palmSignLocation: { fix: PalmSignFix | null; watch: number | null; users: number; status: PalmSignLocationStatus; excuse: number } = { fix: null, watch: null, users: 0, status: 'idle', excuse: 0 };
 
 const palmSignLocationListeners = new Set<() => void>();
 
@@ -127,10 +127,11 @@ export function startPalmSignLocation() {
                     clearTimeout(waited);
                 }
                 if (!current() || palmSignLocation.watch !== null) return;
-                if (prompt) noteAppLockExcuse();
-                const position = (value) => { if (current()) notePalmSignPosition(value); };
+                const excuse = palmSignLocation.excuse = prompt ? noteAppLockExcuse() : 0;
+                const position = (value) => { endAppLockExcuse(excuse); if (current()) notePalmSignPosition(value); };
                 let fallback = false;
                 const failed = (error) => {
+                    endAppLockExcuse(excuse);
                     if (!current()) return;
                     if (error?.code === 1) {
                         palmSignLocation.fix = null;
@@ -153,6 +154,7 @@ export function startPalmSignLocation() {
         palmSignLocation.users = Math.max(0, palmSignLocation.users - 1);
         if (palmSignLocation.users) return;
         palmSignLocationEpoch++;
+        endAppLockExcuse(palmSignLocation.excuse);
         if (palmSignLocation.watch !== null) {
             try { geo?.clearWatch(palmSignLocation.watch); } catch {}
             palmSignLocation.watch = null;
@@ -387,9 +389,14 @@ function drawScaled(source, width: number, height: number, maxDim: number) {
     return canvas;
 }
 
+function cameraEnded(stream: MediaStream | null) {
+    const tracks = stream?.getVideoTracks() || [];
+    return tracks.length > 0 && tracks.every((track) => track.readyState === 'ended');
+}
+
 function frame() {
     const video = videoElement('palmSignVideo');
-    if (!video || video.readyState < 2 || !video.videoWidth || !video.videoHeight) return null;
+    if (!video || video.readyState < 2 || !video.videoWidth || !video.videoHeight || cameraEnded(video.srcObject as MediaStream | null)) return null;
     return drawScaled(video, video.videoWidth, video.videoHeight, PALM_SIGN_PHOTO_MAX_DIM);
 }
 
@@ -440,7 +447,7 @@ export async function palmSignPhotoFromFile(file: File, match: PalmSignMatch, so
     } finally { URL.revokeObjectURL(url); }
 }
 
-export function startPalmSignCamera(onScan: (code: string, photo: string) => void, onError: () => void, wants: (code: string) => boolean = () => true,
+export function startPalmSignCamera(onScan: (code: string, photo: string) => void, onError: (lost?: boolean) => void, wants: (code: string) => boolean = () => true,
     match: PalmSignMatch = (text) => text) {
     void loadPalmSignStampFont();
     let cancelled = false;
@@ -453,6 +460,11 @@ export function startPalmSignCamera(onScan: (code: string, photo: string) => voi
     const active = () => !cancelled && !!videoElement('palmSignVideo');
     const scan = async () => {
         if (!active()) return;
+        if (cameraEnded(stream)) {
+            void attachPalmSignStream(null);
+            onError(true);
+            return;
+        }
         if (elapsedSince(movedAt) < PALM_SIGN_SCROLL_PAUSE_MS) {
             timer = setTimeout(() => void scan(), PALM_SIGN_LIVE_GAP_MS);
             return;
@@ -485,8 +497,8 @@ export function startPalmSignCamera(onScan: (code: string, photo: string) => voi
             if (existing?.getVideoTracks().some((track) => track.readyState === 'live')) stream = existing;
             else {
                 owned = true;
-                noteAppLockExcuse();
-                stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
+                const excuse = noteAppLockExcuse();
+                stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false }).finally(() => endAppLockExcuse(excuse));
             }
             settle();
             if (!active()) { if (owned) stream?.getTracks().forEach((track) => track.stop()); return; }

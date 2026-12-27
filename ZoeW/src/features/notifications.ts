@@ -1,3 +1,4 @@
+import { activeElementIsInModal, blurActiveElement } from '../app/refs';
 import { refreshDrawerGroups, toggleDrawerGroup } from '../core/actions';
 import { getServerNow, serverClockIsTrustworthy } from '../core/clock';
 import { getZoneDateKey } from '../core/timezone';
@@ -541,6 +542,7 @@ export function clearAppBadge() {
 }
 
 export function openNotifyDrawer() {
+    if (activeElementIsInModal()) blurActiveElement();
     uiState.drawerOpen = false;
     refreshDrawerGroups();
     refreshNotifyView();

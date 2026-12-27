@@ -26,6 +26,7 @@ const CLOSER_SALT = 'zoew-closer:';
 const CLOSER_BYTES = 4;
 
 let devicePending: Promise<DeviceInfo> | null = null;
+let devicePlugin: Promise<{ ZD: any }> | null = null;
 let closerKey = '';
 
 function cleanDeviceText(value: unknown, max: number): string {
@@ -102,9 +103,26 @@ async function webDeviceInfo(): Promise<{ model: string; platform: string }> {
     return { model: model, platform: platform };
 }
 
+function loadDevicePlugin(): Promise<{ ZD: any }> {
+    if (!devicePlugin) {
+        devicePlugin = import('@capacitor/core').then((core) => ({ ZD: core.registerPlugin(DEVICE_PLUGIN_NAME) }));
+        devicePlugin.catch(() => { devicePlugin = null; });
+    }
+    return devicePlugin;
+}
+
+export async function phoneShowsNotifications(channel: string): Promise<boolean> {
+    try {
+        const answer: any = await withTimeout(loadDevicePlugin().then(({ ZD }) => ZD.notifications({ channel: channel })),
+            DEVICE_INFO_TIMEOUT_MS, 'Phone notification setting timed out');
+        return !answer || answer.shown !== false;
+    } catch (e) {
+        return true;
+    }
+}
+
 async function nativeDeviceInfo(): Promise<{ model: string; platform: string; serial: string }> {
-    const core = await import('@capacitor/core');
-    const ZD: any = core.registerPlugin(DEVICE_PLUGIN_NAME);
+    const { ZD } = await loadDevicePlugin();
     const info: any = await ZD.info();
     const release = cleanDeviceText(info && info.release, 20);
     const androidId = cleanDeviceText(info && info.androidId, 32);

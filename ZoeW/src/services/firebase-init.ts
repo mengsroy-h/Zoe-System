@@ -12,10 +12,11 @@ import { ZTO_SHOP_SWEEP_PATH } from './zto-shop-sweep';
 import { ZTO_TRASH_MODE_PATH } from './zto-trash-mode';
 import { ZTO_SWEEP_LANE_PATH } from './zto-sweep-lane';
 import { checkPinAndOpenConfig } from '../features/config';
-import { endSessionUi } from '../features/session';
+import { endSessionUi, explainSessionEnd } from '../features/session';
 import { applyCurrentFilter } from '../features/monthly-report';
 import { renderRecentlyDeleted } from '../features/trash';
 import { attachInfoListeners, detachInfoListeners, renderConnectionStatus } from './connection';
+import { noteWriteRecovery } from './write-recovery-note';
 import { detachDatabaseListeners, initDatabaseListeners, resetDbListenerHealthState, updateRecentPhonesList } from './db-listeners';
 import { FIREBASE_SDK_REFRESH_TEXT, armLateFirebaseSdkListener, firebaseSdkNeedsRefresh, resetFirebaseSdkRetryHealth, scheduleFirebaseSdkRetry } from './firebase-sdk';
 import { preconnectToDatabaseHost, waitForFirebaseSDK } from './network';
@@ -24,6 +25,7 @@ import { isSupabaseConfig } from './supabase-config';
 import { showToast } from '../ui/toast';
 import { withConnectionOwnership } from './connection-flow';
 import { LEDGER_COMPANION_RULES } from '../domain/ledger';
+import { unprovenWriteOwner } from '../domain/unproven-write';
 import { boundedRegistryPurgeIntent, registryPurgeBindingHash } from '../domain/registry-purge-proof';
 import { pickupResetBoundReceipt, pickupResetReceiptMatches, pickupResetCasOf } from '../domain/pickup-reset-proof';
 
@@ -36,7 +38,7 @@ function supabaseEnv() {
             if (window.ZoeErrors) ZoeErrors.capture(e, { context: 'Supabase listener callback' });
         },
         onAccountBlocked: (message) => {
-            showToast('⚠️ ' + message);
+            explainSessionEnd(message);
         },
         onTenantChanged: (before, after) => {
             if (before && after && before !== after) {
@@ -63,7 +65,7 @@ function supabaseEnv() {
             noteShopDevice();
         },
         onSessionEnded: (message) => {
-            showToast('⚠️ ' + message);
+            explainSessionEnd(message);
         },
         onClockSkew: (message) => {
             showToast('⚠️ ' + message);
@@ -71,8 +73,9 @@ function supabaseEnv() {
         onTxOutcomeUnknown: (segs, scope) => {
             noteTxOutcomeUnknown(scope, '/' + (Array.isArray(segs) ? segs.join('/') : String(segs || '')), 'supabaseTransaction');
         },
-        onWriteRecovery: () => renderConnectionStatus(),
+        onWriteRecovery: noteWriteRecovery,
         ledgerCompanion: LEDGER_COMPANION_RULES,
+        unprovenWrite: unprovenWriteOwner,
         registryPurge: { intent: boundedRegistryPurgeIntent, hash: registryPurgeBindingHash },
         pickupReset: { boundReceipt: pickupResetBoundReceipt, receiptMatches: pickupResetReceiptMatches, cas: pickupResetCasOf }
     };
@@ -165,7 +168,7 @@ export async function initFirebase() {
         const staleApps = nextFb.getApps().map((a) => [nextFb, a]);
         if (staleApps.length) await tearDownBackend(staleApps);
         firebaseState.fb = nextFb;
-        if (typeof nextFb.setConnectionFlowReporter === 'function') nextFb.setConnectionFlowReporter(renderConnectionStatus);
+        if (typeof nextFb.setConnectionFlowReporter === 'function') nextFb.setConnectionFlowReporter(noteWriteRecovery);
 
         const firebaseApp = firebaseState.fb.getApps().length ? firebaseState.fb.getApps()[0] : firebaseState.fb.initializeApp(firebaseState.firebaseConfig);
         firebaseState.auth = firebaseState.fb.getAuth(firebaseApp);
@@ -198,7 +201,8 @@ export async function initFirebase() {
             renderConnectionStatus();
             if (!firebaseState.sdkUnavailableNoticeShown) {
                 firebaseState.sdkUnavailableNoticeShown = true;
-                showToast(firebaseSdkNeedsRefresh() ? FIREBASE_SDK_REFRESH_TEXT : '⚠️ ភ្ជាប់ Server មិនបានទេ — សូមពិនិត្យបណ្តាញ។ កំពុងព្យាយាមម្តងទៀត...');
+                if (firebaseSdkNeedsRefresh()) showToast(FIREBASE_SDK_REFRESH_TEXT);
+                else showToast('⚠️ ភ្ជាប់ Server មិនបានទេ — សូមពិនិត្យបណ្តាញ។ កំពុងព្យាយាមម្តងទៀត...', 'warn', true);
             }
             scheduleFirebaseSdkRetry();
             return false;

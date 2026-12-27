@@ -15,9 +15,9 @@ import { ledgerDedOf } from '../domain/ledger';
 import { closeModal, openModalHelper } from '../ui/modal';
 import { getFilteredDataByDate } from '../ui/more-menu';
 import { scanConfirmedBarcodes, scanPendingSlot } from '../domain/scan-protocol';
-import { rowOperationActive } from '../services/row-operation-lock';
+import { priceValueUnproven } from '../services/row-operation-lock';
 import { showToast } from '../ui/toast';
-import { PRINT_RETURNED_EVENT, printCurrentView, saveTextFile, saveWorkbook } from '../platform/file-output';
+import { PRINT_RETURNED_EVENT, SHARE_CLOSED_NOTICE, printCurrentView, saveTextFile, saveWorkbook } from '../platform/file-output';
 
 export const EXPORT_LIBS = {
     xlsx: { url: './vendor/xlsx.full.min.js' }
@@ -25,17 +25,20 @@ export const EXPORT_LIBS = {
 
 export const loadedScriptPromises = {};
 
-export function exportFailureMessage(e) {
+export function exportFailureMessage(e, file = 'Excel') {
+    const failed = '❌ Export ' + file + ' បរាជ័យ! ';
     if (e && e.code === 'SCRIPT_LOAD_TIMEOUT') {
-        return "❌ Export Excel បរាជ័យ! ផ្ទុកឯកសារ Excel យូរពេក (បណ្តាញឆ្លើយមិនចេញ) — សូមសាកម្តងទៀត";
+        return failed + "ផ្ទុកឯកសារ Excel យូរពេក (បណ្តាញឆ្លើយមិនចេញ) — សូមសាកម្តងទៀត";
     }
     if (e && e.code === 'SCRIPT_LOAD_FAILED') {
-        return (navigator.onLine as boolean) === false
-            ? "❌ Export Excel បរាជ័យ! ឧបករណ៍ក្រៅបណ្ដាញ ហើយឯកសារ Excel មិនទាន់ចូល cache ទេ"
-            : "❌ Export Excel បរាជ័យ! ផ្ទុកឯកសារ Excel មិនបានទេ — សូម Refresh ទំព័រម្តង";
+        return failed + ((navigator.onLine as boolean) === false
+            ? "ឧបករណ៍ក្រៅបណ្ដាញ ហើយឯកសារ Excel មិនទាន់ចូល cache ទេ"
+            : "ផ្ទុកឯកសារ Excel មិនបានទេ — សូម Refresh ទំព័រម្តង");
     }
     const detail = e && e.message ? e.message : String(e);
-    return "❌ Export Excel បរាជ័យ! " + detail;
+    if (/ENOSPC|no space left/i.test(detail)) return failed + 'ទំហំផ្ទុកពេញ — សូមលុបរូប ឬ App ដែលមិនប្រើ រួចសាកម្តងទៀត។';
+    if (/sharing is in progress/i.test(detail)) return failed + 'ផ្ទាំងចែករំលែកមុននៅបើក — សូមបិទវា រួចសាកម្តងទៀត។';
+    return failed + detail;
 }
 
 export function loadScriptOnce(key) {
@@ -112,7 +115,7 @@ export function buildExportRows() {
     const rows = [];
     let rowNum = 0;
     filteredData.forEach(item => {
-        if (item.pricePending && rowOperationActive(item)) throw new Error('ការកែតម្លៃមិនទាន់ផ្ទៀងបញ្ចប់ — សូមរង់ចាំមុន Export');
+        if (item.pricePending && priceValueUnproven(item)) throw new Error('ការកែតម្លៃមិនទាន់ផ្ទៀងបញ្ចប់ — សូមរង់ចាំមុន Export');
         const barcodes = scanConfirmedBarcodes(item);
         if (barcodes === null) throw new Error('ភស្តុតាងស្កេនមិនទាន់អាចផ្ទៀងបាន — មិនអាច Export ជាទិន្នន័យរួចរាល់ទេ');
         barcodes.forEach(b => {
@@ -190,8 +193,8 @@ export async function exportDataAsExcel() {
         ws['!cols'] = [{ wch: 6 }, { wch: 14 }, { wch: 16 }, { wch: 12 }, { wch: 10 }, { wch: 10 }, { wch: 10 }, { wch: 10 }, { wch: 12 }, { wch: 10 }];
         const wb = XLSX.utils.book_new();
         XLSX.utils.book_append_sheet(wb, ws, 'ប្រវត្តិ');
-        await saveWorkbook(wb, filename);
-        showToast("✅ បាន Export ជា Excel ជោគជ័យ!");
+        const saved = await saveWorkbook(wb, filename);
+        showToast(saved === false ? SHARE_CLOSED_NOTICE : "✅ បាន Export ជា Excel ជោគជ័យ!");
     } catch (e) {
         console.error("Excel export failed:", e);
         if (window.ZoeErrors) ZoeErrors.capture(e, { context: "Excel export failed:" });
@@ -314,10 +317,10 @@ export function exportDataAsCsvForSheets() {
     const doneMessage = "✅ បាន Export ជា CSV ជោគជ័យ! បើក Google Sheets ➜ File ➜ Import ដើម្បីនាំចូល";
     const saved = saveTextFile(csvContent, getExportFilenameBase() + '.csv', 'text/csv;charset=utf-8;');
     if (!saved) { showToast(doneMessage); return; }
-    saved.then(() => showToast(doneMessage), (e) => {
+    saved.then((shared) => showToast(shared === false ? SHARE_CLOSED_NOTICE : doneMessage), (e) => {
         console.error("CSV export failed:", e);
         if (window.ZoeErrors) ZoeErrors.capture(e, { context: "CSV export failed:" });
-        showToast(exportFailureMessage(e));
+        showToast(exportFailureMessage(e, 'CSV'));
     });
 }
 
@@ -388,7 +391,7 @@ export function collectedValueIsMeasurable(scope = '') {
     if (![dataState.scanHistory, dataState.deletedItems].every(list =>
         Array.isArray(list) && list.every(item => item !== null && typeof item === 'object' && !Array.isArray(item)))) return false;
     const prefix = String(scope);
-    return !dataState.scanHistory.some(item => (scanPendingSlot(item) === null || item.pricePending && rowOperationActive(item))
+    return !dataState.scanHistory.some(item => (scanPendingSlot(item) === null || item.pricePending && priceValueUnproven(item))
             && !(typeof item.scanDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(item.scanDate) && !item.scanDate.startsWith(prefix)))
         && !dbListenerViewIsStale(DB_LISTENER_KEY_HISTORY)
         && !dbListenerViewIsStale(DB_LISTENER_KEY_DELETED)

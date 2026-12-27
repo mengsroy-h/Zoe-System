@@ -316,6 +316,63 @@ it('request ដែល hang ផុតពេលហើយអាចសាកឡើ�
     reply(0, START); await turn(); expect(getServerNow()).toBe(START + 10001 + SERVER_CLOCK_REFRESH_GAP_MS);
 });
 
+const line = (up: boolean) => { connected = up; callbacks.get('connected')!({ val: () => up }); };
+const refuse = (index = requests.length - 1) => requests[index].resolve({ ok: false, status: 503, headers: { get: () => null } });
+const pass = async (ms: number) => { elapsed += ms; await vi.advanceTimersByTimeAsync(ms); await turn(); };
+
+it('Database ភ្ជាប់វិញ ➜ សួរម៉ោង Server ភ្លាម មិនរង់ចាំចន្លោះ ៣០ វិនាទី', async () => {
+    connected = false; installUser(); firebaseState.sessionExpiryCheck = 'unverified';
+    attachInfoListeners(); await turn(); refuse(0); await turn(); await pass(6000);
+    expect(serverClockIsTrustworthy()).toBe(false); await turn(); expect(requests).toHaveLength(1);
+    line(true); await turn(); expect(requests).toHaveLength(2);
+    reply(); await turn();
+    expect(cleanupClockIsTrustworthy()).toBe(true);
+    expect(firebaseState.sessionExpiryCheck).toBe('live');
+});
+
+it('សំណើចាស់ព្យួរលើខ្សែដាច់ ➜ សំណើថ្មីចេញភ្លាមពេលសំណើចាស់ផុតពេល មិនចេញស្ទួនមុននោះ', async () => {
+    connected = false; installUser(); firebaseState.sessionExpiryCheck = 'unverified';
+    attachInfoListeners(); await turn(); expect(requests).toHaveLength(1);
+    await pass(6000); line(true); await turn(); expect(requests).toHaveLength(1);
+    await pass(4001); expect(requests).toHaveLength(2);
+    reply(); await turn();
+    expect(cleanupClockIsTrustworthy()).toBe(true);
+    expect(firebaseState.sessionExpiryCheck).toBe('live');
+});
+
+it('សំណើដែលកំពុងរង់ចាំឆ្លើយបានល្អ ➜ គ្មានសំណើបន្ថែម', async () => {
+    connected = false; attachInfoListeners(); await turn();
+    line(true); await turn(); reply(0); await turn();
+    expect(cleanupClockIsTrustworthy()).toBe(true); await pass(40000);
+    expect(requests).toHaveLength(1);
+});
+
+it('ម៉ោងទុកចិត្តបាន ➜ ខ្សែដាច់ភ្ជាប់ច្រើនដងមិនសួរម៉ោងបន្ថែម', async () => {
+    await seed();
+    for (let n = 0; n < 6; n++) { line(false); await pass(1500); line(true); await turn(); }
+    expect(serverClockIsTrustworthy()).toBe(true);
+    expect(requests).toHaveLength(1);
+});
+
+it('Server ម៉ោងនៅបរាជ័យ ➜ សួរម្តងក្នុងមួយការភ្ជាប់ មិនសួរជាប់ៗគ្នា', async () => {
+    connected = false; attachInfoListeners(); await turn(); refuse(); await turn();
+    for (let n = 1; n <= 3; n++) {
+        line(false); await pass(1000); line(true); await turn(); expect(requests).toHaveLength(1 + n);
+        refuse(); await turn();
+        for (let k = 0; k < 20; k++) { expect(serverClockIsTrustworthy()).toBe(false); await turn(); }
+        expect(requests).toHaveLength(1 + n);
+    }
+});
+
+it('ភ្ជាប់វិញម្តង ខណៈសំណើចាស់ព្យួរ រួចសំណើថ្មីក៏បរាជ័យ ➜ ឈប់ត្រឹមនោះ រង់ចាំចន្លោះធម្មតា', async () => {
+    connected = false; attachInfoListeners(); await turn();
+    await pass(2000); line(true); await turn(); line(false); line(true); await turn();
+    await pass(8001); expect(requests).toHaveLength(2);
+    refuse(); await turn(); await pass(5000);
+    expect(serverClockIsTrustworthy()).toBe(false); await turn(); expect(requests).toHaveLength(2);
+    await pass(SERVER_CLOCK_REFRESH_GAP_MS); expect(serverClockIsTrustworthy()).toBe(false); await turn(); expect(requests).toHaveLength(3);
+});
+
 it('ព្រំដែនលើឆ្លងពេលផុតវគ្គ មិនផ្ដល់សិទ្ធិ live', async () => {
  attachInfoListeners(); await turn();
  elapsed += 9000; vi.setSystemTime(START + 9000);

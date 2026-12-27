@@ -15,11 +15,11 @@ export function ConfigQrScanModal() {
         <Modal id="configQrScanModal" close="closeConfigQrScanner">
             <div className="modal-content">
                 <h3>📷 ស្កេន QR (Setup Link)</h3>
-                <p>ដាក់ QR Code ចូលក្នុងស៊ុមកាមេរ៉ា — Config នឹងបំពេញដោយស្វ័យប្រវត្តិ (មិនទាន់រក្សាទុក សូមចុច "រក្សាទុក" ម្តងទៀត)។</p>
+                <p>ដាក់ QR Code ចូលក្នុងស៊ុមកាមេរ៉ា ➜ App រក្សាទុក Config ហើយភ្ជាប់ Server ភ្លាម។</p>
                 <video
                     id="configQrVideo"
                     poster={BLANK_VIDEO_POSTER}
-                    style={{ width: "100%", borderRadius: "8px", background: "#000" }}
+                    style={{ width: "100%", maxHeight: "max(120px, calc(85vh - 190px))", objectFit: "cover", borderRadius: "8px", background: "#000" }}
                     playsInline
                     muted
                     autoPlay

@@ -9,7 +9,7 @@ import { fieldValue, setFieldChecked, setFieldValue } from '../../../../ZoeW/src
 import { firebaseState, scanState, securityState, uiState } from '../../../../ZoeW/src/core/state';
 import { viewState } from '../../../../ZoeW/src/core/view-state';
 import { appLocalStore } from '../../../../ZoeW/src/core/storage';
-import { getLookupApiConfig, openLookupApiConfigModal, saveLookupApiConfig, testLookupApiConfig } from '../../../../ZoeW/src/features/lookup-config';
+import { getLookupApiConfig, openLookupApiConfigModal, saveLookupApiConfig, selectLookupMode, testLookupApiConfig } from '../../../../ZoeW/src/features/lookup-config';
 import { cancelZtoPalmLogin, connectSharedZtoPalm, disconnectZtoPalm, submitZtoPalmLogin } from '../../../../ZoeW/src/features/zto-palm-login';
 import { buildLookupRequestHeaders } from '../../../../ZoeW/src/features/lookup-api';
 import { encryptLookupSecret, decryptLookupSecret, deriveLookupSecretKey, hashPin, restoreLookupSecretKey } from '../../../../ZoeW/src/services/crypto';
@@ -564,19 +564,30 @@ describe('App Lock ↔ Login Palm (ម្ចាស់គម្រោង ៖ «�
         expect(sentKeys()).toEqual([PROXY_KEY, PROXY_KEY, PROXY_KEY, PROXY_KEY, 'typed-proxy-key-abcdef0123456789']);
         expect(viewState.palmLoginConnected).toBe(true);
     });
-    it('ចាក់សោម្តងទៀតពេល Login កំពុងរត់ ➜ ចម្លើយចាស់បោះចោល ហើយប្រាប់ឲ្យ Login ម្តងទៀត · ⛔ មិនមែនសារសោខុស', async () => {
+    async function lockDuringLogin(leftAgain: boolean) {
         let release!: (value: Response) => void;
         vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>((resolve) => { release = resolve; })));
         credentials();
         const work = submitZtoPalmLogin();
         await vi.waitFor(() => expect(fetch).toHaveBeenCalledOnce());
         act(() => showAppLockScreen());
+        if (leftAgain) securityState.lookupSecretKey = null;
         await act(async () => { expect(await completeAppUnlock(PIN)).toBe(true); });
         release(success());
         await act(async () => { await work; });
         expect(sentKeys()).toEqual([PROXY_KEY]);
-        expect(viewState.palmLoginStatus).toContain('Login ZTO ម្តងទៀត');
         expect(viewState.palmLoginStatus).not.toContain('សោភ្ជាប់ ZoeW មិនត្រឹមត្រូវ');
+    }
+    it('ចាក់សោម្តងទៀតពេល Login កំពុងរត់ · វាយ PIN ដដែល ➜ ចម្លើយ Login ប្រើបាន · មិនបាច់ Login ម្តងទៀត (A917)', async () => {
+        await lockDuringLogin(false);
+        expect(viewState.palmLoginConnected).toBe(true);
+        expect(viewState.palmLoginStatus).toContain('✅'); expect(viewState.palmLoginStatus).not.toContain('Login ZTO ម្តងទៀត');
+        expect(JSON.parse(appLocalStore.getItem('zoew_lookup_api_config')!).palmTokenEnc).toBeTruthy();
+    });
+    it('ចាក់សោម្តងទៀតពេល Login កំពុងរត់ · សោក្នុងអង្គចងចាំត្រូវបោះបង់ (ចេញម្តងទៀតពីអេក្រង់ PIN) ➜ ចម្លើយចាស់បោះចោល ហើយប្រាប់ឲ្យ Login ម្តងទៀត · ⛔ មិនមែនសារសោខុស', async () => {
+        await lockDuringLogin(true);
+        expect(viewState.palmLoginStatus).toContain('Login ZTO ម្តងទៀត');
+        expect(viewState.palmLoginConnected).not.toBe(true);
     });
     it('ភ្លេច PIN ➜ PIN ថ្មី ៖ សោចាស់អានមិនបាន ➜ មិនផ្ញើសោខុស ហើយសុំវាយ · វាយ ➜ ផ្ញើត្រូវ', async () => {
         vi.stubGlobal('fetch', vi.fn(async () => success()));
@@ -588,6 +599,37 @@ describe('App Lock ↔ Login Palm (ម្ចាស់គម្រោង ៖ «�
         expect(viewState.palmProxyKeyOpen).toBe(true);
         await login(PROXY_KEY);
         expect(sentKeys()).toEqual([PROXY_KEY]);
+    });
+
+    it('ភ្លេច PIN ➜ PIN ថ្មី ៖ បើកផ្ទាំង ➜ ប្រាប់ថាសោភ្ជាប់អានមិនបាន ហើយបើកប្រអប់សោ (មិនមែន «✅ … មានរួច») · វាយសោ ➜ ប្រើ Login ហាងបាន (A981)', async () => {
+        const palm = window.location.origin + '/.netlify/functions/zto-order-detail?palm=1&barcode={barcode}';
+        const config = JSON.stringify({ ...JSON.parse(initialConfig), url: palm, headerValueEnc: await encryptLookupSecret(PROXY_KEY), palmShared: true, palmAccount: { siteCode: 'KH001', siteName: 'Test branch' } });
+        appLocalStore.setItem('zoew_lookup_api_config', config);
+        const named = (text: string) => [...document.querySelectorAll('#lookupApiConfigModal button')].some((el) => el.textContent!.includes(text));
+        const seen = () => ({ ok: !!document.querySelector('.lookup-status-success'), says: document.querySelector('#lookupApiConfigModal .lookup-status')!.textContent!.includes('✅'), again: !!document.querySelector('.lkp-relogin'),
+            key: (document.querySelector('.lkp-proxy-key') as HTMLDetailsElement).open, stored: document.querySelector('.lkp-proxy-key summary')!.textContent!.includes('មានរួច'), leave: document.querySelector('.lkp-proxy-key')!.textContent!.includes('ទុកទទេ'), shop: named('ប្រើ Login ZTO របស់ហាង'), save: named('💾') });
+        const settle = () => act(async () => { for (let i = 0; i < 20; i++) await new Promise((next) => setTimeout(next, 0)); });
+        await reloadLockedThenUnlock();
+        await settle();
+        expect(seen()).toEqual({ ok: true, says: true, again: true, key: false, stored: true, leave: true, shop: false, save: true });
+        appLocalStore.setItem('zoew_security_pin_hash', await hashPin('246802'));
+        await reloadLockedThenUnlock('246802');
+        await settle();
+        expect(seen()).toEqual({ ok: false, says: false, again: false, key: true, stored: false, leave: false, shop: true, save: false });
+        expect(viewState.palmLoginStatus).toContain('PIN'); expect(viewState.palmLoginStatus).toContain('🔑 សោភ្ជាប់ ZoeW');
+        expect(appLocalStore.getItem('zoew_lookup_api_config'), 'មិនលុបអ្វី ៖ ត្រឡប់ទៅ PIN ចាស់ ➜ អានបានវិញ').toBe(config);
+        act(() => selectLookupMode('custom')); act(() => selectLookupMode('zto')); await settle();
+        expect(seen()).toMatchObject({ ok: false, says: false, key: true, shop: true });
+        vi.stubGlobal('fetch', vi.fn(async () => response({ success: true, provider: 'zto-palm', shared: true, rejected: false, account: { siteCode: 'KH001', siteName: 'Test branch' } })));
+        setFieldValue('ztoPalmProxyKeyInput', PROXY_KEY);
+        await act(async () => { await connectSharedZtoPalm(); }); await settle();
+        expect(seen()).toMatchObject({ ok: true, says: true, key: false, shop: false, save: true });
+        expect(await decryptLookupSecret(getLookupApiConfig().headerValueEnc)).toBe(PROXY_KEY);
+        for (const mode of ['sheet', 'zto', 'custom'] as const) { act(() => selectLookupMode(mode)); await settle(); }
+        expect(viewState.lookupHeaderValuePlaceholder, 'សោថ្មីអានបាន ➜ ផ្ទាំងផ្សេងប្រាប់ថាមានរួច').toContain('មានរួច');
+        appLocalStore.setItem('zoew_lookup_api_config', config);
+        act(() => { openLookupApiConfigModal(); viewState.palmLoginBusy = true; viewState.palmLoginStatus = '⏳ កំពុង Login'; }); await settle();
+        expect(viewState.palmLoginStatus, 'Login កំពុងរត់ ➜ មិនសរសេរជាន់').toBe('⏳ កំពុង Login'); act(() => { viewState.palmLoginBusy = false; });
     });
 
     it('⚡ Login ZTO និងភ្ជាប់ Login ហាង មិនបង្ខំ cache: no-store (ឲ្យ WebView APK ចងចាំ CORS preflight)', async () => {

@@ -217,6 +217,8 @@ function buildWorld(opts) {
         extractFn(src, 'barcodeAbandonBasis'),
         extractFn(src, 'itemAbandonRipeAt'),
         extractFn(src, 'trashRetentionMs'),
+        ...['TRASH_PURGE_ROW_MAX_MS', 'PURGE_HOLD_NOTICE_MS', 'PURGE_DEDUCTION_RETRY_MS', 'PURGE_DEDUCTION_RETRY_MAX_MS', 'purgeHolds'].map((name) => extractConst(src, name)),
+        ...['elapsedSince', 'purgeDeductionWaitKey', 'samePurgeOwner', 'holdTrashPurge'].map((name) => extractFn(src, name)),
         extractFn(src, 'runAutomaticDeletedCleanup'),
         'globalThis.__seed = (h, t) => { scanHistory = h; deletedItems = t; };',
         'globalThis.__handshake = (offset) => {',

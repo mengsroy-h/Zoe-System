@@ -61,18 +61,20 @@ it('after a clean recovery the device purges its own expired receipts once, neve
   expect(NATIVE_RECEIPT_PURGE_MAX).toBeGreaterThan(0);
 });
 
-it('a journaled write older than the receipt window is never replayed (its receipt may already be purged) and blocks instead', async () => {
+it.each([['nobody else can decide it ➜ blocks instead', 'zoew_daily_revenue_cod_dod/2026-10-01/codDollar', 12.5], ['the person decides the rate ➜ dropped, the device goes on (A965)', 'zoew_settings/exchange_rate', 4200]])('a journaled write older than the receipt window is never replayed (its receipt may already be purged) ៖ %s', async (_name, path, value) => {
+  const held = value === 12.5;
   let resolve!: (v: any) => void; const first = lab(() => new Promise(r => { resolve = r; }));
-  const write = first.sdk.set(first.sdk.ref(first.db, 'zoew_settings/exchange_rate'), 4200);
+  const write = first.sdk.set(first.sdk.ref(first.db, path), value);
   await vi.waitFor(() => expect(resolve).toBeTypeOf('function'));
   const key = Object.keys(localStorage).find(k => k.startsWith('zoew_connection_writes_v1:'))!;
   const row = JSON.parse(localStorage.getItem(key)!); row.queuedAt = Date.now() - NATIVE_RECEIPT_RETENTION_MS - 60000; localStorage.setItem(key, JSON.stringify(row));
   await first.sdk.deleteApp(first.app);
   const reads = vi.fn(async () => Response.json(null)); vi.stubGlobal('fetch', reads);
-  const dispatched = vi.fn(async () => {}); const second = lab(dispatched);
+  const dispatched: any[] = []; const second = lab(async (_ref: any, patch: any) => { dispatched.push(Object.fromEntries(Object.entries(patch).filter(([key]) => !key.startsWith(NATIVE_WRITE_RECEIPTS)))); });
   const verdict = await second.sdk.set(second.sdk.ref(second.db, 'zoew_settings/exchange_rate'), 4300).then(() => 'sent', (e: any) => e.code);
   const left = records(); resolve(undefined); await write;
-  expect({ verdict, dispatched: dispatched.mock.calls.length, rows: left.length, blocked: nativeWriteRecoveryState(second.db).blocked }).toEqual({ verdict: 'write_recovery_pending', dispatched: 0, rows: 1, blocked: 1 });
+  expect({ verdict, dispatched, rows: left.length, blocked: nativeWriteRecoveryState(second.db).blocked })
+    .toEqual(held ? { verdict: 'write_recovery_pending', dispatched: [], rows: 1, blocked: 1 } : { verdict: 'sent', dispatched: [{ 'zoew_settings/exchange_rate': 4300 }], rows: 0, blocked: 0 });
 });
 
 const quiet = (ms = 20) => new Promise(r => setTimeout(r, ms));

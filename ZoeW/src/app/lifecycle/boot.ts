@@ -48,11 +48,13 @@ import { showToast } from '../../ui/toast';
 import { dismissModal } from '../../ui/modal-stack';
 import { closeTopmostLayer, dismissGlobalMoreMenuOnResize, dismissGlobalMoreMenuOutside, modalBackdropTarget, moreMenuScrollDismisses, noteMoreMenuInput } from './layers';
 import { setupNativeShell } from './native-shell';
+import { setupWebBack } from './web-back';
 import { checkPackageCountGuard } from '../../features/package-count-guard';
 import { listenIOSDocumentScroll, listenIOSKeyboard, listenIOSPageSize, listenIOSSearchFocus } from '../behaviors/ios-viewport';
 import { listenEntrySearchPanel } from '../behaviors/entry-search';
 import { appLockPinFocusOptions, listenModalKeyboard, settleDocumentScroll } from '../behaviors/modal-keyboard';
 import { listenModalFocusTrap } from '../behaviors/modal-focus-trap';
+import { listenSecondTap } from '../behaviors/second-tap';
 import { pageTextIsSelected } from '../refs';
 import { applyOrientationLock } from '../../platform/orientation';
 import { oncePerPage, type LifecycleScope } from './scope';
@@ -126,6 +128,7 @@ function bootShell(scope: LifecycleScope): void {
     }, () => {});
 
     setupNativeShell(scope);
+    setupWebBack(scope);
     setupPalmSignOutbox(scope);
 }
 
@@ -269,6 +272,7 @@ function startInteractions(): void {
 }
 
 export function startGlobalDismissals(scope: LifecycleScope): void {
+    listenSecondTap(scope);
     scope.listen(document, 'click', (e) => {
         dismissGlobalMoreMenuOutside(e);
         if (!pageTextIsSelected()) safeFocusScanner();

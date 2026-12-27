@@ -12,10 +12,12 @@ export type RegistryPurgeReceipt = {
     deletedAt: number; rowBirth: number; rowCount: number;
 };
 export type RegistryPurgeIntent = { sourceId: string; receipts: RegistryPurgeReceipt[]; consumption?: TrashConsumption; shape: 'row' | 'slot'; fields?: string[] };
+type RegistryPurgeReceiptView = { [Field in keyof RegistryPurgeReceipt]?: unknown } | null | undefined;
+type RegistryPurgeOp = { k: 'set'; p: string[]; v: unknown };
 
-const FIELDS = ['v', 'id', 'kind', 'actorUid', 'releasedBy', 'scope', 'code', 'registryKey', 'birth', 'trashId', 'slot', 'deletedAt', 'rowBirth', 'rowCount'];
-const text = (value, maximum) => typeof value === 'string' && value.length > 0 && value.length <= maximum;
-const integer = (value, minimum = 0) => Number.isSafeInteger(value) && value >= minimum && value <= 9007199254740990;
+const FIELDS: Array<keyof RegistryPurgeReceipt> = ['v', 'id', 'kind', 'actorUid', 'releasedBy', 'scope', 'code', 'registryKey', 'birth', 'trashId', 'slot', 'deletedAt', 'rowBirth', 'rowCount'];
+const text = (value: unknown, maximum: number): value is string => typeof value === 'string' && value.length > 0 && value.length <= maximum;
+const integer = (value: unknown, minimum = 0): value is number => Number.isSafeInteger(value) && (value as number) >= minimum && (value as number) <= 9007199254740990;
 
 export function registryPurgeReceiptValid(value: any): value is RegistryPurgeReceipt {
     const fields = value?.v === 2 ? [...FIELDS, 'generation'] : FIELDS;
@@ -30,16 +32,16 @@ export function registryPurgeReceiptValid(value: any): value is RegistryPurgeRec
         && integer(value.deletedAt, 1) && integer(value.rowBirth) && integer(value.rowCount);
 }
 
-export function registryPurgeReceiptMatches(expected: any, actual: any) {
-    return registryPurgeReceiptValid(expected) && registryPurgeReceiptValid(actual) && [...FIELDS, ...(expected.v === 2 ? ['generation'] : [])].every(key => expected[key] === actual[key]);
+export function registryPurgeReceiptMatches(expected: unknown, actual: unknown) {
+    return registryPurgeReceiptValid(expected) && registryPurgeReceiptValid(actual) && [...FIELDS, ...(expected.v === 2 ? ['generation'] as const : [])].every(key => expected[key] === actual[key]);
 }
 
-function parseRegistryPurgeIntent(ops: any): RegistryPurgeIntent | null {
+function parseRegistryPurgeIntent(ops: unknown): RegistryPurgeIntent | null {
     if (!Array.isArray(ops) || ops.length < 3) return null;
-    const entries = new Map<string, any>();
+    const entries = new Map<string, unknown>();
     for (const op of ops) {
         if (!op || typeof op !== 'object' || Array.isArray(op) || Object.keys(op).sort().join(',') !== 'k,p,v' || op.k !== 'set'
-            || !Array.isArray(op.p) || !op.p.length || op.p.some(part => typeof part !== 'string' || !part || /[.#$\[\]\/]/.test(part))) return null;
+            || !Array.isArray(op.p) || !op.p.length || op.p.some((part: unknown) => typeof part !== 'string' || !part || /[.#$\[\]\/]/.test(part))) return null;
         const path = op.p.join('/');
         if (entries.has(path)) return null;
         entries.set(path, op.v);
@@ -56,7 +58,7 @@ function parseRegistryPurgeIntent(ops: any): RegistryPurgeIntent | null {
         else if (parts.length === 3 && parts[2] !== 'barcodes' && parts[2].length <= 768) fields.push(parts[2]);
         else return null;
     }
-    const receipts = [...entries].filter(([path]) => path.startsWith(REGISTRY_RELEASES_ROOT + '/')).map(([path, value]) => ({ path, value }));
+    const receipts = [...entries].filter(([path]) => path.startsWith(REGISTRY_RELEASES_ROOT + '/')).map(([path, value]) => ({ path, value } as { path: string; value: RegistryPurgeReceiptView }));
     if (!receipts.length || receipts.some(({ value }) => value?.rowCount !== receipts.length)) return null;
     const keys = new Set<string>(), slots = new Set<string>();
     const first = receipts[0].value;
@@ -67,18 +69,18 @@ function parseRegistryPurgeIntent(ops: any): RegistryPurgeIntent | null {
         if (!registryPurgeReceiptValid(value) || path !== REGISTRY_RELEASES_ROOT + '/' + value.id || value.trashId !== sourceId
             || keys.has(value.registryKey) || slots.has(value.slot) || entries.get('zoew_barcode_registry/' + value.registryKey) !== null
             || shape === 'slot' && !slotOps.has(value.slot)
-            || !['v', 'generation', 'releasedBy', 'scope', 'deletedAt', 'rowBirth', 'rowCount'].every(key => value[key] === first[key])) return null;
+            || !(['v', 'generation', 'releasedBy', 'scope', 'deletedAt', 'rowBirth', 'rowCount'] as const).every(key => value[key] === first?.[key])) return null;
         keys.add(value.registryKey); slots.add(value.slot);
     }
-    if (first.v === 2) {
+    if (first?.v === 2) {
         const expected = { v: 1, sourceId, generation: first.generation, kind: 'purge', actorUid: first.releasedBy, scope: first.scope,
-            deletedAt: first.deletedAt, rowBirth: first.rowBirth, ...(shape === 'slot' ? purgeCertificateOf(receipts.map(({ value }) => value)) : {}) };
+            deletedAt: first.deletedAt, rowBirth: first.rowBirth, ...(shape === 'slot' ? purgeCertificateOf(receipts.map(({ value }) => value as RegistryPurgeReceipt)) : {}) };
         if (!trashConsumptionSame(expected, consumption)) return null;
     }
-    return { sourceId, receipts: receipts.map(({ value }) => value), ...(first.v === 2 ? { consumption } : {}), shape, ...(shape === 'slot' ? { fields } : {}) };
+    return { sourceId, receipts: receipts.map(({ value }) => value as RegistryPurgeReceipt), ...(first?.v === 2 ? { consumption } as { consumption: TrashConsumption } : {}), shape, ...(shape === 'slot' ? { fields } : {}) };
 }
 
-export function registryPurgeIntent(ops: any): RegistryPurgeIntent | null {
+export function registryPurgeIntent(ops: unknown): RegistryPurgeIntent | null {
     if (!Array.isArray(ops) || ops.length > REGISTRY_PURGE_MAX_WRITES) return null;
     return parseRegistryPurgeIntent(ops);
 }
@@ -95,7 +97,7 @@ const protocolText = (value: string) => {
     return true;
 };
 
-export function boundedRegistryPurgeIntent(ops: any): RegistryPurgeIntent | null {
+export function boundedRegistryPurgeIntent(ops: unknown): RegistryPurgeIntent | null {
     try {
         if (!Array.isArray(ops) || ops.length < 4) return null;
         const encoded = JSON.stringify(ops);
@@ -107,26 +109,26 @@ export function boundedRegistryPurgeIntent(ops: any): RegistryPurgeIntent | null
     } catch (error) { return null; }
 }
 
-function jsonbTextBytes(value): number {
+function jsonbTextBytes(value: unknown): number {
     if (Array.isArray(value)) return 2 + value.reduce((sum, item) => sum + jsonbTextBytes(item), 0) + 2 * Math.max(0, value.length - 1);
     if (value && typeof value === 'object') {
         const keys = Object.keys(value);
-        return 2 + keys.reduce((sum, key) => sum + new TextEncoder().encode(JSON.stringify(key)).byteLength + 2 + jsonbTextBytes(value[key]), 0) + 2 * Math.max(0, keys.length - 1);
+        return 2 + keys.reduce((sum, key) => sum + new TextEncoder().encode(JSON.stringify(key)).byteLength + 2 + jsonbTextBytes((value as Record<string, unknown>)[key]), 0) + 2 * Math.max(0, keys.length - 1);
     }
     return new TextEncoder().encode(JSON.stringify(value)).byteLength;
 }
 
-export function slotRegistryPurgeIntent(ops: any): RegistryPurgeIntent | null {
+export function slotRegistryPurgeIntent(ops: unknown): RegistryPurgeIntent | null {
     const intent = boundedRegistryPurgeIntent(ops);
     try {
         return intent?.shape === 'slot' && jsonbTextBytes(intent.consumption) <= REGISTRY_PURGE_CONSUMPTION_MAX_BYTES ? intent : null;
     } catch (error) { return null; }
 }
 
-export function registryPurgeRowOps(ops: any): any[] | null {
+export function registryPurgeRowOps(ops: unknown): RegistryPurgeOp[] | null {
     const intent = boundedRegistryPurgeIntent(ops);
     if (!intent) return null;
-    const copy = JSON.parse(JSON.stringify(ops));
+    const copy: RegistryPurgeOp[] = JSON.parse(JSON.stringify(ops));
     if (intent.shape === 'row') return copy;
     const consumption = { ...intent.consumption };
     delete consumption.first; delete consumption.members; delete consumption.keys;
@@ -134,7 +136,7 @@ export function registryPurgeRowOps(ops: any): any[] | null {
         ...copy.filter(op => op.p[0] === 'zoew_barcode_registry' || op.p[0] === REGISTRY_RELEASES_ROOT)];
 }
 
-export function registryPurgeBindingPreimage(ops: any): string | null {
+export function registryPurgeBindingPreimage(ops: unknown): string | null {
     const intent = boundedRegistryPurgeIntent(ops);
     if (!intent) return null;
     const receipts = intent.receipts.slice().sort((left, right) => left.id < right.id ? -1 : left.id > right.id ? 1 : 0);
@@ -144,7 +146,7 @@ export function registryPurgeBindingPreimage(ops: any): string | null {
             receipt.code, receipt.registryKey, receipt.birth, receipt.slot])]);
 }
 
-export async function registryPurgeBindingHash(ops: any): Promise<string | null> {
+export async function registryPurgeBindingHash(ops: unknown): Promise<string | null> {
     const preimage = registryPurgeBindingPreimage(ops);
     if (preimage === null) return null;
     try {

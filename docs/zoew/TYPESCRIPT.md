@@ -22,8 +22,8 @@
 `npm --prefix ZoeW run typecheck` ពិនិត្យ project ដាច់ដោយឡែក
 `tools/audit-tools/zoew/tsconfig.domain-strict.json` ផងដែរ។ វាបើក `strictNullChecks`,
 `noImplicitAny` និង `useUnknownInCatchVariables` សម្រាប់ `src/domain/parcel.ts`,
-`parcel-number.ts`, `barcode-key.ts`, `statistics.ts`, `pickup-reset-proof.ts` និង
-`src/services/backend-types.ts` ព្រមទាំងកិច្ចសន្យា type របស់វា។ វិសាលភាពនេះមិនបើក
+`parcel-number.ts`, `barcode-key.ts`, `statistics.ts`, `pickup-reset-proof.ts`, `trash-generation.ts`,
+`registry-purge-proof.ts`, `scan-protocol.ts`, `scan-transport-proof.ts` និង `src/services/backend-types.ts` ព្រមទាំងកិច្ចសន្យា type របស់វា។ វិសាលភាពនេះមិនបើក
 ការពិនិត្យ `null` សកលសម្រាប់ App ឬការចូលប្រើ DOM ទេ។
 
 `ParcelRow`, `DeletedParcelRow` និង `ParcelBarcode` ក្នុង `src/domain/parcel.ts` ជា interface
@@ -34,6 +34,11 @@ interface របស់វាមិនជំនួសការផ្ទៀង Ser
 `statistics.ts` ផ្ដល់ models សម្រាប់ ledger, pickup និង collected។ Bucket ក្នុង state ជា
 `Partial<Record<string, ...>>`; ទិន្នន័យចាស់អាចខ្វះ field។ Deduction និង Reset/Restore proof
 ដែលមិនទាន់ផ្ទៀងនៅជា `unknown`; validators ទើបអាចផ្ដល់ validated receipt ឬ guard។
+
+ភស្តុតាងស្កេន និងការលុបអចិន្ត្រៃយ៍ (`scan-protocol.ts`, `scan-transport-proof.ts`, `registry-purge-proof.ts`,
+`trash-generation.ts`) ទទួលទិន្នន័យឆៅជា `unknown` ហើយ validators ជាអ្នកផ្ដល់ type។ ពីរកន្លែងនៅទទួល `any` ៖
+`scanOperationValid()` និង `registryPurgeReceiptValid()` ដែលខ្លួនទាំងមូលជាការពិនិត្យរូបរាង; `scanConfirmedBarcodes()`
+នៅត្រឡប់ `any[]` ដោយសារ `src/features/export.ts` អានចំនួនប្រាក់ដោយ `parseFloat`។
 
 `backend-types.ts` ពិពណ៌នា public SDK ports និង schema-aware reference/snapshot/transaction។
 Path ដែលស្គាល់ផ្ដល់ type នៃ row ឬ nested field; path ផ្សេងរក្សា payload ជា `unknown`។

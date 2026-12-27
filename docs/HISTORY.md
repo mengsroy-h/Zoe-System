@@ -108,6 +108,18 @@
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
 
+### ZoeW [2.50.305] — 2026-12-27 · 🧷 Type តឹងសម្រាប់ភស្តុតាងស្កេន និងការលុបអចិន្ត្រៃយ៍ (ឥរិយាបថ App មិនប្តូរ)
+
+**ZoeW** (`zoew-v568` ➜ `zoew-v569`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ គ្មាន SQL · rules · env · package ថ្មី · Function · Android native · ឯកសារជាប់សោ។
+
+- **`src/domain/trash-generation.ts`** · **`registry-purge-proof.ts`** · **`scan-protocol.ts`** · **`scan-transport-proof.ts`** ៖ annotation, `unknown` និង narrowing ប៉ុណ្ណោះ ➜ ឆ្លង `strictNullChecks` · `noImplicitAny` · `useUnknownInCatchVariables`។
+
+#### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
+
+- អ្នកប្រើមិនឃើញអ្វីខុសទេ។ កំណែឡើងព្រោះឯកសារក្នុង `ZoeW/src` ប្រែ (ច្បាប់ ៨)។
+- អ្នកយាម ៖ `npm --prefix ZoeW run typecheck` ពិនិត្យ ៤ ឯកសារនេះក្នុង project តឹង។
+- **សកម្មភាពដោយដៃ** ៖ គ្មាន។ ទូរស័ព្ទ APK ដំឡើងកំណែថ្មីពេលណាក៏បាន។
+
 ### ZoeW [2.50.304] — 2026-12-27 · 💰 «កែប្រែ COD, DOD & កញ្ចប់ដោយដៃ» លើ Firebase ៖ ថ្ងៃ និងខែចុះក្នុងការសរសេរតែមួយ (A1017–A1019)
 
 **ZoeW** (`zoew-v567` ➜ `zoew-v568`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ គ្មាន SQL · rules · env · package ថ្មី · Function · Android native · ឯកសារជាប់សោ។ ហាង Supabase មិនប៉ះ។
@@ -862,6 +874,14 @@ iPhone ៖ ផ្ទាំង Sign លេចមកដោយរលាយ (មិ�
 App បិទ ឬបណ្តាញដាច់ពេលការសម្អាតស្វ័យប្រវត្តិទើបចាប់ផ្តើមលើថ្ងៃ ឬខែដែលគ្មាន ring ➜ បើកវិញ ការស្កេន និងការរក្សាទុកដំណើរការធម្មតា (មុននេះ ៖ ហាង Firebase ពេលឧបករណ៍ផ្សេងស្កេនថ្ងៃនោះមុនបើកវិញ ឬឧបករណ៍គ្មាន Web Locks ➜ រាល់ការសរសេរ «រង់ចាំផ្ទៀងផ្ទាត់» រហូតម្ចាស់ចុច ☰ ឧបករណ៍ ➜ «លុបការសរសេររង់ចាំ» · ហាង Supabase ៖ ការផ្ញើម្តងទៀតត្រូវបដិសេធ ឬបើកវិញក្រោយ ២៤ ម៉ោងហើយថ្ងៃនោះប្រែ ➜ ដូចគ្នា)។ អ្នកយាម ៖ `tools/audit-tools/zoew/tests/cleanup-anchor-recovery.test.ts` (ថ្មី ១៣ ករណី · `cleanupLedgerPrior()` · `commitDailyRevenueDelta()` ពិត · Firebase `withTransactionOutcomeResolution` + native write recovery · Supabase adapter ពិត) ៖ `main` `d91ae18` FAIL ៦ · វិធី `txAdvisory` (`ad6b0cb`) FAIL ៧ លើ ១១ ករណីដំបូង · ក្រោយកែ 13/13។ សកម្មភាពដោយដៃ ៖ គ្មាន។ ជួរ anchor ដែល 2.50.264 កត់រួចលើឧបករណ៍សាកល្បង មានរាងដូចគ្នា ➜ បើក 2.50.265 ម្តង ➜ recovery ដោះស្រាយដោយខ្លួនឯង។ ករណីដែលនៅសល់ (ការសរសេរ ledger ផ្សេងគណនាលើ anchor ហើយ anchor មិនដែលចុះ ហើយឧបករណ៍ផ្សេងប្តូរថ្ងៃនោះមុនបើកវិញ) នៅ HOLD ដូចមុន ➜ «លុបការសរសេររង់ចាំ»។
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
+
+### 2026-12-27 · សំណើម្ចាស់គម្រោង ៖ `src/domain` ឆ្លង type តឹងទាំង ២០ ឯកសារ · ជំហាន ១ (ZoeW 2.50.305)
+
+- **វាស់លើ `e1a66d8`** ៖ ៥ ឯកសារតឹងរួច។ ៤ ឯកសារងាយមាន ៣៧ កំហុស (`trash-generation` ១៧ · `registry-purge-proof` ៩ · `scan-transport-proof` ៦ · `scan-protocol` ៥)។ ១១ ទៀតទាញ import ប្រហែល ២០០ ឯកសារ ➜ ត្រូវការ checker ដែលរាប់កំហុសតែក្នុងឯកសារដែលជ្រើស (ជំហានបន្ទាប់)។
+- **ធ្វើ** ៖ ៤ ឯកសារនោះចូល `tsconfig.domain-strict.json` ព្រមទាំងកិច្ចសន្យា type ថ្មី `scan-purge-domain-strict.typecheck.ts`។ `any` ក្នុងឯកសារទាំង ៤ ថយពី ២០ មក ៣ · គ្មាន `@ts-ignore` ឬ `!`។
+- **ភស្តុតាងថាឥរិយាបថមិនប្តូរ** ៖ JS ដែល compile ចេញដូចគ្នារាល់ token លើកលែង `?.` ៥ កន្លែង ដែលតម្លៃខាងឆ្វេងត្រូវបានផ្ទៀងរួចមុនដល់ទីនោះ · bundle production របស់ `main` និងជំហាននេះ ខុសគ្នាតែ ៥ កន្លែងនោះ និងលេខកំណែ។ រត់ function ទាំង ២៩ មុន និងក្រោយលើ ១៥៤ ៥៧៩ ការហៅ (ទិន្នន័យត្រឹមត្រូវ និងទិន្នន័យខូចគ្រប់ field) ➜ ខុសគ្នា ០។ ឧបករណ៍ប្រៀបចាប់ការប្តូរឥរិយាបថដោយចេតនា ៤/៤។
+- **ក្រហមមុនកែ** ៖ ឯកសារពី `main` ក្នុង project តឹង ➜ ៥៦ កំហុស (៣៧ ក្នុងកូដ · ១៩ ក្នុងកិច្ចសន្យា) · ដក `?.` មួយ ➜ ៦ · ដាក់ `any` វិញលើ parameter ➜ ១។
+- **ដែនកំណត់** ៖ `any` ៣ ដែលនៅមានតាំងពីមុន ៖ parameter របស់ `scanOperationValid()` និង `registryPurgeReceiptValid()` (ខ្លួនវាជាការពិនិត្យរូបរាង) និងលទ្ធផល `scanConfirmedBarcodes()` (ការតឹងវាតម្រូវឲ្យកែ `src/features/export.ts`)។
 
 ### 2026-12-27 · ការកែស្ថិតិដោយដៃលើ Firebase ចុះថ្ងៃ និងខែដាច់គ្នា (A1017 · ZoeW 2.50.304)
 

@@ -12,10 +12,15 @@
     "../../../ZoeW/src/domain/statistics.ts",
     "../../../ZoeW/src/domain/pickup-reset-proof.ts",
     "../../../ZoeW/src/domain/barcode-key.ts",
+    "../../../ZoeW/src/domain/trash-generation.ts",
+    "../../../ZoeW/src/domain/registry-purge-proof.ts",
+    "../../../ZoeW/src/domain/scan-protocol.ts",
+    "../../../ZoeW/src/domain/scan-transport-proof.ts",
     "../../../ZoeW/src/services/backend-types.ts",
     "tests/backend-contracts-strict.typecheck.ts",
     "tests/parcel-domain-strict.typecheck.ts",
     "tests/pickup-reset-proof-strict.typecheck.ts",
+    "tests/scan-purge-domain-strict.typecheck.ts",
     "tests/statistics-domain-strict.typecheck.ts"
   ]
 }

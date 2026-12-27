@@ -492,11 +492,11 @@ describe('សំណួរនៃការកំណត់ និងស្ថិត
             firebaseState.db = { name: 'ask-dialog-settings' } as never;
             firebaseState.dbRefDailyRevenue = { path: 'zoew_daily_revenue_cod_dod' } as never;
             firebaseState.dbRefMonthlyRevenue = { path: 'zoew_monthly_revenue_cod_dod' } as never;
-            firebaseState.fb = { ref: (_db: unknown, at: string) => ({ path: at }), runTransaction: async (ref: { path: string }, update: (v: unknown) => unknown) => {
-                writes.push(ref.path);
-                const next = update({ codDollar: 10, dodDollar: 2, totalCount: 2 });
-                return { committed: next !== undefined, snapshot: { val: () => next } };
-            } } as never;
+            /* ហាង Firebase ៖ ការកែដោយដៃចុះក្នុង update() តែមួយ (A1017) ➜ កត់ថ្ងៃ ឬខែដែលវាប៉ះ */
+            firebaseState.fb = { ref: (_db: unknown, at = '') => ({ path: at }), increment: (n: number) => ({ '.sv': { increment: n } }),
+                get: async (ref: { path: string }) => ({ val: () => (ref.path.startsWith('zoew_daily_revenue_cod_dod/') ? dataState.dailyRevenueData[ref.path.split('/')[1]] : dataState.monthlyRevenueData) }),
+                update: async (_ref: unknown, values: Record<string, unknown>) => { writes.push(...Object.keys(values).map((at) => at.split('/').slice(0, 2).join('/'))); },
+                runTransaction: async (ref: { path: string }) => { writes.push('transaction ' + ref.path); return { committed: false, snapshot: { val: () => null } }; } } as never;
             acceptFixtureSession();
             viewState.backendKind = 'firebase'; viewState.manualAdjustBusy = false; viewState.activationBusy = false; viewState.seatEnrollmentBusy = false;
             clearSeatEnrollment();

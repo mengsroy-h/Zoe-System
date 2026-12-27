@@ -13,6 +13,7 @@ import { saveExchangeRate } from '../../../../../ZoeW/src/features/exchange-rate
 import { finalizeClaimedRestore } from '../../../../../ZoeW/src/features/restore';
 import { runEvidenceRetentionSweep, evidenceSweep } from '../../../../../ZoeW/src/services/evidence-retention';
 import { saveSingleDeletedItemToFirebase, saveSingleHistoryItemToFirebase } from '../../../../../ZoeW/src/services/history-write';
+import { commitManualAdjustment } from '../../../../../ZoeW/src/services/manual-adjust';
 import { createNativeWriteRecovery, nativeWriteRecoveryState } from '../../../../../ZoeW/src/services/native-write-recovery';
 import { commitPriceOperation } from '../../../../../ZoeW/src/services/price-operation';
 import { PRICE_PROTOCOL_V2_TAG, priceOperationFromRow } from '../../../../../ZoeW/src/services/row-operation-lock';
@@ -109,6 +110,7 @@ export async function realWrites(): Promise<Record<string, RealWrite>> {
         await take('cleanupDayUndo', () => commitLedgerEventStep('daily', DAY, 'row_l', at, 'undo', null, []));
         await take('cleanupMonthUndo', () => commitLedgerEventStep('monthly', DAY, 'row_l', at, 'undo', amounts, null));
         await take('statsAdjust', () => commitDailyRevenueDelta(DAY, 3, 0, 1, null));
+        await take('statsBoth', () => commitManualAdjustment(DAY, 3, 0, 1, true));
 
         const source: any = binRow('row_g', { barcodes: [barcode('G1'), barcode('G2')], count: 2, cod: 10, dod: 2 });
         const { id: _g, ...bin } = source;

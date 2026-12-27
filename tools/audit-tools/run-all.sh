@@ -521,7 +521,7 @@ RUNALL_HINTS="emu/money-multidevice-emu-test:534 supabase-money-multishop-test:4
     emu/cleanup-consumed-sdk-test:18 emu/scan-operation-rules-test:18 zto-budget-test:18 slow-write-test:16 supabase-scan-rules-test:16
     lookup-burst-test:15 sdk-offline-boot-test:15 collected-mirror-lifecycle-test:14 sw-client-wiring-test:14 item-money-integrity-test:13
     listener-leak-test:13 db-stall-guard-test:12 emu/trash-generation-sdk-test:12 history-menu-dismiss-test:12 lookup-failure-identity-test:12
-    lookup-prefetch-test:12 page-nav-test:12 emu/pickup-reset-applied-sdk-test:11 emu/tx-disconnect-emu-test:11 license-seat-test:11
+    lookup-prefetch-test:12 page-nav-test:12 emu/pickup-reset-applied-sdk-test:11 emu/tx-disconnect-emu-test:11 license-seat-test:11 emu/manual-adjust-sdk-test:10
     scan-engine-test:11 scan-remove-mode-test:11 toast-action-truth-test:11 boot-runtime:10 emu/empty-delete-sdk-test:10
     emu/scan-operation-sdk-test:10 health-check-test:10 registry-release-test:10 sw-backend-chunk-test:10 zto-list-sync-test:10
     csp-enforced-test:9 field-shape-test:9 network-pressure-test:9 emu/license-seat-rules-test:8 raw-read-shape-test:8
@@ -1124,6 +1124,7 @@ run "emu/scan-month-reconnect-sdk" node tools/audit-tools/emu/scan-operation-sdk
 run "emu/trash-generation-sdk" node tools/audit-tools/emu/trash-generation-sdk-test.js
 run "emu/cleanup-consumed-sdk" node tools/audit-tools/emu/cleanup-consumed-sdk-test.js
 run "emu/empty-delete-sdk" node tools/audit-tools/emu/empty-delete-sdk-test.js
+run "emu/manual-adjust-sdk" node tools/audit-tools/emu/manual-adjust-sdk-test.js
 run "emu/registry-purge-atomic-sdk" node tools/audit-tools/emu/registry-purge-atomic-sdk-test.js
 run "emu/pickup-reset-applied-sdk" node tools/audit-tools/emu/pickup-reset-applied-sdk-test.js
 run "emu/import-native-I100-cookie-unsigned" node tools/audit-tools/emu/import-paired-ci-runner.js --case=I100-cookie-unsigned --provider=native
@@ -1461,6 +1462,7 @@ if [ -n "$BASE" ] && [ -d "$BASE" ]; then
     SCANSDK_APP_DIR="$IMPORTPAIRED_BASE_SOURCE" runall_owned node tools/audit-tools/emu/trash-generation-sdk-test.js 2>&1 | tail -1 | sed 's/^/   trash-generation: /'
     SCANSDK_APP_DIR="$IMPORTPAIRED_BASE_SOURCE" runall_owned node tools/audit-tools/emu/cleanup-consumed-sdk-test.js 2>&1 | tail -1 | sed 's/^/   cleanup-consumed: /'
     SCANSDK_APP_DIR="$IMPORTPAIRED_BASE_SOURCE" runall_owned node tools/audit-tools/emu/empty-delete-sdk-test.js 2>&1 | tail -1 | sed 's/^/   empty-delete:    /'
+    SCANSDK_APP_DIR="$IMPORTPAIRED_BASE_SOURCE" runall_owned node tools/audit-tools/emu/manual-adjust-sdk-test.js 2>&1 | tail -1 | sed 's/^/   manual-adjust:   /'
     SBADAPTER_APP_DIR="$BASE" runall_owned node tools/audit-tools/emu/supabase-adapter-parity-test.js 2>&1 | tail -1 | sed 's/^/   sb-adapter-parity: /'
     F03_APP_DIR="$BASE" runall_owned node tools/audit-tools/emu/registry-purge-atomic-sdk-test.js 2>&1 | tail -1 | sed 's/^/   registry-purge-sdk: /'
     PICKUPRESET_APP_DIR="$BASE" runall_owned node tools/audit-tools/emu/pickup-reset-applied-sdk-test.js 2>&1 | tail -1 | sed 's/^/   pickup-reset-sdk: /'

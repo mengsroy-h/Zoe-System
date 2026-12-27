@@ -13,6 +13,7 @@ import { collectedValueIsMeasurable, collectedValueOf, uncollectedValueByDate } 
 import { statsCount, statsMoney } from './monthly-report';
 import { dbListenerViewIsStale, emptyViewMessage, requestDailyArchive } from '../services/db-listeners';
 import { dailyArchiveNote, dailyScopeLoaded, watchDailyArchive } from '../services/daily-window';
+import { commitManualAdjustment } from '../services/manual-adjust';
 import { askInApp } from '../ui/ask';
 import { refreshCurrentHistoryView } from '../ui/history-refresh';
 import { closeModal, openModalHelper } from '../ui/modal';
@@ -126,12 +127,15 @@ export async function submitManualAdjustment(oldMonthAgreed = '') {
     viewState.manualAdjustBusy = true;
     const operationDb = firebaseState.db;
     const operationAuth = firebaseState.authGeneration;
-    const manualRevenueApplied = monthKept
+    const native = !firebaseState.fb?.__supabase;
+    const manualRevenueApplied = !native && monthKept
         ? addRevenueToDailyAndMonthlyRecord(dateVal, codChange, dodChange, countChange)
         : { isCurrent: () => operationDb === firebaseState.db && operationAuth === firebaseState.authGeneration };
-    const reconciled = monthKept
-        ? correctRevenueLedgerToActual(dateVal, manualRevenueApplied, codChange, dodChange, countChange)
-        : correctDailyLedgerToActual(dateVal, codChange, dodChange, countChange);
+    const reconciled = native
+        ? commitManualAdjustment(dateVal, codChange, dodChange, countChange, monthKept)
+        : monthKept
+            ? correctRevenueLedgerToActual(dateVal, manualRevenueApplied, codChange, dodChange, countChange)
+            : correctDailyLedgerToActual(dateVal, codChange, dodChange, countChange);
     reconciled.then((status) => {
         if (!manualRevenueApplied.isCurrent() || (status && status.stale)) return;
         if (status && status.ok) {

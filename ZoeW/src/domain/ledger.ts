@@ -119,6 +119,17 @@ export function ledgerOpWitness(server, prior, op) {
     return null;
 }
 
+export function ledgerRowProof(records, proof) {
+    let verdict = null;
+    for (const { path, ops } of proof.before) {
+        const witnessed = ledgerOpWitness(records[path], { ops }, proof.token);
+        if (witnessed === 'applied') return witnessed;
+        const unnamed = path.startsWith('zoew_daily_revenue_cod_dod/') && !Object.keys(ops).length;
+        if (witnessed || unnamed && Object.keys(ledgerOpRingOf(records[path])).length < LEDGER_OP_RING_MAX) verdict = 'not-applied';
+    }
+    return verdict;
+}
+
 export function ledgerTagged(record, op, ring) {
     if (!op) return record;
     return ring ? { ...record, op, ops: ring } : { ...record, op };

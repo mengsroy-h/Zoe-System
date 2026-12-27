@@ -508,6 +508,16 @@ describe('Supabase ៖ ការកែដោយដៃដែលដាច់កណ
             await page.runTransaction(page.ref(DAILY), Object.assign(updater, { connectionIntent: intent }));
         }
         page.close('test');
-        expect(stages).toEqual(['companion sent', 'ledger-event sent', 'revenue-delta queued', 'revenue-delta sent']);
+        expect(stages, 'ការកែដោយដៃ ៖ កត់ពេលចុច · កត់តម្លៃពិតពេលដល់វេន · ផ្ញើ').toEqual(['companion sent', 'ledger-event sent', 'revenue-delta queued', 'revenue-delta queued', 'revenue-delta sent']);
+    });
+    it.each([['មិនទាន់ដល់ Server', false], ['ចុះរួច (ចម្លើយបាត់)', true]])('⛔ បើកវិញ ៖ ជួរកែដោយដៃដែលកត់មុន (មិនដែលផ្ញើ) រង់ចាំការដករបស់ទូរស័ព្ទដដែលដែលផ្ញើរួច ➜ ការដកមិនបាត់ · ការដក %s', async (_name, landed) => {
+        const { server, journal } = stage(), at = Date.now() - FRESH, base = { [MONTH]: server.get(MONTHLY + '/' + MONTH) };
+        const removal = { ...ledgerDeltaIntent('monthly', MONTH, -7, 0, -1), token: 'op_mine_remove1' }, held = ledgerJournalUpdate(copy(base), removal);
+        const kept = (opId: string, stageName: string, intent: any, v: any, queuedAt: number) => journal.put({ v: 1, writeProtocol: 2, scope: 'scope', topic: 'zoe:t1', opId, stage: stageName, uncertain: false,
+            sentAfter: stageName === 'sent' ? at : 0, queuedAt, ops: [{ k: 'cas', p: [MONTHLY], x: copy(base), v }], intent });
+        kept('adjusted_abcdefghijkl', 'queued', monthIntent, ledgerJournalUpdate(copy(base), monthIntent), at);
+        kept('removal_abcdefghijklm', 'sent', { ...removal, kind: 'ledger-event', trashId: 't1', at: 1, mode: 'deduct' }, held, at + 1000);
+        if (landed) { server.set(MONTHLY + '/' + MONTH, held![MONTH]); server.done.set('removal_abcdefghijklm', { ok: true, seq: 1, now: Date.now(), docs: [] }); }
+        expect(await reopen(server, journal)).toEqual({ day: 43, month: 93 - 7 + 3.5, rows: 0, blocked: 0 });
     });
 });

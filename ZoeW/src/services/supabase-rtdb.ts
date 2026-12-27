@@ -1083,11 +1083,10 @@ export function createSupabaseDatabase(transport, hooks, options?) {
     const soleDeltaRow = (row) => standaloneDeltaRow(row) && !writeJournal.list(row.scope, row.topic).some((x) => x.opId === row.intent.follows);
     const deltaRows = (scope, topic, intent) => writeJournal.list(scope, topic).filter((row) => row.intent && row.intent.token === intent.token && row.opId !== intent.follows);
     const queueDelta = (scope, topic, opId, op, intent) => {
-        const earlier = deltaRows(scope, topic, intent).filter(neverSentRow);
+        const earlier = deltaRows(scope, topic, intent).filter((row) => neverSentRow(row) && row.opId !== opId);
         if (!writeJournal.put(unsentRow({ v: 1, scope, topic, opId, ops: [op], queuedAt: Date.now(), writeProtocol: 2, intent }))) return;
         for (const row of earlier) writeJournal.remove(scope, topic, row.opId);
     };
-    const journalOwned = new Set<string>();
     const companionDecision = (row) => {
         const intent = row.intent;
         const op = row.ops[0];
@@ -1139,8 +1138,11 @@ export function createSupabaseDatabase(transport, hooks, options?) {
             recoveryBlocked = 0;
             companionRetryRequired = false;
             let rows;
-            try { rows = writeJournal.list(scope, topic); }
-            catch (e) {
+            try {
+                const kept = writeJournal.list(scope, topic);
+                const waits = (row) => standaloneDeltaRow(row) && neverSentRow(row);
+                rows = [...kept.filter((row) => !waits(row)), ...kept.filter(waits)];
+            } catch (e) {
                 if (current()) {
                     recoveryBlocked = 1;
                     recoveredContext = context;
@@ -2264,12 +2266,24 @@ export function createSupabaseDatabase(transport, hooks, options?) {
             const txEpoch = sessionEpoch;
             const admitted = writeSessionWitness();
             const endedWrite = () => Object.assign(firebaseLikeError('permission_denied', path), { txOutcome: 'not-applied', noRetry: true });
-            if (queued && !updateFn.connectionIntent.follows && journalOwned.has(updateFn.connectionIntent.token)) throw endedWrite();
+            const ownRows = () => {
+                try { return deltaRows(txScope, txTopic, updateFn.connectionIntent); } catch (e) { hooks.onListenerError(e); return []; }
+            };
+            const decidesHere = () => admitted() && !closed && authScope === txScope && tenantTopic === txTopic;
             const gate: any = { seq: ++writeSeq, since: performance.now(), keys: opDocKeys({ p: path }), ops: [], overlay: false, scope: txScope, topic: txTopic };
             let release;
             gate.done = new Promise<void>((res) => { release = res; });
             pending.push(gate);
             try {
+                let early = null;
+                if (queued && !updateFn.connectionIntent.follows && txScope && txTopic && admitted()) {
+                    const held = cloneCanonical(serverValueAt(path));
+                    const planned = toCanonical(ledgerRules.update(exportVal(cloneCanonical(held)), updateFn.connectionIntent), describe(path));
+                    gate.opId = newOpId();
+                    early = Promise.resolve(holdWrite(gate.opId));
+                    early.catch(() => {});
+                    queueDelta(txScope, txTopic, gate.opId, { k: 'cas', p: path, x: held, v: planned }, updateFn.connectionIntent);
+                }
                 await waitDeps(gate);
                 await waitForWriteRecovery();
                 let base;
@@ -2285,13 +2299,14 @@ export function createSupabaseDatabase(transport, hooks, options?) {
                     if (proposed === undefined) return { committed: false, snapshot: new SbSnapshot(ref, cloneCanonical(base)) };
                     const next = toCanonical(proposed, describe(path));
                     const op = { k: 'cas', p: path, x: base, v: next };
-                    const opId = newOpId();
+                    const opId = early ? gate.opId : newOpId();
                     gate.opId = opId;
-                    await holdWrite(opId);
+                    await (early || holdWrite(opId));
+                    early = null;
                     if (closed || authScope !== txScope || tenantTopic !== txTopic || sessionEpoch !== txEpoch) {
                         throw Object.assign(firebaseLikeError(closed ? 'disconnect' : 'permission_denied', path), { txOutcome: 'not-applied', noRetry: true });
                     }
-                    if (queued) queueDelta(txScope, txTopic, opId, op, updateFn.connectionIntent);
+                    if (queued && admitted()) queueDelta(txScope, txTopic, opId, op, updateFn.connectionIntent);
                     await waitForLink();
                     let res;
                     let lost = null;
@@ -2422,15 +2437,12 @@ export function createSupabaseDatabase(transport, hooks, options?) {
                     throw firebaseLikeError('unknown', path, 'bad transaction response');
                 }
                 throw firebaseLikeError('maxretry', path, 'Transaction had too many retries');
+            } catch (error) {
+                if (queued && !decidesHere() && ownRows().length) Object.assign(error, { txOutcome: 'unknown', txServerUnread: true, noRetry: true });
+                throw error;
             } finally {
-                if (queued) {
-                    try {
-                        const own = deltaRows(txScope, txTopic, updateFn.connectionIntent);
-                        if (!admitted()) { if (own.length) journalOwned.add(updateFn.connectionIntent.token); }
-                        else if (!closed && authScope === txScope && tenantTopic === txTopic) {
-                            for (const row of own) if (neverSentRow(row)) writeJournal.remove(txScope, txTopic, row.opId);
-                        }
-                    } catch (e) { hooks.onListenerError(e); }
+                if (queued && decidesHere()) {
+                    for (const row of ownRows()) if (neverSentRow(row)) writeJournal.remove(txScope, txTopic, row.opId);
                 }
                 if (gate.opId) dropWrite(gate.opId);
                 const i = pending.indexOf(gate);

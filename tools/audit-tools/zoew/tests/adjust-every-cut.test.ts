@@ -3,7 +3,8 @@
  *    (A1011 · A1012)។ Lab ថតស្ថានភាព (Server + កំណត់ត្រាលើទូរស័ព្ទ) នៅ**គ្រប់**ជំហាន ៖ ដាក់ជួរ · ចុះលើ Server · លុបជួរ ➜ «បិទទូរស័ព្ទ» ត្រង់នោះ ➜
  *    ឧបករណ៍ផ្សេងសរសេរ 0 ឬ 13 ដង (ring រក្សា 12) ➜ បើក App វិញ ➜ បិទម្តងទៀតនៅគ្រប់ជំហាននៃការបញ្ចប់ការងារ។
  *    ដូចគ្នា ៖ ចាកចេញ · Server បញ្ចប់វគ្គ · វគ្គដដែលត្រូវទទួលស្គាល់ម្តងទៀត នៅគ្រប់ tick · ចម្លើយដំបូងបរាជ័យ/បាត់។
- *    ⛔ មិនវាស់ ៖ បិទរវាងការដាក់ជួរទី 1 និងទី 2 (ពីរបី ms) · Server បដិសេធមួយចំហៀង ហើយទូរស័ព្ទបិទមុន App ដាក់ជួរជួសជុល។
+ *    ជួរថ្ងៃ និងខែដាក់ភ្លាមពេលចុច ក្នុងការងារ JS តែមួយ (A1015) ៖ ការសរសេរផ្សេងរបស់ទូរស័ព្ទដដែលដែលមិនទាន់ចប់ មិនពន្យារវាទេ។
+ *    ⛔ មិនវាស់ ៖ Server បដិសេធមួយចំហៀង ហើយទូរស័ព្ទបិទមុន App ដាក់ជួរជួសជុល។
  */
 import { describe, expect, it } from 'vitest';
 import { firebaseState } from '../../../../ZoeW/src/core/state';
@@ -40,12 +41,14 @@ class Phone {
     onRevoked: (() => void) | null = null;
     conflicts = { daily: 0, monthly: 0 };
     faults: Fault[] = [];
+    ended = false;
+    storageFull = false;
     constructor(public state: State, private readonly record = true) {}
 
     private snap(step: string) { if (this.record) this.snaps.push({ step, state: copyState(this.state) }); }
 
     journal = {
-        put: (row: any) => { this.state.rows.set(row.opId, structuredClone(row)); this.snap('row ' + row.stage + ' ' + row.ops[0].p[0]); return true; },
+        put: (row: any) => { if (this.storageFull) return false; this.state.rows.set(row.opId, structuredClone(row)); this.snap('row ' + row.stage + ' ' + row.ops[0].p[0]); return true; },
         list: (scope: string, topic: string) => [...this.state.rows.values()].filter((x) => x.scope === scope && x.topic === topic).map((x) => structuredClone(x)),
         remove: (_scope: string, _topic: string, id: string) => { if (this.state.rows.delete(id)) this.snap('row gone'); return true; }
     };
@@ -88,12 +91,13 @@ class Phone {
         ping: async () => true, subscribe: () => () => {}
     };
 
-    witness = () => { const mine = this.session; return () => mine === this.session; };
+    witness = () => { const mine = this.session; return () => !this.ended && mine === this.session; };
 
-    open(): any {
+    open(shop = true): any {
         const hooks = { onListenerError: (e: any) => { if (e instanceof TypeError || e instanceof ReferenceError) throw e; }, onSynced: () => {}, onForbidden: () => {}, onTxOutcomeUnknown: () => {}, writeSessionWitness: this.witness };
         const db: any = createSupabaseDatabase(this.transport as any, hooks as any, { retryStepsMs: [1, 1, 600000], pollFallbackMs: 600000, rpcTimeoutMs: 1000, writeJournal: this.journal, ledgerCompanion: LEDGER_COMPANION_RULES } as any);
-        db.setTenantTopic('zoe:t1'); db.setAuthed(true, 'scope'); db.onValue(db.ref(DAILY), () => {}); db.onValue(db.ref(MONTHS), () => {});
+        if (shop) { db.setTenantTopic('zoe:t1'); db.setAuthed(true, 'scope'); }
+        db.onValue(db.ref(DAILY), () => {}); db.onValue(db.ref(MONTHS), () => {});
         return db;
     }
 
@@ -165,7 +169,7 @@ describe('Supabase ៖ ការកែស្ថិតិដោយដៃដាច
         const db = phone.open(); await quiet(db, phone); phone.snaps = [];
         await phone.press(db); await quiet(db, phone); db.close('x');
         expect(verdict(phone.state, 0)).toBe('');
-        expect(phone.snaps.findIndex((x) => x.state.rows.size === 2), 'ថ្ងៃ និងខែមានជួរទាំង 2 មុនផ្ញើអ្វីមួយ').toBe(1);
+        expect(phone.snaps.slice(0, 2).map((x) => [x.step, x.state.rows.size]), 'ថ្ងៃ និងខែមានជួរទាំង 2 មុនផ្ញើអ្វីមួយ').toEqual([['row queued ' + DAILY.split('/')[0], 1], ['row queued ' + MONTHS, 2]]);
         const opened = await reopenAt(phone.cuts(), 'ចុចរក្សាទុក', 1, new Set(), wrong);
         expect(wrong).toEqual([]);
         expect(opened).toBeGreaterThan(20);
@@ -196,6 +200,86 @@ describe('Supabase ៖ ការកែស្ថិតិដោយដៃដាច
         expect(wrong).toEqual([]);
         expect({ runs, some: added > runs / 2 }).toEqual({ runs: 144, some: true });
     }, 60000);
+
+    /** ការសរសេរផ្សេងរបស់ទូរស័ព្ទដដែល (ដក · ជួសជុល) លើថ្ងៃ ឬខែដដែល ដែលមិនទាន់ចប់ពេលចុច (បណ្តាញយឺត) */
+    const earlier = (db: any, phone: Phone, which: Bucket[]) => {
+        for (const bucket of which) {
+            const intent = { ...ledgerDeltaIntent(bucket, bucket === 'daily' ? DAY : MONTH, 0, 0, 0), token: 'op_earlier_' + bucket };
+            const updater = Object.assign((value: any) => ledgerJournalUpdate(value, intent), { connectionIntent: { ...intent, kind: 'ledger-event' } });
+            db.runTransaction(db.ref(bucket === 'daily' ? DAILY : MONTHS), updater).catch(() => {});
+        }
+        return phone.snaps.length;
+    };
+    it.each<[string, Bucket[], number]>([
+        ['ខែ', ['monthly'], 1], ['ថ្ងៃ និងខែ', ['daily', 'monthly'], 0], ['ថ្ងៃ និងខែ (រួចហើយ ១ tick)', ['daily', 'monthly'], 1], ['ថ្ងៃ និងខែ (រួចហើយ ៦ tick)', ['daily', 'monthly'], 6]
+    ])('⛔ ការសរសេរមុនលើ%sមិនទាន់ចប់ ពេលចុចរក្សាទុក ➜ ជួរទាំង ២ ដាក់ភ្លាម · បិទទូរស័ព្ទនៅគ្រប់ជំហាន', async (_name, which, ticks) => {
+        const phone = new Phone(freshState()), wrong: string[] = [];
+        const db = phone.open(); await quiet(db, phone); phone.snaps = [];
+        earlier(db, phone, which);
+        for (let i = 0; i < ticks; i++) await tick();
+        const from = phone.snaps.length, pressed = phone.press(db);
+        const mine = () => [...phone.state.rows.values()].filter((r) => r.intent?.cod === 3.5).map((r) => r.ops[0].p[0] + ' ' + r.stage).sort();
+        expect(mine(), 'មុន await ណាមួយ').toEqual([DAILY.split('/')[0] + ' queued', MONTHS + ' queued']);
+        const day = [...phone.state.rows.values()].find((r) => r.intent?.cod === 3.5 && r.intent.bucket === 'daily').ops[0], held = phone.state.docs.get(DAILY);
+        expect([day.x, day.v.codDollar, day.v.totalCount], 'ជួរកត់ពីតម្លៃពិតលើ Server').toEqual([ticks > 1 ? expect.objectContaining({ codDollar: 40 }) : held, 43.5, 3]);
+        await pressed; await quiet(db, phone); db.close('x');
+        expect(verdict(phone.state, 0)).toBe('');
+        const opened = await reopenAt(phone.snaps.slice(from + 1), 'ចុចរក្សាទុក', 1, new Set(), wrong);
+        expect(wrong).toEqual([]);
+        expect(opened).toBeGreaterThan(20);
+    }, 60000);
+
+    it.each([['ចាកចេញ ហើយចូលវិញ', 'out'], ['វគ្គដដែលត្រូវទទួលស្គាល់ម្តងទៀត', 'accepted']])('⛔ គ្មានអ៊ីនធឺណិតពេលចុច (មិនទាន់ផ្ញើអ្វី) · %s ➜ បណ្តាញត្រឡប់ បូកម្តងគត់ទាំង ២', async (_name, how) => {
+        for (const which of [[], ['monthly']] as Bucket[][]) {
+            const phone = new Phone(freshState());
+            const db = phone.open(); await quiet(db, phone); phone.snaps = [];
+            db.goOffline(); earlier(db, phone, which);
+            let signedIn = true;
+            const pressed = phone.press(db, () => signedIn);
+            for (let i = 0; i < 6; i++) await tick();
+            signedIn = false; phone.session++;
+            if (how === 'out') { phone.serverSession++; nextSignIn(); db.resetForSignOut(); }
+            for (let i = 0; i < 3; i++) await tick();
+            phone.session++; signedIn = true;
+            if (how === 'accepted') db.resumeAcceptedSession(); else { nextSignIn(); db.setTenantTopic('zoe:t1'); db.setAuthed(true, 'scope'); }
+            db.goOnline();
+            await pressed; await quiet(db, phone);
+            expect([verdict(phone.state, db.recoveryState().blocked), phone.state.docs.get(DAILY).codDollar], how + ' ' + which).toEqual(['', dayBefore.codDollar + 3.5]);
+            db.close('x');
+        }
+    }, 60000);
+
+    it('⛔ ចម្លើយត្រូវនឹងជួរ ៖ មានជួរនៅសល់ ➜ «មិនដឹង» (domain មិនបូកម្តងទៀត) · គ្មានជួរ ➜ «មិនចុះ»', async () => {
+        const press = (db: any) => {
+            const intent = { ...ledgerDeltaIntent('daily', DAY, 3.5, 1.25, 1), token: 'op_mine_answer1' };
+            return db.runTransaction(db.ref(DAILY), Object.assign((value: any) => ledgerJournalUpdate(value, intent), { connectionIntent: intent })).then(() => 'ok', (e: any) => e.txOutcome ?? e.code);
+        };
+        const answers: Record<string, any> = {};
+        for (const how of ['វគ្គចប់ក្រោយចុច', 'ទំព័របិទក្រោយចុច', 'វគ្គចប់មុនចុច', 'កន្លែងផ្ទុកពេញ', 'មិនទាន់ស្គាល់ហាង']) {
+            const phone = new Phone(freshState()), db = phone.open(how !== 'មិនទាន់ស្គាល់ហាង');
+            if (how !== 'មិនទាន់ស្គាល់ហាង') { await quiet(db, phone); db.goOffline(); }
+            if (how === 'វគ្គចប់មុនចុច') phone.ended = true;
+            if (how === 'កន្លែងផ្ទុកពេញ') phone.storageFull = true;
+            const answer = press(db), born = phone.state.rows.size;
+            for (let i = 0; i < 4; i++) await tick();
+            if (how === 'ទំព័របិទក្រោយចុច' || how === 'មិនទាន់ស្គាល់ហាង') db.close('x'); else { phone.session++; db.goOnline(); }
+            answers[how] = [born, await answer, phone.state.rows.size];
+            if (how !== 'ទំព័របិទក្រោយចុច') db.close('x');
+        }
+        expect(answers).toEqual({ 'វគ្គចប់ក្រោយចុច': [1, 'unknown', 1], 'ទំព័របិទក្រោយចុច': [1, 'unknown', 1], 'វគ្គចប់មុនចុច': [0, 'not-applied', 0], 'កន្លែងផ្ទុកពេញ': [0, 'not-applied', 0], 'មិនទាន់ស្គាល់ហាង': [0, 'DISCONNECT', 0] });
+    });
+
+    it('បើកវិញ ៖ op ថ្មីដែលបញ្ចប់ការកែចាស់ កត់តែម្តង ពេលដល់វេនវា (ផ្ញើជួរចាស់ម្តងទៀត ➜ Server ថាមិនដែលចុះ ➜ ជួរចាស់រង់ចាំ ➜ op ថ្មី)', async () => {
+        const phone = new Phone(freshState());
+        const db = phone.open(); await quiet(db, phone); phone.snaps = [];
+        await phone.press(db); db.close('x');
+        const cut = copyState(phone.snaps.find((x) => x.step === 'row sent ' + MONTHS)!.state);
+        writeFromOthers(cut, 1, 'monthly');
+        const second = new Phone(cut), again = second.open();
+        await quiet(again, second); again.close('x');
+        expect(verdict(second.state, 0)).toBe('');
+        expect(second.snaps.map((x) => x.step).filter((x) => x.endsWith(MONTHS))).toEqual(['row sent ' + MONTHS, 'row queued ' + MONTHS, 'row queued ' + MONTHS, 'row sent ' + MONTHS]);
+    });
 
     it.each<[Fault]>([['busy'], ['denied'], ['down'], ['lost']])('បើកវិញ ៖ ការសរសេរទី ១ ឬទី ២ ឆ្លើយ %s ➜ បើកម្តងទៀតចប់ត្រឹមត្រូវ', async (fault) => {
         const phone = new Phone(freshState()), wrong: string[] = [], held: string[] = [];

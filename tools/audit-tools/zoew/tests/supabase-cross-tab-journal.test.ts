@@ -372,3 +372,70 @@ it('សោមកក្រោយចាកចេញហើយចូលគណនី�
     expect(seen.at(-1)).toBe(4000);
   } finally { release(); off(); A.close('t'); await writing; }
 });
+
+/** A1015 ៖ ការកែស្ថិតិដោយដៃកត់ជួរភ្លាមពេលចុច មុនរង់ចាំការសរសេរផ្សេង ➜ ជួរនោះត្រូវមានសោដូចជួរដទៃ */
+const adjust = (tab: any, token = 'op_mine_adjust1') => {
+  const intent = { ...ledgerDeltaIntent('daily', DAY, 5, 0, 1), token };
+  return tab.runTransaction(tab.ref(LEDGER), Object.assign((v: any) => ledgerTagged({ ...v, codDollar: (v.codDollar || 0) + 5, totalCount: (v.totalCount || 0) + 1 }, token, ledgerOpRing(v, token)),
+    { connectionIntent: intent })).then(() => 'ok', (e: any) => e.code || e.message);
+};
+
+it('A1015 ៖ ជួរដែលកត់មុន ជារបស់ផ្ទាំងដែលកំពុងសរសេរ ➜ ផ្ទាំងទី ២ មិនផ្ញើវាទេ · conflict ➜ op ថ្មីមានសោផ្ទាល់ខ្លួន', async () => {
+  const server = fakeServer();
+  server.set(LEDGER, ledger(40, 'op_prior_day'));
+  const cutAtConflict = { ...server, transport: (name: string) => { const wire = server.transport(name); return { ...wire, rpc: async (fn: string, args: any) => {
+    const reply: any = await wire.rpc(fn, args);
+    if (reply?.conflict) server.setDown(true);
+    return reply;
+  } }; } };
+  const A = await openTab(cutAtConflict, 'A');
+  server.set(LEDGER, ledger(44, 'op_other_dev1'));
+  const first = adjust(A), born = journalRows();
+  expect(born.map((r: any) => [r.stage, r.intent.token]), 'កត់មុន await ណាមួយ').toEqual([['queued', 'op_mine_adjust1']]);
+  for (let i = 0; i < 100 && journalRows()[0]?.opId === born[0].opId; i++) await wait(1);
+  const second = journalRows();
+  expect(second.map((r: any) => r.opId === born[0].opId), 'ក្រោយ conflict ៖ op ថ្មីមួយ').toEqual([false]);
+  expect([...lab.locks.held]).toEqual(['zoew-sb-write:' + second[0].opId]);
+  const B = await openTab(server, 'B');
+  for (let i = 0; i < 40; i++) await wait(5);
+  expect(server.sent.filter((x) => x.startsWith('B')), 'ផ្ទាំងទី ២ មិនផ្ញើអ្វី').toEqual([]);
+  server.setDown(false);
+  expect(await first).toBe('ok');
+  for (let i = 0; i < 40; i++) await wait(5);
+  A.close('t'); B.close('t');
+  expect([server.get(LEDGER).codDollar, journalRows().length, lab.locks.held.size]).toEqual([49, 0, 0]);
+});
+
+it('A1015 ៖ ជួរដែលកត់មុនមិនទាន់មានសោ ➜ មិនផ្ញើមុនបានសោ · Browser បដិសេធសោ ➜ គ្មានជួរសល់ · គ្មាន unhandled rejection', async () => {
+  const server = fakeServer();
+  server.set(LEDGER, ledger(40, 'op_prior_day'));
+  const A = await openTab(server, 'A');
+  const unhandled: any[] = [], seen = (e: any) => { unhandled.push(e); };
+  process.on('unhandledRejection', seen);
+  try {
+    let grant: (() => void) | null = null;
+    const request = lab.locks.request;
+    vi.stubGlobal('navigator', { onLine: true, locks: { request: (name: string, options: any, callback?: any) => new Promise((resolve, reject) => { grant = () => { request(name, options, callback).then(resolve, reject); }; }) } });
+    const waiting = adjust(A);
+    for (let i = 0; i < 20; i++) await wait(2);
+    expect([server.sent.length, journalRows().length], 'មិនទាន់បានសោ').toEqual([0, 1]);
+    grant!();
+    expect(await waiting).toBe('ok');
+    expect([server.get(LEDGER).codDollar, journalRows().length]).toEqual([45, 0]);
+    vi.stubGlobal('navigator', { onLine: true, locks: { request } });
+    server.setDown(true);
+    const slow = A.runTransaction(A.ref(LEDGER), Object.assign((v: any) => ({ ...v, dodDollar: 0 }), {})).then(() => 'ok', (e: any) => e.code);
+    for (let i = 0; i < 5; i++) await wait(1);
+    vi.stubGlobal('navigator', { onLine: true, locks: { request: () => Promise.reject(new Error('locks refused')) } });
+    const refused = adjust(A, 'op_mine_adjust2'), mine = () => journalRows().filter((r: any) => r.intent?.token === 'op_mine_adjust2').length;
+    expect(mine()).toBe(1);
+    for (let i = 0; i < 20; i++) await wait(2);
+    expect([mine(), unhandled.length], 'សោត្រូវបដិសេធ ពេលជួរនៅរង់ចាំការសរសេរមុន').toEqual([1, 0]);
+    vi.stubGlobal('navigator', { onLine: true, locks: { request } });
+    server.setDown(false);
+    expect(await slow).toBe('ok');
+    expect(await refused).toMatch(/lock/i);
+    for (let i = 0; i < 10; i++) await wait(2);
+    expect([server.get(LEDGER).codDollar, journalRows().length, unhandled.length]).toEqual([45, 0, 0]);
+  } finally { process.off('unhandledRejection', seen); A.close('t'); }
+});

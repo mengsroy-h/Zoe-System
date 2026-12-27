@@ -113,6 +113,7 @@ RUNALL_STRICT=1 CRUD_FLOW_STRICT=1 VERSIONSCOPE_STRICT=1 MONEYGUARD_STRICT=1 SUP
 | **Backend parity · ZTO import** | `run-all.sh` runs the 8 ZTO import cases per case on Firebase only (`--provider=native`); the `zto-native-evidence` job of `audit.yml` runs the same cases on Firebase **and** Supabase (`emu/import-paired-ci-runner.js` with no arguments, real PostgreSQL) and compares money and counts ⛔ never drop that step or narrow it to one provider · PostgreSQL refuses to start as `root` ➜ a local paired run needs a non-root user (as root the SQL half stays UNRUN and the runner fails) | `emu/import-paired-ci-runner.js` · `repository-contract-test` |
 | **Reports to send** | The real CLI finds money bugs identically before/after redaction; never claims "sent" when redaction fails | `money-reality-test.js` |
 | **Tools** | Vitest never reuses modules transformed by an earlier run (`fsModuleCache: false`): a source saved while a run starts stores old code under the new file's key ➜ later runs stay green on broken code | `tools/audit-tools/zoew/tests/zoew-suite-diagnostics.test.ts` |
+| **Tools** | A clock the app still holds when a test file ends is stopped by `setup.ts`, last of all file-end hooks (on a busy runner it fires after happy-dom took the page away ➜ «Unhandled error» fails a shard whose cases all passed) ⛔ never silence it with `dangerouslyIgnoreUnhandledErrors` | `tools/audit-tools/zoew/tests/leftover-timers.test.ts` |
 | **Tools** | Every sandbox dependency exists in real scope; smoke runs the real collected path before the emulator gate | `emu/crud-rules-flow.js` |
 | **Tools** | Failure must reach the **exit code**: run-all preloads `runall-exit-guard.cjs` (exit code starts undecided ➜ a checker whose event loop drains before its summary FAILs) and each checker lowers it only in its summary (`process.exitCode = 0`, never in an `exit`/`beforeExit` listener). ⛔ Assertions that never run also exit 0 (awaiting a promise nobody resolves drains the event loop ➜ exit 0) ➜ structural fix: `process.exitCode = 1` at the top, only the summary lowers it | `exit-code-integrity.js` |
 | **Tools** | `pageerror` doesn't see promise rejections — watch `unhandledrejection` | `checker-coverage.js` part 8 |
@@ -225,6 +226,8 @@ Allowlists (`ACCEPTED` / `EXPECTED_DIVERGENT` / `IGNORE`) need a written reason 
   `"s":"ok"` it sees (a listen ack that arrives late under load is one too ➜ the cut lands before the write).
 - Windows timers round `setTimeout(fn, 1)` up to ~16ms ➜ a fixed wait for a chain of fake 1ms round trips passes on Linux and
   flakes on Windows ➜ wait for the precondition itself (`vi.waitFor` with a ceiling), never a fixed `sleep()`.
+- «The app is quiet» judged by counted loop turns plus elapsed time is wrong on a paused machine: the pause uses up the time while a due retry clock
+  has not fired yet ➜ unfinished work still listed ➜ keep waiting, and count one turn as a few ms at most ➜ `adjust-every-cut.test.ts`.
 
 ## RTDB emulator for rules changes
 

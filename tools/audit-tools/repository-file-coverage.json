@@ -2955,6 +2955,9 @@
     "tools/audit-tools/zoew/tests/helpers/cleanup-server-read.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/helpers/leftover-timers.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/helpers/palm-cross-route.ts": {
       "policy": "zoew-self-verification"
     },
@@ -2995,6 +2998,9 @@
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/cold-cache-transaction.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/adjust-every-cut.test.ts": {
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/interrupted-adjust.test.ts": {
@@ -3076,6 +3082,9 @@
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/ledger-replay-companion.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/leftover-timers.test.ts": {
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/ledger-session-race.test.ts": {

@@ -947,7 +947,8 @@ export function createSupabaseDatabase(transport, hooks, options?) {
                             retained.uncertain = true;
                             if (retained.stage !== 'unresolved') retained.stage = !authed || authScope !== retained.scope || tenantTopic !== retained.topic ? 'cancelled' : 'sent';
                             writeJournal.put(retained);
-                        } else if (retained.uncertain && !sbPlainCasRow(retained)) { retained.stage = 'unresolved'; writeJournal.put(retained); }
+                        } else if (soleDeltaRow(retained) && (!retained.uncertain || sbReplayRefusalProvesUnsent(e))) writeJournal.put(unsentRow(retained));
+                        else if (retained.uncertain && !sbPlainCasRow(retained)) { retained.stage = 'unresolved'; writeJournal.put(retained); }
                         else writeJournal.remove(retained.scope, retained.topic, retained.opId);
                     }
                 }
@@ -956,7 +957,9 @@ export function createSupabaseDatabase(transport, hooks, options?) {
             }
             if (journalRow && admitted() && (data.ok || data.conflict && (!journalRow.uncertain || journalRow.sentAfter > 0 && Number.isFinite(data.now)
                 && data.now - journalRow.sentAfter >= 0 && data.now - journalRow.sentAfter <= SB_OP_REPLAY_SAFE_MS))) {
-                writeJournal.remove(journalRow.scope, journalRow.topic, journalRow.opId);
+                if (data.ok && journalRow.intent && journalRow.intent.follows) writeJournal.remove(journalRow.scope, journalRow.topic, journalRow.intent.follows);
+                if (data.ok || !soleDeltaRow(journalRow)) writeJournal.remove(journalRow.scope, journalRow.topic, journalRow.opId);
+                else writeJournal.put(unsentRow(journalRow));
             }
             if (!closed && epoch === sessionEpoch && topic === tenantTopic) {
                 if (fn === 'zoe_now') noteServerTime(data, t0, wallStarted);
@@ -1073,8 +1076,17 @@ export function createSupabaseDatabase(transport, hooks, options?) {
     const companionRow = (row) => !!(ledgerRules && row && row.intent && typeof row.intent === 'object' && row.intent.kind === 'revenue-delta'
         && row.intent.companion && typeof row.intent.companion === 'object' && typeof row.intent.companion.path === 'string'
         && Array.isArray(row.ops) && row.ops.length === 1 && row.ops[0].k === 'cas');
-    const standaloneDeltaRow = (row) => !!(ledgerRules && row && row.intent && typeof row.intent === 'object' && row.intent.kind === 'revenue-delta'
-        && !row.intent.companion && Array.isArray(row.ops) && row.ops.length === 1 && row.ops[0].k === 'cas');
+    const standaloneDelta = (intent) => !!(ledgerRules && intent && typeof intent === 'object' && intent.kind === 'revenue-delta' && !intent.companion);
+    const standaloneDeltaRow = (row) => !!(row && standaloneDelta(row.intent) && Array.isArray(row.ops) && row.ops.length === 1 && row.ops[0].k === 'cas');
+    const neverSentRow = (row) => row.stage === 'queued' && row.uncertain !== true;
+    const unsentRow = (row) => ({ ...row, stage: 'queued', sentAfter: 0, uncertain: false });
+    const soleDeltaRow = (row) => standaloneDeltaRow(row) && !writeJournal.list(row.scope, row.topic).some((x) => x.opId === row.intent.follows);
+    const deltaRows = (scope, topic, intent) => writeJournal.list(scope, topic).filter((row) => row.intent && row.intent.token === intent.token && row.opId !== intent.follows);
+    const queueDelta = (scope, topic, opId, op, intent) => {
+        const earlier = deltaRows(scope, topic, intent).filter((row) => neverSentRow(row) && row.opId !== opId);
+        if (!writeJournal.put(unsentRow({ v: 1, scope, topic, opId, ops: [op], queuedAt: Date.now(), writeProtocol: 2, intent }))) return;
+        for (const row of earlier) writeJournal.remove(scope, topic, row.opId);
+    };
     const companionDecision = (row) => {
         const intent = row.intent;
         const op = row.ops[0];
@@ -1091,18 +1103,18 @@ export function createSupabaseDatabase(transport, hooks, options?) {
             return undo;
         }
         if (held !== 'holds') return null;
-        if (witnessed !== 'not-applied' && !(row.stage === 'queued' && row.uncertain !== true) && typeof ledgerRules.superseded === 'function'
+        if (witnessed !== 'not-applied' && !neverSentRow(row) && typeof ledgerRules.superseded === 'function'
             && ledgerRules.superseded(exportVal(cloneCanonical(serverValueAt(op.p))), exportVal(cloneCanonical(op.x === undefined ? null : op.x)), intent)) return 'hold';
         const apply = { ...intent };
         delete apply.companion;
         return apply;
     };
-    const ledgerFollowUp = async (intent, current) => {
+    const ledgerFollowUp = async ({ intent, opId }, current) => {
         if (!current()) return false;
         const updater: any = Object.assign((latest) => {
             if (!current() || ledgerRules.witness(latest, null, intent) === 'applied') return;
             return ledgerRules.update(latest, intent);
-        }, { txOutcomeWitness: (server, prior) => ledgerRules.witness(server, prior, intent) });
+        }, { connectionIntent: { ...intent, follows: opId }, txOutcomeWitness: (server, prior) => ledgerRules.witness(server, prior, intent) });
         try {
             const result = await db.runTransaction(db.ref(intent.bucket === 'daily' ? 'zoew_daily_revenue_cod_dod/' + intent.key : 'zoew_monthly_revenue_cod_dod'), updater);
             return !!(result && (result.committed || ledgerRules.witness(result.snapshot?.val(), null, intent) === 'applied'));
@@ -1126,8 +1138,11 @@ export function createSupabaseDatabase(transport, hooks, options?) {
             recoveryBlocked = 0;
             companionRetryRequired = false;
             let rows;
-            try { rows = writeJournal.list(scope, topic); }
-            catch (e) {
+            try {
+                const kept = writeJournal.list(scope, topic);
+                const waits = (row) => standaloneDeltaRow(row) && neverSentRow(row);
+                rows = [...kept.filter((row) => !waits(row)), ...kept.filter(waits)];
+            } catch (e) {
                 if (current()) {
                     recoveryBlocked = 1;
                     recoveredContext = context;
@@ -1146,13 +1161,15 @@ export function createSupabaseDatabase(transport, hooks, options?) {
                         if (!current()) return;
                     }
                     if (!(await claimRow(listed.opId))) continue;
-                    const row = current() ? writeJournal.list(scope, topic).find((x) => x.opId === listed.opId) : null;
-                    if (!row) {
+                    const kept = current() ? writeJournal.list(scope, topic) : [];
+                    const row = kept.find((x) => x.opId === listed.opId);
+                    if (!row || kept.some((x) => x.intent && x.intent.follows === row.opId)) {
                         dropWrite(listed.opId);
                         if (!current()) return;
                         continue;
                     }
-                    if (row.discarded === true) {
+                    if (row.intent && row.intent.follows) writeJournal.remove(scope, topic, row.intent.follows);
+                    if (row.discarded === true || standaloneDeltaRow(row) && neverSentRow(row) && deltaRows(scope, topic, row.intent).length > 1) {
                         writeJournal.remove(scope, topic, row.opId);
                         dropWrite(row.opId);
                         continue;
@@ -1243,7 +1260,9 @@ export function createSupabaseDatabase(transport, hooks, options?) {
                             if (!(error instanceof SbRpcError) || error.status === 401 || error.message === 'forbidden') throw error;
                             if (!current()) return;
                             if (writeJournal.list(scope, topic).some((x) => x.opId === row.opId)) {
-                                if (sbReplayRefusalProvesUnsent(error)) writeJournal.remove(scope, topic, row.opId);
+                                const unsent = sbReplayRefusalProvesUnsent(error);
+                                if (standaloneDeltaRow(row) && (unsent || neverSentRow(row))) undecided = unsentRow(row);
+                                else if (unsent) writeJournal.remove(scope, topic, row.opId);
                                 else holdRow(row);
                             }
                             hooks.onListenerError(error);
@@ -1253,10 +1272,8 @@ export function createSupabaseDatabase(transport, hooks, options?) {
                         if (res && res.ok) applyWriteResult(res);
                         else if (res && res.conflict && (sbPlainCasRow(row) || row.sentAfter > 0 && Number.isFinite(res.now)
                             && res.now - row.sentAfter >= 0 && res.now - row.sentAfter <= SB_OP_REPLAY_SAFE_MS)) {
-                            if (standaloneDeltaRow(row)) {
-                                undecided = { ...row, stage: 'queued', sentAfter: 0, uncertain: false };
-                                writeJournal.put(undecided);
-                            } else writeJournal.remove(scope, topic, row.opId);
+                            if (standaloneDeltaRow(row)) undecided = unsentRow(row);
+                            else writeJournal.remove(scope, topic, row.opId);
                         } else if (standaloneDeltaRow(row)) undecided = row;
                         else holdRow(row);
                     } finally { if (undecided) companions.push(undecided); else dropWrite(row.opId); }
@@ -1287,10 +1304,10 @@ export function createSupabaseDatabase(transport, hooks, options?) {
             try {
                 for (const followUp of followUps) {
                     if (!current()) return;
-                    const settled = await ledgerFollowUp(followUp.intent, current);
-                    if (!current()) return;
+                    const settled = await ledgerFollowUp(followUp, current);
                     if (settled) writeJournal.remove(scope, topic, followUp.opId);
-                    else failed++;
+                    if (!current()) return;
+                    if (!settled) failed++;
                 }
             } finally {
                 for (const followUp of followUps) {
@@ -2242,17 +2259,31 @@ export function createSupabaseDatabase(transport, hooks, options?) {
         assertWritable('runTransaction', path);
         let outer;
         const advisory = updateFn.txAdvisory === true;
+        const queued = !!writeJournal && !advisory && standaloneDelta(updateFn.connectionIntent);
         const run = async () => {
             const txScope = authScope;
             const txTopic = tenantTopic;
             const txEpoch = sessionEpoch;
             const admitted = writeSessionWitness();
             const endedWrite = () => Object.assign(firebaseLikeError('permission_denied', path), { txOutcome: 'not-applied', noRetry: true });
+            const ownRows = () => {
+                try { return deltaRows(txScope, txTopic, updateFn.connectionIntent); } catch (e) { hooks.onListenerError(e); return []; }
+            };
+            const decidesHere = () => admitted() && !closed && authScope === txScope && tenantTopic === txTopic;
             const gate: any = { seq: ++writeSeq, since: performance.now(), keys: opDocKeys({ p: path }), ops: [], overlay: false, scope: txScope, topic: txTopic };
             let release;
             gate.done = new Promise<void>((res) => { release = res; });
             pending.push(gate);
             try {
+                let early = null;
+                if (queued && !updateFn.connectionIntent.follows && txScope && txTopic && admitted()) {
+                    const held = cloneCanonical(serverValueAt(path));
+                    const planned = toCanonical(ledgerRules.update(exportVal(cloneCanonical(held)), updateFn.connectionIntent), describe(path));
+                    gate.opId = newOpId();
+                    early = Promise.resolve(holdWrite(gate.opId));
+                    early.catch(() => {});
+                    queueDelta(txScope, txTopic, gate.opId, { k: 'cas', p: path, x: held, v: planned }, updateFn.connectionIntent);
+                }
                 await waitDeps(gate);
                 await waitForWriteRecovery();
                 let base;
@@ -2268,12 +2299,14 @@ export function createSupabaseDatabase(transport, hooks, options?) {
                     if (proposed === undefined) return { committed: false, snapshot: new SbSnapshot(ref, cloneCanonical(base)) };
                     const next = toCanonical(proposed, describe(path));
                     const op = { k: 'cas', p: path, x: base, v: next };
-                    const opId = newOpId();
+                    const opId = early ? gate.opId : newOpId();
                     gate.opId = opId;
-                    await holdWrite(opId);
+                    await (early || holdWrite(opId));
+                    early = null;
                     if (closed || authScope !== txScope || tenantTopic !== txTopic || sessionEpoch !== txEpoch) {
                         throw Object.assign(firebaseLikeError(closed ? 'disconnect' : 'permission_denied', path), { txOutcome: 'not-applied', noRetry: true });
                     }
+                    if (queued && admitted()) queueDelta(txScope, txTopic, opId, op, updateFn.connectionIntent);
                     await waitForLink();
                     let res;
                     let lost = null;
@@ -2336,7 +2369,7 @@ export function createSupabaseDatabase(transport, hooks, options?) {
                         } catch (e) {
                             if (!(e instanceof SbNetworkError)) {
                                 if (wrote && lost && !advisory && sbReplayRefusalProvesUnsent(e)) {
-                                    if (writeJournal) {
+                                    if (writeJournal && !queued) {
                                         try { writeJournal.remove(txScope, txTopic, opId); } catch (error) { hooks.onListenerError(error); }
                                     }
                                     dropWrite(opId);
@@ -2404,12 +2437,22 @@ export function createSupabaseDatabase(transport, hooks, options?) {
                     throw firebaseLikeError('unknown', path, 'bad transaction response');
                 }
                 throw firebaseLikeError('maxretry', path, 'Transaction had too many retries');
+            } catch (error) {
+                if (queued && !decidesHere() && ownRows().length) Object.assign(error, { txOutcome: 'unknown', txServerUnread: true, noRetry: true });
+                throw error;
             } finally {
+                if (queued && decidesHere()) {
+                    for (const row of ownRows()) if (neverSentRow(row)) writeJournal.remove(txScope, txTopic, row.opId);
+                }
                 if (gate.opId) dropWrite(gate.opId);
                 const i = pending.indexOf(gate);
                 if (i !== -1) pending.splice(i, 1);
                 release();
                 if (outer) txDisconnectResolving.delete(outer);
+                if (queued && !closed && authed && authScope === txScope && tenantTopic === txTopic && (sessionEpoch !== txEpoch || !admitted())) {
+                    companionRetryRequired = true;
+                    requestSync();
+                }
             }
         };
         outer = run();

@@ -9,9 +9,9 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { firebaseState } from '../../../../ZoeW/src/core/state';
-import { LEDGER_COMPANION_RULES, LEDGER_OP_RING_MAX, ledgerDeltaCompanion, ledgerDeltaIntent, ledgerJournalUpdate } from '../../../../ZoeW/src/domain/ledger';
+import { LEDGER_COMPANION_RULES, LEDGER_OP_RING_MAX, addRevenueToDailyAndMonthlyRecord, ledgerDeltaCompanion, ledgerDeltaIntent, ledgerJournalUpdate } from '../../../../ZoeW/src/domain/ledger';
 import { nativeWriteRecoveryState } from '../../../../ZoeW/src/services/native-write-recovery';
-import { SB_OP_REPLAY_SAFE_MS, SbNetworkError, createSupabaseDatabase } from '../../../../ZoeW/src/services/supabase-rtdb';
+import { SB_OP_REPLAY_SAFE_MS, SbNetworkError, SbRpcError, createSupabaseDatabase } from '../../../../ZoeW/src/services/supabase-rtdb';
 import { withTransactionOutcomeResolution } from '../../../../ZoeW/src/services/tx-outcome';
 import { acceptFixtureSession } from './helpers/accepted-session';
 
@@ -23,9 +23,9 @@ const day = { codDollar: 40, dodDollar: 0, totalCount: 2, op: 'op_prior_day', op
 const months = { [MONTH]: { codDollar: 90, dodDollar: 1, totalCount: 5, op: 'op_prior_mon', ops: { op_prior_mon: 3 } } };
 const delta = (bucket: 'daily' | 'monthly', token: string, companion?: any) => ({ ...ledgerDeltaIntent(bucket, bucket === 'daily' ? DAY : MONTH, 3.5, 1.25, 1, companion), token });
 const dayIntent = delta('daily', 'op_mine_day_01'), monthIntent = delta('monthly', 'op_mine_mon_01');
-const others = (value: any, bucket: 'daily' | 'monthly', count: number) => {
+const others = (value: any, bucket: 'daily' | 'monthly', count: number, tag = 'dev') => {
     let record = copy(value);
-    for (let i = 0; i < count; i++) record = ledgerJournalUpdate(record, { ...ledgerDeltaIntent(bucket, bucket === 'daily' ? DAY : MONTH, 1, 0, 1), token: 'op_other_dev_' + String(i).padStart(2, '0') });
+    for (let i = 0; i < count; i++) record = ledgerJournalUpdate(record, { ...ledgerDeltaIntent(bucket, bucket === 'daily' ? DAY : MONTH, 1, 0, 1), token: 'op_other_' + tag + '_' + String(i).padStart(2, '0') });
     return record;
 };
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
@@ -196,9 +196,9 @@ describe('Supabase ៖ ការកែដោយដៃដែលដាច់កណ
     const OP = 'operation_abcdefghijkl';
     const saved = (age: number) => ({ v: 1, writeProtocol: 2, scope: 'scope', topic: 'zoe:t1', opId: OP, stage: 'sent', uncertain: true,
         sentAfter: Date.now() - age, queuedAt: Date.now() - age, ops: [{ k: 'cas', p: DAILY.split('/'), x: day, v: ledgerJournalUpdate(copy(day), dayIntent) }], intent: dayIntent });
-    async function open(server: ReturnType<typeof fakeServer>, journal: any, hooks: any = {}) {
+    async function open(server: ReturnType<typeof fakeServer>, journal: any, hooks: any = {}, rules: any = LEDGER_COMPANION_RULES) {
         const db = createSupabaseDatabase(server.transport, { onListenerError: () => {}, onSynced: () => {}, onForbidden: () => {}, onTxOutcomeUnknown: () => {}, ...hooks },
-            { retryStepsMs: [5, 10, 600000], pollFallbackMs: 600000, rpcTimeoutMs: 1000, writeJournal: journal, ledgerCompanion: LEDGER_COMPANION_RULES });
+            { retryStepsMs: [5, 10, 600000], pollFallbackMs: 600000, rpcTimeoutMs: 1000, writeJournal: journal, ledgerCompanion: rules });
         db.setTenantTopic('zoe:t1'); db.setAuthed(true, 'scope'); db.onValue(db.ref(DAILY), () => {});
         return db;
     }
@@ -251,5 +251,263 @@ describe('Supabase ៖ ការកែដោយដៃដែលដាច់កណ
             expect({ cod: server.get(DAILY).codDollar, rows: journal.rows.size, blocked: db.recoveryState().blocked }).toEqual({ cod: 56.5, rows: 0, blocked: 0 });
             db.close('test');
         }
+    });
+
+    /**
+     * ⛔ ដាច់លើកទី ២ (A1011) ៖ recovery បូកការកែដោយ op ថ្មី ហើយទូរស័ព្ទបិទម្តងទៀតមុនចម្លើយមកដល់។ ធ្លាប់ ៖ ជួរដើមនិយាយថា «មិនដែលផ្ញើ» ហើយជួរ op ថ្មីគ្មាន intent
+     *    ➜ ក្រោយឧបករណ៍ផ្សេងសរសេរ ≥ ១២ ដង (ring រុញ token ចេញ) ការកែត្រូវបូកម្តងទៀតដោយស្ងាត់ (លើ `main` ៖ 59.5 ➜ 63)។
+     *    ច្បាប់ ៖ ជួរ op ថ្មីយក intent និង `follows` (ជួរដែលវាជំនួស) ➜ ពេលវានៅ ជួរដើមលែងសម្រេចអ្វី ៖ op id សម្រេចក្នុង window · ring ក្រោយនោះ · បើមិនដឹង ➜ HOLD។
+     */
+    const LATER = LEDGER_OP_RING_MAX + 1, DAYS = 3 * 86400000;
+    const NEVER_SENT = { stage: 'queued', uncertain: false };
+    const row = (companion?: any, extra: any = {}) => {
+        const intent = delta('daily', 'op_mine_day_02', companion);
+        return { ...saved(FRESH), intent, ops: [{ k: 'cas', p: DAILY.split('/'), x: day, v: ledgerJournalUpdate(copy(day), intent) }], ...extra };
+    };
+    const price = ledgerDeltaCompanion('item1', 'B1', 13.5, 1.25, 10, 0);
+    type Cut = 'landed' | 'lost' | 'before' | 'offline';
+    async function twice(first: any, cut: Cut, later: number, { age = 0, undo = false } = {}) {
+        const server = fakeServer(), journal = makeJournal(), rpc = server.transport.rpc;
+        server.set(DAILY, others(undo ? ledgerJournalUpdate(copy(day), first.intent) : day, 'daily', 3)); journal.put(first);
+        if (first.intent.companion) server.set(ITEM, { id: 'item1', barcodes: [{ code: 'B1', cod: undo ? 10 : 13.5, dod: undo ? 0 : 1.25 }] });
+        let closed = false;
+        const die = () => { closed = true; page.close('reload'); };
+        server.transport.rpc = async (fn: string, args: any) => {
+            if (fn !== 'zoe_write_v2' || args.p_op_id === OP || closed) return rpc(fn, args);
+            if (cut === 'landed') await rpc(fn, args);
+            die();
+            return new Promise<never>(() => {});
+        };
+        const page: any = await open(server, journal, cut === 'before' ? { onWriteRecovery: die } : {}, cut !== 'offline' ? undefined
+            : { ...LEDGER_COMPANION_RULES, update: (value: any, intent: any) => { page.goOffline(); setTimeout(die, 20); return ledgerJournalUpdate(value, intent); } });
+        for (let i = 0; i < 200 && !closed; i++) await wait(5);
+        expect(closed).toBe(true);
+        if (age) { server.done.clear(); for (const kept of journal.rows.values()) if (kept.sentAfter > 0) kept.sentAfter -= age; }
+        server.transport.rpc = rpc;
+        server.set(DAILY, others(server.get(DAILY), 'daily', later, 'late'));
+        let blocked = 0;
+        for (let round = 0; round < 2; round++) {
+            const db = await open(server, journal);
+            for (let i = 0; i < 60 && journal.rows.size; i++) await wait(5);
+            for (let i = 0; i < 10; i++) await wait(5);
+            blocked = db.recoveryState().blocked; db.close('test');
+        }
+        return { cod: server.get(DAILY).codDollar, count: server.get(DAILY).totalCount, rows: journal.rows.size, blocked };
+    }
+    const once = (later: number, counted = 1, held = 0) => ({ cod: 43 + later + 3.5 * counted, count: 5 + later + counted, rows: held, blocked: held });
+    it.each<[string, any, Cut, number, any, any]>([
+        ['⛔ កែដោយដៃ ៖ បូករួច តែចម្លើយមិនមក · ឧបករណ៍ផ្សេងសរសេរ ១៣ ➜ មិនបូកលើកទី ២', row(), 'landed', LATER, {}, once(LATER)],
+        ['control ៖ ដូចគ្នា តែឧបករណ៍ផ្សេងសរសេរ ៥', row(), 'landed', 5, {}, once(5)],
+        ['កែដោយដៃ ៖ ផ្ញើតែមិនដល់ server · ១៣ ➜ បូកម្តង', row(), 'lost', LATER, {}, once(LATER)],
+        ['⛔ ទុក ៣ ថ្ងៃ ៖ បូករួច · ៥ ➜ ring សម្រេច · ឧបករណ៍មិនជាប់', row(), 'landed', 5, { age: DAYS }, once(5)],
+        ['⛔ ទុក ៣ ថ្ងៃ ៖ មិនដល់ server · ៥ ➜ បូកម្តង · ឧបករណ៍មិនជាប់', row(), 'lost', 5, { age: DAYS }, once(5)],
+        ['control ៖ ទុក ៣ ថ្ងៃ · បូករួច · ១៣ ➜ HOLD មិនទាយ', row(), 'landed', LATER, { age: DAYS }, once(LATER, 1, 1)],
+        ['control ៖ ទុក ៣ ថ្ងៃ · មិនដល់ server · ១៣ ➜ HOLD មិនទាយ', row(), 'lost', LATER, { age: DAYS }, once(LATER, 0, 1)],
+        ['control ៖ បិទមុនបូក · ១៣ ➜ បូកម្តង', row(), 'before', LATER, {}, once(LATER)],
+        ['control ៖ បណ្តាញដាច់មុនផ្ញើ ហើយបិទ · ១៣ ➜ បូកម្តង · មិន HOLD', row(), 'offline', LATER, {}, once(LATER)],
+        ['⛔ មិនដែលផ្ញើ ហើយទុក ២ ថ្ងៃ · បិទមុនបូក ➜ ការកែមិនបាត់', row(undefined, { ...NEVER_SENT, sentAfter: Date.now() - OLD, queuedAt: Date.now() - OLD }), 'before', 5, {}, once(5)],
+        ['⛔ តម្លៃស្កេន (មិនដែលផ្ញើ) ៖ បូករួច · ១៣ ➜ មិនបូកលើកទី ២', row(price, NEVER_SENT), 'landed', LATER, {}, once(LATER)],
+        ['⛔ តម្លៃស្កេន (ផ្ញើរួច) ៖ បូករួច · ១៣ ➜ op id សម្រេច · ឧបករណ៍មិនជាប់', row(price), 'landed', LATER, {}, once(LATER)],
+        ['⛔ ដកវិញ (barcode នៅតម្លៃចាស់) ៖ មិនដល់ server · ១៣ ➜ ដកម្តង', row(price), 'lost', LATER, { undo: true }, once(LATER, 0)],
+        ['control ៖ ដកវិញរួច · ១៣ ➜ មិនដកលើកទី ២', row(price), 'landed', LATER, { undo: true }, once(LATER, 0)],
+    ])('ដាច់ ២ ដង · %s', async (_name, first, cut, later, how, want) => { expect(await twice(first, cut, later, how)).toEqual(want); });
+    it('control ៖ App នៅបើក · ចម្លើយបាត់ · ១៣ ការសរសេរមុនបណ្តាញត្រឡប់ ➜ conflict បញ្ជាក់ថាមិនដែលចុះ ➜ បូកម្តង មិន HOLD', async () => {
+        const server = fakeServer(), journal = makeJournal(), rpc = server.transport.rpc;
+        server.set(DAILY, others(day, 'daily', 3)); journal.put(saved(FRESH));
+        let lost = false;
+        server.transport.rpc = async (fn: string, args: any) => {
+            if (fn !== 'zoe_write_v2' || args.p_op_id === OP || lost) return rpc(fn, args);
+            lost = true; server.set(DAILY, others(server.get(DAILY), 'daily', LATER, 'late'));
+            throw new SbNetworkError('reply lost');
+        };
+        const db = await open(server, journal);
+        for (let i = 0; i < 100 && journal.rows.size; i++) { await wait(5); if (i % 10 === 9) db.onBrowserOnline(); }
+        expect({ lost, cod: server.get(DAILY).codDollar, rows: journal.rows.size, blocked: db.recoveryState().blocked }).toEqual({ lost: true, cod: 43 + LATER + 3.5, rows: 0, blocked: 0 });
+        db.close('test');
+    });
+    it.each([
+        ['ចុះរួច · ទូរស័ព្ទបិទភ្លាម ➜ ជួរដើមត្រូវដក · មិនបូកលើកទី ២', true, true],
+        ['conflict · ទូរស័ព្ទបិទភ្លាម ➜ ជួរដើមនៅ · ការកែមិនបាត់', false, true],
+        ['ចុះរួច · App នៅបើក ➜ ចប់ក្នុងទំព័រដដែល', true, false],
+        ['conflict · App នៅបើក ➜ ជុំថ្មីបញ្ចប់ក្នុងទំព័រដដែល មិនរង់ចាំបើក App លើកក្រោយ', false, false],
+    ])('⛔ ចាកចេញ ហើយចូលគណនីដដែលវិញ ពេល op ថ្មីកំពុងធ្វើដំណើរ · %s', async (_name, landed, dies) => {
+        const server = fakeServer(), journal = makeJournal(), rpc = server.transport.rpc;
+        server.set(DAILY, others(day, 'daily', 3)); journal.put(saved(FRESH));
+        let answer: (() => void) | null = null, answered = false;
+        server.transport.rpc = async (fn: string, args: any) => {
+            if (answered && dies) return new Promise<never>(() => {});
+            if (fn !== 'zoe_write_v2' || args.p_op_id === OP || answer) return rpc(fn, args);
+            await new Promise<void>((resolve) => { answer = resolve; });
+            if (!landed) server.set(DAILY, others(server.get(DAILY), 'daily', 1, 'between'));
+            answered = true;
+            return rpc(fn, args);
+        };
+        const first = await open(server, journal);
+        for (let i = 0; i < 100 && !answer; i++) await wait(5);
+        first.resetForSignOut(); first.setTenantTopic('zoe:t1'); first.setAuthed(true, 'scope');
+        for (let i = 0; i < 20; i++) await wait(5);
+        answer!();
+        for (let i = 0; i < 20; i++) await wait(5);
+        const cod = 43 + 3.5 + (landed ? 0 : 1);
+        if (!dies) expect({ cod: server.get(DAILY).codDollar, rows: journal.rows.size }, 'ទំព័រដដែល').toEqual({ cod, rows: 0 });
+        first.close('test'); server.transport.rpc = rpc;
+        server.set(DAILY, others(server.get(DAILY), 'daily', LATER, 'late'));
+        const db = await open(server, journal);
+        for (let i = 0; i < 60 && journal.rows.size; i++) await wait(5);
+        for (let i = 0; i < 10; i++) await wait(5);
+        expect({ cod: server.get(DAILY).codDollar, rows: journal.rows.size, blocked: db.recoveryState().blocked }).toEqual({ cod: cod + LATER, rows: 0, blocked: 0 });
+        db.close('test');
+    });
+
+    /**
+     * ⛔ ថ្ងៃ និងខែ (A1012) ៖ Supabase ផ្ញើម្តងមួយ (write slot) ➜ ខែរង់ចាំចម្លើយរបស់ថ្ងៃ។ ធ្លាប់ ៖ ខែកត់ក្នុង journal តែពេលដល់វេនផ្ញើ ➜ ទូរស័ព្ទបិទពេលថ្ងៃ
+     *    កំពុងធ្វើដំណើរ ➜ ថ្ងៃ +3.5 · ខែ +0 ជារៀងរហូត ដោយគ្មានសារ (វាស់លើ App ពិត + Postgres ពិត)។
+     *    ច្បាប់ ៖ ការកែដោយដៃកត់ `queued` តាំងពី op កើត · App នៅបើក ហើយ transaction ចប់ដោយមិនបានផ្ញើ ➜ ជួរនោះត្រូវដក (domain កែតម្រូវខ្លួនឯង)។
+     */
+    const ended = () => Object.assign(new Error('Connection session changed'), { code: 'CONNECTION_SCOPE_CHANGED', noRetry: true, txOutcome: 'not-applied' });
+    const press = (db: any, signedIn = () => true) => {
+        Object.assign(firebaseState, { db, dbRefDailyRevenue: db.ref('zoew_daily_revenue_cod_dod'), dbRefMonthlyRevenue: db.ref(MONTHLY),
+            fb: { __supabase: true, ref: (_db: any, path: string) => db.ref(path), runTransaction: (ref: any, updater: any) => signedIn() ? db.runTransaction(ref, updater) : Promise.reject(ended()) } });
+        const applied: any = addRevenueToDailyAndMonthlyRecord(DAY, 3.5, 1.25, 1);
+        return Promise.allSettled([applied.dailyServer, applied.monthlyServer]);
+    };
+    const stage = () => { const server = fakeServer(), journal = makeJournal(); server.set(DAILY, others(day, 'daily', 3)); server.set(MONTHLY + '/' + MONTH, others(months, 'monthly', 3)[MONTH]); return { server, journal, rpc: server.transport.rpc }; };
+    const busy = (server: any, count: number) => { if (!count) return; server.set(DAILY, others(server.get(DAILY), 'daily', count, 'late')); server.set(MONTHLY + '/' + MONTH, others({ [MONTH]: server.get(MONTHLY + '/' + MONTH) }, 'monthly', count, 'late')[MONTH]); };
+    const reopen = async (server: any, journal: any) => {
+        let blocked = 0;
+        for (let round = 0; round < 2; round++) {
+            const db = await open(server, journal);
+            for (let i = 0; i < 60 && journal.rows.size; i++) await wait(5);
+            for (let i = 0; i < 10; i++) await wait(5);
+            blocked = db.recoveryState().blocked; db.close('test');
+        }
+        return { day: server.get(DAILY).codDollar, month: server.get(MONTHLY + '/' + MONTH).codDollar, rows: journal.rows.size, blocked };
+    };
+    const both = (later: number, held = 0) => ({ day: 43 + later + 3.5, month: 93 + later + 3.5, rows: held, blocked: held });
+    it.each<[string, boolean, number]>([
+        ['⛔ ថ្ងៃចុះរួច តែចម្លើយមិនមក', true, 0],
+        ['⛔ ថ្ងៃចុះរួច · ឧបករណ៍ផ្សេងសរសេរ ១៣', true, LATER],
+        ['⛔ ថ្ងៃមិនដល់ server', false, 0],
+        ['⛔ ថ្ងៃមិនដល់ server · ឧបករណ៍ផ្សេងសរសេរ ១៣', false, LATER],
+    ])('ទូរស័ព្ទបិទពេលថ្ងៃកំពុងធ្វើដំណើរ ➜ ថ្ងៃ និងខែទទួលការកែម្តងគត់ដូចគ្នា · %s', async (_name, landed, later) => {
+        const { server, journal, rpc } = stage();
+        let kept: any = null;
+        server.transport.rpc = async (fn: string, args: any) => {
+            if (fn !== 'zoe_write_v2' || kept) return rpc(fn, args);
+            if (landed) await rpc(fn, args);
+            await wait(20); kept = makeJournal();
+            for (const row of journal.rows.values()) kept.put(row);
+            return new Promise<never>(() => {});
+        };
+        const page = await open(server, journal);
+        void press(page);
+        for (let i = 0; i < 200 && !kept; i++) await wait(5);
+        expect([...kept.rows.values()].map((r: any) => [r.ops[0].p[0], r.stage]).sort(), 'ពេលដាច់ ៖ ទាំងពីរនៅក្នុង journal').toEqual([[DAILY.split('/')[0], 'sent'], [MONTHLY, 'queued']]);
+        page.close('reload'); await wait(20);
+        expect(journal.rows.size, 'ប្តូរ Config ឬបិទ database handle ➜ ជួរទាំងពីរនៅដដែល').toBe(2);
+        server.transport.rpc = rpc; busy(server, later);
+        expect(await reopen(server, kept)).toEqual(both(later));
+    });
+    it.each<[string, 'gone' | 'back' | 'accepted']>([
+        ['ចាកចេញ ហើយបិទ App ➜ បើកវិញ', 'gone'],
+        ['ចូលគណនីដដែលវិញភ្លាម ➜ ចប់ក្នុងទំព័រដដែល', 'back'],
+        ['វគ្គដដែលត្រូវទទួលស្គាល់ម្តងទៀត ➜ ចប់ក្នុងទំព័រដដែល', 'accepted'],
+    ])('⛔ វគ្គចប់ពេលថ្ងៃកំពុងធ្វើដំណើរ ➜ ថ្ងៃ និងខែទទួលការកែម្តងគត់ដូចគ្នា · %s', async (_name, next) => {
+        const { server, journal, rpc } = stage();
+        let answer: (() => void) | null = null, session = 1;
+        server.transport.rpc = async (fn: string, args: any) => { if (fn === 'zoe_write_v2' && !answer) await new Promise<void>((resolve) => { answer = resolve; }); return rpc(fn, args); };
+        const page = await open(server, journal, { writeSessionWitness: () => { const mine = session; return () => mine === session; } });
+        const done = press(page, () => session === 1);
+        for (let i = 0; i < 100 && !answer; i++) await wait(5);
+        session++;
+        if (next === 'accepted') expect(page.resumeAcceptedSession()).toBe(true); else page.resetForSignOut();
+        if (next === 'back') { page.setTenantTopic('zoe:t1'); page.setAuthed(true, 'scope'); }
+        for (let i = 0; i < 20; i++) await wait(5);
+        answer!(); await done;
+        for (let i = 0; i < 20; i++) await wait(5);
+        expect([server.get(DAILY).codDollar, server.get(MONTHLY + '/' + MONTH).codDollar, journal.rows.size]).toEqual(next === 'gone' ? [46.5, 93, 2] : [46.5, 96.5, 0]);
+        page.close('test');
+        busy(server, LATER);
+        expect(await reopen(server, journal)).toEqual(both(LATER));
+    });
+    it('⛔ ចូលគណនីដដែលវិញមុនការសាកចាស់ចប់ · domain ផ្ញើខែសារថ្មី ហើយទូរស័ព្ទបិទភ្លាម ➜ ជួរមិនទាន់ផ្ញើចាស់ត្រូវដក · មិនបូកលើកទី ២', async () => {
+        const { server, journal, rpc } = stage();
+        let answer: (() => void) | null = null, session = 1, kept: any = null;
+        server.transport.rpc = async (fn: string, args: any) => {
+            if (kept) return new Promise<never>(() => {});
+            if (fn === 'zoe_write_v2' && !answer) await new Promise<void>((resolve) => { answer = resolve; });
+            const reply = await rpc(fn, args);
+            if (fn !== 'zoe_write_v2' || args.p_ops[0].p[0] !== MONTHLY) return reply;
+            kept = makeJournal();
+            for (const row of journal.rows.values()) kept.put(row);
+            return new Promise<never>(() => {});
+        };
+        const page = await open(server, journal, { writeSessionWitness: () => { const mine = session; return () => mine === session; } });
+        void press(page);
+        for (let i = 0; i < 100 && !answer; i++) await wait(5);
+        session++; page.resetForSignOut(); page.setTenantTopic('zoe:t1'); page.setAuthed(true, 'scope');
+        for (let i = 0; i < 20; i++) await wait(5);
+        answer!();
+        for (let i = 0; i < 100 && !kept; i++) await wait(5);
+        expect(server.get(MONTHLY + '/' + MONTH).codDollar, 'ការសាកសារថ្មីរបស់ខែចុះរួច').toBe(96.5);
+        expect([...kept.rows.values()].filter((row: any) => row.ops[0].p[0] === MONTHLY).map((row: any) => row.stage), 'ជួរខែតែមួយ').toEqual(['sent']);
+        page.close('test'); server.transport.rpc = rpc;
+        busy(server, LATER);
+        expect(await reopen(server, kept)).toEqual(both(LATER));
+    });
+    it('control ៖ App នៅបើក · ថ្ងៃផ្ញើរួច ចម្លើយបាត់ · ការសួរឡើងវិញត្រូវបដិសេធ ➜ មិនដឹង ➜ ជួរនៅ (ភស្តុតាងមិនត្រូវដក)', async () => {
+        const { server, journal, rpc } = stage();
+        let first = '';
+        server.transport.rpc = async (fn: string, args: any) => {
+            if (fn !== 'zoe_write_v2' || args.p_ops[0].p[0] === MONTHLY || first && args.p_op_id !== first) return rpc(fn, args);
+            if (first) throw new SbRpcError('internal error', 'XX000', 500, '');
+            first = args.p_op_id; await rpc(fn, args); throw new SbNetworkError('reply lost');
+        };
+        const page = await open(server, journal), done = press(page);
+        const online = setInterval(() => page.onBrowserOnline(), 10);
+        const [day1] = await done; clearInterval(online);
+        expect((day1 as any).value).toMatchObject({ unknown: true });
+        expect([...journal.rows.values()].map((r) => [r.opId, r.uncertain])).toEqual([[first, true]]);
+        page.close('test');
+    });
+    it('control ៖ App នៅបើក ហើយ server បដិសេធមុនផ្ញើ ➜ គ្មានជួរនៅសល់ (បើកវិញមិនបូកអ្វីដែល App ប្រាប់ថាមិនបានរក្សាទុក)', async () => {
+        const { server, journal, rpc } = stage();
+        server.transport.rpc = async (fn: string, args: any) => { if (fn === 'zoe_now') throw new SbRpcError('not now', 'P0001', 400, ''); return rpc(fn, args); };
+        const page = await open(server, journal);
+        for (let i = 0; i < 20; i++) await wait(5);
+        page.onBrowserOffline();
+        expect((await press(page)).map((r: any) => r.value)).toEqual([null, { cod: 0, dod: 0, count: 0 }]);
+        expect([journal.rows.size, server.writes.length]).toEqual([0, 0]);
+        page.close('test'); server.transport.rpc = rpc;
+        expect(await reopen(server, journal)).toEqual({ day: 43, month: 93, rows: 0, blocked: 0 });
+    });
+    it.each([['ក្នុងវគ្គដដែល ➜ domain ដោះស្រាយ · គ្មានជួរសល់', false], ['⛔ ពេលវគ្គចប់ ➜ ការចូលវិញបូកទាំងពីរ', true]])('បណ្តាញដាច់ រួច Server បដិសេធថ្ងៃ (បញ្ជាក់ថាមិនដែលចុះ) %s', async (_n, ends) => {
+        const { server, journal, rpc } = stage();
+        let session = 1, asked = 0;
+        server.transport.rpc = async (fn: string, args: any) => {
+            if (fn !== 'zoe_write_v2' || args.p_ops[0].p[0] === MONTHLY || ++asked > 2) return rpc(fn, args);
+            if (asked === 1) throw new SbNetworkError('no route');
+            if (ends) session = 2;
+            throw new SbRpcError('permission_denied', '42501', 403, '');
+        };
+        const page = await open(server, journal, { writeSessionWitness: () => { const mine = session; return () => mine === session; } });
+        const done = press(page, () => session === 1), online = setInterval(() => page.onBrowserOnline(), 10);
+        await done; clearInterval(online);
+        expect(asked).toBeGreaterThan(1);
+        if (!ends) expect(journal.rows.size).toBe(0);
+        page.close('test'); server.transport.rpc = rpc;
+        if (ends) expect(await reopen(server, journal)).toEqual(both(0));
+    });
+    it('control ៖ delta ដែលមានម្ចាស់ផ្សេង (ស្កេន · ដក/ត្រឡប់) មិនមានជួរមុនវេនវាទេ (ម្ចាស់វាសម្រេច)', async () => {
+        const { server, journal } = stage(), stages: string[] = [], put = journal.put;
+        journal.put = (r: any) => { stages.push((r.intent?.companion ? 'companion' : r.intent?.kind) + ' ' + r.stage); return put(r); };
+        const page = await open(server, journal);
+        for (let i = 0; i < 20; i++) await wait(5);
+        for (const intent of [delta('daily', 'op_mine_scan_1', price), { ...delta('daily', 'op_mine_event1'), kind: 'ledger-event', trashId: 't1', at: 1, mode: 'deduct' }, delta('daily', 'op_mine_plain1')]) {
+            const updater = (value: any) => ({ ...value, codDollar: value.codDollar + 1, op: intent.token, ops: { ...value.ops, [intent.token]: 99 } });
+            await page.runTransaction(page.ref(DAILY), Object.assign(updater, { connectionIntent: intent }));
+        }
+        page.close('test');
+        expect(stages).toEqual(['companion sent', 'ledger-event sent', 'revenue-delta queued', 'revenue-delta sent']);
     });
 });

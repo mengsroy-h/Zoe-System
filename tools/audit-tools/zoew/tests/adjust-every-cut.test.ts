@@ -1,0 +1,212 @@
+/**
+ * ⛔ Supabase ៖ «កែប្រែ COD, DOD & កញ្ចប់ដោយដៃ» ដែលដាច់ត្រង់ជំហានណាក៏ដោយ ➜ ថ្ងៃ និងខែស្មើគ្នា ហើយបូកម្តងគត់ (ឬមិនបូកទាំងពីរ) · គ្មានជួរសល់
+ *    (A1011 · A1012)។ Lab ថតស្ថានភាព (Server + កំណត់ត្រាលើទូរស័ព្ទ) នៅ**គ្រប់**ជំហាន ៖ ដាក់ជួរ · ចុះលើ Server · លុបជួរ ➜ «បិទទូរស័ព្ទ» ត្រង់នោះ ➜
+ *    ឧបករណ៍ផ្សេងសរសេរ 0 ឬ 13 ដង (ring រក្សា 12) ➜ បើក App វិញ ➜ បិទម្តងទៀតនៅគ្រប់ជំហាននៃការបញ្ចប់ការងារ។
+ *    ដូចគ្នា ៖ ចាកចេញ · Server បញ្ចប់វគ្គ · វគ្គដដែលត្រូវទទួលស្គាល់ម្តងទៀត នៅគ្រប់ tick · ចម្លើយដំបូងបរាជ័យ/បាត់។
+ *    ⛔ មិនវាស់ ៖ បិទរវាងការដាក់ជួរទី 1 និងទី 2 (ពីរបី ms) · Server បដិសេធមួយចំហៀង ហើយទូរស័ព្ទបិទមុន App ដាក់ជួរជួសជុល។
+ */
+import { describe, expect, it } from 'vitest';
+import { firebaseState } from '../../../../ZoeW/src/core/state';
+import { LEDGER_COMPANION_RULES, addRevenueToDailyAndMonthlyRecord, correctRevenueLedgerToActual, ledgerDeltaIntent, ledgerJournalUpdate } from '../../../../ZoeW/src/domain/ledger';
+import { SbNetworkError, SbRpcError, createSupabaseDatabase } from '../../../../ZoeW/src/services/supabase-rtdb';
+
+type Bucket = 'daily' | 'monthly';
+type Fault = 'busy' | 'denied' | 'down' | 'lost' | null;
+type State = { docs: Map<string, any>; done: Map<string, any>; rows: Map<string, any>; seq: number };
+type Snap = { step: string; state: State };
+
+const DAY = '2026-10-14', MONTH = '2026-10', MONTHS = 'zoew_monthly_revenue_cod_dod', DAILY = 'zoew_daily_revenue_cod_dod/' + DAY, MONTHLY = MONTHS + '/' + MONTH;
+const dayBefore = { codDollar: 40, dodDollar: 0, totalCount: 2, op: 'op_prior_day', ops: { op_prior_day: 2 } };
+const monthBefore = { codDollar: 90, dodDollar: 1, totalCount: 5, op: 'op_prior_mon', ops: { op_prior_mon: 3 } };
+const copy = (value: any) => (value === undefined ? undefined : JSON.parse(JSON.stringify(value)));
+const tick = () => new Promise<void>((resolve) => setImmediate(resolve));
+const copyState = (s: State): State => ({ docs: new Map([...s.docs].map(([k, v]) => [k, copy(v)])), done: new Map(s.done), rows: new Map([...s.rows].map(([k, v]) => [k, copy(v)])), seq: s.seq });
+const freshState = (): State => ({ docs: new Map<string, any>([[DAILY, copy(dayBefore)], [MONTHLY, copy(monthBefore)]]), done: new Map(), rows: new Map(), seq: 1 });
+
+let otherToken = 0;
+function writeFromOthers(s: State, times: number, only?: Bucket) {
+    for (let i = 0; i < times; i++) {
+        otherToken++;
+        if (only !== 'monthly') s.docs.set(DAILY, ledgerJournalUpdate(copy(s.docs.get(DAILY)), { ...ledgerDeltaIntent('daily', DAY, 0, 0, 0), token: 'op_other_d' + otherToken }));
+        if (only !== 'daily') s.docs.set(MONTHLY, ledgerJournalUpdate({ [MONTH]: copy(s.docs.get(MONTHLY)) }, { ...ledgerDeltaIntent('monthly', MONTH, 0, 0, 0), token: 'op_other_m' + otherToken })[MONTH]);
+        s.seq++;
+    }
+}
+
+class Phone {
+    snaps: Snap[] = [];
+    session = 1;
+    serverSession = 1;
+    onRevoked: (() => void) | null = null;
+    conflicts = { daily: 0, monthly: 0 };
+    faults: Fault[] = [];
+    constructor(public state: State, private readonly record = true) {}
+
+    private snap(step: string) { if (this.record) this.snaps.push({ step, state: copyState(this.state) }); }
+
+    journal = {
+        put: (row: any) => { this.state.rows.set(row.opId, structuredClone(row)); this.snap('row ' + row.stage + ' ' + row.ops[0].p[0]); return true; },
+        list: (scope: string, topic: string) => [...this.state.rows.values()].filter((x) => x.scope === scope && x.topic === topic).map((x) => structuredClone(x)),
+        remove: (_scope: string, _topic: string, id: string) => { if (this.state.rows.delete(id)) this.snap('row gone'); return true; }
+    };
+
+    private land(args: any) {
+        const prior = this.state.done.get(args.p_op_id);
+        if (prior) return { ...prior, now: Date.now() };
+        const op = args.p_ops[0], [root, key] = op.p, whole = op.p.length === 1, bucket: Bucket = root === MONTHS ? 'monthly' : 'daily';
+        if (this.conflicts[bucket] > 0) { this.conflicts[bucket]--; writeFromOthers(this.state, 1, bucket); }
+        const held = whole ? Object.fromEntries([...this.state.docs].filter(([k]) => k.startsWith(root + '/')).map(([k, v]) => [k.split('/')[1], v])) : this.state.docs.get(root + '/' + key) ?? null;
+        if (JSON.stringify(op.x ?? null) !== JSON.stringify(held)) return { ok: false, conflict: true, now: Date.now(), value: copy(held) };
+        const seq = ++this.state.seq, changed: [string, any][] = whole ? Object.entries(op.v) : [[key, op.v]];
+        for (const [name, value] of changed) this.state.docs.set(root + '/' + name, copy(value));
+        const reply = { ok: true, seq, now: Date.now(), docs: changed.map(([name, value]) => ({ r: root, k: name, v: copy(value), s: seq })) };
+        this.state.done.set(args.p_op_id, reply);
+        this.snap('landed ' + bucket);
+        return reply;
+    }
+
+    private transport = {
+        rpc: async (fn: string, args: any) => {
+            const mine = this.serverSession;
+            await tick(); await tick();
+            if (fn === 'zoe_now') return Date.now();
+            if (fn === 'zoe_pull') return { seq: this.state.seq, more: false, reset: true, head: this.state.seq, tenant: 't1', now: Date.now(), rows: [...this.state.docs].map(([k, v]) => ({ r: k.split('/')[0], k: k.split('/')[1], v: copy(v), s: this.state.seq })) };
+            if (fn !== 'zoe_write_v2') throw new SbNetworkError('unexpected ' + fn);
+            if (mine !== this.serverSession) {
+                const revoked = this.onRevoked; this.onRevoked = null; revoked?.();
+                throw new SbRpcError('session ended', 'session-ended', 401, '');
+            }
+            const fault = this.state.done.has(args.p_op_id) ? null : this.faults.shift() ?? null;
+            if (fault === 'busy') throw new SbRpcError('could not serialize access', '40001', 409, '');
+            if (fault === 'denied') throw new SbRpcError('permission_denied', '42501', 403, 'x');
+            if (fault === 'down') throw new SbNetworkError('no route');
+            const reply = this.land(args);
+            await tick(); await tick();
+            if (fault === 'lost') throw new SbNetworkError('answer lost');
+            return reply;
+        },
+        ping: async () => true, subscribe: () => () => {}
+    };
+
+    witness = () => { const mine = this.session; return () => mine === this.session; };
+
+    open(): any {
+        const hooks = { onListenerError: (e: any) => { if (e instanceof TypeError || e instanceof ReferenceError) throw e; }, onSynced: () => {}, onForbidden: () => {}, onTxOutcomeUnknown: () => {}, writeSessionWitness: this.witness };
+        const db: any = createSupabaseDatabase(this.transport as any, hooks as any, { retryStepsMs: [1, 1, 600000], pollFallbackMs: 600000, rpcTimeoutMs: 1000, writeJournal: this.journal, ledgerCompanion: LEDGER_COMPANION_RULES } as any);
+        db.setTenantTopic('zoe:t1'); db.setAuthed(true, 'scope'); db.onValue(db.ref(DAILY), () => {}); db.onValue(db.ref(MONTHS), () => {});
+        return db;
+    }
+
+    press(db: any, signedIn: () => boolean = () => true) {
+        const ended = () => Object.assign(new Error('Connection session changed'), { code: 'CONNECTION_SCOPE_CHANGED', noRetry: true, txOutcome: 'not-applied' });
+        const fb = { __supabase: true, ref: (_db: any, path: string) => db.ref(path), runTransaction: (ref: any, updater: any) => {
+            const current = this.witness();
+            if (!signedIn() || !current()) return Promise.reject(ended());
+            return db.runTransaction(ref, Object.assign((value: any) => { if (!current()) throw ended(); return updater(value); }, updater));
+        } };
+        nextSignIn();
+        Object.assign(firebaseState, { db, fb, dbRefDailyRevenue: db.ref('zoew_daily_revenue_cod_dod'), dbRefMonthlyRevenue: db.ref(MONTHS) });
+        return correctRevenueLedgerToActual(DAY, addRevenueToDailyAndMonthlyRecord(DAY, 3.5, 1.25, 1) as any, 3.5, 1.25, 1);
+    }
+
+    /** ស្ថានភាពដែលចំហៀងទាំង 2 មានជួររួច (មុននោះ ៖ សូមមើលក្បាលឯកសារ) */
+    cuts() { const first = this.snaps.findIndex((x) => x.state.rows.size === 2); return first === -1 ? [] : this.snaps.slice(first); }
+}
+const nextSignIn = () => { (firebaseState as any).authGeneration = ((firebaseState as any).authGeneration || 0) + 1; };
+
+async function quiet(db: any) {
+    const until = performance.now() + 30;
+    for (let i = 0, calm = 0; calm < 14 && (i < 400 || performance.now() < until); i++) { await tick(); const now = db.recoveryState(); calm = now.recovering || now.pending ? 0 : calm + 1; }
+}
+
+function verdict(s: State, blocked: number) {
+    const day = s.docs.get(DAILY), month = s.docs.get(MONTHLY);
+    const got = [day.codDollar - dayBefore.codDollar, day.totalCount - dayBefore.totalCount, month.codDollar - monthBefore.codDollar, month.totalCount - monthBefore.totalCount].join(' ');
+    return (got === '0 0 0 0' || got === '3.5 1 3.5 1' ? '' : 'ថ្ងៃ · ខែ ៖ ' + got) + (s.rows.size || blocked ? ' · ជួរនៅសល់ ' + s.rows.size + ' blocked ' + blocked : '');
+}
+
+/** ស្ថានភាពដូចគ្នា (ជួរ · ring · លុយ) សាកតែម្តង */
+const shape = (s: State) => JSON.stringify([[...s.rows.values()].map((r) => {
+    const held = r.ops[0].p.length === 1 ? s.docs.get(MONTHLY) : s.docs.get(DAILY);
+    return [r.ops[0].p[0], r.stage, !!r.uncertain, !!r.intent?.follows, s.done.has(r.opId), s.rows.has(r.intent?.follows), r.intent?.token in (held.ops || {}), JSON.stringify(r.ops[0].x).length];
+}), verdict(s, 0)]);
+
+async function reopenAt(snaps: Snap[], trail: string, again: number, seen: Set<string>, wrong: string[]) {
+    let opened = 0;
+    for (const { step, state } of snaps) for (const others of [0, 13]) {
+        const start = copyState(state);
+        if (others) writeFromOthers(start, others);
+        const key = again + shape(start);
+        if (seen.has(key)) continue;
+        seen.add(key); opened++;
+        const phone = new Phone(start, again > 0), where = trail + ' ➜ ' + step + (others ? ' +' + others : '');
+        let blocked = 0;
+        for (let round = 0; round < 2 && (round === 0 || phone.state.rows.size); round++) { const db = phone.open(); await quiet(db); blocked = db.recoveryState().blocked; db.close('x'); }
+        const bad = verdict(phone.state, blocked);
+        if (bad) wrong.push(where + ' = ' + bad);
+        if (again > 0) opened += await reopenAt(phone.snaps, where, again - 1, seen, wrong);
+    }
+    return opened;
+}
+
+describe('Supabase ៖ ការកែស្ថិតិដោយដៃដាច់ត្រង់ជំហានណាក៏ដោយ ➜ ថ្ងៃ និងខែស្មើគ្នា · បូកម្តងគត់', () => {
+    it.each([[0, 0], [1, 0], [0, 1], [1, 1], [2, 0]])('ទូរស័ព្ទបិទ ២ ដងជាប់គ្នា នៅគ្រប់ជំហាន · conflict ថ្ងៃ %i ខែ %i', async (daily, monthly) => {
+        const phone = new Phone(freshState()), wrong: string[] = [];
+        phone.conflicts = { daily, monthly };
+        const db = phone.open(); await quiet(db); phone.snaps = [];
+        await phone.press(db); await quiet(db); db.close('x');
+        expect(verdict(phone.state, 0)).toBe('');
+        expect(phone.snaps.findIndex((x) => x.state.rows.size === 2), 'ថ្ងៃ និងខែមានជួរទាំង 2 មុនផ្ញើអ្វីមួយ').toBe(1);
+        const opened = await reopenAt(phone.cuts(), 'ចុចរក្សាទុក', 1, new Set(), wrong);
+        expect(wrong).toEqual([]);
+        expect(opened).toBeGreaterThan(20);
+    }, 60000);
+
+    it.each([['ចាកចេញ', 'out'], ['Server បញ្ចប់វគ្គ', 'revoked'], ['វគ្គដដែលត្រូវទទួលស្គាល់ម្តងទៀត', 'accepted']])('%s នៅគ្រប់ tick រួចប្រើបន្ត · ឬបិទទូរស័ព្ទបន្ទាប់', async (_name, how) => {
+        const wrong: string[] = [];
+        let runs = 0, added = 0;
+        for (const daily of [0, 1]) for (let at = 0; at < 18; at++) for (const back of [0, 1, 3, 9]) {
+            const phone = new Phone(freshState()), where = 'tick ' + at + ' ត្រឡប់ ' + back + ' conflict ' + daily;
+            phone.conflicts = { daily, monthly: 0 };
+            const db = phone.open(); await quiet(db); phone.snaps = [];
+            let signedIn = true;
+            const leave = () => { signedIn = false; phone.session++; if (how !== 'accepted') { phone.serverSession++; nextSignIn(); db.resetForSignOut(); } };
+            const pressed = phone.press(db, () => signedIn);
+            for (let i = 0; i < at; i++) await tick();
+            if (how === 'revoked') { phone.serverSession++; phone.onRevoked = leave; for (let i = 0; i < 12 && signedIn; i++) await tick(); if (signedIn) leave(); } else leave();
+            for (let i = 0; i < back; i++) await tick();
+            phone.session++; signedIn = true;
+            if (how === 'accepted') db.resumeAcceptedSession(); else { nextSignIn(); db.setTenantTopic('zoe:t1'); db.setAuthed(true, 'scope'); }
+            await quiet(db); await pressed; await quiet(db);
+            const bad = verdict(phone.state, db.recoveryState().blocked);
+            db.close('x');
+            if (bad) wrong.push(where + ' = ' + bad);
+            runs++; if (phone.state.docs.get(DAILY).codDollar !== dayBefore.codDollar) added++;
+            await reopenAt(phone.cuts(), where, 0, new Set(), wrong);
+        }
+        expect(wrong).toEqual([]);
+        expect({ runs, some: added > runs / 2 }).toEqual({ runs: 144, some: true });
+    }, 60000);
+
+    it.each<[Fault]>([['busy'], ['denied'], ['down'], ['lost']])('បើកវិញ ៖ ការសរសេរទី ១ ឬទី ២ ឆ្លើយ %s ➜ បើកម្តងទៀតចប់ត្រឹមត្រូវ', async (fault) => {
+        const phone = new Phone(freshState()), wrong: string[] = [], held: string[] = [];
+        const db = phone.open(); await quiet(db); phone.snaps = [];
+        await phone.press(db); await quiet(db); db.close('x');
+        expect(phone.cuts().length, 'ចំហៀងទាំង 2 មានជួរ').toBeGreaterThan(5);
+        for (const { step, state } of phone.cuts()) for (const others of [0, 13]) for (const faults of [[fault], [null, fault]]) {
+            const start = copyState(state);
+            if (others) writeFromOthers(start, others);
+            const second = new Phone(start), again = second.open();
+            second.faults = [...faults];
+            await quiet(again);
+            const neverSent = [...start.rows.values()].every((r) => r.stage === 'queued'), here = verdict(second.state, again.recoveryState().blocked);
+            again.close('x');
+            if (here && neverSent && faults[0] && (fault === 'busy' || fault === 'denied')) wrong.push('ទំព័រដដែល · ' + step + ' = ' + here.replace('blocked', 'ចាក់សោ'));
+            await reopenAt([...second.snaps, { step: 'ចប់', state: second.state }], step + ' +' + others + ' ' + faults.join(','), 0, new Set(), wrong);
+        }
+        // ជួរ «ផ្ញើហើយ មិនដឹងលទ្ធផល» ដែល Server បដិសេធដោយហេតុផលមិនស្គាល់ ហើយ ring រុញចេញអស់ ➜ HOLD (មិនទាយ) ⛔ មិនមែនលុយខុស
+        for (const line of wrong.splice(0)) (/blocked [1-9]/.test(line) ? held : wrong).push(line);
+        expect(wrong).toEqual([]);
+        expect(held.every((line) => line.includes('+13') && fault === 'busy'), held.join('\n')).toBe(true);
+    }, 60000);
+});

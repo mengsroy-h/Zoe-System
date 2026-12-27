@@ -2997,6 +2997,9 @@
     "tools/audit-tools/zoew/tests/cold-cache-transaction.test.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/adjust-every-cut.test.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/interrupted-adjust.test.ts": {
       "policy": "zoew-self-verification"
     },

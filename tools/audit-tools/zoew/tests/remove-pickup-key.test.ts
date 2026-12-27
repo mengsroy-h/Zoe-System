@@ -21,7 +21,8 @@ import * as cleanup from '../../../../ZoeW/src/domain/cleanup';
 import * as pickup from '../../../../ZoeW/src/domain/pickup';
 import { NATIVE_RECEIPT_RETENTION_MS } from '../../../../ZoeW/src/services/native-write-recovery';
 import { removeSingleBarcode } from '../../../../ZoeW/src/features/barcode-ops';
-import { deleteSingleItem, toggleCloseStatus } from '../../../../ZoeW/src/features/entry-ops';
+import { deleteSingleItem, saveEditedPhone, toggleCloseStatus } from '../../../../ZoeW/src/features/entry-ops';
+import { refTo, setFieldValue } from '../../../../ZoeW/src/app/refs';
 import { activeRestoreClaims, executeRestoreItem, restoreInFlight, saveRestoreClaim, storedRestoreClaims } from '../../../../ZoeW/src/features/restore';
 
 const HISTORY = 'zoew_scan_history_cod_dod';
@@ -1583,4 +1584,129 @@ it('⛔ A993 restore restart ៖ after a Reset the money is refused once more, t
     crashAndReload();
     await resumeDoors();
     expect([pickupKeys(), collectedLeaves(), pickupJournal()]).toEqual([[], rcLeaf(), []]);
+});
+
+// A1005 ៖ «🔄 ស្តារ» a parcel picked up whose money had stayed counted, cut off half-way ➜ the row is back in the list, the bin still holds the parcel. A phone edit of that
+// row is allowed, but the barcode counts for the bin until the restore ends ➜ «យករួច» keeps the old phone. The end of the restore said nothing about it ➜ the parcel stayed
+// under the phone the customer no longer has («តាមទូរស័ព្ទ» · the number of customers). Now the end sets it to the phone of the row ⛔ and never adds a barcode the day does not count.
+const OTHER = '0967770123';
+async function editPhone(rowId: string, phone: string) {
+    loadViewsFromServer();
+    uiState.editingItemId = rowId;
+    const input = document.createElement('input');
+    refTo('editPhoneInput')(input);
+    setFieldValue('editPhoneInput', phone);
+    const saved = await saveEditedPhone();
+    refTo('editPhoneInput')(null);
+    await sleep(30);
+    return saved;
+}
+const phonesCounted = () => { const day = getAt(PICKUP + '/' + DAY); return [day.pickedUpBarcodes || {}, day.pickedUpPhones || {}, day.packagesPickedUp]; };
+async function halfRestored(reset = false) {
+    barrenDay = reset;
+    await keptRestoreDiesAt('final');
+    crashAndReload();
+    expect([getAt(HISTORY + '/rc').restoreClaimId, !!getAt(TRASH + '/rc')], 'លក្ខខណ្ឌមុន ៖ ស្តារពាក់កណ្តាល').toEqual(['rc', true]);
+}
+it.each([
+    ['another phone', OTHER, OTHER],
+    ['no phone', '', '__item_rc']
+] as const)('⛔ A1005 restore cut off half-way, the phone of the row edited (%s), 🔄 again ➜ «យករួច» says what the row says', async (_what, typed, owner) => {
+    await halfRestored();
+    expect(await editPhone('rc', typed)).toBeTruthy();
+    expect(getAt(HISTORY + '/rc').phone, 'លក្ខខណ្ឌមុន ៖ លេខកែរួច').toBe(typed || 'គ្មានលេខ');
+    await restore('rc');
+    expect(serverBarcode('rc', RC)).toMatchObject({ isClosed: true });
+    expect([getAt(HISTORY + '/rc').restoreClaimId ?? null, getAt(TRASH + '/rc')]).toEqual([null, null]);
+    expect(phonesCounted()).toEqual([{ [key(RC)]: owner }, { [owner]: 1 }, 1]);
+    expect(uiState.toasts.at(-1)?.msg).toContain('✅');
+    crashAndReload();
+    await resumeDoors();
+    expect([phonesCounted()[1], collectedLeaves(), pickupJournal()]).toEqual([{ [owner]: 1 }, rcLeaf(), []]);
+});
+it('⛔ A1005 the same, and the page dies again before the end could follow the phone ➜ the restart follows it', async () => {
+    await halfRestored();
+    expect(await editPhone('rc', OTHER)).toBeTruthy();
+    const sdk: any = firebaseState.fb, update = sdk.update;
+    let died = false;
+    vi.setSystemTime(new Date(NOW + 60 * 1000));
+    sdk.update = (ref: any, patch: any) => ref.path === MIRROR && getAt('zoew_restore_finalizations/rc') ? (died = true, new Promise(() => {})) : update(ref, patch);
+    lab.txGate = (path) => path === PICKUP + '/' + DAY && getAt('zoew_restore_finalizations/rc') ? new Promise(() => {}) : null;
+    void restore('rc');
+    await waitForState(() => expect(died, 'លក្ខខណ្ឌមុន ៖ ទំព័រស្លាប់').toBe(true), { timeout: 3000 });
+    sdk.update = update;
+    expect(phonesCounted()[0], 'លក្ខខណ្ឌមុន').toEqual({ [key(RC)]: PHONE });
+    crashAndReload();
+    await resumeDoors();
+    vi.setSystemTime(new Date(NOW));
+    expect(phonesCounted()).toEqual([{ [key(RC)]: OTHER }, { [OTHER]: 1 }, 1]);
+    expect([collectedLeaves(), pickupJournal()]).toEqual([rcLeaf(), []]);
+    expect(getAt('zoew_restore_finalizations/rc')).toBeNull();
+});
+it('⛔ A1005 the same after a Reset ➜ the restore still counts nothing', async () => {
+    await halfRestored(true);
+    expect(await editPhone('rc', OTHER)).toBeTruthy();
+    const day = getAt(PICKUP + '/' + DAY);
+    await restore('rc');
+    expect(getAt(HISTORY + '/rc').phone).toBe(OTHER);
+    crashAndReload();
+    await resumeDoors();
+    expect([pickupKeys(), pickupCount(), getAt(PICKUP + '/' + DAY).pickupResetEpoch]).toEqual([[], 0, day.pickupResetEpoch]);
+    expect([collectedLeaves(), pickupJournal()]).toEqual([rcLeaf(), []]);
+});
+it('⛔ A1005 another device edits the phone while the last write of the restore is on its way ➜ «យករួច» says what the row says', async () => {
+    seedItem('rc', [RC, 'M5RC002'], [RC]);
+    loadViewsFromServer();
+    expect(await deleteSingleItem('rc', { confirmed: true })).toBe('deleted');
+    const sdk: any = firebaseState.fb, update = sdk.update;
+    sdk.update = (ref: any, patch: any) => {
+        if (patch['zoew_restore_finalizations/rc']) setAt(HISTORY + '/rc/phone', OTHER);
+        return update(ref, patch);
+    };
+    await restore('rc');
+    sdk.update = update;
+    expect(getAt(HISTORY + '/rc').phone, 'លក្ខខណ្ឌមុន').toBe(OTHER);
+    expect(phonesCounted()).toEqual([{ [key(RC)]: OTHER }, { [OTHER]: 1 }, 1]);
+    expect(pickupJournal()).toEqual([]);
+});
+it('⛔ A1005 the page dies after the last write of the restore ➜ the restart sets the phone, nothing waits', async () => {
+    const { land } = await keptRestoreDiesAt('money');
+    setAt(HISTORY + '/rc/phone', OTHER);
+    await land();
+    crashAndReload();
+    await resumeDoors();
+    expect(phonesCounted()).toEqual([{ [key(RC)]: OTHER }, { [OTHER]: 1 }, 1]);
+    expect([collectedLeaves(), pickupJournal()]).toEqual([rcLeaf(), []]);
+    expect(getAt('zoew_restore_finalizations/rc')).toBeNull();
+});
+it('⛔ A1005 the storage of the phone is full (no journal) ➜ the parcel still comes back, under the phone of the row', async () => {
+    await halfRestored();
+    expect(await editPhone('rc', OTHER)).toBeTruthy();
+    vi.spyOn(storageAdapter, 'safeStoreSet').mockImplementation((store: any, name: string, value: string) => { if (String(name).startsWith(pickup.PICKUP_JOURNAL_V2_PREFIX)) return false; store.setItem(name, value); return true; });
+    await restore('rc');
+    vi.restoreAllMocks();
+    await waitForState(() => expect(phonesCounted()).toEqual([{ [key(RC)]: OTHER }, { [OTHER]: 1 }, 1]));
+    expect(uiState.toasts.at(-1)?.msg).toContain('✅');
+});
+it('A1005 the phone was not touched ➜ the restore writes nothing to the day of the pick-ups', async () => {
+    seedItem('rc', [RC, 'M5RC002'], [RC]);
+    loadViewsFromServer();
+    expect(await deleteSingleItem('rc', { confirmed: true })).toBe('deleted');
+    await pickup.capturePickupContext(DAY);
+    const day = getAt(PICKUP + '/' + DAY);
+    await restore('rc');
+    expect(serverBarcode('rc', RC)).toMatchObject({ isClosed: true });
+    expect([getAt(PICKUP + '/' + DAY), pickupJournal()]).toEqual([day, []]);
+});
+it('A1005 a parcel with no phone, picked up and cleaned away, restored into a row of its own ➜ counted for that row', async () => {
+    seedItem('rc', [RC, 'M5RC002'], [RC]);
+    setAt(HISTORY + '/rc/phone', 'គ្មានលេខ');
+    setAt(PICKUP + '/' + DAY, { packagesPickedUp: 1, pickedUpPhones: { __item_rc: 1 }, pickedUpBarcodes: { [key(RC)]: '__item_rc' } });
+    const row = getAt(HISTORY + '/rc'), taken = row.barcodes.filter((b: any) => b.code === RC);
+    setAt(HISTORY + '/rc', { ...row, barcodes: row.barcodes.filter((b: any) => b.code !== RC), count: 1 });
+    setAt(TRASH + '/taken', { ...row, id: 'taken', isClosed: true, closedAt: NOW - 2 * H, trashReason: 'pickup', isFromDeletion: true, deletedAt: NOW - H, trashGeneration: 1, count: 1, barcodes: taken });
+    await restore('taken');
+    expect(serverBarcode('taken', RC)).toMatchObject({ isClosed: true });
+    expect(phonesCounted()).toEqual([{ [key(RC)]: '__item_taken' }, { __item_taken: 1 }, 1]);
+    expect(pickupJournal()).toEqual([]);
 });

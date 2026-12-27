@@ -443,7 +443,7 @@ export function healPickupKeysLeftRow(itemId, applied) {
             const back = repair.filter((m) => m.closed), drop = repair.filter((m) => !m.closed);
             if (back.length) admitPickupKeysClosedAgain(fence.intent, back.map((m) => m.key), history, views.trash);
             if (drop.length) applyPickupMarksInMemory(applied.scanDate, drop, existingOnly);
-            if (await commitPickupMarks(applied.scanDate, repair, existingOnly, true, keep, fence, true) === true) return settled;
+            if (await commitPickupMarks(applied.scanDate, repair, existingOnly, true, keep, fence, true, existingOnly) === true) return settled;
         }
         return null;
     }).catch(() => null);

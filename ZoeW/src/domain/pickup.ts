@@ -1425,18 +1425,21 @@ async function finishPickupRestore(entry, context, truth, landed, resetChanged, 
         || !landed && pickupRestoreCannotLand(entry, truth) && (!moneyOnly || !entry.restorePlan || !!resting);
     const keys = landed && resting || (over ? entry.keys : null);
     const day = keys && await readPickupDay(context), present = pickupSetFromRecord(day);
-    const owed = resetChanged || moneyOnly || entry.pickupDone === true ? [] : pickupTruthMarks(entry.date, keys, truth.history, truth.trash)
-        .filter((mark) => mark.closed && !Object.prototype.hasOwnProperty.call(present, mark.key));
+    const counted = (mark) => Object.prototype.hasOwnProperty.call(present, mark.key);
+    const taken = resetChanged ? [] : pickupTruthMarks(entry.date, keys, truth.history, truth.trash).filter((mark) => mark.closed);
+    const owed = moneyOnly || entry.pickupDone === true ? [] : taken.filter((mark) => !counted(mark));
+    const renamed = taken.filter((mark) => counted(mark) && present[mark.key] !== mark.phoneKey);
     if (!keys || pickupDayMapsMalformed(day) || !landed && owed.length) { patchPickupJournalEntry(entry.id, { hold: 'recovery-pending' }); return; }
     if (owed.length) {
         if (pickupCommitWaits(entry) || !patchPickupJournalEntry(entry.id, { transitionKnown: true, allowedAddKeys: [...new Set([...entry.allowedAddKeys, ...owed.map((mark) => mark.key)])] })
             || await commitPickupMarks(entry.date, owed, false, true, undefined, context, true, true) !== true) return;
         notePickupIntentDone(entry.id);
     }
+    if (renamed.length && (pickupCommitWaits(entry) || await commitPickupMarks(entry.date, renamed, true, true, undefined, context, true, true) !== true)) return;
     const collected = resting ? pickupCollectedKeys(entry.item, entry.keys, truth.history, truth.trash, true) : [];
     if (collected.length && !await settlePickupCollected(entry, [[entry.item, collected]], isCurrent)) return;
     if (resting && !resetChanged && !await dropEndedCollected(entry, entry.restorePlan.targets.filter((target) => !collected.includes(target.key)
-        && !Object.prototype.hasOwnProperty.call(present, target.key) && (!moneyOnly || entry.allowedAddKeys.includes(target.key))), isCurrent)) return;
+        && !counted(target) && (!moneyOnly || entry.allowedAddKeys.includes(target.key))), isCurrent)) return;
     if (removePickupJournalEntry(entry.id) && landed) await clearRestoreFinalization(entry.restorePlan.consumption.sourceId, entry.restorePlan.consumption.token,
         () => pickupContextIsCurrent(context)).catch(() => {});
 }
@@ -1497,8 +1500,8 @@ export async function resumePickupIntents() {
                     if (!resumeIsCurrent()) return;
                     if (!evidence) { patchPickupJournalEntry(stored.id, { hold: 'recovery-pending' }); return; }
                     const proven = evidence.proof;
-                    if (!proven) { await finishPickupRestore(stored, context, truth, evidence.landed, resetChanged, resumeIsCurrent); return; }
-                    if (!patchPickupJournalEntry(stored.id, { transitionKnown: true, allowedAddKeys: [...new Set([...stored.allowedAddKeys, ...(stored.existingOnly === true ? [] : proven.keys)])] })) return;
+                    if (!proven || stored.existingOnly === true) { await finishPickupRestore(stored, context, truth, evidence.landed, resetChanged, resumeIsCurrent); return; }
+                    if (!patchPickupJournalEntry(stored.id, { transitionKnown: true, allowedAddKeys: [...new Set([...stored.allowedAddKeys, ...proven.keys])] })) return;
                     stored = readPickupJournal().find(candidate => candidate.id === stored.id);
                     if (!stored) return;
                 }

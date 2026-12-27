@@ -99,7 +99,7 @@ export function TermsGate({ onAccept }: { onAccept: () => void }) {
                     </section>
                 ))}
                 <section className="terms-gate-section">
-                    <h2>៨. ទំនាក់ទំនង</h2>
+                    <h2>៩. ទំនាក់ទំនង</h2>
                     <p>Telegram ៖ <SellerTelegramLink /></p>
                 </section>
             </div>

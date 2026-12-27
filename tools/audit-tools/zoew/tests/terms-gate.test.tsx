@@ -7,8 +7,11 @@
  *    · កំណែផ្សេង (ឬ key ខូច) ➜ មិនរាប់ថាយល់ព្រម ➜ ផ្ទាំងបង្ហាញម្តងទៀត
  *    · ទំនាក់ទំនង = Telegram អ្នកលក់ដដែលនឹងប្រអប់ Config/Activation (`SELLER_TELEGRAM_HANDLE`)
  *    · App Android ៖ `App` មិនទាន់ mount ➜ គ្មាននរណាស្តាប់ Back និងកំណត់ពណ៌ម៉ោង/ថ្មលើអេក្រង់ ➜ ផ្ទាំងនេះធ្វើខ្លួនឯង (A914)
+ *    · លេខផ្នែករៀងគ្នា ១ ២ ៣ … ទំនាក់ទំនងចុងគេ · ប្រយោគ «សរសេរចូល Server ZTO តែពេល Sign» ត្រូវពិតតាមកូដ Function ៖ ផ្លូវសរសេរថ្មីទៅ ZTO ➜ តេស្តធ្លាក់ ➜ កែលក្ខខណ្ឌជាមុន
  *    ការវាស់ build ផលិតកម្មពិត (ឧបករណ៍ថ្មី ➜ គ្មាន navbar) នៅក្នុង `npm run smoke`។
  */
+import { readdirSync, readFileSync } from 'node:fs';
+import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { uiState } from '../../../../ZoeW/src/core/state';
 import { TermsGate } from '../../../../ZoeW/src/app/components/TermsGate';
@@ -83,6 +86,32 @@ describe('ផ្ទាំងលក្ខខណ្ឌប្រើប្រាស�
         expect(/[\u0E00-\u0E7F]/.test(text)).toBe(false);
         expect(TERMS_VERSION_LABEL).toMatch(/^[០-៩]+$/);
         expect(text).toContain('កំណែ ' + TERMS_VERSION_LABEL + ' ');
+    });
+
+    it('លេខផ្នែករៀងគ្នា ហើយទំនាក់ទំនងនៅចុងគេ', () => {
+        mount(<TermsGate onAccept={() => {}} />);
+        const heads = [...byId('termsGateBody').querySelectorAll('h2')].map((h) => h.textContent || '');
+        expect(heads.map((h) => h.split('. ')[0])).toEqual(heads.map((_h, i) => '០១២៣៤៥៦៧៨៩'[i + 1]));
+        expect(heads.at(-1)).toContain('ទំនាក់ទំនង');
+        expect(new Set(TERMS_SECTIONS.map((section) => section.title.split('. ')[1])).size).toBe(TERMS_SECTIONS.length);
+    });
+
+    it('⛔ «សរសេរចូល Server ZTO តែពេល Sign» ៖ ផ្លូវដែល Function ហៅទៅ ZTO ក្រៅពីការអាន មានតែក្នុង Sign', () => {
+        const reads = ['/scan/get/order/detail', '/scan/page/scan', '/getUserInfo', '/zto/system/v1/doLogin', '/zto/basic/v1/billInfoQuery', '/zto/basic/v2/newBusinessCheck',
+            '/zto/collect/v1/queryPreOrderByBillCode', '/zto/dispatch/v1/queryDispatchList', '/zto/locus/v1/queryTrackInfo', '/zto/picture/v1/querySignPic'];
+        const signWrites = ['/zto/basic/v1/saveBillPic', '/zto/basic/v1/saveScanInfo', '/zto/sign/log/v1/add', '/zto/sign/log/v1/deleteByBillCode'];
+        const root = path.resolve(__dirname, '../../../../ZoeW/netlify/functions');
+        const files = readdirSync(root, { recursive: true }).map(String).filter((name) => /\.(js|cjs|mjs)$/.test(name));
+        const found = new Map<string, Set<string>>();
+        for (const name of files) {
+            const source = readFileSync(path.join(root, name), 'utf8');
+            for (const [, route] of source.matchAll(/(?:https:\/\/[a-z-]+\.ztoglobal\.(?:com|net))?(\/(?:(?:zto|scan)\/[A-Za-z0-9/_-]+|getUserInfo))['"`]/g)) found.set(route, (found.get(route) || new Set()).add(path.basename(name)));
+        }
+        expect([...found.keys()].sort()).toEqual([...reads, ...signWrites].sort());
+        for (const route of signWrites) expect([...found.get(route)!].filter((name) => name !== 'zto-palm.js'), route).toEqual(['zto-palm-sign.js']);
+        const palm = readFileSync(path.join(root, '_shared/zto-palm.js'), 'utf8');
+        expect(signWrites.filter((route) => palm.includes("requestPalm('" + route)), 'zto-palm.js គ្រាន់តែស្គាល់ឈ្មោះផ្លូវ (header) មិនសរសេរ').toEqual([]);
+        expect(TERMS_SECTIONS.filter((section) => section.body.includes('សរសេរចូល Server ZTO តែពេលចុះបញ្ជីទទួលកញ្ចប់ (Sign)'))).toHaveLength(1);
     });
 
     it('«យល់ព្រម» បិទរហូតអានដល់ចប់ ហើយកត់កំណែពេលចុច', () => {

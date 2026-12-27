@@ -12,8 +12,8 @@ import { DB_LISTENER_KEY_DAILY_REVENUE, DB_LISTENER_KEY_DELETED, ZTO_RESTORE_FIN
 import { getFormattedDate } from '../core/timezone';
 import { canonicalBarcodeRegistryKey } from '../domain/barcode-key';
 import { barcodeEntriesOf, barcodeZtoSigned, generateUniqueId, itemHasRestoreMarkers, normalizeBarcodesOf } from '../domain/barcode';
-import { reconcileCollectedHistory } from '../domain/collected';
-import { getPickupPhoneKey, markPickupBarcodes, pickupBarcodeKey, pickupIntentTracker } from '../domain/pickup';
+import { healPickupKeysLeftRow, reconcileCollectedHistory } from '../domain/collected';
+import { capturePickupContext, getPickupPhoneKey, markPickupBarcodes, pickupBarcodeKey, pickupIntentTracker } from '../domain/pickup';
 import { ledgerDedOf, ledgerMonthTrimmed } from '../domain/ledger';
 import { TRASH_WRITE_SLOW_NOTICE_MS } from './session';
 import { openRecentlyDeletedModal, renderRecentlyDeleted, trashReasonDeducted } from './trash';
@@ -846,6 +846,11 @@ export async function executeRestoreItem() {
         if (pickupJournal && !pickupJournal.confirm(pickupMarks.map((mark) => mark.key)) && !moneyKept) throw new Error('PICKUP_ADMISSION_FAILED');
         const pickupApplied = pickupMarks.length ? markPickupBarcodes(revenueScanDate, pickupMarks, false, pickupContext) : null;
         if (pickupApplied) pickupJournal.note(pickupApplied);
+        if (moneyKept && closedMarks.length) {
+            const phoneFollowed = healPickupKeysLeftRow(targetId, { scanDate: revenueScanDate, marks: closedMarks, existingOnly: true, commit: Promise.resolve(true),
+                context: pickupJournal ? pickupContext : capturePickupContext(revenueScanDate) });
+            if (pickupJournal) pickupJournal.note(phoneFollowed);
+        }
         const collectedSync = restoredCollectedKeys.length
             ? Promise.resolve(pickupApplied?.commit).catch(() => null).then(() => reconcileCollectedHistory(targetId, restoredCollectedKeys).catch(() => null))
             : Promise.resolve(true);

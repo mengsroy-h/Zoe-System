@@ -115,7 +115,7 @@ for (const [name, phone] of Object.entries({ plain: '012345678', sealed: process
 }
 zto.phone = process.argv[3];
 await step('track', () => send('palm=1&track=1&barcode=' + CODE));
-const day = new Date().toISOString().slice(0, 10);
+const day = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
 await step('list', () => send('palm=1&list=1&signed=1&exact=1&page=1&from=' + day + '&to=' + day));
 await step('candidates', () => send('palm=1&list=1&candidates=1&page=1&from=' + day + '&to=' + day));
 await step('own-session', () => send('palm=1&barcode=' + CODE, undefined, { 'x-zoe-palm-token': session.sessionToken }));

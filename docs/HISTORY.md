@@ -122,7 +122,8 @@
 - បើក App ក្រោយទូរស័ព្ទដេក ៖ សារ «⚠️ ចំនួនកញ្ចប់ថ្ងៃ … មិនត្រូវគ្នា … សូមប្រាប់ Admin ពិនិត្យ» ចេញតែពេលចន្លោះនៅមាន ១០ នាទីជាប់គ្នាក្រោយភ្ញាក់ (មុន ៖ ចេញភ្លាមពីទិន្នន័យចាស់លើអេក្រង់ ទោះឧបករណ៍ផ្សេងបានបញ្ចប់ការសម្អាតរួច)។ ចន្លោះពិតនៅតែប្រាប់ដដែល។
 - លុប ឬដកកញ្ចប់ ហើយអ៊ីនធឺណិតដាច់ រួច App ត្រូវបិទ ៖ បើក App លើទូរស័ព្ទនោះវិញ ➜ ឧបករណ៍ផ្សេងធ្វើការលើកញ្ចប់នោះបានភ្លាម (មុន ៖ អាចរង់ចាំដល់ ១ នាទី លើ Firebase)។ ទូរស័ព្ទនោះបាត់ ឬលុប App ➜ កញ្ចប់រួចពីការជាប់ក្រោយ ២៤ ម៉ោង (មុន ៖ បិទ ឬបើកមិនបានរហូត)។
 - បិទ ឬបើកកញ្ចប់ដែលឧបករណ៍មួយទៀតកំពុងលុប ឬដក ➜ «⏳ កញ្ចប់នេះកំពុងលុប ឬដកមិនទាន់ចប់ …» (មុន ៖ «⚠️ … ត្រូវបានផ្លាស់ប្តូរ ឬលុបពីឧបករណ៍ផ្សេង» ទោះកញ្ចប់នៅក្នុងបញ្ជី)។
-- អ្នកយាម ៖ `tools/audit-tools/zoew/tests/package-count-guard.test.ts` (+២ ៖ ធ្លាក់ទាំង ២ លើកូដចាស់) · `tools/audit-tools/zoew/tests/daily-window.test.ts` (មើលរៀងរាល់នាទីដូច App) · `tools/audit-tools/zoew/tests/trash-claim-tabs.test.ts` (+១០) · `tools/audit-tools/zoew/tests/pickup-reopen-delete-race.test.ts` (+៤)។
+- បើក App ដែលមានសោ ៖ កាត «កំពុងផ្ទៀងផ្ទាត់វគ្គ…» បិទ ➜ cursor នៅប្រអប់ PIN ហើយលេខដែលវាយមុននៅដដែល (មុន ៖ ត្រូវចុចប្រអប់ម្តងទៀត)។
+- អ្នកយាម ៖ `tools/audit-tools/zoew/tests/package-count-guard.test.ts` (+២ ៖ ធ្លាក់ទាំង ២ លើកូដចាស់) · `tools/audit-tools/zoew/tests/daily-window.test.ts` (មើលរៀងរាល់នាទីដូច App) · `tools/audit-tools/zoew/tests/trash-claim-tabs.test.ts` (+១៥) · `tools/audit-tools/zoew/tests/pickup-reopen-delete-race.test.ts` (+៤) · `tools/audit-tools/zoew/tests/session-clock-policy.test.tsx` (+៣)។
 - **សកម្មភាពដោយដៃ** ៖ គ្មាន។
 
 ### ZoeW [2.50.301] · ZoeKeyGen [2.25.5] — 2026-12-24 · 🔫 ស្កេនពេលបញ្ជីអូសឡើង · 🔙 Back លើ Android web/PWA · Sign ជាប់ៗគ្នា · សំណួរលុបអចិន្ត្រៃយ៍ · ចុច ២ ដង · ពិដាន និងបាតកែទឹកប្រាក់ · សំណួរបិទ/លុបប្រាប់លេខទូរស័ព្ទ · អក្សរវែងលើទូរស័ព្ទតូច · រកក្នុងធុងសំរាម · បណ្តាញយឺត និងឧបករណ៍ ២ · ម៉ឺនុយ «⋯» លើ iPhone · ការស្តារដែលដាច់ពាក់កណ្តាល · ផ្ទាំង browser ២ · បើក App ពេលអ៊ីនធឺណិតយឺត · Setup Link មុនចូលគណនី · «🔎 មើលលេខ» ពេល ZTO យឺត · «🔔» ពីលើផ្ទាំងដែលកំពុងប្រើ · ផ្ទាំង Activation Key · 🔒 ចាក់សោពេលបើក App និង Sign · «យករួច» និង «💵 ចំណូលប្រចាំថ្ងៃ» ពេលឧបករណ៍ ២ ប៉ះកញ្ចប់តែមួយ · ស្កេនលើអេក្រង់ចាក់សោ PIN និងប្រអប់តម្លៃ · 🩺 និងធុងសំរាមពេលសម្អាត · ស្លាកព្រីនដាច់កណ្តាលទី · លេខមុនទិន្នន័យដំបូង · ដំណើរការ «លុបទាំងអស់» និង Reset · «✅ បិទ» និង «បើកវិញ» ដែលដាច់កណ្តាលទី · Config ពីផ្ទាំងចូលប្រព័ន្ធ · អក្សរពណ៌ភ្លឺ · តួលេខសរុបពេលកែតម្លៃ · មូលហេតុពេលវគ្គចប់ · សារពេលអេក្រង់លាក់ · 🔔 ពេលទូរស័ព្ទបិទការជូនដំណឹង · លេខរៀងក្នុងបញ្ជី · ទូរស័ព្ទបិទកណ្តាលការរក្សាទុក (A858–A969)
@@ -2122,7 +2123,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/second-tap-browser.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/secret-pem-redaction.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/seller-notices.test.tsx` | — | ផ្នែក ៧ |
-| `tools/audit-tools/zoew/tests/session-clock-policy.test.tsx` | ផ្នែក ២ | — |
+| `tools/audit-tools/zoew/tests/session-clock-policy.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/session-end-reason.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/session-expiry-race.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/session-listener-scope.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |

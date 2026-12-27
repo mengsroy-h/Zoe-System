@@ -920,6 +920,7 @@
         "tools/audit-tools/zoew-suite-test.js",
         "tools/audit-tools/emu/cleanup-consumed-sdk-test.js",
         "tools/audit-tools/emu/empty-delete-sdk-test.js",
+        "tools/audit-tools/emu/manual-adjust-sdk-test.js",
         "tools/audit-tools/emu/pickup-reset-applied-sdk-test.js",
         "tools/audit-tools/emu/trash-generation-sdk-test.js"
       ],
@@ -2361,6 +2362,9 @@
     "ZoeW/src/services/lookup-operation.ts": {
       "policy": "zoew-app"
     },
+    "ZoeW/src/services/manual-adjust.ts": {
+      "policy": "zoew-self-verification"
+    },
     "ZoeW/src/services/network.ts": {
       "policy": "zoew-app"
     },
@@ -3148,6 +3152,9 @@
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/manual-activation-edit-race.audit.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/manual-adjust-atomic.test.ts": {
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/manual-adjust-number-browser.test.ts": {
@@ -4477,6 +4484,9 @@
       "policy": "guard-1"
     },
     "tools/audit-tools/emu/empty-delete-sdk-test.js": {
+      "policy": "guard-1"
+    },
+    "tools/audit-tools/emu/manual-adjust-sdk-test.js": {
       "policy": "guard-1"
     },
     "tools/audit-tools/emu/import-paired-base-root-controls.cjs": {

@@ -56,7 +56,7 @@ for (const field of ['manualCodChangeInput', 'manualDodChangeInput', 'manualCoun
                     window.alert = (message) => { w.alerts.push(message); };
                     Object.assign(api.firebaseState, {
                         db: {}, dbRefDailyRevenue: {}, dbRefMonthlyRevenue: {},
-                        fb: { ref: (_db: any, p: string) => ({ path: p }), runTransaction: () => { w.writeCalls++; return new Promise(() => {}); } }
+                        fb: { __supabase: true, ref: (_db: any, p: string) => ({ path: p }), runTransaction: () => { w.writeCalls++; return new Promise(() => {}); } }
                     });
                     api.dataState.dailyRevenueData = {};
                     api.dataState.monthlyRevenueData = {};
@@ -93,7 +93,7 @@ it('វាលទទេពិត និង 1e2 ត្រឹមត្រូវ៖ 
             window.alert = () => { throw new Error('Unexpected alert'); };
             Object.assign(api.firebaseState, {
                 db: {}, dbRefDailyRevenue: {}, dbRefMonthlyRevenue: {},
-                fb: { ref: (_db: any, p: string) => ({ path: p }), runTransaction: (_ref: any, updater: any) => {
+                fb: { __supabase: true, ref: (_db: any, p: string) => ({ path: p }), runTransaction: (_ref: any, updater: any) => {
                     w.values.push(updater(null));
                     return new Promise(() => {});
                 } }

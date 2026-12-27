@@ -51,6 +51,7 @@ beforeEach(() => {
     firebaseState.dbRefDailyRevenue = { path: DAILY.split('/')[0] } as any;
     firebaseState.dbRefMonthlyRevenue = { path: MONTHLY } as any;
     firebaseState.fb = {
+        __supabase: true,   /* ថ្ងៃ និងខែជា transaction ពីរ = ផ្លូវ Supabase · Firebase សរសេរតែម្តង ៖ manual-adjust-atomic.test.ts */
         ref: (_db: any, path: string) => ({ path }),
         runTransaction: (ref: any, update: (value: any) => any) => new Promise((resolve) => { pending.push({ path: ref.path, update, resolve }); })
     } as any;

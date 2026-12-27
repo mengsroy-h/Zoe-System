@@ -119,24 +119,38 @@ export function ledgerOpWitness(server, prior, op) {
     return null;
 }
 
+export function ledgerRowProof(records, proof) {
+    let verdict = null;
+    for (const { path, ops } of proof.before) {
+        const witnessed = ledgerOpWitness(records[path], { ops }, proof.token);
+        if (witnessed === 'applied') return witnessed;
+        const unnamed = path.startsWith('zoew_daily_revenue_cod_dod/') && !Object.keys(ops).length;
+        if (witnessed || unnamed && Object.keys(ledgerOpRingOf(records[path])).length < LEDGER_OP_RING_MAX) verdict = 'not-applied';
+    }
+    return verdict;
+}
+
 export function ledgerTagged(record, op, ring) {
     if (!op) return record;
     return ring ? { ...record, op, ops: ring } : { ...record, op };
 }
 
+export function newLedgerToken() {
+    let op = 'op_';
+    try {
+        const bytes = new Uint8Array(12);
+        crypto.getRandomValues(bytes);
+        bytes.forEach((b) => { op += (b % 36).toString(36); });
+    } catch (e) {
+        op = 'op_';
+        for (let i = 0; i < 12; i++) op += Math.floor(Math.random() * 36).toString(36);
+    }
+    return op;
+}
+
 export function runLedgerTransaction(ref, update, notAppliedRetries = 3, recordOf = (value) => value, event?, connectionIntent?) {
     const sdk = firebaseState.fb;
-    let op = event ? event.token : 'op_';
-    if (!event) {
-        try {
-            const bytes = new Uint8Array(12);
-            crypto.getRandomValues(bytes);
-            bytes.forEach((b) => { op += (b % 36).toString(36); });
-        } catch (e) {
-            op = 'op_';
-            for (let i = 0; i < 12; i++) op += Math.floor(Math.random() * 36).toString(36);
-        }
-    }
+    const op = event ? event.token : newLedgerToken();
     const send = (retries) => {
         let lastDelta = null;
         let replayed = false;

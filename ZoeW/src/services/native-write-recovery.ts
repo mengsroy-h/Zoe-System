@@ -1,7 +1,7 @@
 import { REGISTRY_RELEASES_ROOT, REGISTRY_PURGE_MAX_BYTES, boundedRegistryPurgeIntent, registryPurgeIntent, registryPurgeReceiptMatches } from '../domain/registry-purge-proof';
 import { createLocalWriteJournal } from './write-journal';
 import { TX_ROOT_READ_TIMEOUT_MS, txHoldServerValue, txReadServerValue, txReadWasRefused, txRestUrl, txSameValue } from './tx-outcome';
-import { ledgerCompanionCopyState, ledgerCompanionState, ledgerJournalRecord, ledgerJournalUpdate, ledgerJournalWitness, ledgerRecordTokens, ledgerOpRing } from '../domain/ledger';
+import { ledgerCompanionCopyState, ledgerCompanionState, ledgerJournalRecord, ledgerJournalUpdate, ledgerJournalWitness, ledgerRecordTokens, ledgerOpRing, ledgerRowProof } from '../domain/ledger';
 import { txMutationSources } from './tx-disconnect';
 import { captureClockOperation, getServerClockBounds, getServerNow } from '../core/clock';
 import { elapsedSince } from '../core/elapsed';
@@ -234,6 +234,11 @@ export function createNativeWriteRecovery(sdk, auth, db, current, report, leaseF
         }, { txOutcomeWitness: (server, prior) => ledgerJournalWitness(server, prior, undo) });
         await replay(op, updater);
     };
+    const rowProof = async (proof) => {
+        const paths = proof.before.map(({ path }) => path);
+        const values = await Promise.all(paths.map((path) => read(path)));
+        return ledgerRowProof(Object.fromEntries(paths.map((path, index) => [path, values[index]])), proof);
+    };
     const settleRow = async (row, canReplay, copyRoots) => {
         if (!current()) return;
         if (row.hash) {
@@ -264,8 +269,13 @@ export function createNativeWriteRecovery(sdk, auth, db, current, report, leaseF
                 if (!bounds) { state.deferred = true; return; }
                 const youngestAge = bounds.lowerMs - row.queuedAt, oldestAge = bounds.upperMs - row.queuedAt;
                 if (!(row.queuedAt > 0) || !Number.isFinite(youngestAge) || !Number.isFinite(oldestAge)
-                    || oldestAge < 0 || youngestAge > NATIVE_RECEIPT_RETENTION_MS) { holdRow(row); return; }
-                if (youngestAge < 0 || oldestAge > NATIVE_RECEIPT_RETENTION_MS) { state.deferred = true; return; }
+                    || oldestAge < 0 || youngestAge > NATIVE_RECEIPT_RETENTION_MS) {
+                    const proven = row.proof ? await rowProof(row.proof) : null;
+                    if (proven === 'applied') { if (current()) remove(row.opId); return; }
+                    if (proven !== 'not-applied') { holdRow(row); return; }
+                    row.queuedAt = getServerNow();
+                    if (!current() || !clockOperation.current() || !journal.put(row)) { state.deferred = true; return; }
+                } else if (youngestAge < 0 || oldestAge > NATIVE_RECEIPT_RETENTION_MS) { state.deferred = true; return; }
                 if (await sendAtomic(row, clockOperation) === false) return;
             }
             if (current()) remove(row.opId);
@@ -410,6 +420,7 @@ export function createNativeWriteRecovery(sdk, auth, db, current, report, leaseF
     };
     const mutate = (method, ref, value, options?, ownedPath?) => {
         if (!journaled) {
+            if (method === 'update' && options) return Promise.reject(Object.assign(new Error('Write journal unavailable'), { code: 'write_journal_unavailable', txOutcome: 'not-applied', noRetry: true }));
             if (method === 'update') {
                 const path = ownedPath === undefined ? new URL(String(ref)).pathname.split('/').filter(Boolean).map(decodeURIComponent) : String(ownedPath).split('/').filter(Boolean);
                 const ops = Object.keys(value).map(key => ({ k: 'set', p: path.concat(key.split('/')), v: value[key] }));
@@ -487,6 +498,7 @@ export function createNativeWriteRecovery(sdk, auth, db, current, report, leaseF
                     row.ops = method === 'update' ? Object.keys(value).map((key) => ({ k: 'set', p: path.concat(key.split('/')), v: value[key] }))
                         : [{ k: 'set', p: path, v: value }];
                     if (row.ops.some((op) => op.p[0] === NATIVE_WRITE_RECEIPTS)) throw new Error('Write receipt path is reserved');
+                    if (method === 'update' && options) row.proof = options;
                     row.hash = await payloadHash(row.ops);
                     persist();
                     await sendAtomic(row);

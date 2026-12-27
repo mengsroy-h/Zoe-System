@@ -15,7 +15,7 @@ const OWNERS: Record<string, string> = {
     collected: 'collected', collectedDays: 'collected', rate: 'rate', sweep: 'sweep', evidence: 'evidence', rowClaims: 'evidence',
     binRow: 'cleanup', cleanupMonth: 'cleanup', cleanupDay: 'cleanup', cleanupDayUndo: 'cleanup', cleanupMonthUndo: 'cleanup',
     purge: 'purge', purgeLarge: 'purge', scanAdmit: 'scan', scanCancel: 'scan', scanFinal: 'scan', price: 'price', restore: 'restore', restoreDrop: 'restore', clear: 'clear',
-    historyRow: '', statsAdjust: ''
+    historyRow: '', statsAdjust: '', statsBoth: ''
 };
 let writes: Record<string, RealWrite>;
 beforeAll(async () => { writes = await realWrites(); });
@@ -142,7 +142,8 @@ const SITES: Record<string, string[]> = {
     'features/clear-history.ts#finalizeClaimedHistoryClear': ['clear'], 'features/exchange-rate.ts#saveExchangeRate': ['rate'],
     'features/restore.ts#finalizeClaimedRestore': ['restore', 'restoreDrop'],
     'services/evidence-retention.ts#retireEvidence': ['evidence'], 'services/history-write.ts#saveSingleDeletedItemToFirebase': ['binRow'],
-    'services/history-write.ts#saveSingleHistoryItemToFirebase': ['historyRow'], 'services/native-write-recovery.ts#createNativeWriteRecovery': ['transport'],
+    'services/history-write.ts#saveSingleHistoryItemToFirebase': ['historyRow'], 'services/manual-adjust.ts#commitManualAdjustment': ['statsBoth'],
+    'services/native-write-recovery.ts#createNativeWriteRecovery': ['transport'],
     'services/price-operation.ts#commitPriceOperation': ['price'], 'services/registry-purge.ts#purgeTrashWithRegistry': ['purge', 'purgeLarge'],
     'services/scan-operation.ts#admittedOperation': ['scanAdmit'], 'services/scan-operation.ts#cancelScanOperation': ['scanCancel'],
     'services/scan-operation.ts#finalizeScanOperation': ['scanFinal'], 'services/scan-row-claim.ts#sweepScanRowClaims': ['rowClaims'],

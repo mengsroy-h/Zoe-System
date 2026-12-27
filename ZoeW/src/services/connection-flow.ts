@@ -243,13 +243,13 @@ export function withConnectionOwnership(sdk) {
                 if (recovery) return recovery.mutate('runTransaction', ref, guarded, options, meta.path);
                 return target.runTransaction(ref, guarded, options);
             };
-            if (prop === 'set' || prop === 'update') return (ref, value) => {
+            if (prop === 'set' || prop === 'update') return (ref, value, proof?) => {
                 const meta = refs.get(ref);
                 const current = capture(meta?.ownerScope);
                 if (!current() || meta?.ownerScope?.auth && !meta.ownerScope.auth.currentUser) return Promise.reject(ended());
                 if (meta?.ownerScope?.auth === firebaseState.auth && !connectionFlowSnapshot().canWrite) return Promise.reject(refused());
                 const recovery = nativeRecovery(meta?.ownerScope, meta?.db);
-                if (recovery) return recovery.mutate(prop, ref, value, undefined, meta.path);
+                if (recovery) return recovery.mutate(prop, ref, value, prop === 'update' ? proof : undefined, meta.path);
                 return target[prop](ref, value);
             };
             if (prop === 'signOut' || prop === 'signInWithEmailAndPassword') return (auth, ...args) => {

@@ -1024,7 +1024,7 @@ ZTO។ បង្អួចដែលនៅសល់សម្រាប់ការ�
 | `ZTO_TIMEOUT` | ⏱️ ZTO ឆ្លើយតបយឺតពេក | បណ្តាញ ឬ ZTO យឺត — ស្កេនម្តងទៀត |
 | `ZTO_UPSTREAM_UNAVAILABLE` | 📡 ZTO ឆ្លើយមិនចេញ | ZTO មិនឆ្លើយ — ស្កេនម្តងទៀត |
 | `ZTO_UPSTREAM_REJECTED` | ⚠️ មិនអាចភ្ជាប់ ZTO បាន | សារពិតរបស់ ZTO នៅក្នុងវាល `error` |
-| `ZTO_INVALID_RESPONSE` | ⚠️ មិនអាចភ្ជាប់ ZTO បាន | ZTO ឆ្លើយមិនមែន JSON; ពិនិត្យស្ថានភាព និងសាក Lookup ម្ដងទៀត |
+| `ZTO_INVALID_RESPONSE` | ⚠️ មិនអាចភ្ជាប់ ZTO បាន | ZTO ឆ្លើយមិនមែន JSON; ពិនិត្យស្ថានភាព និងសាក Lookup ម្ដងទៀត · `reason` ៖ `palm:server-error` ➜ កំហុសក្នុង Function របស់ ZoeW មិនមែន ZTO (ផ្ញើ `reason` ទៅអ្នកលក់) · `palm:login-http` · `palm:login-json` · `palm:login-token` ➜ ZTO ឆ្លើយ Login ជាទម្រង់ដែលអានមិនបាន |
 | `ZTO_LIST_NOT_CONFIGURED` | ⚠️ មុខងារបញ្ជីមិនទាន់កំណត់ | `site:*` ➜ គណនីនោះគ្មានលេខសាខាក្នុងអ៊ីមែល (ផ្នែក ៤គ ជំហានទី ៣); `idtoken:*` ➜ មើលតារាងមូលហេតុក្នុងផ្នែក ៤គ; ផ្សេងទៀត ➜ មើលវាល `reason` |
 | `ZTO_LIST_RANGE_INVALID` | ⚠️ ជួរកាលបរិច្ឆេទមិនត្រឹមត្រូវ | ថ្ងៃបញ្ចប់ត្រូវនៅក្រោយថ្ងៃចាប់ផ្តើម និងមិនលើស ៣១ ថ្ងៃ |
 | `ZTO_LIST_PAGE_INVALID` | ⚠️ ទាញបញ្ជីមិនបាន | ទំព័រលើស `ZTO_LIST_MAX_PAGES` — បំបែកជួរកាលបរិច្ឆេទ |

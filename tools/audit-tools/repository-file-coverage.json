@@ -5862,6 +5862,9 @@
     "tools/audit-tools/zoew/tests/store-bindings.test.tsx": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/structure-ratchet.test.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/license-invitations-seller.test.ts": {
       "policy": "license-seat-protocol"
     },

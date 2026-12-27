@@ -2955,6 +2955,9 @@
     "tools/audit-tools/zoew/tests/helpers/cleanup-server-read.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/helpers/leftover-timers.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/helpers/palm-cross-route.ts": {
       "policy": "zoew-self-verification"
     },
@@ -3079,6 +3082,9 @@
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/ledger-replay-companion.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/leftover-timers.test.ts": {
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/ledger-session-race.test.ts": {

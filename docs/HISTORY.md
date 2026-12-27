@@ -847,6 +847,11 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
 
+### 2026-12-27 · CI ក្រហមព្រោះម៉ាស៊ីនរវល់ ៖ តេស្ត ២ កន្លែងពឹងលើល្បឿនម៉ាស៊ីន (A1014 · តេស្តប៉ុណ្ណោះ)
+
+- **A1014 · នាឡិកាដែល App ទុកចោលពេលឯកសារតេស្តចប់ ➜ «Unhandled error» (តេស្តប៉ុណ្ណោះ · App មិនប្រែ · `main` ក៏មាន)**៖ PR 516 ផ្នែក 5/5 ៖ `scan-modal-bad-input` ជោគជ័យគ្រប់ករណី តែ `ReferenceError: document is not defined`។ `focusFieldSoon()` កំណត់នាឡិកាពិត 150 ms ហើយឯកសារតេស្តចប់មុន · ម៉ាស៊ីនរវល់ ➜ worker រស់ក្រោយ happy-dom ដកទំព័រចេញ ➜ នាឡិកាលោតលើ `document` ដែលលែងមាន។ ផលិតឡើងវិញ ៣/៣ ដោយឲ្យនាឡិកាដែលនៅសល់លោតក្រោយទំព័របាត់។ កែ ៖ `setup.ts` តាមដាននាឡិកាពិតក្នុងឯកសារ ហើយបិទវាក្រោយការសម្អាតរបស់តេស្ត (`helpers/leftover-timers.ts`)។ អ្នកយាម ៖ `tools/audit-tools/zoew/tests/leftover-timers.test.ts` (៣ · ធ្លាក់ ១ លើ `setup.ts` ចាស់)។
+- **`tools/audit-tools/zoew/tests/adjust-every-cut.test.ts` វិនិច្ឆ័យមុន App ចប់ (PR 516 ផ្នែក 2/5)**៖ «ស្ងាត់» រាប់ ១៤ tick និង 30 ms ➜ ម៉ាស៊ីនគាំង 30 ms ធ្វើឲ្យម៉ោងគ្រប់ ទាំងនាឡិកាសាកឡើងវិញ (1 ms) មិនទាន់លោត។ ម៉ាស៊ីនញាក់ក្លែង ៖ ៦៧៥៤ ករណី វិនិច្ឆ័យមុនពេល ៧៥១ · រង់ចាំ 40 ms ទៀត ➜ ខុស ០ (លុយត្រឹមត្រូវគ្រប់ករណី)។ កែ ៖ នៅមានជួរ ➜ រង់ចាំស្ងាត់ 40 ms ហើយមួយ tick រាប់យ៉ាងច្រើន 2 ms ➜ ម៉ាស៊ីនញាក់ ៖ ចាស់ក្រហម ២/២ · ថ្មីបៃតង ២/២ · mutation ៣៣ នៅចាប់បានទាំងអស់។
+
 ### 2026-12-27 · ការកែស្ថិតិដោយដៃដែលដាច់កណ្តាលទី លើ Supabase (A1011–A1013 · ZoeW 2.50.303)
 
 - **A1011 · ដាច់ ២ ដង ➜ ការកែបូក ២ ដង បាត់ ឬចាក់សោទូរស័ព្ទ (Medium · កម្រ · លុយ · Supabase · `main` ក៏មាន · បន្តពី A998)**៖ រកឃើញពេលអានកូដ PR 510 ម្តងទៀតក្រោយ merge។ A998 បញ្ចប់ការកែចាស់ដោយ op ថ្មី តែជួររបស់ op ថ្មីគ្មាន intent ហើយជួរដើមនៅនិយាយថា «មិនដែលផ្ញើ»។ ទូរស័ព្ទបិទមុនចម្លើយមកដល់ ហើយឧបករណ៍ផ្សេងសរសេរ ≥ ១២ ដង (ring រុញ token ចេញ) ➜ ជួរដើមបូកម្តងទៀត ៖ 63 ជំនួស 59.5 · ទុកលើស ២ ថ្ងៃ ហើយបិទមុនបូក ➜ បាត់ ៖ 48 ជំនួស 51.5 · ទុក ៣ ថ្ងៃ ➜ HOLD ទោះ ring នៅសម្រេចបាន។ App ពិត (Chromium) + Postgres ពិត ៖ កាត់លើកទី ២ ត្រង់ថ្ងៃ ឬខែ · ចម្លើយបាត់ ឬព្យួរ ➜ `main` បូកស្ទួន ៤/៤ (ថ្ងៃ $12 ជំនួស $8.5) · ក្រោយកែ ៤/៤ ត្រូវ។ កែ ៖ ជួរថ្មីយក intent និង `follows` ➜ ពេលវានៅ ជួរដើមលែងសម្រេចអ្វី ៖ op id សម្រេចក្នុង ២៤ ម៉ោង · ring ក្រោយនោះ · មិនដឹង ➜ HOLD។
@@ -1934,6 +1939,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/ledger-stale-session.test.tsx` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/ledger-unknown-no-retry.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/ledger-writer-contract.test.ts` | — | ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/leftover-timers.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/license-clock-recovery.test.ts` | ផ្នែក ១ | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/license-invitations-seller.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/license-invitations-server.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |

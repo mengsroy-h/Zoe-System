@@ -114,9 +114,18 @@ class Phone {
 }
 const nextSignIn = () => { (firebaseState as any).authGeneration = ((firebaseState as any).authGeneration || 0) + 1; };
 
-async function quiet(db: any) {
-    const until = performance.now() + 30;
-    for (let i = 0, calm = 0; calm < 14 && (i < 400 || performance.now() < until); i++) { await tick(); const now = db.recoveryState(); calm = now.recovering || now.pending ? 0 : calm + 1; }
+/** App ស្ងាត់ពិត ៖ គ្មានការងារ ១៤ tick ជាប់គ្នា ហើយគ្មានជួរនៅសល់ · មានជួរ ➜ អាចជាចន្លោះមុនការសាកឡើងវិញ (1 ms) ➜ រង់ចាំស្ងាត់ 40 ms
+ *  ⛔ ម៉ាស៊ីនគាំងមិនរាប់ជាការស្ងាត់ ៖ មួយ tick រាប់យ៉ាងច្រើន 2 ms (CI រវល់ធ្លាប់វិនិច្ឆ័យមុន App ចប់) */
+async function quiet(db: any, phone: Phone) {
+    let calm = 0, still = 0, before = performance.now();
+    for (const end = before + 3000; before < end;) {
+        await tick();
+        const now = db.recoveryState(), at = performance.now();
+        if (now.recovering || now.pending) calm = still = 0;
+        else { calm++; still += Math.min(at - before, 2); }
+        before = at;
+        if (calm >= 14 && (still >= 40 || !phone.state.rows.size)) return;
+    }
 }
 
 function verdict(s: State, blocked: number) {
@@ -141,7 +150,7 @@ async function reopenAt(snaps: Snap[], trail: string, again: number, seen: Set<s
         seen.add(key); opened++;
         const phone = new Phone(start, again > 0), where = trail + ' ➜ ' + step + (others ? ' +' + others : '');
         let blocked = 0;
-        for (let round = 0; round < 2 && (round === 0 || phone.state.rows.size); round++) { const db = phone.open(); await quiet(db); blocked = db.recoveryState().blocked; db.close('x'); }
+        for (let round = 0; round < 2 && (round === 0 || phone.state.rows.size); round++) { const db = phone.open(); await quiet(db, phone); blocked = db.recoveryState().blocked; db.close('x'); }
         const bad = verdict(phone.state, blocked);
         if (bad) wrong.push(where + ' = ' + bad);
         if (again > 0) opened += await reopenAt(phone.snaps, where, again - 1, seen, wrong);
@@ -153,8 +162,8 @@ describe('Supabase ៖ ការកែស្ថិតិដោយដៃដាច
     it.each([[0, 0], [1, 0], [0, 1], [1, 1], [2, 0]])('ទូរស័ព្ទបិទ ២ ដងជាប់គ្នា នៅគ្រប់ជំហាន · conflict ថ្ងៃ %i ខែ %i', async (daily, monthly) => {
         const phone = new Phone(freshState()), wrong: string[] = [];
         phone.conflicts = { daily, monthly };
-        const db = phone.open(); await quiet(db); phone.snaps = [];
-        await phone.press(db); await quiet(db); db.close('x');
+        const db = phone.open(); await quiet(db, phone); phone.snaps = [];
+        await phone.press(db); await quiet(db, phone); db.close('x');
         expect(verdict(phone.state, 0)).toBe('');
         expect(phone.snaps.findIndex((x) => x.state.rows.size === 2), 'ថ្ងៃ និងខែមានជួរទាំង 2 មុនផ្ញើអ្វីមួយ').toBe(1);
         const opened = await reopenAt(phone.cuts(), 'ចុចរក្សាទុក', 1, new Set(), wrong);
@@ -168,7 +177,7 @@ describe('Supabase ៖ ការកែស្ថិតិដោយដៃដាច
         for (const daily of [0, 1]) for (let at = 0; at < 18; at++) for (const back of [0, 1, 3, 9]) {
             const phone = new Phone(freshState()), where = 'tick ' + at + ' ត្រឡប់ ' + back + ' conflict ' + daily;
             phone.conflicts = { daily, monthly: 0 };
-            const db = phone.open(); await quiet(db); phone.snaps = [];
+            const db = phone.open(); await quiet(db, phone); phone.snaps = [];
             let signedIn = true;
             const leave = () => { signedIn = false; phone.session++; if (how !== 'accepted') { phone.serverSession++; nextSignIn(); db.resetForSignOut(); } };
             const pressed = phone.press(db, () => signedIn);
@@ -177,7 +186,7 @@ describe('Supabase ៖ ការកែស្ថិតិដោយដៃដាច
             for (let i = 0; i < back; i++) await tick();
             phone.session++; signedIn = true;
             if (how === 'accepted') db.resumeAcceptedSession(); else { nextSignIn(); db.setTenantTopic('zoe:t1'); db.setAuthed(true, 'scope'); }
-            await quiet(db); await pressed; await quiet(db);
+            await quiet(db, phone); await pressed; await quiet(db, phone);
             const bad = verdict(phone.state, db.recoveryState().blocked);
             db.close('x');
             if (bad) wrong.push(where + ' = ' + bad);
@@ -190,15 +199,15 @@ describe('Supabase ៖ ការកែស្ថិតិដោយដៃដាច
 
     it.each<[Fault]>([['busy'], ['denied'], ['down'], ['lost']])('បើកវិញ ៖ ការសរសេរទី ១ ឬទី ២ ឆ្លើយ %s ➜ បើកម្តងទៀតចប់ត្រឹមត្រូវ', async (fault) => {
         const phone = new Phone(freshState()), wrong: string[] = [], held: string[] = [];
-        const db = phone.open(); await quiet(db); phone.snaps = [];
-        await phone.press(db); await quiet(db); db.close('x');
+        const db = phone.open(); await quiet(db, phone); phone.snaps = [];
+        await phone.press(db); await quiet(db, phone); db.close('x');
         expect(phone.cuts().length, 'ចំហៀងទាំង 2 មានជួរ').toBeGreaterThan(5);
         for (const { step, state } of phone.cuts()) for (const others of [0, 13]) for (const faults of [[fault], [null, fault]]) {
             const start = copyState(state);
             if (others) writeFromOthers(start, others);
             const second = new Phone(start), again = second.open();
             second.faults = [...faults];
-            await quiet(again);
+            await quiet(again, second);
             const neverSent = [...start.rows.values()].every((r) => r.stage === 'queued'), here = verdict(second.state, again.recoveryState().blocked);
             again.close('x');
             if (here && neverSent && faults[0] && (fault === 'busy' || fault === 'denied')) wrong.push('ទំព័រដដែល · ' + step + ' = ' + here.replace('blocked', 'ចាក់សោ'));

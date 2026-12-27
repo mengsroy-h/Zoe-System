@@ -26,6 +26,7 @@ import { commitManualAdjustment, manualAdjustPlan } from '../../../../ZoeW/src/s
 import { DB_OP_TIMEOUT_MS } from '../../../../ZoeW/src/services/network';
 import { nativeWriteRecoveryState } from '../../../../ZoeW/src/services/native-write-recovery';
 import { withTransactionOutcomeResolution } from '../../../../ZoeW/src/services/tx-outcome';
+import { noteWriteRecovery } from '../../../../ZoeW/src/services/write-recovery-note';
 import { acceptFixtureSession } from './helpers/accepted-session';
 
 const DAY = '2026-10-14', MONTH = '2026-10', DAILY_ROOT = 'zoew_daily_revenue_cod_dod', MONTHS = 'zoew_monthly_revenue_cod_dod', RECEIPTS = 'zoew_write_receipts', JOURNAL = 'zoew_connection_writes_v1:';
@@ -92,7 +93,7 @@ function phone(state: State, { rtt = 6, faults = [] as Fault[], record = null as
             snap('ចម្លើយដល់'); if (!landed) throw denied();
         }
     };
-    const sdk = withTransactionOutcomeResolution(raw); sdk.getAuth(app); sdk.getDatabase(app);
+    const sdk = withTransactionOutcomeResolution(raw); sdk.setConnectionFlowReporter(noteWriteRecovery); sdk.getAuth(app); sdk.getDatabase(app);
     firebaseState.authGeneration++;
     Object.assign(firebaseState, { firebaseConfig: app.options, fb: sdk, auth, db, isDatabaseInitialized: true, isInitializingFirebase: false, firebaseSdkUnavailable: false,
         isDatabaseConnected: true, serverClockTrusted: true, sessionExpiryCheck: 'live', authLoginOperation: null });
@@ -204,7 +205,7 @@ describe('ការសរសេរតែមួយ', () => {
         await idle();
         expect(lab.raw.runTransaction).not.toHaveBeenCalled();
         expect(lab.sent).toHaveLength(1);
-        const paths = Object.keys(lab.sent[0]).map((path) => path.replace(/op_[0-9a-z]{12}$/, 'NAME').replace(/native_\w+$/, 'ID')).sort();
+        const paths = Object.keys(lab.sent[0]).map((path) => path.replace(/op_e[0-9a-f]{32}$/, 'NAME').replace(/native_\w+$/, 'ID')).sort();
         expect(paths).toEqual([DAILY_ROOT + '/' + DAY, MONTHS + '/' + MONTH].flatMap((p) => ['codDollar', 'dodDollar', 'ops/NAME', 'totalCount'].map((f) => p + '/' + f)).concat(RECEIPTS + '/ID').sort());
         expect(totals(state.tree)).toEqual(AFTER);
         const names = [state.tree[DAILY_ROOT][DAY].ops, state.tree[MONTHS][MONTH].ops].map((ops) => Object.keys(ops).filter((key) => !key.startsWith('op_prior')));
@@ -246,6 +247,16 @@ describe('ការសរសេរតែមួយ', () => {
         expect([lab.sent.length, totals(state.tree)]).toEqual([1, [50.5, 1.25, 3, 100.5, 2.25, 6]]);
         const rows = lab.rows(); expect(Object.keys(rows)).toHaveLength(1);
         expect(await reopened({ tree: state.tree, rows }, 2, 2, 0)).toEqual({ totals: [50.5, 1.25, 3, 100.5, 2.25, 6], rows: 0, blocked: 0, next: 'សរសេរបន្តបាន' });
+    });
+
+    it('⛔ ចម្លើយបាត់ · SDK ផ្ញើម្តងទៀត · ការអានបង្កាន់ដៃត្រូវបដិសេធម្តង (401) ➜ ឈ្មោះការកែនៅលើ Server ហើយ ➜ មិនផ្ញើលើកទី ២ (ធ្លាប់បូក ២ ដង) (A1018)', async () => {
+        for (const [cod, want, ok] of [[3.5, AFTER, true], [-45, [0, 1.25, 3, 50, 2.25, 6], false]] as const) {
+            const state: State = { tree: freshTree(), rows: {} }, lab = phone(state, { faults: ['lost-answer'] }), read = globalThis.fetch;
+            let refusals = 0;
+            vi.stubGlobal('fetch', async (url: string, init: any) => (String(url).includes(RECEIPTS) && !refusals++ ? Response.json({ error: 'Auth token is expired' }, { status: 401 }) : read(url, init)));
+            expect(await commitManualAdjustment(DAY, cod, 1.25, 1, true)).toEqual({ ok });
+            expect([refusals > 0, lab.sent.length, totals(state.tree), Object.keys(lab.rows()).length]).toEqual([true, 1, want, 0]);
+        }
     });
 
     it('បណ្តាញយឺតលើសពេលរង់ចាំជួរខែ ➜ នៅតែរង់ចាំចម្លើយពិតរបស់ Server (មិនប្រាប់ថាមិនបានរក្សាទុក)', async () => {
@@ -351,5 +362,38 @@ describe('គម្រោងសរសេរ', () => {
         for (const day of [null, { codDollar: 5 }, { ops: later(11) }]) expect(say(day, null, {})).toBe('not-applied');
         expect(say({ ops: later(12) }, null, {})).toBe(null);
         expect(ledgerRowProof({ [m]: null }, { token: T, before: [{ path: m, ops: {} }] })).toBe(null);
+    });
+});
+
+describe('ការកែដែលនៅលើទូរស័ព្ទ ហើយ Server បដិសេធពេលបើកវិញ ➜ ប្រាប់អ្នកប្រើ (A1019)', () => {
+    const settled = async (state: State, before = (_lab: any) => {}) => {
+        const lab = phone(state); before(lab);
+        await lab.sdk.set(lab.sdk.ref(lab.db, 'zoew_settings/exchange_rate'), 4300); await wait(60);
+        return { said: lab.said(), sent: lab.sent.filter((x: any) => Object.keys(x).some((path) => path.startsWith(DAILY_ROOT))).length, rows: Object.keys(lab.rows()).length, blocked: nativeWriteRecoveryState(lab.db).blocked };
+    };
+    it.each([0, DAYS_3])('ដក 30 ដុល្លារ · ឧបករណ៍ផ្សេងដកមុន (នៅសល់ 10) · បើកវិញក្រោយ %i ms ➜ លេខមិនប្រែទាំងពីរ · ប្រាប់ថ្ងៃ និងចំនួន', async (age) => {
+        type('-30', '1.25', '-1');
+        const { record } = await pressed(), cut = copy(record.find((x) => x.step === 'ជួរ 1')!.state);
+        cut.tree[DAILY_ROOT][DAY].codDollar = 10; cut.tree[MONTHS][MONTH].codDollar = 60;
+        for (const [key, value] of Object.entries<string>(cut.rows)) { const row = JSON.parse(value); row.queuedAt -= age; cut.rows[key] = JSON.stringify(row); }
+        const out = await settled(cut);
+        expect([totals(cut.tree), out.sent, out.rows, out.blocked]).toEqual([[10, 0, 2, 60, 1, 5], 1, 0, 0]);
+        for (const part of [DAY, 'COD -$30.00', 'DOD +$1.25', 'កញ្ចប់ -1', 'មិនបានរក្សាទុកទេ']) expect(out.said).toContain(part);
+        expect((window as any).ZoeErrors.capture).toHaveBeenCalledTimes(1);
+    });
+    it('ចុះរួចហើយ (ឈ្មោះនៅលើ Server) ទោះបង្កាន់ដៃអានមិនបាន ➜ មិនប្រាប់ខុសថាមិនបានរក្សាទុក · ចុះធម្មតា ➜ ស្ងៀម', async () => {
+        const { record } = await pressed(), landed = copy(record.find((x) => x.step === 'ចុះលើ Server')!.state), unsent = copy(record.find((x) => x.step === 'ជួរ 1')!.state);
+        const refused = await settled(landed, () => { const read = globalThis.fetch; vi.stubGlobal('fetch', async (url: string, init: any) => (String(url).includes(RECEIPTS) ? Response.json({ error: 'Auth token is expired' }, { status: 401 }) : read(url, init))); });
+        expect([totals(landed.tree), refused.said, refused.sent, refused.rows]).toEqual([AFTER, '', 0, 0]);
+        const plain = await settled(unsent);
+        expect([totals(unsent.tree), plain.said, plain.sent, plain.rows]).toEqual([AFTER, '', 1, 0]);
+    });
+    it('មិនដឹងលទ្ធផលពេល App បើក ហើយ Server បានបដិសេធ ➜ App ផ្ទៀងផ្ទាត់ដោយខ្លួនឯង ហើយប្រាប់ថាមិនបានរក្សាទុក', async () => {
+        const state: State = { tree: freshTree(), rows: {} }, lab = phone(state, { faults: ['denied'] }), read = globalThis.fetch;
+        let cut = true;
+        vi.stubGlobal('fetch', async (url: string, init: any) => { if (cut && String(url).includes(RECEIPTS)) { cut = false; throw new TypeError('Failed to fetch'); } return read(url, init); });
+        expect(await commitManualAdjustment(DAY, 3.5, 1.25, 1, true)).toEqual({ ok: false, pending: true });
+        await vi.waitFor(() => expect(lab.said()).toContain('មិនបានរក្សាទុកទេ'), 3000);
+        expect([totals(state.tree), lab.sent.length, Object.keys(lab.rows()).length]).toEqual([BEFORE, 1, 0]);
     });
 });

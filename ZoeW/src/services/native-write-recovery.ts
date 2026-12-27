@@ -73,6 +73,9 @@ export function createNativeWriteRecovery(sdk, auth, db, current, report, leaseF
         if (owner && remove(row.opId)) retired.push({ owner, ops: row.ops });
         else state.blocked++;
     };
+    const dropRefused = (row) => {
+        if (remove(row.opId) && row.proof) retired.push({ owner: 'adjust', ops: row.ops });
+    };
     const payloadHash = async (ops) => {
         const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(ops)));
         return Array.from(new Uint8Array(bytes), n => n.toString(16).padStart(2, '0')).join('');
@@ -159,7 +162,7 @@ export function createNativeWriteRecovery(sdk, auth, db, current, report, leaseF
         catch (e) {
             if (!current() || e.code === 'CONNECTION_SCOPE_CHANGED') throw e;
             if (purgeLike(row.ops) && txReadWasRefused(e)) { state.blocked++; return; }
-            if (e.receiptRefused || (row.hash || plainCasRow(row)) && txReadWasRefused(e)) { remove(row.opId); return; }
+            if (e.receiptRefused || (row.hash || plainCasRow(row)) && txReadWasRefused(e)) { dropRefused(row); return; }
             if (txReadWasRefused(e) || e.noRetry || /permission[_ ]denied/i.test(String(e.code || e.message))) { holdRow(row); return; }
             throw e;
         }
@@ -262,7 +265,7 @@ export function createNativeWriteRecovery(sdk, auth, db, current, report, leaseF
             const receipt = await read(NATIVE_WRITE_RECEIPTS + '/' + row.opId);
             if (!receiptMatches(receipt, row)) {
                 if (receipt) { state.blocked++; return; }
-                if (row.refused) { if (current()) remove(row.opId); return; }
+                if (row.refused) { if (current()) dropRefused(row); return; }
                 if (!clockOperation.current()) { state.deferred = true; return; }
                 const bounds = getServerClockBounds();
                 if (!clockOperation.current()) { state.deferred = true; return; }

@@ -135,22 +135,19 @@ export function ledgerTagged(record, op, ring) {
     return ring ? { ...record, op, ops: ring } : { ...record, op };
 }
 
-export function newLedgerToken() {
-    let op = 'op_';
-    try {
-        const bytes = new Uint8Array(12);
-        crypto.getRandomValues(bytes);
-        bytes.forEach((b) => { op += (b % 36).toString(36); });
-    } catch (e) {
-        op = 'op_';
-        for (let i = 0; i < 12; i++) op += Math.floor(Math.random() * 36).toString(36);
-    }
-    return op;
-}
-
 export function runLedgerTransaction(ref, update, notAppliedRetries = 3, recordOf = (value) => value, event?, connectionIntent?) {
     const sdk = firebaseState.fb;
-    const op = event ? event.token : newLedgerToken();
+    let op = event ? event.token : 'op_';
+    if (!event) {
+        try {
+            const bytes = new Uint8Array(12);
+            crypto.getRandomValues(bytes);
+            bytes.forEach((b) => { op += (b % 36).toString(36); });
+        } catch (e) {
+            op = 'op_';
+            for (let i = 0; i < 12; i++) op += Math.floor(Math.random() * 36).toString(36);
+        }
+    }
     const send = (retries) => {
         let lastDelta = null;
         let replayed = false;

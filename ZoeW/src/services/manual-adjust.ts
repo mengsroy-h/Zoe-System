@@ -1,5 +1,6 @@
 import { firebaseState } from '../core/state';
-import { ledgerAppliedDelta, ledgerDeltaWithClamp, ledgerLatestMonths, ledgerOpRing, ledgerOpRingOf, ledgerTotalsOf, newLedgerToken } from '../domain/ledger';
+import { ledgerAppliedDelta, ledgerDeltaWithClamp, ledgerLatestMonths, ledgerOpRing, ledgerOpRingOf, ledgerTokenSeen, ledgerTotalsOf } from '../domain/ledger';
+import { showToast } from '../ui/toast';
 import { dbOp } from './network';
 import { monthlyRootMutation } from './scan-operation';
 import { txReadServerValue, txRestUrl } from './tx-outcome';
@@ -49,20 +50,23 @@ export function manualAdjustPlan(sdk, scanDate: string, day, months, cod: number
 export async function commitManualAdjustment(scanDate: string, cod: number, dod: number, count: number, monthKept: boolean): Promise<ManualAdjustStatus> {
     const { fb: sdk, db, authGeneration }: any = firebaseState;
     const current = () => firebaseState.db === db && firebaseState.authGeneration === authGeneration;
-    const token = newLedgerToken();
+    const token = 'op_e' + crypto.randomUUID().replace(/-/g, '');
     const read = (path: string, fresh: boolean) => {
         const ref = sdk.ref(db, path);
         return fresh ? txReadServerValue(txRestUrl(ref)) : dbOp(sdk.get(ref)).then((snapshot) => snapshot.val());
     };
     let refused = '';
+    let sentWhole = false;
     for (let attempt = 0; attempt < MANUAL_ADJUST_TRIES; attempt++) {
         let sent: Promise<void> | null = null;
         try {
             const [day, months] = await Promise.all([DAILY_ROOT + scanDate, MONTHLY_ROOT].map((path) => read(path, attempt > 0)));
+            if ([day, months?.[scanDate.slice(0, 7)]].some((record) => ledgerTokenSeen(record, token))) return { ok: sentWhole };
             const { updates, proof, whole } = manualAdjustPlan(sdk, scanDate, day, months, cod, dod, count, token, monthKept);
             const plan = JSON.stringify(updates);
             if (plan === refused) return { ok: false };
             refused = plan;
+            sentWhole = whole;
             await monthlyRootMutation(db, sdk, current, () => {
                 sent = Promise.resolve(sdk.update(sdk.ref(db), updates, proof));
                 return sent;
@@ -76,4 +80,20 @@ export async function commitManualAdjustment(scanDate: string, cod: number, dod:
         }
     }
     return { ok: false };
+}
+
+export async function reportUnsavedAdjustment(ops) {
+    const { fb: sdk, db, authGeneration }: any = firebaseState;
+    const day = ops.filter((op) => op.p[0] + '/' === DAILY_ROOT);
+    const named = day.find((op) => op.p[2] === 'ops' && op.v !== null);
+    if (!named) return;
+    const saved = await txReadServerValue(txRestUrl(sdk.ref(db, DAILY_ROOT + named.p[1]))).catch(() => null);
+    if (firebaseState.db !== db || firebaseState.authGeneration !== authGeneration || ledgerTokenSeen(saved, named.p[3])) return;
+    const typed = [['codDollar', 'COD ', '$'], ['dodDollar', 'DOD ', '$'], ['totalCount', 'កញ្ចប់ ', '']].flatMap(([field, label, unit]) => {
+        const change = Number(day.find((op) => op.p[2] === field)?.v?.['.sv']?.increment) || 0;
+        const size = unit ? Math.abs(change).toFixed(2) : String(Math.abs(change));
+        return Number(size) ? [label + (change < 0 ? '-' : '+') + unit + size] : [];
+    });
+    if (window.ZoeErrors) ZoeErrors.capture(new Error('Interrupted manual adjustment refused by the server'), { zone: 'money', context: 'reportUnsavedAdjustment', scanDate: named.p[1] });
+    showToast(`⚠️ ការកែប្រែស្ថិតិថ្ងៃ ${named.p[1]}${typed.length ? ' (' + typed.join(' · ') + ')' : ''} មិនបានរក្សាទុកទេ — Server មិនទទួល (ឧ. ចំនួនដែលដកលើសចំនួនដែលមាន)។ សូមពិនិត្យស្ថិតិថ្ងៃនោះ ហើយកែម្ដងទៀតបើនៅត្រូវការ។`);
 }

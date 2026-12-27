@@ -45,7 +45,7 @@
 
 ```bash
 npm ci --prefix ZoeW
-npm ci --prefix supabase      # អ្នកយាម Supabase ៖ Postgres ពិត (`@embedded-postgres`) · `pg` · supabase-js · typescript
+npm ci --prefix supabase      # អ្នកយាម Supabase ៖ Postgres ពិត (`@embedded-postgres`) · Deno ដូច Edge Function · `pg` · supabase-js · typescript
 npm ci --prefix tools/firebase-provision --ignore-scripts   # firebase-tools ពិតសម្រាប់ firebase-provision-test
 bash tools/actions-runners/prepare-audit-cache.sh fonts     # font ពិតរបស់ App (Kantumruy Pro · Inter)
 ```

@@ -35,6 +35,8 @@ const PALM_RETRY_MIN_MS = 1500;
 const PALM_TRACK_MIN_MS = 1000;
 const PALM_TRACK_TIMEOUT_MS = 3000;
 const PALM_REASONS_MAX = 5;
+const ECB_NO_IV = Buffer.alloc(0);
+const LOGIN_STAGES = { 'upstream:http': 'palm:login-http', 'upstream:json': 'palm:login-json' };
 const SHARED_KEY_PREFIX = 'palm-session/';
 const SHARED_INDEX_PREFIX = 'palm-sites/';
 const SHARED_SITES_MAX = 32;
@@ -130,8 +132,11 @@ function openRefresh(value, proxyKey, env) {
 }
 
 function passwordCipher(password, keys) {
-    const cipher = crypto.createCipheriv('aes-128-ecb', keys.password, null);
-    return Buffer.concat([cipher.update(password, 'utf8'), cipher.final()]).toString('base64');
+    const cipher = crypto.createCipheriv('aes-128-ecb', keys.password, ECB_NO_IV);
+    cipher.setAutoPadding(false);
+    const text = Buffer.from(password, 'utf8');
+    const pad = 16 - text.length % 16;
+    return Buffer.concat([cipher.update(Buffer.concat([text, Buffer.alloc(pad, pad)])), cipher.final()]).toString('base64');
 }
 
 function upstreamReason(result) {
@@ -239,7 +244,7 @@ function phoneText(raw, keys) {
     if (!/^\+?[0-9 ()-]{6,32}$/.test(value)) {
         try {
             if (!/^[A-Za-z0-9+/]+={0,2}$/.test(value) || value.length > 256) return '';
-            const decipher = crypto.createDecipheriv('aes-128-ecb', keys.password, null);
+            const decipher = crypto.createDecipheriv('aes-128-ecb', keys.password, ECB_NO_IV);
             value = Buffer.concat([decipher.update(Buffer.from(value, 'base64')), decipher.final()]).toString('utf8').trim();
         } catch (_) { return ''; }
     }
@@ -353,7 +358,10 @@ async function palmUpstreamLogin(credential, keys, timeoutMs) {
     const upstream = await requestPalm('/zto/system/v1/doLogin', {
         password: credential.cipher, equipment: 'ZoeW', timeZone: 'GMT+07:00',
         userName: credential.username, deviceSn: credential.deviceSn, version: '2.9.92'
-    }, '', keys, timeoutMs);
+    }, '', keys, timeoutMs).catch((error) => {
+        const stage = LOGIN_STAGES[error?.message];
+        throw stage ? Object.assign(error, { palmReason: stage }) : error;
+    });
     if (upstream.authRejected) return { final: 'ZTO_PALM_LOGIN_REJECTED', status: 401, reason: 'palm:http-auth' };
     if (upstream.statusCode === 'risk_control_account_captcha_err') return { final: 'ZTO_PALM_VERIFICATION_REQUIRED', status: 401 };
     if (upstream.status !== true && PALM_OUTAGE_CODES.includes(String(upstream.statusCode || ''))) {
@@ -362,7 +370,7 @@ async function palmUpstreamLogin(credential, keys, timeoutMs) {
     if (upstream.status !== true) return { final: 'ZTO_PALM_LOGIN_REJECTED', status: 401, reason: upstreamReason(upstream) };
     const account = upstream.result;
     if (!account || typeof account.token !== 'string' || !account.token || account.token.length > 4096 || /[\r\n]/.test(account.token)) {
-        throw new Error('upstream:json');
+        throw Object.assign(new Error('upstream:json'), { palmReason: 'palm:login-token' });
     }
     if (account.countryCode !== 'KH') return { final: 'ZTO_PALM_COUNTRY_UNSUPPORTED', status: 403 };
     return { ok: true, token: account.token, site: String(account.siteCode || '').slice(0, 64), siteName: String(account.siteName || '').slice(0, 120) };
@@ -947,7 +955,7 @@ function palmFailure(error) {
     if (reason === 'session:invalid') return json(401, { code: 'ZTO_AUTH_EXPIRED', provider: 'zto-palm' });
     if (reason === 'upstream:rate') return json(429, { code: 'ZTO_RATE_LIMITED' });
     if (error?.name === 'AbortError') return json(504, { code: 'ZTO_TIMEOUT' });
-    const diagnostic = error?.palmReason ? { reason: error.palmReason } : {};
+    const diagnostic = error?.palmReason ? { reason: error.palmReason } : /^upstream:/.test(String(reason)) ? {} : { reason: 'palm:server-error' };
     if (BARCODE_RE.test(error?.palmBarcode || '')) diagnostic.barcode = error.palmBarcode;
     return json(502, { code: reason === 'upstream:unavailable' ? 'ZTO_UNAVAILABLE' : 'ZTO_INVALID_RESPONSE', ...diagnostic });
 }

@@ -19,7 +19,7 @@ const APP = path.resolve(__dirname, '../../../../ZoeW');
 
 const LOCK: Record<string, string> = {
     'src/features/zto-palm-login.ts': '407a725d34776dfd90890df1cd0f79d734530603982b69e44d74098b7671f6a9',
-    'netlify/functions/_shared/zto-palm.js': '18e7b981a167a78761bfd144ddf5f4b4d64a0fa20bce2e548ae7a66f6191d715',
+    'netlify/functions/_shared/zto-palm.js': '31cb5a069740439284e91730a85a58397fd6374f3a75eeff3ef308ac5722dc32',
     'netlify/functions/_shared/zto-order-detail-core.cjs': '66aad0900df862fa96b93e848f9bc0086b17b5d32901a8ffc2c4a6c145d49985',
     'netlify/functions/zto-order-detail.mjs': '4d04fb7f59cecf411b3c2d697e0d8f568a3f666191271ff9996b60f175a99bca',
     'src/features/zto-list-sync.ts': '8dc2789cd0ee775d3fe8c700e2a1758f0eb05fbe08705e15f2d96b372588658c',

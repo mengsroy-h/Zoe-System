@@ -5,13 +5,20 @@ import { dataState, firebaseState, uiState } from '../../../../ZoeW/src/core/sta
 import { DB_LISTENER_KEY_DAILY_PICKUP, DB_LISTENER_KEY_DAILY_REVENUE, DB_LISTENER_KEY_DELETED, DB_LISTENER_KEY_HISTORY, dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
 import { cleanupInFlight, cleanupJournalScope, noteCleanupJournalEntry } from '../../../../ZoeW/src/domain/cleanup';
 import { findPackageCountGaps } from '../../../../ZoeW/src/domain/package-count-guard';
-import { PACKAGE_GUARD_CONFIRM_MS, checkPackageCountGuard } from '../../../../ZoeW/src/features/package-count-guard';
+import { PACKAGE_GUARD_CONFIRM_MS, checkPackageCountGuard as lookOnce } from '../../../../ZoeW/src/features/package-count-guard';
 
 // 🛡️ ម្ចាស់គម្រោង ៖ «ចាំកែកូដហើយសាងកូដតេស្តនឹងអ្នកយាមកុំអោយកើតករណីហ្នឹងទៀត»
 // អ្នកយាមអានតែ ៖ ស្កេនតាមថ្ងៃ = អតិថិជនយក + barcode បើកក្នុងប្រវត្តិ + barcode បើកក្នុងធុងសំរាមដែលមិនទាន់ដកលុយ (រាល់ថ្ងៃស្កេន ក្នុង ៣០ ថ្ងៃ)។
 // ⛔ មិនសរសេរ មិនជួសជុល ៖ បង្ហាញតែ ⚠️ និង Sentry money។
 
 const b = (code: string, extra: any = {}) => ({ code, cod: 1, dod: 0, isClosed: false, isDeducted: false, createdAt: 1, ...extra });
+// boot.ts ហៅអ្នកយាមរៀងរាល់ ៦០ វិនាទី ៖ ម៉ោងក្នុងតេស្តដើរម្តងមួយនាទីដូច App ភ្ញាក់ធម្មតា · lookOnce = ការមើលម្តងគត់ (ទូរស័ព្ទដេក A1006)
+let watchedTo = -Infinity;
+const checkPackageCountGuard = (at: number) => {
+    for (let minute = watchedTo + 60000; minute < at; minute += 60000) lookOnce(minute);
+    watchedTo = at;
+    return lookOnce(at);
+};
 const row = (id: string, scanDate: string, barcodes: any[], extra: any = {}) => ({ id, scanDate, barcodes, count: barcodes.length, ...extra });
 
 describe('findPackageCountGaps (pure)', () => {
@@ -80,7 +87,8 @@ describe('checkPackageCountGuard (runtime, read-only)', () => {
         dataState.dailyPickupData = {} as any;
         dataState.scanHistory = [];
         dataState.deletedItems = [];
-        checkPackageCountGuard(now);
+        lookOnce(now);
+        watchedTo = now;
         dataState.dailyRevenueData = { '2026-12-01': { totalCount: 29 } } as any;
         dataState.dailyPickupData = { '2026-12-01': { packagesPickedUp: 28 } } as any;
     });
@@ -198,6 +206,26 @@ describe('checkPackageCountGuard (runtime, read-only)', () => {
             dbListenerFailedPaths.clear();
         }
         expect((window as any).ZoeErrors.capture).not.toHaveBeenCalled();
+    });
+
+    it('A1006 ៖ ទូរស័ព្ទដេក ហើយភ្ញាក់វិញ (ទិន្នន័យលើអេក្រង់នៅចាស់) ➜ ម៉ោងដេកមិនរាប់ក្នុង ១០ នាទី ៖ Sync ទាន់មុនផុត ➜ គ្មាន ⚠️ ខុស', () => {
+        for (let minute = 0; minute < 3; minute++) lookOnce(now + minute * 60000);
+        const awake = now + 25 * 60000;
+        expect(lookOnce(awake), 'ជុំដំបូងក្រោយភ្ញាក់').toEqual([]);
+        expect((window as any).ZoeErrors.capture).not.toHaveBeenCalled();
+        expect(uiState.toasts).toEqual([]);
+        dataState.dailyRevenueData = { '2026-12-01': { totalCount: 28 } } as any;
+        for (let minute = 1; minute <= 12; minute++) expect(lookOnce(awake + minute * 60000)).toEqual([]);
+        expect((window as any).ZoeErrors.capture).not.toHaveBeenCalled();
+    });
+
+    it('A1006 ៖ ចន្លោះពិតនៅតែមាន ១០ នាទីក្រោយភ្ញាក់ ➜ រាយការណ៍ដដែល (ម្តង)', () => {
+        for (let minute = 0; minute < 3; minute++) lookOnce(now + minute * 60000);
+        const awake = now + 25 * 60000;
+        for (let minute = 0; minute < 10; minute++) expect(lookOnce(awake + minute * 60000), 'នាទីទី ' + minute).toEqual([]);
+        expect(lookOnce(awake + 10 * 60000).map((gap) => [gap.day, gap.gap])).toEqual([['2026-12-01', 1]]);
+        lookOnce(awake + 11 * 60000);
+        expect((window as any).ZoeErrors.capture).toHaveBeenCalledTimes(1);
     });
 
     it('ទិន្នន័យខូចធ្វើឲ្យអ្នកយាមបរាជ័យ ➜ មិនបោះកំហុសចូលជុំ 60 វិនាទី · Sentry data', () => {

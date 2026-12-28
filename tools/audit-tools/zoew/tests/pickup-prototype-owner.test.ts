@@ -82,7 +82,7 @@ describe('ការបញ្ជាក់ projection ក្រោយ pickup CAS',
         expect(intent).toBeTruthy();
         expect(patchPickupJournalEntry(intent, { stage: 'started', pickupResetEpoch: 0, allowedAddKeys: allowed })).toBe(true);
         const before = readPickupJournal().find(entry => entry.id === intent);
-        const owner = { db, sdk, generation: firebaseState.authGeneration, scope: liveShopScope(), uid: 'projection-owner', date: day, revision: 1, epoch: 0, intent };
+        const owner: any = { db, sdk, generation: firebaseState.authGeneration, scope: liveShopScope(), uid: 'projection-owner', date: day, revision: 1, epoch: 0, intent };
         const committed = await commitPickupMarks(day, [{ key, phoneKey: '012345678', closed }], false, true, undefined, owner);
         const ended = await endPickupIntent(intent, committed);
         return { committed, ended, writes, saved, before, after: readPickupJournal().find(entry => entry.id === intent), memory: dataState.dailyPickupData[day] };

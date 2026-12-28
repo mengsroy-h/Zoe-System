@@ -1,3 +1,5 @@
+import type { BackendDatabase, BackendSdk } from '../services/backend-types';
+
 export interface LedgerTotals {
     codDollar: number;
     dodDollar: number;
@@ -54,6 +56,26 @@ export interface PickupPreviousMark extends PickupMark {
     unknown?: boolean;
 }
 
+export interface PickupOwner {
+    db: BackendDatabase;
+    sdk: BackendSdk;
+    generation: number;
+    scope: string;
+    uid: string;
+    date: string;
+}
+
+export interface PickupFence extends PickupOwner {
+    revision: number;
+    epoch: number;
+    intent?: string;
+}
+
+export interface PickupContext extends PickupFence {
+    present: Record<string, string>;
+    presentKeys: string[];
+}
+
 export interface PickupApplied {
     scanDate?: string | null;
     marks?: PickupMark[];
@@ -62,7 +84,7 @@ export interface PickupApplied {
     commit?: Promise<unknown> | null;
     pickupCommit?: Promise<unknown> | null;
     earlier?: Promise<unknown> | null;
-    context?: unknown;
+    context?: PickupContext | Promise<PickupContext> | null;
     existingOnly?: boolean;
     compareRevision?: boolean;
     reverted?: boolean;

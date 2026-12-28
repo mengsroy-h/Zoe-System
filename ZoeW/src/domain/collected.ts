@@ -434,9 +434,11 @@ export function healPickupKeysLeftRow(itemId: string | undefined, applied: Picku
         if (applied.earlier) await dbOp(Promise.resolve(applied.earlier)).catch(() => null);
         const owner = await applied.context;
         if (!owner) return null;
+        const healDay = applied.scanDate;
+        if (!healDay) throw new TypeError('PICKUP_HEAL_DAY_MISSING');
         let seen: unknown = null;
         for (let attempt = 0; attempt < PICKUP_HEAL_TRIES; attempt++) {
-            const fence = await capturePickupContext(applied.scanDate, owner);
+            const fence = await capturePickupContext(healDay, owner);
             if (fence.revision === seen) return null;
             seen = fence.revision;
             const counted = (key: string) => Object.prototype.hasOwnProperty.call(fence.present, key);
@@ -455,8 +457,8 @@ export function healPickupKeysLeftRow(itemId: string | undefined, applied: Picku
             if (!repair.length) return settled;
             const back = repair.filter((m) => m.closed), drop = repair.filter((m) => !m.closed);
             if (back.length) admitPickupKeysClosedAgain(fence.intent, back.map((m) => m.key), history, views.trash);
-            if (drop.length) applyPickupMarksInMemory(applied.scanDate, drop, existingOnly);
-            if (await commitPickupMarks(applied.scanDate, repair, existingOnly, true, keep, fence, true, existingOnly) === true) return settled;
+            if (drop.length) applyPickupMarksInMemory(healDay, drop, existingOnly);
+            if (await commitPickupMarks(healDay, repair, existingOnly, true, keep, fence, true, existingOnly) === true) return settled;
         }
         return null;
     }).catch(() => null);
@@ -465,14 +467,14 @@ export function healPickupKeysLeftRow(itemId: string | undefined, applied: Picku
 
 export function revertPickupMarks(applied: PickupApplied | null | undefined, truthMarks?: PickupMark[] | null, refreshFromServer = false): PickupApplied | null {
     if (!applied || !applied.scanDate || !applied.previous || !applied.previous.length) return null;
-    const previous = applied.previous;
+    const previous = applied.previous, scanDate = applied.scanDate;
     if (refreshFromServer) {
         const rollbackDb = firebaseState.db;
         const rollbackGeneration = firebaseState.authGeneration;
         const commit = Promise.resolve(applied.context).then(async (owner) => {
             if (!owner) return null;
             await dbOp(Promise.resolve(applied.commit)).catch(() => null);
-            const fence = await capturePickupContext(applied.scanDate, owner);
+            const fence = await capturePickupContext(scanDate, owner);
             const views = await readPickupTruthViews();
             if (rollbackDb !== firebaseState.db || rollbackGeneration !== firebaseState.authGeneration) return null;
             const marks = pickupTruthMarks(applied.scanDate, previous.map((mark) => mark.key), views.history, views.trash);

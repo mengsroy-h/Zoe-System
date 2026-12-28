@@ -108,6 +108,17 @@
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
 
+### ZoeW [2.50.315] — 2026-12-28 · 📦 Type តឹងសម្រាប់ស្ថិតិ «យករួច» (ឥរិយាបថ App មិនប្តូរ)
+
+**ZoeW** (`zoew-v578` ➜ `zoew-v579`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ ការបិទ ការបើកវិញ Reset និងការស្ដារ រាប់ចំនួនកញ្ចប់ដដែល។
+
+- **`src/domain/pickup.ts`** ៖ កំណត់ត្រារង់ចាំ គម្រោងបិទ គម្រោងស្ដារ និងភស្តុតាងប្តូរស្ថានភាពរបស់ Barcode មាន type ច្បាស់។ `statistics.ts` ផ្តល់ type ម្ចាស់ session (`PickupOwner` · `PickupContext`) ដែល `collected.ts` និង `cleanup.ts` ប្រើរួម។
+
+#### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
+
+- អ្នកយាម ៖ `domain-strict-check.mjs` រាប់កំហុសក្នុង `pickup` ហើយ `domain-strict-check.test.ts` អនុញ្ញាតឲ្យលើកលែងតែ `cleanup`។
+- **ធ្វើដោយដៃ** ៖ គ្មាន។
+
 ### ZoeW [2.50.314] — 2026-12-28 · 📒 Type តឹងសម្រាប់បញ្ជីលុយប្រចាំថ្ងៃ និងប្រចាំខែ (ឥរិយាបថ App មិនប្តូរ)
 
 **ZoeW** (`zoew-v577` ➜ `zoew-v578`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ ការបូក ការកាត់ និងការស្ដារលុយផ្តល់លេខដដែល។
@@ -980,6 +991,15 @@ iPhone ៖ ផ្ទាំង Sign លេចមកដោយរលាយ (មិ�
 App បិទ ឬបណ្តាញដាច់ពេលការសម្អាតស្វ័យប្រវត្តិទើបចាប់ផ្តើមលើថ្ងៃ ឬខែដែលគ្មាន ring ➜ បើកវិញ ការស្កេន និងការរក្សាទុកដំណើរការធម្មតា (មុននេះ ៖ ហាង Firebase ពេលឧបករណ៍ផ្សេងស្កេនថ្ងៃនោះមុនបើកវិញ ឬឧបករណ៍គ្មាន Web Locks ➜ រាល់ការសរសេរ «រង់ចាំផ្ទៀងផ្ទាត់» រហូតម្ចាស់ចុច ☰ ឧបករណ៍ ➜ «លុបការសរសេររង់ចាំ» · ហាង Supabase ៖ ការផ្ញើម្តងទៀតត្រូវបដិសេធ ឬបើកវិញក្រោយ ២៤ ម៉ោងហើយថ្ងៃនោះប្រែ ➜ ដូចគ្នា)។ អ្នកយាម ៖ `tools/audit-tools/zoew/tests/cleanup-anchor-recovery.test.ts` (ថ្មី ១៣ ករណី · `cleanupLedgerPrior()` · `commitDailyRevenueDelta()` ពិត · Firebase `withTransactionOutcomeResolution` + native write recovery · Supabase adapter ពិត) ៖ `main` `d91ae18` FAIL ៦ · វិធី `txAdvisory` (`ad6b0cb`) FAIL ៧ លើ ១១ ករណីដំបូង · ក្រោយកែ 13/13។ សកម្មភាពដោយដៃ ៖ គ្មាន។ ជួរ anchor ដែល 2.50.264 កត់រួចលើឧបករណ៍សាកល្បង មានរាងដូចគ្នា ➜ បើក 2.50.265 ម្តង ➜ recovery ដោះស្រាយដោយខ្លួនឯង។ ករណីដែលនៅសល់ (ការសរសេរ ledger ផ្សេងគណនាលើ anchor ហើយ anchor មិនដែលចុះ ហើយឧបករណ៍ផ្សេងប្តូរថ្ងៃនោះមុនបើកវិញ) នៅ HOLD ដូចមុន ➜ «លុបការសរសេររង់ចាំ»។
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
+
+### 2026-12-28 · សំណើម្ចាស់គម្រោង ៖ `src/domain` ឆ្លង type តឹង · ជំហាន ៥ «យករួច» (ZoeW 2.50.315)
+
+- **ចំនួនវាស់បាន** ៖ ៣៨៨ កំហុសក្នុង `pickup` ➜ ០។ Type មិនបង្ហាញការរាប់ខុសណាមួយទេ។
+- **JS ដែលប្តូរ** ៖ `TypeError` គ្មានឈ្មោះក្លាយជា `PICKUP_TRUTH_BACKEND_MISSING` · `PICKUP_MOVE_BACKEND_MISSING` · `PICKUP_MARK_MISSING` · `PICKUP_HEAL_DAY_MISSING`។ `resumePickupIntents()` ដែលអានកំណត់ត្រាឡើងវិញ ហើយឃើញ `allowedAddKeys` បាត់ បោះ `PICKUP_ADMISSION_MISSING` ➜ កំណត់ត្រានៅដដែល ⛔ មិនចាត់ទុកថាគ្មានសិទ្ធិបន្ថែម key។
+- **ការធៀបចាប់កំហុសរបស់ខ្ញុំ ១** ៖ ការព្រាងដំបូងរបស់ `applyPickupMarksInMemory()` បោះកំហុសលើ mark `false` ដែលកូដចាស់រំលង ➜ កែមុន commit។
+- **តេស្តចាស់ ២ ប្តូរតែ type** ៖ `remove-pickup-key.test.ts` និង `pickup-prototype-owner.test.ts` បង្កើតទិន្នន័យខូចដោយចេតនា ➜ អថេរនោះប្រកាសជា `any`។ ការអះអាង និងទិន្នន័យមិនប្តូរ។
+- **ធៀបចាស់ និងថ្មី** ៖ ១១ ជុំចៃដន្យ (ជុំនីមួយៗ ៦០០ លំដាប់បិទ បើកវិញ ដក លុប ស្ដារ និង ២៥០០ ជុំទិន្នន័យខូច) ➜ លទ្ធផល ៧៦៤ ០០០ បន្ទាត់ដូចគ្នា។ SDK ក្លែងដំបូងអានបាន ទោះគ្មាន `db` ➜ កែឲ្យបោះ `TypeError` ដូច Firebase និង Supabase ពិត។ កំហុសដាក់ដោយចេតនា ១២ ៖ ចាប់បាន ១០ · មួយមិនប្តូរលទ្ធផល ព្រោះ `pickupClosePlanValid()` បដិសេធដដែល · មួយទៀតដាក់លើបន្ទាត់ដែលការធៀបមិនបានទៅដល់ (`pickupDone: false` ក្នុង `resumePickupIntents()`) ហើយបន្ទាត់នោះប្តូរតែឈ្មោះអថេរ។
+- **នៅសល់ ១** ៖ `cleanup` ៣២៧។
 
 ### 2026-12-28 · សំណើម្ចាស់គម្រោង ៖ `src/domain` ឆ្លង type តឹង · ជំហាន ៤ បញ្ជីលុយ (ZoeW 2.50.314)
 
@@ -2312,6 +2332,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/pickup-old-day-revert.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/pickup-pending-replay.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/pickup-protocol.test.ts` | — | ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/pickup-prototype-owner.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/pickup-reopen-delete-race.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/pickup-repair-truth-contract.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/pickup-reset-definite-outcome.test.ts` | ផ្នែក ២ | ផ្នែក ៨ |

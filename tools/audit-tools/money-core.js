@@ -133,6 +133,7 @@ function collectedTotalsOfDay(record) {
     }
 
 function recalcItemMoneyFromBarcodes(target) {
+        if (!target.barcodes) throw new TypeError('ROW_BARCODES_MISSING');
         target.cod = Math.round(target.barcodes.reduce((sum, b) => sum + (parseFloat(b.cod) || 0), 0) * 100) / 100;
         target.dod = Math.round(target.barcodes.reduce((sum, b) => sum + (parseFloat(b.dod) || 0), 0) * 100) / 100;
         target.price = Math.round((target.cod + target.dod) * 100) / 100;

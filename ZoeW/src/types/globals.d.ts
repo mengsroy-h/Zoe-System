@@ -42,6 +42,9 @@ declare global {
         standalone?: boolean;
     }
 
+    /** ចំនួនប្រាក់ និងត្រាពេលពី Server អាចជាលេខ អត្ថបទ ឬគ្មាន ➜ JavaScript បំប្លែងវាជាអត្ថបទដោយខ្លួនឯង (គ្មាន = NaN)។ */
+    function parseFloat(value: number | string | null | undefined): number;
+
     const ZoeErrors: ZoeErrorsApi | undefined;
     const ZoeLicense: ZoeLicenseApi | undefined;
     const XLSX: any;
@@ -57,3 +60,8 @@ declare global {
 }
 
 export {};
+
+/** `retryAsync` ដូចគ្នាគ្រប់តួអក្សរក្នុង App ទាំងពីរ ➜ type របស់ `lease` នៅទីនេះ មិនមែនក្នុងកូដទេ។ */
+declare module '../services/network' {
+    export function retryAsync<T>(fn: () => Promise<T>, attempts: number, delayMs: number, lease: { current(): boolean } | null): Promise<T>;
+}

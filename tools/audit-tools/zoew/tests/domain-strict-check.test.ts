@@ -8,7 +8,6 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ANY_ALLOWED, PENDING, inspectDomainStrict, strictOptions } from '../scripts/domain-strict-check.mjs';
 
-const START = ['cleanup'];
 const parsed = new Map();
 const source = (name: string) => readFileSync(path.resolve(__dirname, '../../../../ZoeW/src/domain', name + '.ts'), 'utf8');
 const swap = (name: string, from: string, to: string) => {
@@ -20,11 +19,11 @@ const inspect = (options = {}) => (inspectDomainStrict({ parsed, ...options }) a
 
 /** ករណីនីមួយៗ compile គម្រោងពិតម្តង ➜ ពិដានលំនាំដើម ៥ វិនាទី តឹងពេកលើម៉ាស៊ីន CI ដែលរត់តេស្តច្រើនស្របគ្នា។ */
 describe('domain-strict-check', { timeout: 60000 }, () => {
-    it('កូដបច្ចុប្បន្ន ៖ គ្មានបញ្ហា · បញ្ជីមិនទាន់ធ្វើ និង any ចាស់រួញបានតែរីកមិនបាន', () => {
+    it('កូដបច្ចុប្បន្ន ៖ គ្មានបញ្ហា · គ្មានឯកសារលើកលែង · any ចាស់រួញបានតែរីកមិនបាន', () => {
         const { chosen, problems } = inspect();
         expect(problems).toEqual([]);
-        expect(chosen).toEqual(expect.arrayContaining(['barcode', 'collected', 'ledger', 'origin-hold', 'package-count-guard', 'parcel', 'pickup', 'pickup-cleanup-batch', 'registry', 'trash-claim', 'trash-reason', 'unproven-write']));
-        expect(PENDING.filter((name) => !START.includes(name))).toEqual([]);
+        expect(chosen).toEqual(expect.arrayContaining(['barcode', 'cleanup', 'collected', 'ledger', 'origin-hold', 'package-count-guard', 'parcel', 'pickup', 'pickup-cleanup-batch', 'registry', 'trash-claim', 'trash-reason', 'unproven-write']));
+        expect(PENDING).toEqual([]);
         expect(Object.values(ANY_ALLOWED as Record<string, { count: number }>).reduce((sum, entry) => sum + entry.count, 0)).toBeLessThanOrEqual(3);
     });
 
@@ -42,9 +41,9 @@ describe('domain-strict-check', { timeout: 60000 }, () => {
     });
 
     it('កំហុសក្នុងឯកសារមិនទាន់ធ្វើ មិនរាប់ · ឯកសារដែលនាំចូលវានៅត្រូវពិនិត្យ', () => {
-        const { problems } = inspect({ overlay: { cleanup: source('cleanup') + '\nexport const looseExtra = (value) => value.any;\n' } });
-        expect(problems).toEqual([]);
-        expect(inspect({ pending: PENDING.filter((name) => name !== 'cleanup') }).problems.join('\n')).toContain('src/domain/cleanup.ts:');
+        const overlay = { cleanup: source('cleanup') + '\nexport const looseExtra = (value) => value.any;\n' };
+        expect(inspect({ overlay, pending: ['cleanup'] }).problems).toEqual([]);
+        expect(inspect({ overlay }).problems.join('\n')).toContain('src/domain/cleanup.ts:');
     });
 
     it('បញ្ជីហួសសម័យ ឬជម្រើសតឹងបិទ ➜ ក្រហម', () => {

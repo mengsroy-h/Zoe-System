@@ -3,9 +3,10 @@ import { liveShopScope } from '../core/shop-scope';
 import { TRASH_CONSUMPTIONS_ROOT, TRASH_GENERATION_MAX, trashConsumptionValid, type TrashConsumption } from '../domain/trash-generation';
 import { dbOp } from './network';
 import { txReadServerValue, txRestUrl } from './tx-outcome';
+import type { BackendDatabase, BackendSdk } from './backend-types';
 
 export type TrashGenerationOwner = {
-    db: typeof firebaseState.db; sdk: typeof firebaseState.fb; authGeneration: number; uid: string; scope: string;
+    db: BackendDatabase; sdk: BackendSdk; authGeneration: number; uid: string; scope: string;
 };
 
 export function captureTrashGenerationOwner(): TrashGenerationOwner | null {
@@ -15,7 +16,7 @@ export function captureTrashGenerationOwner(): TrashGenerationOwner | null {
         && typeof owner.scope === 'string' && owner.scope.length > 0 && owner.scope.length <= 2048 ? owner : null;
 }
 
-export function trashGenerationOwnerCurrent(owner: TrashGenerationOwner) {
+export function trashGenerationOwnerCurrent(owner: TrashGenerationOwner | null | undefined) {
     return !!owner && owner.db === firebaseState.db && owner.sdk === firebaseState.fb && owner.authGeneration === firebaseState.authGeneration
         && owner.uid === firebaseState.auth?.currentUser?.uid && owner.scope === liveShopScope();
 }

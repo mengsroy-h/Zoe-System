@@ -3,7 +3,7 @@
  *
  * ឯកសារ domain ខ្លះទាញ import រាប់រយឯកសារ ➜ ដាក់ក្នុង `tsconfig.domain-strict.json` ត្រង់ៗ នឹងរាប់កំហុសរបស់ App ទាំងមូល។
  * ឧបករណ៍នេះបើកជម្រើសតឹងដដែល (អានពី tsconfig នោះ) តែ **រាប់កំហុសតែក្នុងឯកសារដែលជ្រើស** ៖ គ្រប់ឯកសារក្នុង `src/domain`
- * លើកលែង `PENDING` ➜ ឯកសារថ្មីត្រូវតឹងដោយស្វ័យប្រវត្តិ។ ពេលឯកសារមួយតឹងរួច លុបវាចេញពី `PENDING`។
+ * លើកលែង `PENDING` ➜ ឯកសារថ្មីត្រូវតឹងដោយស្វ័យប្រវត្តិ។ `PENDING` ទទេ ៖ គ្រប់ឯកសារតឹងរួច ⛔ កុំបន្ថែមឈ្មោះចូលវិញ។
  *
  * ⛔ `any` · `!` · `@ts-ignore` លាក់កំហុសជំនួសឲ្យការកែវា ➜ ក្រហមដែរ។ `ANY_ALLOWED` ជាចំនួន `any` ចាស់ដែលមានហេតុ ៖ រួញបាន តែរីកមិនបាន។
  *
@@ -22,7 +22,8 @@ const DOMAIN = APP + '/src/domain/';
 const CONFIG = posix(path.resolve(HERE, '../tsconfig.domain-strict.json'));
 const STRICT_FLAGS = ['strictNullChecks', 'noImplicitAny', 'useUnknownInCatchVariables'];
 
-export const PENDING = ['cleanup'];
+/** @type {string[]} */
+export const PENDING = [];
 
 export const ANY_ALLOWED = {
     'registry-purge-proof': { count: 1, why: 'registryPurgeReceiptValid() ពិនិត្យរូបរាងទិន្នន័យឆៅដោយខ្លួនឯង' },
@@ -103,5 +104,5 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
         console.error(`⛔ domain-strict ៖ ${problems.length} បញ្ហា\n  ` + problems.join('\n  '));
         process.exit(1);
     }
-    console.log(`✅ domain-strict ៖ ${chosen.length} ឯកសារក្នុង src/domain ឆ្លង type តឹង · នៅសល់ ${PENDING.length} (${PENDING.join(' · ')})`);
+    console.log(`✅ domain-strict ៖ ${chosen.length} ឯកសារក្នុង src/domain ឆ្លង type តឹង · ${PENDING.length ? `នៅសល់ ${PENDING.length} (${PENDING.join(' · ')})` : 'គ្មានឯកសារលើកលែង'}`);
 }

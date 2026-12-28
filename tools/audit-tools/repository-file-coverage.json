@@ -6395,6 +6395,9 @@
     "tools/audit-tools/zoew/tests/supabase-server-clock.test.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/supabase-docs-cache-link.test.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/zto-list-money-cents.test.ts": {
       "policy": "zoew-self-verification"
     },

@@ -22,7 +22,7 @@ const DOMAIN = APP + '/src/domain/';
 const CONFIG = posix(path.resolve(HERE, '../tsconfig.domain-strict.json'));
 const STRICT_FLAGS = ['strictNullChecks', 'noImplicitAny', 'useUnknownInCatchVariables'];
 
-export const PENDING = ['cleanup', 'ledger', 'pickup'];
+export const PENDING = ['cleanup', 'pickup'];
 
 export const ANY_ALLOWED = {
     'registry-purge-proof': { count: 1, why: 'registryPurgeReceiptValid() ពិនិត្យរូបរាងទិន្នន័យឆៅដោយខ្លួនឯង' },

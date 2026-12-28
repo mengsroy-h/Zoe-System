@@ -108,6 +108,17 @@
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
 
+### ZoeW [2.50.314] — 2026-12-28 · 📒 Type តឹងសម្រាប់បញ្ជីលុយប្រចាំថ្ងៃ និងប្រចាំខែ (ឥរិយាបថ App មិនប្តូរ)
+
+**ZoeW** (`zoew-v577` ➜ `zoew-v578`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ ការបូក ការកាត់ និងការស្ដារលុយផ្តល់លេខដដែល។
+
+- **`src/domain/ledger.ts`** ៖ ដាក់ type ពេញលើ function ទាំងអស់ រួមមានសាលក្រមកាត់លុយ ភស្តុតាងក្នុង record និងកំណត់ត្រារង់ចាំ។
+
+#### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
+
+- អ្នកយាម ៖ `domain-strict-check.mjs` ពិនិត្យ `ledger` ដែរ ហើយ `tools/audit-tools/zoew/tests/domain-strict-check.test.ts` ទុកការលើកលែងតែ `pickup` និង `cleanup`។
+- **ធ្វើដោយដៃ** ៖ គ្មាន។
+
 ### ZoeW [2.50.313] — 2026-12-28 · 🏷️ Type តឹងសម្រាប់ Barcode បញ្ជីចុះឈ្មោះ ការកក់ធុងសំរាម និង «យករួច» (ឥរិយាបថ App មិនប្តូរ)
 
 **ZoeW** (`zoew-v576` ➜ `zoew-v577`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ អេក្រង់ លុយ និងការរាប់ដំណើរការដូចដើម។
@@ -969,6 +980,14 @@ iPhone ៖ ផ្ទាំង Sign លេចមកដោយរលាយ (មិ�
 App បិទ ឬបណ្តាញដាច់ពេលការសម្អាតស្វ័យប្រវត្តិទើបចាប់ផ្តើមលើថ្ងៃ ឬខែដែលគ្មាន ring ➜ បើកវិញ ការស្កេន និងការរក្សាទុកដំណើរការធម្មតា (មុននេះ ៖ ហាង Firebase ពេលឧបករណ៍ផ្សេងស្កេនថ្ងៃនោះមុនបើកវិញ ឬឧបករណ៍គ្មាន Web Locks ➜ រាល់ការសរសេរ «រង់ចាំផ្ទៀងផ្ទាត់» រហូតម្ចាស់ចុច ☰ ឧបករណ៍ ➜ «លុបការសរសេររង់ចាំ» · ហាង Supabase ៖ ការផ្ញើម្តងទៀតត្រូវបដិសេធ ឬបើកវិញក្រោយ ២៤ ម៉ោងហើយថ្ងៃនោះប្រែ ➜ ដូចគ្នា)។ អ្នកយាម ៖ `tools/audit-tools/zoew/tests/cleanup-anchor-recovery.test.ts` (ថ្មី ១៣ ករណី · `cleanupLedgerPrior()` · `commitDailyRevenueDelta()` ពិត · Firebase `withTransactionOutcomeResolution` + native write recovery · Supabase adapter ពិត) ៖ `main` `d91ae18` FAIL ៦ · វិធី `txAdvisory` (`ad6b0cb`) FAIL ៧ លើ ១១ ករណីដំបូង · ក្រោយកែ 13/13។ សកម្មភាពដោយដៃ ៖ គ្មាន។ ជួរ anchor ដែល 2.50.264 កត់រួចលើឧបករណ៍សាកល្បង មានរាងដូចគ្នា ➜ បើក 2.50.265 ម្តង ➜ recovery ដោះស្រាយដោយខ្លួនឯង។ ករណីដែលនៅសល់ (ការសរសេរ ledger ផ្សេងគណនាលើ anchor ហើយ anchor មិនដែលចុះ ហើយឧបករណ៍ផ្សេងប្តូរថ្ងៃនោះមុនបើកវិញ) នៅ HOLD ដូចមុន ➜ «លុបការសរសេររង់ចាំ»។
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
+
+### 2026-12-28 · សំណើម្ចាស់គម្រោង ៖ `src/domain` ឆ្លង type តឹង · ជំហាន ៤ បញ្ជីលុយ (ZoeW 2.50.314)
+
+- **មុនកែ** ៖ `ledger` មាន ២២៩ កំហុស type ➜ ០។ មិនឃើញកំហុសពិតក្នុងការគណនាទេ។
+- **JS ដែលប្តូរ** ៖ កូដចាស់អានតម្លៃទទេ ហើយ JavaScript បោះ `TypeError` ខ្លួនឯង · កូដថ្មីពិនិត្យមុន ហើយបោះ `TypeError` ដែលមានឈ្មោះ (`LEDGER_BACKEND_MISSING` · `LEDGER_AMOUNTS_MISSING` · `LEDGER_UNDO_ENTRY_MISSING`) ⛔ មិនចាត់ទុកចំនួនទទេជាសូន្យទេ។
+- **`ledger-native-retry-identity.test.ts`** ៖ Server ក្លែងក្នុង test នេះខ្វះ `firebaseState.db` ➜ បន្ថែមវា ព្រោះ `commitDailyRevenueDelta()` ពិនិត្យ db មុនប្រើ។ ការអះអាងរបស់ test មិនប្តូរ។ SDK ពិតទាំងពីរបោះ `TypeError` ពេលគ្មាន db ដូចគ្នា។
+- **ធៀបចាស់ និងថ្មី** ៖ ប្រហែល ៤៨៧ ០០០ ការហៅ និង ១១ ៦០០ លំដាប់ការងារ (បូក ដក កែ ស្ដារ · ចម្លើយបាត់ · សរសេរស្ទួន · ដាច់ហើយភ្ជាប់វិញ · ប្តូរ session) ➜ គ្មានលទ្ធផលណាខុសគ្នា។ កំហុសដាក់ដោយចេតនា ១០ ត្រូវចាប់បានទាំងអស់។
+- **នៅសល់ ២** ៖ `pickup` ៣៨៨ · `cleanup` ៣២៧។
 
 ### 2026-12-28 · សំណើម្ចាស់គម្រោង ៖ `src/domain` ឆ្លង type តឹង · ជំហាន ៣ Barcode · បញ្ជី · ការកក់ · យករួច (ZoeW 2.50.313)
 
@@ -2165,7 +2184,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/layout-react-node-ownership.test.tsx` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/ledger-event-once.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/ledger-late-session-notice.test.ts` | — | ផ្នែក ៩ |
-| `tools/audit-tools/zoew/tests/ledger-native-retry-identity.test.ts` | — | ផ្នែក ៨ |
+| `tools/audit-tools/zoew/tests/ledger-native-retry-identity.test.ts` | ផ្នែក ២ | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/ledger-not-applied-retry.test.ts` | — | ផ្នែក ៧ · ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/ledger-op-ring.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/ledger-replay-companion.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |

@@ -2734,6 +2734,21 @@
     "tools/audit-tools/zoew/tests/remove-interruptions-supabase.test.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/delete-interruptions-firebase.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/delete-interruptions-supabase.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/scan-interruptions-firebase.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/scan-interruptions-supabase.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/restore-delete-gap.test.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/second-tap-browser.test.ts": {
       "policy": "zoew-self-verification"
     },

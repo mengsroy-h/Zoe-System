@@ -453,6 +453,204 @@ export async function toggleCloseStatus(id?) {
     }
 }
 
+function openDeletion(id, opts, clock, say, shownRow) {
+    const generationOwner = captureTrashGenerationOwner();
+    const deleteDb = firebaseState.db;
+    const deleteGeneration = firebaseState.authGeneration;
+    const deleteMode = opts && ['palm', 'cookie', 'local'].includes(opts.trashMode) ? opts.trashMode : getManualZtoTrashMode();
+    const deleteIsCurrent = () => trashGenerationOwnerCurrent(generationOwner) && firebaseState.db === deleteDb && firebaseState.authGeneration === deleteGeneration;
+    const trashClaim = beginTrashClaim(id);
+    return {
+        id, clock, say, generationOwner, deleteMode, deleteIsCurrent, trashClaim, claimToken: trashClaim.token, settleClaim: trashClaim.settle,
+        claimedWhole: null, clearClaimBlocked: false, restoreClaimBlocked: false, claimBusy: false,
+        preparedTrash: null, plannedSource: null, shownRow, operation: null
+    };
+}
+
+function noteDeleteSessionSwitch(deletion) {
+    const { id, preparedTrash, operation } = deletion;
+    try { patchCleanupJournalEntry(preparedTrash?.id || id, { switchReported: true }, preparedTrash, operation?.scope); } catch (journalErr) {}
+    if (window.ZoeErrors) ZoeErrors.capture(new Error('Delete stopped after a database switch'), { zone: 'data', context: 'deleteSingleItem session switch', itemId: id });
+}
+
+function dropShownRow(deletion) {
+    const shownAt = dataState.scanHistory.indexOf(deletion.shownRow);
+    if (shownAt !== -1) dataState.scanHistory.splice(shownAt, 1);
+}
+
+function deletionUpdaterOf(deletion) {
+    const { clock, claimToken, deleteIsCurrent } = deletion;
+    const deleteUpdater: any = (currentItem) => {
+        deletion.claimedWhole = null;
+        if (!deleteIsCurrent() || !clock.current()) return;
+        deletion.clearClaimBlocked = false;
+        deletion.restoreClaimBlocked = false;
+        deletion.claimBusy = false;
+        if (!currentItem) return currentItem;
+        if (rowOperationActive(currentItem)) { deletion.claimBusy = true; return; }
+        if (currentItem.clearClaim) {
+            deletion.clearClaimBlocked = true;
+            return currentItem;
+        }
+        if (itemHasRestoreMarkers(currentItem)) {
+            deletion.restoreClaimBlocked = true;
+            return;
+        }
+        normalizeBarcodesOf(currentItem);
+        const now = getServerNow();
+        const list = barcodeEntriesOf(currentItem.barcodes).map(({ barcode }) => barcode);
+        if (!list.every((b) => trashClaimOwned(b, claimToken, now))) {
+            deletion.claimBusy = true;
+            return;
+        }
+        if (!cleanupAdmissionMatches(deletion.plannedSource, currentItem)) { deletion.claimBusy = true; return; }
+        deletion.claimedWhole = currentItem;
+        return null;
+    };
+    deleteUpdater.txOutcomeWitness = (server) => (barcodeEntriesOf(server && server.barcodes)
+        .some(({ barcode }) => barcode && barcode.trashClaim === claimToken) ? 'not-applied' : 'applied');
+    return deleteUpdater;
+}
+
+function deletedTrashOf(deletion) {
+    const { claimedWhole, preparedTrash, deleteMode } = deletion;
+    const removed = stripHistoryOnlyMarkers({ ...claimedWhole, id: preparedTrash.id, trashGeneration: preparedTrash.trashGeneration });
+    removed.deletedAt = preparedTrash ? preparedTrash.deletedAt : getServerNow();
+    removed.isFromDeletion = true;
+    removed.trashReason = 'delete';
+    stampTrashPolicy(removed, preparedTrash?.trashMode || deleteMode);
+    if (Array.isArray(removed.barcodes)) {
+        removed.barcodes = removed.barcodes.map(b => ({ ...b, isFromDeletion: true }));
+    }
+    return removed;
+}
+
+async function returnUnsavedDeletion(deletion, removed, trashSend, trashErr) {
+    const { id, say, claimedWhole, deleteIsCurrent } = deletion;
+    const staleIdx = dataState.deletedItems.findIndex(i => i.id === removed.id);
+    if (staleIdx !== -1) dataState.deletedItems.splice(staleIdx, 1);
+    console.error('Trash write permanently failed for deleteSingleItem of', id, trashErr);
+    if (!deleteIsCurrent()) { noteDeleteSessionSwitch(deletion); return; }
+    if (trashSend.holds(trashErr)) {
+        if (window.ZoeErrors) ZoeErrors.capture(new Error('Delete trash held after the history row was deleted'), { zone: 'data', context: 'deleteSingleItem trash held', itemId: id, cause: trashErr?.message });
+        say('⏳ ការលុបកំពុងរង់ចាំការផ្ទៀងជំនាន់ធុងសំរាម។');
+        return;
+    }
+    if (window.ZoeErrors) ZoeErrors.capture(trashErr, { zone: 'data', context: 'deleteSingleItem trash write failed after retries', itemId: id });
+    const returned = (tell) => {
+        refreshCurrentHistoryView();
+        updateRecentPhonesList();
+        tell("⚠️ លុបមិនបានជោគជ័យ! ទិន្នន័យត្រូវបានត្រឡប់មកវិញ សូមសាកល្បងម្តងទៀត។");
+    };
+    let restoreOk = false;
+    try {
+        await restoreClaimedItemToScanHistory(id, claimedWhole, null);
+        restoreOk = true;
+        clearCleanupJournalEntry(removed.id, removed);
+    } catch (restoreErr) {
+        if (awaitReturnedItem(restoreErr, removed, deleteIsCurrent, () => returned(showToast), 'deleteSingleItem')) {
+            say('⏳ បណ្តាញឆ្លើយមិនចេញ — App នឹងលុបកញ្ចប់នេះឲ្យចប់ ឬដាក់វាត្រឡប់ចូលបញ្ជីដោយស្វ័យប្រវត្តិ ពេលបណ្តាញមកវិញ។ សូម Sync មុនលុបម្តងទៀត។');
+            return;
+        }
+        console.error('Failed to restore item to scan history after trash write failure for', id, restoreErr);
+        if (window.ZoeErrors) ZoeErrors.capture(restoreErr, { zone: 'data', context: 'deleteSingleItem restore-after-trash-failure also failed', itemId: id });
+        showToast('⚠️ បញ្ហាធ្ងន់ធ្ងរ៖ ទិន្នន័យ ' + id + ' អាចនឹងបាត់! សូមប្រាប់ Admin ត្រួតពិនិត្យភ្លាមៗ');
+    }
+    if (restoreOk) returned(say);
+}
+
+function saveDeletedTrash(deletion, removed, trashWrite) {
+    const { deleteIsCurrent } = deletion;
+    const trashSend = trashSendTracker();
+    return notifyIfSlow(retryAsync(() => (deleteIsCurrent() ? trashSend.claim(claimCleanupTrashSlot(removed, false, deletion.operation, deletion.generationOwner)) : Promise.reject(Object.assign(new Error('Delete session changed'), { noRetry: true }))), 4, 1500, captureConnectionOperation()),
+        TRASH_WRITE_SLOW_NOTICE_MS,
+        "⏳ បណ្តាញឆ្លើយមិនចេញ — កំពុងរក្សាទុកការលុប… សូមកុំបិទ App។").then(() => {
+        trashWrite.saved = true;
+    }).catch((trashErr) => returnUnsavedDeletion(deletion, removed, trashSend, trashErr));
+}
+
+async function finishDeletion(deletion, result, late) {
+    const { say, deleteIsCurrent, settleClaim } = deletion;
+    settleClaim(!!(result && result.committed && deletion.claimedWhole));
+    if (!deleteIsCurrent()) {
+        if (deletion.claimedWhole) noteDeleteSessionSwitch(deletion);
+        return 'stale';
+    }
+    if (!deletion.claimedWhole) {
+        if (deletion.preparedTrash) clearCleanupJournalEntry(deletion.preparedTrash.id, deletion.preparedTrash);
+        if (!deletion.clearClaimBlocked) dropShownRow(deletion);
+        refreshCurrentHistoryView();
+        updateRecentPhonesList();
+        say(deletion.clearClaimBlocked ? "⚠️ ធាតុនេះកំពុងត្រូវបានលុបជាក្រុមដោយសុវត្ថិភាព។ សូមរង់ចាំបន្តិច។" : "⚠️ ទិន្នន័យនេះត្រូវបានលុបដោយឧបករណ៍ផ្សេងរួចហើយ!");
+        return deletion.clearClaimBlocked ? 'blocked' : 'missing';
+    }
+    dropShownRow(deletion);
+    const removed = deletedTrashOf(deletion);
+    dataState.deletedItems.unshift(removed);
+    refreshCurrentHistoryView();
+    updateRecentPhonesList();
+
+    const trashWrite = { saved: false };
+    await saveDeletedTrash(deletion, removed, trashWrite);
+    if (!trashWrite.saved) return 'failed';
+    if (!deleteIsCurrent()) return 'stale';
+    clearCleanupJournalEntry(removed.id, removed);
+    if (late) showToast("✅ បណ្តាញត្រឡប់មកវិញ — បានលុបទៅធុងសំរាមបណ្តោះអាសន្ន!");
+    else say("✅ បានលុបទៅធុងសំរាមបណ្តោះអាសន្ន!");
+    return 'deleted';
+}
+
+function armLateDeletion(deletion, deleteTx) {
+    const { id, deleteIsCurrent, settleClaim } = deletion;
+    armLateCommit(deleteTx, async (late) => {
+        try { return await finishDeletion(deletion, late, true); } finally { releaseCleanupOperation(id, deletion.operation); }
+    }, (lateErr, lateResult) => {
+        settleClaim(false);
+        if (deleteIsCurrent() && (lateErr?.txOutcome === 'not-applied' || !lateErr && lateResult?.committed === false) && deletion.preparedTrash) {
+            clearCleanupJournalEntry(deletion.preparedTrash.id, deletion.preparedTrash);
+        }
+        releaseCleanupOperation(id, deletion.operation);
+        refreshCurrentHistoryView();
+        updateRecentPhonesList();
+        showToast(deletion.restoreClaimBlocked
+            ? "⏳ កញ្ចប់នេះកំពុងស្តារពីធុងសំរាម — សូមបញ្ចប់ការស្តារ (⏳🔄 ក្នុង 🗑️) រួចសាកលុបម្តងទៀត។"
+            : "⚠️ លុបមិនបានជោគជ័យ! សូមសាកល្បងម្តងទៀត។");
+        if (lateErr && window.ZoeErrors) ZoeErrors.capture(lateErr, { zone: 'data', context: 'deleteSingleItem late transaction failed', itemId: id });
+    }, 'deleteSingleItem');
+}
+
+function showDeletionRefused(deletion, claim) {
+    const { say, settleClaim } = deletion;
+    if (claim.state === 'none') {
+        settleClaim(true);
+        dropShownRow(deletion);
+        refreshCurrentHistoryView();
+        updateRecentPhonesList();
+        say("⚠️ ទិន្នន័យនេះត្រូវបានលុបដោយឧបករណ៍ផ្សេងរួចហើយ!");
+        return 'missing';
+    }
+    refreshCurrentHistoryView();
+    if (claim.state === 'busy' || claim.blocked) {
+        say(claim.reason === 'restore'
+            ? "⏳ កញ្ចប់នេះកំពុងស្តារពីធុងសំរាម — សូមបញ្ចប់ការស្តារ (⏳🔄 ក្នុង 🗑️) រួចសាកលុបម្តងទៀត។"
+            : "⏳ ទិន្នន័យនេះកំពុងដំណើរការ (ស្តារ · ដក · សម្អាត · លុបជាក្រុម) — សូមរង់ចាំបន្តិច រួចសាកលុបម្តងទៀត។");
+        return 'blocked';
+    }
+    say("⚠️ លុបមិនបានជោគជ័យ! សូមសាកល្បងម្តងទៀត។");
+    return 'failed';
+}
+
+function prepareDeletedTrash(deletion) {
+    const { id, plannedSource, operation } = deletion;
+    const preparedTrash = deletion.preparedTrash = stripHistoryOnlyMarkers({ ...plannedSource, id: operation.trashTargetId, trashGeneration: operation.trashGeneration,
+        deletedAt: operation.deletedAt, isFromDeletion: true, trashReason: 'delete',
+        barcodes: Array.isArray(plannedSource.barcodes) ? plannedSource.barcodes.map(barcode => ({ ...barcode, isFromDeletion: true })) : plannedSource.barcodes });
+    stampTrashPolicy(preparedTrash, deletion.deleteMode);
+    markCleanupJournalLive(preparedTrash.id, operation);
+    noteCleanupJournalEntry({ id, reason: 'delete', journalId: operation.journalId, journalAt: getServerNow(), stage: CLEANUP_STAGE_SLOT, trashItem: preparedTrash, revenue: null });
+    if (!readCleanupJournal().some(entry => entry.trashItem.id === preparedTrash.id && entry.trashItem.trashGeneration === preparedTrash.trashGeneration && entry.trashItem.deletedAt === preparedTrash.deletedAt)) throw new Error('write_journal_unavailable');
+}
+
 export async function deleteSingleItem(id, opts?) {
     const clock = captureClockOperation();
     if (!clock.current()) return 'blocked';
@@ -483,220 +681,55 @@ export async function deleteSingleItem(id, opts?) {
         return 'failed';
     }
 
-    const generationOwner = captureTrashGenerationOwner();
-    const deleteDb = firebaseState.db;
-    const deleteGeneration = firebaseState.authGeneration;
-    const deleteMode = opts && ['palm', 'cookie', 'local'].includes(opts.trashMode) ? opts.trashMode : getManualZtoTrashMode();
-    const deleteIsCurrent = () => trashGenerationOwnerCurrent(generationOwner) && firebaseState.db === deleteDb && firebaseState.authGeneration === deleteGeneration;
-    const noteDeleteSessionSwitch = () => {
-        try { patchCleanupJournalEntry(preparedTrash?.id || id, { switchReported: true }, preparedTrash, operation?.scope); } catch (journalErr) {}
-        if (window.ZoeErrors) ZoeErrors.capture(new Error('Delete stopped after a database switch'), { zone: 'data', context: 'deleteSingleItem session switch', itemId: id });
-    };
-    let claimedWhole = null;
-    let clearClaimBlocked = false;
-    let restoreClaimBlocked = false;
-    let claimBusy = false;
-    let preparedTrash = null;
-    let plannedSource = null;
-    let shownRow = dataState.scanHistory[index];
-    const trashClaim = beginTrashClaim(id);
-    const claimToken = trashClaim.token;
-    const settleClaim = trashClaim.settle;
+    const deletion = openDeletion(id, opts, clock, say, dataState.scanHistory[index]);
+    const { generationOwner, deleteIsCurrent, trashClaim, claimToken, settleClaim } = deletion;
     let pendingDelete = false;
-    let operation = null;
-    const releaseDelete = () => releaseCleanupOperation(id, operation);
-    const deleteUpdater: any = (currentItem) => {
-        claimedWhole = null;
-        if (!deleteIsCurrent() || !clock.current()) return;
-        clearClaimBlocked = false;
-        restoreClaimBlocked = false;
-        claimBusy = false;
-        if (!currentItem) return currentItem;
-        if (rowOperationActive(currentItem)) { claimBusy = true; return; }
-        if (currentItem.clearClaim) {
-            clearClaimBlocked = true;
-            return currentItem;
-        }
-        if (itemHasRestoreMarkers(currentItem)) {
-            restoreClaimBlocked = true;
-            return;
-        }
-        normalizeBarcodesOf(currentItem);
-        const now = getServerNow();
-        const list = barcodeEntriesOf(currentItem.barcodes).map(({ barcode }) => barcode);
-        if (!list.every((b) => trashClaimOwned(b, claimToken, now))) {
-            claimBusy = true;
-            return;
-        }
-        if (!cleanupAdmissionMatches(plannedSource, currentItem)) { claimBusy = true; return; }
-        claimedWhole = currentItem;
-        return null;
-    };
-    deleteUpdater.txOutcomeWitness = (server) => (barcodeEntriesOf(server && server.barcodes)
-        .some(({ barcode }) => barcode && barcode.trashClaim === claimToken) ? 'not-applied' : 'applied');
-    const finishDelete = async (result, late) => {
-        settleClaim(!!(result && result.committed && claimedWhole));
-        if (!deleteIsCurrent()) {
-            if (claimedWhole) noteDeleteSessionSwitch();
-            return 'stale';
-        }
-        if (!claimedWhole) {
-            if (preparedTrash) clearCleanupJournalEntry(preparedTrash.id, preparedTrash);
-            if (!clearClaimBlocked) {
-                const staleIdx = dataState.scanHistory.indexOf(shownRow);
-                if (staleIdx !== -1) dataState.scanHistory.splice(staleIdx, 1);
-            }
-            refreshCurrentHistoryView();
-            updateRecentPhonesList();
-            say(clearClaimBlocked ? "⚠️ ធាតុនេះកំពុងត្រូវបានលុបជាក្រុមដោយសុវត្ថិភាព។ សូមរង់ចាំបន្តិច។" : "⚠️ ទិន្នន័យនេះត្រូវបានលុបដោយឧបករណ៍ផ្សេងរួចហើយ!");
-            return clearClaimBlocked ? 'blocked' : 'missing';
-        }
-        const localIdx = dataState.scanHistory.indexOf(shownRow);
-        if (localIdx !== -1) dataState.scanHistory.splice(localIdx, 1);
-
-        const removed = stripHistoryOnlyMarkers({ ...claimedWhole, id: preparedTrash.id, trashGeneration: preparedTrash.trashGeneration });
-        removed.deletedAt = preparedTrash ? preparedTrash.deletedAt : getServerNow();
-        removed.isFromDeletion = true;
-        removed.trashReason = 'delete';
-        stampTrashPolicy(removed, preparedTrash?.trashMode || deleteMode);
-        if (Array.isArray(removed.barcodes)) {
-            removed.barcodes = removed.barcodes.map(b => ({ ...b, isFromDeletion: true }));
-        }
-
-        dataState.deletedItems.unshift(removed);
-        refreshCurrentHistoryView();
-        updateRecentPhonesList();
-
-        let trashSaved = false;
-        const trashSend = trashSendTracker();
-        await notifyIfSlow(retryAsync(() => (deleteIsCurrent() ? trashSend.claim(claimCleanupTrashSlot(removed, false, operation, generationOwner)) : Promise.reject(Object.assign(new Error('Delete session changed'), { noRetry: true }))), 4, 1500, captureConnectionOperation()),
-            TRASH_WRITE_SLOW_NOTICE_MS,
-            "⏳ បណ្តាញឆ្លើយមិនចេញ — កំពុងរក្សាទុកការលុប… សូមកុំបិទ App។").then(() => {
-            trashSaved = true;
-        }).catch(async (trashErr) => {
-            const staleIdx = dataState.deletedItems.findIndex(i => i.id === removed.id);
-            if (staleIdx !== -1) dataState.deletedItems.splice(staleIdx, 1);
-            console.error('Trash write permanently failed for deleteSingleItem of', id, trashErr);
-            if (!deleteIsCurrent()) { noteDeleteSessionSwitch(); return; }
-            if (trashSend.holds(trashErr)) {
-                if (window.ZoeErrors) ZoeErrors.capture(new Error('Delete trash held after the history row was deleted'), { zone: 'data', context: 'deleteSingleItem trash held', itemId: id, cause: trashErr?.message });
-                say('⏳ ការលុបកំពុងរង់ចាំការផ្ទៀងជំនាន់ធុងសំរាម។');
-                return;
-            }
-            if (window.ZoeErrors) ZoeErrors.capture(trashErr, { zone: 'data', context: 'deleteSingleItem trash write failed after retries', itemId: id });
-            const returned = (tell) => {
-                refreshCurrentHistoryView();
-                updateRecentPhonesList();
-                tell("⚠️ លុបមិនបានជោគជ័យ! ទិន្នន័យត្រូវបានត្រឡប់មកវិញ សូមសាកល្បងម្តងទៀត។");
-            };
-            let restoreOk = false;
-            try {
-                await restoreClaimedItemToScanHistory(id, claimedWhole, null);
-                restoreOk = true;
-                clearCleanupJournalEntry(removed.id, removed);
-            } catch (restoreErr) {
-                if (awaitReturnedItem(restoreErr, removed, deleteIsCurrent, () => returned(showToast), 'deleteSingleItem')) {
-                    say('⏳ បណ្តាញឆ្លើយមិនចេញ — App នឹងលុបកញ្ចប់នេះឲ្យចប់ ឬដាក់វាត្រឡប់ចូលបញ្ជីដោយស្វ័យប្រវត្តិ ពេលបណ្តាញមកវិញ។ សូម Sync មុនលុបម្តងទៀត។');
-                    return;
-                }
-                console.error('Failed to restore item to scan history after trash write failure for', id, restoreErr);
-                if (window.ZoeErrors) ZoeErrors.capture(restoreErr, { zone: 'data', context: 'deleteSingleItem restore-after-trash-failure also failed', itemId: id });
-                showToast('⚠️ បញ្ហាធ្ងន់ធ្ងរ៖ ទិន្នន័យ ' + id + ' អាចនឹងបាត់! សូមប្រាប់ Admin ត្រួតពិនិត្យភ្លាមៗ');
-            }
-            if (restoreOk) returned(say);
-        });
-        if (!trashSaved) return 'failed';
-        if (!deleteIsCurrent()) return 'stale';
-        clearCleanupJournalEntry(removed.id, removed);
-        if (late) showToast("✅ បណ្តាញត្រឡប់មកវិញ — បានលុបទៅធុងសំរាមបណ្តោះអាសន្ន!");
-        else say("✅ បានលុបទៅធុងសំរាមបណ្តោះអាសន្ន!");
-        return 'deleted';
-    };
     try {
-        operation = beginCleanupOperation(id);
+        deletion.operation = beginCleanupOperation(id);
         await trashClaim.start();
         if (!clock.current()) return 'blocked';
         const claim: any = await claimTrashBarcodes(id, claimToken, (current) => barcodeEntriesOf(current.barcodes).map(({ barcode }) => barcode && barcode.code).filter(Boolean), true);
         if (!deleteIsCurrent()) return 'stale';
         if (!clock.current()) return 'blocked';
-        if (claim.state !== 'idle' && (claim.state !== 'claimed' || claim.blocked)) {
-            if (claim.state === 'none') {
-                settleClaim(true);
-                const goneIdx = dataState.scanHistory.indexOf(shownRow);
-                if (goneIdx !== -1) dataState.scanHistory.splice(goneIdx, 1);
-                refreshCurrentHistoryView();
-                updateRecentPhonesList();
-                say("⚠️ ទិន្នន័យនេះត្រូវបានលុបដោយឧបករណ៍ផ្សេងរួចហើយ!");
-                return 'missing';
-            }
-            refreshCurrentHistoryView();
-            if (claim.state === 'busy' || claim.blocked) {
-                say(claim.reason === 'restore'
-                    ? "⏳ កញ្ចប់នេះកំពុងស្តារពីធុងសំរាម — សូមបញ្ចប់ការស្តារ (⏳🔄 ក្នុង 🗑️) រួចសាកលុបម្តងទៀត។"
-                    : "⏳ ទិន្នន័យនេះកំពុងដំណើរការ (ស្តារ · ដក · សម្អាត · លុបជាក្រុម) — សូមរង់ចាំបន្តិច រួចសាកលុបម្តងទៀត។");
-                return 'blocked';
-            }
-            say("⚠️ លុបមិនបានជោគជ័យ! សូមសាកល្បងម្តងទៀត។");
-            return 'failed';
-        }
+        if (claim.state !== 'idle' && (claim.state !== 'claimed' || claim.blocked)) return showDeletionRefused(deletion, claim);
         if (!claim.source || !generationOwner) return 'blocked';
-        plannedSource = JSON.parse(JSON.stringify(claim.source));
-        if (!await prepareCleanupTrashGeneration({ ...plannedSource, id, trashReason: 'delete' }, operation, generationOwner) || !deleteIsCurrent() || !clock.current()) {
+        deletion.plannedSource = JSON.parse(JSON.stringify(claim.source));
+        if (!await prepareCleanupTrashGeneration({ ...deletion.plannedSource, id, trashReason: 'delete' }, deletion.operation, generationOwner) || !deleteIsCurrent() || !clock.current()) {
             if (deleteIsCurrent()) say('⏳ ការលុបកំពុងរង់ចាំការផ្ទៀងជំនាន់ធុងសំរាម។ សូម Sync រួចសាកម្ដងទៀត។');
             return deleteIsCurrent() ? 'blocked' : 'stale';
         }
-        preparedTrash = stripHistoryOnlyMarkers({ ...plannedSource, id: operation.trashTargetId, trashGeneration: operation.trashGeneration,
-            deletedAt: operation.deletedAt, isFromDeletion: true, trashReason: 'delete',
-            barcodes: Array.isArray(plannedSource.barcodes) ? plannedSource.barcodes.map(barcode => ({ ...barcode, isFromDeletion: true })) : plannedSource.barcodes });
-        stampTrashPolicy(preparedTrash, deleteMode);
-        markCleanupJournalLive(preparedTrash.id, operation);
-        noteCleanupJournalEntry({ id, reason: 'delete', journalId: operation.journalId, journalAt: getServerNow(), stage: CLEANUP_STAGE_SLOT, trashItem: preparedTrash, revenue: null });
-        if (!readCleanupJournal().some(entry => entry.trashItem.id === preparedTrash.id && entry.trashItem.trashGeneration === preparedTrash.trashGeneration && entry.trashItem.deletedAt === preparedTrash.deletedAt)) throw new Error('write_journal_unavailable');
-        shownRow = dataState.scanHistory.find(i => i.id === id);
-        const deleteTx = firebaseState.fb.runTransaction(firebaseState.fb.ref(firebaseState.db, `zoew_scan_history_cod_dod/${id}`), deleteUpdater);
+        prepareDeletedTrash(deletion);
+        deletion.shownRow = dataState.scanHistory.find(i => i.id === id);
+        const deleteTx = firebaseState.fb.runTransaction(firebaseState.fb.ref(firebaseState.db, `zoew_scan_history_cod_dod/${id}`), deletionUpdaterOf(deletion));
         let result;
         try {
             result = await dbOp(deleteTx);
         } catch (txError) {
             if (dbOpStalled(txError)) {
                 pendingDelete = true;
-                armLateCommit(deleteTx, async (late) => {
-                    try { return await finishDelete(late, true); } finally { releaseDelete(); }
-                }, (lateErr, lateResult) => {
-                    settleClaim(false);
-                    if (deleteIsCurrent() && (lateErr?.txOutcome === 'not-applied' || !lateErr && lateResult?.committed === false) && preparedTrash) {
-                        clearCleanupJournalEntry(preparedTrash.id, preparedTrash);
-                    }
-                    releaseDelete();
-                    refreshCurrentHistoryView();
-                    updateRecentPhonesList();
-                    showToast(restoreClaimBlocked
-                        ? "⏳ កញ្ចប់នេះកំពុងស្តារពីធុងសំរាម — សូមបញ្ចប់ការស្តារ (⏳🔄 ក្នុង 🗑️) រួចសាកលុបម្តងទៀត។"
-                        : "⚠️ លុបមិនបានជោគជ័យ! សូមសាកល្បងម្តងទៀត។");
-                    if (lateErr && window.ZoeErrors) ZoeErrors.capture(lateErr, { zone: 'data', context: 'deleteSingleItem late transaction failed', itemId: id });
-                }, 'deleteSingleItem');
+                armLateDeletion(deletion, deleteTx);
                 say("⏳ បណ្តាញឆ្លើយមិនចេញ — ការលុបនឹងបញ្ចប់ដោយស្វ័យប្រវត្តិពេលបណ្តាញត្រឡប់មកវិញ។ សូមកុំលុបម្ដងទៀត។");
                 return 'pending';
             }
             throw txError;
         }
         if (!result || !result.committed) {
-            if (!deleteIsCurrent()) { if (preparedTrash) noteDeleteSessionSwitch(); return 'stale'; }
-            if (result && result.committed === false && preparedTrash) clearCleanupJournalEntry(preparedTrash.id, preparedTrash);
-            if (restoreClaimBlocked) {
+            if (!deleteIsCurrent()) { if (deletion.preparedTrash) noteDeleteSessionSwitch(deletion); return 'stale'; }
+            if (result && result.committed === false && deletion.preparedTrash) clearCleanupJournalEntry(deletion.preparedTrash.id, deletion.preparedTrash);
+            if (deletion.restoreClaimBlocked) {
                 say("⏳ កញ្ចប់នេះកំពុងស្តារពីធុងសំរាម — សូមបញ្ចប់ការស្តារ (⏳🔄 ក្នុង 🗑️) រួចសាកលុបម្តងទៀត។");
                 return 'blocked';
             }
-            if (claimBusy) {
+            if (deletion.claimBusy) {
                 say("⏳ ទិន្នន័យនេះកំពុងដំណើរការ (ស្តារ · ដក · សម្អាត · លុបជាក្រុម) — សូមរង់ចាំបន្តិច រួចសាកលុបម្តងទៀត។");
                 return 'blocked';
             }
             throw new Error('Delete item transaction was not committed');
         }
-        return await finishDelete(result, false);
+        return await finishDeletion(deletion, result, false);
     } catch (e) {
         console.error("Error deleting single item: ", e);
-        if (e && e.txOutcome === 'not-applied' && preparedTrash && deleteIsCurrent()) clearCleanupJournalEntry(preparedTrash.id, preparedTrash);
+        if (e && e.txOutcome === 'not-applied' && deletion.preparedTrash && deleteIsCurrent()) clearCleanupJournalEntry(deletion.preparedTrash.id, deletion.preparedTrash);
         if (window.ZoeErrors) ZoeErrors.capture(e, { zone: 'data', context: "Error deleting single item: " });
         refreshCurrentHistoryView();
         updateRecentPhonesList();
@@ -704,6 +737,6 @@ export async function deleteSingleItem(id, opts?) {
         return 'failed';
     } finally {
         if (!pendingDelete) await settleClaim(false);
-        if (!pendingDelete) releaseDelete();
+        if (!pendingDelete) releaseCleanupOperation(id, deletion.operation);
     }
 }

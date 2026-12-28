@@ -1,5 +1,5 @@
 /**
- * ការងារលុយមួយ (ស្តារ · ដក) ពេលមានរឿងរំខាននៅ «គ្រប់» ការហៅ server ៖
+ * ការងារលុយមួយ (ស្តារ · ដក · លុប · ស្កេនចូល) ពេលមានរឿងរំខាននៅ «គ្រប់» ការហៅ server ៖
  *   · អ៊ីនធឺណិតដាច់ មុន ឬក្រោយ server ទទួល · ខ្លី ឬយូរជាងពិដានរង់ចាំរបស់ App
  *   · App បិទ មុន ឬក្រោយ server ទទួល ➜ បើកវិញលើទិន្នន័យទូរស័ព្ទដដែល
  *   · ប្តូរហាង (project) ឬប្តូរគណនី កណ្តាលទី ➜ ត្រឡប់មកវិញ
@@ -18,6 +18,9 @@ const HOW: [FaultKind, string, number?][] = [
     ['project', 'ប្តូរហាងកណ្តាលទី'], ['account', 'ប្តូរគណនីកណ្តាលទី']
 ];
 
+/** ការងារដែលដាក់ barcode ចូលធុងសំរាម ➜ សារពេលកន្លែងនោះមានកញ្ចប់ផ្សេងរួច។ */
+const SLOT_TAKEN: Partial<Record<keyof typeof TASKS, string>> = { remove: 'ការដកកំពុងរង់ចាំការផ្ទៀងជំនាន់ធុងសំរាម', delete: 'ការលុបកំពុងរង់ចាំការផ្ទៀងជំនាន់ធុងសំរាម' };
+
 /** រាល់តេស្តរត់កញ្ចប់ពេញម្តងក្នុងមួយការហៅ server ➜ ម៉ាស៊ីន CI យឺតត្រូវការពេលច្រើនជាងលំនាំដើម។ */
 const LONG = 120_000;
 
@@ -35,7 +38,7 @@ export function interruptions(name: keyof typeof TASKS, backend: Backend) {
     describe.each(Object.keys(task.scenes))(`${backend} · %s ➜ ${task.title}`, (title) => {
         const settled = { ...task.scenes[title].after, half: 0 };
         let scene: Prepared;
-        const ready = async () => { scene ||= await prepareScene(backend, task, title, script); expect(scene.calls).toBeGreaterThan(8); };
+        const ready = async () => { scene ||= await prepareScene(backend, task, title, script); expect(scene.calls).toBeGreaterThan(name === 'scan' && backend === 'supabase' ? 0 : name === 'delete' ? 7 : 8); };
 
         it.each(HOW)('%s ៖ %s', async (how, _title, downMs = 4000) => {
             await ready();
@@ -85,7 +88,8 @@ export function interruptions(name: keyof typeof TASKS, backend: Backend) {
                 lab = fromScene(scene, script, call);
                 const device = await lab.open('A'), shop = lab.shop('a');
                 lab.faults = [{ device: 'A', call, how: 'meanwhile', meanwhile: () => {
-                    for (const row of Object.keys(shop.raw(ROOTS.history) || {})) shop.seed(`${ROOTS.history}/${row}/phone`, '0960002222');
+                    /* App មិនឲ្យប្តូរលេខពេលលុយនៃការស្កេនលើកញ្ចប់នោះមិនទាន់ចប់ (`rowOperationActive`)។ */
+                    for (const [row, held] of Object.entries(shop.raw(ROOTS.history) || {})) if (!(held as { scanPending?: object }).scanPending) shop.seed(`${ROOTS.history}/${row}/phone`, '0960002222');
                 } }];
                 await lab.finish(scene.start(device));
                 await finishTask(scene, device);
@@ -94,7 +98,8 @@ export function interruptions(name: keyof typeof TASKS, backend: Backend) {
             }
         }, LONG);
 
-        if (name === 'remove') it('កន្លែងធុងសំរាមមានកញ្ចប់ផ្សេងរួច ➜ រង់ចាំ មិនប៉ះលុយ មិនដាក់ barcode ត្រឡប់ចូលបញ្ជី', async () => {
+        const waits = SLOT_TAKEN[name];
+        if (waits) it('កន្លែងធុងសំរាមមានកញ្ចប់ផ្សេងរួច ➜ រង់ចាំ មិនប៉ះលុយ មិនដាក់ barcode ត្រឡប់ចូលបញ្ជី', async () => {
             await ready();
             const { daily, monthly } = task.scenes[title].held;
             let taken = 0;
@@ -113,7 +118,7 @@ export function interruptions(name: keyof typeof TASKS, backend: Backend) {
                     taken++;
                     await lab.run(20000);
                     must(lab.books(), { history: settled.history, trash: ['C9'], daily, monthly }, lab, `ការហៅ ${call}`);
-                    expect(lab.trace.some((line) => line.includes('ការដកកំពុងរង់ចាំការផ្ទៀងជំនាន់ធុងសំរាម')), `ការហៅ ${call} សារ`).toBe(true);
+                    expect(lab.trace.some((line) => line.includes(waits)), `ការហៅ ${call} សារ`).toBe(true);
                 }
                 lab.close();
             }

@@ -327,7 +327,7 @@ async function scenarioTrashNeverCarriesMarkers() {
     });
 
     const paths = [
-        ['deleteSingleItem', 'const removed = stripHistoryOnlyMarkers({ ...claimedWhole, id: preparedTrash.id, trashGeneration: preparedTrash.trashGeneration });'],
+        ['deletedTrashOf', 'const removed = stripHistoryOnlyMarkers({ ...claimedWhole, id: preparedTrash.id, trashGeneration: preparedTrash.trashGeneration });'],
         ['removalTrashOf', 'const itemToTrash = stripHistoryOnlyMarkers({ ...claimedParent, barcodes: [removedBc], count: 1 });'],
         ['claimAndCleanupItem', 'stripHistoryOnlyMarkers(trashItem);'],
         ['buildClearHistoryTrashItem', 'stripHistoryOnlyMarkers(trashItem);']
@@ -337,6 +337,8 @@ async function scenarioTrashNeverCarriesMarkers() {
     });
     check(extractFn(src, 'finishRemoval').includes('const itemToTrash = removalTrashOf(removal);') && extractFn(src, 'removeSingleBarcode').includes('finishRemoval(removal, '),
         "ផ្លូវ 'removeSingleBarcode' ➜ finishRemoval សរសេរតែជួរដែល removalTrashOf សាង");
+    check(/const removed = deletedTrashOf\(deletion\);[\s\S]*await saveDeletedTrash\(deletion, removed, /.test(extractFn(src, 'finishDeletion')) && extractFn(src, 'deleteSingleItem').includes('finishDeletion(deletion, '),
+        "ផ្លូវ 'deleteSingleItem' ➜ finishDeletion សរសេរតែជួរដែល deletedTrashOf សាង");
 }
 
 async function scenarioPurgeReleasesDeadClaim() {

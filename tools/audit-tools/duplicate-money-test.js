@@ -169,8 +169,8 @@ function seedEmpty(){ const d=shopDayKey();
   //   **ច្រកទ្វារ** ដែលធ្វើឲ្យស្ថានភាពនោះទៅមិនដល់ ៖ ការរក្សាទុកត្រូវទាមទារ
   //   សាលក្រម `'claimed'` ពិតពី server។ បើច្រកទ្វារនោះបាត់ ➜ ធ្លាក់។
   const guardSrc = fs.readFileSync(path.join(ROOT, 'ZoeW', 'app.js'), 'utf8');
-  const saveFn = (() => {
-      const i = guardSrc.indexOf('async function confirmPhone');
+  const bodyOf = (name) => {
+      const i = guardSrc.indexOf('function ' + name + '(');
       if (i === -1) return '';
       let d = 0, j = guardSrc.indexOf('{', i), started = false;
       for (; j < guardSrc.length; j++) {
@@ -178,12 +178,15 @@ function seedEmpty(){ const d=shopDayKey();
           else if (guardSrc[j] === '}') { d--; if (started && d === 0) { j++; break; } }
       }
       return guardSrc.slice(i, j);
-  })();
+  };
+  // ការបដិសេធស្ថិតក្នុង scanClaimRefused ➜ confirmPhone ត្រូវឈប់តាមចម្លើយរបស់វា មុនហៅ addOrUpdateEntry
+  const saveFn = bodyOf('confirmPhone'), claimFn = bodyOf('scanClaimRefused');
+  const gateAt = saveFn.indexOf('if (scanClaimRefused(save, save.claim)) return;'), gated = gateAt !== -1 && gateAt < saveFn.indexOf('addOrUpdateEntry(');
   ok('រកឃើញ confirmPhone() (ជាន់អប្បបរមា)', saveFn.length > 500, saveFn.length);
   ok("⛔ ការរក្សាទុកទាមទារសាលក្រម 'claimed' ពិត (មិនមែន «ផ្ទៀងផ្ទាត់មិនបាន»)",
-      /claim\s*!==\s*'claimed'/.test(saveFn));
+      gated && /if \(claim !== 'claimed'\) \{\s*rejectScanAndRefocus\([^\n]*\);\s*return true;\s*\}/.test(claimFn));
   ok("⛔ ទិសផ្ទុយ ៖ សាលក្រម 'taken' នៅតែបដិសេធដដែល",
-      /claim\s*===\s*'taken'/.test(saveFn));
+      gated && /if \(claim === 'taken'\) \{[^}]*rejectScanAndRefocus\([^\n]*\);\s*return true;\s*\}/.test(claimFn));
 
   // ── ការទៅដល់បានពិត ៖ ស្កេនតាម UI ពេញលេញ ខណៈ registry មិនអាចប្រើបាន ──
   // ⛔ នេះជាការវាស់សំខាន់បំផុត ៖ វាមិនហៅ function ខាងក្នុងទេ — វាស្កេនតាម

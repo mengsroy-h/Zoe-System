@@ -198,45 +198,45 @@ export function warnHeldLookupMoney(held, barcode, cod, dod) {
     return true;
 }
 
-export async function confirmPhone(isSkip = false) {
-    if (viewState.phoneModalBusy) return;
-    const opened = scanState.pendingScanSession;
+function dropPendingScan() {
+    const code = scanState.pendingBarcode;
+    scanState.pendingBarcode = '';
+    scanState.pendingScanSession = null;
+    return code;
+}
+
+function pendingScanRefused(opened) {
     if (opened && (opened.db !== firebaseState.db || opened.auth !== firebaseState.authGeneration)) {
-        const code = scanState.pendingBarcode;
-        scanState.pendingBarcode = '';
-        scanState.pendingScanSession = null;
+        const code = dropPendingScan();
         rejectScanAndRefocus(`⚠️ ហាង ឬគណនីបានប្តូរ — កញ្ចប់ (${code}) មិនត្រូវបានរក្សាទុកទេ។ សូមស្កេនម្ដងទៀត។`);
-        return;
+        return true;
     }
     if (scanState.pendingScanSource && scanState.pendingScanSource !== currentScanSource()) {
-        const code = scanState.pendingBarcode;
-        scanState.pendingBarcode = '';
-        scanState.pendingScanSession = null;
+        const code = dropPendingScan();
         if (opened?.early && scanQueueActive()) {
             closeModal('phoneModal');
             if (enqueueScannedBarcode(code)) showToast(`ℹ️ កញ្ចប់ (${code}) បានដាក់ចូលជួរ «📥» ដើម្បីរកលេខទូរស័ព្ទ និងតម្លៃ`);
             safeFocusScanner();
-            return;
+            return true;
         }
         rejectScanAndRefocus(`⚠️ ការភ្ជាប់ Lookup បានប្តូរ (ZTO ↔ Sheet) — កញ្ចប់ (${code}) មិនត្រូវបានរក្សាទុកទេ។ សូមស្កេនម្ដងទៀត។`);
-        return;
+        return true;
     }
     if (scanState.pendingScanSource === 'zto' && !scanState.pendingZtoAnswered
         && !fieldValue('modalCodInput').trim() && !fieldValue('modalDodInput').trim()) {
-        const code = scanState.pendingBarcode;
-        scanState.pendingBarcode = '';
-        scanState.pendingScanSession = null;
+        const code = dropPendingScan();
         closeModal('phoneModal');
         const queued = !!code && scanQueueActive() && enqueueScannedBarcode(code);
         showToast(queued
             ? `⏳ ZTO មិនទាន់ឆ្លើយ COD · DOD នៃកញ្ចប់ (${code}) — បានដាក់ចូលជួរ «📥» ដើម្បីរកពី ZTO ម្តងទៀត`
             : `⚠️ ZTO មិនទាន់ឆ្លើយ COD · DOD នៃកញ្ចប់ (${code}) — មិនបានរក្សាទុកទេ ៖ សូមស្កេនម្ដងទៀត`);
         safeFocusScanner();
-        return;
+        return true;
     }
-    const operationDb = firebaseState.db;
-    const operationAuth = firebaseState.authGeneration;
-    const current = () => operationDb === firebaseState.db && operationAuth === firebaseState.authGeneration;
+    return false;
+}
+
+function readTypedScan(isSkip) {
     let phone = isSkip ? "គ្មានលេខ" : normalizeStoredPhone(fieldValue('modalPhoneInput'));
     let rawLocker = fieldValue('modalLockerInput').trim();
     let locker = rawLocker;
@@ -245,7 +245,7 @@ export async function confirmPhone(isSkip = false) {
         const label = badField === 'modalCodInput' ? 'COD' : 'DOD';
         showToast(`⚠️ ${label} មិនមែនជាលេខត្រឹមត្រូវទេ។ មិនបានរក្សាទុកទេ ៖ សូមកែ ${label} ហើយចុច «យល់ព្រម» ម្ដងទៀត។`);
         focusField(badField);
-        return;
+        return null;
     }
     let cod = Math.round((parseFloat(fieldValue('modalCodInput')) || 0) * 100) / 100;
     let dod = Math.round((parseFloat(fieldValue('modalDodInput')) || 0) * 100) / 100;
@@ -255,7 +255,7 @@ export async function confirmPhone(isSkip = false) {
         const label = negative === 'modalCodInput' ? 'COD' : 'DOD';
         showToast(`⚠️ ${label} មិនអាចតិចជាង 0 ទេ។ មិនបានរក្សាទុកទេ ៖ សូមកែ ${label} ហើយចុច «យល់ព្រម» ម្ដងទៀត។`);
         focusField(negative);
-        return;
+        return null;
     }
     if (!Number.isFinite(cod)) cod = 0;
     if (!Number.isFinite(dod)) dod = 0;
@@ -266,7 +266,7 @@ export async function confirmPhone(isSkip = false) {
         const amount = oversized === 'modalCodInput' ? cod : dod;
         showToast(`⚠️ ${label} $${amount} ធំខុសធម្មតា (លើស $${SCAN_MONEY_MAX}) — ប្រហែលជាលេខ Barcode ឬលេខទូរស័ព្ទចូលខុសប្រអប់។ មិនបានរក្សាទុកទេ ៖ សូមកែ ${label} ហើយចុច «យល់ព្រម» ម្ដងទៀត។`);
         focusField(oversized);
-        return;
+        return null;
     }
 
     if (isSkip || !phone) {
@@ -278,184 +278,234 @@ export async function confirmPhone(isSkip = false) {
         uiState.lastEnteredLocker = rawLocker;
         safeStoreSet(appLocalStore, 'last_entered_locker', rawLocker);
     }
+    return { phone, locker, cod, dod };
+}
 
-    const barcodeToSave = scanState.pendingBarcode;
-    if (!barcodeToSave) {
+function scanTakenText(barcode) {
+    return `⚠️ លេខ Barcode នេះ (${barcode}) ត្រូវបានបញ្ចូលរួចហើយ! (ប្រហែលមកពី device ផ្សេង) សូមស្កេនម្ដងទៀត។`;
+}
+
+function releaseScanModal(save) {
+    if (save.released) return;
+    save.released = true;
+    if (!save.current()) return;
+    viewState.phoneModalBusy = false;
+    warmZtoLookupProxyNow();
+    const heldAnswer = takeHeldLookupAnswer(scanState.pendingBarcode);
+    if (heldAnswer) fillEmptyLookupFields(heldAnswer.phone, heldAnswer.cod, heldAnswer.dod);
+}
+
+function announceServerSave(save, outcome: ServerScanOutcome, heldAnswer) {
+    const { barcode, cod, dod } = save;
+    if (outcome === 'saved') {
+        refreshCurrentHistoryView();
+        updateRecentPhonesList();
+        showToast(`✅ (${barcode}) រក្សាទុកបានជោគជ័យ!`);
+        warnHeldLookupMoney(heldAnswer, barcode, cod, dod);
+    } else if (outcome === 'taken') {
+        showToast(scanTakenText(barcode));
+    } else if (outcome === 'refused') {
+        showToast(`⚠️ រក្សាទុកបរាជ័យ! សូមពិនិត្យការតភ្ជាប់អ៊ីនធឺណិត ហើយសាកល្បងស្កេន (${barcode}) ម្ដងទៀត។`);
+    } else if (outcome === 'held') {
+        showToast(`⚠️ (${barcode}) មិនទាន់រក្សាទុក — ជួររបស់អតិថិជននេះកំពុងជាប់ប្រតិបត្តិការផ្សេង ឬស្ថិតិប្រាក់ត្រូវផ្ទៀង។ សូមរង់ចាំបន្តិច ហើយស្កេនម្ដងទៀត។`);
+    } else {
+        showToast(`⏳ មិនទាន់ដឹងថា (${barcode}) បានរក្សាទុកឬអត់ទេ — App នឹងបង្ហាញតាម Server ពេលភ្ជាប់វិញ។ កុំស្កេនម្ដងទៀត។`);
+    }
+}
+
+function startServerSave(save) {
+    const { evidence, phone, locker, current } = save, sdk = evidence.sdk;
+    if (!sdk || sdk.__supabase !== true || typeof sdk.commitScanOperations !== 'function') return null;
+    return commitScanOnServer(evidence, phone, locker, 0, current);
+}
+
+function followLateServerSave(save, serverSave) {
+    const { barcode, evidence, current } = save;
+    save.lateSave = serverSave;
+    probeDatabaseLiveness('save');
+    const heldAnswer = takeHeldLookupAnswer(barcode);
+    serverSave.then((late) => {
+        if (!current()) return;
+        const notSent = late === null && finishPendingScan(evidence, 'not-started');
+        if (notSent) returnCancelledScan(evidence.record);
+        announceServerSave(save, notSent ? 'refused' : late, heldAnswer);
+    }, () => {});
+    closeModal('phoneModal');
+    showToast(`⏳ កំពុងរក្សាទុក (${barcode})… សូមកុំស្កេនម្ដងទៀត។`);
+}
+
+function settleServerSave(save, server: ServerScanOutcome) {
+    if (server === 'taken') {
+        save.outcome = 'skipped';
+        rejectScanAndRefocus(scanTakenText(save.barcode));
+        return true;
+    }
+    if (server !== null) {
+        const heldAnswer = takeHeldLookupAnswer(save.barcode);
+        closeModal('phoneModal');
+        releaseScanModal(save);
+        if (server === 'saved') save.outcome = 'saved';
+        else if (server === 'refused') save.outcome = 'skipped';
+        announceServerSave(save, server, heldAnswer);
+        return true;
+    }
+    return false;
+}
+
+function scanClaimRefused(save, claim) {
+    const { barcode, evidence } = save;
+    if (claim === 'taken') {
+        save.outcome = 'skipped';
+        if (evidence.record.v !== 2) finishPendingScan(evidence, 'not-started');
+        rejectScanAndRefocus(scanTakenText(barcode));
+        return true;
+    }
+
+    if (claim !== 'claimed') {
+        rejectScanAndRefocus(`⚠️ មិនអាចផ្ទៀងផ្ទាត់ថា (${barcode}) ស្ទួនឬអត់ទេ (ទិន្នន័យមិនទាន់មកដល់) — សូមរង់ចាំបន្តិច ហើយស្កេនម្ដងទៀត។`);
+        return true;
+    }
+    return false;
+}
+
+function markScanClaimed(save) {
+    const { evidence, current } = save;
+    try { notePendingScan(evidence, 'claimed'); }
+    catch (error) {
+        if (current() && pendingScanIsCurrent(evidence)) error.scanSettlement = cancelScanOperation(evidence);
+        throw error;
+    }
+}
+
+function rollbackFailedSave(save, error?) {
+    const { barcode, evidence, current } = save;
+    if (!current()) return;
+    if (evidence.record.v === 2) { cancelScanOperation(evidence); return; }
+    if (save.claim === 'claimed' && !error?.scanReleaseHandled) releaseBarcodesInRegistry([barcode]);
+    dropOptimisticBarcode(barcode);
+    refreshCurrentHistoryView();
+}
+
+function followLateSave(save, savePromise, heldAnswer) {
+    const { barcode, cod, dod, current } = save;
+    probeDatabaseLiveness('save');
+    savePromise.then((lateStatus) => {
+        if (!current()) return;
+        if (lateStatus === true) showToast(`✅ (${barcode}) រក្សាទុកបានជោគជ័យ!`);
+        if (lateStatus === true || lateStatus === false) warnHeldLookupMoney(heldAnswer, barcode, cod, dod);
+        refreshCurrentHistoryView();
+    }, (lateErr) => {
+        if (!current()) return;
+        rollbackFailedSave(save, lateErr);
+        if (!lateErr?.scanSettlement) showToast(`⚠️ រក្សាទុក (${barcode}) បរាជ័យ! សូមស្កេនម្ដងទៀត។`);
+        if (window.ZoeErrors) ZoeErrors.capture(lateErr, { zone: 'data', context: 'savePhoneAndSave late write' });
+    });
+    showToast(`⏳ កំពុងរក្សាទុក (${barcode})… សូមកុំស្កេនម្ដងទៀត។`);
+}
+
+function announceScanFailure(save, e) {
+    const { barcode, evidence, claimStarted, current } = save;
+    if (!claimStarted) save.outcome = 'skipped';
+    if (evidence && !claimStarted) finishPendingScan(evidence, 'not-started');
+    if (!current()) return;
+    if (e && e.scanSettlement) return;
+    showToast(e && e.code === 'scan_evidence_unavailable'
+        ? scanEvidenceRefusalText(e)
+        : `⚠️ រក្សាទុកបរាជ័យ! សូមពិនិត្យការតភ្ជាប់អ៊ីនធឺណិត ហើយសាកល្បងស្កេន (${barcode}) ម្ដងទៀត។`);
+}
+
+export async function confirmPhone(isSkip = false) {
+    if (viewState.phoneModalBusy) return;
+    const opened = scanState.pendingScanSession;
+    if (pendingScanRefused(opened)) return;
+    const operationDb = firebaseState.db;
+    const operationAuth = firebaseState.authGeneration;
+    const current = () => operationDb === firebaseState.db && operationAuth === firebaseState.authGeneration;
+    const typedScan = readTypedScan(isSkip);
+    if (!typedScan) return;
+    const { phone, locker, cod, dod } = typedScan;
+
+    const barcode = scanState.pendingBarcode;
+    if (!barcode) {
         closeModal('phoneModal');
         showToast(`⚠️ សូមស្កេនម្ដងទៀត។`);
         return;
     }
 
-    if (isBarcodeAlreadyUsed(barcodeToSave)) {
-        rejectScanAndRefocus(`⚠️ លេខ Barcode នេះ (${barcodeToSave}) ត្រូវបានបញ្ចូលរួចហើយ! (ប្រហែលមកពី device ផ្សេង) សូមស្កេនម្ដងទៀត។`);
+    if (isBarcodeAlreadyUsed(barcode)) {
+        rejectScanAndRefocus(scanTakenText(barcode));
         return;
     }
 
     const report = opened ? scanConfirmationReports.get(opened) : undefined;
-    let reportedOutcome: ScanConfirmationOutcome = 'pending';
     const typed = { phone: phone === "គ្មានលេខ" ? '' : phone, cod, dod };
     report?.('saving', typed);
     viewState.phoneModalBusy = true;
     lookupAnswersHeldWhileSaving.clear();
-    let scanEvidence = null;
-    let claimStarted = false;
-    let lateSave = null;
-    let released = false;
-    const releaseScanModal = () => {
-        if (released) return;
-        released = true;
-        if (!current()) return;
-        viewState.phoneModalBusy = false;
-        warmZtoLookupProxyNow();
-        const heldAnswer = takeHeldLookupAnswer(scanState.pendingBarcode);
-        if (heldAnswer) fillEmptyLookupFields(heldAnswer.phone, heldAnswer.cod, heldAnswer.dod);
-    };
+    const save = { barcode, phone, locker, cod, dod, current, evidence: null, claimStarted: false, claim: null, lateSave: null, released: false,
+        outcome: 'pending' as ScanConfirmationOutcome };
     try {
-        scanEvidence = preparePendingScan(barcodeToSave, cod, dod, 0, opened && queueFillSessions.has(opened) ? SCAN_QUEUE_MODE : 'interactive', 2, undefined, undefined, undefined, scanState.pendingScanSource || undefined);
-        notePendingScan(scanEvidence, 'claim-pending');
-        claimStarted = true;
-        const sdk = scanEvidence.sdk;
-        if (!!sdk && sdk.__supabase === true && typeof sdk.commitScanOperations === 'function') {
-            const serverSave = commitScanOnServer(scanEvidence, phone, locker, 0, current);
-            const takenText = `⚠️ លេខ Barcode នេះ (${barcodeToSave}) ត្រូវបានបញ្ចូលរួចហើយ! (ប្រហែលមកពី device ផ្សេង) សូមស្កេនម្ដងទៀត។`;
-            const announceServerSave = (outcome: ServerScanOutcome, heldAnswer) => {
-                if (outcome === 'saved') {
-                    refreshCurrentHistoryView();
-                    updateRecentPhonesList();
-                    showToast(`✅ (${barcodeToSave}) រក្សាទុកបានជោគជ័យ!`);
-                    warnHeldLookupMoney(heldAnswer, barcodeToSave, cod, dod);
-                } else if (outcome === 'taken') {
-                    showToast(takenText);
-                } else if (outcome === 'refused') {
-                    showToast(`⚠️ រក្សាទុកបរាជ័យ! សូមពិនិត្យការតភ្ជាប់អ៊ីនធឺណិត ហើយសាកល្បងស្កេន (${barcodeToSave}) ម្ដងទៀត។`);
-                } else if (outcome === 'held') {
-                    showToast(`⚠️ (${barcodeToSave}) មិនទាន់រក្សាទុក — ជួររបស់អតិថិជននេះកំពុងជាប់ប្រតិបត្តិការផ្សេង ឬស្ថិតិប្រាក់ត្រូវផ្ទៀង។ សូមរង់ចាំបន្តិច ហើយស្កេនម្ដងទៀត។`);
-                } else {
-                    showToast(`⏳ មិនទាន់ដឹងថា (${barcodeToSave}) បានរក្សាទុកឬអត់ទេ — App នឹងបង្ហាញតាម Server ពេលភ្ជាប់វិញ។ កុំស្កេនម្ដងទៀត។`);
-                }
-            };
+        save.evidence = preparePendingScan(barcode, cod, dod, 0, opened && queueFillSessions.has(opened) ? SCAN_QUEUE_MODE : 'interactive', 2, undefined, undefined, undefined, scanState.pendingScanSource || undefined);
+        notePendingScan(save.evidence, 'claim-pending');
+        save.claimStarted = true;
+        const serverSave = startServerSave(save);
+        if (serverSave) {
             let server: ServerScanOutcome;
             try {
                 server = await withTimeout(serverSave, 15000, 'Save timed out');
             } catch (serverError) {
-                if (!current()) return;
-                lateSave = serverSave;
-                probeDatabaseLiveness('save');
-                const heldAnswer = takeHeldLookupAnswer(barcodeToSave);
-                serverSave.then((late) => {
-                    if (!current()) return;
-                    const notSent = late === null && finishPendingScan(scanEvidence, 'not-started');
-                    if (notSent) returnCancelledScan(scanEvidence.record);
-                    announceServerSave(notSent ? 'refused' : late, heldAnswer);
-                }, () => {});
-                closeModal('phoneModal');
-                showToast(`⏳ កំពុងរក្សាទុក (${barcodeToSave})… សូមកុំស្កេនម្ដងទៀត។`);
+                if (current()) followLateServerSave(save, serverSave);
                 return;
             }
             if (!current()) return;
-            if (server === 'taken') {
-                reportedOutcome = 'skipped';
-                rejectScanAndRefocus(takenText);
-                return;
-            }
-            if (server !== null) {
-                const heldAnswer = takeHeldLookupAnswer(barcodeToSave);
-                closeModal('phoneModal');
-                releaseScanModal();
-                if (server === 'saved') reportedOutcome = 'saved';
-                else if (server === 'refused') reportedOutcome = 'skipped';
-                announceServerSave(server, heldAnswer);
-                return;
-            }
+            if (settleServerSave(save, server)) return;
         }
-        const claimPromise = claimBarcodeInRegistry(barcodeToSave, scanEvidence);
-        let claim;
+        const claimPromise = claimBarcodeInRegistry(barcode, save.evidence);
         try {
-            claim = await withTimeout(claimPromise, 15000, 'Barcode claim timed out');
+            save.claim = await withTimeout(claimPromise, 15000, 'Barcode claim timed out');
         } catch (claimError) {
-            if (current()) releaseLateBarcodeClaim(claimPromise, barcodeToSave, scanEvidence);
+            if (current()) releaseLateBarcodeClaim(claimPromise, barcode, save.evidence);
             probeDatabaseLiveness('claim');
             throw claimError;
         }
         if (!current()) return;
-        if (claim === 'taken') {
-            reportedOutcome = 'skipped';
-            if (scanEvidence.record.v !== 2) finishPendingScan(scanEvidence, 'not-started');
-            rejectScanAndRefocus(`⚠️ លេខ Barcode នេះ (${barcodeToSave}) ត្រូវបានបញ្ចូលរួចហើយ! (ប្រហែលមកពី device ផ្សេង) សូមស្កេនម្ដងទៀត។`);
-            return;
-        }
+        if (scanClaimRefused(save, save.claim)) return;
+        markScanClaimed(save);
 
-        if (claim !== 'claimed') {
-            rejectScanAndRefocus(`⚠️ មិនអាចផ្ទៀងផ្ទាត់ថា (${barcodeToSave}) ស្ទួនឬអត់ទេ (ទិន្នន័យមិនទាន់មកដល់) — សូមរង់ចាំបន្តិច ហើយស្កេនម្ដងទៀត។`);
-            return;
-        }
-
-        try { notePendingScan(scanEvidence, 'claimed'); }
-        catch (error) {
-            if (current() && pendingScanIsCurrent(scanEvidence)) error.scanSettlement = cancelScanOperation(scanEvidence);
-            throw error;
-        }
-
-        const rollbackFailedSave = (error?) => {
-            if (!current()) return;
-            if (scanEvidence.record.v === 2) { cancelScanOperation(scanEvidence); return; }
-            if (claim === 'claimed' && !error?.scanReleaseHandled) releaseBarcodesInRegistry([barcodeToSave]);
-            dropOptimisticBarcode(barcodeToSave);
-            refreshCurrentHistoryView();
-        };
-
-        const savePromise = addOrUpdateEntry(barcodeToSave, phone, cod, dod, locker, scanEvidence.record.createdAt, 0, scanEvidence);
-        lateSave = savePromise;
-        const heldAnswer = takeHeldLookupAnswer(barcodeToSave);
+        const savePromise = addOrUpdateEntry(barcode, phone, cod, dod, locker, save.evidence.record.createdAt, 0, save.evidence);
+        save.lateSave = savePromise;
+        const heldAnswer = takeHeldLookupAnswer(barcode);
         closeModal('phoneModal');
-        releaseScanModal();
+        releaseScanModal(save);
         try {
             const saveStatus = await withTimeout(savePromise, 15000, 'Save timed out');
-            lateSave = null;
+            save.lateSave = null;
             if (!current()) return;
-            if (saveStatus === true) reportedOutcome = 'saved';
+            if (saveStatus === true) save.outcome = 'saved';
             if (saveStatus !== true) {
-                if (saveStatus === false) warnHeldLookupMoney(heldAnswer, barcodeToSave, cod, dod);
+                if (saveStatus === false) warnHeldLookupMoney(heldAnswer, barcode, cod, dod);
                 refreshCurrentHistoryView();
                 return;
             }
         } catch (saveError) {
-            if (!saveError || saveError.message !== 'Save timed out') lateSave = null;
+            if (!saveError || saveError.message !== 'Save timed out') save.lateSave = null;
             if (!current()) return;
             if (saveError && saveError.message === 'Save timed out') {
-                probeDatabaseLiveness('save');
-                savePromise.then((lateStatus) => {
-                    if (!current()) return;
-                    if (lateStatus === true) showToast(`✅ (${barcodeToSave}) រក្សាទុកបានជោគជ័យ!`);
-                    if (lateStatus === true || lateStatus === false) warnHeldLookupMoney(heldAnswer, barcodeToSave, cod, dod);
-                    refreshCurrentHistoryView();
-                }, (lateErr) => {
-                    if (!current()) return;
-                    rollbackFailedSave(lateErr);
-                    if (!lateErr?.scanSettlement) showToast(`⚠️ រក្សាទុក (${barcodeToSave}) បរាជ័យ! សូមស្កេនម្ដងទៀត។`);
-                    if (window.ZoeErrors) ZoeErrors.capture(lateErr, { zone: 'data', context: 'savePhoneAndSave late write' });
-                });
-                showToast(`⏳ កំពុងរក្សាទុក (${barcodeToSave})… សូមកុំស្កេនម្ដងទៀត។`);
+                followLateSave(save, savePromise, heldAnswer);
                 return;
             }
-            rollbackFailedSave(saveError);
+            rollbackFailedSave(save, saveError);
             throw saveError;
         }
 
-        showToast(`✅ (${barcodeToSave}) រក្សាទុកបានជោគជ័យ!`);
-        warnHeldLookupMoney(heldAnswer, barcodeToSave, cod, dod);
+        showToast(`✅ (${barcode}) រក្សាទុកបានជោគជ័យ!`);
+        warnHeldLookupMoney(heldAnswer, barcode, cod, dod);
     } catch (e) {
-        if (!claimStarted) reportedOutcome = 'skipped';
-        if (scanEvidence && !claimStarted) finishPendingScan(scanEvidence, 'not-started');
-        if (!current()) return;
-        if (e && e.scanSettlement) return;
-        showToast(e && e.code === 'scan_evidence_unavailable'
-            ? scanEvidenceRefusalText(e)
-            : `⚠️ រក្សាទុកបរាជ័យ! សូមពិនិត្យការតភ្ជាប់អ៊ីនធឺណិត ហើយសាកល្បងស្កេន (${barcodeToSave}) ម្ដងទៀត។`);
+        announceScanFailure(save, e);
     } finally {
-        releasePendingScanAfter(scanEvidence, lateSave);
-        releaseScanModal();
-        if (current()) report?.(reportedOutcome === 'pending' && scanEvidence?.unsaved ? 'unsaved' : reportedOutcome, typed);
+        releasePendingScanAfter(save.evidence, save.lateSave);
+        releaseScanModal(save);
+        if (current()) report?.(save.outcome === 'pending' && save.evidence?.unsaved ? 'unsaved' : save.outcome, typed);
     }
 }
 

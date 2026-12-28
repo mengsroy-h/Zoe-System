@@ -222,12 +222,12 @@ it('zoew-suite៖ timeout រក្សា stdout និង stderr ដាច់�
     expect(logs.join('\n')).toContain('stderr៖');
     expect(logs.join('\n')).toContain('WARNING');
 });
-it.each([[1, 1], [3, 2], [4, 3], [5, 4], [6, 5]])('zoew-suite៖ ផ្នែក %s ត្រូវរត់ Vitest shard របស់ខ្លួន ដោយរក្សាពិដាន', async (part, shard) => {
+it.each([[1, 1], [3, 2], [4, 3], [5, 4], [6, 5], [7, 6]])('zoew-suite៖ ផ្នែក %s ត្រូវរត់ Vitest shard របស់ខ្លួន ដោយរក្សាពិដាន', async (part, shard) => {
     const source = readFileSync(new URL('../../zoew-suite-test.js', import.meta.url), 'utf8');
     const pkg = readFileSync(new URL('../../../../ZoeW/package.json', import.meta.url), 'utf8');
     const runall = readFileSync(new URL('../../run-all.sh', import.meta.url), 'utf8');
     const calls: { args: string[]; timeout: number }[] = [];
-    const processFake = fakeProcess({ env: {}, argv: ['node', 'zoew-suite-test.js', '--part=' + part + '/6'], exitCode: 1 });
+    const processFake = fakeProcess({ env: {}, argv: ['node', 'zoew-suite-test.js', '--part=' + part + '/7'], exitCode: 1 });
     await vm.runInNewContext(source, { ...runtime, __dirname: '/fixture/audit-tools', process: processFake, console: { log() {} },
         require: (name: string) => name === 'fs' ? { existsSync: () => true, mkdtempSync: () => '/fixture/report', rmSync() {},
             readFileSync: (file: string) => file.endsWith('run-all.sh') ? runall : file.endsWith('vitest.json') ? JSON.stringify({
@@ -242,7 +242,7 @@ it.each([[1, 1], [3, 2], [4, 3], [5, 4], [6, 5]])('zoew-suite៖ ផ្នែក
     expect(calls.filter(call => call.args[2] === 'test')).toHaveLength(1);
     const testArgs = calls.find(call => call.args[2] === 'test')?.args || [];
     expect(testArgs.filter(arg => !arg.startsWith('--reporter=') && !arg.startsWith('--outputFile.json=')))
-        .toEqual(['run', '-s', 'test', '--', '--maxWorkers=4', '--shard=' + shard + '/5']);
+        .toEqual(['run', '-s', 'test', '--', '--maxWorkers=4', '--shard=' + shard + '/6']);
     expect(testArgs).toContain('--outputFile.json=' + path.join('/fixture/report', 'vitest.json'));
     expect(calls.every(call => call.timeout === 240000)).toBe(true);
     expect(calls.filter(call => call.args[2] !== 'test').every(call => call.args.length === 3)).toBe(true);
@@ -253,7 +253,7 @@ it('zoew-suite៖ Vitest ពិតបែងឯកសារទាំងអស់�
     const cli = fileURLToPath(new URL('../../../../ZoeW/node_modules/vitest/vitest.mjs', import.meta.url));
     const files = JSON.parse(execFileSync(process.execPath, [cli, 'list', '--config', '../tools/audit-tools/zoew/vitest.config.mts', '--filesOnly', '--json'], { cwd: root, encoding: 'utf8', timeout: 30000 })) as { file: string }[];
     const specifications = files.map(file => ({ moduleId: file.file }));
-    const groups = await Promise.all([1, 2, 3, 4, 5].map(index => new BaseSequencer({ config: { root, shard: { index, count: 5 } } } as never).shard(specifications as never)));
+    const groups = await Promise.all([1, 2, 3, 4, 5, 6].map(index => new BaseSequencer({ config: { root, shard: { index, count: 6 } } } as never).shard(specifications as never)));
     const flattened = groups.flatMap(group => group.map(file => file.moduleId));
     expect(files.length).toBeGreaterThan(200);
     expect(flattened.length).toBe(files.length);
@@ -329,7 +329,7 @@ ${mode === 'success' ? `const report = process.argv.find(arg => arg.startsWith('
 `;
     fs.writeFileSync(path.join(bin, 'npm'), '#!' + process.execPath + '\n' + fixture, { mode: 0o755 });
     const sentinel = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });
-    const suite = spawn(process.execPath, [process.env.ZOE_SUITE_REGRESSION_SOURCE || fileURLToPath(new URL('../../zoew-suite-test.js', import.meta.url)), ...(mode === 'SIGTERM' ? [] : [process.env.ZOE_SUITE_REGRESSION_SOURCE ? '--part=3/3' : '--part=3/6'])], {
+    const suite = spawn(process.execPath, [process.env.ZOE_SUITE_REGRESSION_SOURCE || fileURLToPath(new URL('../../zoew-suite-test.js', import.meta.url)), ...(mode === 'SIGTERM' ? [] : [process.env.ZOE_SUITE_REGRESSION_SOURCE ? '--part=3/3' : '--part=3/7'])], {
         env: { ...process.env, PATH: bin + path.delimiter + process.env.PATH, ZOEWSUITE_APP_DIR: root, ZOEWSUITE_STEP_TIMEOUT_MS: '1500' }, stdio: ['ignore', 'pipe', 'pipe']
     });
     let output = '', ownedPid = 0, ownedParent = 0;

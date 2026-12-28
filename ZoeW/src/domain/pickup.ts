@@ -9,9 +9,9 @@ import { captureClockOperation, getServerClockBounds, getServerNow } from '../co
 import { getFormattedDate, getZoneDateKey } from '../core/timezone';
 import { CLEANUP_LEDGER_RETRY_MAX, cleanupJournalEntryKey, cleanupJournalStorageKeys, readCleanupJournal } from './cleanup';
 import { DAILY_COLLECTED_KEEP_DAYS, collectedDayOfStamp, collectedRetentionCutoffKey, commitCollectedMarks, reconcileCollectedHistory } from './collected';
-import { applyBarcodeCloseState, barcodeEntriesOf, barcodeSignIdentity, barcodeZtoSigned, dropStaleRestoreMarkers, generateUniqueId, itemHasRestoreMarkers, latestBarcodeCloseStamp, normalizeBarcodesOf } from './barcode';
+import { applyBarcodeCloseState, barcodeEntriesOf, barcodeSignIdentity, barcodeZtoSigned, dropStaleRestoreMarkers, generateUniqueId, itemHasRestoreMarkers, latestBarcodeCloseStamp, normalizeBarcodesOf, restorePendingCode } from './barcode';
 import { barcodeRegistryKey } from './registry';
-import { clearRestoreFinalization, restorePendingCode } from '../features/restore';
+import { clearRestoreFinalization } from '../features/restore';
 import { trashReasonDeducted } from './trash-reason';
 import { dbListenerViewIsStale } from '../services/db-listeners';
 import { dailyScopeLoaded } from '../services/daily-window';

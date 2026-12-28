@@ -11,7 +11,7 @@ import { captureClockOperation, cleanupClockIsTrustworthy, getServerNow, getServ
 import { DB_LISTENER_KEY_DAILY_REVENUE, DB_LISTENER_KEY_DELETED, ZTO_RESTORE_FINAL_TEXT } from '../core/text';
 import { getFormattedDate } from '../core/timezone';
 import { canonicalBarcodeRegistryKey } from '../domain/barcode-key';
-import { barcodeEntriesOf, barcodeZtoSigned, generateUniqueId, itemHasRestoreMarkers, normalizeBarcodesOf, recalcItemMoneyFromBarcodes } from '../domain/barcode';
+import { barcodeEntriesOf, barcodeZtoSigned, cloneRestoreItem, generateUniqueId, normalizeBarcodesOf, recalcItemMoneyFromBarcodes, restoreAddedCodesOf } from '../domain/barcode';
 import { healPickupKeysLeftRow, reconcileCollectedHistory } from '../domain/collected';
 import { capturePickupContext, getPickupPhoneKey, markPickupBarcodes, pickupBarcodeKey, pickupIntentTracker } from '../domain/pickup';
 import { ledgerDedOf, ledgerMonthTrimmed } from '../domain/ledger';
@@ -92,13 +92,6 @@ function copyRestoredOrigin(target, source, code) {
     target.origins = { ...origins, [key]: from };
 }
 
-export function cloneRestoreItem(item) {
-    if (!item || typeof item !== 'object') return null;
-    const cloned = { ...item, barcodes: Array.isArray(item.barcodes) ? item.barcodes.map(b => b && typeof b === 'object' ? { ...b } : b) : item.barcodes };
-    normalizeBarcodesOf(cloned);
-    return cloned;
-}
-
 export function isRestoreMergeTarget(target, itemToRestore) {
     return !!(target && !target.clearClaim && itemToRestore && (!target.restoreClaimId || target.restoreClaimId === itemToRestore.id) && itemToRestore.phone !== "គ្មានលេខ" && target.phone === itemToRestore.phone && Array.isArray(target.barcodes) && Array.isArray(itemToRestore.barcodes) && target.scanDate === itemToRestore.scanDate && !target.isClosed);
 }
@@ -126,21 +119,6 @@ export async function findRestoreTargetId(itemToRestore) {
         if (e?.message === 'ROW_OPERATION_BUSY') throw e;
         return itemToRestore.id;
     }
-}
-
-export function restoreAddedCodesOf(item) {
-    if (!item || typeof item.restoreAddedCodes !== 'string') return null;
-    try {
-        const codes = JSON.parse(item.restoreAddedCodes);
-        return Array.isArray(codes) && codes.every(code => typeof code === 'string' && code.length > 0)
-            && new Set(codes).size === codes.length ? codes : null;
-    } catch (e) { return null; }
-}
-
-export function restorePendingCode(item, code) {
-    if (!itemHasRestoreMarkers(item)) return false;
-    const added = typeof item.restoreClaimToken === 'string' ? restoreAddedCodesOf(item) : null;
-    return !added || added.includes(code);
 }
 
 export const restoreCancellationInFlight = new Set();

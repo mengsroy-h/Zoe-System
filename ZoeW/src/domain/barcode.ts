@@ -10,6 +10,7 @@ type MaybeBarcode = ParcelBarcode | null | undefined;
 type BarcodeHolder = { barcodes?: unknown } | null | undefined;
 type CloseView = { isClosed?: unknown; closedAt?: unknown; ztoSignedAt?: unknown } | null | undefined;
 type ReceiptView = { createdAt?: unknown; time?: unknown; restoredAt?: unknown };
+type RestoreCopy<T> = T extends null | undefined ? null : T;
 type TrashPolicyStamp = Pick<DeletedParcelRow, 'trashMode' | 'restoreBlocked'>;
 type TrashPolicyView = { barcodes?: unknown; trashReason?: string } & TrashPolicyStamp | null | undefined;
 
@@ -92,6 +93,28 @@ export function stripHistoryOnlyMarkers<T extends DeletedParcelRow | null | unde
 
 export function itemHasRestoreMarkers(item: Pick<ParcelRow, 'restoreClaimId' | 'restoreClaimToken'> | null | undefined) {
     return !!(item && (item.restoreClaimId !== undefined || item.restoreClaimToken !== undefined));
+}
+
+export function cloneRestoreItem<T extends Pick<ParcelRow, 'barcodes'> | null | undefined>(item: T): RestoreCopy<T> {
+    if (!item || typeof item !== 'object') return null as RestoreCopy<T>;
+    const cloned = { ...item, barcodes: Array.isArray(item.barcodes) ? item.barcodes.map(b => b && typeof b === 'object' ? { ...b } : b) : item.barcodes };
+    normalizeBarcodesOf(cloned);
+    return cloned as RestoreCopy<T>;
+}
+
+export function restoreAddedCodesOf(item: Pick<ParcelRow, 'restoreAddedCodes'> | null | undefined): string[] | null {
+    if (!item || typeof item.restoreAddedCodes !== 'string') return null;
+    try {
+        const codes = JSON.parse(item.restoreAddedCodes);
+        return Array.isArray(codes) && codes.every(code => typeof code === 'string' && code.length > 0)
+            && new Set(codes).size === codes.length ? codes : null;
+    } catch (e) { return null; }
+}
+
+export function restorePendingCode(item: Pick<ParcelRow, 'restoreClaimId' | 'restoreClaimToken' | 'restoreAddedCodes'> | null | undefined, code: string | undefined) {
+    if (!item || !itemHasRestoreMarkers(item)) return false;
+    const added: Array<string | undefined> | null = typeof item.restoreClaimToken === 'string' ? restoreAddedCodesOf(item) : null;
+    return !added || added.includes(code);
 }
 
 export function dropStaleRestoreMarkers(currentItem: ParcelRow | null | undefined) {

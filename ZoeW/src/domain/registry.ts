@@ -11,11 +11,15 @@ import { cancelScanOperation, claimScanOperation } from '../services/scan-operat
 import { pickScanCode, readCanvasSymbols, scanQrReader } from '../services/scan-engine';
 import { showToast } from '../ui/toast';
 import { canonicalBarcodeRegistryKey } from './barcode-key';
+import type { PendingScanHandle } from '../services/scan-pending';
+import type { ParcelRow } from './parcel';
+
+type RegistryRelease = [key: string, entry: { attempts: number }];
 
 export function readImageFileBarcode(file: Blob) {
     const reader = new FileReader();
     reader.onload = function(evt) {
-        decodeBarcodeFromImageDataUrl(evt.target.result);
+        decodeBarcodeFromImageDataUrl(String(evt.target?.result));
     };
     reader.onerror = function() {
         showToast("❌ មិនអាចអានរូបភាពនេះបានទេ។ សូមសាកល្បងរូបភាពផ្សេង។");
@@ -23,7 +27,7 @@ export function readImageFileBarcode(file: Blob) {
     reader.readAsDataURL(file);
 }
 
-export function decodeBarcodeFromImageDataUrl(originalDataUrl) {
+export function decodeBarcodeFromImageDataUrl(originalDataUrl: string) {
     if (!scanState.codeReader) return;
     loadScratchImage(originalDataUrl, async function (img) {
         const maxDim = 1600;
@@ -38,6 +42,7 @@ export function decodeBarcodeFromImageDataUrl(originalDataUrl) {
                 const swap = deg === 90 || deg === 270;
                 canvas.width = swap ? baseH : baseW;
                 canvas.height = swap ? baseW : baseH;
+                if (!ctx) throw new TypeError('CANVAS_CONTEXT_MISSING');
                 ctx.setTransform(1, 0, 0, 1, 0, 0);
                 ctx.clearRect(0, 0, canvas.width, canvas.height);
                 ctx.translate(canvas.width / 2, canvas.height / 2);
@@ -58,18 +63,18 @@ export function decodeBarcodeFromImageDataUrl(originalDataUrl) {
     });
 }
 
-export function isBarcodeAlreadyUsed(code) {
+export function isBarcodeAlreadyUsed(code: unknown) {
     const normalized = String(code || '').trim().toUpperCase();
     if (!normalized) return false;
-    const matchesCode = (item) => Array.isArray(item.barcodes) && item.barcodes.some(b => String(b.code || '').trim().toUpperCase() === normalized);
+    const matchesCode = (item: ParcelRow) => Array.isArray(item.barcodes) && item.barcodes.some(b => String(b.code || '').trim().toUpperCase() === normalized);
     return dataState.scanHistory.some(matchesCode) || dataState.deletedItems.some(matchesCode);
 }
 
-export function barcodeRegistryKey(code) {
+export function barcodeRegistryKey(code: unknown) {
     return canonicalBarcodeRegistryKey(code);
 }
 
-export async function claimBarcodeInRegistry(code, scanEvidence?) {
+export async function claimBarcodeInRegistry(code: string, scanEvidence?: PendingScanHandle | null) {
     if (scanEvidence?.record?.v === 2) return claimScanOperation(scanEvidence, code);
     const operationDb = firebaseState.db;
     const operationAuth = firebaseState.authGeneration;
@@ -88,12 +93,12 @@ export async function claimBarcodeInRegistry(code, scanEvidence?) {
     }
 }
 
-export function collectItemBarcodes(item) {
+export function collectItemBarcodes(item: ParcelRow | null | undefined) {
     if (!item || !Array.isArray(item.barcodes)) return [];
     return item.barcodes.map(b => b && b.code).filter(Boolean);
 }
 
-export function queueRegistryReleaseRetry(keys, attempts) {
+export function queueRegistryReleaseRetry(keys: readonly string[], attempts: number) {
     keys.forEach((key) => {
         const existing = pendingRegistryReleases.get(key);
         const nextAttempts = Math.max(attempts, existing ? existing.attempts : 0);
@@ -103,14 +108,14 @@ export function queueRegistryReleaseRetry(keys, attempts) {
     });
 }
 
-export function releaseRegistryKeys(keys) {
+export function releaseRegistryKeys(keys: readonly string[]): Promise<boolean> {
     if (!firebaseState.db || !firebaseState.fb || !keys.length) return Promise.resolve(true);
     const operationDb = firebaseState.db;
     const operationAuth = firebaseState.authGeneration;
     const operationSdk = firebaseState.fb;
     const current = () => operationDb === firebaseState.db && operationAuth === firebaseState.authGeneration && operationSdk === firebaseState.fb;
     if (typeof operationSdk.runTransaction !== 'function') {
-        const updates = {};
+        const updates: Record<string, null> = {};
         keys.forEach((key) => { updates[key] = null; });
         return dbOp(operationSdk.update(operationSdk.ref(operationDb, 'zoew_barcode_registry'), updates)).then(() => {
             return current() ? true : false;
@@ -130,7 +135,7 @@ export function releaseRegistryKeys(keys) {
     });
 }
 
-export function releaseLateBarcodeClaim(claimPromise, code, scanEvidence?) {
+export function releaseLateBarcodeClaim(claimPromise: Promise<unknown> | null | undefined, code: string, scanEvidence?: PendingScanHandle | null) {
     if (!claimPromise || typeof claimPromise.then !== 'function') return false;
     const operationDb = firebaseState.db;
     const operationAuth = firebaseState.authGeneration;
@@ -147,9 +152,9 @@ export function releaseLateBarcodeClaim(claimPromise, code, scanEvidence?) {
     return true;
 }
 
-export function releaseBarcodesInRegistry(codes) {
+export function releaseBarcodesInRegistry(codes: readonly unknown[] | null | undefined): Promise<boolean> {
     if (!firebaseState.db || !firebaseState.fb || !codes || !codes.length) return Promise.resolve(false);
-    const keys = [];
+    const keys: string[] = [];
     codes.forEach((code) => {
         const key = barcodeRegistryKey(code);
         if (key && keys.indexOf(key) === -1) keys.push(key);
@@ -164,7 +169,7 @@ export function releaseBarcodesInRegistry(codes) {
             if (!done) throw new Error('REGISTRY_RELEASE_FAILED');
             return true;
         });
-    }, 3, 1200, captureConnectionOperation()).then((done) => {
+    }, 3, 1200, captureConnectionOperation()).then((done: unknown) => {
         if (!current() || done !== true) return false;
         keys.forEach((key) => pendingRegistryReleases.delete(key));
         return true;
@@ -175,21 +180,21 @@ export function releaseBarcodesInRegistry(codes) {
     });
 }
 
-export function registryKeyIsOwned(key, ownedKeys?) {
+export function registryKeyIsOwned(key: string, ownedKeys?: ReadonlySet<string>) {
     if (ownedKeys) return ownedKeys.has(key);
-    const owns = (item) => collectItemBarcodes(item).some((code) => barcodeRegistryKey(code) === key);
+    const owns = (item: ParcelRow) => collectItemBarcodes(item).some((code) => barcodeRegistryKey(code) === key);
     return dataState.scanHistory.some(owns) || dataState.deletedItems.some(owns);
 }
 
 export function ownedRegistryKeys() {
-    const owned = new Set();
-    const add = (item) => collectItemBarcodes(item).forEach((code) => owned.add(barcodeRegistryKey(code)));
+    const owned = new Set<string>();
+    const add = (item: ParcelRow) => collectItemBarcodes(item).forEach((code) => owned.add(barcodeRegistryKey(code)));
     dataState.scanHistory.forEach(add);
     dataState.deletedItems.forEach(add);
     return owned;
 }
 
-export function registryReleaseVerdict(key, ownedKeys?) {
+export function registryReleaseVerdict(key: string, ownedKeys?: ReadonlySet<string>) {
     if (dbListenerViewIsStale(DB_LISTENER_KEY_HISTORY) || dbListenerViewIsStale(DB_LISTENER_KEY_DELETED)) return 'defer';
     return registryKeyIsOwned(key, ownedKeys) ? 'owned' : 'release';
 }
@@ -200,7 +205,7 @@ export function flushPendingRegistryReleases() {
     if (!firebaseState.db || !firebaseState.fb) return;
     const entries = Array.from(pendingRegistryReleases.entries());
     pendingRegistryReleases.clear();
-    const releasable = [];
+    const releasable: RegistryRelease[] = [];
     const ownedKeys = ownedRegistryKeys();
     entries.forEach((pair) => {
         const verdict = registryReleaseVerdict(pair[0], ownedKeys);

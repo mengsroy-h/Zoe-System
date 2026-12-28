@@ -18,34 +18,41 @@ import { refreshCurrentHistoryView } from '../ui/history-refresh';
 import { askInApp } from '../ui/ask';
 import { showToast, startJobToast } from '../ui/toast';
 import { parseParcelNumber } from './parcel-number';
-import type { CollectedAmount, CollectedMark, CollectedMarkBatch } from './statistics';
+import type { ParcelBarcode, ParcelRow } from './parcel';
+import type { CollectedAmount, CollectedAmountView, CollectedMark, CollectedMarkBatch, PickupApplied, PickupDayView, PickupMark } from './statistics';
+import type { BackendPickupResetResult, BackendSnapshot } from '../services/backend-types';
 import { PICKUP_RESET_CHECKED_TEXT, PICKUP_RESET_PENDING_TEXT, PICKUP_RESET_UNAVAILABLE_TEXT, pickupResetPendingState, resumePickupResetOutcomes, runPickupResetBatch } from '../services/pickup-reset';
+
+type Stamp = number | string | null | undefined;
+type MoneyView = Pick<ParcelBarcode, 'cod' | 'dod'>;
+type CollectedSource = MoneyView & { code?: unknown; closedAt?: Stamp } | null | undefined;
+type CollectedState = { code?: string; cod: number; dod: number; isClosed: boolean; closedAt: number | null };
 
 export const DAILY_COLLECTED_KEEP_DAYS = 7;
 
 export const DAILY_COLLECTED_DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
-export function collectedSetFromRecord(record): Record<string, CollectedAmount> {
+export function collectedSetFromRecord(record: unknown): Record<string, CollectedAmount> {
     const out: Record<string, CollectedAmount> = {};
     if (!record || typeof record !== 'object') return out;
     Object.keys(record).forEach((key) => {
-        const entry = record[key];
+        const entry = (record as Record<string, CollectedAmountView | null | undefined>)[key];
         if (!entry || typeof entry !== 'object') return;
         out[key] = { c: statsMoney(entry.c), d: statsMoney(entry.d) };
     });
     return out;
 }
 
-export function collectedMarkValueOf(barcode): CollectedAmount {
+export function collectedMarkValueOf(barcode: MoneyView | null | undefined): CollectedAmount {
     return { c: statsMoney(barcode && barcode.cod), d: statsMoney(barcode && barcode.dod) };
 }
 
-export function collectedDayOfStamp(stamp) {
+export function collectedDayOfStamp(stamp: Stamp) {
     const ms = parseFloat(stamp);
     return isFinite(ms) && ms > 0 ? getZoneDateKey(ms, 0) : '';
 }
 
-export function collectedDayHoldingKey(key) {
+export function collectedDayHoldingKey(key: string) {
     if (!key || !dataState.dailyCollectedData || typeof dataState.dailyCollectedData !== 'object') return '';
     const days = Object.keys(dataState.dailyCollectedData).sort().reverse();
     for (let i = 0; i < days.length; i++) {
@@ -55,7 +62,7 @@ export function collectedDayHoldingKey(key) {
     return '';
 }
 
-export function collectedMarksFor(barcode, desiredClosed, previousClosedAt): CollectedMark[] {
+export function collectedMarksFor(barcode: CollectedSource, desiredClosed: unknown, previousClosedAt?: Stamp): CollectedMark[] {
     const key = pickupBarcodeKey(barcode && barcode.code);
     if (!key) return [];
     const priorDay = collectedDayHoldingKey(key) || collectedDayOfStamp(previousClosedAt);
@@ -72,7 +79,7 @@ export function commitCollectedMarks(marks: readonly CollectedMark[] | null | un
     if (!firebaseState.dbRefDailyCollected || !firebaseState.db || !firebaseState.fb || !marks || !marks.length) return Promise.resolve(null);
     const collectedAuthGeneration = firebaseState.authGeneration;
     const collectedDatabase = firebaseState.db;
-    const updates = {};
+    const updates: Record<string, CollectedAmount | null> = {};
     marks.forEach((mark) => {
         if (!mark || !mark.key || !mark.day) return;
         updates[`${mark.day}/${mark.key}`] = mark.value ? { c: mark.value.c, d: mark.value.d } : null;
@@ -90,7 +97,7 @@ export function markCollectedRevenue(marks: readonly CollectedMark[] | null | un
     return Object.assign(list, { server: commitCollectedMarks(list, quiet) });
 }
 
-export function reconcileCollectedPriceState(current, barcode, keep) {
+export function reconcileCollectedPriceState(current: unknown, barcode: MoneyView & { isClosed?: boolean } | null | undefined, keep: unknown) {
     if (!current || typeof current !== 'object' || Array.isArray(current)) return null;
     return barcode && barcode.isClosed && keep ? collectedMarkValueOf(barcode) : null;
 }
@@ -127,7 +134,8 @@ export function collectedSettleHeld(itemId: string) {
     return held;
 }
 
-export async function reconcileCollectedHistory(itemId, keys, attemptsLeft?, preserveCollectedDay?, quiet?, report?, operationCurrent?) {
+export async function reconcileCollectedHistory(itemId: string | undefined, keys: readonly string[] | null | undefined, attemptsLeft?: number, preserveCollectedDay?: boolean, quiet?: boolean,
+    report?: { refused?: boolean }, operationCurrent?: () => unknown): Promise<true | 'pending' | null> {
     const targetKeys = [...new Set((keys || []).filter(Boolean))];
     if (!targetKeys.length || !firebaseState.dbRefDailyCollected || !firebaseState.db || !firebaseState.fb) return null;
     const clock = preserveCollectedDay ? null : captureClockOperation();
@@ -138,12 +146,12 @@ export async function reconcileCollectedHistory(itemId, keys, attemptsLeft?, pre
     const historyRef = collectedSdk.ref(collectedDatabase, `zoew_scan_history_cod_dod/${itemId}`);
     const isCurrent = () => collectedAuthGeneration === firebaseState.authGeneration && collectedDatabase === firebaseState.db
         && (!operationCurrent || operationCurrent()) && (!clock || clock.current());
-    const barcodesOf = (item) => {
+    const barcodesOf = (item: ParcelRow | null | undefined) => {
         const barcodes = scanConfirmedBarcodes(item);
         if (barcodes === null) throw new Error('Pending scan proof unavailable');
         return barcodes;
     };
-    const stateOf = (item) => {
+    const stateOf = (item: ParcelRow | null | undefined): (CollectedState | null)[] => {
         if (scanPendingSlot(item) !== undefined && targetKeys.includes(pickupBarcodeKey(item?.scanPending?.code))) throw new Error('Pending scan not finalized');
         const barcodes = barcodesOf(item);
         return targetKeys.map((key) => {
@@ -151,7 +159,7 @@ export async function reconcileCollectedHistory(itemId, keys, attemptsLeft?, pre
             return barcode ? { code: barcode.code, cod: statsMoney(barcode.cod), dod: statsMoney(barcode.dod), isClosed: !!barcode.isClosed, closedAt: barcode.closedAt || null } : null;
         });
     };
-    const readState = (snapshot) => stateOf(snapshot && snapshot.val());
+    const readState = (snapshot: BackendSnapshot<ParcelRow> | null | undefined) => stateOf(snapshot && snapshot.val());
     const readCurrentState = async () => {
         const history = await dbOp(collectedSdk.get(historyRef));
         if (!isCurrent()) return [];
@@ -173,15 +181,16 @@ export async function reconcileCollectedHistory(itemId, keys, attemptsLeft?, pre
         if (preserveCollectedDay || state.every(Boolean)) return state;
         const truth = await readPickupTruthViews();
         if (!isCurrent()) return [];
-        const place = (item, inTrash) => {
+        const place = (item: ParcelRow & { trashReason?: string }, inTrash: boolean) => {
             if (inTrash && !item?.trashReason) return;
             const held = pickupCopyMarks(item, inTrash).filter((mark) => missing.has(mark.key));
             if (!held.length) return;
             const entries = stateOf(item);
             held.forEach((mark) => {
                 const index = targetKeys.indexOf(mark.key);
-                if (state[index] && (state[index].isClosed || !mark.closed)) return;
-                state[index] = { ...entries[index], isClosed: mark.closed };
+                const entry = entries[index];
+                if (!entry || state[index] && (state[index].isClosed || !mark.closed)) return;
+                state[index] = { ...entry, isClosed: mark.closed };
             });
         };
         truth.history.forEach((item) => place(item, false));
@@ -194,16 +203,16 @@ export async function reconcileCollectedHistory(itemId, keys, attemptsLeft?, pre
         let state = await readCurrentState();
         for (let attempt = 0; attempt < attemptLimit; attempt++) {
             if (!isCurrent()) return null;
-            const barcodes = state.filter(Boolean);
+            const barcodes = state.filter((barcode): barcode is CollectedState => Boolean(barcode));
             if (!barcodes.length) break;
-            let applied;
+            let applied: { server: Promise<boolean | null> } | null;
             if (preserveCollectedDay) {
                 const viewDays = new Set(Object.keys(dataState.dailyCollectedData || {}).filter((day) => PICKUP_DATE_KEY_PATTERN.test(day)));
                 const now = getServerNow();
                 for (let index = 0; index < DAILY_COLLECTED_KEEP_DAYS; index++) viewDays.add(getZoneDateKey(now, -index));
                 barcodes.forEach((barcode) => { const day = collectedDayOfStamp(barcode.closedAt); if (day) viewDays.add(day); });
                 const days = [...viewDays].sort().reverse();
-                const writeLeaf = (day, key, decide) => {
+                const writeLeaf = (day: string, key: string, decide: (current: CollectedAmountView | null) => CollectedAmount | null) => {
                     let held = false;
                     return collectedSdk.runTransaction(collectedSdk.ref(collectedDatabase, `zoew_daily_collected_cod_dod/${day}/${key}`), (current) => {
                         if (!isCurrent()) return;
@@ -211,7 +220,7 @@ export async function reconcileCollectedHistory(itemId, keys, attemptsLeft?, pre
                         return decide(current);
                     }, { applyLocally: false }).then((result) => ({ committed: !!(result && result.committed), held: held, day: day }));
                 };
-                const writeBarcode = async (barcode) => {
+                const writeBarcode = async (barcode: CollectedState) => {
                     const key = pickupBarcodeKey(barcode.code);
                     const first = await Promise.all(days.map((day) => writeLeaf(day, key, (current) => reconcileCollectedPriceState(current, barcode, true))));
                     if (first.some((entry) => !entry.committed)) return false;
@@ -233,7 +242,7 @@ export async function reconcileCollectedHistory(itemId, keys, attemptsLeft?, pre
                     return day && day >= cutoff && day < latestCutoff;
                 })) return null;
                 for (let index = 0; index < DAILY_COLLECTED_KEEP_DAYS; index++) days.add(getZoneDateKey(now, -index));
-                const marks = [];
+                const marks: CollectedMark[] = [];
                 barcodes.forEach((barcode) => {
                     const key = pickupBarcodeKey(barcode.code);
                     days.forEach((day) => { marks.push({ key: key, day: day, value: null }); });
@@ -246,7 +255,7 @@ export async function reconcileCollectedHistory(itemId, keys, attemptsLeft?, pre
             try {
                 saved = await dbOp(applied.server);
             } catch (error) {
-                if (preserveCollectedDay && error && error.message === 'set' && attempt + 1 < attemptLimit && isCurrent()) {
+                if (preserveCollectedDay && error && (error as { message?: unknown }).message === 'set' && attempt + 1 < attemptLimit && isCurrent()) {
                     state = await readCurrentState();
                     continue;
                 }
@@ -284,13 +293,13 @@ export async function reconcileCollectedHistory(itemId, keys, attemptsLeft?, pre
     return null;
 }
 
-export function syncCollectedValueForBarcode(itemId, barcodeCode, operationCurrent?) {
+export function syncCollectedValueForBarcode(itemId: string, barcodeCode: unknown, operationCurrent?: () => unknown) {
     const key = pickupBarcodeKey(barcodeCode);
     if (!key) return null;
     return reconcileCollectedHistory(itemId, [key], undefined, true, undefined, undefined, operationCurrent);
 }
 
-export function collectedTotalsOfDay(record) {
+export function collectedTotalsOfDay(record: unknown) {
     const set = collectedSetFromRecord(record);
     const keys = Object.keys(set);
     let cod = 0;
@@ -306,25 +315,26 @@ export const COLLECTED_CLOSER_UNKNOWN = '';
 
 export type CollectedCloserTally = { closer: string; count: number; cod: number; dod: number; total: number };
 
-function collectedCloserOf(barcodes) {
-    const tagged = barcodes.find((barcode) => typeof barcode.closedBy === 'string' && /^[0-9a-f]{8}$/.test(barcode.closedBy));
+function collectedCloserOf(barcodes: ParcelBarcode[]) {
+    const tagged = barcodes.find((barcode): barcode is ParcelBarcode & { closedBy: string } => typeof barcode.closedBy === 'string' && /^[0-9a-f]{8}$/.test(barcode.closedBy));
     if (tagged) return tagged.closedBy;
     return barcodes.some((barcode) => Number(barcode.ztoSignedAt) > 0) ? COLLECTED_CLOSER_ZTO : COLLECTED_CLOSER_UNKNOWN;
 }
 
-export function collectedClosersOfDay(day, record, rows): CollectedCloserTally[] {
+export function collectedClosersOfDay(day: string, record: unknown, rows: readonly (ParcelRow | null | undefined)[] | null | undefined): CollectedCloserTally[] {
     const set = collectedSetFromRecord(record);
     const keys = Object.keys(set);
     if (!keys.length) return [];
     const wanted = new Set(keys);
-    const found = new Map<string, any[]>();
+    const found = new Map<string, ParcelBarcode[]>();
     (Array.isArray(rows) ? rows : []).forEach((row) => {
         barcodeEntriesOf(row && row.barcodes).forEach(({ barcode }) => {
             if (!barcode || barcode.isClosed !== true || collectedDayOfStamp(barcode.closedAt) !== day) return;
             const key = pickupBarcodeKey(barcode.code);
             if (!key || !wanted.has(key)) return;
-            if (!found.has(key)) found.set(key, []);
-            found.get(key).push(barcode);
+            const seen = found.get(key);
+            if (seen) seen.push(barcode);
+            else found.set(key, [barcode]);
         });
     });
     const sums = new Map<string, { count: number; c: number; d: number }>();
@@ -336,7 +346,7 @@ export function collectedClosersOfDay(day, record, rows): CollectedCloserTally[]
         sum.c += set[key].c;
         sum.d += set[key].d;
     });
-    const rank = (closer) => closer === COLLECTED_CLOSER_UNKNOWN ? 2 : closer === COLLECTED_CLOSER_ZTO ? 1 : 0;
+    const rank = (closer: string) => closer === COLLECTED_CLOSER_UNKNOWN ? 2 : closer === COLLECTED_CLOSER_ZTO ? 1 : 0;
     return [...sums.entries()].map(([closer, sum]): CollectedCloserTally => {
         const cod = Math.round(sum.c * 100) / 100;
         const dod = Math.round(sum.d * 100) / 100;
@@ -344,11 +354,11 @@ export function collectedClosersOfDay(day, record, rows): CollectedCloserTally[]
     }).sort((a, b) => rank(a.closer) - rank(b.closer) || b.count - a.count || (a.closer < b.closer ? -1 : a.closer > b.closer ? 1 : 0));
 }
 
-export function collectedRetentionCutoffKey(now) {
+export function collectedRetentionCutoffKey(now: number) {
     return getZoneDateKey(now, -(DAILY_COLLECTED_KEEP_DAYS - 1));
 }
 
-export function staleCollectedDays(map, now) {
+export function staleCollectedDays(map: unknown, now: number) {
     const source = (map && typeof map === 'object') ? map : {};
     const cutoff = collectedRetentionCutoffKey(now);
     return Object.keys(source)
@@ -367,19 +377,20 @@ export function runAutomaticCollectedCleanup() {
     if (!stale.length) return;
     const collectedAuthGeneration = firebaseState.authGeneration;
     const collectedDatabase = firebaseState.db;
-    const payload = {};
+    const payload: Record<string, null> = {};
     stale.forEach((day) => {
         payload[day] = null;
     });
     dbOp(firebaseState.fb.update(firebaseState.dbRefDailyCollected, payload), 'ការសម្អាតចំណូលប្រចាំថ្ងៃ').catch((error) => {
         if (collectedAuthGeneration !== firebaseState.authGeneration || collectedDatabase !== firebaseState.db) return;
-        if (window.ZoeErrors) ZoeErrors.capture(error, { zone: 'data', context: 'runAutomaticCollectedCleanup' });
+        if (window.ZoeErrors) window.ZoeErrors.capture(error, { zone: 'data', context: 'runAutomaticCollectedCleanup' });
     });
 }
 
-export function reapplyPickupMarks(applied, marks, scanDateStr, existingOnly = false, excludedFromServer = false) {
+export function reapplyPickupMarks(applied: PickupApplied | null | undefined, marks: PickupMark[] | null | undefined, scanDateStr?: string | null,
+    existingOnly = false, excludedFromServer = false): PickupApplied | null {
     const next = (marks || []).filter((m) => m && m.key);
-    const keep = {};
+    const keep: Record<string, boolean> = {};
     next.forEach((m) => { keep[m.key] = true; });
     const excluded = ((applied && applied.previous) || []).filter((p) => !keep[p.key]);
     const day = scanDateStr || (applied && applied.scanDate);
@@ -389,6 +400,7 @@ export function reapplyPickupMarks(applied, marks, scanDateStr, existingOnly = f
         const written = next.length ? markPickupBarcodes(day, next, onlyExisting, applied?.context) : null;
         const resolved = revertPickupMarks({ scanDate: day, existingOnly: onlyExisting, previous: excluded, context: applied?.context,
             commit: Promise.all([applied && applied.commit, written && written.commit]), marks: ((applied && applied.marks) || []).filter((m) => m && requested.has(m.key)) }, null, true);
+        if (!resolved) throw new TypeError('PICKUP_REVERT_DAY_MISSING');
         const commit = Promise.all([resolved.commit, written ? written.commit : true]).then(([truth, saved]) => (truth === true && saved === true ? true : null));
         return { scanDate: day, marks: next, context: applied?.context, previous: written ? written.previous : [], changed: !!(written && written.changed), commit, excludedReverted: true, ...(onlyExisting ? { existingOnly: true } : {}) };
     }
@@ -400,9 +412,9 @@ export function reapplyPickupMarks(applied, marks, scanDateStr, existingOnly = f
 
 export const PICKUP_HEAL_TRIES = 4;
 
-export function healPickupKeysLeftRow(itemId, applied) {
+export function healPickupKeysLeftRow(itemId: string | undefined, applied: PickupApplied | null | undefined) {
     const written = ((applied && applied.marks) || []).filter((m) => m && m.key);
-    if (!written.length || !applied.commit || !/^[a-zA-Z0-9_-]+$/.test(String(itemId || ''))) return applied;
+    if (!applied || !written.length || !applied.commit || !/^[a-zA-Z0-9_-]+$/.test(String(itemId || ''))) return applied;
     const healDb = firebaseState.db;
     const healSdk = firebaseState.fb;
     const healGeneration = firebaseState.authGeneration;
@@ -410,34 +422,35 @@ export function healPickupKeysLeftRow(itemId, applied) {
     const existingOnly = applied.existingOnly === true;
     const current = () => healDb === firebaseState.db && healGeneration === firebaseState.authGeneration;
     const readRow = async () => {
+        if (!healSdk || !healDb) throw new TypeError('PICKUP_HEAL_BACKEND_MISSING');
         const ref = healSdk.ref(healDb, 'zoew_scan_history_cod_dod/' + itemId);
         const url = txRestUrl(ref);
         const row = url ? await txReadServerValue(url) : (await dbOp(healSdk.get(ref))).val();
         return row ? [{ ...row, id: itemId, scanDate: applied.scanDate }] : [];
     };
-    const marksIn = (history, trash) => new Map<string, any>(pickupTruthMarks(applied.scanDate, written.map((m) => m.key), history, trash).map((m) => [m.key, m]));
+    const marksIn = (history: ParcelRow[], trash: ParcelRow[]) => new Map<string, PickupMark>(pickupTruthMarks(applied.scanDate, written.map((m) => m.key), history, trash).map((m: PickupMark) => [m.key, m]));
     const commit = Promise.resolve(applied.commit).then(async (saved) => {
         if (saved !== true || !current() || !healSdk) return saved;
         if (applied.earlier) await dbOp(Promise.resolve(applied.earlier)).catch(() => null);
         const owner = await applied.context;
         if (!owner) return null;
-        let seen = null;
+        let seen: unknown = null;
         for (let attempt = 0; attempt < PICKUP_HEAL_TRIES; attempt++) {
             const fence = await capturePickupContext(applied.scanDate, owner);
             if (fence.revision === seen) return null;
             seen = fence.revision;
-            const counted = (key) => Object.prototype.hasOwnProperty.call(fence.present, key);
-            const fits = (mark) => mark.closed ? (counted(mark.key) ? fence.present[mark.key] === mark.phoneKey : existingOnly) : existingOnly || !counted(mark.key);
+            const counted = (key: string) => Object.prototype.hasOwnProperty.call(fence.present, key);
+            const fits = (mark: PickupMark) => mark.closed ? (counted(mark.key) ? fence.present[mark.key] === mark.phoneKey : existingOnly) : existingOnly || !counted(mark.key);
             const own = marksIn(await readRow(), []);
             if (!current()) return null;
-            const differs = written.filter((m) => !own.has(m.key) || !fits(own.get(m.key)));
+            const differs = written.filter((m) => { const mine = own.get(m.key); return !mine || !fits(mine); });
             if (!differs.length) return true;
             const views = await readPickupTruthViews();
-            const history = views.history.filter((item) => item.id !== itemId).concat(await readRow());
+            const history = views.history.filter((item: ParcelRow) => item.id !== itemId).concat(await readRow());
             if (!current()) return null;
             const truth = marksIn(history, views.trash);
-            const keep = (key) => truth.get(key)?.closed === true || !pickupKeyAddedSince(key, since);
-            const repair = differs.map((m) => truth.get(m.key)).filter((m) => m && !fits(m) && keep(m.key));
+            const keep = (key: string) => truth.get(key)?.closed === true || !pickupKeyAddedSince(key, since);
+            const repair = differs.map((m) => truth.get(m.key)).filter((m): m is PickupMark => !!m && !fits(m) && keep(m.key));
             const settled = differs.every((m) => m.closed || truth.has(m.key)) ? true : null;
             if (!repair.length) return settled;
             const back = repair.filter((m) => m.closed), drop = repair.filter((m) => !m.closed);
@@ -450,8 +463,9 @@ export function healPickupKeysLeftRow(itemId, applied) {
     return { ...applied, commit, pickupCommit: written.some((m) => m.closed) ? applied.commit : commit };
 }
 
-export function revertPickupMarks(applied, truthMarks?, refreshFromServer = false) {
+export function revertPickupMarks(applied: PickupApplied | null | undefined, truthMarks?: PickupMark[] | null, refreshFromServer = false): PickupApplied | null {
     if (!applied || !applied.scanDate || !applied.previous || !applied.previous.length) return null;
+    const previous = applied.previous;
     if (refreshFromServer) {
         const rollbackDb = firebaseState.db;
         const rollbackGeneration = firebaseState.authGeneration;
@@ -461,17 +475,17 @@ export function revertPickupMarks(applied, truthMarks?, refreshFromServer = fals
             const fence = await capturePickupContext(applied.scanDate, owner);
             const views = await readPickupTruthViews();
             if (rollbackDb !== firebaseState.db || rollbackGeneration !== firebaseState.authGeneration) return null;
-            const marks = pickupTruthMarks(applied.scanDate, applied.previous.map((mark) => mark.key), views.history, views.trash);
+            const marks = pickupTruthMarks(applied.scanDate, previous.map((mark) => mark.key), views.history, views.trash);
             const reverted = revertPickupMarks({ ...applied, context: fence, compareRevision: true }, marks);
             return reverted ? reverted.commit : null;
         }).catch(() => null);
         return Object.assign({}, applied, { commit, pickupCommit: undefined, marks: undefined, reverted: true });
     }
-    const truth = new Map<string, any>();
+    const truth = new Map<string, PickupMark>();
     (Array.isArray(truthMarks) ? truthMarks : []).forEach((mark) => { if (mark && mark.key) truth.set(mark.key, mark); });
-    const wanted = new Map<string, any>();
+    const wanted = new Map<string, PickupMark>();
     (applied.marks || []).forEach((mark) => { if (mark && mark.key) wanted.set(mark.key, mark); });
-    const marks = applied.previous.map((p) => {
+    const marks = previous.map((p) => {
         if (p.unknown === true) {
             const found = truth.get(p.key);
             return found ? { key: p.key, phoneKey: found.phoneKey, closed: !!found.closed } : null;
@@ -480,14 +494,14 @@ export function revertPickupMarks(applied, truthMarks?, refreshFromServer = fals
         const changed = requested && (!!requested.closed !== !!p.closed || requested.closed && requested.phoneKey !== p.phoneKey);
         const current = changed ? truth.get(p.key) || p : p;
         return { key: p.key, phoneKey: current.phoneKey, closed: !!current.closed };
-    }).filter(Boolean);
+    }).filter((mark): mark is PickupMark => Boolean(mark));
     if (!marks.length) return Object.assign({}, applied, { commit: Promise.resolve(null), pickupCommit: undefined, marks: undefined, reverted: true });
     applyPickupMarksInMemory(applied.scanDate, marks, applied.existingOnly === true);
     const commit = commitPickupMarks(applied.scanDate, marks, applied.existingOnly === true, false, undefined, applied.context, applied.compareRevision === true);
     return Object.assign({}, applied, { commit: commit, pickupCommit: undefined, marks: undefined, reverted: true });
 }
 
-let pickupResetCheck = null;
+let pickupResetCheck: { generation: number } | null = null;
 
 function toldPickupResetRuns() {
     const runs = dataState.pickupResetInFlight || pickupResetCheck?.generation === firebaseState.authGeneration;
@@ -500,17 +514,17 @@ export function requestPinBeforeResetPickup() {
     requestPinBeforeConfig(resetPickupStats, 'resetPickup');
 }
 
-let pickupResetOwner = null;
+let pickupResetOwner: object | null = null;
 
-function applyPickupResetSnapshot(dateKey, result) {
-    const saved = result?.snapshot?.val();
+function applyPickupResetSnapshot(dateKey: string, result: Pick<BackendPickupResetResult, 'snapshot'> | null | undefined) {
+    const saved = result?.snapshot?.val() as PickupDayView | null | undefined;
     if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return;
     const currentRevision = dataState.dailyPickupData[dateKey]?.pickupRevision;
-    if (Number.isSafeInteger(currentRevision) && (!Number.isSafeInteger(saved.pickupRevision) || currentRevision > saved.pickupRevision)) return;
+    if (Number.isSafeInteger(currentRevision) && (!Number.isSafeInteger(saved.pickupRevision) || (currentRevision as number) > (saved.pickupRevision as number))) return;
     dataState.dailyPickupData[dateKey] = { ...saved, pickedUpPhones: saved.pickedUpPhones || {}, pickedUpBarcodes: saved.pickedUpBarcodes || {} };
 }
 
-async function recheckPickupReset(scope, uid) {
+async function recheckPickupReset(scope: string, uid: string | undefined) {
     const check = { generation: firebaseState.authGeneration };
     pickupResetCheck = check;
     const job = startJobToast('⏳ កំពុងពិនិត្យ Reset មុនជាមួយ Server...');

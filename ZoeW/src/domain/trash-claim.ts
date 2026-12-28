@@ -7,6 +7,15 @@ import { barcodeEntriesOf, ensureBarcodeArrayForItem, itemHasRestoreMarkers, nor
 import { dbOp, dbOpStalled } from '../services/network';
 import { dbListenerViewIsStale } from '../services/db-listeners';
 import { DB_LISTENER_KEY_HISTORY } from '../core/text';
+import type { BackendDatabase, BackendSdk } from '../services/backend-types';
+import type { ParcelBarcode, ParcelRow } from './parcel';
+
+type ClaimView = Pick<ParcelBarcode, 'trashClaim' | 'trashClaimAt'> | null | undefined;
+type TrashClaimOwner = ReturnType<typeof trashClaimOwner>;
+type TrashClaimRecord = { itemId: string; token: string; scope?: string; page?: string; locked?: boolean };
+type RowUpdater = ((item: ParcelRow | null) => ParcelRow | null | undefined) & { txOutcomeWitness?: (server: ParcelRow | null) => 'applied' | 'not-applied' | 'unknown' };
+type ClaimedCode = string | undefined;
+type TrashClaimOutcome = { state: 'claimed' | 'busy' | 'idle' | 'none' | 'failed' | 'stale'; codes: ClaimedCode[]; blocked?: boolean; reason?: string; source?: ParcelRow; error?: unknown };
 
 export function trashClaimPolicy() {
     return { staleMs: 24 * 60 * 60 * 1000, refreshMs: 60 * 60 * 1000, futureMs: 10 * 60 * 1000, storeKey: 'zoew_trash_claims_v2', storeMax: 200 };
@@ -16,36 +25,36 @@ export function newTrashClaimToken() {
     return 'tc_' + Math.max(0, Math.floor(getServerNow())).toString(36) + '_' + Math.random().toString(36).slice(2, 12).padEnd(10, '0');
 }
 
-export function trashClaimAge(barcode, now, futureNow = now) {
+export function trashClaimAge(barcode: ClaimView, now: number, futureNow = now) {
     const at = barcode && typeof barcode.trashClaimAt === 'number' && isFinite(barcode.trashClaimAt) ? barcode.trashClaimAt : 0;
     if (!at || at - futureNow > trashClaimPolicy().futureMs) return Infinity;
     return Math.max(0, now - at);
 }
 
-function trashClaimMayBeLive(barcode) {
+function trashClaimMayBeLive(barcode: ClaimView) {
     const bounds = getServerClockBounds();
     return !bounds || trashClaimAge(barcode, bounds.lowerMs, bounds.upperMs) <= trashClaimPolicy().staleMs;
 }
 
-export function trashClaimHeldByOther(barcode, token, _now) {
+export function trashClaimHeldByOther(barcode: ClaimView, token: string | null | undefined, _now?: number) {
     return !!barcode && typeof barcode.trashClaim === 'string' && barcode.trashClaim !== token
         && trashClaimMayBeLive(barcode) && !ownLeftoverTrashClaim(barcode.trashClaim);
 }
 
-export function ownLeftoverTrashClaim(claim) {
+export function ownLeftoverTrashClaim(claim: string) {
     return !liveTrashClaims.has(claim) && trashClaimRecords().some((r) => r.token === claim && r.page === trashClaimPage && r.scope === liveShopScope());
 }
 
-export function trashClaimOwned(barcode, token, _now) {
+export function trashClaimOwned(barcode: ClaimView, token: string | null | undefined, _now?: number) {
     const bounds = getServerClockBounds();
     return !!bounds && !!barcode && !!token && barcode.trashClaim === token && trashClaimAge(barcode, bounds.upperMs) <= trashClaimPolicy().refreshMs;
 }
 
-export function itemHasLiveTrashClaim(item, now, token?) {
+export function itemHasLiveTrashClaim(item: Pick<ParcelRow, 'barcodes'> | null | undefined, now: number, token?: string) {
     return barcodeEntriesOf(item && item.barcodes).some(({ barcode }) => trashClaimHeldByOther(barcode, token, now));
 }
 
-function trashClaimRecords() {
+function trashClaimRecords(): TrashClaimRecord[] {
     try {
         const parsed = JSON.parse(safeStoreGet(appLocalStore, trashClaimPolicy().storeKey) || '[]');
         return Array.isArray(parsed) ? parsed.filter((r) => r && typeof r.itemId === 'string' && typeof r.token === 'string') : [];
@@ -54,7 +63,7 @@ function trashClaimRecords() {
     }
 }
 
-function writeTrashClaimRecords(records) {
+function writeTrashClaimRecords(records: TrashClaimRecord[]) {
     try {
         if (!records.length) return safeStoreRemove(appLocalStore, trashClaimPolicy().storeKey);
         return safeStoreSet(appLocalStore, trashClaimPolicy().storeKey, JSON.stringify(records.slice(-trashClaimPolicy().storeMax)));
@@ -63,53 +72,53 @@ function writeTrashClaimRecords(records) {
     }
 }
 
-export function noteTrashClaim(itemId, token, locked = false) {
+export function noteTrashClaim(itemId: string, token: string, locked = false) {
     const records = trashClaimRecords().filter((r) => r.token !== token);
     records.push({ itemId, token, scope: liveShopScope(), page: trashClaimPage, locked });
     return writeTrashClaimRecords(records);
 }
 
-export function forgetTrashClaim(token) {
+export function forgetTrashClaim(token: string) {
     const records = trashClaimRecords();
     const kept = records.filter((r) => r.token !== token);
     if (kept.length !== records.length) writeTrashClaimRecords(kept);
 }
 
-export function pendingTrashClaims(scope) {
+export function pendingTrashClaims(scope: string) {
     return trashClaimRecords().filter((r) => r.scope === scope);
 }
 
-export const liveTrashClaims = new Set();
+export const liveTrashClaims = new Set<string>();
 export const trashClaimPage = Math.random().toString(36).slice(2);
 
 export function trashClaimOwner() {
     return { db: firebaseState.db, api: firebaseState.fb, generation: firebaseState.authGeneration, uid: firebaseState.auth?.currentUser?.uid, scope: liveShopScope() };
 }
 
-function trashClaimOwnerIsCurrent(owner) {
+function trashClaimOwnerIsCurrent(owner: TrashClaimOwner | null | undefined): owner is TrashClaimOwner & { db: BackendDatabase; api: BackendSdk } {
     return !!owner && !!owner.db && !!owner.api && firebaseState.db === owner.db && firebaseState.fb === owner.api && firebaseState.authGeneration === owner.generation
         && firebaseState.auth?.currentUser?.uid === owner.uid && liveShopScope() === owner.scope;
 }
 
-export function claimTrashBarcodes(itemId, token, pick, allowEmptySource = false) {
-    const emptyBarcodes = value => value == null || typeof value === 'object' && Object.keys(value).length === 0;
+export function claimTrashBarcodes(itemId: string | null | undefined, token: string, pick: (item: ParcelRow, now: number) => Iterable<ClaimedCode> | null | undefined, allowEmptySource = false): Promise<TrashClaimOutcome> {
+    const emptyBarcodes = (value: unknown) => value == null || typeof value === 'object' && Object.keys(value).length === 0;
     const owner = trashClaimOwner();
     if (!owner.api || !owner.db || !itemId || !/^[a-zA-Z0-9_-]+$/.test(itemId)) return Promise.resolve({ state: 'failed', codes: [] });
     const clock = captureClockOperation();
     const current = () => trashClaimOwnerIsCurrent(owner);
     if (!clock.current()) return Promise.resolve({ state: 'stale', codes: [] });
-    let stamped = [];
+    let stamped: ClaimedCode[] = [];
     let blocked = false;
     let reason = '';
     let present = false;
-    const updater: any = (item) => {
+    const updater: RowUpdater = (item) => {
         stamped = [];
         blocked = false;
         reason = '';
         present = !!item && typeof item === 'object';
         if (!current() || !clock.current()) return;
         if (allowEmptySource && item === null) return null;
-        if (!present) return;
+        if (!item || typeof item !== 'object') return;
         const emptySource = allowEmptySource && !Array.isArray(item) && emptyBarcodes(item.barcodes);
         if (emptySource && item.clearClaim !== undefined) { blocked = true; reason = 'clear'; return; }
         if (rowOperationActive(item)) { blocked = true; reason = 'operation'; return; }
@@ -154,13 +163,13 @@ export function claimTrashBarcodes(itemId, token, pick, allowEmptySource = false
     });
 }
 
-export function releaseTrashClaims(itemId, token, owner = trashClaimOwner(), staleOnly = false) {
+export function releaseTrashClaims(itemId: string | null | undefined, token: string, owner = trashClaimOwner(), staleOnly = false): Promise<boolean> {
     if (!trashClaimOwnerIsCurrent(owner) || !itemId || !/^[a-zA-Z0-9_-]+$/.test(itemId)) return Promise.resolve(false);
     const clock = staleOnly ? captureClockOperation() : null;
     if (clock && !clock.current()) return Promise.resolve(false);
     let held = false;
     let blocked = false;
-    const updater: any = (item) => {
+    const updater: RowUpdater = (item) => {
         held = false;
         blocked = rowOperationActive(item) || !!clock && !clock.current();
         if (blocked) return;
@@ -188,7 +197,7 @@ export function releaseTrashClaims(itemId, token, owner = trashClaimOwner(), sta
         }, () => false);
 }
 
-export function beginTrashClaim(itemId) {
+export function beginTrashClaim(itemId: string) {
     const token = newTrashClaimToken();
     const owner = trashClaimOwner();
     let settled = false;
@@ -220,7 +229,7 @@ export function beginTrashClaim(itemId) {
                 throw error;
             }
         },
-        settle(consumed) {
+        settle(consumed: unknown) {
             if (settled) return Promise.resolve();
             settled = true;
             liveTrashClaims.delete(token);
@@ -235,7 +244,7 @@ export function beginTrashClaim(itemId) {
     };
 }
 
-export async function releaseLeftoverTrashClaims(scope, isCurrent) {
+export async function releaseLeftoverTrashClaims(scope: string, isCurrent: () => boolean) {
     for (const record of pendingTrashClaims(scope)) {
         if (!isCurrent()) return;
         if (liveTrashClaims.has(record.token)) continue;
@@ -257,7 +266,7 @@ export async function releaseLeftoverTrashClaims(scope, isCurrent) {
     }
 }
 
-const expiredClaimSweeps = new Set();
+const expiredClaimSweeps = new Set<string>();
 
 export async function releaseExpiredTrashClaims() {
     if (!firebaseState.isDatabaseConnected || shopScopePending() || dbListenerViewIsStale(DB_LISTENER_KEY_HISTORY) || !getServerClockBounds()) return;
@@ -266,7 +275,7 @@ export async function releaseExpiredTrashClaims() {
         if (!item || rowOperationActive(item)) continue;
         const expired = new Set<string>(barcodeEntriesOf(item.barcodes)
             .filter(({ barcode }) => barcode && typeof barcode.trashClaim === 'string' && !liveTrashClaims.has(barcode.trashClaim) && !trashClaimMayBeLive(barcode))
-            .map(({ barcode }) => barcode.trashClaim));
+            .map(({ barcode }) => barcode.trashClaim as string));
         for (const token of expired) {
             const sweep = item.id + '|' + token;
             if (expiredClaimSweeps.has(sweep)) continue;

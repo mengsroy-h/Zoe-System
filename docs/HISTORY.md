@@ -108,6 +108,18 @@
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
 
+### ZoeW [2.50.313] — 2026-12-28 · 🏷️ Type តឹងសម្រាប់ Barcode បញ្ជីចុះឈ្មោះ ការកក់ធុងសំរាម និង «យករួច» (ឥរិយាបថ App មិនប្តូរ)
+
+**ZoeW** (`zoew-v576` ➜ `zoew-v577`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ អេក្រង់ លុយ និងការរាប់ដំណើរការដូចដើម។
+
+- **`src/domain/barcode.ts`** · **`registry.ts`** · **`trash-claim.ts`** · **`collected.ts`** ៖ ដាក់ type ពេញ។ **`statistics.ts`** ៖ interface ថ្មីពីរសម្រាប់លទ្ធផលកត់ «យករួច»។
+- **`src/types/globals.d.ts`** ៖ type របស់ `parseFloat` ទទួលលេខ អត្ថបទ ឬតម្លៃទទេ និង type របស់ `lease` សម្រាប់ `retryAsync`។
+
+#### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
+
+- អ្នកយាម ៖ `domain-strict-check.mjs` លែងលើកលែង ៤ ឯកសារនេះ · `tools/audit-tools/zoew/tests/domain-strict-check.test.ts` ចាក់សោបញ្ជីលើកលែងនៅ ៣។
+- **ធ្វើដោយដៃ** ៖ ម្ចាស់មិនបាច់ធ្វើអ្វីទេ។
+
 ### ZoeW [2.50.312] — 2026-12-28 · 🧷 Type តឹងសម្រាប់ប្រភពកញ្ចប់ មូលហេតុធុងសំរាម និងការសម្អាតជាក្រុម (ឥរិយាបថ App មិនប្តូរ)
 
 **ZoeW** (`zoew-v575` ➜ `zoew-v576`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ អ្នកប្រើមិនឃើញអ្វីប្លែកទេ។
@@ -957,6 +969,15 @@ iPhone ៖ ផ្ទាំង Sign លេចមកដោយរលាយ (មិ�
 App បិទ ឬបណ្តាញដាច់ពេលការសម្អាតស្វ័យប្រវត្តិទើបចាប់ផ្តើមលើថ្ងៃ ឬខែដែលគ្មាន ring ➜ បើកវិញ ការស្កេន និងការរក្សាទុកដំណើរការធម្មតា (មុននេះ ៖ ហាង Firebase ពេលឧបករណ៍ផ្សេងស្កេនថ្ងៃនោះមុនបើកវិញ ឬឧបករណ៍គ្មាន Web Locks ➜ រាល់ការសរសេរ «រង់ចាំផ្ទៀងផ្ទាត់» រហូតម្ចាស់ចុច ☰ ឧបករណ៍ ➜ «លុបការសរសេររង់ចាំ» · ហាង Supabase ៖ ការផ្ញើម្តងទៀតត្រូវបដិសេធ ឬបើកវិញក្រោយ ២៤ ម៉ោងហើយថ្ងៃនោះប្រែ ➜ ដូចគ្នា)។ អ្នកយាម ៖ `tools/audit-tools/zoew/tests/cleanup-anchor-recovery.test.ts` (ថ្មី ១៣ ករណី · `cleanupLedgerPrior()` · `commitDailyRevenueDelta()` ពិត · Firebase `withTransactionOutcomeResolution` + native write recovery · Supabase adapter ពិត) ៖ `main` `d91ae18` FAIL ៦ · វិធី `txAdvisory` (`ad6b0cb`) FAIL ៧ លើ ១១ ករណីដំបូង · ក្រោយកែ 13/13។ សកម្មភាពដោយដៃ ៖ គ្មាន។ ជួរ anchor ដែល 2.50.264 កត់រួចលើឧបករណ៍សាកល្បង មានរាងដូចគ្នា ➜ បើក 2.50.265 ម្តង ➜ recovery ដោះស្រាយដោយខ្លួនឯង។ ករណីដែលនៅសល់ (ការសរសេរ ledger ផ្សេងគណនាលើ anchor ហើយ anchor មិនដែលចុះ ហើយឧបករណ៍ផ្សេងប្តូរថ្ងៃនោះមុនបើកវិញ) នៅ HOLD ដូចមុន ➜ «លុបការសរសេររង់ចាំ»។
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
+
+### 2026-12-28 · សំណើម្ចាស់គម្រោង ៖ `src/domain` ឆ្លង type តឹង · ជំហាន ៣ Barcode · បញ្ជី · ការកក់ · យករួច (ZoeW 2.50.313)
+
+- **ក្រហមមុនកែ** ៖ ២៥០ កំហុស (`collected` ១០៦ · `barcode` ៥៧ · `registry` ៤៨ · `trash-claim` ៣៩) ➜ ០។ Type មិនបង្ហាញកំហុសពិតណាមួយទេ។
+- **`money-core.js`** ៖ បង្កើតឡើងវិញដោយ `money:core` ព្រោះ `recalcItemMoneyFromBarcodes()` មានបន្ទាត់ពិនិត្យថ្មីមួយ។
+- **JS ដែលប្តូរ** ៖ ១៩ កន្លែងក្នុង bundle ៖ ពិនិត្យតម្លៃទទេមុនប្រើ · អានតម្លៃម្តងដាក់ក្នុងអថេរ · បំប្លែងជាលេខ ឬអត្ថបទឲ្យច្បាស់។ បួនកន្លែងបោះ `TypeError` មានឈ្មោះ ត្រង់កន្លែងដែលកូដចាស់បោះ `TypeError` ស្រាប់។
+- **ធៀបចាស់ និងថ្មី** ៖ ការហៅ ៥២៣ ០០០ ដង (ទិន្នន័យត្រូវ ខូច និងចៃដន្យ) និង ៣ ៩៦០ ស្ថានភាពលើ SDK ក្លែងដែលដាច់ ឆ្លើយបាត់ ឬប្តូរហាងកណ្តាលទី ➜ ខុស ០។ ធ្វើឲ្យកូដថ្មីខូចដោយចេតនា ៦ បែប ➜ ការធៀបឃើញទាំង ៦។
+- **`retryAsync` មិនកែ** ៖ ដាក់ type លើ `lease` ក្នុង `network.ts` ➜ `retry-shared-contract.test.ts` ក្រហម ព្រោះ App ទាំងពីរត្រូវមានកូដនេះដូចគ្នា។ Type នោះនៅក្នុង `globals.d.ts` វិញ។
+- **នៅសល់ ៣** ៖ `ledger` ២២៩ · `pickup` ៣៨៨ · `cleanup` ៣២៧ កំហុស។
 
 ### 2026-12-28 · សំណើម្ចាស់គម្រោង ៖ `src/domain` ឆ្លង type តឹង · ជំហាន ២ អ្នកពិនិត្យតាមឯកសារ (ZoeW 2.50.312)
 
@@ -2321,7 +2342,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/restore-prepared-retry.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/restore-resync-read-gate.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/restore-terminal-cancel.test.ts` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
-| `tools/audit-tools/zoew/tests/retry-shared-contract.test.ts` | — | ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/retry-shared-contract.test.ts` | ផ្នែក ២ | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/revenue-rules-parity.pg.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/row-closed-at-stamp.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/rtdb-websocket-only.test.ts` | — | ផ្នែក ៩ |

@@ -50,6 +50,25 @@ export interface PickupMark {
     closed: boolean;
 }
 
+export interface PickupPreviousMark extends PickupMark {
+    unknown?: boolean;
+}
+
+export interface PickupApplied {
+    scanDate?: string | null;
+    marks?: PickupMark[];
+    previous?: PickupPreviousMark[];
+    changed?: boolean;
+    commit?: Promise<unknown> | null;
+    pickupCommit?: Promise<unknown> | null;
+    earlier?: Promise<unknown> | null;
+    context?: unknown;
+    existingOnly?: boolean;
+    compareRevision?: boolean;
+    reverted?: boolean;
+    excludedReverted?: boolean;
+}
+
 export interface CollectedAmountView {
     c?: number;
     d?: number;

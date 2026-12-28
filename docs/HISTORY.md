@@ -905,7 +905,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 - **ចន្លោះតេស្តមុនផ្លាស់** ៖ ធ្វើឲ្យជួរខូច ៦ កន្លែង ➜ តេស្តអាដាប់ទ័រ ១៥៨៧ ចាប់បាន ៣។ រួចផុតគឺ ៖ ការរង់ចាំយូរ · អាទិភាព `prepared` · ការដោះពីវគ្គចាស់។
 - **អ្នកយាមថ្មី** ៖ `supabase-write-slot.test.ts` (៦) វាស់លំដាប់ RPC ដែលចេញពិត ➜ បៃតងលើកូដចាស់មុនផ្លាស់ ហើយចាប់ការធ្វើឲ្យខូច ១៤/១៤ ទាំងលើកូដចាស់ និងឯកសារថ្មី។
 - **ភស្តុតាងថាឥរិយាបថមិនប្តូរ** ៖ កូដចាស់ និងថ្មីរត់ព្រមគ្នាលើ ២០ ០០០ ករណីចៃដន្យ (សុំ · ដោះ · ចាកចេញ · បិទ · នាឡិកាទៅមុខ និងថយក្រោយ) និងការគណនាអាទិភាព ៧ ៩៧១ ➜ ខុស ០។
-- **Checker** ៖ `emu/registry-purge-atomic-sdk-test` និង `supabase-docs-cache-test` រាប់ឯកសារថ្មីក្នុងបញ្ជីប្រភព · `emu/supabase-adapter-parity-test` ទាញវាតាម import · `monotonic-gate-test` ស្កេនវាក្នុង `app.js` ដោយមិនបន្ថែមការលើកលែង។
+- **Checker** ៖ `emu/registry-purge-atomic-sdk-test` និង `supabase-docs-cache-test` រាប់ឯកសារថ្មីក្នុងបញ្ជីប្រភព · `emu/supabase-adapter-parity-test` ទាញវាតាម import · `monotonic-gate-test` ស្កេនវាក្នុង `app.js` ដោយមិនបន្ថែមការលើកលែង។ `clock-hygiene` អនុញ្ញាតត្រាពេលចូលជួរតែមួយកន្លែងជាក់លាក់ (`queuedAt` ក្នុង `createWriteSlot`) មិនមែន function ទាំងមូល។
 - **ដែនកំណត់** ៖ `createSupabaseDatabase()` នៅវែង ហើយនៅក្នុងបញ្ជីរបស់ `structure-ratchet.test.ts`។ នាឡិកា Server · cache · realtime នៅសម្រាប់ PR បន្ទាប់។
 
 ### 2026-12-27 · សំណើម្ចាស់គម្រោង ៖ កាត់ import ពី `src/domain` ឡើងលើ · ជំហាន ១ ថេរពេលវេលា (ZoeW 2.50.306)
@@ -1693,11 +1693,12 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `emu/money-multidevice-emu-test` | ផ្នែក ១ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `emu/ns` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៥ |
 | `emu/pickup-reset-applied-sdk-test` | — | ផ្នែក ៩ |
-| `emu/registry-purge-atomic-sdk-test` | — | ផ្នែក ៩ |
+| `emu/registry-purge-atomic-sdk-test` | ផ្នែក ២ | ផ្នែក ៩ |
 | `emu/restore-deadlock-test` | — | ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `emu/restore-mutation-emu-test` | ផ្នែក ២ | ផ្នែក ២ · ផ្នែក ៥ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `emu/scan-month-coordination-sdk-test` | ផ្នែក ២ | ផ្នែក ៩ |
 | `emu/scan-operation-rules-test` | ផ្នែក ១ | ផ្នែក ៨ · ផ្នែក ៩ |
+| `emu/supabase-adapter-parity-test` | ផ្នែក ២ | — |
 | `emu/supabase-rules-parity-test` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `emu/tx-disconnect-emu-test` | — | ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៩ |
 | `exit-code-integrity` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៩ |
@@ -1764,7 +1765,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `money-operation-trace` | ផ្នែក ២ | ផ្នែក ៩ |
 | `money-reality-check` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៥ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `money-reality-test` | — | ផ្នែក ២ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
-| `monotonic-gate-test` | — | ផ្នែក ១ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៩ |
+| `monotonic-gate-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៩ |
 | `monthly-ledger-agreement-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៩ |
 | `monthly-report-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៥ · ផ្នែក ៩ |
 | `netlify-config-scope-test` | ផ្នែក ២ | ផ្នែក ២ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
@@ -1836,7 +1837,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `supabase-audit-archive-test` | ផ្នែក ២ | ផ្នែក ៩ |
 | `supabase-data-tools-test` | ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `supabase-datastore-test` | ផ្នែក ២ | ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
-| `supabase-docs-cache-test` | — | ផ្នែក ៧ · ផ្នែក ៩ |
+| `supabase-docs-cache-test` | ផ្នែក ២ | ផ្នែក ៧ · ផ្នែក ៩ |
 | `supabase-fake-server` | — | ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `supabase-functions-test` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `supabase-money-multishop-test` | ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
@@ -2358,6 +2359,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/supabase-update-contract.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/supabase-write-bad-body.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/supabase-write-retry-backoff.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/supabase-write-slot.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/supabase-zto-import-perf.test.ts` | ផ្នែក ១ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/sw-miss-deploy-gate.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/sw-revalidation-timeout.test.ts` | — | ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |

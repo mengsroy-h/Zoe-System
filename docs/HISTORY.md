@@ -108,6 +108,18 @@
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
 
+### ZoeW [2.50.307] — 2026-12-28 · 🧩 ជួររង់ចាំសរសេររបស់ Supabase នៅឯកសារផ្ទាល់ខ្លួន (ឥរិយាបថ App មិនប្តូរ)
+
+**ZoeW** (`zoew-v570` ➜ `zoew-v571`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ គ្មាន SQL · rules · env · package ថ្មី · Edge Function · Android native · ឯកសារជាប់សោ។ ហាង Firebase មិនប៉ះ។
+
+- **`src/services/supabase-write-slot.ts`** (ថ្មី) `createWriteSlot()` · `writeSlotPriority()` ៖ ផ្លាស់ពី `createSupabaseDatabase()` ក្នុង `supabase-rtdb.ts`។ ជួរកាន់ state របស់ខ្លួន ហើយសួរតែម្យ៉ាង ៖ «វគ្គនេះនៅបើកឬទេ»។
+
+#### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
+
+- អ្នកប្រើមិនឃើញអ្វីខុសទេ ៖ លំដាប់ផ្ញើ ពិដានរង់ចាំ ៤ វិនាទី ទិន្នន័យរក្សាទុកក្នុងទូរស័ព្ទ និងសំណើទៅ Server នៅដដែល។
+- អ្នកយាម ៖ `tools/audit-tools/zoew/tests/supabase-write-slot.test.ts` (ថ្មី ៦)។
+- **ធ្វើដោយដៃ** ៖ គ្មានអ្វីទេ។ APK ថ្មីមិនបន្ទាន់។
+
 ### ZoeW [2.50.306] — 2026-12-27 · 🧭 ថេរពេលវេលារបស់កញ្ចប់រស់នៅ `src/domain` (ឥរិយាបថ App មិនប្តូរ)
 
 **ZoeW** (`zoew-v569` ➜ `zoew-v570`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ គ្មាន SQL · rules · env · package ថ្មី · Function · Android native · ឯកសារជាប់សោ។
@@ -886,6 +898,15 @@ iPhone ៖ ផ្ទាំង Sign លេចមកដោយរលាយ (មិ�
 App បិទ ឬបណ្តាញដាច់ពេលការសម្អាតស្វ័យប្រវត្តិទើបចាប់ផ្តើមលើថ្ងៃ ឬខែដែលគ្មាន ring ➜ បើកវិញ ការស្កេន និងការរក្សាទុកដំណើរការធម្មតា (មុននេះ ៖ ហាង Firebase ពេលឧបករណ៍ផ្សេងស្កេនថ្ងៃនោះមុនបើកវិញ ឬឧបករណ៍គ្មាន Web Locks ➜ រាល់ការសរសេរ «រង់ចាំផ្ទៀងផ្ទាត់» រហូតម្ចាស់ចុច ☰ ឧបករណ៍ ➜ «លុបការសរសេររង់ចាំ» · ហាង Supabase ៖ ការផ្ញើម្តងទៀតត្រូវបដិសេធ ឬបើកវិញក្រោយ ២៤ ម៉ោងហើយថ្ងៃនោះប្រែ ➜ ដូចគ្នា)។ អ្នកយាម ៖ `tools/audit-tools/zoew/tests/cleanup-anchor-recovery.test.ts` (ថ្មី ១៣ ករណី · `cleanupLedgerPrior()` · `commitDailyRevenueDelta()` ពិត · Firebase `withTransactionOutcomeResolution` + native write recovery · Supabase adapter ពិត) ៖ `main` `d91ae18` FAIL ៦ · វិធី `txAdvisory` (`ad6b0cb`) FAIL ៧ លើ ១១ ករណីដំបូង · ក្រោយកែ 13/13។ សកម្មភាពដោយដៃ ៖ គ្មាន។ ជួរ anchor ដែល 2.50.264 កត់រួចលើឧបករណ៍សាកល្បង មានរាងដូចគ្នា ➜ បើក 2.50.265 ម្តង ➜ recovery ដោះស្រាយដោយខ្លួនឯង។ ករណីដែលនៅសល់ (ការសរសេរ ledger ផ្សេងគណនាលើ anchor ហើយ anchor មិនដែលចុះ ហើយឧបករណ៍ផ្សេងប្តូរថ្ងៃនោះមុនបើកវិញ) នៅ HOLD ដូចមុន ➜ «លុបការសរសេររង់ចាំ»។
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
+
+### 2026-12-28 · សំណើម្ចាស់គម្រោង ៖ បំបែក `createSupabaseDatabase()` ជាផ្នែក · ជំហាន ១ ជួររង់ចាំសរសេរ (ZoeW 2.50.307)
+
+- **វាស់លើ `9052934` (AST)** ៖ ២២១៦ បន្ទាត់ · function ខាងក្នុង ៨២ · `let` រួម ៥៥។ បន្ទាត់ដែលត្រូវប៉ះក្នុង `enqueueWrite` · `recoverWrites` · `runSync` · `applyPull` ៖ ជួរសរសេរ ០ · realtime ០ · នាឡិកា Server ៥ · cache ១១ ➜ ជួរសរសេរមុនគេ (គ្មានកូដក្រៅណាប៉ះ state របស់វា)។
+- **ចន្លោះតេស្តមុនផ្លាស់** ៖ ធ្វើឲ្យជួរខូច ៦ កន្លែង ➜ តេស្តអាដាប់ទ័រ ១៥៨៧ ចាប់បាន ៣។ រួចផុតគឺ ៖ ការរង់ចាំយូរ · អាទិភាព `prepared` · ការដោះពីវគ្គចាស់។
+- **អ្នកយាមថ្មី** ៖ `supabase-write-slot.test.ts` (៦) វាស់លំដាប់ RPC ដែលចេញពិត ➜ បៃតងលើកូដចាស់មុនផ្លាស់ ហើយចាប់ការធ្វើឲ្យខូច ១៤/១៤ ទាំងលើកូដចាស់ និងឯកសារថ្មី។
+- **ភស្តុតាងថាឥរិយាបថមិនប្តូរ** ៖ កូដចាស់ និងថ្មីរត់ព្រមគ្នាលើ ២០ ០០០ ករណីចៃដន្យ (សុំ · ដោះ · ចាកចេញ · បិទ · នាឡិកាទៅមុខ និងថយក្រោយ) និងការគណនាអាទិភាព ៧ ៩៧១ ➜ ខុស ០។
+- **Checker** ៖ `emu/registry-purge-atomic-sdk-test` និង `supabase-docs-cache-test` រាប់ឯកសារថ្មីក្នុងបញ្ជីប្រភព · `emu/supabase-adapter-parity-test` ទាញវាតាម import · `monotonic-gate-test` ស្កេនវាក្នុង `app.js` ដោយមិនបន្ថែមការលើកលែង។ `clock-hygiene` អនុញ្ញាតត្រាពេលចូលជួរតែមួយកន្លែងជាក់លាក់ (`queuedAt` ក្នុង `createWriteSlot`) មិនមែន function ទាំងមូល។
+- **ដែនកំណត់** ៖ `createSupabaseDatabase()` នៅវែង ហើយនៅក្នុងបញ្ជីរបស់ `structure-ratchet.test.ts`។ នាឡិកា Server · cache · realtime នៅសម្រាប់ PR បន្ទាប់។
 
 ### 2026-12-27 · សំណើម្ចាស់គម្រោង ៖ កាត់ import ពី `src/domain` ឡើងលើ · ជំហាន ១ ថេរពេលវេលា (ZoeW 2.50.306)
 
@@ -1672,11 +1693,12 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `emu/money-multidevice-emu-test` | ផ្នែក ១ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `emu/ns` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៥ |
 | `emu/pickup-reset-applied-sdk-test` | — | ផ្នែក ៩ |
-| `emu/registry-purge-atomic-sdk-test` | — | ផ្នែក ៩ |
+| `emu/registry-purge-atomic-sdk-test` | ផ្នែក ២ | ផ្នែក ៩ |
 | `emu/restore-deadlock-test` | — | ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `emu/restore-mutation-emu-test` | ផ្នែក ២ | ផ្នែក ២ · ផ្នែក ៥ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `emu/scan-month-coordination-sdk-test` | ផ្នែក ២ | ផ្នែក ៩ |
 | `emu/scan-operation-rules-test` | ផ្នែក ១ | ផ្នែក ៨ · ផ្នែក ៩ |
+| `emu/supabase-adapter-parity-test` | ផ្នែក ២ | — |
 | `emu/supabase-rules-parity-test` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `emu/tx-disconnect-emu-test` | — | ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៩ |
 | `exit-code-integrity` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៩ |
@@ -1743,7 +1765,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `money-operation-trace` | ផ្នែក ២ | ផ្នែក ៩ |
 | `money-reality-check` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៥ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `money-reality-test` | — | ផ្នែក ២ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
-| `monotonic-gate-test` | — | ផ្នែក ១ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៩ |
+| `monotonic-gate-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៩ |
 | `monthly-ledger-agreement-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៩ |
 | `monthly-report-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៥ · ផ្នែក ៩ |
 | `netlify-config-scope-test` | ផ្នែក ២ | ផ្នែក ២ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
@@ -1815,7 +1837,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `supabase-audit-archive-test` | ផ្នែក ២ | ផ្នែក ៩ |
 | `supabase-data-tools-test` | ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `supabase-datastore-test` | ផ្នែក ២ | ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
-| `supabase-docs-cache-test` | — | ផ្នែក ៧ · ផ្នែក ៩ |
+| `supabase-docs-cache-test` | ផ្នែក ២ | ផ្នែក ៧ · ផ្នែក ៩ |
 | `supabase-fake-server` | — | ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `supabase-functions-test` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `supabase-money-multishop-test` | ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
@@ -2337,6 +2359,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/supabase-update-contract.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/supabase-write-bad-body.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/supabase-write-retry-backoff.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/supabase-write-slot.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/supabase-zto-import-perf.test.ts` | ផ្នែក ១ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/sw-miss-deploy-gate.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/sw-revalidation-timeout.test.ts` | — | ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |

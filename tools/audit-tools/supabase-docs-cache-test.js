@@ -38,9 +38,9 @@ function finish(skip) {
 
 console.log('=== supabase-docs-cache ៖ cache zoe_docs លើ IndexedDB ពិត (Chromium) · ថ្នេរ adapter ↔ cache ===');
 
-const SOURCES = ['supabase-docs-cache.ts', 'supabase-rtdb.ts'].map((f) => path.join(SRC, f));
+const SOURCES = ['supabase-docs-cache.ts', 'supabase-rtdb.ts', 'supabase-write-slot.ts'].map((f) => path.join(SRC, f));
 const missing = SOURCES.filter((f) => !fs.existsSync(f));
-check(!missing.length, 'ប្រភព TS មាន (supabase-docs-cache.ts · supabase-rtdb.ts)', missing);
+check(!missing.length, 'ប្រភព TS មាន (supabase-docs-cache.ts · supabase-rtdb.ts · supabase-write-slot.ts)', missing);
 
 async function bundle() {
     const esbuild = require(path.join(MODULES, 'esbuild'));

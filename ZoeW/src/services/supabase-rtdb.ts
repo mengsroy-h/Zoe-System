@@ -8,6 +8,8 @@ import { SB_DOCS_CACHE_VERSION, docsCacheRecordIsValid } from './supabase-docs-c
 import { scanTransportIntent, scanTransportReceipt } from '../domain/scan-transport-proof';
 import { SCAN_OPERATIONS_ROOT } from '../domain/scan-protocol';
 import { WRITE_JOURNAL_MAX_BYTES } from './write-journal';
+import { createWriteSlot, writeSlotPriority } from './supabase-write-slot';
+export { SB_WRITE_SLOT_AGING_MS } from './supabase-write-slot';
 
 export const INVALID_PATH_RE = /[[\].#$\u0000-\u001F\u007F]/;
 const ARRAY_KEY_RE = /^(0|[1-9]\d*)$/;
@@ -31,7 +33,6 @@ export const SB_OP_REPLAY_SAFE_MS = 24 * 60 * 60 * 1000;
 export const SB_WRITE_LOCK_PREFIX = 'zoew-sb-write:';
 export const SB_SERVER_NOW_FRESH_MS = 10 * 60 * 1000;
 export const SB_SELF_ECHO_GRACE_MS = 200;
-export const SB_WRITE_SLOT_AGING_MS = 4000;
 
 export const SB_REPLAY_REFUSAL_PROOFS = Object.freeze([
     { code: '42501', message: 'permission_denied', detail: null },
@@ -590,16 +591,14 @@ export function createSupabaseDatabase(transport, hooks, options?) {
     const waiters = new Set();
     const dirtyRoots = new Set();
     let dirtyAll = true;
-    let writeSlotBusy = false;
-    let writeSlotGen = 0;
-    let writeSlotOrder = 0;
-    const writeSlotQueue: Array<{ priority: number; seq: number; queuedAt: number; grant: () => void; cancel: () => void }> = [];
     let writeRpcInFlight = 0;
     let deferredSyncSeq = 0;
     let deferredSyncTimer: ReturnType<typeof setTimeout> | null = null;
     let barcodeHoldersRpc = true;
     const batchRpcMissing: string[] = [];
     const db: any = { _sb: true };
+    const { acquireWriteSlot, wakeAllWriteSlotWaiters } = createWriteSlot((epoch) => !closed && epoch === sessionEpoch,
+        () => new SbNetworkError('local session closed', true));
 
     const clearDeferredSync = () => {
         deferredSyncSeq = 0;
@@ -616,79 +615,6 @@ export function createSupabaseDatabase(transport, hooks, options?) {
             clearDeferredSync();
             if (target > cursor) requestSync();
         }
-    };
-    const writeSlotPriority = (fn: string, args: any) => {
-        if (fn !== 'zoe_write' || !Array.isArray(args?.p_ops) || !args.p_ops.length) return 6;
-        const ops = args.p_ops;
-        for (const op of ops) {
-            if (Array.isArray(op?.p) && op.p[0] === SCAN_OPERATIONS_ROOT) {
-                const phase = op.v && typeof op.v === 'object' ? op.v.phase : null;
-                if (phase === 'committed' || phase === 'cancelled') return 6;
-                if (phase === 'prepared') return 3;
-                if (phase === 'admitted') return 1;
-            }
-        }
-        if (ops.length === 1 && Array.isArray(ops[0]?.p)) {
-            const root = ops[0].p[0];
-            if (root === 'zoew_barcode_registry') return 2;
-            if (root === 'zoew_monthly_revenue_cod_dod') return 4;
-            if (root === 'zoew_scan_history_cod_dod') return 5;
-        }
-        return 6;
-    };
-    const grantNextWriteSlot = () => {
-        if (writeSlotBusy || !writeSlotQueue.length) return;
-        let bestIdx = 0;
-        let best = writeSlotQueue[0];
-        let bestPrio = elapsedSince(best.queuedAt) >= SB_WRITE_SLOT_AGING_MS ? 99 : best.priority;
-        for (let i = 1; i < writeSlotQueue.length; i++) {
-            const cand = writeSlotQueue[i];
-            const prio = elapsedSince(cand.queuedAt) >= SB_WRITE_SLOT_AGING_MS ? 99 : cand.priority;
-            if (prio > bestPrio || prio === bestPrio && cand.seq < best.seq) {
-                bestIdx = i;
-                best = cand;
-                bestPrio = prio;
-            }
-        }
-        writeSlotQueue.splice(bestIdx, 1);
-        writeSlotBusy = true;
-        best.grant();
-    };
-    const wakeAllWriteSlotWaiters = () => {
-        writeSlotGen++;
-        writeSlotBusy = false;
-        const list = writeSlotQueue.splice(0);
-        for (const entry of list) entry.cancel();
-    };
-    const acquireWriteSlot = async (epoch: number, admitted: () => boolean, priority: number) => {
-        if (closed || epoch !== sessionEpoch || !admitted()) throw new SbNetworkError('local session closed', true);
-        const slotGen = writeSlotGen;
-        if (!writeSlotBusy) {
-            writeSlotBusy = true;
-        } else {
-            await new Promise<void>((resolve, reject) => {
-                writeSlotQueue.push({
-                    priority,
-                    seq: ++writeSlotOrder,
-                    queuedAt: Date.now(),
-                    grant: resolve,
-                    cancel: () => reject(new SbNetworkError('local session closed', true))
-                });
-            });
-        }
-        let released = false;
-        const release = () => {
-            if (released) return;
-            released = true;
-            if (slotGen !== writeSlotGen) return;
-            writeSlotBusy = false;
-            grantNextWriteSlot();
-        };
-        if (closed || epoch !== sessionEpoch || !admitted()) {
-            release();
-            throw new SbNetworkError('local session closed', true);
-        }
-        return release;
     };
 
     const markDirty = (root) => { if (!dirtyAll) dirtyRoots.add(root); };

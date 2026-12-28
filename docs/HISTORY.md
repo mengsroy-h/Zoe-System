@@ -108,6 +108,18 @@
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
 
+### ZoeW [2.50.308] — 2026-12-28 · 🕰️ នាឡិកា Server របស់ Supabase នៅឯកសារផ្ទាល់ខ្លួន (ឥរិយាបថ App មិនប្តូរ)
+
+**ZoeW** (`zoew-v571` ➜ `zoew-v572`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ មិនត្រូវ Publish rules ឬរត់ SQL។ កូដ Firebase និងឯកសារជាប់សោ មិនប៉ះ។
+
+- **`src/services/supabase-server-clock.ts`** (ថ្មី) `createServerClock()` ៖ កាន់ offset · sample · អាយុម៉ោង Server និងការព្រមានម៉ោងទូរស័ព្ទខុស។ `createSupabaseDatabase()` អានតម្លៃតាម function ប៉ុណ្ណោះ។
+
+#### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
+
+- ការសម្អាតស្វ័យប្រវត្តិ ការព្រមានម៉ោងខុស ៥ នាទី និងព្រំម៉ោង Server ចាស់ ១០ នាទី ដំណើរការដូចដើម។
+- អ្នកយាម ៖ `tools/audit-tools/zoew/tests/supabase-server-clock.test.ts` (ថ្មី ១៥)។
+- **ធ្វើដោយដៃ** ៖ គ្មាន។ APK ដំឡើងតាមពេលងាយស្រួល។
+
 ### ZoeW [2.50.307] — 2026-12-28 · 🧩 ជួររង់ចាំសរសេររបស់ Supabase នៅឯកសារផ្ទាល់ខ្លួន (ឥរិយាបថ App មិនប្តូរ)
 
 **ZoeW** (`zoew-v570` ➜ `zoew-v571`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ គ្មាន SQL · rules · env · package ថ្មី · Edge Function · Android native · ឯកសារជាប់សោ។ ហាង Firebase មិនប៉ះ។
@@ -898,6 +910,15 @@ iPhone ៖ ផ្ទាំង Sign លេចមកដោយរលាយ (មិ�
 App បិទ ឬបណ្តាញដាច់ពេលការសម្អាតស្វ័យប្រវត្តិទើបចាប់ផ្តើមលើថ្ងៃ ឬខែដែលគ្មាន ring ➜ បើកវិញ ការស្កេន និងការរក្សាទុកដំណើរការធម្មតា (មុននេះ ៖ ហាង Firebase ពេលឧបករណ៍ផ្សេងស្កេនថ្ងៃនោះមុនបើកវិញ ឬឧបករណ៍គ្មាន Web Locks ➜ រាល់ការសរសេរ «រង់ចាំផ្ទៀងផ្ទាត់» រហូតម្ចាស់ចុច ☰ ឧបករណ៍ ➜ «លុបការសរសេររង់ចាំ» · ហាង Supabase ៖ ការផ្ញើម្តងទៀតត្រូវបដិសេធ ឬបើកវិញក្រោយ ២៤ ម៉ោងហើយថ្ងៃនោះប្រែ ➜ ដូចគ្នា)។ អ្នកយាម ៖ `tools/audit-tools/zoew/tests/cleanup-anchor-recovery.test.ts` (ថ្មី ១៣ ករណី · `cleanupLedgerPrior()` · `commitDailyRevenueDelta()` ពិត · Firebase `withTransactionOutcomeResolution` + native write recovery · Supabase adapter ពិត) ៖ `main` `d91ae18` FAIL ៦ · វិធី `txAdvisory` (`ad6b0cb`) FAIL ៧ លើ ១១ ករណីដំបូង · ក្រោយកែ 13/13។ សកម្មភាពដោយដៃ ៖ គ្មាន។ ជួរ anchor ដែល 2.50.264 កត់រួចលើឧបករណ៍សាកល្បង មានរាងដូចគ្នា ➜ បើក 2.50.265 ម្តង ➜ recovery ដោះស្រាយដោយខ្លួនឯង។ ករណីដែលនៅសល់ (ការសរសេរ ledger ផ្សេងគណនាលើ anchor ហើយ anchor មិនដែលចុះ ហើយឧបករណ៍ផ្សេងប្តូរថ្ងៃនោះមុនបើកវិញ) នៅ HOLD ដូចមុន ➜ «លុបការសរសេររង់ចាំ»។
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
+
+### 2026-12-28 · សំណើម្ចាស់គម្រោង ៖ បំបែក `createSupabaseDatabase()` · ជំហាន ២ នាឡិកា Server (ZoeW 2.50.308)
+
+- **តេស្តចាស់មុនផ្លាស់** ៖ ធ្វើឲ្យនាឡិកាខូច ៣៣ កន្លែង ➜ ចាប់បាន ២១។ រួចផុត ១២ រួមមាន ៖ ម៉ោង Server ខុសទម្រង់ · ភាពមិនប្រាកដ · ព្រំ ៥ និង ១០ នាទី · អាយុរាប់ពីចម្លើយចុងក្រោយ · ការសរសេរមិនទាន់ចេញ។
+- **តេស្តថ្មី** ៖ `supabase-server-clock.test.ts` (១៥) បៃតងលើកូដមុនផ្លាស់។ រួមជាមួយតេស្តចាស់ចាប់បាន ៣២ លើឯកសារថ្មី។ មួយដែលនៅសល់ (`serverNowSeen > 0`) ស្មើគ្នាគ្រប់ករណី ព្រោះ `elapsedSince(0)` ជា Infinity រួចហើយ។
+- **ធៀបចាស់ និងថ្មី** ៖ ២០ ០០០ លំដាប់ចៃដន្យ (ចម្លើយល្អ និងខូច · នាឡិកាលោត · ដាច់ខ្សែ · hook និង listener បោះកំហុស) ➜ ខុស ០។ ធ្វើឲ្យព្រំខុស ១ ms ➜ ការធៀបនេះចាប់បាន។
+- **ចំណុចប៉ះក្នុងស្នូលលុយ** ៖ `enqueueWrite` ២ បន្ទាត់ · `recoverWrites` ២ បន្ទាត់ ៖ `serverNowSeen` ➜ `serverNowSeen()` និង `serverTimeStale = true` ➜ `markServerTimeStale()`។ `runSync` · `applyPull` ០។ AST បញ្ជាក់ថាគ្មានកន្លែងណាប្រើឈ្មោះដោយភ្លេចហៅ។
+- **Checker** ៖ `monotonic-gate-test` អនុញ្ញាតការដកនាឡិកាដដែលមួយគត់ តែរកវាក្នុង `createServerClock` ជំនួស។ `clock-hygiene` ចុះបញ្ជីតែ `wallNow`។ `emu/registry-purge-atomic-sdk-test` និង `supabase-docs-cache-test` អានឯកសារនាឡិកាផង។
+- **នៅសល់** ៖ `createSupabaseDatabase()` ២១១១ បន្ទាត់ · cache ឯកសារ និង realtime នៅមិនទាន់បំបែក។
 
 ### 2026-12-28 · សំណើម្ចាស់គម្រោង ៖ បំបែក `createSupabaseDatabase()` ជាផ្នែក · ជំហាន ១ ជួររង់ចាំសរសេរ (ZoeW 2.50.307)
 
@@ -2345,6 +2366,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/supabase-scan-month-token.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/supabase-scan-refusal-evidence.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/supabase-sdk-edges.test.ts` | ផ្នែក ២ | — |
+| `tools/audit-tools/zoew/tests/supabase-server-clock.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/supabase-server-session.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/supabase-session-revoked.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/supabase-signout-offline.test.ts` | — | ផ្នែក ៧ |

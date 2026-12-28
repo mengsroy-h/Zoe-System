@@ -185,6 +185,7 @@ const LOCAL_CLOCK_SITES = [
     { fn: 'restartQueuedSign', call: 'updateJob', argument: 4, expression: 'Date.now()+SIGN_OUTBOX_LEASE_MS', reason: 'កក់សិទ្ធិ IndexedDB ក្នុងឧបករណ៍សម្រាប់ការស្នើដោយដៃ; មិនអនុញ្ញាត Sign ឬកំណត់អាយុកញ្ចប់។' },
     { fn: 'restartQueuedSign', property: 'at', expression: 'Date.now()', reason: 'ត្រាប្រវត្តិការងារនិងការផ្ទៀងក្នុងឧបករណ៍; មិនមែនម៉ោង Sign ឬ retention/លុយ។' },
     { fn: 'restartQueuedSign', property: 'archivedAt', expression: 'Date.now()', reason: 'ត្រាផ្លាស់ទៅសង្គ្រោះ local ប៉ុណ្ណោះ; មិនលុបរូប ឬបញ្ជាក់អាយុសំណើ Server។' },
+    { fn: 'createServerClock', expression: 'wallNow=Date.now()', reason: 'ពេលឧបករណ៍ទទួលចម្លើយ Server ៖ គណនា offset និងប្រៀបនាឡិកាពីរ ➜ នេះជាអ្នកផ្តល់ getServerNow() មិនមែនអ្នកប្រើ។ មិនសម្រេចលុយ ឬ retention។' },
     { fn: 'createWriteSlot', property: 'queuedAt', expression: 'Date.now()', reason: 'ត្រាពេលចូលជួររង់ចាំសរសេរ ក្នុង memory ប៉ុណ្ណោះ វាស់ដោយ elapsedSince() សម្រាប់ឲ្យអ្នករង់ចាំយូរបានវេន (នាឡិកាថយក្រោយ ➜ Infinity ➜ បានវេនមុន)។ មិនសម្រេចលុយ ឬ retention។' },
     { fn: 'createSupabaseTransport', expression: 'current.expires_at*1000<=Date.now()', reason: 'ពិនិត្យ expiry របស់ token ដែលបានរក្សាទុកសម្រាប់ health អានសុទ្ធដោយមិន refresh; server នៅផ្ទៀងសិទ្ធិពិត។ មិនសម្រេច retention/លុយ ហើយពិដាន network ប្រើ performance.now។' },
     { fn: 'createSupabaseTransport', expression: 'stored.expires_at*1000>Date.now()+60000', reason: 'ពិនិត្យថាតើ access token ក្នុង storage នៅស្រស់ដើម្បីលុប session ក្នុងឧបករណ៍ភ្លាមមុន best-effort /auth/v1/logout; មិនសម្រេច retention/លុយ។' },

@@ -63,6 +63,8 @@ export function inspectDomainStrict({ overlay = {}, pending = PENDING, anyAllowe
     for (const name of pending) if (!names.has(name)) problems.push(`PENDING មាន ${name} តែ src/domain/${name}.ts គ្មាន ➜ លុបចេញពីបញ្ជី`);
     for (const name of Object.keys(anyAllowed)) if (!chosen.includes(name)) problems.push(`ANY_ALLOWED មាន ${name} តែវាមិនមែនឯកសារដែលពិនិត្យ`);
     if (!chosen.length) problems.push('រកមិនឃើញឯកសារ src/domain ដែលត្រូវពិនិត្យ');
+    // ⛔ ការកំណត់ខុស ➜ លទ្ធផល type គ្មានន័យ ៖ ប្រាប់ភ្លាម មុន compile។
+    if (problems.length) return { chosen, problems };
 
     const textOf = (file) => file.startsWith(DOMAIN) ? overlay[file.slice(DOMAIN.length, -3)] : undefined;
     const host = ts.createCompilerHost(options, true);

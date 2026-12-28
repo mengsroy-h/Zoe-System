@@ -18,7 +18,8 @@ const swap = (name: string, from: string, to: string) => {
 };
 const inspect = (options = {}) => (inspectDomainStrict({ parsed, ...options }) as { chosen: string[]; problems: string[] });
 
-describe('domain-strict-check', () => {
+/** ករណីនីមួយៗ compile គម្រោងពិតម្តង ➜ ពិដានលំនាំដើម ៥ វិនាទី តឹងពេកលើម៉ាស៊ីន CI ដែលរត់តេស្តច្រើនស្របគ្នា។ */
+describe('domain-strict-check', { timeout: 60000 }, () => {
     it('កូដបច្ចុប្បន្ន ៖ គ្មានបញ្ហា · បញ្ជីមិនទាន់ធ្វើ និង any ចាស់រួញបានតែរីកមិនបាន', () => {
         const { chosen, problems } = inspect();
         expect(problems).toEqual([]);
@@ -51,7 +52,7 @@ describe('domain-strict-check', () => {
         expect(inspect({ anyAllowed: { ...ANY_ALLOWED, parcel: { count: 1, why: '' } } }).problems).toEqual([expect.stringContaining('បន្ថយ ANY_ALLOWED')]);
         expect(inspect({ anyAllowed: { ...ANY_ALLOWED, gone: { count: 1, why: '' } } }).problems).toEqual([expect.stringContaining('ANY_ALLOWED មាន gone')]);
         for (const flag of ['strictNullChecks', 'noImplicitAny', 'useUnknownInCatchVariables']) {
-            expect(inspect({ options: { ...strictOptions(), [flag]: false }, parsed: new Map() }).problems).toContain('tsconfig.domain-strict.json មិនបើក ' + flag);
+            expect(inspect({ options: { ...strictOptions(), [flag]: false } }).problems).toContain('tsconfig.domain-strict.json មិនបើក ' + flag);
         }
     });
 

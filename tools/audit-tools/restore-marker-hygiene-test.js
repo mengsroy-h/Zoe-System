@@ -328,13 +328,15 @@ async function scenarioTrashNeverCarriesMarkers() {
 
     const paths = [
         ['deleteSingleItem', 'const removed = stripHistoryOnlyMarkers({ ...claimedWhole, id: preparedTrash.id, trashGeneration: preparedTrash.trashGeneration });'],
-        ['removeSingleBarcode', 'const itemToTrash = stripHistoryOnlyMarkers({ ...claimedParent, barcodes: [removedBc], count: 1 });'],
+        ['removalTrashOf', 'const itemToTrash = stripHistoryOnlyMarkers({ ...claimedParent, barcodes: [removedBc], count: 1 });'],
         ['claimAndCleanupItem', 'stripHistoryOnlyMarkers(trashItem);'],
         ['buildClearHistoryTrashItem', 'stripHistoryOnlyMarkers(trashItem);']
     ];
     paths.forEach(([fn, needle]) => {
         check(extractFn(src, fn).includes(needle), `ផ្លូវ '${fn}' លុប marker មុនសរសេរចូលធុងសំរាម`);
     });
+    check(extractFn(src, 'finishRemoval').includes('const itemToTrash = removalTrashOf(removal);') && extractFn(src, 'removeSingleBarcode').includes('finishRemoval(removal, '),
+        "ផ្លូវ 'removeSingleBarcode' ➜ finishRemoval សរសេរតែជួរដែល removalTrashOf សាង");
 }
 
 async function scenarioPurgeReleasesDeadClaim() {

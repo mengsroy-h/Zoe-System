@@ -46,7 +46,7 @@ const src = fs.readFileSync(path.join(ROOT, 'ZoeW', 'app.js'), 'utf8').replace(/
 console.log('\n=== ផ្លូវសរសេរធុងសំរាមទាំង ៥ ត្រូវដាក់ `trashReason` ===');
 
 const WRITE_PATHS = [
-    { fn: 'removeSingleBarcode', reason: 'remove', why: 'ដក barcode តែមួយ ➜ ដកលុយចេញពីស្ថិតិ' },
+    { fn: 'removalTrashOf', reason: 'remove', why: 'removeSingleBarcode ៖ ដក barcode តែមួយ ➜ ដកលុយចេញពីស្ថិតិ' },
     { fn: 'deleteSingleItem', reason: 'delete', why: 'លុបទាំងមូល ➜ មិនប៉ះស្ថិតិ' },
     { fn: 'buildClearHistoryTrashItem', reason: 'delete', why: 'លុបទាំងអស់ ➜ មិនប៉ះស្ថិតិ' }
 ];

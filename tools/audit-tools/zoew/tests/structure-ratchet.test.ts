@@ -24,7 +24,7 @@ const SRC = APP + '/src/';
 const MAX_LINES = 200;
 const RELEASE_LINES = 150;
 const UPPER_LAYER = /^(app|features|ui)\//;
-const START = { files: 6, imports: 18, names: 36, functions: 26 };
+const START = { files: 6, imports: 18, names: 36, functions: 25 };
 
 type Allowed = Record<string, { names: string[]; why: string }>;
 
@@ -82,7 +82,6 @@ const OLD_LONG: Record<string, string> = {
     'domain/pickup.ts › pickupIntentTracker': 'តាមដានការបិទមួយរហូតមានភស្តុតាង',
     'features/auto-lookup.ts › attemptAutoLookup': 'តំបន់ ZTO ចាក់សោ (`zto-lock`)',
     'features/barcode-ops.ts › applyBarcodeCloseChange': 'បិទ/បើក barcode មួយ',
-    'features/barcode-ops.ts › removeSingleBarcode': 'ដក barcode មួយ ព្រមទាំងលុយ',
     'features/entry-ops.ts › deleteSingleItem': 'លុបកញ្ចប់ទៅធុងសំរាម',
     'features/entry-ops.ts › toggleCloseStatus': 'បិទ/បើកកញ្ចប់ទាំងមូល',
     'features/scan-action.ts › addOrUpdateEntry': 'រក្សាទុកការស្កេន',

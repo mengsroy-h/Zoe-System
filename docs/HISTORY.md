@@ -42,11 +42,11 @@
 
 ## 📌 ការងារដែលនៅសល់ — ការផ្ទៀងផ្ទាត់ដោយអ្នកប្រើ
 
-> ផ្នែកនេះទុកតែការងារដែលនៅបើក និងការផ្ទៀងដែលខ្វះភស្តុតាង។ លទ្ធផលដែលបានបញ្ចប់កត់នៅផ្នែក ១ · ២; អ្នកប្រើបញ្ជាក់ ឬមានភស្តុតាងធ្វើរួច ➜ ដកចេញពីបញ្ជីនេះ។
+> ទុកតែការងារបើក និងការផ្ទៀងខ្វះភស្តុតាង។ បញ្ចប់រួច ➜ កត់នៅផ្នែក ១ · ២ ហើយដកចេញពីទីនេះ។
 
 ### 🤝 Handoff
 
-- ផ្ទៀង checkout, commit និងការកែដែលមានស្រាប់ មុនបន្តការងារ។ ការអនុញ្ញាត publish/merge/deploy យកពីសន្ទនាបច្ចុប្បន្ន; ប្រវត្តិចាស់មិនផ្ដល់សិទ្ធិថ្មី។
+- ផ្ទៀង checkout, commit និងការកែដែលមានស្រាប់ មុនបន្តការងារ។ ការអនុញ្ញាត publish/merge/deploy យកពីសន្ទនាបច្ចុប្បន្នតែប៉ុណ្ណោះ។
 - រក្សា pending/unknown journals និង private authority state ពេល upgrade/rollback; កុំ clear storage ឬលុប proof ដើម្បីបង្ខំបញ្ចប់។ ការផ្ទៀង CI មិនជំនួសការផ្ទៀង hosted configuration និងឧបករណ៍ពិត។
 
 ### 🔧 Rollout និងការកំណត់ដែលនៅបើក
@@ -64,7 +64,7 @@
 
 ### 🔍 Recovery និងចន្លោះការផ្ទៀង
 
-- 📦 **ស្តារ ហើយឧបករណ៍ផ្សេងលុបភ្លាម**៖ «យករួច» អាចខ្វះ ១ (លុយត្រូវ) ➜ PR ដាច់ ដែលមានតេស្តក្រហមជាមុន។
+- 📦 **ស្តារ និងដក ពេលមានអ្វីជាន់គ្នា** (លុយត្រូវ ➜ PR ដាច់)៖ (១) ស្តារ ហើយឧបករណ៍ផ្សេងលុបភ្លាម ➜ «យករួច» អាចខ្វះ ១ · (២) ដក ហើយដាច់លើស ៤៥ វិនាទី ➜ barcode អាចជាប់ទាំងក្នុងបញ្ជី និងធុងសំរាម។
 - **📤 Publish rules Firebase 2.50.285 (ផ្នែក ២ A756)**៖ ម្ចាស់ Publish `firebase-database.rules.min.json` (២៥២ ០២១ byte) ក្នុង Console រាល់ project Firebase ➜ ផ្ទៀងថា Console ទទួល (ដែនថ្មី ២៥២ ១៦០) ➜ សាកទូរស័ព្ទពីរស្កេនលេខថ្មីដដែល ➜ ជួរតែមួយ។
 - **📧 Sentry ពេល ZTO បដិសេធ Sign 2.50.287 (ផ្នែក ២ A760)**៖ ព្រឹត្តិការណ៍ `zone: palm-sign` ទៅ Sentry រួច · alert rule ផ្ញើ mail សម្រាប់ tag នេះ រង់ចាំពាក្យម្ចាស់គម្រោង។
 - **🔓 PIN បន្តឯង 2.50.295 (A787)**៖ iPhone · Android ពិត ៖ ក្រោយ ៤ ម៉ោង ចុច Sign ➜ PIN ➜ ផ្ទាំង Sign និងកាមេរ៉ាបើក។
@@ -108,6 +108,18 @@
 - **Strict mode សកល**៖ private RTDB/transport/env, hardware audio/scanner handles និង producer/raw parameters នៅត្រូវធ្វើតាម module មុនបើក global flags។ តំបន់ LOCK គោរពលក្ខខណ្ឌឧបករណ៍ពិតតាម [CLAUDE](../CLAUDE.md); មើល [ផែនការ TypeScript](zoew/TYPESCRIPT.md#២-ផ្លូវតឹងបន្តិចម្តងៗ)។
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
+
+### ZoeW [2.50.322] — 2026-12-28 · 📦 ការដក barcode បំបែកជាផ្នែកតូចៗ (ឥរិយាបថ App មិនប្តូរ)
+
+**ZoeW** (`zoew-v585` ➜ `zoew-v586`)។ ⛔ **ZoeKeyGen មិនប្រែ**។
+
+- **`src/features/barcode-ops.ts`** ៖ `removeSingleBarcode()` ៣២៥ ➜ ៧៣ បន្ទាត់ ហើយ ១៣ ផ្នែកថ្មី វែងបំផុត ៦៤ បន្ទាត់។
+
+#### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
+
+- ដក barcode ដោយចុច ឬស្កេន ➜ ប្រាក់ ធុងសំរាម និងចំនួនយករួច មិនខុសពីកំណែមុន។
+- អ្នកយាម ៖ `tools/audit-tools/zoew/tests/remove-interruptions-firebase.test.ts` និង `tools/audit-tools/zoew/tests/remove-interruptions-supabase.test.ts` (ថ្មី ៦៦ · តេស្តស្តារបន្ថែមការដាច់យូរ ១៦)។
+- មិនមានអ្វីត្រូវធ្វើដោយដៃលើ Server ឬឧបករណ៍ទេ។
 
 ### ZoeW [2.50.321] — 2026-12-28 · 📦 ការស្តារពីធុងសំរាមបំបែកជាផ្នែកតូចៗ (ឥរិយាបថ App មិនប្តូរ)
 
@@ -1064,6 +1076,15 @@ iPhone ៖ ផ្ទាំង Sign លេចមកដោយរលាយ (មិ�
 App បិទ ឬបណ្តាញដាច់ពេលការសម្អាតស្វ័យប្រវត្តិទើបចាប់ផ្តើមលើថ្ងៃ ឬខែដែលគ្មាន ring ➜ បើកវិញ ការស្កេន និងការរក្សាទុកដំណើរការធម្មតា (មុននេះ ៖ ហាង Firebase ពេលឧបករណ៍ផ្សេងស្កេនថ្ងៃនោះមុនបើកវិញ ឬឧបករណ៍គ្មាន Web Locks ➜ រាល់ការសរសេរ «រង់ចាំផ្ទៀងផ្ទាត់» រហូតម្ចាស់ចុច ☰ ឧបករណ៍ ➜ «លុបការសរសេររង់ចាំ» · ហាង Supabase ៖ ការផ្ញើម្តងទៀតត្រូវបដិសេធ ឬបើកវិញក្រោយ ២៤ ម៉ោងហើយថ្ងៃនោះប្រែ ➜ ដូចគ្នា)។ អ្នកយាម ៖ `tools/audit-tools/zoew/tests/cleanup-anchor-recovery.test.ts` (ថ្មី ១៣ ករណី · `cleanupLedgerPrior()` · `commitDailyRevenueDelta()` ពិត · Firebase `withTransactionOutcomeResolution` + native write recovery · Supabase adapter ពិត) ៖ `main` `d91ae18` FAIL ៦ · វិធី `txAdvisory` (`ad6b0cb`) FAIL ៧ លើ ១១ ករណីដំបូង · ក្រោយកែ 13/13។ សកម្មភាពដោយដៃ ៖ គ្មាន។ ជួរ anchor ដែល 2.50.264 កត់រួចលើឧបករណ៍សាកល្បង មានរាងដូចគ្នា ➜ បើក 2.50.265 ម្តង ➜ recovery ដោះស្រាយដោយខ្លួនឯង។ ករណីដែលនៅសល់ (ការសរសេរ ledger ផ្សេងគណនាលើ anchor ហើយ anchor មិនដែលចុះ ហើយឧបករណ៍ផ្សេងប្តូរថ្ងៃនោះមុនបើកវិញ) នៅ HOLD ដូចមុន ➜ «លុបការសរសេររង់ចាំ»។
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
+
+### 2026-12-28 · បំបែក function វែង ទី ២ ៖ `removeSingleBarcode()` (ZoeW 2.50.322)
+
+- **តេស្តមុនផ្លាស់កូដ** ៖ ដក ៣ បែប (barcode មួយក្នុងចំណោមពីរ · barcode យករួច · ស្កេនដក barcode ចុងក្រោយ) ជាមួយការដាច់ខ្លី ឬ ៦០ វិនាទី · App បិទ · ប្តូរហាង ឬគណនី · ឧបករណ៍ពីរ នៅគ្រប់សំណើទៅ Server ➜ កូដចាស់ និងថ្មីឆ្លងដូចគ្នា។
+- **ហាងសាកល្បងតឹងជាងមុន** ៖ ចប់ការងារ ➜ ឧបករណ៍ត្រូវដោះសោអស់ ដើម្បីឲ្យការដក ឬស្តារបន្ទាប់មិនជាប់។ Supabase ក្លែងវិនិច្ឆ័យតាមគណនីនៅពេលផ្ញើ ហើយបដិសេធពេល `p_expected_tenant` មិនត្រូវនឹងហាង (មុននេះ មើលគណនីពេលសំណើមកដល់)។
+- **លំដាប់ចៃដន្យ** ៖ ៦ ០០០ ករណី (៣០៤ ៥៧០ សំណើទៅ Server) រហូតដល់ ៣ ឧបករណ៍ លាយការដក · ស្កេនដក · ស្តារ · លុប · បិទ · ដាច់ ២០–៩០ វិនាទី · ប្តូរហាង ➜ កូដចាស់ និងថ្មីខុសគ្នា ០។
+- **ខូចដោយចេតនា** ៖ ៣៣ កំហុសដាក់ចូលម្តងមួយ ➜ ២០ ក្រហមក្នុងការធៀបចៃដន្យ · ៥ ក្រហមក្នុងតេស្ត។ ៨ គ្មានតេស្តណាចាប់ ព្រោះមានការពារជាន់ទី ២ ឬប៉ះតែសារ និង microtask (`tick` · `marker` · `owner` · `session` · `holds` · `elsewhere` · `latescan` · `scanflag` ក្នុងបញ្ជីសាកល្បង) ➜ សម្រាប់ទាំងនោះមានតែការអានធៀបបន្ទាត់។
+- **Checker តាមទៅផ្នែកថ្មី** ៖ `payload-schema` · `trash-modal-test` · `restore-marker-hygiene-test` · `item-money-integrity-test` អាន `removalTrashOf()` ហើយទាមទារឲ្យ `finishRemoval()` សរសេរតែជួរនោះ។ `write-stall-guard-test` ទាមទារឲ្យ `finishRemoval()` រង់ចាំធុងសំរាមមុនប៉ះលុយ។ `policy-test` · `ledger-failed-apply-revert-test` · `money-guardian-test` · `stall-lock-release-test` · `late-commit-test` · `tx-outcome-test` · `zto-sync-banner-test` · `emu/crud-rules-flow` ស្រង់ឈ្មោះថ្មី។ `structure-ratchet.test.ts` បន្ថយពី ២៦ មក ២៥។
+- **ឃើញក្នុងកូដចាស់ មិនទាន់កែ** ៖ ដាច់លើស ៤៥ វិនាទី ចន្លោះការដកចេញពីប្រវត្តិ និងការចូលធុងសំរាម ➜ App ព្យាយាមដាក់ barcode ត្រឡប់វិញ រួច journal បញ្ចប់ការដក តែសំណើដាក់ត្រឡប់ដែលនៅព្យួរចុះក្រោយ ➜ barcode ដដែលនៅទាំងប្រវត្តិ និងធុងសំរាម លុយកាត់ម្តង។ ដកម្តងទៀត ➜ App បដិសេធ «រង់ចាំផ្ទៀងជំនាន់ធុងសំរាម» ដូច្នេះលុយមិនកាត់ពីរដង។ ឃើញ ១២ ដងក្នុង ៦ ០០០ ករណីខាងលើ ដែលដាច់យូរញឹកញាប់ជាងហាងពិត។
 
 ### 2026-12-28 · សំណើម្ចាស់គម្រោង ៖ បំបែក function វែង ៤ · ទី ១ `executeRestoreItem()` (ZoeW 2.50.321)
 
@@ -2054,7 +2075,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `layout-thrash` | ផ្នែក ២ | ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៦ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `ledger-clamp-symmetry-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៩ |
 | `ledger-count-integrity-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៩ |
-| `ledger-failed-apply-revert-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៩ |
+| `ledger-failed-apply-revert-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៩ |
 | `license-app-code-test` | — | ផ្នែក ១ · ផ្នែក ៥ |
 | `license-clock-rollback-test` | — | ផ្នែក ១ · ផ្នែក ៤ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `license-clock-trust-test` | — | ផ្នែក ១ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
@@ -2118,7 +2139,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `repository-contract-test` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ២ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `repository-file-coverage` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `restore-finalization-fence-test` | — | ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៨ · ផ្នែក ៩ |
-| `restore-marker-hygiene-test` | — | ផ្នែក ១ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៦ · ផ្នែក ៩ |
+| `restore-marker-hygiene-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៦ · ផ្នែក ៩ |
 | `restore-race-test` | ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `returned-trash-retention-test` | — | ផ្នែក ១ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `revenue-fuzz-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៥ · ផ្នែក ៨ · ផ្នែក ៩ |
@@ -2145,7 +2166,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `stale-clear-claim-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៩ |
 | `stale-write` | ផ្នែក ២ | ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៩ |
 | `stall-guard-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៤ |
-| `stall-lock-release-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៩ |
+| `stall-lock-release-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៩ |
 | `state-hygiene` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `stats-collected-truth-test` | — | ផ្នែក ១ · ផ្នែក ៥ · ផ្នែក ៩ |
 | `stats-measurable-gate-test` | ផ្នែក ១ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៥ · ផ្នែក ៩ |
@@ -2183,7 +2204,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `version-bump-scope` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `version-check` | — | ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `wiring` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
-| `write-stall-guard-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
+| `write-stall-guard-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `zoew-suite-test` | ផ្នែក ២ | ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `zto-budget-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៤ · ផ្នែក ៥ · ផ្នែក ៧ · ផ្នែក ៩ |
 | `zto-cookie-capture-test` | — | ផ្នែក ១ · ផ្នែក ២ |
@@ -2196,7 +2217,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `zto-network-boundaries-test` | — | ផ្នែក ២ · ផ្នែក ៩ |
 | `zto-proxy-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៤ · ផ្នែក ៥ · ផ្នែក ៦ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `zto-signed-status-test` | — | ផ្នែក ១ · ផ្នែក ៥ · ផ្នែក ៩ |
-| `zto-sync-banner-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៥ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
+| `zto-sync-banner-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៥ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/account-session-race.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/activation-retry.test.ts` | — | ផ្នែក ៧ |
 | `tools/audit-tools/zoew/tests/activation-window.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | — |
@@ -2529,6 +2550,8 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/registry-session-race.test.ts` | — | ផ្នែក ៧ · ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/relocated-checker-paths.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/remember-password.test.tsx` | — | ផ្នែក ៧ · ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/remove-interruptions-firebase.test.ts` | ផ្នែក ១ | — |
+| `tools/audit-tools/zoew/tests/remove-interruptions-supabase.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/remove-pickup-key.test.ts` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/remove-stale-session.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/report-import-dialog.test.tsx` | — | ផ្នែក ៩ |

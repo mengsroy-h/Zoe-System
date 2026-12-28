@@ -1,11 +1,13 @@
 /** ឆាកនៃធុងសំរាម ដែល App ពិតបង្កើត (`shop-lab.ts`) ➜ តេស្តរំខាន និងអ្នកធៀបកូដចាស់/ថ្មី ប្រើរួមគ្នា។ */
 import { isDeepStrictEqual } from 'node:util';
 import type vm from 'node:vm';
-import { type Backend, type Device, LAB_DAY, LAB_NOW, ROOTS, ShopLab } from './shop-lab';
+import { type Backend, type Device, type Job, LAB_DAY, LAB_NOW, ROOTS, ShopLab } from './shop-lab';
 
 export type Books = ReturnType<ShopLab['books']>;
-export type Scene = { codes: string[]; ready: (device: Device) => Promise<void>; held: Partial<Books>; after: Partial<Books> };
-export type Prepared = { lab: ShopLab; id: string; calls: number };
+export type Scene = { codes: string[]; ready: (device: Device) => Promise<void>; held: Partial<Books>; after: Partial<Books>; scan?: boolean };
+export type Prepared = { lab: ShopLab; calls: number; start: (device: Device) => Job; left: (device: Device) => boolean };
+/** ការងារមួយរបស់បុគ្គលិក ៖ ឆាក · របៀបចុចលើទិន្នន័យដែលឆាកបង្កើត · ពេលណានៅសល់ត្រូវធ្វើ។ */
+export type Task = { title: string; scenes: Record<string, Scene>; on: (lab: ShopLab, scene: Scene) => Pick<Prepared, 'start' | 'left'> };
 
 const ROW = 'id_1758000000001_aaaa1';
 const BORN = LAB_NOW - 3600000;
@@ -16,7 +18,7 @@ const PRICES: Record<string, [number, number]> = { C1: [7, 2], C2: [3, 0] };
 
 const act = async (device: Device, name: string, ...args: unknown[]) => { await device.lab.finish(device.start(name, (app) => app[name](...args))); await device.lab.run(5000); };
 
-export const RESTORE_SCENES: Record<string, Scene> = {
+const RESTORE_SCENES: Record<string, Scene> = {
     'ដក barcode មួយ': { codes: ['C1', 'C2'], ready: (device) => act(device, 'removeSingleBarcode', ROW, 'C1'),
         held: { history: ['C2'], trash: ['C1'], ...TAKEN, pickup: [], picked: 0 }, after: { history: ['C1', 'C2'], ...FULL, pickup: [], picked: 0 } },
     'ដក barcode ដែលយករួច': { codes: ['C1', 'C2'], ready: async (device) => { await act(device, 'applyBarcodeCloseChange', ROW, 'C1', true, { showModal: false }); await act(device, 'removeSingleBarcode', ROW, 'C1'); },
@@ -26,6 +28,29 @@ export const RESTORE_SCENES: Record<string, Scene> = {
     'លុបកញ្ចប់ដែលយករួច': { codes: ['C1', 'C2'], ready: async (device) => { await act(device, 'toggleCloseStatus', ROW); await act(device, 'deleteSingleItem', ROW); },
         held: { history: [], trash: ['C1', 'C2'], ...FULL, pickup: ['C1', 'C2'], picked: 2 }, after: { history: ['C1', 'C2'], ...FULL, pickup: ['C1', 'C2'], picked: 2 } }
 };
+for (const scene of Object.values(RESTORE_SCENES)) scene.after.trash = [];
+
+const close = (device: Device) => act(device, 'applyBarcodeCloseChange', ROW, 'C1', true, { showModal: false });
+const REMOVE_SCENES: Record<string, Scene> = {
+    'barcode មួយក្នុងចំណោមពីរ': { codes: ['C1', 'C2'], ready: async () => {},
+        held: { history: ['C1', 'C2'], trash: [], ...FULL, pickup: [], picked: 0 }, after: { history: ['C2'], trash: ['C1'], ...TAKEN, pickup: [], picked: 0 } },
+    'barcode ដែលយករួច': { codes: ['C1', 'C2'], ready: close,
+        held: { history: ['C1', 'C2'], trash: [], ...FULL, pickup: ['C1'], picked: 1 }, after: { history: ['C2'], trash: ['C1'], ...TAKEN, pickup: [], picked: 0 } },
+    'ស្កេនដក barcode ចុងក្រោយដែលយករួច': { codes: ['C1'], scan: true, ready: close,
+        held: { history: ['C1'], trash: [], ...FULL, pickup: ['C1'], picked: 1 }, after: { history: [], trash: ['C1'], ...TAKEN, pickup: [], picked: 0 } }
+};
+
+const inRow = (device: Device, code: string) => Object.values(device.shop.raw(`${ROOTS.history}/${ROW}/barcodes`) || {}).some((barcode) => (barcode as { code: string }).code === code);
+const scanned = (app: Device['app']) => { app.uiState.pendingScannedRemoval = { itemId: ROW, barcodeCode: 'C1' }; return app.confirmScannedRemoval(); };
+export const TASKS = {
+    restore: { title: 'ស្តារ', scenes: RESTORE_SCENES, on: (lab) => {
+        const id = Object.keys(lab.shop().raw(ROOTS.trash))[0];
+        return { start: (device) => device.restore(id), left: (device) => !!device.shop.raw(`${ROOTS.trash}/${id}`) };
+    } },
+    remove: { title: 'ដក', scenes: REMOVE_SCENES, on: (_lab, scene) => ({
+        start: (device) => device.start('remove C1', scene.scan ? scanned : (app) => app.removeSingleBarcode(ROW, 'C1')), left: (device) => inRow(device, 'C1')
+    }) }
+} satisfies Record<string, Task>;
 
 export function must(books: Books, wanted: Partial<Books>, lab: ShopLab, note = '') {
     for (const [key, value] of Object.entries(wanted)) if (!isDeepStrictEqual(books[key as keyof Books], value)) {
@@ -54,28 +79,30 @@ export function fromScene(scene: Prepared, script: vm.Script, seed: number) {
     return lab;
 }
 
-/** ធុងសំរាមពិត ➜ ហើយចំនួនការហៅ server នៃការស្តារធម្មតា (គ្មានរំខាន)។ */
-export async function prepareScene(backend: Backend, title: string, script: vm.Script): Promise<Prepared> {
-    const lab = new ShopLab(backend, script, 1), scene = RESTORE_SCENES[title];
+/** ឆាកពិត ➜ ហើយចំនួនការហៅ server នៃការងារធម្មតា (គ្មានរំខាន)។ */
+export async function prepareScene(backend: Backend, task: Task, title: string, script: vm.Script): Promise<Prepared> {
+    const lab = new ShopLab(backend, script, 1), scene = task.scenes[title];
     open(lab, 'a', backend, scene.codes);
     const maker = await lab.open('Z');
     await scene.ready(maker);
     maker.kill();
     must(lab.books(), { ...scene.held, half: 0 }, lab, title);
-    const made = { lab, id: Object.keys(lab.shop().raw(ROOTS.trash))[0], calls: 0 }, plain = fromScene(made, script, 1), device = await plain.open('A');
-    await plain.finish(device.restore(made.id));
+    const made: Prepared = { lab, calls: 0, ...task.on(lab, scene) }, plain = fromScene(made, script, 1), device = await plain.open('A');
+    await plain.finish(made.start(device));
     made.calls = device.calls;
     await plain.run(60000);
-    must(plain.books(), { ...scene.after, trash: [], half: 0 }, plain, title);
+    must(plain.books(), { ...scene.after, half: 0 }, plain, title);
     plain.close();
     return made;
 }
 
-/** ស្តារម្តងទៀតដូចបុគ្គលិក ៖ រង់ចាំ Sync ➜ សាក ➜ រង់ចាំ lease 2 នាទីផុត។ */
-export async function finishRestore(device: Device, id: string) {
-    for (let turn = 0; turn < 4 && device.shop.raw(`${ROOTS.trash}/${id}`); turn++) {
-        await device.lab.finish(device.restore(id));
+/** ធ្វើម្តងទៀតដូចបុគ្គលិក ៖ រង់ចាំ Sync ➜ សាក ➜ រង់ចាំ lease 2 នាទីផុត ➜ សោក្នុងឧបករណ៍ត្រូវដោះអស់ បើមិនដូច្នេះ ការងារបន្ទាប់លើកញ្ចប់នោះជាប់។ */
+export async function finishTask(scene: Prepared, device: Device) {
+    for (let turn = 0; turn < 4 && scene.left(device); turn++) {
+        await device.lab.finish(scene.start(device));
         await device.lab.run(turn ? 130000 : 20000);
     }
     await device.lab.run(300000);
+    const { cleanupInFlight, restoreInFlight, uiState } = device.app, held = [...cleanupInFlight, ...restoreInFlight, uiState.scanRemoveInFlight].filter(Boolean);
+    if (held.length) throw new Error(`ការងារចប់ តែសោនៅជាប់ ៖ ${JSON.stringify(held)}\n${device.lab.trace.slice(-60).join('\n')}`);
 }

@@ -24,7 +24,7 @@ const SRC = APP + '/src/';
 const MAX_LINES = 200;
 const RELEASE_LINES = 150;
 const UPPER_LAYER = /^(app|features|ui)\//;
-const START = { files: 6, imports: 18, names: 39, functions: 27 };
+const START = { files: 6, imports: 18, names: 36, functions: 27 };
 
 type Allowed = Record<string, { names: string[]; why: string }>;
 
@@ -34,8 +34,8 @@ const DOMAIN_UPWARD: Record<string, Allowed> = {
         'features/lookup-config.ts': { names: ['getManualZtoTrashMode', 'getShopZtoTrashMode'], why: 'របៀបធុងសំរាម ZTO ដែលហាងកំណត់' },
         'features/origin-probe.ts': { names: ['barcodeHoldMs', 'originProbeAvailable', 'originProbeHolds'], why: 'រយៈពេលទុកតាមប្រភពកញ្ចប់' },
         'features/restore.ts': {
-            names: ['activeRestoreClaims', 'cloneRestoreItem', 'isActiveRestoreClaim', 'readRestoreServerNode', 'releaseStaleRestoreClaimForPurge',
-                'restoreAwaitsCancellation', 'restorePendingCode', 'resumeBlockedRestoreCancellations'],
+            names: ['activeRestoreClaims', 'isActiveRestoreClaim', 'readRestoreServerNode', 'releaseStaleRestoreClaimForPurge',
+                'restoreAwaitsCancellation', 'resumeBlockedRestoreCancellations'],
             why: 'ការសម្អាតមិនប៉ះកញ្ចប់ដែលកំពុងស្តារ'
         },
         'features/zto-status.ts': {
@@ -63,7 +63,7 @@ const DOMAIN_UPWARD: Record<string, Allowed> = {
         'features/lookup-config.ts': { names: ['getShopZtoTrashMode'], why: 'ក្រុមសម្អាតឈប់ពេលហាងប្តូររបៀប' }
     },
     'domain/pickup.ts': {
-        'features/restore.ts': { names: ['clearRestoreFinalization', 'restorePendingCode'], why: 'ការរាប់ «យករួច» រង់ចាំការស្តារចប់' },
+        'features/restore.ts': { names: ['clearRestoreFinalization'], why: 'ការរាប់ «យករួច» រង់ចាំការស្តារចប់' },
         'ui/toast.ts': { names: ['reannounceOrShowToast', 'showToast'], why: 'សារប្រាប់អ្នកប្រើ' }
     },
     'domain/registry.ts': {

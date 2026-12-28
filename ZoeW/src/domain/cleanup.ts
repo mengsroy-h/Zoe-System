@@ -16,14 +16,14 @@ import { appLocalStore, safeStoreGet, safeStoreRemove, safeStoreSet } from '../c
 import { CLEANUP_JOURNAL_KEY } from '../core/storage-keys';
 import { DB_LISTENER_KEY_DAILY_REVENUE, DB_LISTENER_KEY_DELETED, DB_LISTENER_KEY_HISTORY } from '../core/text';
 import { getFormattedDate } from '../core/timezone';
-import { settleRowCloseState, stripTrashClaim, barcodeAbandonIsRipe, barcodeCloseIsRipe, barcodeReturnCounts, barcodeSignBasis, itemAbandonRipeAt, barcodeEntriesOf, ensureBarcodeArrayForItem, itemHasRestoreMarkers, normalizeBarcodesOf, parseTimestampFromId, stampTrashPolicy, stripHistoryOnlyMarkers, recalcItemMoneyFromBarcodes } from './barcode';
+import { settleRowCloseState, stripTrashClaim, barcodeAbandonIsRipe, barcodeCloseIsRipe, barcodeReturnCounts, barcodeSignBasis, itemAbandonRipeAt, barcodeEntriesOf, cloneRestoreItem, ensureBarcodeArrayForItem, itemHasRestoreMarkers, normalizeBarcodesOf, parseTimestampFromId, restorePendingCode, stampTrashPolicy, stripHistoryOnlyMarkers, recalcItemMoneyFromBarcodes } from './barcode';
 import { collectedDayOfStamp, collectedMarkValueOf, collectedMarksFor, collectedRetentionCutoffKey, collectedSettleHeld, markCollectedRevenue, reconcileCollectedHistory, runAutomaticCollectedCleanup } from './collected';
 import { commitLedgerEventStep, ledgerDedOf, ledgerEventToken, ledgerMonthTrimmed, ledgerOpRing, ledgerRecordTokens, ledgerTokenSeen } from './ledger';
 import type { LedgerAmounts } from './ledger';
 import { capturePickupContext, pickupContextIsCurrent, commitPickupMarks, getPickupPhoneKey, pickupBarcodeKey, pickupCopyMarks, resumePickupIntents } from './pickup';
 import { flushPendingRegistryReleases } from './registry';
 import { releaseStaleClearHistoryClaim } from '../features/clear-history';
-import { activeRestoreClaims, cloneRestoreItem, isActiveRestoreClaim, readRestoreServerNode, releaseStaleRestoreClaimForPurge, restoreAwaitsCancellation, restorePendingCode, resumeBlockedRestoreCancellations } from '../features/restore';
+import { activeRestoreClaims, isActiveRestoreClaim, readRestoreServerNode, releaseStaleRestoreClaimForPurge, restoreAwaitsCancellation, resumeBlockedRestoreCancellations } from '../features/restore';
 import { ABANDON_AGE_MS, RETURNED_TRASH_RETENTION_MS, TRASH_RETENTION_MS, TRASH_WRITE_SLOW_NOTICE_MS, TWO_HOURS_MS } from './time-limits';
 import { barcodeHoldMs, originProbeAvailable, originProbeHolds } from '../features/origin-probe';
 import { ZTO_STATUS_TTL_MS, loadZtoPickupStatusOnce, ztoAbandonCleanupIsHeld, ztoAutoCloseEnabled, getZtoPickupVerdict, ztoVerdictCandidate } from '../features/zto-status';
@@ -1287,6 +1287,7 @@ export async function restoreClaimedItemToScanHistory(id: string, claimedWhole: 
         }
         const source = claimedWhole ? cloneRestoreItem(claimedWhole) : claimedPartial;
         if (claimedWhole) ensureBarcodeArrayForItem(source);
+        if (!source) throw new TypeError('CLEANUP_RESTORE_ROW_MISSING');
         const reclaimed = barcodeEntriesOf(source.barcodes).map(({ barcode }) => { const { isDeducted, ...rest } = barcode; return stripTrashClaim(rest); });
         if (!reclaimed.length) return currentItem;
         const base: DeletedParcelRow = currentItem || { ...claimedPartial, barcodes: [] };
@@ -1486,7 +1487,7 @@ export function cleanupPartialTrashId(itemId: string | undefined, reason: string
 export function prepareCleanupClaim(id: string, reason: string, whole: DeletedParcelRow | null, partial: DeletedParcelRow | null, mode: string = getManualZtoTrashMode(), operation?: CleanupOperation | null,
     pickupContext?: PickupContext | null): CleanupJournalEntry {
     if (operation?.clock && !operation.clock.current()) throw new Error('CLEANUP_CLOCK_CHANGED');
-    const trashItem: CleanupTrash = cloneRestoreItem(partial || whole);
+    const trashItem = cloneRestoreItem(partial || whole) as CleanupTrash;
     trashItem.id = operation?.trashTargetId || (partial ? cleanupPartialTrashId(id, reason, partial) : id);
     if (operation?.trashGeneration !== null && operation?.trashGeneration !== undefined) trashItem.trashGeneration = operation.trashGeneration;
     if (operation && !operation.deletedAt) operation.deletedAt = getServerNow();

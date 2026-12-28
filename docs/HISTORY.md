@@ -108,6 +108,17 @@
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
 
+### ZoeW [2.50.317] — 2026-12-28 · ♻️ ច្បាប់អានសញ្ញា «កំពុងស្តារ» រស់នៅ `src/domain` (ឥរិយាបថ App មិនប្តូរ)
+
+**ZoeW** (`zoew-v580` ➜ `zoew-v581`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ ការស្តារ ការសម្អាត និងការរាប់ «យករួច» ដូចដើម។
+
+- **`src/domain/barcode.ts`** ៖ ទទួល `cloneRestoreItem` · `restorePendingCode` · `restoreAddedCodesOf` ពី `features/restore.ts`។
+
+#### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
+
+- អ្នកយាម ៖ `tools/audit-tools/zoew/tests/structure-ratchet.test.ts` ឈប់អនុញ្ញាតឲ្យ `cleanup.ts` និង `pickup.ts` យកវាពី `features`។
+- **ធ្វើដោយដៃ** ៖ គ្មាន។
+
 ### ZoeW [2.50.316] — 2026-12-28 · 🧹 Type តឹងសម្រាប់ការសម្អាតស្វ័យប្រវត្តិ (ឥរិយាបថ App មិនប្តូរ)
 
 **ZoeW** (`zoew-v579` ➜ `zoew-v580`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ កញ្ចប់ចូលធុងសំរាម ការកាត់លុយ និងការបោសធុងសំរាមធ្វើតាមច្បាប់ដដែល។
@@ -1003,6 +1014,12 @@ iPhone ៖ ផ្ទាំង Sign លេចមកដោយរលាយ (មិ�
 App បិទ ឬបណ្តាញដាច់ពេលការសម្អាតស្វ័យប្រវត្តិទើបចាប់ផ្តើមលើថ្ងៃ ឬខែដែលគ្មាន ring ➜ បើកវិញ ការស្កេន និងការរក្សាទុកដំណើរការធម្មតា (មុននេះ ៖ ហាង Firebase ពេលឧបករណ៍ផ្សេងស្កេនថ្ងៃនោះមុនបើកវិញ ឬឧបករណ៍គ្មាន Web Locks ➜ រាល់ការសរសេរ «រង់ចាំផ្ទៀងផ្ទាត់» រហូតម្ចាស់ចុច ☰ ឧបករណ៍ ➜ «លុបការសរសេររង់ចាំ» · ហាង Supabase ៖ ការផ្ញើម្តងទៀតត្រូវបដិសេធ ឬបើកវិញក្រោយ ២៤ ម៉ោងហើយថ្ងៃនោះប្រែ ➜ ដូចគ្នា)។ អ្នកយាម ៖ `tools/audit-tools/zoew/tests/cleanup-anchor-recovery.test.ts` (ថ្មី ១៣ ករណី · `cleanupLedgerPrior()` · `commitDailyRevenueDelta()` ពិត · Firebase `withTransactionOutcomeResolution` + native write recovery · Supabase adapter ពិត) ៖ `main` `d91ae18` FAIL ៦ · វិធី `txAdvisory` (`ad6b0cb`) FAIL ៧ លើ ១១ ករណីដំបូង · ក្រោយកែ 13/13។ សកម្មភាពដោយដៃ ៖ គ្មាន។ ជួរ anchor ដែល 2.50.264 កត់រួចលើឧបករណ៍សាកល្បង មានរាងដូចគ្នា ➜ បើក 2.50.265 ម្តង ➜ recovery ដោះស្រាយដោយខ្លួនឯង។ ករណីដែលនៅសល់ (ការសរសេរ ledger ផ្សេងគណនាលើ anchor ហើយ anchor មិនដែលចុះ ហើយឧបករណ៍ផ្សេងប្តូរថ្ងៃនោះមុនបើកវិញ) នៅ HOLD ដូចមុន ➜ «លុបការសរសេររង់ចាំ»។
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
+
+### 2026-12-28 · សំណើម្ចាស់គម្រោង ៖ កាត់ import ពី `src/domain` ឡើងលើ · ជំហាន ៣ សញ្ញាស្តារ (ZoeW 2.50.317)
+
+- **ផ្លាស់បី មិនមែនពីរ** ៖ `restorePendingCode()` ហៅ `restoreAddedCodesOf()` ➜ ទុកវានៅ `features/restore.ts` នឹងបង្កើត import ឡើងលើថ្មីមួយជំនួសមួយដែលដក។
+- **រាប់** ៖ ឈ្មោះដែល domain យកពីស្រទាប់លើ ៣៩ ➜ ៣៦ · គូឯកសារ ១៨ ដដែល ព្រោះ `cleanup.ts` និង `pickup.ts` នៅត្រូវការឈ្មោះផ្សេងពី `features/restore.ts`។
+- **JS ខុសពីរបន្ទាត់** ៖ type តឹងឃើញថាជួរអាចទទេ។ `restorePendingCode()` ពិនិត្យ `!item` មុន (លទ្ធផល `false` ដដែល) · `restoreClaimedItemToScanHistory()` បោះ `CLEANUP_RESTORE_ROW_MISSING` ត្រង់កន្លែងដែល JavaScript បោះ `TypeError` ខ្លួនឯង។ បន្ទាត់ផ្សេងទៀតនៃឯកសារទាំង ៥ ដូចដើម គ្រាន់តែប្តូរកន្លែង។
 
 ### 2026-12-28 · `rules:check` ក្រហមលើ main ដោយសំណាង ៖ ម៉ោងក្លែងលោតលឿនជាង Web Locks (`tools/audit-tools/` តែប៉ុណ្ណោះ ➜ គ្មានការឡើងកំណែ)
 

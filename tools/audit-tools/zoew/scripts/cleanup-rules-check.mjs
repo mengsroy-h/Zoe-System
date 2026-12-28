@@ -127,7 +127,40 @@ execFileSync(process.execPath, [vite, 'build', '--mode', 'android', '--outDir', 
 
 const browser = await chromium.launch({ executablePath: process.env.ZOEW_TEST_BROWSER || '/opt/pw-browsers/chromium', args: ['--no-sandbox'] });
 const T = 5000;
-const tick = async (p, ms = 400) => { await p.clock.runFor(ms); await p.waitForTimeout(60); };
+/** ⛔ App ដើរតាមម៉ោងក្លែង តែ Web Locks ឆ្លើយតាមម៉ោងពិត ➜ បើម៉ោងលោតម្តងវែង ការសម្អាតជំហានបន្ទាប់ទាន់ឬមិនទាន់ អាស្រ័យលើសំណាង។
+ *  Lock នីមួយៗឆ្លើយយឺត `LOCK_REPLY_MS` ជានិច្ច (លំដាប់ដដែល) ➜ `tick()` ដែលមិនរង់ចាំ lock ក្រហមរាល់ដង មិនមែនម្តងម្កាល */
+const LOCK_REPLY_MS = 20;
+const TICK_STEP_MS = 100;
+const LOCK_PROBE = (ms) => {
+    window.__locksWaiting = 0;
+    if (!navigator.locks) return;
+    const later = window.setTimeout.bind(window);
+    const request = navigator.locks.request.bind(navigator.locks);
+    Object.defineProperty(navigator.locks, 'request', { configurable: true, value: (name, ...rest) => {
+        const body = rest.pop();
+        let waiting = true;
+        const answered = () => { if (waiting) { waiting = false; window.__locksWaiting--; } };
+        window.__locksWaiting++;
+        const held = new Promise((done) => later(done, ms))
+            .then(() => request(name, ...rest, (lock) => { answered(); return body(lock); }));
+        held.then(answered, answered);
+        return held;
+    } });
+};
+/** Lock ដែលរង់ចាំម្ចាស់ lock ផ្សេងមិនឆ្លើយទេ រហូតដល់ម៉ោងដើរ ➜ ពិដាន 600ms */
+const locksAnswered = async (p) => {
+    for (let tries = 0; tries < 60; tries++) {
+        if (!await p.evaluate(() => window.__locksWaiting)) return;
+        await p.waitForTimeout(10);
+    }
+};
+const tick = async (p, ms = 400) => {
+    for (let left = ms; left > 0; left -= TICK_STEP_MS) {
+        await p.clock.runFor(Math.min(left, TICK_STEP_MS));
+        await locksAnswered(p);
+    }
+    await p.waitForTimeout(60);
+};
 const click = async (p, sel) => { await p.click(sel, { timeout: T }); await tick(p); };
 const row = (text) => `#historyTableBody tr:has-text("${text}")`;
 /** ⛔ ម៉ឺនុយ (...) ឆ្លង `openMenuItem()` ៖ scroll-snap របស់ browser បិទវាតាមម៉ោងពិត (`menu-scroll.mjs`) */
@@ -153,6 +186,7 @@ async function run(label, dir, native) {
     });
     await page.addInitScript(`window.addEventListener('unhandledrejection', (e) => { (window.__rejections ||= []).push(String((e.reason && e.reason.message) || e.reason)); });`);
     await page.addInitScript(SCROLL_PROBE);
+    await page.addInitScript(LOCK_PROBE, LOCK_REPLY_MS);
     if (native) {
         await page.addInitScript('(' + FAKE_BRIDGE.toString() + ')();');
         await page.addInitScript('(' + RESPOND_DEFAULT.toString() + ')();');

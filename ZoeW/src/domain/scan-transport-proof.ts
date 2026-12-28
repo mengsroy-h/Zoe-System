@@ -1,19 +1,20 @@
 import { SCAN_OPERATIONS_ROOT, SCAN_PENDING_ROOT, scanOperationSame, scanOperationValid, scanRegistryOwner, type ScanOperation } from './scan-protocol';
 
 type ScanTransportIntent = { operation: ScanOperation; kind: 'admit' | 'cancel' | 'finalize' };
+type ScanTransportOp = { k?: unknown; v?: unknown; d?: unknown };
 
-function same(value, expected) {
+function same(value: unknown, expected: unknown): boolean {
     if (value === expected) return true;
     if (!value || !expected || typeof value !== 'object' || typeof expected !== 'object' || Array.isArray(value) !== Array.isArray(expected)) return false;
     const keys = Object.keys(value);
-    return keys.length === Object.keys(expected).length && keys.every(key => Object.prototype.hasOwnProperty.call(expected, key) && same(value[key], expected[key]));
+    return keys.length === Object.keys(expected).length && keys.every(key => Object.prototype.hasOwnProperty.call(expected, key) && same((value as Record<string, unknown>)[key], (expected as Record<string, unknown>)[key]));
 }
 
-export function scanTransportIntent(ops): ScanTransportIntent | null {
+export function scanTransportIntent(ops: unknown): ScanTransportIntent | null {
     if (!Array.isArray(ops) || ![2, 3, 10].includes(ops.length)) return null;
-    const entries = new Map<string, any>();
+    const entries = new Map<string, ScanTransportOp>();
     for (const op of ops) {
-        if (!op || !Array.isArray(op.p) || !op.p.length || op.p.some(part => typeof part !== 'string' || !part || /[.#$\[\]\/]/.test(part))) return null;
+        if (!op || !Array.isArray(op.p) || !op.p.length || op.p.some((part: unknown) => typeof part !== 'string' || !part || /[.#$\[\]\/]/.test(part))) return null;
         const keys = Object.keys(op).sort().join(',');
         if (op.k === 'set' ? keys !== 'k,p,v' : op.k === 'inc' ? keys !== 'd,k,p' : true) return null;
         const path = op.p.join('/');
@@ -25,7 +26,7 @@ export function scanTransportIntent(ops): ScanTransportIntent | null {
     const [operationPath, op] = candidates[0];
     const operation = op.v;
     if (op.k !== 'set' || !scanOperationValid(operation) || operationPath !== SCAN_OPERATIONS_ROOT + '/' + operation.id) return null;
-    const expected = new Map<string, any>([[operationPath, operation]]);
+    const expected = new Map<string, unknown>([[operationPath, operation]]);
     const pendingPath = SCAN_PENDING_ROOT + '/' + operation.id;
     const registryPath = 'zoew_barcode_registry/' + operation.registryKey;
     let kind: ScanTransportIntent['kind'];
@@ -55,7 +56,7 @@ export function scanTransportIntent(ops): ScanTransportIntent | null {
     return { operation, kind };
 }
 
-export function scanTransportReceipt(intent: ScanTransportIntent | null, receipt, actorUid: string) {
+export function scanTransportReceipt(intent: ScanTransportIntent | null, receipt: unknown, actorUid: string) {
     if (!intent || !scanOperationValid(receipt) || receipt.actorUid !== actorUid
         || !scanOperationSame(receipt, intent.operation, intent.kind === 'finalize' || intent.kind === 'cancel' && !!intent.operation.targetId)) return null;
     if (intent.kind === 'finalize') return receipt.phase === 'committed' ? 'applied' : null;

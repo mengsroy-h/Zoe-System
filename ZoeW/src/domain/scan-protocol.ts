@@ -1,4 +1,5 @@
 import { canonicalBarcodeRegistryKey } from './barcode-key';
+import type { ParcelBarcode, ParcelRow } from './parcel';
 export type { ScanPendingMarker } from './parcel';
 
 export const SCAN_OPERATIONS_ROOT = 'zoew_scan_operations';
@@ -29,12 +30,13 @@ export type ScanOperation = {
     locker?: string;
     closedAt?: number;
 };
+type ScanBarcodeSlots = ParcelBarcode[] & Record<string, ParcelBarcode | undefined>;
 
-export function scanProtocolText(value: unknown, maximum: number) {
+export function scanProtocolText(value: unknown, maximum: number): value is string {
     return typeof value === 'string' && value.length > 0 && value.length <= maximum;
 }
 
-export function scanProtocolInteger(value: unknown, minimum = 0) {
+export function scanProtocolInteger(value: unknown, minimum = 0): value is number {
     return Number.isSafeInteger(value) && Number(value) >= minimum && Number(value) <= SCAN_PROTOCOL_MAX_INTEGER;
 }
 
@@ -76,9 +78,9 @@ export function scanOperationValid(value: any): value is ScanOperation {
     return Object.keys(value).every(key => fields.includes(key));
 }
 
-export function scanOperationSame(left: any, right: any, prepared = true) {
+export function scanOperationSame(left: unknown, right: unknown, prepared = true) {
     if (!scanOperationValid(left) || !scanOperationValid(right)) return false;
-    const fields = ['v', 'id', 'actorUid', 'scope', 'code', 'registryKey', 'birth', 'scanDate', 'month', 'cod', 'dod', 'count', 'monthToken'];
+    const fields: Array<keyof ScanOperation> = ['v', 'id', 'actorUid', 'scope', 'code', 'registryKey', 'birth', 'scanDate', 'month', 'cod', 'dod', 'count', 'monthToken'];
     if (prepared) fields.push('targetId', 'payloadHash', 'phone', 'locker', 'closedAt');
     return fields.every(field => left[field] === right[field]);
 }
@@ -87,40 +89,40 @@ export function scanRegistryOwner(operation: ScanOperation) {
     return { v: 2, intent: operation.id, actorUid: operation.actorUid, birth: operation.birth };
 }
 
-export function scanRegistryOwned(value: any, operation: ScanOperation) {
-    const expected = scanRegistryOwner(operation);
+export function scanRegistryOwned(value: unknown, operation: ScanOperation) {
+    const expected: Record<string, unknown> = scanRegistryOwner(operation);
     return !!value && typeof value === 'object' && !Array.isArray(value)
         && Object.keys(value).length === Object.keys(expected).length
-        && Object.keys(expected).every(key => value[key] === expected[key]);
+        && Object.keys(expected).every(key => (value as Record<string, unknown>)[key] === expected[key]);
 }
 
-export function scanPendingSlot(row): string | null | undefined {
+export function scanPendingSlot(row: ParcelRow | null | undefined): string | null | undefined {
     const marker = row?.scanPending;
     if (marker === undefined || marker === null) return undefined;
     if (!marker || typeof marker !== 'object' || Array.isArray(marker) || Object.keys(marker).length !== 6
-        || !/^scan_[a-f0-9]{32}$/.test(marker.intent) || !scanProtocolText(marker.actorUid, 2048)
+        || !/^scan_[a-f0-9]{32}$/.test(marker.intent as string) || !scanProtocolText(marker.actorUid, 2048)
         || !scanProtocolText(marker.code, 256) || !scanProtocolInteger(marker.birth, 1)
         || typeof marker.payloadHash !== 'string' || !/^[a-f0-9]{64}$/.test(marker.payloadHash)
         || typeof marker.slot !== 'string' || !/^(0|[1-9][0-9]{0,8})$/.test(marker.slot)) return null;
-    const barcode = row?.barcodes?.[marker.slot];
+    const barcode = (row?.barcodes as ScanBarcodeSlots | undefined)?.[marker.slot];
     return barcode?.code === marker.code && barcode?.createdAt === marker.birth && barcode?.scanIntent === marker.intent ? marker.slot : null;
 }
 
-export function scanConfirmedBarcodes(row): any[] | null {
+export function scanConfirmedBarcodes(row: ParcelRow | null | undefined): any[] | null {
     const slot = scanPendingSlot(row);
     if (slot === null) return null;
     return Object.entries(row?.barcodes || {}).filter(([key]) => key !== slot).map(([, barcode]) => barcode);
 }
 
-export function scanPendingMatches(row: any, operation: ScanOperation) {
+export function scanPendingMatches(row: ParcelRow | null | undefined, operation: ScanOperation) {
     const marker = row?.scanPending;
     if (!scanOperationValid(operation) || !operation.targetId || scanPendingSlot(row) === undefined || scanPendingSlot(row) === null
-        || marker.intent !== operation.id || marker.actorUid !== operation.actorUid
+        || marker?.intent !== operation.id || marker.actorUid !== operation.actorUid
         || marker.code !== operation.code || marker.birth !== operation.birth || marker.payloadHash !== operation.payloadHash
         || typeof marker.slot !== 'string' || !/^(0|[1-9][0-9]{0,8})$/.test(marker.slot)) return false;
-    const barcode = row?.barcodes?.[marker.slot];
+    const barcode = (row?.barcodes as ScanBarcodeSlots | undefined)?.[marker.slot];
     return !!barcode && barcode.code === operation.code && barcode.createdAt === operation.birth
-        && barcode.cod === operation.cod && barcode.dod === operation.dod && row.scanDate === operation.scanDate
+        && barcode.cod === operation.cod && barcode.dod === operation.dod && row?.scanDate === operation.scanDate
         && row.phone === operation.phone && barcode.locker === operation.locker
         && (operation.closedAt === 0 ? barcode.isClosed === false && !barcode.closedAt
             : barcode.isClosed === true && barcode.closedAt === operation.closedAt);

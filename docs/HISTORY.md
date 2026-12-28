@@ -110,7 +110,7 @@
 
 ### ZoeW [2.50.306] — 2026-12-27 · 🧭 ថេរពេលវេលារបស់កញ្ចប់រស់នៅ `src/domain` (ឥរិយាបថ App មិនប្តូរ)
 
-**ZoeW** (`zoew-v568` ➜ `zoew-v570`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ គ្មាន SQL · rules · env · package ថ្មី · Function · Android native · ឯកសារជាប់សោ។ លេខ `2.50.305` ទុកសម្រាប់ PR #519។
+**ZoeW** (`zoew-v569` ➜ `zoew-v570`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ គ្មាន SQL · rules · env · package ថ្មី · Function · Android native · ឯកសារជាប់សោ។
 
 - **`src/domain/time-limits.ts`** (ថ្មី) ៖ `TWO_HOURS_MS` · `ABANDON_AGE_MS` · `TRASH_RETENTION_MS` · `RETURNED_TRASH_RETENTION_MS` · `TRASH_WRITE_SLOW_NOTICE_MS` ផ្លាស់ពី `src/features/session.ts` ដោយឈ្មោះ និងតម្លៃដដែល។ `FOUR_HOURS_MS` (អាយុ session) នៅកន្លែងដើម។
 
@@ -118,6 +118,18 @@
 
 - អ្នកប្រើមិនឃើញអ្វីខុសទេ ៖ រយៈពេល ២ ម៉ោង · ៧ ថ្ងៃ · ២ ថ្ងៃ · ៣០ ថ្ងៃ នៅដដែល។
 - អ្នកយាម ៖ `npm --prefix ZoeW run rules:check` · `scan-month-fixture-date-test` អានថេរពីឯកសារថ្មី។
+- **សកម្មភាពដោយដៃ** ៖ គ្មាន។ ទូរស័ព្ទ APK ដំឡើងកំណែថ្មីពេលណាក៏បាន។
+
+### ZoeW [2.50.305] — 2026-12-27 · 🧷 Type តឹងសម្រាប់ភស្តុតាងស្កេន និងការលុបអចិន្ត្រៃយ៍ (ឥរិយាបថ App មិនប្តូរ)
+
+**ZoeW** (`zoew-v568` ➜ `zoew-v569`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ គ្មាន SQL · rules · env · package ថ្មី · Function · Android native · ឯកសារជាប់សោ។
+
+- **`src/domain/trash-generation.ts`** · **`registry-purge-proof.ts`** · **`scan-protocol.ts`** · **`scan-transport-proof.ts`** ៖ annotation, `unknown` និង narrowing ប៉ុណ្ណោះ ➜ ឆ្លង `strictNullChecks` · `noImplicitAny` · `useUnknownInCatchVariables`។
+
+#### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
+
+- អ្នកប្រើមិនឃើញអ្វីខុសទេ។ កំណែឡើងព្រោះឯកសារក្នុង `ZoeW/src` ប្រែ (ច្បាប់ ៨)។
+- អ្នកយាម ៖ `npm --prefix ZoeW run typecheck` ពិនិត្យ ៤ ឯកសារនេះក្នុង project តឹង។
 - **សកម្មភាពដោយដៃ** ៖ គ្មាន។ ទូរស័ព្ទ APK ដំឡើងកំណែថ្មីពេលណាក៏បាន។
 
 ### ZoeW [2.50.304] — 2026-12-27 · 💰 «កែប្រែ COD, DOD & កញ្ចប់ដោយដៃ» លើ Firebase ៖ ថ្ងៃ និងខែចុះក្នុងការសរសេរតែមួយ (A1017–A1019)
@@ -880,7 +892,24 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 - **វាស់លើ `e1a66d8`** ៖ ៨ ឯកសារ domain · ២៥ import · ៥១ ឈ្មោះ ពី `src/features` និង `src/ui`។ ក្រោយផ្លាស់ ៖ ៦ · ២២ · ៤៣។ `barcode.ts` និង `origin-hold.ts` ស្អាត · `cleanup.ts` លែង import ពី `features/session`។
 - **ភស្តុតាងថាឥរិយាបថមិនប្តូរ** ៖ test ២៩ ឯកសារ (១១៣០ ករណី) ដែលអានថេរពីកន្លែងចាស់ បៃតងដោយមិនកែអក្សរណា ពេលមាន re-export បណ្តោះអាសន្ន ➜ បន្ទាប់មកប្តូរតែផ្លូវ import · `rules:check` លើកូដមុន និងក្រោយ ៖ ៨៥/៨៥ ដូចគ្នា · `money-core.js` មិនប្រែ។
 - **លំដាប់រត់ module** ៖ ការដក import ក្នុងវង់ជុំប្តូរលំដាប់ ៩៩ module ក្នុង bundle។ អានដោយ AST ៖ កូដ top-level អានអថេររបស់ module ផ្សេង ១០០ កន្លែង ➜ គ្មានមួយអានមុនវាកើត (មុន ០ · ក្រោយ ០ · ផ្លាស់អថេរ ៣ ទៅចុងដោយចេតនា ➜ ចាប់បានទាំង ៣)។
+- **សោរួញតាម** ៖ `structure-ratchet.test.ts` ជាមួយបញ្ជីចាស់ ➜ ក្រហមត្រង់ឈ្មោះដែលផុតពីកូដ · លុប ៣ កន្លែងចេញពី `DOMAIN_UPWARD` ហើយបន្ទាប `START` មក ៦ · ២២ · ៤៣ ➜ បៃតង ៣២/៣២។
 - **ដែនកំណត់** ៖ `ZTO_STATUS_TTL_MS` នៅ `features/zto-status.ts` ព្រោះឯកសារនោះជាប់សោ ZTO។
+
+### 2026-12-27 · សំណើម្ចាស់គម្រោង ៖ `src/domain` ឆ្លង type តឹងទាំង ២០ ឯកសារ · ជំហាន ១ (ZoeW 2.50.305)
+
+- **វាស់លើ `e1a66d8`** ៖ ៥ ឯកសារតឹងរួច។ ៤ ឯកសារងាយមាន ៣៧ កំហុស (`trash-generation` ១៧ · `registry-purge-proof` ៩ · `scan-transport-proof` ៦ · `scan-protocol` ៥)។ ១១ ទៀតទាញ import ប្រហែល ២០០ ឯកសារ ➜ ត្រូវការ checker ដែលរាប់កំហុសតែក្នុងឯកសារដែលជ្រើស (ជំហានបន្ទាប់)។
+- **ធ្វើ** ៖ ៤ ឯកសារនោះចូល `tsconfig.domain-strict.json` ព្រមទាំងកិច្ចសន្យា type ថ្មី `scan-purge-domain-strict.typecheck.ts`។ `any` ក្នុងឯកសារទាំង ៤ ថយពី ២០ មក ៣ · គ្មាន `@ts-ignore` ឬ `!`។
+- **ភស្តុតាងថាឥរិយាបថមិនប្តូរ** ៖ JS ដែល compile ចេញដូចគ្នារាល់ token (មិនរាប់វង់ក្រចក) លើកលែង `?.` ៥ កន្លែង ដែលតម្លៃខាងឆ្វេងត្រូវបានផ្ទៀងរួចមុនដល់ទីនោះ · bundle production របស់ `main` និងជំហាននេះ ខុសគ្នាតែ ៥ កន្លែងនោះ និងលេខកំណែ។ រត់ function ទាំង ២៩ មុន និងក្រោយលើ ១៥៤ ៥៧៩ ការហៅ (ទិន្នន័យត្រឹមត្រូវ និងទិន្នន័យខូចគ្រប់ field) ➜ ខុសគ្នា ០។ ប្តូរលក្ខខណ្ឌដោយចេតនា ៧ កន្លែង ៖ ការប្រៀប token ចាប់ទាំង ៧ · ការរត់ function ចាប់ ៥ (២ ទៀតមិនប្តូរលទ្ធផល ព្រោះបន្ទាត់មុនផ្ទៀងលក្ខខណ្ឌដដែលរួចហើយ)។
+- **ក្រហមមុនកែ** ៖ ឯកសារពី `main` ក្នុង project តឹង ➜ ៥៦ កំហុស (៣៧ ក្នុងកូដ · ១៩ ក្នុងកិច្ចសន្យា) · ដក `?.` មួយ ➜ ៦ · ដាក់ `any` វិញលើ parameter ➜ ១។
+- **ដែនកំណត់** ៖ `any` ៣ ដែលនៅមានតាំងពីមុន ៖ parameter របស់ `scanOperationValid()` និង `registryPurgeReceiptValid()` (ខ្លួនវាជាការពិនិត្យរូបរាង) និងលទ្ធផល `scanConfirmedBarcodes()` (ការតឹងវាតម្រូវឲ្យកែ `src/features/export.ts`)។
+
+### 2026-12-27 · សំណើម្ចាស់គម្រោង ៖ សោក្នុង CI កុំឲ្យរចនាសម្ព័ន្ធកូដ ZoeW អាក្រក់ជាងមុន (តេស្តប៉ុណ្ណោះ · App មិនប្រែ)
+
+- **វាស់លើ `e1a66d8` (TypeScript AST · ៣២៥ ឯកសារ)** ៖ `src/domain` មាន ៨ ឯកសារ ដែល import ពី `src/features` ឬ `src/ui` ចំនួន ២៥ ដង (៥១ ឈ្មោះ · ពី `src/app` គ្មាន)។ function លើស ២០០ បន្ទាត់មាន ២៤ ៖ ២១ នៅខាងក្រៅ និង ៣ នៅខាងក្នុង `createSupabaseDatabase()` (២ ២១៦ បន្ទាត់)។
+- **អ្នកយាម** ៖ `tools/audit-tools/zoew/tests/structure-ratchet.test.ts` (ថ្មី ៣២)។ (១) domain បន្ថែម import ឡើងលើ ➜ ក្រហម ទោះឈ្មោះថ្មីមកពីឯកសារដែលអនុញ្ញាតរួច · `import type` · `export … from` · `import()` · `@/`។ (២) function ថ្មីលើស ២០០ បន្ទាត់ ➜ ក្រហម ទោះលាក់ខាងក្នុង function ចាស់។ បញ្ជីអនុញ្ញាតរួញបាន តែធំជាងថ្ងៃដាក់សោមិនបាន · ធាតុដែលលែងមានក្នុងកូដ ត្រូវលុប។
+- **function ចាស់កែបានសេរី** ៖ គ្មានពិដានប្រវែង។ វាចេញពីបញ្ជីពេលបំបែកដល់ ១៥០ បន្ទាត់ ឬតិចជាង (មិនមែន ២០០) ➜ ការកែដែលធ្វើឲ្យ ២០៥ ទៅ ១៩៨ មិនក្រហម ហើយការកែបន្ទាប់មិនជាប់។ ហេតុដូចគ្នា ៖ បញ្ជីមាន ២៧ ធាតុ ព្រោះបូក ៣ function ខាងក្នុង function ចាស់ ដែលវែង ១៥៧–១៩៥។
+- **ភស្តុតាងលើច្បាប់ចម្លងបណ្តោះអាសន្ន** ៖ បន្ថែម import ក្នុង `domain/parcel.ts` · ឈ្មោះថ្មីក្នុង `domain/registry.ts` · function ២០១ បន្ទាត់ក្នុង `features/trash.ts` · ដូចគ្នាខាងក្នុង `createSupabaseDatabase()` · ដក import ចាស់ដោយមិនកែបញ្ជី ➜ ក្រហម ១ តេស្តត្រង់ចំណុចនោះ គ្រប់ ៥ ករណី · បន្ថែមធាតុក្នុងបញ្ជី ➜ ក្រហម ២។ បន្ថែម ៣ បន្ទាត់ក្នុង `executeRestoreItem()` និងកូដពិត ➜ បៃតង។
+- **ដែនកំណត់** ៖ វង់ជុំ import មិនវាស់ (`docs/zoew/ARCHITECTURE.md` ផ្នែក ២) · ការ import ឡើងលើតាមរយៈឯកសារកណ្តាលក្នុង `src/core` ឬ `src/services` មើលមិនឃើញ · ការកែបញ្ជីក្នុង PR (ដកមួយ ដាក់មួយ) ត្រូវមើលដោយភ្នែក។
 
 ### 2026-12-27 · ការកែស្ថិតិដោយដៃលើ Firebase ចុះថ្ងៃ និងខែដាច់គ្នា (A1017 · ZoeW 2.50.304)
 
@@ -2238,6 +2267,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/staff-error-language.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/static-checker-contracts.test.ts` | ផ្នែក ២ | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/storage-full-messages.test.ts` | ផ្នែក ២ | — |
+| `tools/audit-tools/zoew/tests/structure-ratchet.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/supabase-account-transport.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/supabase-account.test.tsx` | ផ្នែក ២ | ផ្នែក ៧ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/supabase-adapter-edges.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |

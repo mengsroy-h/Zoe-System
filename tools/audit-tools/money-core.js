@@ -282,7 +282,7 @@ function scanPendingSlot(row) {
             || !scanProtocolText(marker.code, 256) || !scanProtocolInteger(marker.birth, 1)
             || typeof marker.payloadHash !== 'string' || !/^[a-f0-9]{64}$/.test(marker.payloadHash)
             || typeof marker.slot !== 'string' || !/^(0|[1-9][0-9]{0,8})$/.test(marker.slot)) return null;
-        const barcode = row?.barcodes?.[marker.slot];
+        const barcode = (row?.barcodes)?.[marker.slot];
         return barcode?.code === marker.code && barcode?.createdAt === marker.birth && barcode?.scanIntent === marker.intent ? marker.slot : null;
     }
 
@@ -295,12 +295,12 @@ function scanConfirmedBarcodes(row) {
 function scanPendingMatches(row, operation) {
         const marker = row?.scanPending;
         if (!scanOperationValid(operation) || !operation.targetId || scanPendingSlot(row) === undefined || scanPendingSlot(row) === null
-            || marker.intent !== operation.id || marker.actorUid !== operation.actorUid
+            || marker?.intent !== operation.id || marker.actorUid !== operation.actorUid
             || marker.code !== operation.code || marker.birth !== operation.birth || marker.payloadHash !== operation.payloadHash
             || typeof marker.slot !== 'string' || !/^(0|[1-9][0-9]{0,8})$/.test(marker.slot)) return false;
-        const barcode = row?.barcodes?.[marker.slot];
+        const barcode = (row?.barcodes)?.[marker.slot];
         return !!barcode && barcode.code === operation.code && barcode.createdAt === operation.birth
-            && barcode.cod === operation.cod && barcode.dod === operation.dod && row.scanDate === operation.scanDate
+            && barcode.cod === operation.cod && barcode.dod === operation.dod && row?.scanDate === operation.scanDate
             && row.phone === operation.phone && barcode.locker === operation.locker
             && (operation.closedAt === 0 ? barcode.isClosed === false && !barcode.closedAt
                 : barcode.isClosed === true && barcode.closedAt === operation.closedAt);

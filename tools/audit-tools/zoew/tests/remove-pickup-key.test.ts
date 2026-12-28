@@ -651,7 +651,7 @@ it.each(['exact', 'reordered', 'reset', 'missing-final', 'final-token', 'final-t
         if (fault === 'identity-duplicate') setAt(HISTORY + '/duplicate', { ...row, id: 'duplicate', barcodes: [barcode] });
     }
     if (fault === 'reset') setAt(PICKUP + '/' + DAY, { packagesPickedUp: 0, pickupRevision: 20, pickupResetEpoch: 1 });
-    const edited = clone(entry);
+    const edited: any = clone(entry);
     if (fault === 'legacy-v2') { edited.protocol = 2; delete edited.kind; delete edited.restorePlan; }
     if (fault === 'plan-version') edited.restorePlan.v = 2;
     if (fault === 'plan-extra') edited.restorePlan.extra = true;

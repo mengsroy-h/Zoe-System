@@ -5,6 +5,7 @@ import { allocateTrashGeneration, captureTrashGenerationOwner, readTrashConsumpt
 import { purgeTrashWithRegistry } from '../services/registry-purge';
 import { rowOperationActive } from '../services/row-operation-lock';
 import type { DeletedParcelRow, ParcelRow } from './parcel';
+import type { PickupContext } from './statistics';
 import { dataState, firebaseState, ztoState } from '../core/state';
 import { captureClockOperation, cleanupClockIsTrustworthy, getServerClockBounds, getServerNow } from '../core/clock';
 import { elapsedSince } from '../core/elapsed';
@@ -700,7 +701,7 @@ export function holdCleanupPickup(entry, reason) {
     return false;
 }
 
-export async function cleanupPickupContext(entry, date, isCurrent, db?) {
+export async function cleanupPickupContext(entry, date, isCurrent, db?): Promise<PickupContext & { resetCancelled?: boolean } | null> {
     if (!isCurrent() || (db && db !== firebaseState.db) || cleanupJournalScopeMismatch(entry)) return null;
     if (!firebaseState.isDatabaseConnected || (navigator.onLine as boolean) === false) {
         holdCleanupPickup(entry, 'recovery-pending');

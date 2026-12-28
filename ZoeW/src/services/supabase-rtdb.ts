@@ -14,6 +14,8 @@ export { SB_CLOCK_SKEW_WARN_MS, SB_SERVER_NOW_FRESH_MS } from './supabase-server
 import { createDocsCacheLink } from './supabase-docs-cache-link';
 export { SB_DOCS_CACHE_FIRST_SAVE_MS, SB_DOCS_CACHE_LOAD_MAX_MS, SB_DOCS_CACHE_MIN_INTERVAL_MS } from './supabase-docs-cache-link';
 import { createRealtimeLink } from './supabase-realtime-link';
+import { createBatchRpc } from './supabase-batch-rpc';
+import { createPickupResetRpc } from './supabase-pickup-reset-rpc';
 export { SB_REALTIME_RETRY_STEPS_MS, SB_SELF_ECHO_GRACE_MS } from './supabase-realtime-link';
 
 export const INVALID_PATH_RE = /[[\].#$\u0000-\u001F\u007F]/;
@@ -115,7 +117,7 @@ export function parsePath(path) {
     return path.split('/').filter((s) => s.length > 0);
 }
 
-function describe(path) {
+export function describe(path) {
     return '/' + path.join('/');
 }
 
@@ -195,7 +197,7 @@ function sameDocNode(a, b) {
     return keys.length === Object.keys(b).length && keys.every((key) => sameDocNode(a[key], b[key]));
 }
 
-function cloneCanonical(node) {
+export function cloneCanonical(node) {
     return node === null || typeof node !== 'object' ? node : JSON.parse(JSON.stringify(node));
 }
 
@@ -208,7 +210,7 @@ export function firebaseLikeError(code, path, reason?) {
     return err;
 }
 
-function disconnectError() {
+export function disconnectError() {
     const err: any = new Error('disconnect');
     err.code = 'DISCONNECT';
     return err;
@@ -231,7 +233,7 @@ function delay(ms) {
     return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-class SbSnapshot {
+export class SbSnapshot {
     ref: any;
     key: string | null;
     _node: any;
@@ -394,7 +396,7 @@ function docKey(root, key) {
     return root + '/' + key;
 }
 
-function opDocKeys(op) {
+export function opDocKeys(op) {
     if (op.p.length === 1) return ['#' + op.p[0]];
     return [docKey(op.p[0], op.p[1])];
 }
@@ -568,9 +570,14 @@ export function createSupabaseDatabase(transport, hooks, options?) {
     const dirtyRoots = new Set();
     let dirtyAll = true;
     let writeRpcInFlight = 0;
-    let barcodeHoldersRpc = true;
-    const batchRpcMissing: string[] = [];
     const db: any = { _sb: true };
+    const sessionView = {
+        get closed() { return closed; },
+        get authed() { return authed; },
+        get sessionEpoch() { return sessionEpoch; },
+        get authScope() { return authScope; },
+        get tenantTopic() { return tenantTopic; }
+    };
     const { acquireWriteSlot, wakeAllWriteSlotWaiters } = createWriteSlot((epoch) => !closed && epoch === sessionEpoch,
         () => new SbNetworkError('local session closed', true));
 
@@ -1449,6 +1456,7 @@ export function createSupabaseDatabase(transport, hooks, options?) {
     };
 
     let writeSeq = 0;
+    const nextWriteSeq = () => ++writeSeq;
     const enqueueWrite = (ops, path, overlay, purge = false) => {
         const w: any = { seq: ++writeSeq, since: performance.now(), ops, path, overlay, purge, keys: ops.flatMap(opDocKeys), opId: newOpId(), scope: authScope, topic: tenantTopic, epoch: sessionEpoch, lostAttempts: 0 };
         if (purge && !writeJournal) return Promise.reject(journalUnavailable(path));
@@ -1730,95 +1738,13 @@ export function createSupabaseDatabase(transport, hooks, options?) {
         return new SbSnapshot(ref, res.docs.length ? res.docs[0].v : null);
     };
 
-    db.findBarcodeHolders = async (code: string) => {
-        const epoch = sessionEpoch;
-        const scope = authScope;
-        const topic = tenantTopic;
-        const current = () => !closed && epoch === sessionEpoch && scope === authScope && topic === tenantTopic;
-        if (!current()) throw disconnectError();
-        if (!barcodeHoldersRpc || typeof code !== 'string' || !code.length) return null;
-        let res;
-        try {
-            res = await rpc('zoe_find_barcode_holders', { p_code: code });
-            if (!res || !Array.isArray(res.docs)) throw new SbRpcError('bad read response', 'bad_response', 0, '');
-            for (const d of res.docs) {
-                if (!d || typeof d.r !== 'string' || typeof d.k !== 'string'
-                    || d.r !== 'zoew_scan_history_cod_dod' && d.r !== 'zoew_recently_deleted_cod_dod') {
-                    throw new SbRpcError('bad read response', 'bad_response', 0, '');
-                }
-            }
-        } catch (e) {
-            if (!current()) throw disconnectError();
-            if (e instanceof SbRpcError && e.code === 'PGRST202') {
-                barcodeHoldersRpc = false;
-                return null;
-            }
-            if (e instanceof SbNetworkError) {
-                setConnected(false);
-                scheduleRetry();
-                throw new Error('Client is offline.');
-            }
-            throw rpcFailureToError(e, ['zoew_scan_history_cod_dod']);
-        }
-        if (!current()) throw disconnectError();
-        const history = Object.create(null);
-        const trash = Object.create(null);
-        for (const d of res.docs) {
-            if (typeof d.s === 'number' && d.s > 0) putAnsweredDoc(d);
-            if (d.v === null || d.v === undefined) continue;
-            if (d.r === 'zoew_scan_history_cod_dod') history[d.k] = cloneCanonical(d.v);
-            else trash[d.k] = cloneCanonical(d.v);
-        }
-        notify();
-        return [Object.keys(history).length ? exportVal(history) : null, Object.keys(trash).length ? exportVal(trash) : null];
-    };
-
-    const batchCommit = async (name: string, items, ownerCurrent) => {
-        const epoch = sessionEpoch;
-        const scope = authScope;
-        const topic = tenantTopic;
-        const admitted = writeSessionWitness();
-        const current = () => !closed && authed && epoch === sessionEpoch && scope === authScope && topic === tenantTopic && admitted()
-            && (typeof ownerCurrent !== 'function' || ownerCurrent());
-        if (batchRpcMissing.indexOf(name) !== -1) return null;
-        if (!current() || typeof topic !== 'string' || !topic.startsWith('zoe:') || topic.length <= 4
-            || !Array.isArray(items) || !items.length) throw Object.assign(disconnectError(), { txOutcome: 'not-applied', noRetry: true });
-        await waitForWriteRecovery();
-        if (!current()) throw Object.assign(disconnectError(), { txOutcome: 'not-applied', noRetry: true });
-        await waitForLink();
-        if (!current()) throw Object.assign(disconnectError(), { txOutcome: 'not-applied', noRetry: true });
-        let res;
-        try {
-            res = await rpc(name, { p_expected_tenant: topic.slice(4), p_items: items }, undefined, undefined, undefined, current);
-        } catch (e) {
-            if (e instanceof SbRpcError && e.code === 'PGRST202') {
-                batchRpcMissing.push(name);
-                if (!current()) throw Object.assign(disconnectError(), { txOutcome: 'not-applied', noRetry: true });
-                return null;
-            }
-            if (current()) requestSync();
-            throw e;
-        }
-        if (!current()) throw Object.assign(disconnectError(), { txOutcome: 'unknown', noRetry: true });
-        const readable = !!res && typeof res === 'object' && !Array.isArray(res) && res.ok === true
-            && Number.isSafeInteger(res.seq) && Number.isSafeInteger(res.startSeq) && res.seq >= res.startSeq
-            && Array.isArray(res.docs) && Array.isArray(res.results) && res.results.length === items.length
-            && res.docs.every((d) => !!d && typeof d === 'object' && typeof d.r === 'string' && typeof d.k === 'string' && 'v' in d
-                && Number.isSafeInteger(d.s) && d.s > res.startSeq && d.s <= res.seq)
-            && res.results.every((r, i) => !!r && typeof r === 'object' && typeof r.status === 'string'
-                && r.opId === (typeof items[i]?.opId === 'string' ? items[i].opId : null));
-        if (!readable) {
-            requestSync();
-            throw Object.assign(new SbRpcError('batch commit reply unreadable', 'bad_response', 0, ''), { txOutcome: 'unknown', noRetry: true });
-        }
-        applyWriteResult(res, true);
-        notify();
-        return { ok: true, seq: res.seq, startSeq: res.startSeq, now: res.now, docs: [], results: cloneCanonical(res.results), rpc: name };
-    };
-
-    db.commitScanOperations = (items, ownerCurrent?) => batchCommit('zoe_scan_commit_v3', items, ownerCurrent);
-
-    db.cleanupPickupBatch = (items, ownerCurrent?) => batchCommit('zoe_pickup_cleanup_v1', items, ownerCurrent);
+    const { findBarcodeHolders, commitScanOperations, cleanupPickupBatch } = createBatchRpc(sessionView, {
+        rpc, writeSessionWitness, waitForWriteRecovery, waitForLink, requestSync, setConnected, scheduleRetry,
+        applyWriteResult, putAnsweredDoc, notify, rpcFailureToError
+    });
+    db.findBarcodeHolders = findBarcodeHolders;
+    db.commitScanOperations = commitScanOperations;
+    db.cleanupPickupBatch = cleanupPickupBatch;
 
     db.get = async (ref) => {
         const epoch = sessionEpoch;
@@ -1901,132 +1827,12 @@ export function createSupabaseDatabase(transport, hooks, options?) {
         return Promise.all(writes).then(() => undefined);
     };
 
-    const pickupResetRequest = (ref, raw, ownerCurrent) => {
-        const path = Array.isArray(ref?._path) ? ref._path.slice() : [];
-        const scope = authScope, topic = tenantTopic, epoch = sessionEpoch;
-        const fail = () => Object.assign(firebaseLikeError('pickup_reset_context', path), { txOutcome: 'not-applied', noRetry: true });
-        let request;
-        try { request = JSON.parse(JSON.stringify(raw)); } catch (error) { throw fail(); }
-        const names = ['tenant', 'actorUid', 'context', 'attemptId', 'casText'];
-        const split = typeof scope === 'string' ? scope.lastIndexOf('|') : -1;
-        const admitted = writeSessionWitness();
-        const sessionCurrent = () => !closed && authed && scope === authScope && topic === tenantTopic && epoch === sessionEpoch && admitted();
-        const current = () => {
-            try { return sessionCurrent() && (ownerCurrent === undefined || typeof ownerCurrent === 'function' && ownerCurrent()); }
-            catch (error) { return false; }
-        };
-        if (!pickupResetRules || !current() || ref?._db !== db || path.length !== 2 || path[0] !== 'zoew_daily_pickup_cod_dod'
-            || !request || typeof request !== 'object' || Array.isArray(request) || Object.keys(request).length !== names.length
-            || !names.every(name => Object.prototype.hasOwnProperty.call(request, name)) || split <= 0
-            || typeof topic !== 'string' || !topic.startsWith('zoe:') || topic.length <= 4 || request.tenant !== topic.slice(4)
-            || request.actorUid !== scope.slice(split + 1) || !request.actorUid || request.context?.scope !== scope.slice(0, split) + '#' + request.tenant
-            || path[1] !== request.context?.day) throw fail();
-        const cas = pickupResetRules.cas(request.casText);
-        if (!cas || cas.day !== path[1]) throw fail();
-        return { path, scope, topic, current, sessionCurrent, request, cas, fail };
-    };
-
-    const pickupResetReply = (res, expected, cas, status) => {
-        if (!res || typeof res !== 'object' || Array.isArray(res) || !Number.isSafeInteger(res.seq) || res.seq < 0
-            || !Number.isSafeInteger(res.now) || res.now <= 0 || !Array.isArray(res.docs)
-            || res.replayed !== undefined && typeof res.replayed !== 'boolean') return null;
-        const reset = res.reset;
-        const unknown = { ...expected, outcome: 'unknown', proof: 'none' };
-        const fullUnknown = !!reset && typeof reset === 'object' && !Array.isArray(reset)
-            && Object.keys(reset).length === Object.keys(unknown).length && Object.keys(unknown).every(key => reset[key] === unknown[key]);
-        const applied = pickupResetRules.receiptMatches(reset, expected);
-        if (status) return res.ok === true && res.conflict !== true && res.docs.length === 0
-            && (applied || fullUnknown) ? { outcome: applied ? 'applied' : 'unknown', pickupReset: applied ? cloneCanonical(reset) : null } : null;
-        if (res.ok === false && res.conflict === true && res.docs.length === 0 && fullUnknown
-            && Object.prototype.hasOwnProperty.call(res, 'value') && (res.value === null || typeof res.value === 'object' && !Array.isArray(res.value))) {
-            try {
-                const value = toCanonical(res.value, describe(cas.operation.p));
-                if (canonicalJson(value) === canonicalJson(res.value)) return { committed: false, value };
-            } catch (error) {}
-            return null;
-        }
-        if (res.ok !== true || res.conflict === true || !applied) return null;
-        if (res.replayed === true) return res.docs.length === 0 ? { committed: true, pickupReset: cloneCanonical(reset) } : null;
-        const physical = toCanonical(cas.operation.v, describe(cas.operation.p));
-        if (cas.operation.x && Object.prototype.hasOwnProperty.call(cas.operation.x, 'pickupResetApplied')) {
-            physical.pickupResetApplied = { ...expected, proof: 'native-day' };
-        }
-        const doc = res.docs[0];
-        if (res.docs.length !== 1 || !doc || Object.keys(doc).length !== 4 || doc.r !== cas.operation.p[0] || doc.k !== cas.day
-            || doc.s !== res.seq || doc.s <= 0 || canonicalJson(doc.v) !== canonicalJson(physical)) return null;
-        return { committed: true, pickupReset: cloneCanonical(reset), fresh: true };
-    };
-
-    db.executePickupReset = async (ref, raw, ownerCurrent?) => {
-        const context = pickupResetRequest(ref, raw, ownerCurrent);
-        const { path, scope, topic, current, sessionCurrent, request, cas, fail } = context;
-        const gate: any = { seq: ++writeSeq, since: performance.now(), keys: opDocKeys({ p: path }), ops: [], overlay: false, scope, topic };
-        let release;
-        gate.done = new Promise<void>(resolve => { release = resolve; });
-        pending.push(gate);
-        let sent = false;
-        try {
-            await waitDeps(gate);
-            if (!current()) throw fail();
-            await waitForWriteRecovery();
-            if (!current()) throw fail();
-            const expected = await pickupResetRules.boundReceipt(request.tenant, request.actorUid, request.context, request.attemptId, request.casText, 'operation');
-            if (!current() || !expected) throw fail();
-            await waitForLink();
-            if (!current()) throw fail();
-            const started = performance.now();
-            const wallStarted = Date.now();
-            sent = true;
-            const res = await rpc('zoe_pickup_reset_execute_v1', { p_expected_tenant: request.tenant, p_attempt_id: request.attemptId,
-                p_context: request.context, p_cas_text: request.casText });
-            const decided = pickupResetReply(res, expected, cas, false);
-            if (!decided) throw fail();
-            if (!current()) {
-                if (!sessionCurrent() && decided.committed === true) return { committed: true, pickupReset: decided.pickupReset };
-                throw fail();
-            }
-            noteServerTime(res.now, started, wallStarted);
-            if (!decided.committed) {
-                requestSync();
-                return { committed: false, snapshot: new SbSnapshot(ref, cloneCanonical(decided.value)) };
-            }
-            if (decided.fresh) {
-                applyWriteResult(res);
-                notify();
-                return { committed: true, pickupReset: decided.pickupReset, snapshot: new SbSnapshot(ref, cloneCanonical(serverValueAt(path))) };
-            }
-            requestSync();
-            return { committed: true, pickupReset: decided.pickupReset };
-        } catch (error) {
-            if (!sent || error instanceof SbNetworkError && error.unsent
-                || error instanceof SbRpcError && error.code !== 'bad_response' && error.code !== 'PT409') throw Object.assign(error, { txOutcome: 'not-applied', noRetry: true });
-            const unknown = Object.assign(firebaseLikeError('disconnect', path), { txOutcome: 'unknown', txServerUnread: true, noRetry: true });
-            if (sessionCurrent() && typeof hooks.onTxOutcomeUnknown === 'function') hooks.onTxOutcomeUnknown(path, topic);
-            throw unknown;
-        } finally {
-            const index = pending.indexOf(gate);
-            if (index !== -1) pending.splice(index, 1);
-            release();
-        }
-    };
-
-    db.pickupResetStatus = async (ref, raw, ownerCurrent?) => {
-        const unknown = { outcome: 'unknown', pickupReset: null };
-        try {
-            const { current, request, cas } = pickupResetRequest(ref, raw, ownerCurrent);
-            const expected = await pickupResetRules.boundReceipt(request.tenant, request.actorUid, request.context, request.attemptId, request.casText, 'operation');
-            if (!current() || !expected) return unknown;
-            const started = performance.now();
-            const wallStarted = Date.now();
-            const res = await rpc('zoe_pickup_reset_status_v1', { p_expected_tenant: request.tenant, p_attempt_id: request.attemptId,
-                p_context: request.context, p_cas_text: request.casText });
-            if (!current()) return unknown;
-            const decided = pickupResetReply(res, expected, cas, true);
-            if (!decided) return unknown;
-            noteServerTime(res.now, started, wallStarted);
-            return decided;
-        } catch (error) { return unknown; }
-    };
+    const { executePickupReset, pickupResetStatus } = createPickupResetRpc(db, sessionView, {
+        rpc, writeSessionWitness, waitDeps, waitForWriteRecovery, waitForLink, noteServerTime, requestSync,
+        applyWriteResult, notify, serverValueAt, nextWriteSeq, pending
+    }, pickupResetRules, hooks);
+    db.executePickupReset = executePickupReset;
+    db.pickupResetStatus = pickupResetStatus;
 
     db.runTransaction = (ref, updateFn) => {
         const path = ref._path;

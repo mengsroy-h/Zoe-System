@@ -108,6 +108,18 @@
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
 
+### ZoeW [2.50.309] — 2026-12-28 · 🗂️ ខ្សែ cache ឯកសាររបស់ Supabase នៅឯកសារផ្ទាល់ខ្លួន (ឥរិយាបថ App មិនប្តូរ)
+
+**ZoeW** (`zoew-v572` ➜ `zoew-v573`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ Server ទាំងពីរ និងតំបន់ចាក់សោនៅដូចដើម។
+
+- **`src/services/supabase-docs-cache-link.ts`** (ថ្មី) `createDocsCacheLink()` ៖ សម្រេចពេលណាផ្ទុក រក្សាទុក និងលុប cache ឯកសារក្នុងទូរស័ព្ទ។ `createSupabaseDatabase()` នៅសម្រេចខ្លួនឯងថាទិន្នន័យ cache ប្រើបានឬទេ មុនដាក់វាចូលទិដ្ឋភាព។
+
+#### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
+
+- បើក App លឿនពី cache · ពន្យារ ១,៥ វិនាទី និងចន្លោះ ៣០ វិនាទីរវាងការរក្សាទុក · លុប cache ពេលចាកចេញ ៖ ទាំងអស់ដំណើរការដូចដើម។ Cache ដែលមានស្រាប់ក្នុងទូរស័ព្ទអានបានបន្ត។
+- អ្នកយាម ៖ `tools/audit-tools/zoew/tests/supabase-docs-cache-link.test.ts` (ថ្មី ១៩)។
+- **ធ្វើដោយដៃ** ៖ មិនមានទេ ទាំងលើ Server និងលើឧបករណ៍។
+
 ### ZoeW [2.50.308] — 2026-12-28 · 🕰️ នាឡិកា Server របស់ Supabase នៅឯកសារផ្ទាល់ខ្លួន (ឥរិយាបថ App មិនប្តូរ)
 
 **ZoeW** (`zoew-v571` ➜ `zoew-v572`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ មិនត្រូវ Publish rules ឬរត់ SQL។ កូដ Firebase និងឯកសារជាប់សោ មិនប៉ះ។
@@ -910,6 +922,15 @@ iPhone ៖ ផ្ទាំង Sign លេចមកដោយរលាយ (មិ�
 App បិទ ឬបណ្តាញដាច់ពេលការសម្អាតស្វ័យប្រវត្តិទើបចាប់ផ្តើមលើថ្ងៃ ឬខែដែលគ្មាន ring ➜ បើកវិញ ការស្កេន និងការរក្សាទុកដំណើរការធម្មតា (មុននេះ ៖ ហាង Firebase ពេលឧបករណ៍ផ្សេងស្កេនថ្ងៃនោះមុនបើកវិញ ឬឧបករណ៍គ្មាន Web Locks ➜ រាល់ការសរសេរ «រង់ចាំផ្ទៀងផ្ទាត់» រហូតម្ចាស់ចុច ☰ ឧបករណ៍ ➜ «លុបការសរសេររង់ចាំ» · ហាង Supabase ៖ ការផ្ញើម្តងទៀតត្រូវបដិសេធ ឬបើកវិញក្រោយ ២៤ ម៉ោងហើយថ្ងៃនោះប្រែ ➜ ដូចគ្នា)។ អ្នកយាម ៖ `tools/audit-tools/zoew/tests/cleanup-anchor-recovery.test.ts` (ថ្មី ១៣ ករណី · `cleanupLedgerPrior()` · `commitDailyRevenueDelta()` ពិត · Firebase `withTransactionOutcomeResolution` + native write recovery · Supabase adapter ពិត) ៖ `main` `d91ae18` FAIL ៦ · វិធី `txAdvisory` (`ad6b0cb`) FAIL ៧ លើ ១១ ករណីដំបូង · ក្រោយកែ 13/13។ សកម្មភាពដោយដៃ ៖ គ្មាន។ ជួរ anchor ដែល 2.50.264 កត់រួចលើឧបករណ៍សាកល្បង មានរាងដូចគ្នា ➜ បើក 2.50.265 ម្តង ➜ recovery ដោះស្រាយដោយខ្លួនឯង។ ករណីដែលនៅសល់ (ការសរសេរ ledger ផ្សេងគណនាលើ anchor ហើយ anchor មិនដែលចុះ ហើយឧបករណ៍ផ្សេងប្តូរថ្ងៃនោះមុនបើកវិញ) នៅ HOLD ដូចមុន ➜ «លុបការសរសេររង់ចាំ»។
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
+
+### 2026-12-28 · សំណើម្ចាស់គម្រោង ៖ បំបែក `createSupabaseDatabase()` · ជំហាន ៣ ខ្សែ cache ឯកសារ (ZoeW 2.50.309)
+
+- **មុនផ្លាស់** ៖ ធ្វើឲ្យខ្សែ cache ខូច ៣៦ កន្លែង ➜ តេស្តបីឯកសារដែលនៅជិតវាបំផុត (២៤ ករណី) ចាប់បាន ១២។ រួចផុតរួមមាន ៖ cache បរាជ័យ · កំណត់ត្រាមិនត្រឹមត្រូវ · ចន្លោះពេលរក្សាទុក · ប្តូរគណនីកណ្តាលពេលផ្ទុក។
+- **ក្រោយបន្ថែម** ៖ `supabase-docs-cache-link.test.ts` (១៩) បៃតងលើកូដចាស់ ➜ ចាប់បាន ៣៣ លើឯកសារថ្មី។ បីដែលនៅសល់គ្មានផលខុសគ្នា ៖ ពេលមិនទាន់ចូលគណនី `cacheScope` ជា `null` និង `cacheTried` ជា `false` ស្រាប់ · ពេលមិនធ្លាប់រក្សាទុក ចន្លោះគណនាចេញលេខដដែល។
+- **ធៀប adapter ទាំងមូល** ៖ កូដចាស់ និងថ្មីរត់ ១០ ០០០ លំដាប់ចៃដន្យលើ Server ក្លែងក្លាយ (ចូល · ចាកចេញ · ប្តូរហាង · សរសេរ · ដាច់ខ្សែ · នាឡិកាលោត · cache បោះកំហុស) ➜ RPC · cache · ទិដ្ឋភាព · timer ខុស ០។ បន្ថែម ១ ms លើពិដានផ្ទុក ➜ ខុស ៥៣ ក្នុង ៣០០។
+- **ស្នូលលុយ** ៖ `enqueueWrite` · `recoverWrites` · `applyPull` · `rpc` ដូច byte ទាំងអស់ · `runSync` ៩ បន្ទាត់ចាស់ ➜ ៨ ៖ ប្តូរតែការអាន និងការកត់ state របស់ cache · ចំនួន `await` ដដែល។
+- **Checker** ៖ `supabase-docs-cache-test` (IndexedDB ពិត) និង `emu/registry-purge-atomic-sdk-test` បន្ថែមឯកសារនេះក្នុងបញ្ជីប្រភព។ `clock-hygiene` ក្រហមពេលកូដផ្លាស់ ➜ ចុះបញ្ជីតែ `lastCacheSaveAt` មួយកន្លែង។
+- **បន្ទាប់** ៖ realtime ជាផ្នែកចុងក្រោយ · `createSupabaseDatabase()` ឥឡូវ ២០៥៦ បន្ទាត់។
 
 ### 2026-12-28 · សំណើម្ចាស់គម្រោង ៖ បំបែក `createSupabaseDatabase()` · ជំហាន ២ នាឡិកា Server (ZoeW 2.50.308)
 
@@ -2327,6 +2348,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/supabase-cross-tab-journal.test.ts` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/supabase-cross-tab-signout.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/supabase-daily-query.test.ts` | ផ្នែក ១ | — |
+| `tools/audit-tools/zoew/tests/supabase-docs-cache-link.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/supabase-durable-discard.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/supabase-fake-clock-wire.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/supabase-function-graph.pg.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |

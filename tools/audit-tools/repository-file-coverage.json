@@ -2437,6 +2437,9 @@
     "ZoeW/src/services/supabase-server-clock.ts": {
       "policy": "zoew-supabase-adapter"
     },
+    "ZoeW/src/services/supabase-docs-cache-link.ts": {
+      "policy": "zoew-supabase-adapter"
+    },
     "ZoeW/src/services/supabase-sdk.ts": {
       "policy": "zoew-supabase-adapter"
     },

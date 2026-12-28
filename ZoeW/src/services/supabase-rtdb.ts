@@ -3,7 +3,7 @@ export { INVALID_KEY_RE, isValidKey, nameCompare, tryParseInt, utf8Length } from
 import { REGISTRY_RELEASES_ROOT, registryPurgeIntent, registryPurgeReceiptMatches, registryPurgeRowOps } from '../domain/registry-purge-proof';
 import { txDisconnectResolving } from './tx-disconnect';
 import { elapsedSince } from '../core/elapsed';
-import { SB_DOCS_CACHE_VERSION, docsCacheRecordIsValid } from './supabase-docs-cache';
+import { docsCacheRecordIsValid } from './supabase-docs-cache';
 import { scanTransportIntent, scanTransportReceipt } from '../domain/scan-transport-proof';
 import { SCAN_OPERATIONS_ROOT } from '../domain/scan-protocol';
 import { WRITE_JOURNAL_MAX_BYTES } from './write-journal';
@@ -11,6 +11,8 @@ import { createWriteSlot, writeSlotPriority } from './supabase-write-slot';
 export { SB_WRITE_SLOT_AGING_MS } from './supabase-write-slot';
 import { createServerClock } from './supabase-server-clock';
 export { SB_CLOCK_SKEW_WARN_MS, SB_SERVER_NOW_FRESH_MS } from './supabase-server-clock';
+import { createDocsCacheLink } from './supabase-docs-cache-link';
+export { SB_DOCS_CACHE_FIRST_SAVE_MS, SB_DOCS_CACHE_LOAD_MAX_MS, SB_DOCS_CACHE_MIN_INTERVAL_MS } from './supabase-docs-cache-link';
 
 export const INVALID_PATH_RE = /[[\].#$\u0000-\u001F\u007F]/;
 const ARRAY_KEY_RE = /^(0|[1-9]\d*)$/;
@@ -25,9 +27,6 @@ export const SB_POLL_FALLBACK_MS = 30000;
 export const SB_REALTIME_RETRY_STEPS_MS = [5000, 15000, 30000, 60000];
 export const SB_PULL_PAGE = 2000;
 export const SB_PULL_MAX_RESTARTS = 2;
-export const SB_DOCS_CACHE_LOAD_MAX_MS = 3000;
-export const SB_DOCS_CACHE_FIRST_SAVE_MS = 1500;
-export const SB_DOCS_CACHE_MIN_INTERVAL_MS = 30000;
 export const SB_OPS_PER_WRITE = 500;
 export const SB_OP_REPLAY_SAFE_MS = 24 * 60 * 60 * 1000;
 export const SB_WRITE_LOCK_PREFIX = 'zoew-sb-write:';
@@ -458,7 +457,6 @@ export function createSupabaseDatabase(transport, hooks, options?) {
     const pollFallbackMs = opt.pollFallbackMs || SB_POLL_FALLBACK_MS;
     const pullPage = opt.pullPage || SB_PULL_PAGE;
     let deltaPull = opt.deltaPull === true;
-    const docsCache = opt.docsCache || null;
     const writeJournal = opt.writeJournal || null;
     const liveWriteIds = new Set<string>();
     const writeLocks = new Map<string, () => void | Promise<void>>();
@@ -527,22 +525,13 @@ export function createSupabaseDatabase(transport, hooks, options?) {
         try { return writeJournal.put(Object.assign({}, row, { stage: 'unresolved', discarded: true })) === true; }
         catch (e) { hooks.onListenerError(e); return false; }
     };
-    const cacheFirstSaveMs = opt.docsCacheFirstSaveMs || SB_DOCS_CACHE_FIRST_SAVE_MS;
-    const cacheMinIntervalMs = opt.docsCacheMinIntervalMs || SB_DOCS_CACHE_MIN_INTERVAL_MS;
-    const cacheLoadMaxMs = opt.docsCacheLoadMaxMs || SB_DOCS_CACHE_LOAD_MAX_MS;
     const server = new Map();
     const listeners = new Set();
     const infoListeners = new Set();
     const pending = [];
     let cursor = 0;
     let pullFullHead = null;
-    let cacheScope = null;
-    let cacheTried = false;
-    let cacheTenant = null;
     let serverTenant = null;
-    let cacheSaveTimer = null;
-    let lastCacheSaveAt = 0;
-    let cacheGeneration = 0;
     let sessionEpoch = 0;
     let authScope = null;
     let ready = false;
@@ -691,57 +680,22 @@ export function createSupabaseDatabase(transport, hooks, options?) {
         putDoc(d.r, d.k, d.v === undefined ? null : d.v, d.s);
     };
 
-    const loadCacheWithin = (scope) => new Promise<any>((resolve) => {
-        let finished = false;
-        let timer = null;
-        const finish = (value) => {
-            if (finished) return;
-            finished = true;
-            if (timer !== null) clearTimeout(timer);
-            resolve(value);
-        };
-        timer = setTimeout(() => finish(null), cacheLoadMaxMs);
-        try {
-            Promise.resolve(docsCache.load(scope)).then(finish, () => finish(null));
-        } catch (e) {
-            finish(null);
-        }
-    });
-
     const seedFromCache = (rec) => {
         for (const d of rec.docs) putDoc(d[0], d[1], d[2], d[3]);
         cursor = rec.cursor;
-        cacheTenant = rec.tenant;
+        expectCacheTenant(rec.tenant);
     };
 
-    const clearDocsCache = () => {
-        if (!docsCache) return;
-        try { Promise.resolve(docsCache.clear()).catch(() => {}); } catch (e) {}
-    };
-
-    const saveDocsCacheNow = () => {
-        if (closed || !authed || !cacheScope || !serverTenant || cursor <= 0 || pullStage) return;
-        if (syncing) { scheduleCacheSave(); return; }
-        const docs = [];
-        server.forEach((entries, root) => entries.forEach((entry, key) => { if (entry.v !== null) docs.push([root, key, entry.v, entry.s]); }));
-        const scope = cacheScope;
-        const generation = cacheGeneration;
-        lastCacheSaveAt = Date.now();
-        try {
-            Promise.resolve(docsCache.save(scope, { v: SB_DOCS_CACHE_VERSION, scope, tenant: serverTenant, cursor, docs })).then(() => {
-                if (generation !== cacheGeneration) clearDocsCache();
-            }, () => {});
-        } catch (e) {}
-    };
-
-    function scheduleCacheSave() {
-        if (!docsCache || !cacheScope || !serverTenant || cacheSaveTimer || closed) return;
-        const wait = lastCacheSaveAt ? Math.max(cacheFirstSaveMs, cacheMinIntervalMs - elapsedSince(lastCacheSaveAt)) : cacheFirstSaveMs;
-        cacheSaveTimer = setTimeout(() => {
-            cacheSaveTimer = null;
-            saveDocsCacheNow();
-        }, wait);
-    }
+    const { setCacheScope, claimDocsCacheLoad, retryDocsCache, expectCacheTenant, loadCacheWithin, scheduleCacheSave, cancelCacheSave, resetDocsCache, cacheScope, cacheTenant }
+        = createDocsCacheLink(opt, {
+            get closed() { return closed; },
+            get authed() { return authed; },
+            get syncing() { return syncing; },
+            get cursor() { return cursor; },
+            get serverTenant() { return serverTenant; },
+            get pullStage() { return pullStage; },
+            server
+        });
 
     const fireListener = (l, getDoc?) => {
         if (closed || !ready || l.cancelled || !listeners.has(l)) return;
@@ -1339,7 +1293,7 @@ export function createSupabaseDatabase(transport, hooks, options?) {
                     try {
                         await transport.ping(rpcTimeoutMs);
                         if (closed) return;
-                        if (!syncIsCurrent()) { cacheTried = false; wantSync = true; continue; }
+                        if (!syncIsCurrent()) { retryDocsCache(); wantSync = true; continue; }
                         retryAttempt = 0;
                         setConnected(true);
                     } catch (e) {
@@ -1351,14 +1305,13 @@ export function createSupabaseDatabase(transport, hooks, options?) {
                     }
                     continue;
                 }
-                if (docsCache && cacheScope && !cacheTried) {
-                    cacheTried = true;
+                if (claimDocsCacheLoad()) {
                     if (cursor === 0 && server.size === 0) {
-                        const scope = cacheScope;
+                        const scope = cacheScope();
                         const rec = await loadCacheWithin(scope);
                         if (closed) return;
-                        if (!syncIsCurrent()) { cacheTried = false; settleSyncBatch(activeSyncBatch.splice(0), new SbNetworkError('stale-sync', true)); wantSync = true; continue; }
-                        if (scope === cacheScope && authed && cursor === 0 && server.size === 0 && docsCacheRecordIsValid(rec, scope)) seedFromCache(rec);
+                        if (!syncIsCurrent()) { retryDocsCache(); settleSyncBatch(activeSyncBatch.splice(0), new SbNetworkError('stale-sync', true)); wantSync = true; continue; }
+                        if (scope === cacheScope() && authed && cursor === 0 && server.size === 0 && docsCacheRecordIsValid(rec, scope)) seedFromCache(rec);
                     }
                 }
                 try {
@@ -1377,9 +1330,9 @@ export function createSupabaseDatabase(transport, hooks, options?) {
                         }
                         if (closed) return;
                         if (!syncIsCurrent()) { staleSession = true; break; }
-                        if (cacheTenant !== null) {
-                            const sameShop = !!res && typeof res.tenant === 'string' && res.tenant === cacheTenant;
-                            cacheTenant = null;
+                        if (cacheTenant() !== null) {
+                            const sameShop = !!res && typeof res.tenant === 'string' && res.tenant === cacheTenant();
+                            expectCacheTenant(null);
                             if (!sameShop || res.reset) clearServerView();
                             if (!sameShop) {
                                 cursor = 0;
@@ -2395,10 +2348,7 @@ export function createSupabaseDatabase(transport, hooks, options?) {
             markAllDirty();
         }
         authScope = nextScope;
-        if (nextScope !== cacheScope) {
-            cacheScope = nextScope;
-            cacheTried = false;
-        }
+        setCacheScope(nextScope);
         if (authed === next) { if (authed && changedScope) requestSync(); return; }
         authed = next;
         if (authed) {
@@ -2422,13 +2372,8 @@ export function createSupabaseDatabase(transport, hooks, options?) {
         pullStageAbove = 0;
         pullStageFrom = 0;
         answeredSeqs.clear();
-        if (cacheSaveTimer) { clearTimeout(cacheSaveTimer); cacheSaveTimer = null; }
-        cacheGeneration++;
-        cacheTried = false;
-        cacheTenant = null;
         serverTenant = null;
-        lastCacheSaveAt = 0;
-        clearDocsCache();
+        resetDocsCache();
         ready = false;
         forbidden = null;
         listeners.forEach((l: any) => { l.fired = false; l.last = null; });
@@ -2450,7 +2395,7 @@ export function createSupabaseDatabase(transport, hooks, options?) {
         stopRealtime();
         authScope = null;
         authed = false;
-        cacheScope = null;
+        setCacheScope(null);
         tenantTopic = null;
         resetSyncView();
     };
@@ -2478,10 +2423,9 @@ export function createSupabaseDatabase(transport, hooks, options?) {
         stopRealtime();
         if (retryTimer) clearTimeout(retryTimer);
         if (pollTimer) clearTimeout(pollTimer);
-        if (cacheSaveTimer) clearTimeout(cacheSaveTimer);
+        cancelCacheSave();
         retryTimer = null;
         pollTimer = null;
-        cacheSaveTimer = null;
         rejectAllSyncWaiters(new SbNetworkError('closed', true));
         wakeWaiters();
         listeners.clear();

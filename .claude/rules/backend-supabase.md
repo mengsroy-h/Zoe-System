@@ -4,7 +4,7 @@ paths:
   - "firebase-database.rules.json"
   - "firebase-database.rules.min.json"
   - "ZoeKeyGen/firebase-database.rules.json"
-  - "ZoeW/src/services/{supabase-rtdb,supabase-sdk,supabase-transport,supabase-backend,supabase-types,supabase-config,supabase-docs-cache,supabase-write-slot,supabase-server-clock,setup-lookup}.ts"
+  - "ZoeW/src/services/{supabase-rtdb,supabase-sdk,supabase-transport,supabase-backend,supabase-types,supabase-config,supabase-docs-cache,supabase-write-slot,supabase-server-clock,supabase-docs-cache-link,setup-lookup}.ts"
   - "ZoeW/src/features/{account,shop-device,device-info,login-memory,password-memory,license-invitations}.ts"
   - "tools/supabase-migrate/**"
   - "tools/audit-tools/{supabase,reviewed}*"

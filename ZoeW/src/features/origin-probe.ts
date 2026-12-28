@@ -3,7 +3,7 @@ import { elapsedSince } from '../core/elapsed';
 import { barcodeAbandonBasis } from '../domain/barcode';
 import { canonicalBarcodeRegistryKey } from '../domain/barcode-key';
 import { itemStoredOrigin, originHoldMs, originText } from '../domain/origin-hold';
-import { ABANDON_AGE_MS } from './session';
+import { ABANDON_AGE_MS } from '../domain/time-limits';
 import { fetchWithTimeout } from '../services/network';
 import { saveBarcodeOrigins } from './barcode-origin';
 import { lookupApiIsPalm, lookupApiIsZto, ztoBarcodeShapeIsValid } from './customer-table-prefetch';

@@ -23,7 +23,7 @@ import {
 import { LICENSE_APP_CODE as CLIENT_APP_CODE } from '../../../../ZoeW/src/features/license';
 import { FCM_CHANNEL_ID as CLIENT_FCM_CHANNEL, PUSH_OPEN_PARAM } from '../../../../ZoeW/src/features/push';
 import { expiryScheduleTimes, nearExpiryView } from '../../../../ZoeW/src/features/notifications';
-import { ABANDON_AGE_MS } from '../../../../ZoeW/src/features/session';
+import { ABANDON_AGE_MS } from '../../../../ZoeW/src/domain/time-limits';
 import { SHOP_EXPIRY_PAY_TEXT, SHOP_EXPIRY_REMIND_DAYS, shopExpiryDaysLeft, shopExpiryDetail, shopExpiryTitle } from '../../../../ZoeW/src/features/shop-expiry';
 
 const LICENSE_SRC = readFileSync(path.resolve(__dirname, '../../../../ZoeW', 'public', 'license-verify.js'), 'utf8');

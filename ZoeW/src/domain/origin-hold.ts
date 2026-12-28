@@ -1,4 +1,4 @@
-import { ABANDON_AGE_MS } from '../features/session';
+import { ABANDON_AGE_MS } from './time-limits';
 import { canonicalBarcodeRegistryKey } from './barcode-key';
 
 export const ORIGIN_TEXT_MAX = 64;

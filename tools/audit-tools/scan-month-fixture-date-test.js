@@ -20,9 +20,9 @@ function functionSource(file, name) {
     assert.equal(depth, 0, 'Unbalanced function: ' + name);
     return text.slice(start, end);
 }
-const sessionSource = fs.readFileSync(path.join(ROOT, 'ZoeW/src/features/session.ts'), 'utf8');
+const limitsSource = fs.readFileSync(path.join(ROOT, 'ZoeW/src/domain/time-limits.ts'), 'utf8');
 function durationConstant(name) {
-    const expression = sessionSource.match(new RegExp('export const ' + name + ' = ([0-9 *]+);'));
+    const expression = limitsSource.match(new RegExp('export const ' + name + ' = ([0-9 *]+);'));
     assert.ok(expression, 'Missing numeric duration: ' + name);
     return vm.runInNewContext(expression[1]);
 }

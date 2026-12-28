@@ -233,7 +233,7 @@ it('Supabase រក្សា midpoint សម្រាប់ timestamp និង 
     expect(getServerNow()).toBe(START + 28500);
     expect(getServerClockBounds()).toEqual({ lowerMs: START + 19000, upperMs: START + 38000 });
     const { barcodeCloseIsRipe } = await import('../../../../ZoeW/src/domain/barcode');
-    const { TWO_HOURS_MS } = await import('../../../../ZoeW/src/features/session');
+    const { TWO_HOURS_MS } = await import('../../../../ZoeW/src/domain/time-limits');
     const barcode = { code: 'SYNTHETIC', isClosed: true, closedAt: START + 19000 - TWO_HOURS_MS + 5000 };
     expect(barcodeCloseIsRipe(barcode, START + 19000, 'local')).toBe(false);
     expect(barcodeCloseIsRipe(barcode, getServerClockBounds()!.lowerMs, 'local')).toBe(false);

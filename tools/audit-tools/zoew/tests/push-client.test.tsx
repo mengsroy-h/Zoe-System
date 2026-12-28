@@ -75,7 +75,7 @@ import { noteAppLockAway, relockAppAfterAway } from '../../../../ZoeW/src/featur
 import { viewState } from '../../../../ZoeW/src/core/view-state';
 import { dbListenerPendingPaths, DB_LISTENER_KEY_HISTORY } from '../../../../ZoeW/src/core/text';
 import { barcodeAbandonIsRipe } from '../../../../ZoeW/src/domain/barcode';
-import { ABANDON_AGE_MS } from '../../../../ZoeW/src/features/session';
+import { ABANDON_AGE_MS } from '../../../../ZoeW/src/domain/time-limits';
 import { abandonAtOf, expiryScheduleTimes, loadNotifyDismissed, NOTIFY_DISMISSED_KEY, NOTIFY_DISMISSED_MAX, NOTIFY_SCHEDULE_HORIZON_MS, sanitizeSellerNotices } from '../../../../ZoeW/src/features/notifications';
 import {
     FCM_CHANNEL_ID, PUSH_DENIED_BROWSER_TEXT, PUSH_STATE_KEY, PUSH_STATUS_TEXT, clearNotifications, consumePushOpenRequest, disablePush, enablePush, handleServiceWorkerMessage,

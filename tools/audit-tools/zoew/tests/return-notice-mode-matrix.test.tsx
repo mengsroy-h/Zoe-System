@@ -12,7 +12,7 @@ import { closeSideDrawer } from '../../../../ZoeW/src/ui/page-nav';
 import { dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
 import { cleanupInFlight, cleanupJournalLive } from '../../../../ZoeW/src/domain/cleanup';
 import { returnMemoryBackend } from './helpers/return-memory-backend';
-import { ABANDON_AGE_MS } from '../../../../ZoeW/src/features/session';
+import { ABANDON_AGE_MS } from '../../../../ZoeW/src/domain/time-limits';
 import { KEY, NOW, SITE, fn, setupWorld, teardownWorld, world } from './zto-palm-harness';
 
 const CODE = 'KH5000000001';

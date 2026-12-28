@@ -9,7 +9,7 @@ import { importZtoListRows, ZTO_LIST_IMPORT_CONCURRENCY } from '../../../../ZoeW
 import { cleanupInFlight, runScheduledCleanup } from '../../../../ZoeW/src/domain/cleanup';
 import { resetZtoTrashMode } from '../../../../ZoeW/src/services/zto-trash-mode';
 import { debouncedRenderAfterHistorySync } from '../../../../ZoeW/src/services/network';
-import { ABANDON_AGE_MS } from '../../../../ZoeW/src/features/session';
+import { ABANDON_AGE_MS } from '../../../../ZoeW/src/domain/time-limits';
 import { clearZtoPickupStatusStore, getZtoPickupVerdict, ztoVerdictCandidate } from '../../../../ZoeW/src/features/zto-status';
 import { createScanEvidenceJournal } from '../../../../ZoeW/src/services/scan-evidence';
 import { pendingScanScope } from '../../../../ZoeW/src/services/scan-pending';

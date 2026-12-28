@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { dataState, firebaseState } from '../../../../ZoeW/src/core/state';
 import { acceptServerClockOffset, resetServerClock } from '../../../../ZoeW/src/core/clock';
 import { dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
-import { TRASH_RETENTION_MS } from '../../../../ZoeW/src/features/session';
+import { TRASH_RETENTION_MS } from '../../../../ZoeW/src/domain/time-limits';
 import { runAutomaticDeletedCleanup } from '../../../../ZoeW/src/domain/cleanup';
 import * as connection from '../../../../ZoeW/src/services/connection';
 import * as toast from '../../../../ZoeW/src/ui/toast';

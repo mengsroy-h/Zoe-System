@@ -14,7 +14,7 @@ import { getServerNow } from '../../../../ZoeW/src/core/clock';
 import * as cleanup from '../../../../ZoeW/src/domain/cleanup';
 import { CLEANUP_JOURNAL_MAX, cleanupInFlight, cleanupJournalLive, runAutomaticCleanupRules, runScheduledCleanup } from '../../../../ZoeW/src/domain/cleanup';
 import { dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
-import { ABANDON_AGE_MS, TRASH_WRITE_SLOW_NOTICE_MS } from '../../../../ZoeW/src/features/session';
+import { ABANDON_AGE_MS, TRASH_WRITE_SLOW_NOTICE_MS } from '../../../../ZoeW/src/domain/time-limits';
 import { debouncedRenderAfterHistorySync, notifyIfSlow } from '../../../../ZoeW/src/services/network';
 import { getZtoTrashMode } from '../../../../ZoeW/src/features/lookup-config';
 

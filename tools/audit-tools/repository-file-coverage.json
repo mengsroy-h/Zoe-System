@@ -6224,6 +6224,9 @@
     "tools/audit-tools/zoew/tests/pickup-reset-proof-strict.typecheck.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/scan-purge-domain-strict.typecheck.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/statistics-domain-strict.typecheck.ts": {
       "policy": "zoew-self-verification"
     },

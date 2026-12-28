@@ -15,7 +15,7 @@ import { dataState, firebaseState, uiState } from '../../../../ZoeW/src/core/sta
 import { dbListenerFailedPaths, dbListenerPendingPaths, DB_LISTENER_KEY_DELETED, DB_LISTENER_KEY_HISTORY, VIEW_NOT_MEASURABLE_NOTICE } from '../../../../ZoeW/src/core/text';
 import { APP_VERSION } from '../../../../ZoeW/src/core/version';
 import { barcodeAbandonIsRipe } from '../../../../ZoeW/src/domain/barcode';
-import { ABANDON_AGE_MS } from '../../../../ZoeW/src/features/session';
+import { ABANDON_AGE_MS } from '../../../../ZoeW/src/domain/time-limits';
 import { clearSensitiveModalFields } from '../../../../ZoeW/src/features/session';
 import {
     NOTIFY_EMPTY_EXPIRY_TEXT, NOTIFY_EMPTY_REMOVED_TEXT, NOTIFY_FEED_CACHE_KEY, NOTIFY_HOUR_MS, NOTIFY_EXPIRY_HOURS_MAX,

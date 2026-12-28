@@ -1,7 +1,7 @@
 import { setPartialBackendFixtureValue } from './helpers/backend-fixture';
 import { webcrypto } from 'node:crypto';
 import { DB_OP_TIMEOUT_MS } from '../../../../ZoeW/src/services/network';
-import { RETURNED_TRASH_RETENTION_MS, TRASH_RETENTION_MS } from '../../../../ZoeW/src/features/session';
+import { RETURNED_TRASH_RETENTION_MS, TRASH_RETENTION_MS } from '../../../../ZoeW/src/domain/time-limits';
 import { withTransactionOutcomeResolution } from '../../../../ZoeW/src/services/tx-outcome';
 import { TRASH_CONSUMPTIONS_ROOT, purgeCertificateOf, trashConsumptionOf } from '../../../../ZoeW/src/domain/trash-generation';
 import { prunedPut, purgesSource, slotPurgeAdmitted } from './helpers/purge-slot-model';

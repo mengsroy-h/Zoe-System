@@ -5,7 +5,7 @@ import { liveShopScope, shopScope, shopScopePending } from '../../../../ZoeW/src
 import { dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
 import { claimAndCleanupItem, cleanupInFlight, cleanupJournalLive, cleanupOperationOwners, readCleanupJournal, resumeInterruptedCleanups, runAutomaticCleanupRules } from '../../../../ZoeW/src/domain/cleanup';
 import { saveRestoreClaim, storedRestoreClaims } from '../../../../ZoeW/src/features/restore';
-import { ABANDON_AGE_MS } from '../../../../ZoeW/src/features/session';
+import { ABANDON_AGE_MS } from '../../../../ZoeW/src/domain/time-limits';
 import { withConnectionOwnership } from '../../../../ZoeW/src/services/connection-flow';
 import { acceptFixtureSession } from './helpers/accepted-session';
 

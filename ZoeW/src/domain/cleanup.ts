@@ -19,7 +19,7 @@ import { capturePickupContext, pickupContextIsCurrent, commitPickupMarks, getPic
 import { flushPendingRegistryReleases } from './registry';
 import { releaseStaleClearHistoryClaim } from '../features/clear-history';
 import { activeRestoreClaims, cloneRestoreItem, isActiveRestoreClaim, readRestoreServerNode, releaseStaleRestoreClaimForPurge, restoreAwaitsCancellation, restorePendingCode, resumeBlockedRestoreCancellations } from '../features/restore';
-import { ABANDON_AGE_MS, RETURNED_TRASH_RETENTION_MS, TRASH_RETENTION_MS, TRASH_WRITE_SLOW_NOTICE_MS, TWO_HOURS_MS } from '../features/session';
+import { ABANDON_AGE_MS, RETURNED_TRASH_RETENTION_MS, TRASH_RETENTION_MS, TRASH_WRITE_SLOW_NOTICE_MS, TWO_HOURS_MS } from './time-limits';
 import { barcodeHoldMs, originProbeAvailable, originProbeHolds } from '../features/origin-probe';
 import { ZTO_STATUS_TTL_MS, loadZtoPickupStatusOnce, ztoAbandonCleanupIsHeld, ztoAutoCloseEnabled, getZtoPickupVerdict, ztoVerdictCandidate } from '../features/zto-status';
 import { dbListenerViewIsStale } from '../services/db-listeners';

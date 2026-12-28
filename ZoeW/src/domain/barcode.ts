@@ -1,7 +1,7 @@
 import { priceOperationMarkerValid } from '../services/row-operation-lock';
 import { DB_LISTENER_KEY_DELETED } from '../core/text';
 import { clearStaleRestoreMarkers } from './cleanup';
-import { ABANDON_AGE_MS, TWO_HOURS_MS } from '../features/session';
+import { ABANDON_AGE_MS, TWO_HOURS_MS } from './time-limits';
 import { dbListenerViewIsStale } from '../services/db-listeners';
 
 export function parseTimestampFromId(idStr) {

@@ -2098,6 +2098,9 @@
     "ZoeW/src/domain/scan-transport-proof.ts": {
       "policy": "zoew-self-verification"
     },
+    "ZoeW/src/domain/time-limits.ts": {
+      "policy": "zoew-app"
+    },
     "ZoeW/src/domain/trash-claim.ts": {
       "policy": "zoew-app"
     },

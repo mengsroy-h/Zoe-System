@@ -15,7 +15,7 @@ import { activeRestoreClaims, executePermanentDelete, executeRestoreItem, restor
 import { deleteSingleItem, toggleCloseStatus } from '../../../../ZoeW/src/features/entry-ops';
 import { removeSingleBarcode, toggleIndividualBarcodeClose } from '../../../../ZoeW/src/features/barcode-ops';
 import { clearHistory, resetClearHistoryOperationState } from '../../../../ZoeW/src/features/clear-history';
-import { ABANDON_AGE_MS } from '../../../../ZoeW/src/features/session';
+import { ABANDON_AGE_MS } from '../../../../ZoeW/src/domain/time-limits';
 
 const HISTORY = 'zoew_scan_history_cod_dod';
 const TRASH = 'zoew_recently_deleted_cod_dod';

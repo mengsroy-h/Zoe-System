@@ -24,14 +24,11 @@ const SRC = APP + '/src/';
 const MAX_LINES = 200;
 const RELEASE_LINES = 150;
 const UPPER_LAYER = /^(app|features|ui)\//;
-const START = { files: 8, imports: 25, names: 51, functions: 27 };
+const START = { files: 6, imports: 22, names: 43, functions: 27 };
 
 type Allowed = Record<string, { names: string[]; why: string }>;
 
 const DOMAIN_UPWARD: Record<string, Allowed> = {
-    'domain/barcode.ts': {
-        'features/session.ts': { names: ['ABANDON_AGE_MS', 'TWO_HOURS_MS'], why: 'រយៈពេលទុកកញ្ចប់ និង ២ ម៉ោងក្រោយបិទ' }
-    },
     'domain/cleanup.ts': {
         'features/clear-history.ts': { names: ['releaseStaleClearHistoryClaim'], why: 'ដោះ claim «លុបទាំងអស់» ដែលជាប់ មុនសម្អាត' },
         'features/lookup-config.ts': { names: ['getManualZtoTrashMode', 'getShopZtoTrashMode'], why: 'របៀបធុងសំរាម ZTO ដែលហាងកំណត់' },
@@ -40,10 +37,6 @@ const DOMAIN_UPWARD: Record<string, Allowed> = {
             names: ['activeRestoreClaims', 'cloneRestoreItem', 'isActiveRestoreClaim', 'readRestoreServerNode', 'releaseStaleRestoreClaimForPurge',
                 'restoreAwaitsCancellation', 'restorePendingCode', 'resumeBlockedRestoreCancellations'],
             why: 'ការសម្អាតមិនប៉ះកញ្ចប់ដែលកំពុងស្តារ'
-        },
-        'features/session.ts': {
-            names: ['ABANDON_AGE_MS', 'RETURNED_TRASH_RETENTION_MS', 'TRASH_RETENTION_MS', 'TRASH_WRITE_SLOW_NOTICE_MS', 'TWO_HOURS_MS'],
-            why: 'រយៈពេលទុក និងពេលប្រាប់ថាយឺត'
         },
         'features/trash.ts': { names: ['trashReasonOf'], why: 'អានមូលហេតុក្នុងធុងសំរាម' },
         'features/zto-status.ts': {
@@ -68,9 +61,6 @@ const DOMAIN_UPWARD: Record<string, Allowed> = {
     'domain/ledger.ts': {
         'ui/history-refresh.ts': { names: ['refreshCurrentHistoryView'], why: 'គូរតួលេខវិញក្រោយ ledger ប្រែ' },
         'ui/toast.ts': { names: ['showToast'], why: 'សារប្រាប់អ្នកប្រើ' }
-    },
-    'domain/origin-hold.ts': {
-        'features/session.ts': { names: ['ABANDON_AGE_MS'], why: 'រយៈពេលទុកពេលមិនស្គាល់ប្រភព' }
     },
     'domain/pickup-cleanup-batch.ts': {
         'features/lookup-config.ts': { names: ['getShopZtoTrashMode'], why: 'ក្រុមសម្អាតឈប់ពេលហាងប្តូររបៀប' }

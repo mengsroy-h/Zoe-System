@@ -15,7 +15,7 @@ import { claimAndCleanupItem, cleanupLedgerResult, CLEANUP_LEDGER_RETRY_MAX, cle
 import { activeRestoreClaims, executeRestoreItem } from '../../../../ZoeW/src/features/restore';
 import { removeSingleBarcode } from '../../../../ZoeW/src/features/barcode-ops';
 import { trashZtoFinalBlock } from '../../../../ZoeW/src/domain/barcode';
-import { ABANDON_AGE_MS } from '../../../../ZoeW/src/features/session';
+import { ABANDON_AGE_MS } from '../../../../ZoeW/src/domain/time-limits';
 import { trashDisplayReasonOf } from '../../../../ZoeW/src/features/trash';
 import { LEDGER_OP_RING_MAX, ledgerEventToken, ledgerJournalUpdate, ledgerOpRing, ledgerRecordTokens } from '../../../../ZoeW/src/domain/ledger';
 

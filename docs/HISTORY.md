@@ -110,7 +110,7 @@
 
 ### ZoeW [2.50.307] — 2026-12-28 · 🧩 ជួររង់ចាំសរសេររបស់ Supabase នៅឯកសារផ្ទាល់ខ្លួន (ឥរិយាបថ App មិនប្តូរ)
 
-**ZoeW** (`zoew-v569` ➜ `zoew-v571`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ គ្មាន SQL · rules · env · package ថ្មី · Edge Function · Android native · ឯកសារជាប់សោ។ ហាង Firebase មិនប៉ះ។
+**ZoeW** (`zoew-v570` ➜ `zoew-v571`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ គ្មាន SQL · rules · env · package ថ្មី · Edge Function · Android native · ឯកសារជាប់សោ។ ហាង Firebase មិនប៉ះ។
 
 - **`src/services/supabase-write-slot.ts`** (ថ្មី) `createWriteSlot()` · `writeSlotPriority()` ៖ ផ្លាស់ពី `createSupabaseDatabase()` ក្នុង `supabase-rtdb.ts`។ ជួរកាន់ state របស់ខ្លួន ហើយសួរតែម្យ៉ាង ៖ «វគ្គនេះនៅបើកឬទេ»។
 
@@ -119,6 +119,18 @@
 - អ្នកប្រើមិនឃើញអ្វីខុសទេ ៖ លំដាប់ផ្ញើ ពិដានរង់ចាំ ៤ វិនាទី ទិន្នន័យរក្សាទុកក្នុងទូរស័ព្ទ និងសំណើទៅ Server នៅដដែល។
 - អ្នកយាម ៖ `tools/audit-tools/zoew/tests/supabase-write-slot.test.ts` (ថ្មី ៦)។
 - **ធ្វើដោយដៃ** ៖ គ្មានអ្វីទេ។ APK ថ្មីមិនបន្ទាន់។
+
+### ZoeW [2.50.306] — 2026-12-27 · 🧭 ថេរពេលវេលារបស់កញ្ចប់រស់នៅ `src/domain` (ឥរិយាបថ App មិនប្តូរ)
+
+**ZoeW** (`zoew-v569` ➜ `zoew-v570`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ គ្មាន SQL · rules · env · package ថ្មី · Function · Android native · ឯកសារជាប់សោ។
+
+- **`src/domain/time-limits.ts`** (ថ្មី) ៖ `TWO_HOURS_MS` · `ABANDON_AGE_MS` · `TRASH_RETENTION_MS` · `RETURNED_TRASH_RETENTION_MS` · `TRASH_WRITE_SLOW_NOTICE_MS` ផ្លាស់ពី `src/features/session.ts` ដោយឈ្មោះ និងតម្លៃដដែល។ `FOUR_HOURS_MS` (អាយុ session) នៅកន្លែងដើម។
+
+#### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
+
+- អ្នកប្រើមិនឃើញអ្វីខុសទេ ៖ រយៈពេល ២ ម៉ោង · ៧ ថ្ងៃ · ២ ថ្ងៃ · ៣០ ថ្ងៃ នៅដដែល។
+- អ្នកយាម ៖ `npm --prefix ZoeW run rules:check` · `scan-month-fixture-date-test` អានថេរពីឯកសារថ្មី។
+- **សកម្មភាពដោយដៃ** ៖ គ្មាន។ ទូរស័ព្ទ APK ដំឡើងកំណែថ្មីពេលណាក៏បាន។
 
 ### ZoeW [2.50.305] — 2026-12-27 · 🧷 Type តឹងសម្រាប់ភស្តុតាងស្កេន និងការលុបអចិន្ត្រៃយ៍ (ឥរិយាបថ App មិនប្តូរ)
 
@@ -895,6 +907,14 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 - **ភស្តុតាងថាឥរិយាបថមិនប្តូរ** ៖ កូដចាស់ និងថ្មីរត់ព្រមគ្នាលើ ២០ ០០០ ករណីចៃដន្យ (សុំ · ដោះ · ចាកចេញ · បិទ · នាឡិកាទៅមុខ និងថយក្រោយ) និងការគណនាអាទិភាព ៧ ៩៧១ ➜ ខុស ០។
 - **Checker** ៖ `emu/registry-purge-atomic-sdk-test` និង `supabase-docs-cache-test` រាប់ឯកសារថ្មីក្នុងបញ្ជីប្រភព · `emu/supabase-adapter-parity-test` ទាញវាតាម import · `monotonic-gate-test` ស្កេនវាក្នុង `app.js` ដោយមិនបន្ថែមការលើកលែង។
 - **ដែនកំណត់** ៖ `createSupabaseDatabase()` នៅវែង ហើយនៅក្នុងបញ្ជីរបស់ `structure-ratchet.test.ts`។ នាឡិកា Server · cache · realtime នៅសម្រាប់ PR បន្ទាប់។
+
+### 2026-12-27 · សំណើម្ចាស់គម្រោង ៖ កាត់ import ពី `src/domain` ឡើងលើ · ជំហាន ១ ថេរពេលវេលា (ZoeW 2.50.306)
+
+- **វាស់លើ `e1a66d8`** ៖ ៨ ឯកសារ domain · ២៥ import · ៥១ ឈ្មោះ ពី `src/features` និង `src/ui`។ ក្រោយផ្លាស់ ៖ ៦ · ២២ · ៤៣។ `barcode.ts` និង `origin-hold.ts` ស្អាត · `cleanup.ts` លែង import ពី `features/session`។
+- **ភស្តុតាងថាឥរិយាបថមិនប្តូរ** ៖ test ២៩ ឯកសារ (១១៣០ ករណី) ដែលអានថេរពីកន្លែងចាស់ បៃតងដោយមិនកែអក្សរណា ពេលមាន re-export បណ្តោះអាសន្ន ➜ បន្ទាប់មកប្តូរតែផ្លូវ import · `rules:check` លើកូដមុន និងក្រោយ ៖ ៨៥/៨៥ ដូចគ្នា · `money-core.js` មិនប្រែ។
+- **លំដាប់រត់ module** ៖ ការដក import ក្នុងវង់ជុំប្តូរលំដាប់ ៩៩ module ក្នុង bundle។ អានដោយ AST ៖ កូដ top-level អានអថេររបស់ module ផ្សេង ១០០ កន្លែង ➜ គ្មានមួយអានមុនវាកើត (មុន ០ · ក្រោយ ០ · ផ្លាស់អថេរ ៣ ទៅចុងដោយចេតនា ➜ ចាប់បានទាំង ៣)។
+- **សោរួញតាម** ៖ `structure-ratchet.test.ts` ជាមួយបញ្ជីចាស់ ➜ ក្រហមត្រង់ឈ្មោះដែលផុតពីកូដ · លុប ៣ កន្លែងចេញពី `DOMAIN_UPWARD` ហើយបន្ទាប `START` មក ៦ · ២២ · ៤៣ ➜ បៃតង ៣២/៣២។
+- **ដែនកំណត់** ៖ `ZTO_STATUS_TTL_MS` នៅ `features/zto-status.ts` ព្រោះឯកសារនោះជាប់សោ ZTO។
 
 ### 2026-12-27 · សំណើម្ចាស់គម្រោង ៖ `src/domain` ឆ្លង type តឹងទាំង ២០ ឯកសារ · ជំហាន ១ (ZoeW 2.50.305)
 
@@ -1785,7 +1805,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `rules-duplicate-keys` | — | ផ្នែក ៣ · ផ្នែក ៧ |
 | `runall-runner-test` | ផ្នែក ២ | ផ្នែក ៧ · ផ្នែក ៩ |
 | `scan-engine-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៦ · ផ្នែក ៨ · ផ្នែក ៩ |
-| `scan-month-fixture-date-test` | — | ផ្នែក ៩ |
+| `scan-month-fixture-date-test` | ផ្នែក ១ | ផ្នែក ៩ |
 | `scan-month-orchestration-test` | ផ្នែក ២ | ផ្នែក ៩ |
 | `scan-remove-mode-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `sdk-offline-boot-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៨ · ផ្នែក ៩ |

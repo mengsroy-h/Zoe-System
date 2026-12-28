@@ -5,7 +5,7 @@ import { dataState, firebaseState, uiState } from '../../../../ZoeW/src/core/sta
 import { getServerNow } from '../../../../ZoeW/src/core/clock';
 import { CLEANUP_JOURNAL_MAX, cleanupInFlight, cleanupJournalLive, readCleanupJournal, resumeInterruptedCleanups, runAutomaticCleanupRules, writeCleanupJournal } from '../../../../ZoeW/src/domain/cleanup';
 import { dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
-import { ABANDON_AGE_MS } from '../../../../ZoeW/src/features/session';
+import { ABANDON_AGE_MS } from '../../../../ZoeW/src/domain/time-limits';
 
 const HISTORY = 'zoew_scan_history_cod_dod';
 const TRASH = 'zoew_recently_deleted_cod_dod';

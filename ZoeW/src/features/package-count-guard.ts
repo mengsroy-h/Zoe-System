@@ -8,7 +8,7 @@ import { cleanupInFlight, cleanupJournalScope, readCleanupJournal } from '../dom
 import { dbListenerViewIsStale } from '../services/db-listeners';
 import { dailyScopeLoaded } from '../services/daily-window';
 import { rowOperationActive } from '../services/row-operation-lock';
-import { TRASH_RETENTION_MS } from './session';
+import { TRASH_RETENTION_MS } from '../domain/time-limits';
 import { showToast } from '../ui/toast';
 
 export const PACKAGE_GUARD_CONFIRM_MS = 10 * 60 * 1000;

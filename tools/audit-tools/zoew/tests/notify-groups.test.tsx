@@ -10,7 +10,7 @@ import { dataState, firebaseState, uiState } from '../../../../ZoeW/src/core/sta
 import { viewState } from '../../../../ZoeW/src/core/view-state';
 import { DRAWER_GROUP_KEY } from '../../../../ZoeW/src/core/storage-keys';
 import { dbListenerFailedPaths, dbListenerPendingPaths, DB_LISTENER_KEY_HISTORY, VIEW_NOT_MEASURABLE_NOTICE } from '../../../../ZoeW/src/core/text';
-import { ABANDON_AGE_MS } from '../../../../ZoeW/src/features/session';
+import { ABANDON_AGE_MS } from '../../../../ZoeW/src/domain/time-limits';
 import * as notifications from '../../../../ZoeW/src/features/notifications';
 import { NOTIFY_REMOVED_SEEN_KEY, openNotifyDrawer } from '../../../../ZoeW/src/features/notifications';
 import { closeSideDrawer, openSideDrawer } from '../../../../ZoeW/src/ui/page-nav';

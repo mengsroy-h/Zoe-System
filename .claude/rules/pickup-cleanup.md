@@ -1,6 +1,6 @@
 ---
 paths:
-  - "ZoeW/src/domain/{pickup,pickup-reset-proof,pickup-cleanup-batch,cleanup,collected,registry,registry-purge-proof,trash-claim,trash-generation,ledger,barcode,origin-hold,package-count-guard,statistics}.ts"
+  - "ZoeW/src/domain/{pickup,pickup-reset-proof,pickup-cleanup-batch,cleanup,collected,registry,registry-purge-proof,trash-claim,trash-generation,ledger,barcode,origin-hold,package-count-guard,statistics,time-limits}.ts"
   - "ZoeW/src/features/{barcode-ops,restore,trash,clear-history,scan-remove,origin-probe,session,zto-status,stats-modals,package-count-guard}.ts"
   - "ZoeW/src/services/{pickup-reset,registry-purge,evidence-retention,trash-generation,zto-shop-sweep,history-write}.ts"
   - "supabase/migrations/**"

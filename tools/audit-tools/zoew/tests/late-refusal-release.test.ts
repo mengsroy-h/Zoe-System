@@ -12,7 +12,7 @@ import { dataState, firebaseState, uiState } from '../../../../ZoeW/src/core/sta
 import { dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
 import { claimAndCleanupItem, cleanupInFlight, cleanupJournalLive, readCleanupJournal, releaseCleanupJournalLive, resumeInterruptedCleanups } from '../../../../ZoeW/src/domain/cleanup';
 import { deleteSingleItem } from '../../../../ZoeW/src/features/entry-ops';
-import { ABANDON_AGE_MS } from '../../../../ZoeW/src/features/session';
+import { ABANDON_AGE_MS } from '../../../../ZoeW/src/domain/time-limits';
 import { DB_OP_TIMEOUT_MS } from '../../../../ZoeW/src/services/network';
 
 const HISTORY = 'zoew_scan_history_cod_dod';

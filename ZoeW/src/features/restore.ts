@@ -15,7 +15,7 @@ import { barcodeEntriesOf, barcodeZtoSigned, generateUniqueId, itemHasRestoreMar
 import { healPickupKeysLeftRow, reconcileCollectedHistory } from '../domain/collected';
 import { capturePickupContext, getPickupPhoneKey, markPickupBarcodes, pickupBarcodeKey, pickupIntentTracker } from '../domain/pickup';
 import { ledgerDedOf, ledgerMonthTrimmed } from '../domain/ledger';
-import { TRASH_WRITE_SLOW_NOTICE_MS } from './session';
+import { TRASH_WRITE_SLOW_NOTICE_MS } from '../domain/time-limits';
 import { openRecentlyDeletedModal, renderRecentlyDeleted, trashReasonDeducted } from './trash';
 import { dbListenerViewIsStale, updateRecentPhonesList } from '../services/db-listeners';
 import { purgeTrashWithRegistry } from '../services/registry-purge';

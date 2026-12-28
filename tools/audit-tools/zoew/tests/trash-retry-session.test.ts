@@ -12,7 +12,7 @@ import { removeSingleBarcode, saveEditedBarcodePrice } from '../../../../ZoeW/sr
 import { refTo, setFieldValue } from '../../../../ZoeW/src/app/refs';
 import { addRevenueToDailyAndMonthlyRecord, commitMonthlyRevenueDelta, ledgerEventDecision, ledgerJournalUpdate } from '../../../../ZoeW/src/domain/ledger';
 import { deleteSingleItem } from '../../../../ZoeW/src/features/entry-ops';
-import { ABANDON_AGE_MS } from '../../../../ZoeW/src/features/session';
+import { ABANDON_AGE_MS } from '../../../../ZoeW/src/domain/time-limits';
 
 // ⛔ ការសរសេរធុងសំរាមរបស់ ការសម្អាត ៨ ថ្ងៃ · លុប · ដក សាកឡើងវិញ (`retryAsync()` ១,៥ · ៣ · ៦ វិ.) ៖ ការសាកលើកក្រោយដែលកើតក្រោយការចាកចេញ/ប្តូរ Config
 //    ជាការសរសេរថ្មីក្រោម session ថ្មី (Supabase ៖ គណនីថ្មី ➜ tenant ផ្សេងក្នុង Project ដដែល · Firebase ៖ Database ថ្មី) ➜ កញ្ចប់របស់ហាង A ចូលធុងសំរាមហាង B។

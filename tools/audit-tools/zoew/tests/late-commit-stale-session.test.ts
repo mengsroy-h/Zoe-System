@@ -7,7 +7,7 @@ import { deleteSingleItem } from '../../../../ZoeW/src/features/entry-ops';
 import { runTransactionResolved } from '../../../../ZoeW/src/services/tx-outcome';
 import { dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
 import { cleanupServerRead } from './helpers/cleanup-server-read';
-import { ABANDON_AGE_MS } from '../../../../ZoeW/src/features/session';
+import { ABANDON_AGE_MS } from '../../../../ZoeW/src/domain/time-limits';
 import { acceptFixtureSession } from './helpers/accepted-session';
 
 const HISTORY = 'zoew_scan_history_cod_dod';

@@ -18,7 +18,7 @@ import { beginTrashClaim, claimTrashBarcodes, trashClaimOwned } from '../domain/
 import { collectPickupMarks, getPickupPhoneKey, markPickupBarcodes, pickupBarcodeKey, pickupIntentTracker, preparePickupClose, failPickupClose } from '../domain/pickup';
 import { noteAppLockExcuse } from './app-lock';
 import { applyCurrentFilter } from './monthly-report';
-import { TRASH_WRITE_SLOW_NOTICE_MS } from './session';
+import { TRASH_WRITE_SLOW_NOTICE_MS } from '../domain/time-limits';
 import { updateRecentPhonesList } from '../services/db-listeners';
 import { patchHistoryItemFields } from '../services/history-write';
 import { armLateCommit, dbOp, dbOpStalled, notifyIfSlow, retryAsync } from '../services/network';

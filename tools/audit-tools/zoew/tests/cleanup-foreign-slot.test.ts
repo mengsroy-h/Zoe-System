@@ -6,7 +6,7 @@ import { getServerNow } from '../../../../ZoeW/src/core/clock';
 import { prepareCleanupTrashGeneration, claimAndCleanupItem, cleanupTrashLifecycleMatches, cleanupInFlight, cleanupJournalLive, noteCleanupJournalEntry, readCleanupJournal, resumeCleanupJournalEntry } from '../../../../ZoeW/src/domain/cleanup';
 import { deleteSingleItem } from '../../../../ZoeW/src/features/entry-ops';
 import { dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
-import { ABANDON_AGE_MS, TWO_HOURS_MS } from '../../../../ZoeW/src/features/session';
+import { ABANDON_AGE_MS, TWO_HOURS_MS } from '../../../../ZoeW/src/domain/time-limits';
 
 // ⛔ «បញ្ចូលទៅក្នុងធាតុដែលបាត់» (`mergeBarcodeIntoHistoryItem()` ៖ server ឃើញ null ➜ ធាតុថ្មីក្រោម id ចាស់) បង្កើត history/<id> ម្តងទៀត
 //    ខណៈ trash/<id> នៅកាន់ច្បាប់ចម្លងនៃជីវិតមុន (លុប · ត្រឡប់ · យករួច) ➜ slot របស់ id នោះមិនទំនេរ ហើយម្ចាស់វាមិនមែនជាការ claim ដដែលទេ

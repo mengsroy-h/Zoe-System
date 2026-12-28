@@ -1,26 +1,28 @@
 /**
- * ការស្តារពីធុងសំរាម ពេលមានរឿងរំខាននៅ «គ្រប់» ការហៅ server ៖
- *   · អ៊ីនធឺណិតដាច់ មុន ឬក្រោយ server ទទួល
+ * ការងារលុយមួយ (ស្តារ · ដក) ពេលមានរឿងរំខាននៅ «គ្រប់» ការហៅ server ៖
+ *   · អ៊ីនធឺណិតដាច់ មុន ឬក្រោយ server ទទួល · ខ្លី ឬយូរជាងពិដានរង់ចាំរបស់ App
  *   · App បិទ មុន ឬក្រោយ server ទទួល ➜ បើកវិញលើទិន្នន័យទូរស័ព្ទដដែល
  *   · ប្តូរហាង (project) ឬប្តូរគណនី កណ្តាលទី ➜ ត្រឡប់មកវិញ
- *   · ឧបករណ៍ទី 2 ស្តារកញ្ចប់ដដែលព្រមគ្នា ឬបន្តការស្តារដែលឧបករណ៍ទី 1 ទុកចោល
+ *   · ឧបករណ៍ទី 2 ធ្វើការដដែលព្រមគ្នា ឬបន្តការងារដែលឧបករណ៍ទី 1 ទុកចោល
  *   · លេខទូរស័ព្ទរបស់កញ្ចប់គោលដៅប្តូរ
- * លក្ខខណ្ឌ ៖ ប្រាក់ត្រឡប់តែម្តង · barcode នៅកន្លែងតែមួយ · «យករួច» ត្រូវ · ហាងផ្សេងមិនប៉ះ · ចុងក្រោយស្តារចប់។
+ * លក្ខខណ្ឌ ៖ ប្រាក់ប្តូរតែម្តង · barcode នៅកន្លែងតែមួយ · «យករួច» ត្រូវ · ហាងផ្សេងមិនប៉ះ · ចុងក្រោយការងារចប់។
  */
 import { afterEach, describe, expect, it } from 'vitest';
-import { type Backend, type Device, type Fault, type FaultKind, ROOTS, type ShopLab, bundleApp } from './shop-lab';
-import { type Prepared, RESTORE_SCENES, finishRestore, fromScene, must, prepareScene } from './shop-scenes';
+import { type Backend, type Fault, type FaultKind, type Job, ROOTS, type ShopLab, bundleApp } from './shop-lab';
+import { type Prepared, TASKS, type Task, finishTask, fromScene, must, prepareScene } from './shop-scenes';
 
-const HOW: Record<Exclude<FaultKind, 'meanwhile'>, string> = {
-    'cut-before': 'អ៊ីនធឺណិតដាច់មុន Server ទទួល', 'cut-after': 'អ៊ីនធឺណិតដាច់ក្រោយ Server ទទួល',
-    'close-before': 'App បិទមុន Server ទទួល', 'close-after': 'App បិទក្រោយ Server ទទួល',
-    project: 'ប្តូរហាងកណ្តាលទី', account: 'ប្តូរគណនីកណ្តាលទី'
-};
+const HOW: [FaultKind, string, number?][] = [
+    ['cut-before', 'អ៊ីនធឺណិតដាច់មុន Server ទទួល'], ['cut-after', 'អ៊ីនធឺណិតដាច់ក្រោយ Server ទទួល'],
+    ['cut-before', 'អ៊ីនធឺណិតដាច់យូរមុន Server ទទួល', 60000], ['cut-after', 'អ៊ីនធឺណិតដាច់យូរក្រោយ Server ទទួល', 60000],
+    ['close-before', 'App បិទមុន Server ទទួល'], ['close-after', 'App បិទក្រោយ Server ទទួល'],
+    ['project', 'ប្តូរហាងកណ្តាលទី'], ['account', 'ប្តូរគណនីកណ្តាលទី']
+];
 
 /** រាល់តេស្តរត់កញ្ចប់ពេញម្តងក្នុងមួយការហៅ server ➜ ម៉ាស៊ីន CI យឺតត្រូវការពេលច្រើនជាងលំនាំដើម។ */
 const LONG = 120_000;
 
-export function restoreInterruptions(backend: Backend) {
+export function interruptions(name: keyof typeof TASKS, backend: Backend) {
+    const task: Task = TASKS[name];
     const script = bundleApp();
     let lab: ShopLab | null = null;
     afterEach(() => lab?.close());
@@ -30,29 +32,30 @@ export function restoreInterruptions(backend: Backend) {
         if (!books.half && books.history.some((code) => books.trash.includes(code))) must(books, { trash: [] }, lab!, note + ' barcode នៅពីរកន្លែង');
     };
 
-    describe.each(Object.keys(RESTORE_SCENES))(`${backend} · %s ➜ ស្តារ`, (title) => {
-        const settled = { ...RESTORE_SCENES[title].after, trash: [], half: 0 };
+    describe.each(Object.keys(task.scenes))(`${backend} · %s ➜ ${task.title}`, (title) => {
+        const settled = { ...task.scenes[title].after, half: 0 };
         let scene: Prepared;
-        const ready = async () => { scene ||= await prepareScene(backend, title, script); expect(scene.calls).toBeGreaterThan(8); };
+        const ready = async () => { scene ||= await prepareScene(backend, task, title, script); expect(scene.calls).toBeGreaterThan(8); };
 
-        it.each(Object.entries(HOW))('%s ៖ %s', async (how) => {
+        it.each(HOW)('%s ៖ %s', async (how, _title, downMs = 4000) => {
             await ready();
             for (let call = 1; call <= scene.calls; call++) {
                 lab = fromScene(scene, script, call);
                 const untouched = lab.books('b');
                 let device = await lab.open('A');
-                const fault: Fault = { device: 'A', call, how: how as FaultKind };
+                const fault: Fault = { device: 'A', call, how };
                 lab.faults = [fault];
-                await lab.finish(device.restore(scene.id));
+                lab.downMs = downMs;
+                await lab.finish(scene.start(device));
                 expect(fault.hit, `ការហៅ ${call}`).toBe(true);
                 await lab.run(20000);
                 singlePlace(`ការហៅ ${call}`);
                 if (device.dead) device = await lab.reopen(device);
                 if (how === 'project') await device.moveTo('project', 'a');
                 if (how === 'account') await device.moveTo('account', 'u1');
-                await lab.run(20000);
+                await lab.run(16000 + downMs);
                 singlePlace(`ការហៅ ${call} (ក្រោយត្រឡប់)`);
-                await finishRestore(device, scene.id);
+                await finishTask(scene, device);
                 must(lab.books(), settled, lab, `ការហៅ ${call}`);
                 for (const other of ['b', 'a-u2']) if (lab.shops.has(other)) must(lab.books(other), other === 'b' ? untouched : { history: [], trash: [], daily: null, monthly: null }, lab, `ការហៅ ${call} ហាង ${other}`);
                 lab.close();
@@ -65,12 +68,12 @@ export function restoreInterruptions(backend: Backend) {
                 lab = fromScene(scene, script, call);
                 const gone = await lab.open('A'), b = await lab.open('B');
                 lab.faults = [{ device: 'A', call, how: 'close-after' }];
-                await lab.finish(gone.restore(scene.id));
-                await finishRestore(b, scene.id);
+                await lab.finish(scene.start(gone));
+                await finishTask(scene, b);
                 const { pickup: _keys, picked: _count, ...money } = settled;
-                must(lab.books(), money, lab, `ការហៅ ${call} (ឧបករណ៍ទី 1 មិនទាន់បើកវិញ)`);
-                await lab.reopen(gone);
-                await lab.run(300000);
+                singlePlace(`ការហៅ ${call} (ឧបករណ៍ទី 1 មិនទាន់បើកវិញ)`);
+                if (name === 'restore') must(lab.books(), money, lab, `ការហៅ ${call} (ឧបករណ៍ទី 1 មិនទាន់បើកវិញ)`);
+                await finishTask(scene, await lab.reopen(gone));
                 must(lab.books(), settled, lab, `ការហៅ ${call} (ឧបករណ៍ទី 1 បើកវិញ)`);
                 lab.close();
             }
@@ -84,24 +87,50 @@ export function restoreInterruptions(backend: Backend) {
                 lab.faults = [{ device: 'A', call, how: 'meanwhile', meanwhile: () => {
                     for (const row of Object.keys(shop.raw(ROOTS.history) || {})) shop.seed(`${ROOTS.history}/${row}/phone`, '0960002222');
                 } }];
-                await lab.finish(device.restore(scene.id));
-                await finishRestore(device, scene.id);
+                await lab.finish(scene.start(device));
+                await finishTask(scene, device);
                 must(lab.books(), settled, lab, `ការហៅ ${call}`);
                 lab.close();
             }
         }, LONG);
 
-        it('ឧបករណ៍ពីរស្តារព្រមគ្នា', async () => {
+        if (name === 'remove') it('កន្លែងធុងសំរាមមានកញ្ចប់ផ្សេងរួច ➜ រង់ចាំ មិនប៉ះលុយ មិនដាក់ barcode ត្រឡប់ចូលបញ្ជី', async () => {
+            await ready();
+            const { daily, monthly } = task.scenes[title].held;
+            let taken = 0;
+            for (let call = 1; call <= scene.calls; call++) {
+                lab = fromScene(scene, script, call);
+                const device = await lab.open('A'), shop = lab.shop('a');
+                let other = false;
+                lab.faults = [{ device: 'A', call, how: 'meanwhile', meanwhile: () => {
+                    const [entry] = device.app.readCleanupJournal(), now = shop.raw(ROOTS.trash);
+                    if (!entry || scene.left(device) || now && Object.keys(now).length) return;
+                    other = true;
+                    shop.seed(`${ROOTS.trash}/${entry.trashItem.id}`, { ...entry.trashItem, deletedAt: entry.trashItem.deletedAt - 1, barcode: 'C9', barcodes: { 0: { code: 'C9', cod: 1, dod: 0 } } });
+                } }];
+                await lab.finish(scene.start(device));
+                if (other) {
+                    taken++;
+                    await lab.run(20000);
+                    must(lab.books(), { history: settled.history, trash: ['C9'], daily, monthly }, lab, `ការហៅ ${call}`);
+                    expect(lab.trace.some((line) => line.includes('ការដកកំពុងរង់ចាំការផ្ទៀងជំនាន់ធុងសំរាម')), `ការហៅ ${call} សារ`).toBe(true);
+                }
+                lab.close();
+            }
+            expect(taken).toBeGreaterThan(0);
+        }, LONG);
+
+        it('ឧបករណ៍ពីរធ្វើព្រមគ្នា', async () => {
             await ready();
             for (let call = 1; call <= scene.calls; call++) {
                 lab = fromScene(scene, script, call);
                 const a = await lab.open('A'), b = await lab.open('B');
-                let second: ReturnType<Device['restore']> | null = null;
-                lab.faults = [{ device: 'A', call, how: 'meanwhile', meanwhile: () => { second = b.restore(scene.id); } }];
-                await lab.finish(a.restore(scene.id));
+                let second: Job | null = null;
+                lab.faults = [{ device: 'A', call, how: 'meanwhile', meanwhile: () => { second = scene.start(b); } }];
+                await lab.finish(scene.start(a));
                 await lab.finish(second!);
                 singlePlace(`ការហៅ ${call}`);
-                await finishRestore(b, scene.id);
+                await finishTask(scene, b);
                 must(lab.books(), settled, lab, `ការហៅ ${call}`);
                 lab.close();
             }

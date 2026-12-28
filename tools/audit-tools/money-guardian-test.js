@@ -443,6 +443,7 @@ if (PART.k === 1) {
         const MONEY_FNS = new Set(['armLateCommit', 'claimAndCleanupItem', 'commitDailyRevenueDelta',
             'commitMonthlyRevenueDelta', 'alignMonthlyLedgerToDaily', 'executeRestoreItem', 'showRestoreResult',
             'restoreRefusalShown', 'resyncAfterFailedRestore', 'removeSingleBarcode',
+            'admitRemoval', 'noteRemoveSessionSwitch', 'returnUnsavedRemoval', 'armLateRemoval',
             'resetPickupStats', 'saveEditedBarcodePrice', 'toggleCloseStatus', 'toggleIndividualBarcodeClose']);
         const src = fs.readFileSync(APP, 'utf8');
         const modules = require('./react-view').auditModuleSources(path.join(ROOT, 'ZoeW'), src);

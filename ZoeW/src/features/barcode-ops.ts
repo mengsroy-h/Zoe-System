@@ -82,35 +82,304 @@ export function openViewListModal(id?) {
     if (!showing) openModalHelper('viewListModal');
 }
 
-export async function removeSingleBarcode(itemId, barcodeCode, _callSiteTag?: string) {
+function admitRemoval(itemId, barcodeCode, confirmedByScan) {
     if (cleanupInFlight.has(itemId)) {
         showToast(`⏳ កញ្ចប់នេះកំពុងសម្អាត — សូមដក (${barcodeCode}) ម្តងទៀតបន្តិចទៀត។`);
-        return 'failed';
+        return { refused: 'failed' };
     }
-    const confirmedByScan = arguments[2] === 'scan-confirmed' && uiState.scanRemoveInFlight &&
-        uiState.scanRemoveInFlight.itemId === itemId && uiState.scanRemoveInFlight.barcodeCode === barcodeCode;
-    const confirmedScanToken = confirmedByScan ? uiState.scanRemoveInFlight.operationToken : null;
     if (!itemId || !/^[a-zA-Z0-9_-]+$/.test(itemId)) {
         const idErr = new Error('Unsafe id during removeSingleBarcode');
         console.error(idErr.message, itemId);
         if (window.ZoeErrors) ZoeErrors.capture(idErr, { zone: 'money', context: 'removeSingleBarcode' });
         showToast("⚠️ ដកកញ្ចប់មិនបានជោគជ័យ! (ID មិនត្រឹមត្រូវ)");
-        return 'failed';
+        return { refused: 'failed' };
     }
     const item = dataState.scanHistory.find(i => i.id === itemId);
     if (!item) {
         if (confirmedByScan) showToast(`⚠️ Barcode (${barcodeCode}) លែងមានក្នុងបញ្ជីទៀតហើយ — គ្មានអ្វីត្រូវបានដក។`);
-        return 'missing';
+        return { refused: 'missing' };
     }
-    if (rowOperationActive(item)) { showToast('⏳ កញ្ចប់នេះកំពុងផ្ទៀងប្រាក់ — សូមរង់ចាំប្រតិបត្តិការបញ្ចប់។'); return 'failed'; }
+    if (rowOperationActive(item)) { showToast('⏳ កញ្ចប់នេះកំពុងផ្ទៀងប្រាក់ — សូមរង់ចាំប្រតិបត្តិការបញ្ចប់។'); return { refused: 'failed' }; }
     ensureBarcodeArrayForItem(item);
-    if (!item.barcodes) return 'missing';
+    if (!item.barcodes) return { refused: 'missing' };
 
     const bcIndex = item.barcodes.findIndex(b => b.code === barcodeCode);
     if (bcIndex === -1) {
         if (confirmedByScan) showToast(`⚠️ Barcode (${barcodeCode}) លែងមានក្នុងបញ្ជីទៀតហើយ — គ្មានអ្វីត្រូវបានដក។`);
+        return { refused: 'missing' };
+    }
+    return { item };
+}
+
+function openRemoval(itemId, barcodeCode, removeClock, confirmedScanToken) {
+    const generationOwner = captureTrashGenerationOwner();
+    const removeDb = firebaseState.db;
+    const removeGeneration = firebaseState.authGeneration;
+    const removeMode = getManualZtoTrashMode();
+    const removeIsCurrent = () => trashGenerationOwnerCurrent(generationOwner) && firebaseState.db === removeDb && firebaseState.authGeneration === removeGeneration;
+    const trashClaim = beginTrashClaim(itemId);
+    return {
+        itemId, barcodeCode, removeClock, confirmedScanToken, generationOwner, removeDb, removeMode, removeIsCurrent,
+        trashClaim, claimToken: trashClaim.token, settleClaim: trashClaim.settle,
+        claimedParent: null, claimedBarcode: null, claimedWhole: null, restoreClaimBlocked: false,
+        plannedSource: null, shownRow: null, preparedEntry: null, removalTrash: null, removalPickupContext: null, operation: null, collectedHold: null
+    };
+}
+
+function noteRemoveSessionSwitch(removal, trashId) {
+    if (trashId) { try { patchCleanupJournalEntry(trashId, { switchReported: true }, removal.preparedEntry?.trashItem, removal.operation?.scope); } catch (journalErr) {} }
+    if (window.ZoeErrors) ZoeErrors.capture(new Error('Remove stopped after a database switch'), { zone: 'money', context: 'removeSingleBarcode session switch', itemId: removal.itemId });
+}
+
+function takeBarcodeFromRow(removal, currentItem) {
+    removal.claimedParent = null;
+    removal.claimedBarcode = null;
+    removal.claimedWhole = null;
+    removal.restoreClaimBlocked = false;
+    if (!currentItem) return currentItem;
+    if (rowOperationActive(currentItem)) return;
+    if (currentItem.clearClaim) return currentItem;
+    if (itemHasRestoreMarkers(currentItem)) {
+        removal.restoreClaimBlocked = true;
+        return;
+    }
+    ensureBarcodeArrayForItem(currentItem);
+    if (!Array.isArray(currentItem.barcodes)) return currentItem;
+    const idx = currentItem.barcodes.findIndex(b => b && b.code === removal.barcodeCode && trashClaimOwned(b, removal.claimToken, getServerNow()));
+    if (idx === -1) return currentItem;
+    removal.claimedParent = currentItem;
+    removal.claimedBarcode = currentItem.barcodes[idx];
+    const kept = currentItem.barcodes.filter((b, i) => i !== idx);
+    if (kept.length === 0) {
+        removal.claimedWhole = currentItem;
+        return null;
+    }
+    const updated = { ...currentItem, barcodes: kept };
+    updated.count = kept.length;
+    recalcItemMoneyFromBarcodes(updated);
+    updated.barcode = kept[0].code;
+    return settleRowCloseState(updated, getServerNow);
+}
+
+function removalUpdaterOf(removal) {
+    const { barcodeCode, claimToken } = removal;
+    const durableRemoveUpdater: any = (currentItem) => {
+        if (!removal.removeIsCurrent()) return;
+        if (!removal.removeClock.current()) { removal.claimedBarcode = null; removal.claimedWhole = null; return; }
+        if (!cleanupAdmissionMatches(removal.plannedSource, currentItem)) { removal.claimedBarcode = null; removal.claimedWhole = null; return; }
+        const next = takeBarcodeFromRow(removal, currentItem);
+        return next;
+    };
+    durableRemoveUpdater.txOutcomeWitness = (server) => (barcodeEntriesOf(server && server.barcodes)
+        .some(({ barcode }) => barcode && barcode.code === barcodeCode && barcode.trashClaim === claimToken) ? 'not-applied' : 'applied');
+    return durableRemoveUpdater;
+}
+
+function releaseRemoval(removal) {
+    const { itemId, operation, collectedHold, preparedEntry, removalTrash, removeIsCurrent } = removal;
+    releaseCleanupOperation(itemId, operation, true);
+    if (collectedHold && removeIsCurrent()) {
+        holdCleanupJournalLive([preparedEntry && preparedEntry.trashItem.id, removalTrash && removalTrash.id], collectedHold, removeIsCurrent, operation);
+        return;
+    }
+    releaseCleanupOperation(null, operation);
+}
+
+function dropRemovedFromView(removal, result) {
+    const { itemId, shownRow, claimedWhole } = removal;
+    const committedItem = result.snapshot ? result.snapshot.val() : null;
+    const localIdx = dataState.scanHistory.indexOf(shownRow);
+    if (claimedWhole) {
+        if (localIdx !== -1) dataState.scanHistory.splice(localIdx, 1);
+        if (viewListModalShowing(itemId)) closeModal('viewListModal');
+    } else if (localIdx !== -1 && committedItem) {
+        dataState.scanHistory[localIdx] = { ...committedItem, id: itemId };
+    }
+}
+
+function removalTrashOf(removal) {
+    const { claimedParent, claimedBarcode, preparedEntry } = removal;
+    const removedBc = { ...claimedBarcode,
+        cod: Math.round((parseFloat(claimedBarcode.cod) || 0) * 100) / 100,
+        dod: Math.round((parseFloat(claimedBarcode.dod) || 0) * 100) / 100,
+        isDeducted: claimedBarcode.isDeducted === true, isFromDeletion: false };
+
+    const itemToTrash = stripHistoryOnlyMarkers({ ...claimedParent, barcodes: [removedBc], count: 1 });
+    itemToTrash.id = preparedEntry.trashItem.id;
+    itemToTrash.deletedAt = preparedEntry.trashItem.deletedAt;
+    itemToTrash.trashGeneration = preparedEntry.trashItem.trashGeneration;
+    itemToTrash.isFromDeletion = false;
+    itemToTrash.trashReason = 'remove';
+    stampTrashPolicy(itemToTrash, preparedEntry.trashItem.trashMode);
+    itemToTrash.cod = parseFloat(removedBc.cod) || 0;
+    itemToTrash.dod = parseFloat(removedBc.dod) || 0;
+    itemToTrash.price = Math.round((itemToTrash.cod + itemToTrash.dod) * 100) / 100;
+    itemToTrash.barcode = removedBc.code;
+    itemToTrash.locker = removedBc.locker || "N/A";
+    itemToTrash.time = removedBc.time || claimedParent.time;
+    itemToTrash.isClosed = removedBc.isClosed || false;
+    if (itemToTrash.isClosed) {
+        itemToTrash.closedAt = latestBarcodeCloseStamp(itemToTrash, 0) || claimedParent.closedAt || preparedEntry.trashItem.deletedAt;
+    } else {
+        delete itemToTrash.closedAt;
+    }
+    return itemToTrash;
+}
+
+async function returnUnsavedRemoval(removal, itemToTrash, trashSend, trashErr) {
+    const { itemId, barcodeCode, claimedParent, claimedBarcode, claimedWhole, removeIsCurrent } = removal;
+    if (!removeIsCurrent()) {
+        noteRemoveSessionSwitch(removal, itemToTrash.id);
+        return;
+    }
+    const staleIdx = dataState.deletedItems.findIndex(i => i.id === itemToTrash.id);
+    if (staleIdx !== -1) dataState.deletedItems.splice(staleIdx, 1);
+    console.error('Trash write permanently failed for removeSingleBarcode of', itemId, trashErr);
+    if (trashSend.holds(trashErr)) {
+        if (window.ZoeErrors) ZoeErrors.capture(new Error('Remove trash held after the history row changed'), { zone: 'money', context: 'removeSingleBarcode trash held', itemId, cause: trashErr?.message });
+        showToast('⏳ ការដកកំពុងរង់ចាំការផ្ទៀងជំនាន់ធុងសំរាម។');
+        return;
+    }
+    if (window.ZoeErrors) ZoeErrors.capture(trashErr, { zone: 'money', context: 'removeSingleBarcode trash write failed after retries', itemId });
+    let restoreOk = false;
+    try {
+        await restoreClaimedItemToScanHistory(itemId, claimedWhole, claimedWhole ? null : { ...claimedParent, barcodes: [claimedBarcode] });
+        restoreOk = true;
+        clearCleanupJournalEntry(itemToTrash.id, itemToTrash);
+    } catch (restoreErr) {
+        console.error('Failed to restore barcode to scan history after trash write failure for', itemId, restoreErr);
+        if (window.ZoeErrors) ZoeErrors.capture(restoreErr, { zone: 'money', context: 'removeSingleBarcode restore-after-trash-failure also failed', itemId });
+        showToast('⚠️ បញ្ហាធ្ងន់ធ្ងរ៖ ទិន្នន័យកញ្ចប់ ' + barcodeCode + ' អាចនឹងបាត់! សូមប្រាប់ Admin ត្រួតពិនិត្យភ្លាមៗ');
+    }
+    if (restoreOk) {
+        refreshCurrentHistoryView();
+        showToast("⚠️ ការដកត្រូវបានបោះបង់ ហើយកញ្ចប់បានស្ដារមកក្នុងបញ្ជីវិញ។ ស្ថិតិកំពុងកែសម្រួលដោយស្វ័យប្រវត្តិ។");
+    }
+}
+
+function saveRemovalTrash(removal, itemToTrash, trashWrite) {
+    const { barcodeCode, removeIsCurrent } = removal;
+    const trashSend = trashSendTracker();
+    return notifyIfSlow(retryAsync(() => (removeIsCurrent() ? trashSend.claim(claimCleanupTrashSlot(itemToTrash, false, removal.operation, removal.generationOwner)).then((owned) => { trashWrite.elsewhere = !owned; }) : Promise.reject(Object.assign(new Error('Remove session changed'), { noRetry: true }))), 4, 1500, captureConnectionOperation()),
+        TRASH_WRITE_SLOW_NOTICE_MS,
+        `⏳ បណ្តាញឆ្លើយមិនចេញ — កំពុងរក្សាទុកការដក (${barcodeCode})… សូមកុំបិទ App។`).then(() => {
+        trashWrite.saved = true;
+    }).catch((trashErr) => returnUnsavedRemoval(removal, itemToTrash, trashSend, trashErr));
+}
+
+async function finishRemoval(removal, result, late) {
+    const { itemId, barcodeCode, removeIsCurrent, removeDb, settleClaim } = removal;
+    settleClaim(!!(result && result.committed && removal.claimedBarcode));
+    if (!removeIsCurrent()) {
+        if (removal.claimedBarcode) noteRemoveSessionSwitch(removal, removal.preparedEntry && removal.preparedEntry.trashItem.id);
+        return 'stale';
+    }
+    if (!removal.claimedBarcode) {
+        if (removal.preparedEntry) clearCleanupJournalEntry(removal.preparedEntry.trashItem.id, removal.preparedEntry.trashItem);
+        refreshCurrentHistoryView();
+        showToast("⚠️ កញ្ចប់នេះលែងមានក្នុងប្រព័ន្ធទៀតហើយ! គ្មានអ្វីត្រូវដកទេ។");
         return 'missing';
     }
+    dropRemovedFromView(removal, result);
+
+    const revenueScanDate = removal.claimedParent.scanDate || getFormattedDate();
+    const itemToTrash = removalTrashOf(removal);
+    removal.removalTrash = itemToTrash;
+    dataState.deletedItems.unshift(itemToTrash);
+    if (!removal.claimedWhole && viewListModalShowing(itemId)) openViewListModal(itemId);
+    refreshCurrentHistoryView();
+
+    const trashWrite = { saved: false, elsewhere: false };
+    await saveRemovalTrash(removal, itemToTrash, trashWrite);
+    if (trashWrite.saved) {
+        if (!removeIsCurrent()) return 'stale';
+        const collectedDrop = markCollectedRevenue(collectedMarksFor(removal.claimedBarcode, false, removal.claimedBarcode.closedAt));
+        const collectedServer = collectedDrop && collectedDrop.server && typeof collectedDrop.server.then === 'function' ? collectedDrop.server : null;
+        let collectedSaved = collectedServer ? undefined : true;
+        if (collectedServer) collectedServer.then((saved) => { collectedSaved = saved; }, () => { collectedSaved = null; });
+        const pickupDrop = removal.claimedBarcode.isClosed ? markPickupBarcodes(revenueScanDate,
+            [{ key: pickupBarcodeKey(removal.claimedBarcode.code), phoneKey: getPickupPhoneKey(removal.claimedParent), closed: false }], false, removal.removalPickupContext, true) : null;
+        const pickupServer = pickupDrop && pickupDrop.commit && typeof pickupDrop.commit.then === 'function' ? pickupDrop.commit : null;
+        let pickupSaved = pickupServer ? undefined : true;
+        if (pickupServer) pickupServer.then((saved) => { pickupSaved = saved; }, () => { pickupSaved = null; });
+        if (trashWrite.elsewhere) { clearCleanupJournalEntry(itemToTrash.id, itemToTrash); return 'missing'; }
+        markCleanupJournalStage(itemToTrash.id, CLEANUP_STAGE_MOVED, itemToTrash);
+        if (!removal.claimedBarcode.isDeducted) {
+            const revenue = { scanDate: revenueScanDate, cod: itemToTrash.cod, dod: itemToTrash.dod, count: 1 };
+            if (!late) showToast(`⏳ បានដកកញ្ចប់ (${barcodeCode}) — កំពុងផ្ទៀងផ្ទាត់ស្ថិតិប្រាក់…`);
+            const deduction = await deductCleanupRevenue(itemId, itemToTrash, revenue);
+            if (deduction !== 'deducted' || !removeIsCurrent()) return 'pending';
+            markCleanupJournalStage(itemToTrash.id, CLEANUP_STAGE_FLIP, itemToTrash);
+            if (!(await settleCleanupDeduction(itemId, itemToTrash, revenue, false))) return 'pending';
+        }
+        const needsCollectedCheck = !!removal.claimedBarcode.isClosed;
+        if (collectedSaved === true && pickupSaved === true) {
+            const keptOk = !needsCollectedCheck || await remarkCleanupCollectedKept(removal.preparedEntry, removeIsCurrent, removeDb) === true;
+            if (!removeIsCurrent()) return 'stale';
+            if (keptOk) clearCleanupJournalEntry(itemToTrash.id, itemToTrash);
+            else markCleanupJournalStage(itemToTrash.id, CLEANUP_STAGE_COLLECTED, itemToTrash);
+        } else {
+            markCleanupJournalStage(itemToTrash.id, CLEANUP_STAGE_COLLECTED, itemToTrash);
+            const awaiting = (saved) => saved === true || saved === undefined;
+            if (awaiting(collectedSaved) && awaiting(pickupSaved)) removal.collectedHold = Promise.all([collectedServer || true, pickupServer || true]).then(async ([saved, picked]) => {
+                if (saved !== true || picked !== true) return;
+                if ((!needsCollectedCheck || await remarkCleanupCollectedKept(removal.preparedEntry, removeIsCurrent, removeDb) === true) && removeIsCurrent()) clearCleanupJournalEntry(itemToTrash.id, itemToTrash);
+            }, () => {});
+        }
+        showToast(late ? `✅ បណ្តាញត្រឡប់មកវិញ — បានដកកញ្ចប់ (${barcodeCode}) រួចរាល់!`
+            : removal.claimedBarcode.isDeducted ? '✅ បានដកកញ្ចប់អីវ៉ាន់រួចរាល់!' : '✅ បានដកកញ្ចប់អីវ៉ាន់ និងកាត់ប្រាក់ចេញពីស្ថិតិរួចរាល់!');
+    }
+    return trashWrite.saved ? 'done' : 'failed';
+}
+
+function armLateRemoval(removal, removeTx) {
+    const { itemId, barcodeCode, confirmedScanToken, removeIsCurrent, settleClaim } = removal;
+    armLateCommit(removeTx, async (late) => {
+        try {
+            await finishRemoval(removal, late, true);
+        } finally {
+            releaseRemoval(removal);
+            if (confirmedScanToken) clearScannedRemovalInFlight(itemId, barcodeCode, confirmedScanToken);
+        }
+    }, (lateErr, lateResult) => {
+        settleClaim(false);
+        try {
+            if (!removeIsCurrent()) return;
+            if ((lateErr && lateErr.txOutcome === 'not-applied' || !lateErr && lateResult?.committed === false) && removal.preparedEntry) clearCleanupJournalEntry(removal.preparedEntry.trashItem.id, removal.preparedEntry.trashItem);
+            refreshCurrentHistoryView();
+            showToast(removal.restoreClaimBlocked
+                ? "⏳ កញ្ចប់នេះកំពុងស្តារពីធុងសំរាម — សូមបញ្ចប់ការស្តារ (⏳🔄 ក្នុង 🗑️) រួចសាកដកម្តងទៀត។"
+                : `⚠️ ដកកញ្ចប់ (${barcodeCode}) មិនបានជោគជ័យ! គ្មានការដកដែលបានបញ្ជាក់ទេ — សូម Sync រួចសាកល្បងម្តងទៀត។`);
+            if (lateErr && window.ZoeErrors) ZoeErrors.capture(lateErr, { zone: 'money', context: 'removeSingleBarcode late transaction failed', itemId });
+        } finally {
+            releaseRemoval(removal);
+            if (confirmedScanToken) clearScannedRemovalInFlight(itemId, barcodeCode, confirmedScanToken);
+        }
+    }, 'removeSingleBarcode');
+}
+
+function showRemovalRefused(removal, claim) {
+    const { barcodeCode, settleClaim } = removal;
+    if (claim.state === 'none' || claim.state === 'idle' || claim.state === 'busy') settleClaim(true);
+    refreshCurrentHistoryView();
+    if (claim.state === 'none' || claim.state === 'idle') {
+        showToast("⚠️ កញ្ចប់នេះលែងមានក្នុងប្រព័ន្ធទៀតហើយ! គ្មានអ្វីត្រូវដកទេ។");
+        return 'missing';
+    }
+    showToast(claim.state === 'busy'
+        ? (claim.reason === 'restore'
+            ? "⏳ កញ្ចប់នេះកំពុងស្តារពីធុងសំរាម — សូមបញ្ចប់ការស្តារ (⏳🔄 ក្នុង 🗑️) រួចសាកដកម្តងទៀត។"
+            : "⏳ កញ្ចប់នេះកំពុងដំណើរការ (ស្តារ · ដក · សម្អាត) — សូមរង់ចាំបន្តិច រួចសាកដកម្តងទៀត។")
+        : `⚠️ ដកកញ្ចប់ (${barcodeCode}) មិនបានជោគជ័យ! គ្មានការដកដែលបានបញ្ជាក់ទេ — សូម Sync រួចសាកល្បងម្តងទៀត។`);
+    return 'failed';
+}
+
+export async function removeSingleBarcode(itemId, barcodeCode, _callSiteTag?: string) {
+    const confirmedByScan = arguments[2] === 'scan-confirmed' && uiState.scanRemoveInFlight &&
+        uiState.scanRemoveInFlight.itemId === itemId && uiState.scanRemoveInFlight.barcodeCode === barcodeCode;
+    const confirmedScanToken = confirmedByScan ? uiState.scanRemoveInFlight.operationToken : null;
+    const { item, refused } = admitRemoval(itemId, barcodeCode, confirmedByScan);
+    if (refused) return refused;
 
     if (!confirmedByScan && !confirm(`តើអ្នកពិតជាចង់ដកកញ្ចប់អីវ៉ាន់ (${barcodeCode}) នេះចេញពីការគ្រប់គ្រងមែនទេ? (កញ្ចប់ Sign រួច៖ មិនអាចស្តារបាន។ កញ្ចប់ផ្សេងស្តារតាមគោលការណ៍ធុងសំរាម។)`)) return 'cancelled';
 
@@ -119,292 +388,63 @@ export async function removeSingleBarcode(itemId, barcodeCode, _callSiteTag?: st
         showToast('⏳ នាឡិកាមិនទាន់បានផ្ទៀងផ្ទាត់។ សូមរង់ចាំ Sync ហើយសាកម្ដងទៀត។');
         return 'failed';
     }
-    const generationOwner = captureTrashGenerationOwner();
-    const removeDb = firebaseState.db;
-    const removeGeneration = firebaseState.authGeneration;
-    const removeMode = getManualZtoTrashMode();
-    const removeIsCurrent = () => trashGenerationOwnerCurrent(generationOwner) && firebaseState.db === removeDb && firebaseState.authGeneration === removeGeneration;
-    const noteRemoveSessionSwitch = (trashId) => {
-        if (trashId) { try { patchCleanupJournalEntry(trashId, { switchReported: true }, preparedEntry?.trashItem, operation?.scope); } catch (journalErr) {} }
-        if (window.ZoeErrors) ZoeErrors.capture(new Error('Remove stopped after a database switch'), { zone: 'money', context: 'removeSingleBarcode session switch', itemId });
-    };
-    let claimedParent = null;
-    let claimedBarcode = null;
-    let claimedWhole = null;
-    let restoreClaimBlocked = false;
-    const trashClaim = beginTrashClaim(itemId);
-    const claimToken = trashClaim.token;
-    const settleClaim = trashClaim.settle;
-    const removeUpdater = (currentItem) => {
-        claimedParent = null;
-        claimedBarcode = null;
-        claimedWhole = null;
-        restoreClaimBlocked = false;
-        if (!currentItem) return currentItem;
-        if (rowOperationActive(currentItem)) return;
-        if (currentItem.clearClaim) return currentItem;
-        if (itemHasRestoreMarkers(currentItem)) {
-            restoreClaimBlocked = true;
-            return;
-        }
-        ensureBarcodeArrayForItem(currentItem);
-        if (!Array.isArray(currentItem.barcodes)) return currentItem;
-        const idx = currentItem.barcodes.findIndex(b => b && b.code === barcodeCode && trashClaimOwned(b, claimToken, getServerNow()));
-        if (idx === -1) return currentItem;
-        claimedParent = currentItem;
-        claimedBarcode = currentItem.barcodes[idx];
-        const kept = currentItem.barcodes.filter((b, i) => i !== idx);
-        if (kept.length === 0) {
-            claimedWhole = currentItem;
-            return null;
-        }
-        const updated = { ...currentItem, barcodes: kept };
-        updated.count = kept.length;
-        recalcItemMoneyFromBarcodes(updated);
-        updated.barcode = kept[0].code;
-        return settleRowCloseState(updated, getServerNow);
-    };
-    let plannedSource = null;
-    let shownRow = null;
-    let preparedEntry = null;
-    let removalTrash = null;
+    const removal = openRemoval(itemId, barcodeCode, removeClock, confirmedScanToken);
+    const { trashClaim, claimToken, settleClaim, removeIsCurrent, generationOwner, removeMode } = removal;
     let pendingRemoval = false;
-    let removalPickupContext = null;
-    let operation = null;
-    let collectedHold = null;
-    const releaseRemoval = () => {
-        releaseCleanupOperation(itemId, operation, true);
-        if (collectedHold && removeIsCurrent()) {
-            holdCleanupJournalLive([preparedEntry && preparedEntry.trashItem.id, removalTrash && removalTrash.id], collectedHold, removeIsCurrent, operation);
-            return;
-        }
-        releaseCleanupOperation(null, operation);
-    };
-    const durableRemoveUpdater: any = (currentItem) => {
-        if (!removeIsCurrent()) return;
-        if (!removeClock.current()) { claimedBarcode = null; claimedWhole = null; return; }
-        if (!cleanupAdmissionMatches(plannedSource, currentItem)) { claimedBarcode = null; claimedWhole = null; return; }
-        const next = removeUpdater(currentItem);
-        return next;
-    };
-    durableRemoveUpdater.txOutcomeWitness = (server) => (barcodeEntriesOf(server && server.barcodes)
-        .some(({ barcode }) => barcode && barcode.code === barcodeCode && barcode.trashClaim === claimToken) ? 'not-applied' : 'applied');
-    const finishRemoval = async (result, late) => {
-        settleClaim(!!(result && result.committed && claimedBarcode));
-        if (!removeIsCurrent()) {
-            if (claimedBarcode) noteRemoveSessionSwitch(preparedEntry && preparedEntry.trashItem.id);
-            return 'stale';
-        }
-        if (!claimedBarcode) {
-            if (preparedEntry) clearCleanupJournalEntry(preparedEntry.trashItem.id, preparedEntry.trashItem);
-            refreshCurrentHistoryView();
-            showToast("⚠️ កញ្ចប់នេះលែងមានក្នុងប្រព័ន្ធទៀតហើយ! គ្មានអ្វីត្រូវដកទេ។");
-            return 'missing';
-        }
-        const committedItem = result.snapshot ? result.snapshot.val() : null;
-        const localIdx = dataState.scanHistory.indexOf(shownRow);
-        if (claimedWhole) {
-            if (localIdx !== -1) dataState.scanHistory.splice(localIdx, 1);
-            if (viewListModalShowing(itemId)) closeModal('viewListModal');
-        } else if (localIdx !== -1 && committedItem) {
-            dataState.scanHistory[localIdx] = { ...committedItem, id: itemId };
-        }
-
-        const removedBc = { ...claimedBarcode,
-            cod: Math.round((parseFloat(claimedBarcode.cod) || 0) * 100) / 100,
-            dod: Math.round((parseFloat(claimedBarcode.dod) || 0) * 100) / 100,
-            isDeducted: claimedBarcode.isDeducted === true, isFromDeletion: false };
-        const revenueScanDate = claimedParent.scanDate || getFormattedDate();
-
-        const itemToTrash = stripHistoryOnlyMarkers({ ...claimedParent, barcodes: [removedBc], count: 1 });
-        removalTrash = itemToTrash;
-        itemToTrash.id = preparedEntry.trashItem.id;
-        itemToTrash.deletedAt = preparedEntry.trashItem.deletedAt;
-        itemToTrash.trashGeneration = preparedEntry.trashItem.trashGeneration;
-        itemToTrash.isFromDeletion = false;
-        itemToTrash.trashReason = 'remove';
-        stampTrashPolicy(itemToTrash, preparedEntry.trashItem.trashMode);
-        itemToTrash.cod = parseFloat(removedBc.cod) || 0;
-        itemToTrash.dod = parseFloat(removedBc.dod) || 0;
-        itemToTrash.price = Math.round((itemToTrash.cod + itemToTrash.dod) * 100) / 100;
-        itemToTrash.barcode = removedBc.code;
-        itemToTrash.locker = removedBc.locker || "N/A";
-        itemToTrash.time = removedBc.time || claimedParent.time;
-        itemToTrash.isClosed = removedBc.isClosed || false;
-        if (itemToTrash.isClosed) {
-            itemToTrash.closedAt = latestBarcodeCloseStamp(itemToTrash, 0) || claimedParent.closedAt || preparedEntry.trashItem.deletedAt;
-        } else {
-            delete itemToTrash.closedAt;
-        }
-
-        dataState.deletedItems.unshift(itemToTrash);
-        if (!claimedWhole && viewListModalShowing(itemId)) openViewListModal(itemId);
-        refreshCurrentHistoryView();
-
-        let trashSaved = false;
-        let trashElsewhere = false;
-        const trashSend = trashSendTracker();
-        await notifyIfSlow(retryAsync(() => (removeIsCurrent() ? trashSend.claim(claimCleanupTrashSlot(itemToTrash, false, operation, generationOwner)).then((owned) => { trashElsewhere = !owned; }) : Promise.reject(Object.assign(new Error('Remove session changed'), { noRetry: true }))), 4, 1500, captureConnectionOperation()),
-            TRASH_WRITE_SLOW_NOTICE_MS,
-            `⏳ បណ្តាញឆ្លើយមិនចេញ — កំពុងរក្សាទុកការដក (${barcodeCode})… សូមកុំបិទ App។`).then(() => {
-            trashSaved = true;
-        }).catch(async (trashErr) => {
-            if (!removeIsCurrent()) {
-                noteRemoveSessionSwitch(itemToTrash.id);
-                return;
-            }
-            const staleIdx = dataState.deletedItems.findIndex(i => i.id === itemToTrash.id);
-            if (staleIdx !== -1) dataState.deletedItems.splice(staleIdx, 1);
-            console.error('Trash write permanently failed for removeSingleBarcode of', itemId, trashErr);
-            if (trashSend.holds(trashErr)) {
-                if (window.ZoeErrors) ZoeErrors.capture(new Error('Remove trash held after the history row changed'), { zone: 'money', context: 'removeSingleBarcode trash held', itemId, cause: trashErr?.message });
-                showToast('⏳ ការដកកំពុងរង់ចាំការផ្ទៀងជំនាន់ធុងសំរាម។');
-                return;
-            }
-            if (window.ZoeErrors) ZoeErrors.capture(trashErr, { zone: 'money', context: 'removeSingleBarcode trash write failed after retries', itemId });
-            let restoreOk = false;
-            try {
-                await restoreClaimedItemToScanHistory(itemId, claimedWhole, claimedWhole ? null : { ...claimedParent, barcodes: [claimedBarcode] });
-                restoreOk = true;
-                clearCleanupJournalEntry(itemToTrash.id, itemToTrash);
-            } catch (restoreErr) {
-                console.error('Failed to restore barcode to scan history after trash write failure for', itemId, restoreErr);
-                if (window.ZoeErrors) ZoeErrors.capture(restoreErr, { zone: 'money', context: 'removeSingleBarcode restore-after-trash-failure also failed', itemId });
-                showToast('⚠️ បញ្ហាធ្ងន់ធ្ងរ៖ ទិន្នន័យកញ្ចប់ ' + barcodeCode + ' អាចនឹងបាត់! សូមប្រាប់ Admin ត្រួតពិនិត្យភ្លាមៗ');
-            }
-            if (restoreOk) {
-                refreshCurrentHistoryView();
-                showToast("⚠️ ការដកត្រូវបានបោះបង់ ហើយកញ្ចប់បានស្ដារមកក្នុងបញ្ជីវិញ។ ស្ថិតិកំពុងកែសម្រួលដោយស្វ័យប្រវត្តិ។");
-            }
-        });
-        if (trashSaved) {
-            if (!removeIsCurrent()) return 'stale';
-            const collectedDrop = markCollectedRevenue(collectedMarksFor(claimedBarcode, false, claimedBarcode.closedAt));
-            const collectedServer = collectedDrop && collectedDrop.server && typeof collectedDrop.server.then === 'function' ? collectedDrop.server : null;
-            let collectedSaved = collectedServer ? undefined : true;
-            if (collectedServer) collectedServer.then((saved) => { collectedSaved = saved; }, () => { collectedSaved = null; });
-            const pickupDrop = claimedBarcode.isClosed ? markPickupBarcodes(revenueScanDate,
-                [{ key: pickupBarcodeKey(claimedBarcode.code), phoneKey: getPickupPhoneKey(claimedParent), closed: false }], false, removalPickupContext, true) : null;
-            const pickupServer = pickupDrop && pickupDrop.commit && typeof pickupDrop.commit.then === 'function' ? pickupDrop.commit : null;
-            let pickupSaved = pickupServer ? undefined : true;
-            if (pickupServer) pickupServer.then((saved) => { pickupSaved = saved; }, () => { pickupSaved = null; });
-            if (trashElsewhere) { clearCleanupJournalEntry(itemToTrash.id, itemToTrash); return 'missing'; }
-            markCleanupJournalStage(itemToTrash.id, CLEANUP_STAGE_MOVED, itemToTrash);
-            if (!claimedBarcode.isDeducted) {
-                const revenue = { scanDate: revenueScanDate, cod: itemToTrash.cod, dod: itemToTrash.dod, count: 1 };
-                if (!late) showToast(`⏳ បានដកកញ្ចប់ (${barcodeCode}) — កំពុងផ្ទៀងផ្ទាត់ស្ថិតិប្រាក់…`);
-                const deduction = await deductCleanupRevenue(itemId, itemToTrash, revenue);
-                if (deduction !== 'deducted' || !removeIsCurrent()) return 'pending';
-                markCleanupJournalStage(itemToTrash.id, CLEANUP_STAGE_FLIP, itemToTrash);
-                if (!(await settleCleanupDeduction(itemId, itemToTrash, revenue, false))) return 'pending';
-            }
-            const needsCollectedCheck = !!claimedBarcode.isClosed;
-            if (collectedSaved === true && pickupSaved === true) {
-                const keptOk = !needsCollectedCheck || await remarkCleanupCollectedKept(preparedEntry, removeIsCurrent, removeDb) === true;
-                if (!removeIsCurrent()) return 'stale';
-                if (keptOk) clearCleanupJournalEntry(itemToTrash.id, itemToTrash);
-                else markCleanupJournalStage(itemToTrash.id, CLEANUP_STAGE_COLLECTED, itemToTrash);
-            } else {
-                markCleanupJournalStage(itemToTrash.id, CLEANUP_STAGE_COLLECTED, itemToTrash);
-                const awaiting = (saved) => saved === true || saved === undefined;
-                if (awaiting(collectedSaved) && awaiting(pickupSaved)) collectedHold = Promise.all([collectedServer || true, pickupServer || true]).then(async ([saved, picked]) => {
-                    if (saved !== true || picked !== true) return;
-                    if ((!needsCollectedCheck || await remarkCleanupCollectedKept(preparedEntry, removeIsCurrent, removeDb) === true) && removeIsCurrent()) clearCleanupJournalEntry(itemToTrash.id, itemToTrash);
-                }, () => {});
-            }
-            showToast(late ? `✅ បណ្តាញត្រឡប់មកវិញ — បានដកកញ្ចប់ (${barcodeCode}) រួចរាល់!`
-                : claimedBarcode.isDeducted ? '✅ បានដកកញ្ចប់អីវ៉ាន់រួចរាល់!' : '✅ បានដកកញ្ចប់អីវ៉ាន់ និងកាត់ប្រាក់ចេញពីស្ថិតិរួចរាល់!');
-        }
-        return trashSaved ? 'done' : 'failed';
-    };
     try {
-        operation = beginCleanupOperation(itemId);
+        removal.operation = beginCleanupOperation(itemId);
         await trashClaim.start();
-        removalPickupContext = await capturePickupContext(item.scanDate || getFormattedDate());
+        removal.removalPickupContext = await capturePickupContext(item.scanDate || getFormattedDate());
         if (!removeIsCurrent()) return 'stale';
         if (!removeClock.current()) return 'failed';
         const claim: any = await claimTrashBarcodes(itemId, claimToken, (current) => (barcodeEntriesOf(current.barcodes).some(({ barcode }) => barcode && barcode.code === barcodeCode) ? [barcodeCode] : []));
         if (!removeIsCurrent()) return 'stale';
-        if (claim.state !== 'claimed') {
-            if (claim.state === 'none' || claim.state === 'idle' || claim.state === 'busy') settleClaim(true);
-            refreshCurrentHistoryView();
-            if (claim.state === 'none' || claim.state === 'idle') {
-                showToast("⚠️ កញ្ចប់នេះលែងមានក្នុងប្រព័ន្ធទៀតហើយ! គ្មានអ្វីត្រូវដកទេ។");
-                return 'missing';
-            }
-            showToast(claim.state === 'busy'
-                ? (claim.reason === 'restore'
-                    ? "⏳ កញ្ចប់នេះកំពុងស្តារពីធុងសំរាម — សូមបញ្ចប់ការស្តារ (⏳🔄 ក្នុង 🗑️) រួចសាកដកម្តងទៀត។"
-                    : "⏳ កញ្ចប់នេះកំពុងដំណើរការ (ស្តារ · ដក · សម្អាត) — សូមរង់ចាំបន្តិច រួចសាកដកម្តងទៀត។")
-                : `⚠️ ដកកញ្ចប់ (${barcodeCode}) មិនបានជោគជ័យ! គ្មានការដកដែលបានបញ្ជាក់ទេ — សូម Sync រួចសាកល្បងម្តងទៀត។`);
-            return 'failed';
-        }
+        if (claim.state !== 'claimed') return showRemovalRefused(removal, claim);
         if (!claim.source || !generationOwner || !removeClock.current()) return 'failed';
-        plannedSource = JSON.parse(JSON.stringify(claim.source));
-        removeUpdater(JSON.parse(JSON.stringify(plannedSource)));
-        if (!claimedBarcode) return 'missing';
-        const plannedPartial = { ...claimedParent, barcodes: [claimedBarcode] };
-        if (!await prepareCleanupTrashGeneration({ ...plannedPartial, id: cleanupPartialTrashId(itemId, 'remove', plannedPartial), trashReason: 'remove' }, operation, generationOwner) || !removeIsCurrent()) {
+        removal.plannedSource = JSON.parse(JSON.stringify(claim.source));
+        takeBarcodeFromRow(removal, JSON.parse(JSON.stringify(removal.plannedSource)));
+        if (!removal.claimedBarcode) return 'missing';
+        const plannedPartial = { ...removal.claimedParent, barcodes: [removal.claimedBarcode] };
+        if (!await prepareCleanupTrashGeneration({ ...plannedPartial, id: cleanupPartialTrashId(itemId, 'remove', plannedPartial), trashReason: 'remove' }, removal.operation, generationOwner) || !removeIsCurrent()) {
             if (removeIsCurrent()) showToast('⏳ ការដកកំពុងរង់ចាំការផ្ទៀងជំនាន់ធុងសំរាម។ សូម Sync រួចសាកម្ដងទៀត។');
             return removeIsCurrent() ? 'failed' : 'stale';
         }
         if (!removeClock.current()) return 'failed';
-        preparedEntry = prepareCleanupClaim(itemId, 'remove', null, plannedPartial, removeMode, operation, removalPickupContext);
-        shownRow = dataState.scanHistory.find(i => i.id === itemId);
-        const removeTx = firebaseState.fb.runTransaction(firebaseState.fb.ref(firebaseState.db, `zoew_scan_history_cod_dod/${itemId}`), durableRemoveUpdater);
+        removal.preparedEntry = prepareCleanupClaim(itemId, 'remove', null, plannedPartial, removeMode, removal.operation, removal.removalPickupContext);
+        removal.shownRow = dataState.scanHistory.find(i => i.id === itemId);
+        const removeTx = firebaseState.fb.runTransaction(firebaseState.fb.ref(firebaseState.db, `zoew_scan_history_cod_dod/${itemId}`), removalUpdaterOf(removal));
         let result;
         try {
             result = await dbOp(removeTx);
         } catch (txError) {
             if (dbOpStalled(txError)) {
                 pendingRemoval = true;
-                armLateCommit(removeTx, async (late) => {
-                    try {
-                        await finishRemoval(late, true);
-                    } finally {
-                        releaseRemoval();
-                        if (confirmedScanToken) clearScannedRemovalInFlight(itemId, barcodeCode, confirmedScanToken);
-                    }
-                }, (lateErr, lateResult) => {
-                    settleClaim(false);
-                    try {
-                        if (!removeIsCurrent()) return;
-                        if ((lateErr && lateErr.txOutcome === 'not-applied' || !lateErr && lateResult?.committed === false) && preparedEntry) clearCleanupJournalEntry(preparedEntry.trashItem.id, preparedEntry.trashItem);
-                        refreshCurrentHistoryView();
-                        showToast(restoreClaimBlocked
-                            ? "⏳ កញ្ចប់នេះកំពុងស្តារពីធុងសំរាម — សូមបញ្ចប់ការស្តារ (⏳🔄 ក្នុង 🗑️) រួចសាកដកម្តងទៀត។"
-                            : `⚠️ ដកកញ្ចប់ (${barcodeCode}) មិនបានជោគជ័យ! គ្មានការដកដែលបានបញ្ជាក់ទេ — សូម Sync រួចសាកល្បងម្តងទៀត។`);
-                        if (lateErr && window.ZoeErrors) ZoeErrors.capture(lateErr, { zone: 'money', context: 'removeSingleBarcode late transaction failed', itemId });
-                    } finally {
-                        releaseRemoval();
-                        if (confirmedScanToken) clearScannedRemovalInFlight(itemId, barcodeCode, confirmedScanToken);
-                    }
-                }, 'removeSingleBarcode');
+                armLateRemoval(removal, removeTx);
                 showToast(`⏳ បណ្តាញឆ្លើយមិនចេញ — ការដក (${barcodeCode}) នឹងបញ្ចប់ដោយស្វ័យប្រវត្តិពេលបណ្តាញត្រឡប់មកវិញ។ សូមកុំដកម្ដងទៀត។`);
                 return 'late';
             }
             throw txError;
         }
         if (!result || !result.committed) {
-            if (!removeIsCurrent()) { if (preparedEntry) noteRemoveSessionSwitch(preparedEntry.trashItem.id); return 'stale'; }
-            if (result && result.committed === false && preparedEntry) clearCleanupJournalEntry(preparedEntry.trashItem.id, preparedEntry.trashItem);
-            if (restoreClaimBlocked) {
+            if (!removeIsCurrent()) { if (removal.preparedEntry) noteRemoveSessionSwitch(removal, removal.preparedEntry.trashItem.id); return 'stale'; }
+            if (result && result.committed === false && removal.preparedEntry) clearCleanupJournalEntry(removal.preparedEntry.trashItem.id, removal.preparedEntry.trashItem);
+            if (removal.restoreClaimBlocked) {
                 showToast("⏳ កញ្ចប់នេះកំពុងស្តារពីធុងសំរាម — សូមបញ្ចប់ការស្តារ (⏳🔄 ក្នុង 🗑️) រួចសាកដកម្តងទៀត។");
                 return 'failed';
             }
             throw new Error('Remove barcode transaction was not committed');
         }
-        return await finishRemoval(result, false);
+        return await finishRemoval(removal, result, false);
     } catch (e) {
         console.error("Error removing single barcode: ", e);
-        if (e && e.txOutcome === 'not-applied' && preparedEntry && removeIsCurrent()) clearCleanupJournalEntry(preparedEntry.trashItem.id, preparedEntry.trashItem);
+        if (e && e.txOutcome === 'not-applied' && removal.preparedEntry && removeIsCurrent()) clearCleanupJournalEntry(removal.preparedEntry.trashItem.id, removal.preparedEntry.trashItem);
         if (window.ZoeErrors) ZoeErrors.capture(e, { zone: 'money', context: "Error removing single barcode: " });
         refreshCurrentHistoryView();
         showToast(`⚠️ ដកកញ្ចប់ (${barcodeCode}) មិនបានជោគជ័យ! គ្មានការដកដែលបានបញ្ជាក់ទេ — សូម Sync រួចសាកល្បងម្តងទៀត។`);
         return 'failed';
     } finally {
         if (!pendingRemoval) await settleClaim(false);
-        if (!pendingRemoval) releaseRemoval();
+        if (!pendingRemoval) releaseRemoval(removal);
     }
 }
 

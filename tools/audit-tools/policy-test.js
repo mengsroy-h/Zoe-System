@@ -56,20 +56,23 @@ function buildRunner(appFile) {
         "\n            });\n        }",
         'restore');
 
-    // --- real block 3: removeSingleBarcode's deduct-once guard (ដក ដោយដៃ) ---
-    const removeSource = fnBody(src, 'removeSingleBarcode');
+    // --- real block 3: removeSingleBarcode's deduct-once guard (ដក ដោយដៃ) — ជួរ ៖ removalTrashOf · លុយ ៖ finishRemoval ---
+    const removeSource = fnBody(src, 'removalTrashOf') + fnBody(src, 'finishRemoval');
     const keyedRemove = removeSource.includes('deductCleanupRevenue(itemId, itemToTrash, revenue)');
     let removeBlock, removeResult;
     if (keyedRemove) {
-        const first = removeSource.indexOf('            const removedBc = { ...claimedBarcode');
-        const last = removeSource.indexOf('            const itemToTrash = stripHistoryOnlyMarkers(');
+        const first = removeSource.indexOf('        const removedBc = { ...claimedBarcode');
+        const last = removeSource.indexOf('        const itemToTrash = stripHistoryOnlyMarkers(');
         const event = /const revenue = \{ scanDate: revenueScanDate, cod: itemToTrash.cod, dod: itemToTrash.dod, count: 1 \};/.exec(removeSource);
         const guard = /if \(([^\n]+)\) \{\s*const revenue = \{ scanDate: revenueScanDate/.exec(removeSource);
-        if (first < 0 || last <= first || !event || !guard) throw new Error('keyed remove deduction block not found');
+        const day = /const revenueScanDate = removal\.claimedParent\.scanDate \|\| getFormattedDate\(\);/.exec(removeSource);
+        if (first < 0 || last <= first || !event || !guard || !day) throw new Error('keyed remove deduction block not found');
         const flip = /current\.barcodes = current\.barcodes\.map\(\(b\) => \(b && codes\.has\(b\.code\) \? \{ \.\.\.b, isDeducted: true \} : b\)\);/.exec(src);
         if (!flip) throw new Error('keyed remove flag flip not found');
         removeBlock = removeSource.slice(first, last) + `
             let deductionApplied = null;
+            const removal = { claimedParent, claimedBarcode };
+            ${day[0]}
             const itemToTrash = { id: 'policy_remove', deletedAt: NOW, cod: removedBc.cod, dod: removedBc.dod, barcodes: [removedBc] };
             if (${guard[1]}) {
                 ${event[0]}

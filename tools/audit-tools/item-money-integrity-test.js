@@ -74,7 +74,7 @@ const WRITE_ALLOW = {
     slotPricedRow: 'ភស្តុតាង price operation៖ គណនាផលបូក barcode array/object ដោយរូបមន្តដែល guard ខាងក្រោមផ្ទៀងឯករាជ្យ (pricedRow តម្លៃថ្មី · priceOperationFromRow ទិដ្ឋភាពមុន history សម្រាប់ resume · A526)',
     movePriceOperation: 'ចម្លងតម្លៃពី pricedRow ដែលបានផ្ទៀង ownership ក្នុង transaction; guard ខាងក្រោមរក្សាប្រភពនៃការចម្លង',
     initDatabaseListeners: 'normalize ពេលអាន ៖ item ចាស់គ្មាន barcodes ➜ ដេរីវេពី price',
-    removeSingleBarcode: 'itemToTrash មាន barcode តែ ១ (`barcodes: [removedBc]`) ➜ ស្មើផលបូក',
+    removalTrashOf: 'removeSingleBarcode ៖ itemToTrash មាន barcode តែ ១ (`barcodes: [removedBc]`) ➜ ស្មើផលបូក',
     appendRestoreRevenueIncrements: 'ledger (daily/monthly) មិនមែន item',
     buildMonthlyReport: 'សរុបរបាយការណ៍ មិនមែន item',
     buildTrashGroups: 'ក្រុមបង្ហាញក្នុងធុងសំរាម មិនមែន item',

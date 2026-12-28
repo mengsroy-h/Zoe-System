@@ -148,10 +148,10 @@ export class Shop {
 }
 
 const ENTRY = `export * from './src/core/state'; export { getServerNow } from './src/core/clock'; export { liveShopScope } from './src/core/shop-scope';
-export { initFirebase } from './src/services/firebase-init'; export { performLogin } from './src/features/auth'; export { executeRestoreItem } from './src/features/restore';
-export { removeSingleBarcode, applyBarcodeCloseChange } from './src/features/barcode-ops'; export { deleteSingleItem, toggleCloseStatus } from './src/features/entry-ops';
+export { initFirebase } from './src/services/firebase-init'; export { performLogin } from './src/features/auth'; export { executeRestoreItem, restoreInFlight } from './src/features/restore';
+export { removeSingleBarcode, applyBarcodeCloseChange } from './src/features/barcode-ops'; export { deleteSingleItem, toggleCloseStatus } from './src/features/entry-ops'; export { confirmScannedRemoval } from './src/features/scan-remove';
 export { confirmPhone } from './src/features/scan-action'; export { resumePickupIntents, readPickupJournal } from './src/domain/pickup';
-export { readCleanupJournal, resumeInterruptedCleanups } from './src/domain/cleanup';
+export { cleanupInFlight, readCleanupJournal, resumeInterruptedCleanups } from './src/domain/cleanup';
 export { createSupabaseSdk, SbNetworkError, SbRpcError } from './src/services/supabase-sdk'; export { createLifecycleScope } from './src/app/lifecycle/scope'; export { bootApplication } from './src/app/lifecycle/boot';`;
 
 /** ចង App ពីថតមួយ (`ZoeW/`) ➜ អ្នកប្រៀបធៀបអាចចងកូដចាស់ និងកូដថ្មីដាច់ពីគ្នា។ */
@@ -168,6 +168,7 @@ export function bundleApp(zoew = path.join(REPO, 'ZoeW'), entry = ENTRY, edit = 
         .replace(minute, (head) => 'globalThis.__labMinute = (scope) => startPeriodicTasks(scope);' + head) + ';globalThis.APP=APP;');
 }
 
+export type Job = { done: boolean; device: Device; error: Json; value: Json };
 type Timer = { at: number; id: number; run: () => void; device: Device | null };
 type Flight = { alive: () => boolean; drop: () => void };
 
@@ -398,7 +399,7 @@ export class Device {
     standing() { const at = this.app.firebaseState; return JSON.stringify({ initialized: at.isDatabaseInitialized, connected: at.isDatabaseConnected, uid: at.auth?.currentUser?.uid, session: at.sessionExpiryCheck, clock: at.serverClockTrusted }); }
     /** ចាប់ផ្តើមការងារមួយ ដោយមិនរង់ចាំ ➜ `lab.finish(job)`។ */
     start(label: string, work: (app: Json) => Json) {
-        const job = { done: false, device: this as Device, error: null as Json, value: undefined as Json };
+        const job: Job = { done: false, device: this, error: null, value: undefined };
         this.calls = 0;
         this.lab.say(this, '>> ' + label);
         Promise.resolve().then(() => work(this.app)).then((value) => { job.value = value; }, (error) => { job.error = error; this.lab.say(this, 'threw ' + (error?.message || error)); })
@@ -508,12 +509,12 @@ function supabaseTransport(device: Device, cfg: Json): Json {
     const lab = device.lab, name = /https:\/\/shop(\w)/.exec(cfg.supabaseUrl)![1];
     const { SbNetworkError, SbRpcError } = device.app;
     let closed = false, uid = device.account;
-    const shopNow = () => lab.shop(uid === 'u2' ? name + '-u2' : name), sessions = new Set<Json>();
+    const shopOf = (caller: string) => lab.shop(caller === 'u2' ? name + '-u2' : name), sessions = new Set<Json>();
     const token = () => 'x.' + Buffer.from(JSON.stringify({ sub: uid, aud: 'authenticated', amr: [{ method: 'password', timestamp: Math.floor((LAB_NOW + lab.now) / 1000) }] })).toString('base64url') + '.y';
     const session = () => ({ accessToken: token(), user: { id: uid, email: uid + '@zoew.test' } });
     const lost = (sent: boolean) => new SbNetworkError(sent ? 'lost' : 'offline', !sent);
-    const serve = (fn: string, args: Json): Json => {
-        const shop = shopNow(), now = LAB_NOW + lab.now, docs = (test: (key: string) => boolean) => [...shop.docs].filter(([key]) => test(key)).map(([key, doc]) => ({ r: key.slice(0, key.indexOf('/')), k: key.slice(key.indexOf('/') + 1), v: clone(doc.v), s: doc.s }));
+    const serve = (caller: string, fn: string, args: Json): Json => {
+        const shop = shopOf(caller), now = LAB_NOW + lab.now, docs = (test: (key: string) => boolean) => [...shop.docs].filter(([key]) => test(key)).map(([key, doc]) => ({ r: key.slice(0, key.indexOf('/')), k: key.slice(key.indexOf('/') + 1), v: clone(doc.v), s: doc.s }));
         if (fn === 'my_account') return [{ tenant_id: 'tenant-' + shop.name, status: 'active' }];
         if (fn === 'zoe_now') return now;
         if (fn === 'zoe_read') return { now, docs: docs((key) => args.p_key === null || args.p_key === undefined ? key.startsWith(args.p_root + '/') : key === args.p_root + '/' + args.p_key) };
@@ -521,12 +522,13 @@ function supabaseTransport(device: Device, cfg: Json): Json {
             rows: docs((key) => shop.docs.get(key)!.s > args.p_since && (args.p_since > 0 || shop.docs.get(key)!.v !== null)).sort((x, y) => x.s - y.s) };
         if (fn === 'zoe_find_barcode_holders') return { now, docs: docs((key) => (key.startsWith(ROOTS.history + '/') || key.startsWith(ROOTS.trash + '/')) && !!shop.docs.get(key)!.v && JSON.stringify(shop.docs.get(key)!.v).includes(args.p_code)) };
         if (fn === 'zoe_write_v2') {
+            if (args.p_expected_tenant !== 'tenant-' + shop.name) throw new SbRpcError('tenant-mismatch', 'PT409', 409, '');
             const seen = shop.ops.get(args.p_op_id);
             if (seen) return { ...clone(seen), replayed: true, now };
             for (const op of args.p_ops) if (op.k === 'cas' && canonical(shop.raw(op.p.join('/'))) !== canonical(normal(op.x))) return { ok: false, conflict: true, value: clone(shop.raw(op.p.join('/'))), now };
             const startSeq = shop.seq;
             try {
-                const written = shop.write(uid, args.p_ops.map((op: Json) => [op.p, op.k === 'inc' ? { '.sv': { increment: op.d } } : op.v ?? null]));
+                const written = shop.write(caller, args.p_ops.map((op: Json) => [op.p, op.k === 'inc' ? { '.sv': { increment: op.d } } : op.v ?? null]));
                 const reply = { ok: true, seq: shop.seq, startSeq, now, docs: written };
                 shop.ops.set(args.p_op_id, clone(reply));
                 return reply;
@@ -536,9 +538,9 @@ function supabaseTransport(device: Device, cfg: Json): Json {
     };
     const background = /^(?:zoe_pull|zoe_now|my_account|note_|list_|zoe_evidence|ping)/;
     const rpc = (fn: string, args: Json) => {
-        const quiet = background.test(fn);
+        const quiet = background.test(fn), caller = uid;
         if (fn === 'zoe_pull_delta') return Promise.reject(new SbRpcError('missing', 'PGRST202', 404, ''));
-        return device.exchange(fn, '', quiet ? undefined : args, () => serve(fn, clone(args)), lost, () => !closed, !quiet);
+        return device.exchange(fn, '', quiet ? undefined : args, () => serve(caller, fn, clone(args)), lost, () => !closed, !quiet);
     };
     return {
         rpc, ping: () => rpc('zoe_now', {}).then(() => true),
@@ -549,7 +551,7 @@ function supabaseTransport(device: Device, cfg: Json): Json {
         signOut: async () => {}, setPersistence() {}, accessToken: async () => token(), close() { closed = true; device.cutOff(); }, callFunction: async () => { throw new SbNetworkError('none', true); },
         subscribe(_topic: string, event: Json, status: Json) {
             let live = true;
-            const shop = shopNow(), off = device.watch(shop, () => { const seq = shop.seq; device.later(lab.delay(), () => { if (live && device.up) event({ seq }); }); });
+            const shop = shopOf(uid), off = device.watch(shop, () => { const seq = shop.seq; device.later(lab.delay(), () => { if (live && device.up) event({ seq }); }); });
             const tell = () => device.later(1, () => { if (live) status(device.up ? 'SUBSCRIBED' : 'CLOSED'); });
             device.linkEvents.add(tell); tell();
             return () => { live = false; off(); device.linkEvents.delete(tell); };

@@ -2455,6 +2455,9 @@
     "ZoeW/src/services/supabase-pickup-reset-rpc.ts": {
       "policy": "zoew-supabase-adapter"
     },
+    "ZoeW/src/services/supabase-transaction.ts": {
+      "policy": "zoew-supabase-adapter"
+    },
     "ZoeW/src/services/supabase-sdk.ts": {
       "policy": "zoew-supabase-adapter"
     },
@@ -6426,6 +6429,9 @@
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/supabase-pickup-reset-rpc.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/supabase-transaction-session.test.ts": {
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/zto-list-money-cents.test.ts": {

@@ -94,11 +94,11 @@ const OLD_LONG: Record<string, string> = {
     'features/zto-status.ts › runZtoStatusSweep': 'តំបន់ ZTO ចាក់សោ (`zto-lock`)',
     'services/native-write-recovery.ts › createNativeWriteRecovery': 'closure នៃ journal សង្គ្រោះ Firebase',
     [RTDB]: 'closure នៃអាដាប់ទ័រ Supabase ទាំងមូល',
-    [RTDB + ' › db.runTransaction']: 'ខាងក្នុង ៖ transaction',
-    [RTDB + ' › db.runTransaction › run']: 'ខាងក្នុង ៖ តួរបស់ transaction',
     [RTDB + ' › enqueueWrite']: 'ខាងក្នុង ៖ ជួរសរសេរ',
     [RTDB + ' › recoverWrites']: 'ខាងក្នុង ៖ សង្គ្រោះការសរសេរ',
     [RTDB + ' › recoverWrites › running']: 'ខាងក្នុង ៖ ជុំសង្គ្រោះមួយ',
+    'services/supabase-transaction.ts › runTransaction': 'transaction របស់ Supabase',
+    'services/supabase-transaction.ts › runTransaction › run': 'ខាងក្នុង ៖ តួរបស់ transaction',
     'services/supabase-sdk.ts › createAuth': 'closure នៃការចូលគណនី Supabase',
     'services/supabase-sdk.ts › createSupabaseSdk': 'closure នៃ SDK Supabase',
     'services/supabase-transport.ts › createSupabaseTransport': 'closure នៃ HTTP និង realtime Supabase'

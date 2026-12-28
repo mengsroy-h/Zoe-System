@@ -1,8 +1,6 @@
 import { isValidKey, nameCompare } from '../core/rtdb-key';
 export { INVALID_KEY_RE, isValidKey, nameCompare, tryParseInt, utf8Length } from '../core/rtdb-key';
 import { REGISTRY_RELEASES_ROOT, registryPurgeIntent, registryPurgeReceiptMatches, registryPurgeRowOps } from '../domain/registry-purge-proof';
-import { txDisconnectResolving } from './tx-disconnect';
-import { elapsedSince } from '../core/elapsed';
 import { docsCacheRecordIsValid } from './supabase-docs-cache';
 import { scanTransportIntent, scanTransportReceipt } from '../domain/scan-transport-proof';
 import { SCAN_OPERATIONS_ROOT } from '../domain/scan-protocol';
@@ -16,6 +14,7 @@ export { SB_DOCS_CACHE_FIRST_SAVE_MS, SB_DOCS_CACHE_LOAD_MAX_MS, SB_DOCS_CACHE_M
 import { createRealtimeLink } from './supabase-realtime-link';
 import { createBatchRpc } from './supabase-batch-rpc';
 import { createPickupResetRpc } from './supabase-pickup-reset-rpc';
+import { runTransaction } from './supabase-transaction';
 export { SB_REALTIME_RETRY_STEPS_MS, SB_SELF_ECHO_GRACE_MS } from './supabase-realtime-link';
 
 export const INVALID_PATH_RE = /[[\].#$\u0000-\u001F\u007F]/;
@@ -216,7 +215,7 @@ export function disconnectError() {
     return err;
 }
 
-function newOpId() {
+export function newOpId() {
     const bytes = new Uint8Array(18);
     try {
         crypto.getRandomValues(bytes);
@@ -229,7 +228,7 @@ function newOpId() {
     return out;
 }
 
-function delay(ms) {
+export function delay(ms) {
     return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
@@ -576,7 +575,9 @@ export function createSupabaseDatabase(transport, hooks, options?) {
         get authed() { return authed; },
         get sessionEpoch() { return sessionEpoch; },
         get authScope() { return authScope; },
-        get tenantTopic() { return tenantTopic; }
+        get tenantTopic() { return tenantTopic; },
+        get ready() { return ready; },
+        get forbidden() { return forbidden; }
     };
     const { acquireWriteSlot, wakeAllWriteSlotWaiters } = createWriteSlot((epoch) => !closed && epoch === sessionEpoch,
         () => new SbNetworkError('local session closed', true));
@@ -1834,217 +1835,20 @@ export function createSupabaseDatabase(transport, hooks, options?) {
     db.executePickupReset = executePickupReset;
     db.pickupResetStatus = pickupResetStatus;
 
-    db.runTransaction = (ref, updateFn) => {
-        const path = ref._path;
-        assertWritable('runTransaction', path);
-        let outer;
-        const advisory = updateFn.txAdvisory === true;
-        const queued = !!writeJournal && !advisory && standaloneDelta(updateFn.connectionIntent);
-        const run = async () => {
-            const txScope = authScope;
-            const txTopic = tenantTopic;
-            const txEpoch = sessionEpoch;
-            const admitted = writeSessionWitness();
-            const endedWrite = () => Object.assign(firebaseLikeError('permission_denied', path), { txOutcome: 'not-applied', noRetry: true });
-            const ownRows = () => {
-                try { return deltaRows(txScope, txTopic, updateFn.connectionIntent); } catch (e) { hooks.onListenerError(e); return []; }
-            };
-            const decidesHere = () => admitted() && !closed && authScope === txScope && tenantTopic === txTopic;
-            const gate: any = { seq: ++writeSeq, since: performance.now(), keys: opDocKeys({ p: path }), ops: [], overlay: false, scope: txScope, topic: txTopic };
-            let release;
-            gate.done = new Promise<void>((res) => { release = res; });
-            pending.push(gate);
-            try {
-                let early = null;
-                if (queued && !updateFn.connectionIntent.follows && txScope && txTopic && admitted()) {
-                    const held = cloneCanonical(serverValueAt(path));
-                    const planned = toCanonical(ledgerRules.update(exportVal(cloneCanonical(held)), updateFn.connectionIntent), describe(path));
-                    gate.opId = newOpId();
-                    early = Promise.resolve(holdWrite(gate.opId));
-                    early.catch(() => {});
-                    queueDelta(txScope, txTopic, gate.opId, { k: 'cas', p: path, x: held, v: planned }, updateFn.connectionIntent);
-                }
-                await waitDeps(gate);
-                await waitForWriteRecovery();
-                let base;
-                if (ready && !forbidden) {
-                    base = cloneCanonical(serverValueAt(path));
-                } else {
-                    await waitForLink();
-                    const snap = await db.get(ref);
-                    base = cloneCanonical(snap._node);
-                }
-                for (let attempt = 0; attempt < SB_TX_MAX_RETRIES; attempt++) {
-                    const proposed = updateFn(exportVal(cloneCanonical(base)));
-                    if (proposed === undefined) return { committed: false, snapshot: new SbSnapshot(ref, cloneCanonical(base)) };
-                    const next = toCanonical(proposed, describe(path));
-                    const op = { k: 'cas', p: path, x: base, v: next };
-                    const opId = early ? gate.opId : newOpId();
-                    gate.opId = opId;
-                    await (early || holdWrite(opId));
-                    early = null;
-                    if (closed || authScope !== txScope || tenantTopic !== txTopic || sessionEpoch !== txEpoch) {
-                        throw Object.assign(firebaseLikeError(closed ? 'disconnect' : 'permission_denied', path), { txOutcome: 'not-applied', noRetry: true });
-                    }
-                    if (queued && admitted()) queueDelta(txScope, txTopic, opId, op, updateFn.connectionIntent);
-                    await waitForLink();
-                    let res;
-                    let lost = null;
-                    let sentAfter = serverNowSeen();
-                    let sentAt = Date.now();
-                    let lostAttempts = 0;
-                    const giveUp = () => {
-                        lost.txOutcome = 'unknown';
-                        lost.txServerUnread = true;
-                        if (!advisory) hooks.onTxOutcomeUnknown(path, txTopic);
-                        return lost;
-                    };
-                    let sendEpoch = sessionEpoch;
-                    let replayExpired = false;
-                    for (;;) {
-                        if (!admitted()) throw lost ? giveUp() : endedWrite();
-                        if (closed) throw lost ? giveUp() : firebaseLikeError('disconnect', path);
-                        if (authScope !== txScope || tenantTopic !== txTopic) {
-                            if (authed && !lost && writeJournal && !advisory) {
-                                try {
-                                    const unsentRow = writeJournal.list(txScope, txTopic).find((row) => row.opId === opId);
-                                    if (unsentRow && unsentRow.uncertain !== true) writeJournal.remove(txScope, txTopic, opId);
-                                } catch (e) { hooks.onListenerError(e); }
-                            }
-                            if (authed) throw lost ? giveUp() : firebaseLikeError('permission_denied', path);
-                            await delay(retrySteps[Math.min(lostAttempts, retrySteps.length - 1)]);
-                            continue;
-                        }
-                        sendEpoch = sessionEpoch;
-                        let wrote = false;
-                        try {
-                            if (lost) {
-                                const maybeExpired = !(sentAfter > 0) || elapsedSince(sentAt) >= SB_OP_REPLAY_SAFE_MS / 2;
-                                if (maybeExpired) {
-                                    let now;
-                                    try { now = await rpc('zoe_now', {}); }
-                                    catch (e) { throw e instanceof SbNetworkError ? new SbNetworkError(e.message, true) : e; }
-                                    if (closed || sendEpoch !== sessionEpoch || authScope !== txScope || tenantTopic !== txTopic) continue;
-                                    const age = sentAfter > 0 && typeof now === 'number' && Number.isFinite(now) ? now - sentAfter : NaN;
-                                    if (!(age >= 0 && age <= SB_OP_REPLAY_SAFE_MS)) {
-                                        await syncFresh();
-                                        if (closed || sendEpoch !== sessionEpoch || authScope !== txScope || tenantTopic !== txTopic) continue;
-                                        replayExpired = true;
-                                        res = { ok: false, conflict: true, now: typeof now === 'number' && Number.isFinite(now) ? now : serverNowSeen(), value: serverValueAt(path) };
-                                        break;
-                                    }
-                                }
-                            } else if (serverNowIsOld()) {
-                                let now;
-                                try { now = await rpc('zoe_now', {}); }
-                                catch (e) { throw e instanceof SbNetworkError ? new SbNetworkError(e.message, true) : e; }
-                                if (closed || sendEpoch !== sessionEpoch || authScope !== txScope || tenantTopic !== txTopic) continue;
-                                if (typeof now !== 'number' || !Number.isFinite(now) || !(now > 0)) throw new SbNetworkError('server time unavailable', true);
-                                sentAfter = now;
-                                sentAt = Date.now();
-                            }
-                            wrote = true;
-                            res = await rpc('zoe_write', { p_op_id: opId, p_ops: [op] }, updateFn.connectionIntent, advisory, txTopic, admitted);
-                            break;
-                        } catch (e) {
-                            if (!(e instanceof SbNetworkError)) {
-                                if (wrote && lost && !advisory && sbReplayRefusalProvesUnsent(e)) {
-                                    if (writeJournal && !queued) {
-                                        try { writeJournal.remove(txScope, txTopic, opId); } catch (error) { hooks.onListenerError(error); }
-                                    }
-                                    dropWrite(opId);
-                                    throw Object.assign(rpcFailureToError(e, path), { txOutcome: 'not-applied', noRetry: true });
-                                }
-                                if (lost && !advisory) throw giveUp();
-                                throw rpcFailureToError(e, path);
-                            }
-                            if (sendEpoch === sessionEpoch && authScope === txScope && tenantTopic === txTopic) { setConnected(false); scheduleRetry(); }
-                            if (!lost && !e.unsent) {
-                                lost = disconnectError();
-                                txDisconnectResolving.set(outer, lost);
-                            }
-                            if (!closed) {
-                                await delay(retrySteps[Math.min(lostAttempts++, retrySteps.length - 1)]);
-                                await waitForLink();
-                            }
-                            if (closed) throw lost ? giveUp() : firebaseLikeError('disconnect', path);
-                        }
-                    }
-                    dropWrite(opId);
-                    if (sendEpoch === sessionEpoch && authScope === txScope && tenantTopic === txTopic) setConnected(true);
-                    if (res && res.ok) {
-                        const current = sendEpoch === sessionEpoch && authScope === txScope && tenantTopic === txTopic;
-                        if (current) applyWriteResult(res);
-                        notify();
-                        const committed = { committed: true, snapshot: new SbSnapshot(ref, cloneCanonical(next)) };
-                        if (lost) {
-                            (committed as any).txOutcome = 'applied';
-                            (committed as any).txProven = true;
-                        }
-                        return committed;
-                    }
-                    if (res && res.conflict) {
-                        if (sendEpoch !== sessionEpoch || authScope !== txScope || tenantTopic !== txTopic) throw lost ? giveUp() : firebaseLikeError('permission_denied', path);
-                        if (lost) {
-                            const age = sentAfter > 0 && typeof res.now === 'number' && Number.isFinite(res.now) ? res.now - sentAfter : NaN;
-                            if (!replayExpired && age >= 0 && age <= SB_OP_REPLAY_SAFE_MS) {
-                                lost.txOutcome = 'not-applied';
-                                throw lost;
-                            }
-                            let witnessed = null;
-                            try {
-                                witnessed = typeof updateFn.txOutcomeWitness === 'function'
-                                    ? updateFn.txOutcomeWitness(exportVal(cloneCanonical(res.value === undefined ? null : res.value)), exportVal(cloneCanonical(base)))
-                                    : null;
-                            } catch (e) {
-                                witnessed = null;
-                            }
-                            if ((witnessed === 'applied' || witnessed === 'not-applied') && writeJournal && !advisory) {
-                                try { writeJournal.remove(txScope, txTopic, opId); } catch (e) { hooks.onListenerError(e); }
-                            }
-                            if (witnessed === 'applied') {
-                                notify();
-                                return { committed: true, snapshot: new SbSnapshot(ref, cloneCanonical(next)), txOutcome: 'applied' };
-                            }
-                            lost.txOutcome = witnessed === 'not-applied' ? 'not-applied' : 'unknown';
-                            if (lost.txOutcome === 'unknown' && !advisory) hooks.onTxOutcomeUnknown(path, txTopic);
-                            throw lost;
-                        }
-                        base = res.value === undefined ? null : res.value;
-                        if (path.length >= 2) putDocFromConflict(path, base);
-                        continue;
-                    }
-                    throw firebaseLikeError('unknown', path, 'bad transaction response');
-                }
-                throw firebaseLikeError('maxretry', path, 'Transaction had too many retries');
-            } catch (error) {
-                if (queued && !decidesHere() && ownRows().length) Object.assign(error, { txOutcome: 'unknown', txServerUnread: true, noRetry: true });
-                throw error;
-            } finally {
-                if (queued && decidesHere()) {
-                    for (const row of ownRows()) if (neverSentRow(row)) writeJournal.remove(txScope, txTopic, row.opId);
-                }
-                if (gate.opId) dropWrite(gate.opId);
-                const i = pending.indexOf(gate);
-                if (i !== -1) pending.splice(i, 1);
-                release();
-                if (outer) txDisconnectResolving.delete(outer);
-                if (queued && !closed && authed && authScope === txScope && tenantTopic === txTopic && (sessionEpoch !== txEpoch || !admitted())) {
-                    companionRetryRequired = true;
-                    requestSync();
-                }
-            }
-        };
-        outer = run();
-        return outer;
-    };
-
     const putDocFromConflict = (path, value) => {
         if (path.length !== 2) return;
         const docs = server.get(path[0]);
         const entry = docs && docs.get(path[1]);
         if (entry && canonicalJson(entry.v) !== canonicalJson(value)) requestSync();
     };
+
+    const transactionTools = {
+        db, hooks, writeJournal, ledgerRules, retrySteps, pending, rpc, assertWritable, writeSessionWitness, standaloneDelta, deltaRows,
+        queueDelta, neverSentRow, nextWriteSeq, requireCompanionRetry: () => { companionRetryRequired = true; }, holdWrite, dropWrite, waitDeps,
+        waitForWriteRecovery, waitForLink, syncFresh, requestSync, scheduleRetry, setConnected, serverValueAt, serverNowSeen, serverNowIsOld,
+        applyWriteResult, putDocFromConflict, notify, rpcFailureToError
+    };
+    db.runTransaction = (ref, updateFn) => runTransaction(sessionView, transactionTools, ref, updateFn);
 
     db.goOnline = () => {
         if (closed) return;

@@ -108,6 +108,18 @@
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
 
+### ZoeW [2.50.319] — 2026-12-28 · 📦 `runTransaction` របស់ Supabase នៅឯកសារផ្ទាល់ខ្លួន (ឥរិយាបថ App មិនប្តូរ)
+
+**ZoeW** (`zoew-v582` ➜ `zoew-v583`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ App ដែលប្រើ Firebase មិនអានឯកសារនេះ។
+
+- **`src/services/supabase-transaction.ts`** (ថ្មី) `runTransaction()` ៖ function ថ្នាក់លើ ទទួល session និងឧបករណ៍ជា parameter។
+
+#### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
+
+- អេក្រង់ និងលុយដដែល ៖ លំដាប់ផ្ញើ ពេលសាកឡើងវិញ សារកំហុស និង `txOutcome` គ្មានអ្វីប្រែ។
+- អ្នកយាម ៖ `tools/audit-tools/zoew/tests/supabase-transaction-session.test.ts` (ថ្មី ៧៩)។
+- សកម្មភាពដោយដៃ ៖ គ្មាន។
+
 ### ZoeW [2.50.318] — 2026-12-28 · 📦 RPC ក្រុម និង Reset «យករួច» របស់ Supabase នៅឯកសារផ្ទាល់ខ្លួន (ឥរិយាបថ App មិនប្តូរ)
 
 **ZoeW** (`zoew-v581` ➜ `zoew-v582`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ ហាង Firebase មិនឆ្លងកាត់កូដនេះ។
@@ -1027,6 +1039,16 @@ iPhone ៖ ផ្ទាំង Sign លេចមកដោយរលាយ (មិ�
 App បិទ ឬបណ្តាញដាច់ពេលការសម្អាតស្វ័យប្រវត្តិទើបចាប់ផ្តើមលើថ្ងៃ ឬខែដែលគ្មាន ring ➜ បើកវិញ ការស្កេន និងការរក្សាទុកដំណើរការធម្មតា (មុននេះ ៖ ហាង Firebase ពេលឧបករណ៍ផ្សេងស្កេនថ្ងៃនោះមុនបើកវិញ ឬឧបករណ៍គ្មាន Web Locks ➜ រាល់ការសរសេរ «រង់ចាំផ្ទៀងផ្ទាត់» រហូតម្ចាស់ចុច ☰ ឧបករណ៍ ➜ «លុបការសរសេររង់ចាំ» · ហាង Supabase ៖ ការផ្ញើម្តងទៀតត្រូវបដិសេធ ឬបើកវិញក្រោយ ២៤ ម៉ោងហើយថ្ងៃនោះប្រែ ➜ ដូចគ្នា)។ អ្នកយាម ៖ `tools/audit-tools/zoew/tests/cleanup-anchor-recovery.test.ts` (ថ្មី ១៣ ករណី · `cleanupLedgerPrior()` · `commitDailyRevenueDelta()` ពិត · Firebase `withTransactionOutcomeResolution` + native write recovery · Supabase adapter ពិត) ៖ `main` `d91ae18` FAIL ៦ · វិធី `txAdvisory` (`ad6b0cb`) FAIL ៧ លើ ១១ ករណីដំបូង · ក្រោយកែ 13/13។ សកម្មភាពដោយដៃ ៖ គ្មាន។ ជួរ anchor ដែល 2.50.264 កត់រួចលើឧបករណ៍សាកល្បង មានរាងដូចគ្នា ➜ បើក 2.50.265 ម្តង ➜ recovery ដោះស្រាយដោយខ្លួនឯង។ ករណីដែលនៅសល់ (ការសរសេរ ledger ផ្សេងគណនាលើ anchor ហើយ anchor មិនដែលចុះ ហើយឧបករណ៍ផ្សេងប្តូរថ្ងៃនោះមុនបើកវិញ) នៅ HOLD ដូចមុន ➜ «លុបការសរសេររង់ចាំ»។
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
+
+### 2026-12-28 · សំណើម្ចាស់គម្រោង ៖ បំបែក `createSupabaseDatabase()` បន្ត · ជំហាន ៦ transaction (ZoeW 2.50.319)
+
+- **ទំហំ** ៖ `createSupabaseDatabase` ១៧៨៦ ➜ ១៥៩១។ បញ្ជី `OLD_LONG` នៅ ២៧ ដដែល ៖ ប្តូរតែឈ្មោះពីរ។
+- **State ដែល transaction សរសេរ** ៖ `writeSeq` តាម `nextWriteSeq()` · `companionRetryRequired` តាម `requireCompanionRetry()`។ តម្លៃទាំងពីរមិនចេញក្រៅម្ចាស់។
+- **Session** ៖ `closed` · `authed` · `sessionEpoch` · `authScope` · `tenantTopic` · `ready` · `forbidden` អានតាម getter។ ចម្លងមួយណាក៏ដោយពេលហៅ ➜ តេស្តក្រហមទាំង ៧។
+- **ចន្លោះដែលគ្មានតេស្តពីមុន** ៖ ប្តូរ session ខណៈ transaction រង់ចាំអ៊ីនធឺណិត រង់ចាំចម្លើយ ឬទើបបាត់ចម្លើយ · ម៉ោង Server មិនត្រឹមត្រូវក្រោយ ១២ ម៉ោង · ជួររង់ចាំដែលឃើញទិដ្ឋភាពទទេក្រោយចូលម្តងទៀត។ តេស្តថ្មីបៃតងលើកូដចាស់មុនផ្លាស់។
+- **ធៀបចាស់ និងថ្មី** ៖ ១៩ ៨០០ លំដាប់ចៃដន្យ ក្នុងនោះយ៉ាងតិច ៩ ០០០ ផ្តោតលើ transaction ដាច់យូរ និងចូលវិញញឹក ➜ ខុស ០។
+- **ធ្វើឲ្យខូច** ៖ ៣១៨ បែប ➜ ចាប់បាន ២៤២ ៖ ២២០ ដោយការធៀបចៃដន្យ · ២២ ដោយតេស្ត។ ៧៦ មិនត្រូវចាប់ (ឧទាហរណ៍ ទ្វារ session ដែលជាន់គ្នា · ការពិនិត្យទម្រង់ម៉ោង Server) ➜ កន្លែងទាំងនោះយាមដោយការធៀបបន្ទាត់ពេលផ្លាស់ប៉ុណ្ណោះ។
+- **`clock-hygiene`** ៖ `sentAt=Date.now()` មានធាតុចង្អៀតផ្ទាល់របស់ `runTransaction`។
 
 ### 2026-12-28 · សំណើម្ចាស់គម្រោង ៖ បំបែក `createSupabaseDatabase()` បន្ត · ជំហាន ៥ RPC ក្រុម និង Reset (ZoeW 2.50.318)
 
@@ -2601,6 +2623,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/supabase-stale-server-time.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/supabase-sync-owner.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/supabase-tenant-switch.test.ts` | — | ផ្នែក ៨ |
+| `tools/audit-tools/zoew/tests/supabase-transaction-session.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/supabase-transport-hang.test.ts` | — | ផ្នែក ៧ |
 | `tools/audit-tools/zoew/tests/supabase-tx-outcome.test.ts` | — | ផ្នែក ៧ |
 | `tools/audit-tools/zoew/tests/supabase-unsent-tx.test.ts` | — | ផ្នែក ៧ |

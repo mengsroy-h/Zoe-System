@@ -2440,6 +2440,9 @@
     "ZoeW/src/services/supabase-docs-cache-link.ts": {
       "policy": "zoew-supabase-adapter"
     },
+    "ZoeW/src/services/supabase-realtime-link.ts": {
+      "policy": "zoew-supabase-adapter"
+    },
     "ZoeW/src/services/supabase-sdk.ts": {
       "policy": "zoew-supabase-adapter"
     },

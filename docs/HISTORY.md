@@ -108,6 +108,18 @@
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
 
+### ZoeW [2.50.310] — 2026-12-28 · 📡 ខ្សែ realtime របស់ Supabase នៅឯកសារផ្ទាល់ខ្លួន (ឥរិយាបថ App មិនប្តូរ)
+
+**ZoeW** (`zoew-v573` ➜ `zoew-v574`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ ហាងដែលប្រើ Firebase រត់កូដដដែល។
+
+- **`src/services/supabase-realtime-link.ts`** (ថ្មី) `createRealtimeLink()` ៖ បើក និងបិទ channel · សាកភ្ជាប់ឡើងវិញ · ពន្យារការទាញពេលទូរស័ព្ទនេះកំពុងសរសេរ។ ចង្វាក់ទាញ (`schedulePoll`) នៅក្នុង `createSupabaseDatabase()`។
+
+#### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
+
+- ការផ្លាស់ប្តូរពីឧបករណ៍ផ្សេងមកដល់ក្នុងល្បឿនដដែល។ ពេល realtime ដាច់ App សាកវិញក្រោយ ៥ · ១៥ · ៣០ · ៦០ វិនាទី ហើយទាញរៀងរាល់ ៣០ វិនាទីជាបណ្តោះអាសន្ន។
+- អ្នកយាម ៖ `tools/audit-tools/zoew/tests/supabase-realtime-link.test.ts` (ថ្មី ២៣)។
+- **ធ្វើដោយដៃ** ៖ អត់មានកិច្ចការសម្រាប់ម្ចាស់ក្នុងកំណែនេះ។
+
 ### ZoeW [2.50.309] — 2026-12-28 · 🗂️ ខ្សែ cache ឯកសាររបស់ Supabase នៅឯកសារផ្ទាល់ខ្លួន (ឥរិយាបថ App មិនប្តូរ)
 
 **ZoeW** (`zoew-v572` ➜ `zoew-v573`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ Server ទាំងពីរ និងតំបន់ចាក់សោនៅដូចដើម។
@@ -922,6 +934,16 @@ iPhone ៖ ផ្ទាំង Sign លេចមកដោយរលាយ (មិ�
 App បិទ ឬបណ្តាញដាច់ពេលការសម្អាតស្វ័យប្រវត្តិទើបចាប់ផ្តើមលើថ្ងៃ ឬខែដែលគ្មាន ring ➜ បើកវិញ ការស្កេន និងការរក្សាទុកដំណើរការធម្មតា (មុននេះ ៖ ហាង Firebase ពេលឧបករណ៍ផ្សេងស្កេនថ្ងៃនោះមុនបើកវិញ ឬឧបករណ៍គ្មាន Web Locks ➜ រាល់ការសរសេរ «រង់ចាំផ្ទៀងផ្ទាត់» រហូតម្ចាស់ចុច ☰ ឧបករណ៍ ➜ «លុបការសរសេររង់ចាំ» · ហាង Supabase ៖ ការផ្ញើម្តងទៀតត្រូវបដិសេធ ឬបើកវិញក្រោយ ២៤ ម៉ោងហើយថ្ងៃនោះប្រែ ➜ ដូចគ្នា)។ អ្នកយាម ៖ `tools/audit-tools/zoew/tests/cleanup-anchor-recovery.test.ts` (ថ្មី ១៣ ករណី · `cleanupLedgerPrior()` · `commitDailyRevenueDelta()` ពិត · Firebase `withTransactionOutcomeResolution` + native write recovery · Supabase adapter ពិត) ៖ `main` `d91ae18` FAIL ៦ · វិធី `txAdvisory` (`ad6b0cb`) FAIL ៧ លើ ១១ ករណីដំបូង · ក្រោយកែ 13/13។ សកម្មភាពដោយដៃ ៖ គ្មាន។ ជួរ anchor ដែល 2.50.264 កត់រួចលើឧបករណ៍សាកល្បង មានរាងដូចគ្នា ➜ បើក 2.50.265 ម្តង ➜ recovery ដោះស្រាយដោយខ្លួនឯង។ ករណីដែលនៅសល់ (ការសរសេរ ledger ផ្សេងគណនាលើ anchor ហើយ anchor មិនដែលចុះ ហើយឧបករណ៍ផ្សេងប្តូរថ្ងៃនោះមុនបើកវិញ) នៅ HOLD ដូចមុន ➜ «លុបការសរសេររង់ចាំ»។
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
+
+### 2026-12-28 · សំណើម្ចាស់គម្រោង ៖ បំបែក `createSupabaseDatabase()` · ជំហាន ៤ ខ្សែ realtime (ZoeW 2.50.310)
+
+- **ចន្លោះមុនផ្លាស់** ៖ ខ្សែ realtime ត្រូវបានធ្វើឲ្យខូច ៥៦ បែប ➜ តេស្ត ៧ ឯកសារដែលមានស្រាប់ (៩៩ ករណី) ចាប់បាន ២០។ រួចផុតរួមមាន ៖ ទាញតាមឲ្យទាន់ពេលភ្ជាប់វិញ · ចន្លោះសាកវែងឡើង · channel ស្ទួន · channel ចាស់ក្រោយចាកចេញ។
+- **ក្រោយបន្ថែម** ៖ `supabase-realtime-link.test.ts` (២៣) បៃតងមុនផ្លាស់ ➜ រួមគ្នាចាប់បាន ៤២ លើឯកសារថ្មី។
+- **១៤ ដែលនៅសល់** ៖ ១៣ មិនប្តូរការទាញ ឬការ subscribe ណាមួយក្នុង ២ ៥០០ លំដាប់ ព្រោះ timer ២០០ ms និងការសម្អាតស្ទួនជាទ្វារបម្រុង។ មួយ (`writeRpcInFlight === 0` ក្នុង `flushDeferredSync`) ប្តូរលំដាប់ការទាញក្នុងករណីកម្រ ៖ ការធៀបចៃដន្យចាប់វា តែគ្មានតេស្តអចិន្ត្រៃយ៍។
+- **ធៀបចាស់ និងថ្មី** ៖ adapter ទាំងមូលលើ ២០ ០០០ លំដាប់ (សារ ១៥៥ ០០០ · ស្ថានភាព channel ១០៤ ០០០ · channel ចាស់ឆ្លើយយឺត ១៨ ០០០) ➜ ខុស ០ រាប់ទាំងចំនួន timer។
+- **ស្នូលលុយ** ៖ `enqueueWrite` · `recoverWrites` · `runSync` · `applyPull` · `rpc` គ្មានតួអក្សរណាប្រែ។ កូដដែលផ្លាស់ដូចដើម លើកលែងតែការអានតម្លៃតាម `view.`។
+- **Checker** ៖ `supabase-docs-cache-test` និង `emu/registry-purge-atomic-sdk-test` រាប់ឯកសារ realtime ជាប្រភពដែរ។
+- **ចប់ការបំបែក** ៖ ២២១៦ ➜ ១៩៨២ បន្ទាត់។ អ្វីដែលនៅសល់ក្នុង function ជាស្នូលសរសេរ សង្គ្រោះ និងទាញ ដែលម្ចាស់កំណត់ឲ្យនៅកន្លែងដើម។
 
 ### 2026-12-28 · សំណើម្ចាស់គម្រោង ៖ បំបែក `createSupabaseDatabase()` · ជំហាន ៣ ខ្សែ cache ឯកសារ (ZoeW 2.50.309)
 
@@ -2378,6 +2400,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/supabase-purge-source-conflict.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/supabase-purged-row-view.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/supabase-read-session-guard.test.ts` | ផ្នែក ២ | — |
+| `tools/audit-tools/zoew/tests/supabase-realtime-link.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/supabase-realtime-race.test.ts` | ផ្នែក ២ | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/supabase-realtime-stale-payload.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/supabase-realtime-ws.test.ts` | — | ផ្នែក ៧ |

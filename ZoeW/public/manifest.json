@@ -2,7 +2,7 @@
   "name": "ZoeW - ប្រព័ន្ធគ្រប់គ្រងអីវ៉ាន់",
   "short_name": "ZoeW",
   "description": "ប្រព័ន្ធគ្រប់គ្រងអីវ៉ាន់ (Admin)",
-  "version": "2.50.309",
+  "version": "2.50.310",
   "id": "./index.html",
   "start_url": "./index.html",
   "scope": "./",

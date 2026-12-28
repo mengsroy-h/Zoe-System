@@ -303,7 +303,7 @@ async function runOne(page, runIndex, day) {
             // ⛔ ការស្តារ **កញ្ចប់ដែលយករួច ហើយត្រូវដក** ជាស្នាមភ្ជាប់ដែលពិបាក
             // ប៉ះជាងគេ ៖ វាជាផ្លូវតែមួយដែលទាមទារ **ការសាងកញ្ចក់ឡើងវិញ**។
             // ការជ្រើសចៃដន្យសុទ្ធសាធស្ទើរតែមិនដែលទៅដល់វាទេ — វាស់បាន ៖
-            // mutation «ដក `reconcileCollectedHistory` ចេញពី `executeRestoreItem`»
+            // mutation «ដក `reconcileCollectedHistory` ចេញពី `settleRestorePickup`»
             // **រស់រាន** ១២ run × ៩ op។ ដូច្នេះជួរស្តារត្រូវ **លម្អៀង** ទៅ
             // គោលដៅនោះ ⛔ មិនមែនបង្កើន run (នោះជាការសំណាង មិនមែនការគ្រប)។
             const trashClosed = codesOf(trash).filter(([id]) => trash[id].trashReason === 'remove' && (trash[id].barcodes || []).some((b) => b && b.isClosed));
@@ -358,7 +358,7 @@ async function runOne(page, runIndex, day) {
 // ធ្វើឲ្យប្រតិបត្តិការក្រោយៗ **លុបភស្តុតាង** នៃការធ្លាក់មុន។ វាស់បាន ៖
 // mutation «ដក `markCollectedRevenue` ចេញពី `removeSingleBarcode`» ត្រូវ
 // ការស្តារបន្ទាប់ **ព្យាបាល** កញ្ចក់វិញ ➜ ចុងលំដាប់ស្អាត ➜ រស់រាន; ចំណែក
-// mutation «ដក `reconcileCollectedHistory` ចេញពី `executeRestoreItem`»
+// mutation «ដក `reconcileCollectedHistory` ចេញពី `settleRestorePickup`»
 // ត្រូវការលំដាប់ផ្ទុយបេះបិទ។ ⛔ ការដោះស្រាយ **មិនមែន** ការបង្កើន run ឬ
 // ទម្ងន់ (នោះជាការសំណាង ហើយការចាប់មួយបាត់ការចាប់មួយទៀត) — វាគឺការវាស់
 // **ក្រោយរាល់ប្រតិបត្តិការ** ➜ ស្នាមភ្ជាប់ទាំង ២ ត្រូវវាស់ដោយរចនាសម្ព័ន្ធ។

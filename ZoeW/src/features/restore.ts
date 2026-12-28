@@ -614,6 +614,264 @@ export async function finalizeClaimedRestore(sourceId, token, targetId, revenueD
     throw lastError || new Error('RESTORE_FINAL_WRITE_FAILED');
 }
 
+const RESTORE_SAFE_ID = /^[a-zA-Z0-9_-]+$/;
+
+function captureRestoreSession() {
+    const restoreDb = firebaseState.db;
+    const restoreGeneration = firebaseState.authGeneration;
+    const restoreOwner = captureTrashGenerationOwner();
+    const restoreIsCurrent = () => !!restoreOwner && trashGenerationOwnerCurrent(restoreOwner)
+        && firebaseState.db === restoreDb && firebaseState.authGeneration === restoreGeneration;
+    return { restoreOwner, restoreIsCurrent };
+}
+
+function knownRestoreClaimOf(restoredId) {
+    const stored = storedRestoreClaims()[restoredId];
+    const savedClaim = stored && stored.scope === liveShopScope() && typeof stored.token === 'string' && typeof stored.targetId === 'string' && RESTORE_SAFE_ID.test(stored.targetId) ? stored : null;
+    return activeRestoreClaims.get(restoredId) || savedClaim;
+}
+
+function restoreSourceOf(previewSnap, restoredId) {
+    if (!previewSnap.exists()) throw new Error('ALREADY_RESTORED');
+    const previewItem = cloneRestoreItem(previewSnap.val());
+    if (!previewItem) throw new Error('ALREADY_RESTORED');
+    previewItem.id = restoredId;
+    return previewItem;
+}
+
+function expiredRestoreClaimOf(previewItem) {
+    const claim = previewItem.restoreClaim;
+    return claim && !isActiveRestoreClaim(claim) && typeof claim.token === 'string' && claim.token
+        && typeof claim.targetId === 'string' && RESTORE_SAFE_ID.test(claim.targetId) ? claim : null;
+}
+
+async function rejectAppliedRestore(previewItem, restoredId, restoreOwner, { token, targetId }, stopIfSwitched) {
+    const settled = await readTrashConsumption(restoredId, restoreOwner);
+    stopIfSwitched();
+    if (!settled.ok || !trashConsumptionSame(trashConsumptionOf(previewItem, 'restore', restoreOwner, token, targetId), settled.value)) {
+        throw new Error('RESTORE_GENERATION_HOLD');
+    }
+    throw new Error('ALREADY_RESTORED');
+}
+
+async function moveRestoreTarget(claimedSource, restoredId, { token, targetId }, restoreIsCurrent) {
+    if (claimedSource.restoreAttestationId) {
+        const rebound = await requestRestoreAuthorization(claimedSource, { token, targetId, current: restoreIsCurrent, action: 'rebind' });
+        if (rebound.kind !== 'allow') throw new Error('RESTORE_GENERATION_HOLD');
+        Object.assign(claimedSource, rebound.source);
+    } else await bindRestoreClaimTarget(restoredId, token, targetId, restoreIsCurrent);
+}
+
+function closedPickupKeysOf(item) {
+    return barcodeEntriesOf(item.barcodes)
+        .filter(({ barcode }) => barcode?.isClosed).map(({ barcode }) => pickupBarcodeKey(barcode.code)).filter(Boolean);
+}
+
+function refreshRestoredItem(itemToRestore, restoreClock) {
+    delete itemToRestore.trashGeneration;
+    delete itemToRestore.deletedAt;
+    delete itemToRestore.isFromDeletion;
+    delete itemToRestore.trashReason;
+    delete itemToRestore.trashMode;
+    delete itemToRestore.restoreBlocked;
+    delete itemToRestore.restoreClaim;
+    delete itemToRestore.restoreClaimId;
+    delete itemToRestore.restoreClaimToken;
+    delete itemToRestore.restoreAddedCodes;
+    delete itemToRestore.restoreAttestationId;
+    delete itemToRestore.restorePublication;
+    delete itemToRestore.ztoTerminalDecision;
+    if (!restoreClock.current()) throw new Error('RESTORE_CLOCK_UNTRUSTED');
+    if (itemToRestore.isClosed) {
+        itemToRestore.closedAt = getServerNow();
+    } else {
+        itemToRestore.createdAt = getServerNow();
+    }
+
+    const appliedRevenueDeltas = [];
+    const revenueScanDate = itemToRestore.scanDate || getFormattedDate();
+    if (itemToRestore.barcodes && Array.isArray(itemToRestore.barcodes)) {
+        itemToRestore.barcodes.forEach((restoredBc) => {
+            if (restoredBc.isDeducted) {
+                const targetCod = parseFloat(restoredBc.cod) || 0;
+                const targetDod = parseFloat(restoredBc.dod) || 0;
+                appliedRevenueDeltas.push({ scanDate: revenueScanDate, cod: targetCod, dod: targetDod, count: 1 });
+                restoredBc.isDeducted = false;
+            }
+            restoredBc.isFromDeletion = false;
+            delete restoredBc.pickupTransition;
+            delete restoredBc.ztoReturnedAt;
+            delete restoredBc.ztoMisplacedAt;
+            delete restoredBc.ztoSentOutAt;
+            if (restoredBc.isClosed) restoredBc.closedAt = getServerNow();
+            else {
+                delete restoredBc.closedAt;
+                restoredBc.restoredAt = getServerNow();
+            }
+        });
+    }
+    return { appliedRevenueDeltas, revenueScanDate };
+}
+
+function newerCallMarkOf(itemToRestore, preparedItem) {
+    return itemToRestore.callMarkTime && (!preparedItem.callMarkTime || itemToRestore.callMarkTime > preparedItem.callMarkTime)
+        ? { isCalled: itemToRestore.isCalled === true, callMark: itemToRestore.callMark || null, callMarkTime: itemToRestore.callMarkTime }
+        : null;
+}
+
+function restoredPickupMarksOf(itemToRestore, preparedItem, lostCodes) {
+    return barcodeEntriesOf(itemToRestore.barcodes).map(({ barcode }) => barcode)
+        .filter((barcode) => barcode && barcode.isClosed && !lostCodes.has(barcode.code) && pickupBarcodeKey(barcode.code))
+        .map((barcode) => ({ key: pickupBarcodeKey(barcode.code), phoneKey: getPickupPhoneKey(preparedItem), closed: true }));
+}
+
+function bindRestorePickup(pickupJournal, plan) {
+    const { targetId, revenueScanDate, consumption, finalization, preparedItem, moneyKept, closedMarks, pickupMarks } = plan;
+    const journalKeys = (moneyKept ? closedMarks : pickupMarks).map((mark) => mark.key);
+    if (pickupMarks.length && (moneyKept || !pickupJournal)) throw new Error('PICKUP_ADMISSION_FAILED');
+    if (pickupJournal && !(pickupJournal.setItem(targetId) && (!journalKeys.length || pickupJournal.add(revenueScanDate, journalKeys))
+        && pickupJournal.bindRestore(consumption, finalization, preparedItem, journalKeys))) {
+        if (!moneyKept) throw new Error('PICKUP_ADMISSION_FAILED');
+        pickupJournal.release();
+        return null;
+    }
+    return pickupJournal;
+}
+
+function settleRestorePickup(pickupJournal, pickupContext, plan) {
+    const { targetId, revenueScanDate, moneyKept, closedMarks, pickupMarks } = plan;
+    const restoredCollectedKeys = closedMarks.map((mark) => mark.key);
+    if (pickupJournal && !pickupJournal.confirm(pickupMarks.map((mark) => mark.key)) && !moneyKept) throw new Error('PICKUP_ADMISSION_FAILED');
+    const pickupApplied = pickupMarks.length ? markPickupBarcodes(revenueScanDate, pickupMarks, false, pickupContext) : null;
+    if (pickupApplied) pickupJournal.note(pickupApplied);
+    if (moneyKept && closedMarks.length) {
+        const phoneFollowed = healPickupKeysLeftRow(targetId, { scanDate: revenueScanDate, marks: closedMarks, existingOnly: true, commit: Promise.resolve(true),
+            context: pickupJournal ? pickupContext : capturePickupContext(revenueScanDate) });
+        if (pickupJournal) pickupJournal.note(phoneFollowed);
+    }
+    const collectedSync = restoredCollectedKeys.length
+        ? Promise.resolve(pickupApplied?.commit).catch(() => null).then(() => reconcileCollectedHistory(targetId, restoredCollectedKeys).catch(() => null))
+        : Promise.resolve(true);
+    return pickupJournal ? pickupJournal.finish(collectedSync) : collectedSync.then(() => true);
+}
+
+function showRestoreResult(restoredId, targetId, lostCodes, pickupSaved) {
+    refreshCurrentHistoryView();
+    updateRecentPhonesList();
+    if (lostCodes.size) {
+        const lostList = [...lostCodes];
+        if (window.ZoeErrors) ZoeErrors.capture(new Error('Restore finished without codes that left the prepared row'), { zone: 'money', context: 'executeRestoreItem lost codes', itemId: restoredId, targetId, lostCount: lostList.length, lostBarcodes: lostList.slice(0, 20).join(' · ') });
+        showToast(restoreLostCodesText(lostList));
+    } else showToast(pickupSaved ? "✅ បានស្តារទិន្នន័យមកទីតាំងដើមវិញដោយសុវត្ថិភាព!" : "⏳ ស្តារបញ្ជីរួច — ស្ថិតិយកនៅរង់ចាំផ្ទៀងផ្ទាត់។");
+}
+
+function restoreRefusalShown(restoredId, error, restoreIsCurrent) {
+    if (!restoreIsCurrent()) {
+        if (window.ZoeErrors) ZoeErrors.capture(new Error('Restore stopped after a database switch'), { zone: 'money', context: 'executeRestoreItem session switch', itemId: restoredId });
+        return true;
+    }
+    if (error?.message === 'RESTORE_CLOCK_UNTRUSTED') {
+        showToast('⏳ នាឡិកាមិនទាន់បានផ្ទៀងផ្ទាត់។ សូមរង់ចាំ Sync ហើយសាកស្តារម្ដងទៀត។');
+        return true;
+    }
+    if (error?.message === 'RESTORE_FINAL_UNKNOWN') {
+        if (window.ZoeErrors) ZoeErrors.capture(error, { zone: 'money', context: 'executeRestoreItem final result unknown', itemId: restoredId });
+        showToast('⏳ មិនទាន់អាចផ្ទៀងចម្លើយចុងក្រោយនៃការស្តារ។ សូមរង់ចាំ Sync — មិនបូកឬដកប្រាក់ម្ដងទៀតតាមការសន្មតទេ។');
+        return true;
+    }
+    if (error?.message === 'RESTORE_GENERATION_HOLD') {
+        showToast('⏳ វដ្តធុងសំរាមនេះមិនទាន់បានផ្ទៀងផ្ទាត់។ ការស្តារត្រូវបានរក្សាទុករង់ចាំ Sync ដោយមិនសន្មតទិន្នន័យថ្មី។');
+        return true;
+    }
+    if (error && (error.message === 'RESTORE_RECOVERY_REQUIRED' || error.message === 'RESTORE_CANCEL_PENDING')) {
+        if (error.message === 'RESTORE_RECOVERY_REQUIRED' && window.ZoeErrors) ZoeErrors.capture(new Error('Restore held: prepared row cannot be completed'), { zone: 'money', context: 'executeRestoreItem held', itemId: restoredId });
+        showToast(error.message === 'RESTORE_RECOVERY_REQUIRED' ? RESTORE_RECOVERY_REQUIRED_TEXT : '⏳ កំពុងបញ្ចប់ការបោះបង់ស្តារ។ សូមរង់ចាំ Sync។');
+        return true;
+    }
+    if (error && error.message === 'RESTORE_ZTO_FINAL') {
+        showToast(ZTO_RESTORE_FINAL_TEXT);
+        return true;
+    }
+    if (error && error.message === 'RESTORE_ZTO_UNVERIFIED') {
+        showToast('⚠️ មិនទាន់អាចផ្ទៀងផ្ទាត់ស្ថានភាព ZTO បាន។ សូមភ្ជាប់បណ្តាញ ហើយសាកស្តារម្តងទៀត។');
+        return true;
+    }
+    if (error && error.message === 'RESTORE_ZTO_UNCONFIRMED') {
+        showToast(RESTORE_ZTO_UNCONFIRMED_TEXT);
+        return true;
+    }
+    if (error && error.message === 'RESTORE_ZTO_NEEDS_LOOKUP') {
+        showToast(RESTORE_ZTO_NEEDS_LOOKUP_TEXT);
+        return true;
+    }
+    if (error && error.message === 'RESTORE_SHOP_MODE_UNSYNCED') {
+        showToast(RESTORE_SHOP_MODE_UNSYNCED_TEXT);
+        return true;
+    }
+    if (error && error.message === 'RESTORE_POLICY_UNSET') {
+        showToast(RESTORE_POLICY_UNSET_TEXT);
+        return true;
+    }
+    if (error && error.message === 'RESTORE_AUTHORITY_UNSET') {
+        showToast(RESTORE_AUTHORITY_UNSET_TEXT);
+        return true;
+    }
+    if (error && error.message === 'RESTORE_PROJECT_MISMATCH') {
+        showToast(RESTORE_PROJECT_MISMATCH_TEXT);
+        return true;
+    }
+    if (error && error.message === 'RESTORE_LEDGER_PROOF_REQUIRED') {
+        showToast('⚠️ មិនទាន់អាចស្តារបាន៖ ខ្វះភស្តុតាងប្រាក់ដែលបានដកតាមថ្ងៃ ឬខែ។ សូមឱ្យអ្នកថែទាំពិនិត្យទិន្នន័យ មិនបូកប្រាក់តាមការសន្មតទេ។');
+        return true;
+    }
+    if (error && error.message === 'RESTORE_LEDGER_PENDING') {
+        showToast('⏳ ការដកប្រាក់នៃកញ្ចប់នេះមិនទាន់បញ្ចប់នៅឧបករណ៍ដែលដក ឬសម្អាត — បើកឧបករណ៍នោះពេលមានបណ្តាញ រួចស្តារម្តងទៀត');
+        return true;
+    }
+    if (error && error.message === 'RESTORE_LEDGER_UNSYNCED') {
+        showToast('⏳ ស្ថិតិចំណូលមិនទាន់ Sync — សូមរង់ចាំបន្តិច ហើយស្តារម្តងទៀត');
+        return true;
+    }
+    return false;
+}
+
+async function resyncAfterFailedRestore(restoredId, error, restoreIsCurrent) {
+    const alreadyRestored = !!(error && (error.message === 'ALREADY_RESTORED' || error.message === 'RESTORE_CLAIM_LOST'));
+    const waitText = error && {
+        RESTORE_IN_PROGRESS: '⏳ ឧបករណ៍ផ្សេងកំពុងស្តារកញ្ចប់នេះ — សូមរង់ចាំ។ ក្រោយ 2 នាទីនៅមិនទាន់ចប់ ➜ សូមចុច ⏳🔄 ក្នុង 🗑️ ម្តងទៀត។',
+        ROW_OPERATION_BUSY: '⏳ បញ្ជីរបស់លេខទូរស័ព្ទនេះកំពុងបញ្ចូលកញ្ចប់ ឬផ្ទៀងប្រាក់ — សូមរង់ចាំបន្តិច រួចស្តារម្តងទៀត។',
+        RESTORE_TARGET_CHANGED: '⏳ បញ្ជីរបស់លេខទូរស័ព្ទនេះទើបប្តូរពីឧបករណ៍ផ្សេង — សូមស្តារម្តងទៀត។'
+    }[error.message];
+    if (alreadyRestored || error && error.message === 'RESTORE_IN_PROGRESS') {
+        activeRestoreClaims.delete(restoredId);
+        try { saveRestoreClaim(restoredId, null); } catch (e) {}
+    }
+    if (!alreadyRestored && !waitText) {
+        console.error("Restore failed: ", restoredId, error);
+        if (window.ZoeErrors) ZoeErrors.capture(error, { zone: 'money', context: "Restore failed: " });
+    }
+    try {
+        const historyBeforeRead = dataState.scanHistory;
+        const deletedBeforeRead = dataState.deletedItems;
+        const [histSnap, delSnap] = await dbOp(Promise.all([firebaseState.fb.get(firebaseState.dbRefHistory), firebaseState.fb.get(firebaseState.dbRefDeleted)]));
+        if (!restoreIsCurrent()) return;
+        if (dataState.scanHistory === historyBeforeRead) dataState.scanHistory = rawSnapshotToItemList(histSnap.val(), 'history').map(normalizeBarcodesOf);
+        if (dataState.deletedItems === deletedBeforeRead) dataState.deletedItems = rawSnapshotToItemList(delSnap.val(), 'deleted').map(normalizeBarcodesOf);
+    } catch (resyncError) {
+        if (!restoreIsCurrent()) return;
+        console.error("Resync after failed restore also failed: ", resyncError);
+        if (window.ZoeErrors) ZoeErrors.capture(resyncError, { zone: 'money', context: "Resync after failed restore also failed: " });
+    }
+    if (alreadyRestored) {
+        showToast("⚠️ ទិន្នន័យនេះត្រូវបានស្តារ ឬលុបចោលរួចហើយពី device ផ្សេង! ស្ថានភាពត្រូវបានធ្វើបច្ចុប្បន្នភាពវិញ។");
+    } else if (waitText) {
+        showToast(waitText);
+    } else {
+        showToast("❌ ស្តារទិន្នន័យបរាជ័យ! ទិន្នន័យនៅរក្សាទុកដោយសុវត្ថិភាព ហើយអាចសាកល្បងម្តងទៀតបាន។\n\nមូលហេតុ: " + (storageRefused(error) ? STORAGE_FULL_TEXT : error && error.message ? error.message : error));
+    }
+    refreshCurrentHistoryView();
+}
+
 export async function executeRestoreItem() {
     const restoredId = uiState.pendingRestoreId;
     if (!restoredId || !firebaseState.db || !firebaseState.fb || !firebaseState.dbRefDeleted) return;
@@ -622,11 +880,7 @@ export async function executeRestoreItem() {
     closeModal('restoreWarningModal');
     uiState.pendingRestoreId = null;
     openRecentlyDeletedModal();
-    const restoreDb = firebaseState.db;
-    const restoreGeneration = firebaseState.authGeneration;
-    const restoreOwner = captureTrashGenerationOwner();
-    const restoreIsCurrent = () => !!restoreOwner && trashGenerationOwnerCurrent(restoreOwner)
-        && firebaseState.db === restoreDb && firebaseState.authGeneration === restoreGeneration;
+    const { restoreOwner, restoreIsCurrent } = captureRestoreSession();
     const stopIfSwitched = () => {
         if (!restoreIsCurrent()) throw new Error('RESTORE_SESSION_SWITCHED');
     };
@@ -635,32 +889,23 @@ export async function executeRestoreItem() {
     let restoreBound = false;
     try {
         stopIfSwitched();
-        const safeIdPattern = /^[a-zA-Z0-9_-]+$/;
-        if (!safeIdPattern.test(restoredId)) {
-            throw new Error('Unsafe id during restore');
-        }
-        const stored = storedRestoreClaims()[restoredId];
-        const savedClaim = stored && stored.scope === liveShopScope() && typeof stored.token === 'string' && typeof stored.targetId === 'string' && safeIdPattern.test(stored.targetId) ? stored : null;
-        const existingClaim = activeRestoreClaims.get(restoredId) || savedClaim;
+        if (!RESTORE_SAFE_ID.test(restoredId)) throw new Error('Unsafe id during restore');
+        const existingClaim = knownRestoreClaimOf(restoredId);
         let token = existingClaim ? existingClaim.token : generateRestoreClaimToken();
         let targetId = existingClaim ? existingClaim.targetId : null;
         const previewSnap = await dbOp(firebaseState.fb.get(firebaseState.fb.ref(firebaseState.db, `zoew_recently_deleted_cod_dod/${restoredId}`)));
-        if (!previewSnap.exists()) throw new Error('ALREADY_RESTORED');
-        const previewItem = cloneRestoreItem(previewSnap.val());
-        if (!previewItem) throw new Error('ALREADY_RESTORED');
-        previewItem.id = restoredId;
-        if (!existingClaim && previewItem.restoreClaim && !isActiveRestoreClaim(previewItem.restoreClaim)
-            && typeof previewItem.restoreClaim.token === 'string' && previewItem.restoreClaim.token
-            && typeof previewItem.restoreClaim.targetId === 'string' && safeIdPattern.test(previewItem.restoreClaim.targetId)) {
+        const previewItem = restoreSourceOf(previewSnap, restoredId);
+        const expiredClaim = existingClaim ? null : expiredRestoreClaimOf(previewItem);
+        if (expiredClaim) {
             let adoptExpired = !previewItem.restoreAttestationId;
             if (!adoptExpired) {
-                const oldTargetSnap = await dbOp(firebaseState.fb.get(firebaseState.fb.ref(firebaseState.db, `zoew_scan_history_cod_dod/${previewItem.restoreClaim.targetId}`)));
+                const oldTargetSnap = await dbOp(firebaseState.fb.get(firebaseState.fb.ref(firebaseState.db, `zoew_scan_history_cod_dod/${expiredClaim.targetId}`)));
                 stopIfSwitched();
                 adoptExpired = oldTargetSnap.exists() && oldTargetSnap.val()?.restoreClaimId === restoredId;
             }
             if (adoptExpired) {
-                token = previewItem.restoreClaim.token;
-                targetId = previewItem.restoreClaim.targetId;
+                token = expiredClaim.token;
+                targetId = expiredClaim.targetId;
             }
         }
         stopIfSwitched();
@@ -690,14 +935,7 @@ export async function executeRestoreItem() {
             }
             throw error;
         }
-        if (authorization.kind === 'already_applied') {
-            const settled = await readTrashConsumption(restoredId, restoreOwner);
-            stopIfSwitched();
-            if (!settled.ok || !trashConsumptionSame(trashConsumptionOf(previewItem, 'restore', restoreOwner, token, targetId), settled.value)) {
-                throw new Error('RESTORE_GENERATION_HOLD');
-            }
-            throw new Error('ALREADY_RESTORED');
-        }
+        if (authorization.kind === 'already_applied') await rejectAppliedRestore(previewItem, restoredId, restoreOwner, { token, targetId }, stopIfSwitched);
         stopIfSwitched();
         await rejectBlockedRestore(previewItem);
         if (Array.isArray(previewItem.barcodes)) {
@@ -705,8 +943,7 @@ export async function executeRestoreItem() {
             stopIfSwitched();
         }
         const moneyKept = !trashReasonDeducted(previewItem);
-        const previewPickupKeys = barcodeEntriesOf(previewItem.barcodes)
-            .filter(({ barcode }) => barcode?.isClosed).map(({ barcode }) => pickupBarcodeKey(barcode.code)).filter(Boolean);
+        const previewPickupKeys = closedPickupKeysOf(previewItem);
         if (previewPickupKeys.length) {
             pickupJournal = pickupIntentTracker(restoreIsCurrent, targetId, 'restore');
             pickupContext = await pickupJournal.prepare(previewItem.scanDate || getFormattedDate(), previewPickupKeys, moneyKept);
@@ -730,53 +967,11 @@ export async function executeRestoreItem() {
 
         const claimedSource = cloneRestoreItem(claimed.item);
         if (!trashConsumptionOf(claimedSource, 'restore', restoreOwner, token, targetId)) throw new Error('RESTORE_GENERATION_HOLD');
-        let itemToRestore = claimed.item;
+        const itemToRestore = claimed.item;
         await rejectBlockedRestore(itemToRestore, token);
         if (restoreAwaitsLedgerView(itemToRestore)) throw new Error('RESTORE_LEDGER_UNSYNCED');
         const restoredTrash = { trashReason: itemToRestore.trashReason, deletedAt: itemToRestore.deletedAt, scanDate: itemToRestore.scanDate, isFromDeletion: itemToRestore.isFromDeletion, barcodes: cloneRestoreItem(itemToRestore)?.barcodes, deducted: barcodeEntriesOf(itemToRestore.barcodes).some(({ barcode }) => barcode?.isDeducted) };
-        delete itemToRestore.trashGeneration;
-        delete itemToRestore.deletedAt;
-        delete itemToRestore.isFromDeletion;
-        delete itemToRestore.trashReason;
-        delete itemToRestore.trashMode;
-        delete itemToRestore.restoreBlocked;
-        delete itemToRestore.restoreClaim;
-        delete itemToRestore.restoreClaimId;
-        delete itemToRestore.restoreClaimToken;
-        delete itemToRestore.restoreAddedCodes;
-        delete itemToRestore.restoreAttestationId;
-        delete itemToRestore.restorePublication;
-        delete itemToRestore.ztoTerminalDecision;
-        if (!restoreClock.current()) throw new Error('RESTORE_CLOCK_UNTRUSTED');
-        if (itemToRestore.isClosed) {
-            itemToRestore.closedAt = getServerNow();
-        } else {
-            itemToRestore.createdAt = getServerNow();
-        }
-
-        const appliedRevenueDeltas = [];
-        const revenueScanDate = itemToRestore.scanDate || getFormattedDate();
-        if (itemToRestore.barcodes && Array.isArray(itemToRestore.barcodes)) {
-            itemToRestore.barcodes.forEach((restoredBc) => {
-                if (restoredBc.isDeducted) {
-                    const targetCod = parseFloat(restoredBc.cod) || 0;
-                    const targetDod = parseFloat(restoredBc.dod) || 0;
-                    appliedRevenueDeltas.push({ scanDate: revenueScanDate, cod: targetCod, dod: targetDod, count: 1 });
-                    restoredBc.isDeducted = false;
-                }
-                restoredBc.isFromDeletion = false;
-                delete restoredBc.pickupTransition;
-                delete restoredBc.ztoReturnedAt;
-                delete restoredBc.ztoMisplacedAt;
-                delete restoredBc.ztoSentOutAt;
-                if (restoredBc.isClosed) restoredBc.closedAt = getServerNow();
-                else {
-                    delete restoredBc.closedAt;
-                    restoredBc.restoredAt = getServerNow();
-                }
-            });
-        }
-
+        const { appliedRevenueDeltas, revenueScanDate } = refreshRestoredItem(itemToRestore, restoreClock);
         const restoredLedgerKey = await restoreLedgerKeyFor(restoredTrash, restoredId, appliedRevenueDeltas);
         stopIfSwitched();
         const applyRestoreMergeInto = (target, addedCodes, insertMissing = true) => restoreMergeInto(target, itemToRestore, restoredId, addedCodes, insertMissing);
@@ -786,11 +981,7 @@ export async function executeRestoreItem() {
         if (prepared.targetChanged) {
             targetId = generateUniqueId();
             saveRestoreClaim(restoredId, { token, targetId });
-            if (claimedSource.restoreAttestationId) {
-                const rebound = await requestRestoreAuthorization(claimedSource, { token, targetId, current: restoreIsCurrent, action: 'rebind' });
-                if (rebound.kind !== 'allow') throw new Error('RESTORE_GENERATION_HOLD');
-                Object.assign(claimedSource, rebound.source);
-            } else await bindRestoreClaimTarget(restoredId, token, targetId, restoreIsCurrent);
+            await moveRestoreTarget(claimedSource, restoredId, { token, targetId }, restoreIsCurrent);
             stopIfSwitched();
             activeRestoreClaims.set(restoredId, { token, targetId });
             prepared = await applyClaimedRestoreToHistory(targetId, restoredId, token, itemToRestore, applyRestoreMergeInto, restoreIsCurrent, restoreClock);
@@ -799,155 +990,28 @@ export async function executeRestoreItem() {
         if (prepared.targetChanged || !prepared.item) throw new Error('RESTORE_TARGET_CHANGED');
         await rejectBlockedRestore(claimedSource, token);
         stopIfSwitched();
-        const callPatch = itemToRestore.callMarkTime && (!prepared.item.callMarkTime || itemToRestore.callMarkTime > prepared.item.callMarkTime)
-            ? { isCalled: itemToRestore.isCalled === true, callMark: itemToRestore.callMark || null, callMarkTime: itemToRestore.callMarkTime }
-            : null;
+        const callPatch = newerCallMarkOf(itemToRestore, prepared.item);
         const lostCodes = new Set(prepared.lost || []);
-        const closedMarks = barcodeEntriesOf(itemToRestore.barcodes).map(({ barcode }) => barcode)
-            .filter((barcode) => barcode && barcode.isClosed && !lostCodes.has(barcode.code) && pickupBarcodeKey(barcode.code))
-            .map((barcode) => ({ key: pickupBarcodeKey(barcode.code), phoneKey: getPickupPhoneKey(prepared.item), closed: true }));
+        const closedMarks = restoredPickupMarksOf(itemToRestore, prepared.item, lostCodes);
         const pickupMarks = trashReasonDeducted(claimedSource) ? closedMarks : [];
-        const journalKeys = (moneyKept ? closedMarks : pickupMarks).map((mark) => mark.key);
         const consumption = trashConsumptionOf(claimedSource, 'restore', restoreOwner, token, targetId);
         const finalization = { token, targetId, finalizedAt: getServerNow() };
-        if (pickupMarks.length && (moneyKept || !pickupJournal)) throw new Error('PICKUP_ADMISSION_FAILED');
-        if (pickupJournal && !(pickupJournal.setItem(targetId) && (!journalKeys.length || pickupJournal.add(revenueScanDate, journalKeys))
-            && pickupJournal.bindRestore(consumption, finalization, prepared.item, journalKeys))) {
-            if (!moneyKept) throw new Error('PICKUP_ADMISSION_FAILED');
-            pickupJournal.release();
-            pickupJournal = null;
-        }
+        const pickupPlan = { targetId, revenueScanDate, consumption, finalization, preparedItem: prepared.item, moneyKept, closedMarks, pickupMarks };
+        pickupJournal = bindRestorePickup(pickupJournal, pickupPlan);
         restoreBound = true;
         await finalizeClaimedRestore(restoredId, token, targetId, appliedRevenueDeltas, restoredLedgerKey, callPatch, lostCodes.size > 0 && !barcodeEntriesOf(prepared.item.barcodes).length,
             consumption, finalization, claimedSource);
         stopIfSwitched();
-        const restoredCollectedKeys = closedMarks.map((mark) => mark.key);
-        if (pickupJournal && !pickupJournal.confirm(pickupMarks.map((mark) => mark.key)) && !moneyKept) throw new Error('PICKUP_ADMISSION_FAILED');
-        const pickupApplied = pickupMarks.length ? markPickupBarcodes(revenueScanDate, pickupMarks, false, pickupContext) : null;
-        if (pickupApplied) pickupJournal.note(pickupApplied);
-        if (moneyKept && closedMarks.length) {
-            const phoneFollowed = healPickupKeysLeftRow(targetId, { scanDate: revenueScanDate, marks: closedMarks, existingOnly: true, commit: Promise.resolve(true),
-                context: pickupJournal ? pickupContext : capturePickupContext(revenueScanDate) });
-            if (pickupJournal) pickupJournal.note(phoneFollowed);
-        }
-        const collectedSync = restoredCollectedKeys.length
-            ? Promise.resolve(pickupApplied?.commit).catch(() => null).then(() => reconcileCollectedHistory(targetId, restoredCollectedKeys).catch(() => null))
-            : Promise.resolve(true);
-        const pickupSaved = await (pickupJournal ? pickupJournal.finish(collectedSync) : collectedSync.then(() => true));
+        const pickupSaved = await settleRestorePickup(pickupJournal, pickupContext, pickupPlan);
         stopIfSwitched();
         activeRestoreClaims.delete(restoredId);
         try { saveRestoreClaim(restoredId, null); } catch (e) {}
         if (!pickupJournal || pickupSaved) await clearRestoreFinalization(restoredId, token, restoreIsCurrent).catch(() => {});
         stopIfSwitched();
-        refreshCurrentHistoryView();
-        updateRecentPhonesList();
-        if (lostCodes.size) {
-            const lostList = [...lostCodes];
-            if (window.ZoeErrors) ZoeErrors.capture(new Error('Restore finished without codes that left the prepared row'), { zone: 'money', context: 'executeRestoreItem lost codes', itemId: restoredId, targetId, lostCount: lostList.length, lostBarcodes: lostList.slice(0, 20).join(' · ') });
-            showToast(restoreLostCodesText(lostList));
-        } else showToast(pickupSaved ? "✅ បានស្តារទិន្នន័យមកទីតាំងដើមវិញដោយសុវត្ថិភាព!" : "⏳ ស្តារបញ្ជីរួច — ស្ថិតិយកនៅរង់ចាំផ្ទៀងផ្ទាត់។");
+        showRestoreResult(restoredId, targetId, lostCodes, pickupSaved);
     } catch (error) {
         if (pickupJournal && !restoreBound && restoreIsCurrent()) pickupJournal.abort();
-        if (!restoreIsCurrent()) {
-            if (window.ZoeErrors) ZoeErrors.capture(new Error('Restore stopped after a database switch'), { zone: 'money', context: 'executeRestoreItem session switch', itemId: restoredId });
-            return;
-        }
-        if (error?.message === 'RESTORE_CLOCK_UNTRUSTED') {
-            showToast('⏳ នាឡិកាមិនទាន់បានផ្ទៀងផ្ទាត់។ សូមរង់ចាំ Sync ហើយសាកស្តារម្ដងទៀត។');
-            return;
-        }
-        if (error?.message === 'RESTORE_FINAL_UNKNOWN') {
-            if (window.ZoeErrors) ZoeErrors.capture(error, { zone: 'money', context: 'executeRestoreItem final result unknown', itemId: restoredId });
-            showToast('⏳ មិនទាន់អាចផ្ទៀងចម្លើយចុងក្រោយនៃការស្តារ។ សូមរង់ចាំ Sync — មិនបូកឬដកប្រាក់ម្ដងទៀតតាមការសន្មតទេ។');
-            return;
-        }
-        if (error?.message === 'RESTORE_GENERATION_HOLD') {
-            showToast('⏳ វដ្តធុងសំរាមនេះមិនទាន់បានផ្ទៀងផ្ទាត់។ ការស្តារត្រូវបានរក្សាទុករង់ចាំ Sync ដោយមិនសន្មតទិន្នន័យថ្មី។');
-            return;
-        }
-        if (error && (error.message === 'RESTORE_RECOVERY_REQUIRED' || error.message === 'RESTORE_CANCEL_PENDING')) {
-            if (error.message === 'RESTORE_RECOVERY_REQUIRED' && window.ZoeErrors) ZoeErrors.capture(new Error('Restore held: prepared row cannot be completed'), { zone: 'money', context: 'executeRestoreItem held', itemId: restoredId });
-            showToast(error.message === 'RESTORE_RECOVERY_REQUIRED' ? RESTORE_RECOVERY_REQUIRED_TEXT : '⏳ កំពុងបញ្ចប់ការបោះបង់ស្តារ។ សូមរង់ចាំ Sync។');
-            return;
-        }
-        if (error && error.message === 'RESTORE_ZTO_FINAL') {
-            showToast(ZTO_RESTORE_FINAL_TEXT);
-            return;
-        }
-        if (error && error.message === 'RESTORE_ZTO_UNVERIFIED') {
-            showToast('⚠️ មិនទាន់អាចផ្ទៀងផ្ទាត់ស្ថានភាព ZTO បាន។ សូមភ្ជាប់បណ្តាញ ហើយសាកស្តារម្តងទៀត។');
-            return;
-        }
-        if (error && error.message === 'RESTORE_ZTO_UNCONFIRMED') {
-            showToast(RESTORE_ZTO_UNCONFIRMED_TEXT);
-            return;
-        }
-        if (error && error.message === 'RESTORE_ZTO_NEEDS_LOOKUP') {
-            showToast(RESTORE_ZTO_NEEDS_LOOKUP_TEXT);
-            return;
-        }
-        if (error && error.message === 'RESTORE_SHOP_MODE_UNSYNCED') {
-            showToast(RESTORE_SHOP_MODE_UNSYNCED_TEXT);
-            return;
-        }
-        if (error && error.message === 'RESTORE_POLICY_UNSET') {
-            showToast(RESTORE_POLICY_UNSET_TEXT);
-            return;
-        }
-        if (error && error.message === 'RESTORE_AUTHORITY_UNSET') {
-            showToast(RESTORE_AUTHORITY_UNSET_TEXT);
-            return;
-        }
-        if (error && error.message === 'RESTORE_PROJECT_MISMATCH') {
-            showToast(RESTORE_PROJECT_MISMATCH_TEXT);
-            return;
-        }
-        if (error && error.message === 'RESTORE_LEDGER_PROOF_REQUIRED') {
-            showToast('⚠️ មិនទាន់អាចស្តារបាន៖ ខ្វះភស្តុតាងប្រាក់ដែលបានដកតាមថ្ងៃ ឬខែ។ សូមឱ្យអ្នកថែទាំពិនិត្យទិន្នន័យ មិនបូកប្រាក់តាមការសន្មតទេ។');
-            return;
-        }
-        if (error && error.message === 'RESTORE_LEDGER_PENDING') {
-            showToast('⏳ ការដកប្រាក់នៃកញ្ចប់នេះមិនទាន់បញ្ចប់នៅឧបករណ៍ដែលដក ឬសម្អាត — បើកឧបករណ៍នោះពេលមានបណ្តាញ រួចស្តារម្តងទៀត');
-            return;
-        }
-        if (error && error.message === 'RESTORE_LEDGER_UNSYNCED') {
-            showToast('⏳ ស្ថិតិចំណូលមិនទាន់ Sync — សូមរង់ចាំបន្តិច ហើយស្តារម្តងទៀត');
-            return;
-        }
-        const alreadyRestored = !!(error && (error.message === 'ALREADY_RESTORED' || error.message === 'RESTORE_CLAIM_LOST'));
-        const waitText = error && {
-            RESTORE_IN_PROGRESS: '⏳ ឧបករណ៍ផ្សេងកំពុងស្តារកញ្ចប់នេះ — សូមរង់ចាំ។ ក្រោយ 2 នាទីនៅមិនទាន់ចប់ ➜ សូមចុច ⏳🔄 ក្នុង 🗑️ ម្តងទៀត។',
-            ROW_OPERATION_BUSY: '⏳ បញ្ជីរបស់លេខទូរស័ព្ទនេះកំពុងបញ្ចូលកញ្ចប់ ឬផ្ទៀងប្រាក់ — សូមរង់ចាំបន្តិច រួចស្តារម្តងទៀត។',
-            RESTORE_TARGET_CHANGED: '⏳ បញ្ជីរបស់លេខទូរស័ព្ទនេះទើបប្តូរពីឧបករណ៍ផ្សេង — សូមស្តារម្តងទៀត។'
-        }[error.message];
-        if (alreadyRestored || error && error.message === 'RESTORE_IN_PROGRESS') {
-            activeRestoreClaims.delete(restoredId);
-            try { saveRestoreClaim(restoredId, null); } catch (e) {}
-        }
-        if (!alreadyRestored && !waitText) {
-            console.error("Restore failed: ", restoredId, error);
-            if (window.ZoeErrors) ZoeErrors.capture(error, { zone: 'money', context: "Restore failed: " });
-        }
-        try {
-            const historyBeforeRead = dataState.scanHistory;
-            const deletedBeforeRead = dataState.deletedItems;
-            const [histSnap, delSnap] = await dbOp(Promise.all([firebaseState.fb.get(firebaseState.dbRefHistory), firebaseState.fb.get(firebaseState.dbRefDeleted)]));
-            if (!restoreIsCurrent()) return;
-            if (dataState.scanHistory === historyBeforeRead) dataState.scanHistory = rawSnapshotToItemList(histSnap.val(), 'history').map(normalizeBarcodesOf);
-            if (dataState.deletedItems === deletedBeforeRead) dataState.deletedItems = rawSnapshotToItemList(delSnap.val(), 'deleted').map(normalizeBarcodesOf);
-        } catch (resyncError) {
-            if (!restoreIsCurrent()) return;
-            console.error("Resync after failed restore also failed: ", resyncError);
-            if (window.ZoeErrors) ZoeErrors.capture(resyncError, { zone: 'money', context: "Resync after failed restore also failed: " });
-        }
-        if (alreadyRestored) {
-            showToast("⚠️ ទិន្នន័យនេះត្រូវបានស្តារ ឬលុបចោលរួចហើយពី device ផ្សេង! ស្ថានភាពត្រូវបានធ្វើបច្ចុប្បន្នភាពវិញ។");
-        } else if (waitText) {
-            showToast(waitText);
-        } else {
-            showToast("❌ ស្តារទិន្នន័យបរាជ័យ! ទិន្នន័យនៅរក្សាទុកដោយសុវត្ថិភាព ហើយអាចសាកល្បងម្តងទៀតបាន។\n\nមូលហេតុ: " + (storageRefused(error) ? STORAGE_FULL_TEXT : error && error.message ? error.message : error));
-        }
-        refreshCurrentHistoryView();
+        if (!restoreRefusalShown(restoredId, error, restoreIsCurrent)) await resyncAfterFailedRestore(restoredId, error, restoreIsCurrent);
     } finally {
         if (pickupJournal) pickupJournal.release();
         restoreInFlight.delete(restoredId);

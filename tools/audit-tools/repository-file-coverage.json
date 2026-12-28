@@ -2716,6 +2716,12 @@
     "tools/audit-tools/zoew/tests/modal-nested-scroll-browser.test.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/restore-interruptions-firebase.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/restore-interruptions-supabase.test.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/second-tap-browser.test.ts": {
       "policy": "zoew-self-verification"
     },
@@ -3005,6 +3011,15 @@
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/helpers/scan-memory-sdk.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/helpers/shop-interruptions.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/helpers/shop-lab.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/helpers/shop-scenes.ts": {
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/helpers/unproven-writes.ts": {

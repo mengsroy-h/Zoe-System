@@ -123,7 +123,7 @@ Path, reason, flags and money behavior are defined only in the scenario table ab
 - Signed trash without the flag is gated immediately in the app and backfilled with the permanent block. Both backends require `restoreBlocked: true` beside every barcode `ztoSignedAt` in trash, with or without `trashMode` ⛔ never an exception for items without `trashMode` (`emu/supabase-rules-parity-test` · `emu/restore-deadlock-test`). The existing authenticated-client trust boundary still applies; these stamps are not cryptographic upstream attestations.
 
 - `trashReasonOf()` fallback: `isFromDeletion === true` ➜ `isClosed ? 'pickup' : 'delete'`; else `'remove'`.
-- ⛔ `executeRestoreItem()` deletes `itemToRestore.trashReason`, `trashMode`, `restoreBlocked`, `restoreAttestationId`, `restorePublication` and `ztoTerminalDecision` before writing to `zoew_scan_history_cod_dod`
+- ⛔ `refreshRestoredItem()` (called by `executeRestoreItem()`) deletes `itemToRestore.trashReason`, `trashMode`, `restoreBlocked`, `restoreAttestationId`, `restorePublication` and `ztoTerminalDecision` before writing to `zoew_scan_history_cod_dod`
   (`$other: { ".validate": false }` would reject the restore).
 - Table merging is display-only (key `trashGroupKeyOf()`: reason · phone · scanDate · time, each length-prefixed ⛔ never a separator join — a `~` in a field could merge two customers); 🔄/✖️ act on one `id` ⛔ no bulk
   restore/purge without a request.
@@ -137,8 +137,8 @@ Path, reason, flags and money behavior are defined only in the scenario table ab
 | `restoreClaimId` · `restoreClaimToken` · `restoreAddedCodes` | `zoew_scan_history_cod_dod` | trash (`stripHistoryOnlyMarkers`) |
 | `clearClaim` | `zoew_scan_history_cod_dod` | trash |
 | `trashClaim` · `trashClaimAt` (on each barcode) | `zoew_scan_history_cod_dod` | trash (`stripHistoryOnlyMarkers`) |
-| `restoreClaim` | `zoew_recently_deleted_cod_dod` | history (`executeRestoreItem`) |
-| `trashReason` · `trashMode` · `restoreBlocked` · `deletedAt` · `isFromDeletion` | `zoew_recently_deleted_cod_dod` | history (`executeRestoreItem`) |
+| `restoreClaim` | `zoew_recently_deleted_cod_dod` | history (`refreshRestoredItem`) |
+| `trashReason` · `trashMode` · `restoreBlocked` · `deletedAt` · `isFromDeletion` | `zoew_recently_deleted_cod_dod` | history (`refreshRestoredItem`) |
 
 - Cleanup, delete, remove and price edits skip items being restored (`itemHasRestoreMarkers()` in the transaction).
 - A history row carrying restore markers refuses close and reopen (`RESTORE_IN_PROGRESS_CLOSE_TEXT`) ➜ no pickup or collected mark lands on

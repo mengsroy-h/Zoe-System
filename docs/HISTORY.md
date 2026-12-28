@@ -64,6 +64,7 @@
 
 ### 🔍 Recovery និងចន្លោះការផ្ទៀង
 
+- 📦 **ស្តារ ហើយឧបករណ៍ផ្សេងលុបភ្លាម**៖ «យករួច» អាចខ្វះ ១ (លុយត្រូវ) ➜ PR ដាច់ ដែលមានតេស្តក្រហមជាមុន។
 - **📤 Publish rules Firebase 2.50.285 (ផ្នែក ២ A756)**៖ ម្ចាស់ Publish `firebase-database.rules.min.json` (២៥២ ០២១ byte) ក្នុង Console រាល់ project Firebase ➜ ផ្ទៀងថា Console ទទួល (ដែនថ្មី ២៥២ ១៦០) ➜ សាកទូរស័ព្ទពីរស្កេនលេខថ្មីដដែល ➜ ជួរតែមួយ។
 - **📧 Sentry ពេល ZTO បដិសេធ Sign 2.50.287 (ផ្នែក ២ A760)**៖ ព្រឹត្តិការណ៍ `zone: palm-sign` ទៅ Sentry រួច · alert rule ផ្ញើ mail សម្រាប់ tag នេះ រង់ចាំពាក្យម្ចាស់គម្រោង។
 - **🔓 PIN បន្តឯង 2.50.295 (A787)**៖ iPhone · Android ពិត ៖ ក្រោយ ៤ ម៉ោង ចុច Sign ➜ PIN ➜ ផ្ទាំង Sign និងកាមេរ៉ាបើក។
@@ -71,9 +72,9 @@
 - **Reset និងភស្តុតាងចាស់**៖ SQL ក្នុង `supabase/pending-production-sql/` ចូល migrations តែក្រោយ backup/drain; Production GC receipt ២ ថ្ងៃ។ Receipt ដែលបាត់ ឬ Firebase latest-day proof ដែល Reset ថ្មីជំនួស នៅ HOLD ៥ នាទី រួចបិទ (A999); epoch ដដែលមិនបញ្ជាក់ not-applied។ R2 hosted order នៅត្រូវផ្ទៀង។
 - **ភាពស៊ីគ្នា v2**៖ generation ០ ដែលគ្មានទាំង source និង terminal receipt, pickup packet ចាស់/no-plan និង receipt ខ្វះ/ជំនាន់ខុស នៅ HOLD។ RESTORE-consumed journal ខ្វះ current lifecycle ឬ keyed money proof នៅរក្សាទុក។ មិនអនុញ្ញាត tab/ឧបករណ៍ខុសកំណែធ្វើប្រតិបត្តិការលាយ។
 - **ការស្កេន legacy និង proof មិនពេញ**៖ legacy v1, committed-money/unknown-history និង membership conflict គ្មាន receipt នៅ PARTIAL/HOLD។ មិនមានការធានា automatic recovery គ្រប់ករណី; កុំសង delta ledger ឬដោះ registry claim ដោយទាយ។
-- **ថ្ងៃយកនៃការបិទពី ZTO (A568 · A569)**៖ ផ្ទៀងលើទូរស័ព្ទពិតក្រោយ 2.50.230 ៖ ✍️ Sign · auto-close · ទាញបញ្ជី · ការងារ Sign ដែលបិទ App ភ្លាម លើកញ្ចប់ដែល ZTO Sign ម្សិលមិញ ➜ «ចំណូលប្រចាំថ្ងៃ (តាមថ្ងៃយក)» ថ្ងៃម្សិលមិញ។ ទិន្នន័យចាស់បានកែលើ server តាមសំណើម្ចាស់ (archive ផ្នែក ៩ A568) ➜ ផ្ទៀងលើទូរស័ព្ទ ៖ «💵 ចំណូលប្រចាំថ្ងៃ (តាមថ្ងៃយក)» ថ្ងៃ 24 = ១៩ កញ្ចប់ (COD 80.01) · ថ្ងៃ 25 មិនមាន barcode ដែលម្ចាស់រាយការណ៍ · ថ្ងៃ 19–23 មានកញ្ចប់ដែល ZTO Sign ថ្ងៃនោះ។
+- **ថ្ងៃយកនៃការបិទពី ZTO (A568 · A569)**៖ ផ្ទៀងលើទូរស័ព្ទពិតក្រោយ 2.50.230 ៖ ✍️ Sign · auto-close · ទាញបញ្ជី · ការងារ Sign ដែលបិទ App ភ្លាម លើកញ្ចប់ដែល ZTO Sign ម្សិលមិញ ➜ «ចំណូលប្រចាំថ្ងៃ (តាមថ្ងៃយក)» ថ្ងៃម្សិលមិញ។ ទិន្នន័យចាស់កែរួចលើ server (archive ផ្នែក ៩ A568) ➜ ផ្ទៀងលើទូរស័ព្ទ ៖ ថ្ងៃ 24 = ១៩ កញ្ចប់ (COD 80.01) · ថ្ងៃ 25 មិនមាន barcode ដែលម្ចាស់រាយការណ៍ · ថ្ងៃ 19–23 មានកញ្ចប់ដែល ZTO Sign ថ្ងៃនោះ។
 - **ទិន្នន័យ pickup ចាស់**៖ ការជួសជុល pickup key លើជួរចាស់មានសញ្ញាស្តារ ប៉ុន្តែគ្មាន original Reset epoch/transition receipt នៅត្រូវ historical proof ឬការសម្រេចម្ចាស់តាម barcode; មិន recount ដោយទាយ។
-- **pickup journal ចូលនិវត្តន៍តាមភស្តុតាង server (A625)**៖ ម្ចាស់ជ្រើសជម្រើស ក (2026-12-13)។ ករណី ក កែរួចក្នុង A648 · ករណី ខ កែរួចក្នុង A654 (rules)។ នៅសល់ ៖ ក្រោយ Publish rules (A654) ផ្ទៀងលើហាង Firebase ពិត ៖ ថ្ងៃដែលមានកញ្ចប់យករួចស្រាប់ ➜ លុបជួរដែលមានកញ្ចប់បិទ ➜ 🔄 ស្តារ ➜ «យករួច» រាប់កញ្ចប់នោះវិញ ហើយសារ «កំពុងរង់ចាំផ្ទៀងផ្ទាត់» មិនជាប់។
+- **pickup journal ចូលនិវត្តន៍តាមភស្តុតាង server (A625)**៖ ករណី ក (A648) និង ខ (A654 rules) កែរួច។ នៅសល់ ៖ ក្រោយ Publish rules (A654) ផ្ទៀងលើហាង Firebase ពិត ៖ ថ្ងៃដែលមានកញ្ចប់យករួចស្រាប់ ➜ លុបជួរដែលមានកញ្ចប់បិទ ➜ 🔄 ស្តារ ➜ «យករួច» រាប់កញ្ចប់នោះវិញ ហើយសារ «កំពុងរង់ចាំផ្ទៀងផ្ទាត់» មិនជាប់។
 
 ### 📱 ការផ្ទៀង និងសកម្មភាពម្ចាស់គម្រោង
 
@@ -107,6 +108,18 @@
 - **Strict mode សកល**៖ private RTDB/transport/env, hardware audio/scanner handles និង producer/raw parameters នៅត្រូវធ្វើតាម module មុនបើក global flags។ តំបន់ LOCK គោរពលក្ខខណ្ឌឧបករណ៍ពិតតាម [CLAUDE](../CLAUDE.md); មើល [ផែនការ TypeScript](zoew/TYPESCRIPT.md#២-ផ្លូវតឹងបន្តិចម្តងៗ)។
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
+
+### ZoeW [2.50.321] — 2026-12-28 · 📦 ការស្តារពីធុងសំរាមបំបែកជាផ្នែកតូចៗ (ឥរិយាបថ App មិនប្តូរ)
+
+**ZoeW** (`zoew-v584` ➜ `zoew-v585`)។ ⛔ **ZoeKeyGen មិនប្រែ**។
+
+- **`src/features/restore.ts`** ៖ `executeRestoreItem()` ៣៤០ ➜ ១៤៦ បន្ទាត់។ ផ្នែកនីមួយៗជា function មានឈ្មោះ ក្នុងឯកសារដដែល វែងបំផុត ៦៩ បន្ទាត់។
+
+#### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
+
+- ចុច «ស្តារ» ➜ លុយ barcode «យករួច» និងសារលើអេក្រង់ ដូចដើម។
+- អ្នកយាម ៖ `tools/audit-tools/zoew/tests/restore-interruptions-firebase.test.ts` និង `tools/audit-tools/zoew/tests/restore-interruptions-supabase.test.ts` (ថ្មី ៧២)។
+- គ្មានសកម្មភាពដោយដៃ ៖ SQL · rules · env ទុកដដែល។
 
 ### ZoeW [2.50.320] — 2026-12-28 · 📦 ការសង្គ្រោះការសរសេររបស់ Supabase មានម្ចាស់ state តែមួយ (ឥរិយាបថ App មិនប្តូរ)
 
@@ -1051,6 +1064,17 @@ iPhone ៖ ផ្ទាំង Sign លេចមកដោយរលាយ (មិ�
 App បិទ ឬបណ្តាញដាច់ពេលការសម្អាតស្វ័យប្រវត្តិទើបចាប់ផ្តើមលើថ្ងៃ ឬខែដែលគ្មាន ring ➜ បើកវិញ ការស្កេន និងការរក្សាទុកដំណើរការធម្មតា (មុននេះ ៖ ហាង Firebase ពេលឧបករណ៍ផ្សេងស្កេនថ្ងៃនោះមុនបើកវិញ ឬឧបករណ៍គ្មាន Web Locks ➜ រាល់ការសរសេរ «រង់ចាំផ្ទៀងផ្ទាត់» រហូតម្ចាស់ចុច ☰ ឧបករណ៍ ➜ «លុបការសរសេររង់ចាំ» · ហាង Supabase ៖ ការផ្ញើម្តងទៀតត្រូវបដិសេធ ឬបើកវិញក្រោយ ២៤ ម៉ោងហើយថ្ងៃនោះប្រែ ➜ ដូចគ្នា)។ អ្នកយាម ៖ `tools/audit-tools/zoew/tests/cleanup-anchor-recovery.test.ts` (ថ្មី ១៣ ករណី · `cleanupLedgerPrior()` · `commitDailyRevenueDelta()` ពិត · Firebase `withTransactionOutcomeResolution` + native write recovery · Supabase adapter ពិត) ៖ `main` `d91ae18` FAIL ៦ · វិធី `txAdvisory` (`ad6b0cb`) FAIL ៧ លើ ១១ ករណីដំបូង · ក្រោយកែ 13/13។ សកម្មភាពដោយដៃ ៖ គ្មាន។ ជួរ anchor ដែល 2.50.264 កត់រួចលើឧបករណ៍សាកល្បង មានរាងដូចគ្នា ➜ បើក 2.50.265 ម្តង ➜ recovery ដោះស្រាយដោយខ្លួនឯង។ ករណីដែលនៅសល់ (ការសរសេរ ledger ផ្សេងគណនាលើ anchor ហើយ anchor មិនដែលចុះ ហើយឧបករណ៍ផ្សេងប្តូរថ្ងៃនោះមុនបើកវិញ) នៅ HOLD ដូចមុន ➜ «លុបការសរសេររង់ចាំ»។
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
+
+### 2026-12-28 · សំណើម្ចាស់គម្រោង ៖ បំបែក function វែង ៤ · ទី ១ `executeRestoreItem()` (ZoeW 2.50.321)
+
+- **ហាងសាកល្បង** (`helpers/shop-lab.ts` ថ្មី) ៖ App ទាំងមូលរត់លើ Server ក្លែង ដែលអានច្បាប់ពី `firebase-database.rules.json` ពិត ទាំង Firebase និង Supabase។ ឧបករណ៍នីមួយៗមាន cache · journal · នាឡិកាផ្ទាល់ខ្លួន។
+- **តេស្តលើកូដចាស់មុនផ្លាស់** ៖ ធុងសំរាម ៤ បែប (ដក barcode បើក · ដកយករួច · ដកចុងក្រោយ · លុបកញ្ចប់យករួច) គុណនឹងរឿងរំខាន ៩ (អ៊ីនធឺណិតដាច់ ឬ App បិទ មុន និងក្រោយ Server ទទួល · ប្តូរហាង · ប្តូរគណនី · ឧបករណ៍ទី ២ ស្តារព្រមគ្នា ឬបន្តជំនួសឧបករណ៍ទី ១ ដែលបាត់ · លេខទូរស័ព្ទរបស់កញ្ចប់ប្តូរ) នៅ **គ្រប់** ការហៅ Server ➜ លុយត្រឡប់ម្តងគត់ ហាងផ្សេងមិនប៉ះ។
+- **ធៀបចាស់ និងថ្មី** ៖ ៦ ០០០ លំដាប់ចៃដន្យ (២៥៩ ០១៣ ការហៅ Server) មានរហូតដល់ ៣ ឧបករណ៍ ស្តារ · ដក · លុប · បិទ · ដាច់ · ប្តូរហាង លាយគ្នា ➜ លំដាប់សរសេរ · ទិន្នន័យ Server · ទិន្នន័យទូរស័ព្ទ · សារលើអេក្រង់ ខុស ០។
+- **ធ្វើឲ្យខូច** ៖ ២៦ បែប ➜ ចាប់បាន ១៨ ៖ ១៤ ដោយលំដាប់ចៃដន្យ · ៤ ដោយតេស្តចាស់ និង checker។ ៨ នៅសល់ជាការការពារស្ទួន ឬផ្លូវ ZTO (ឧទាហរណ៍ `release()` ម្តងទៀតក្នុង `finally`) មានភស្តុតាងតែការធៀបបន្ទាត់។
+- **Checker** ៖ `payload-schema` និង `trash-modal-test` ឥឡូវទាមទារឲ្យ `executeRestoreItem()` ហៅ `refreshRestoredItem()` មុនសរសេរចូលប្រវត្តិ។ `payload-schema` ក៏ទាមទារ `delete` ច្បាស់សម្រាប់ field ធុងសំរាមនីមួយៗ ៖ ដក `delete` ណាមួយក្នុង ១០ ➜ ក្រហម (មុននេះចាប់បាន ៥)។ `policy-test` · `money-guardian-test` · `daily-collected-test` · `emu/restore-mutation-emu-test` អានផ្នែកថ្មី។ `structure-ratchet.test.ts` អនុញ្ញាត function វែងត្រឹម ២៦។
+- **ការរង់ចាំ** ៖ គ្មានការហៅ Server ថ្មី។ ផ្នែក async ៣ (`rejectAppliedRestore` · `moveRestoreTarget` · `resyncAfterFailedRestore`) បន្ថែមតែ microtask។
+- **ឃើញ មិនទាន់កែ** ៖ ឧបករណ៍ផ្សេងលុបកញ្ចប់ទាំងមូលក្នុងប្រហែលកន្លះវិនាទី មុនឧបករណ៍ដែលស្តារកត់ «យករួច» ➜ «យករួច» ខ្វះ ១ (លុយត្រូវ)។ កូដចាស់ និងថ្មីដូចគ្នា ៖ ៥ ក្នុង ៦៧០ ករណីដែលផ្តោតលើចន្លោះនោះ។
+- **ដែនកំណត់** ៖ លំដាប់ចៃដន្យមិនហៅ ZTO ពិត ៖ សារបដិសេធរបស់ ZTO ផ្ទៀងដោយតេស្តចាស់ និងការធៀបបន្ទាត់។
 
 ### 2026-12-28 · CI ជាប់ ២៥ នាទីលើ Android 8 ដោយគ្មានមូលហេតុ ៖ `adb` គ្មានកំណត់ពេល (`tools/audit-tools/` តែប៉ុណ្ណោះ ➜ គ្មានការឡើងកំណែ)
 
@@ -2510,6 +2534,8 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/report-import-dialog.test.tsx` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/restore-attestation-rules-scope.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/restore-cycle-money.test.ts` | ផ្នែក ២ | — |
+| `tools/audit-tools/zoew/tests/restore-interruptions-firebase.test.ts` | ផ្នែក ១ | — |
+| `tools/audit-tools/zoew/tests/restore-interruptions-supabase.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/restore-merge-origin.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/restore-prepared-retry.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/restore-resync-read-gate.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |

@@ -9,7 +9,7 @@ export type Prepared = { lab: ShopLab; calls: number; start: (device: Device) =>
 /** ការងារមួយរបស់បុគ្គលិក ៖ ឆាក · របៀបចុចលើទិន្នន័យដែលឆាកបង្កើត · ពេលណានៅសល់ត្រូវធ្វើ។ */
 export type Task = { title: string; scenes: Record<string, Scene>; on: (lab: ShopLab, scene: Scene) => Pick<Prepared, 'start' | 'left'> };
 
-const ROW = 'id_1758000000001_aaaa1';
+export const ROW = 'id_1758000000001_aaaa1';
 const BORN = LAB_NOW - 3600000;
 const LEDGER = { codDollar: 100, dodDollar: 20, totalCount: 10 };
 const FULL = { daily: [100, 20, 10], monthly: [100, 20, 10] };

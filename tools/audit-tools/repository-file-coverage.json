@@ -2725,6 +2725,12 @@
     "tools/audit-tools/zoew/tests/remove-interruptions-firebase.test.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/late-return-firebase.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/late-return-supabase.test.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/remove-interruptions-supabase.test.ts": {
       "policy": "zoew-self-verification"
     },
@@ -3023,6 +3029,9 @@
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/helpers/shop-lab.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/helpers/shop-late-return.ts": {
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/helpers/shop-scenes.ts": {

@@ -2,7 +2,7 @@
 paths:
   - "ZoeW/src/domain/{pickup,pickup-reset-proof,pickup-cleanup-batch,cleanup,collected,registry,registry-purge-proof,trash-claim,trash-generation,ledger,barcode,origin-hold,package-count-guard,statistics,time-limits,trash-reason}.ts"
   - "ZoeW/src/features/{barcode-ops,restore,trash,clear-history,scan-remove,origin-probe,session,zto-status,stats-modals,package-count-guard}.ts"
-  - "ZoeW/src/services/{pickup-reset,registry-purge,evidence-retention,trash-generation,zto-shop-sweep,history-write}.ts"
+  - "ZoeW/src/services/{pickup-reset,registry-purge,supabase-batch-rpc,supabase-pickup-reset-rpc,evidence-retention,trash-generation,zto-shop-sweep,history-write}.ts"
   - "supabase/migrations/**"
   - "firebase-database.rules.json"
   - "tools/audit-tools/{pickup,cleanup,registry,returned,partial,trash}*"

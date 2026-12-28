@@ -66,6 +66,18 @@ export interface SupabaseDatabase extends BackendDatabaseFeatures {
     snapshotState(): { cursor: number; docs: Record<string, unknown> };
 }
 
+export type SupabaseReplyDoc = { r: string; k: string; v?: unknown; s?: number };
+
+export type SupabaseRpc = <R>(fn: string, args: Record<string, unknown>, intent?: unknown, unjournaled?: boolean, writeTopic?: string, ownerCurrent?: () => boolean) => Promise<R>;
+
+export interface SupabaseSessionView {
+    readonly closed: boolean;
+    readonly authed: boolean;
+    readonly sessionEpoch: number;
+    readonly authScope: string | null;
+    readonly tenantTopic: string | null;
+}
+
 export interface SupabaseApp extends BackendApp {
     options: BackendConfig;
     _transport: ReturnType<typeof createSupabaseTransport>;

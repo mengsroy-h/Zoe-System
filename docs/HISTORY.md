@@ -108,6 +108,19 @@
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
 
+### ZoeW [2.50.318] — 2026-12-28 · 📦 RPC ក្រុម និង Reset «យករួច» របស់ Supabase នៅឯកសារផ្ទាល់ខ្លួន (ឥរិយាបថ App មិនប្តូរ)
+
+**ZoeW** (`zoew-v581` ➜ `zoew-v582`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ ហាង Firebase មិនឆ្លងកាត់កូដនេះ។
+
+- **`src/services/supabase-batch-rpc.ts`** (ថ្មី) `createBatchRpc()` ៖ `findBarcodeHolders` · `commitScanOperations` · `cleanupPickupBatch`។
+- **`src/services/supabase-pickup-reset-rpc.ts`** (ថ្មី) `createPickupResetRpc()` ៖ `executePickupReset` · `pickupResetStatus`។
+
+#### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
+
+- អ្នកប្រើមិនឃើញអ្វីប្លែក ៖ ស្កេន សម្អាតយករួច និង Reset ផ្ញើសំណើដដែល តាមលំដាប់ដដែល។
+- អ្នកយាម ៖ `tools/audit-tools/zoew/tests/supabase-batch-rpc.test.ts` (ថ្មី ៥៩) · `supabase-pickup-reset-rpc.test.ts` (ថ្មី ៤២)។
+- **ធ្វើដោយដៃ** ៖ គ្មាន។
+
 ### ZoeW [2.50.317] — 2026-12-28 · ♻️ ច្បាប់អានសញ្ញា «កំពុងស្តារ» រស់នៅ `src/domain` (ឥរិយាបថ App មិនប្តូរ)
 
 **ZoeW** (`zoew-v580` ➜ `zoew-v581`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ ការស្តារ ការសម្អាត និងការរាប់ «យករួច» ដូចដើម។
@@ -1014,6 +1027,15 @@ iPhone ៖ ផ្ទាំង Sign លេចមកដោយរលាយ (មិ�
 App បិទ ឬបណ្តាញដាច់ពេលការសម្អាតស្វ័យប្រវត្តិទើបចាប់ផ្តើមលើថ្ងៃ ឬខែដែលគ្មាន ring ➜ បើកវិញ ការស្កេន និងការរក្សាទុកដំណើរការធម្មតា (មុននេះ ៖ ហាង Firebase ពេលឧបករណ៍ផ្សេងស្កេនថ្ងៃនោះមុនបើកវិញ ឬឧបករណ៍គ្មាន Web Locks ➜ រាល់ការសរសេរ «រង់ចាំផ្ទៀងផ្ទាត់» រហូតម្ចាស់ចុច ☰ ឧបករណ៍ ➜ «លុបការសរសេររង់ចាំ» · ហាង Supabase ៖ ការផ្ញើម្តងទៀតត្រូវបដិសេធ ឬបើកវិញក្រោយ ២៤ ម៉ោងហើយថ្ងៃនោះប្រែ ➜ ដូចគ្នា)។ អ្នកយាម ៖ `tools/audit-tools/zoew/tests/cleanup-anchor-recovery.test.ts` (ថ្មី ១៣ ករណី · `cleanupLedgerPrior()` · `commitDailyRevenueDelta()` ពិត · Firebase `withTransactionOutcomeResolution` + native write recovery · Supabase adapter ពិត) ៖ `main` `d91ae18` FAIL ៦ · វិធី `txAdvisory` (`ad6b0cb`) FAIL ៧ លើ ១១ ករណីដំបូង · ក្រោយកែ 13/13។ សកម្មភាពដោយដៃ ៖ គ្មាន។ ជួរ anchor ដែល 2.50.264 កត់រួចលើឧបករណ៍សាកល្បង មានរាងដូចគ្នា ➜ បើក 2.50.265 ម្តង ➜ recovery ដោះស្រាយដោយខ្លួនឯង។ ករណីដែលនៅសល់ (ការសរសេរ ledger ផ្សេងគណនាលើ anchor ហើយ anchor មិនដែលចុះ ហើយឧបករណ៍ផ្សេងប្តូរថ្ងៃនោះមុនបើកវិញ) នៅ HOLD ដូចមុន ➜ «លុបការសរសេររង់ចាំ»។
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
+
+### 2026-12-28 · សំណើម្ចាស់គម្រោង ៖ បំបែក `createSupabaseDatabase()` បន្ត · ជំហាន ៥ RPC ក្រុម និង Reset (ZoeW 2.50.318)
+
+- **វិសាលភាពថ្មី** ៖ ជំហាន ៤ បញ្ឈប់ត្រឹម ១៩៨២ បន្ទាត់។ ម្ចាស់សុំបន្តបី PR ៖ RPC ក្រុម និង Reset ➜ `runTransaction` ➜ `recoverWrites` ជាមួយ state សង្គ្រោះ។ ជំហាននេះ ១៩៨២ ➜ ១៧៨៦។
+- **ចន្លោះដែលរកឃើញពេលសរសេរតេស្តលើកូដចាស់** ៖ `sessionEpoch` ឡើងតែពេលប្តូរហាង ប្តូរគណនី ឬចាកចេញ។ `setAuthed(false)` និង `setTenantTopic(null)` មិនប៉ះវាទេ ➜ ការធៀប scope និង topic ជាទ្វារតែមួយនៅទីនោះ។ គ្មានតេស្តណាវាស់វា ឬវាស់ការចូលគណនីដដែលវិញពេលចម្លើយចាស់នៅតាមផ្លូវ។
+- **ធ្វើឲ្យខូច** ៧៤ បែប ➜ ចាប់បាន ៦៣។ ១១ ដែលនៅសល់ ៖ ៣ ត្រួតជាមួយទ្វារបន្ទាប់ · ២ ត្រួតជាមួយការពិនិត្យក្នុង `rpc()` · ៤ ជា `authed` និង scope ដែលជំនួសគ្នា · ១ ទាញលើសម្តងក្រោយ session ចាស់ · ១ ចម្លងតម្លៃដែល `exportVal()` ចម្លងរួច។
+- **Getter** ៖ ចម្លង `closed` · `authed` · `sessionEpoch` · `authScope` ឬ `tenantTopic` ពេលបង្កើត ➜ តេស្តក្រហមទាំង ៥។
+- **ធៀបចាស់ និងថ្មី** ៖ ២០ ០០០ លំដាប់ចៃដន្យលើ adapter ទាំងមូល ➜ ខុស ០។ លំដាប់មាន tab ពីរជាមួយ Web Locks · journal ពេញ · បិទ App កណ្តាលការសរសេរ · ដាច់មុន និងក្រោយ Server ទទួល · ប្តូរគណនី និងហាង។
+- **ស្នូលលុយ** ៖ `enqueueWrite` · `recoverWrites` · `runTransaction` · `runSync` · `applyPull` · `rpc` គ្មានតួអក្សរប្រែ។ `writeSeq` នៅកន្លែងដើម ហើយ Reset ឡើងវាតាម `nextWriteSeq()`។
 
 ### 2026-12-28 · សំណើម្ចាស់គម្រោង ៖ កាត់ import ពី `src/domain` ឡើងលើ · ជំហាន ៣ សញ្ញាស្តារ (ZoeW 2.50.317)
 
@@ -2521,6 +2543,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/supabase-batch-concurrency.pg.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/supabase-batch-reply-linear.pg.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/supabase-batch-reply.test.ts` | ផ្នែក ២ | — |
+| `tools/audit-tools/zoew/tests/supabase-batch-rpc.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/supabase-business-audit.pg.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/supabase-clock-skew.test.ts` | — | ផ្នែក ៧ |
 | `tools/audit-tools/zoew/tests/supabase-companion-ring-evicted.test.ts` | ផ្នែក ២ | — |
@@ -2550,6 +2573,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/supabase-pickup-cleanup.pg.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/supabase-pickup-reset-applied.pg.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/supabase-pickup-reset-paired-sdk.pg.test.ts` | — | ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/supabase-pickup-reset-rpc.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/supabase-poll-starvation.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/supabase-probe-session-cleanup.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/supabase-pull-paging.test.ts` | — | ផ្នែក ៧ |

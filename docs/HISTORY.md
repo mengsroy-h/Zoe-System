@@ -108,6 +108,18 @@
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
 
+### ZoeW [2.50.316] — 2026-12-28 · 🧹 Type តឹងសម្រាប់ការសម្អាតស្វ័យប្រវត្តិ (ឥរិយាបថ App មិនប្តូរ)
+
+**ZoeW** (`zoew-v579` ➜ `zoew-v580`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ កញ្ចប់ចូលធុងសំរាម ការកាត់លុយ និងការបោសធុងសំរាមធ្វើតាមច្បាប់ដដែល។
+
+- **`src/domain/cleanup.ts`** ៖ កំណត់ត្រាសម្អាត សាលក្រមទីតាំងធុងសំរាម ការកាត់លុយ និងការបោសធុងសំរាមមាន type ច្បាស់។ `ledger.ts` និង `services/trash-generation.ts` ប្តូរតែ type។
+- **គ្រប់ឯកសារក្នុង `src/domain` ឆ្លង type តឹងហើយ** ៖ បញ្ជីលើកលែងទទេ។
+
+#### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
+
+- អ្នកយាម ៖ `domain-strict-check.mjs` ពិនិត្យ `src/domain` ទាំងមូល ហើយ `domain-strict-check.test.ts` ក្រហមពេលបញ្ជីលើកលែងមានឈ្មោះណាមួយ។
+- **ធ្វើដោយដៃ** ៖ គ្មាន។
+
 ### ZoeW [2.50.315] — 2026-12-28 · 📦 Type តឹងសម្រាប់ស្ថិតិ «យករួច» (ឥរិយាបថ App មិនប្តូរ)
 
 **ZoeW** (`zoew-v578` ➜ `zoew-v579`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ ការបិទ ការបើកវិញ Reset និងការស្ដារ រាប់ចំនួនកញ្ចប់ដដែល។
@@ -991,6 +1003,19 @@ iPhone ៖ ផ្ទាំង Sign លេចមកដោយរលាយ (មិ�
 App បិទ ឬបណ្តាញដាច់ពេលការសម្អាតស្វ័យប្រវត្តិទើបចាប់ផ្តើមលើថ្ងៃ ឬខែដែលគ្មាន ring ➜ បើកវិញ ការស្កេន និងការរក្សាទុកដំណើរការធម្មតា (មុននេះ ៖ ហាង Firebase ពេលឧបករណ៍ផ្សេងស្កេនថ្ងៃនោះមុនបើកវិញ ឬឧបករណ៍គ្មាន Web Locks ➜ រាល់ការសរសេរ «រង់ចាំផ្ទៀងផ្ទាត់» រហូតម្ចាស់ចុច ☰ ឧបករណ៍ ➜ «លុបការសរសេររង់ចាំ» · ហាង Supabase ៖ ការផ្ញើម្តងទៀតត្រូវបដិសេធ ឬបើកវិញក្រោយ ២៤ ម៉ោងហើយថ្ងៃនោះប្រែ ➜ ដូចគ្នា)។ អ្នកយាម ៖ `tools/audit-tools/zoew/tests/cleanup-anchor-recovery.test.ts` (ថ្មី ១៣ ករណី · `cleanupLedgerPrior()` · `commitDailyRevenueDelta()` ពិត · Firebase `withTransactionOutcomeResolution` + native write recovery · Supabase adapter ពិត) ៖ `main` `d91ae18` FAIL ៦ · វិធី `txAdvisory` (`ad6b0cb`) FAIL ៧ លើ ១១ ករណីដំបូង · ក្រោយកែ 13/13។ សកម្មភាពដោយដៃ ៖ គ្មាន។ ជួរ anchor ដែល 2.50.264 កត់រួចលើឧបករណ៍សាកល្បង មានរាងដូចគ្នា ➜ បើក 2.50.265 ម្តង ➜ recovery ដោះស្រាយដោយខ្លួនឯង។ ករណីដែលនៅសល់ (ការសរសេរ ledger ផ្សេងគណនាលើ anchor ហើយ anchor មិនដែលចុះ ហើយឧបករណ៍ផ្សេងប្តូរថ្ងៃនោះមុនបើកវិញ) នៅ HOLD ដូចមុន ➜ «លុបការសរសេររង់ចាំ»។
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
+
+### 2026-12-28 · សំណើម្ចាស់គម្រោង ៖ `src/domain` ឆ្លង type តឹង · ជំហាន ៦ ការសម្អាត (ZoeW 2.50.316)
+
+- **លេខវាស់** ៖ `cleanup` ៣២៧ កំហុស ➜ ០ · ឯកសារទាំង ២២ ក្នុង `src/domain` គ្មានការលើកលែង។ រកមិនឃើញកំហុសសម្អាតពិតទេ។
+- **កំហុសមានឈ្មោះ ៩** ៖ `CLEANUP_FLIP_BACKEND_MISSING` · `CLEANUP_PRIOR_BACKEND_MISSING` · `CLEANUP_REVENUE_MISSING` · `CLEANUP_HISTORY_BACKEND_MISSING` · `CLEANUP_KEPT_BACKEND_MISSING` · `CLEANUP_REMARK_BACKEND_MISSING` · `CLEANUP_RESUME_BACKEND_MISSING` · `CLEANUP_RESTORE_BACKEND_MISSING` · `CLEANUP_CLAIM_BACKEND_MISSING` ➜ ជំនួស `TypeError` ដែល JavaScript បោះពេលអានតម្លៃទទេ។
+- **អាន SDK ម្តងទៀតរាល់ការហៅ** ៖ `cleanupHistoryForRecovery()` · `remarkCleanupCollectedKept()` · `restoreClaimedItemToScanHistory()` អាចរង់ចាំយូរ ➜ ⛔ មិនចាប់ SDK ទុកមុន `await` ព្រោះ session អាចប្តូរ។
+- **Type ទូលាយសម្រាប់តេស្តចាស់** ៖ `CleanupSlotPlan` · `PurgeOwner` · `CleanupRow` ទុកវាលខ្លះជាជម្រើស ➜ តេស្តចាស់មិនប្តូរសោះ។
+- **ប្រៀបធៀបលទ្ធផល** ៖ ១៥ ជុំចៃដន្យ ➜ ៥៣៨ ៩៤៩ បន្ទាត់ដូចគ្នា (សម្អាត · ដោះស្រាយការងារកាត់ផ្តាច់ · បោសធុងសំរាម · កាត់លុយហើយបង្វិល · ភស្តុតាងស្ដារ) លើ SDK ក្លែងដែលយឺត ឆ្លើយបាត់ បដិសេធ ឬឲ្យឧបករណ៍ផ្សេងកែជួរកណ្តាលទី។ វាទៅដល់ ២៣៣៥ ក្នុង ២៦៦៧ ចំណុច ➜ ចំណុចដែលនៅសល់ភាគច្រើនជា `return` ដើម function។
+- **JS ដែល compile រួច** ៖ ធៀបមួយបន្ទាត់ៗរវាងកំណែទាំងពីរ ➜ ខុសតែការពិនិត្យតម្លៃទទេ `window.ZoeErrors` និងការអានតម្លៃម្តងដាក់ក្នុងអថេរ · `ledger.ts` និង `trash-generation.ts` ចេញ JS ដដែលទាំងស្រុង។
+- **កំហុសសាក ១៧** ៖ ការធៀបឃើញទាំង ១៧ លើកូដចុងក្រោយ។ ការសាកមុននោះ កំហុស ២ ក្នុង `undoCleanupLedgerKeyed()` រួចពីការធៀប ➜ JS របស់ function នោះមិនប្តូរ ហើយតេស្ត `cleanup-ledger-key.test.ts` យាមវា។
+- **`policy-test.js` ក្រហមលើការព្រាងដំបូង** ៖ អថេរថ្មី `claimedBarcodes` ប្តូរបន្ទាត់ `trashItem.barcodes.map(…)` ដែល checker ស្រង់ ➜ ដាក់ type `ClaimedParcel` ហើយរក្សាបន្ទាត់ដើម · checker មិនប្តូរ។
+- **`money-guardian-test.js` 1/7 ក្រហមក្នុង CI** ៖ `claimAndCleanupItem()` ប្តូរទៅ `window.ZoeErrors.capture` ៧ កន្លែង ➜ checker រាប់ការរាយការណ៍កំហុសលុយបាន ១៧ ក្នុងកម្រិតទាបបំផុត ១៨។ ឥឡូវលក្ខខណ្ឌពិនិត្យ `ZoeErrors` បន្ថែម ហើយការហៅនៅជា `ZoeErrors.capture(` ដូចដើម ➜ រាប់បាន ២៤ ដូច `2.50.315` · `secret-hygiene.js` ក៏នៅឃើញវា · checker ទាំងពីរមិនប្តូរ។ ⛔ កុំប្រើ `window.ZoeErrors.capture` ឬ `ZoeErrors?.capture` ក្នុង function លុយ។
+- **`src/domain` ចប់** ៖ គ្មានឯកសារណានៅសល់។
 
 ### 2026-12-28 · សំណើម្ចាស់គម្រោង ៖ `src/domain` ឆ្លង type តឹង · ជំហាន ៥ «យករួច» (ZoeW 2.50.315)
 
@@ -1952,7 +1977,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `pickup-ledger-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៩ |
 | `pickup-reset-test` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៩ |
 | `pin-prompt-test` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ៤ · ផ្នែក ៨ · ផ្នែក ៩ |
-| `policy-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៦ · ផ្នែក ៨ · ផ្នែក ៩ |
+| `policy-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៦ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `price-edit-abort-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៦ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `raw-read-shape-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៤ · ផ្នែក ៩ |
 | `react-view` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៦ · ផ្នែក ៨ · ផ្នែក ៩ |

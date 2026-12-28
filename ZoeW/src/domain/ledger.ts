@@ -13,7 +13,7 @@ type LedgerNode = LedgerBucketView | LedgerMap;
 type LedgerRing = Record<string, number>;
 type LedgerTokens = readonly string[] | null | undefined;
 type LedgerWitness = 'applied' | 'not-applied' | null;
-type LedgerAmounts = { cod?: LedgerValue; dod?: LedgerValue; count?: LedgerValue };
+export type LedgerAmounts = { cod?: LedgerValue; dod?: LedgerValue; count?: LedgerValue };
 type LedgerDeductionView = LedgerAmounts & { at?: unknown; back?: unknown; undo?: unknown };
 type LedgerApplied = LedgerDelta & { memoryCompensated?: boolean };
 type OperationCurrent = () => boolean;

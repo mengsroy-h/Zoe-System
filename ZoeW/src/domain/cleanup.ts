@@ -4,8 +4,11 @@ import { trashConsumptionSame, trashConsumptionValid, trashGenerationOf, trashSo
 import { allocateTrashGeneration, captureTrashGenerationOwner, readTrashConsumption, trashGenerationOwnerCurrent } from '../services/trash-generation';
 import { purgeTrashWithRegistry } from '../services/registry-purge';
 import { rowOperationActive } from '../services/row-operation-lock';
-import type { DeletedParcelRow, ParcelRow } from './parcel';
-import type { PickupContext } from './statistics';
+import type { TrashConsumption } from './trash-generation';
+import type { TrashGenerationOwner } from '../services/trash-generation';
+import type { BackendDatabase, BackendReference, BackendSdk, BackendSnapshot, BackendTransactionResult } from '../services/backend-types';
+import type { DeletedParcelRow, ParcelBarcode, ParcelRow } from './parcel';
+import type { CollectedMark, LedgerBucketView, PickupContext } from './statistics';
 import { dataState, firebaseState, ztoState } from '../core/state';
 import { captureClockOperation, cleanupClockIsTrustworthy, getServerClockBounds, getServerNow } from '../core/clock';
 import { elapsedSince } from '../core/elapsed';
@@ -16,6 +19,7 @@ import { getFormattedDate } from '../core/timezone';
 import { settleRowCloseState, stripTrashClaim, barcodeAbandonIsRipe, barcodeCloseIsRipe, barcodeReturnCounts, barcodeSignBasis, itemAbandonRipeAt, barcodeEntriesOf, ensureBarcodeArrayForItem, itemHasRestoreMarkers, normalizeBarcodesOf, parseTimestampFromId, stampTrashPolicy, stripHistoryOnlyMarkers, recalcItemMoneyFromBarcodes } from './barcode';
 import { collectedDayOfStamp, collectedMarkValueOf, collectedMarksFor, collectedRetentionCutoffKey, collectedSettleHeld, markCollectedRevenue, reconcileCollectedHistory, runAutomaticCollectedCleanup } from './collected';
 import { commitLedgerEventStep, ledgerDedOf, ledgerEventToken, ledgerMonthTrimmed, ledgerOpRing, ledgerRecordTokens, ledgerTokenSeen } from './ledger';
+import type { LedgerAmounts } from './ledger';
 import { capturePickupContext, pickupContextIsCurrent, commitPickupMarks, getPickupPhoneKey, pickupBarcodeKey, pickupCopyMarks, resumePickupIntents } from './pickup';
 import { flushPendingRegistryReleases } from './registry';
 import { releaseStaleClearHistoryClaim } from '../features/clear-history';
@@ -36,11 +40,90 @@ import { trashReasonOf } from './trash-reason';
 import { pickupCleanupBatch, runServerPickupCleanup, serverPickupCleanupReady } from './pickup-cleanup-batch';
 import { sweepScanRowClaims } from '../services/scan-row-claim';
 
-export const cleanupInFlight = new Set();
+type CleanupRow = DeletedParcelRow | null | undefined;
+type CleanupTrash = DeletedParcelRow & { id: string };
+type ClaimedParcel = DeletedParcelRow & { barcodes: ParcelBarcode[] };
+type ClaimedTrash = ClaimedParcel & { id: string };
+type CleanupBarcode = ParcelBarcode | null | undefined;
+type CleanupFields = Record<string, unknown>;
+type CleanupHoldOf = (barcode: CleanupBarcode) => number;
+type CleanupCurrent = () => boolean;
+type CleanupOwner = TrashGenerationOwner | null | undefined;
+type CleanupFailure = { code?: unknown; message?: unknown; txOutcome?: unknown; trashNotSent?: unknown } | null | undefined;
+type CleanupLedgerPrior = { d: string[]; m: string[] };
+type CleanupLedgerMonths = Partial<Record<string, LedgerBucketView>>;
+type CleanupLedgerNode = LedgerBucketView | CleanupLedgerMonths;
+type CleanupLedgerUpdater = { (latest: CleanupLedgerNode | null): CleanupLedgerNode | undefined; txOutcomeWitness?: (server: CleanupLedgerNode | null) => 'applied' | 'not-applied' | null };
+type CleanupKept = { id: string | undefined; trash: boolean; closed: boolean };
+type CleanupCollected = { closed: ParcelBarcode[]; kept: Map<string | undefined, CleanupKept> };
+type CleanupPickupContext = PickupContext & { resetCancelled?: boolean };
+type CleanupUpdater = { (current: ParcelRow | null): ParcelRow | null | undefined; txOutcomeWitness?: (server: ParcelRow | null) => 'applied' | 'not-applied' };
+type CleanupRestoreProof = { receipt: TrashConsumption; history: Record<string, ParcelRow> };
+type CleanupOptions = { hold?: readonly unknown[]; codes?: readonly unknown[]; returnedAt?: unknown } | null;
+type CleanupJournalOwner = {
+    release: (() => void) | null;
+    settled: Promise<void>;
+    db: typeof firebaseState.db;
+    generation: number;
+    operations: Set<CleanupOperation>;
+    hold?: CleanupCurrent;
+};
+type PurgeOwner = { db: typeof firebaseState.db; sdk: typeof firebaseState.fb; generation?: number; uid: string | undefined; scope: string };
+type PurgeCandidate = { id: string; source: CleanupTrash; staleClaim?: boolean };
 
-export const cleanupOperationOwners = new Map();
+export interface CleanupOperation {
+    clock: ReturnType<typeof captureClockOperation>;
+    journal: Map<string, CleanupJournalOwner>;
+    scope: string;
+    journalId: string;
+    deletedAt: number;
+    trashGeneration: number | null;
+    trashTargetId: string | null;
+}
 
-export function beginCleanupOperation(id) {
+type CleanupSlotPlan = Pick<CleanupOperation, 'deletedAt' | 'trashGeneration' | 'trashTargetId'> & { clock?: CleanupOperation['clock'] };
+
+export interface CleanupRevenue {
+    scanDate: string;
+    cod?: number;
+    dod?: number;
+    count?: number;
+}
+
+export interface CleanupJournalRecord {
+    id: string;
+    reason?: string;
+    trashItem: CleanupTrash;
+    scope?: string;
+    actorUid?: string;
+    journalId?: string;
+    journalAt?: number;
+    stage?: string;
+    revenue?: CleanupRevenue | null;
+    ledger?: string;
+    prior?: CleanupLedgerPrior;
+    uprior?: CleanupLedgerPrior;
+    tries?: number;
+    collectedTries?: number;
+    outcome?: string;
+    unverifiedReported?: boolean;
+    switchReported?: boolean;
+    pickupDate?: string;
+    pickupResetEpoch?: number;
+    pickupUid?: string;
+    pickupHold?: string;
+    pickupOutcome?: string;
+    pickupObservedResetEpoch?: number;
+    pickupCompletedAt?: number;
+}
+
+export type CleanupJournalEntry = CleanupJournalRecord & { scope: string; actorUid: string };
+
+export const cleanupInFlight = new Set<string>();
+
+export const cleanupOperationOwners = new Map<string, CleanupOperation>();
+
+export function beginCleanupOperation(id: string | null | undefined): CleanupOperation | null {
     if (typeof id !== 'string' || !id) return null;
     const owner = { clock: captureClockOperation(), journal: new Map(), scope: cleanupJournalScope(), journalId: ledgerEventToken(id, getServerNow() + '|' + Math.random(), 'j'), deletedAt: 0, trashGeneration: null, trashTargetId: null };
     cleanupOperationOwners.set(id, owner);
@@ -48,7 +131,7 @@ export function beginCleanupOperation(id) {
     return owner;
 }
 
-export function releaseCleanupOperation(id, owner, keepJournal = false) {
+export function releaseCleanupOperation(id: string | null | undefined, owner: CleanupOperation | null | undefined, keepJournal = false) {
     if (!owner || !(owner.journal instanceof Map)) return;
     if (id && cleanupOperationOwners.get(id) === owner) {
         cleanupOperationOwners.delete(id);
@@ -57,13 +140,13 @@ export function releaseCleanupOperation(id, owner, keepJournal = false) {
     if (!keepJournal) owner.journal.forEach((journalOwner, trashId) => releaseCleanupJournalLive(trashId, journalOwner, owner));
 }
 
-export const staleRestoreMarkerSweeps = new Set();
+export const staleRestoreMarkerSweeps = new Set<string | undefined>();
 
-export function trashRetentionMs(item) {
+export function trashRetentionMs(item: Pick<DeletedParcelRow, 'trashReason'> | null | undefined) {
     return item && item.trashReason === 'returned' ? RETURNED_TRASH_RETENTION_MS : TRASH_RETENTION_MS;
 }
 
-export function clearStaleRestoreMarkers(item) {
+export function clearStaleRestoreMarkers(item: ParcelRow | null | undefined) {
     const markerDb = firebaseState.db, markerApi = firebaseState.fb, markerGeneration = firebaseState.authGeneration;
     const markerCurrent = () => firebaseState.db === markerDb && firebaseState.authGeneration === markerGeneration;
     if (!markerDb || !markerApi || !item || !item.id || !/^[a-zA-Z0-9_-]+$/.test(item.id)) return;
@@ -100,7 +183,7 @@ export function clearStaleRestoreMarkers(item) {
         release();
         if (dbOpStalled(error)) return;
         console.error('Failed to clear stale restore markers for', item.id, error);
-        if (window.ZoeErrors) ZoeErrors.capture(error, { zone: 'data', context: 'clearStaleRestoreMarkers', itemId: item.id });
+        if (window.ZoeErrors) window.ZoeErrors.capture(error, { zone: 'data', context: 'clearStaleRestoreMarkers', itemId: item.id });
     });
 }
 
@@ -120,8 +203,8 @@ export function runAutomaticCleanupRules(sweepLimit?: number) {
         : sweepLimit;
     const visited = effectiveLimit ? dataState.cleanupSweepVisited : null;
     let started = 0;
-    const batchSdk: any = firebaseState.fb;
-    const pickupBatch = [];
+    const batchSdk = firebaseState.fb;
+    const pickupBatch: ParcelRow[] = [];
     const batchPickups = !!batchSdk && batchSdk.__supabase === true && typeof batchSdk.cleanupPickupBatch === 'function';
     const batchReady = batchPickups && !pickupCleanupBatch.inFlight && serverPickupCleanupReady();
     const dispatchPickups = () => (pickupBatch.length ? runServerPickupCleanup(pickupBatch)
@@ -133,7 +216,7 @@ export function runAutomaticCleanupRules(sweepLimit?: number) {
         if (!item.id || !Array.isArray(item.barcodes)) continue;
         if (visited) {
             if (visited.has(item.id)) continue;
-            if (started >= effectiveLimit) {
+            if (effectiveLimit && started >= effectiveLimit) {
                 scheduleCleanupSweepContinuation();
                 return dispatchPickups();
             }
@@ -156,7 +239,7 @@ export function runAutomaticCleanupRules(sweepLimit?: number) {
         const holdOf = aged ? memoBarcodeHold(item) : null;
         const signedHold = aged ? abandonZtoSignedHolds(item, itemTimestamp, currentTime, holdOf) : null;
         const held = signedHold && originHold.size ? new Set([...signedHold, ...originHold]) : signedHold || originHold;
-        if (aged && item.barcodes.some(b => barcodeAbandonIsRipe(b, itemTimestamp, currentTime, holdOf(b)) && !signedHold.has(b.code)) && !ztoAbandonCleanupIsHeld(itemAbandonRipeAt(item, itemTimestamp, currentTime, holdOf)) && item.barcodes.some(b => barcodeAbandonIsRipe(b, itemTimestamp, currentTime, holdOf(b)) && !held.has(b.code))) {
+        if (holdOf && signedHold && item.barcodes.some(b => barcodeAbandonIsRipe(b, itemTimestamp, currentTime, holdOf(b)) && !signedHold.has(b.code)) && !ztoAbandonCleanupIsHeld(itemAbandonRipeAt(item, itemTimestamp, currentTime, holdOf)) && item.barcodes.some(b => barcodeAbandonIsRipe(b, itemTimestamp, currentTime, holdOf(b)) && !held.has(b.code))) {
             claimAndCleanupItem(item.id, 'abandon', held.size ? { hold: Array.from(held) } : undefined);
         } else if (item.barcodes.some(b => b && b.isClosed && barcodeCloseIsRipe(b, currentTime, mode))) {
             if (!batchPickups) claimAndCleanupItem(item.id, 'close');
@@ -169,8 +252,8 @@ export function runAutomaticCleanupRules(sweepLimit?: number) {
     return dispatchPickups();
 }
 
-function memoBarcodeHold(item) {
-    const seen = new Map();
+function memoBarcodeHold(item: ParcelRow): CleanupHoldOf {
+    const seen = new Map<ParcelBarcode, number>();
     return (b) => {
         if (!b || b.isClosed) return ABANDON_AGE_MS;
         let holdMs = seen.get(b);
@@ -182,8 +265,8 @@ function memoBarcodeHold(item) {
     };
 }
 
-export function abandonZtoSignedHolds(item, itemTimestamp, currentTime, holdOf?) {
-    const held = new Set();
+export function abandonZtoSignedHolds(item: ParcelRow | null | undefined, itemTimestamp: number, currentTime: number, holdOf?: CleanupHoldOf | null) {
+    const held = new Set<string | undefined>();
     if (!item || item.isClosed || !Array.isArray(item.barcodes)) return held;
     const holdFor = holdOf || memoBarcodeHold(item);
     loadZtoPickupStatusOnce();
@@ -227,10 +310,10 @@ export const CLEANUP_LEDGER_KEYED = 'keyed';
 
 export const CLEANUP_LEDGER_RETRY_MAX = 10;
 
-export const CLEANUP_NO_PRIOR = { d: [], m: [] };
+export const CLEANUP_NO_PRIOR: CleanupLedgerPrior = { d: [], m: [] };
 
 export function cleanupJournalStorageKeys() {
-    const keys = [];
+    const keys: string[] = [];
     if (!appLocalStore) throw new Error('cleanup_storage_unavailable');
     for (let index = 0; index < appLocalStore.length; index++) {
         const key = appLocalStore.key(index);
@@ -239,17 +322,17 @@ export function cleanupJournalStorageKeys() {
     return keys;
 }
 
-export function cleanupJournalEntryKey(entry) {
+export function cleanupJournalEntryKey(entry: CleanupJournalRecord) {
     const scope = typeof entry.scope === 'string' ? entry.scope : cleanupJournalScope();
     const identity = entry.journalId
         ? [entry.actorUid || '', entry.id, 'operation', entry.journalId].join('|')
         : [entry.actorUid || '', entry.id, entry.reason, entry.trashItem.id, entry.trashItem.deletedAt || 0,
-            cleanupPartialTrashId(entry.id, entry.reason, entry.trashItem), ...(trashGenerationOf(entry.trashItem) > 0 ? ['generation', trashGenerationOf(entry.trashItem)] : [])].join('|');
+            cleanupPartialTrashId(entry.id, entry.reason, entry.trashItem), ...((trashGenerationOf(entry.trashItem) ?? 0) > 0 ? ['generation', trashGenerationOf(entry.trashItem)] : [])].join('|');
     return CLEANUP_JOURNAL_KEY + encodeURIComponent(scope) + ':' + ledgerEventToken(entry.id, identity, 'j');
 }
 
-export function readCleanupJournal() {
-    const entries = [];
+export function readCleanupJournal(): CleanupJournalEntry[] {
+    const entries: CleanupJournalEntry[] = [];
     try {
         for (const key of cleanupJournalStorageKeys()) {
             try {
@@ -263,7 +346,7 @@ export function readCleanupJournal() {
     return entries;
 }
 
-export function writeCleanupJournal(entries) {
+export function writeCleanupJournal(entries: readonly CleanupJournalRecord[] | null | undefined) {
     let saved = true;
     const list = Array.isArray(entries) ? entries : [];
     for (const entry of list) {
@@ -282,19 +365,19 @@ export function cleanupJournalScope() {
     return liveShopScope();
 }
 
-export function cleanupJournalScopeMismatch(entry) {
+export function cleanupJournalScopeMismatch(entry: { scope?: string } | null | undefined) {
     if (!entry || typeof entry.scope !== 'string' || !entry.scope) return false;
     const scope = cleanupJournalScope();
     return !!scope && scope !== entry.scope;
 }
 
-export function noteCleanupJournalEntry(entry) {
+export function noteCleanupJournalEntry(entry: CleanupJournalRecord | null | undefined) {
     if (!entry || typeof entry.id !== 'string' || !entry.trashItem || typeof entry.trashItem.id !== 'string') return;
     if (!writeCleanupJournal([Object.assign({}, entry, { scope: typeof entry.scope === 'string' ? entry.scope : cleanupJournalScope() })])) throw Object.assign(new Error('write_journal_unavailable'), { noRetry: true });
     return true;
 }
 
-export function cleanupJournalClaimMatches(entry, expectedTrash?, expectedScope?) {
+export function cleanupJournalClaimMatches(entry: CleanupJournalEntry, expectedTrash?: DeletedParcelRow | null, expectedScope?: string) {
     if (entry.actorUid !== firebaseState.auth?.currentUser?.uid) return false;
     if (entry.scope !== (expectedScope === undefined ? cleanupJournalScope() : expectedScope)) return false;
     if (!expectedTrash) return true;
@@ -304,14 +387,14 @@ export function cleanupJournalClaimMatches(entry, expectedTrash?, expectedScope?
         && cleanupPartialTrashId(entry.id, entry.reason, stored) === cleanupPartialTrashId(entry.id, entry.reason, expectedTrash);
 }
 
-export function markCleanupJournalStage(trashId, stage, expectedTrash?, expectedScope?) {
+export function markCleanupJournalStage(trashId: string | undefined, stage: string, expectedTrash?: DeletedParcelRow | null, expectedScope?: string) {
     const list = readCleanupJournal();
     const changed = list.filter(e => e.trashItem.id === trashId && cleanupJournalClaimMatches(e, expectedTrash, expectedScope) && e.stage !== stage);
     changed.forEach(entry => { entry.stage = stage; });
     if (changed.length) writeCleanupJournal(changed);
 }
 
-export function patchCleanupJournalEntry(trashId, fields, expectedTrash?, expectedScope?) {
+export function patchCleanupJournalEntry(trashId: string | undefined, fields: Partial<CleanupJournalRecord>, expectedTrash?: DeletedParcelRow | null, expectedScope?: string) {
     const changed = readCleanupJournal().filter(entry => entry.trashItem.id === trashId && cleanupJournalClaimMatches(entry, expectedTrash, expectedScope));
     changed.forEach(entry => Object.assign(entry, fields));
     if (!changed.length) return false;
@@ -319,31 +402,33 @@ export function patchCleanupJournalEntry(trashId, fields, expectedTrash?, expect
     return saved;
 }
 
-export function noteCleanupLedgerTry(trashId, expectedTrash?, expectedScope?) {
+export function noteCleanupLedgerTry(trashId: string | undefined, expectedTrash?: DeletedParcelRow | null, expectedScope?: string) {
     const entry = readCleanupJournal().find((e) => e.trashItem.id === trashId && cleanupJournalClaimMatches(e, expectedTrash, expectedScope));
     const tries = Math.min(CLEANUP_LEDGER_RETRY_MAX, (entry && typeof entry.tries === 'number' && isFinite(entry.tries) ? entry.tries : 0) + 1);
     patchCleanupJournalEntry(trashId, { tries }, expectedTrash, expectedScope);
     return tries;
 }
 
-export function clearCleanupJournalEntry(trashId, expectedTrash?, expectedScope?) {
+export function clearCleanupJournalEntry(trashId: string | undefined, expectedTrash?: DeletedParcelRow | null, expectedScope?: string) {
     const matched = readCleanupJournal().filter(entry => entry.trashItem.id === trashId && cleanupJournalClaimMatches(entry, expectedTrash, expectedScope));
     for (const entry of matched) safeStoreRemove(appLocalStore, cleanupJournalEntryKey(entry));
     if (matched.length) dataState.pickupPendingVersion++;
 }
 
-export function cleanupTrashCodes(trashItem) {
-    const codes = new Set();
+export function cleanupTrashCodes(trashItem: CleanupRow) {
+    const codes = new Set<string | undefined>();
     barcodeEntriesOf(trashItem && trashItem.barcodes).forEach(({ barcode }) => {
         if (barcode && barcode.code) codes.add(barcode.code);
     });
     return codes;
 }
 
-export function markCleanupTrashDeducted(trashItem) {
+export function markCleanupTrashDeducted(trashItem: DeletedParcelRow): Promise<'claimed' | 'flipped' | 'gone'> {
     const codes = cleanupTrashCodes(trashItem);
     let claimed = false;
-    return firebaseState.fb.runTransaction(firebaseState.fb.ref<DeletedParcelRow>(firebaseState.db, `zoew_recently_deleted_cod_dod/${trashItem.id}`), (current) => {
+    const flipSdk = firebaseState.fb, flipDb = firebaseState.db;
+    if (!flipSdk || !flipDb) throw new TypeError('CLEANUP_FLIP_BACKEND_MISSING');
+    return flipSdk.runTransaction(flipSdk.ref<DeletedParcelRow>(flipDb, `zoew_recently_deleted_cod_dod/${trashItem.id}`), (current) => {
         claimed = false;
         if (current === null || current === undefined) return null;
         if (typeof current !== 'object' || !cleanupTrashLifecycleMatches(current, trashItem)) return;
@@ -364,7 +449,7 @@ export function markCleanupTrashDeducted(trashItem) {
     });
 }
 
-export function cleanupBarcodesBackInHistory(trashItem, history = dataState.scanHistory) {
+export function cleanupBarcodesBackInHistory(trashItem: DeletedParcelRow, history: readonly CleanupRow[] = dataState.scanHistory) {
     if (dbListenerViewIsStale(DB_LISTENER_KEY_HISTORY) || dbListenerViewIsStale(DB_LISTENER_KEY_DELETED)) return null;
     const codes = cleanupTrashCodes(trashItem);
     if (!codes.size) return false;
@@ -373,17 +458,17 @@ export function cleanupBarcodesBackInHistory(trashItem, history = dataState.scan
         && codes.has(barcode.code) && (parseFloat(barcode.restoredAt) || 0) >= since));
 }
 
-export function cleanupScanDateOf(trashItem) {
+export function cleanupScanDateOf(trashItem: Pick<DeletedParcelRow, 'deletedAt' | 'scanDate'> | null | undefined): string {
     const at = trashItem && typeof trashItem.deletedAt === 'number' && isFinite(trashItem.deletedAt) ? trashItem.deletedAt : getServerNow();
     return (trashItem && trashItem.scanDate) || getFormattedDate(at);
 }
 
-export function cleanupEventAt(trashItem) {
+export function cleanupEventAt(trashItem: Pick<DeletedParcelRow, 'deletedAt'> | null | undefined) {
     const at = trashItem ? trashItem.deletedAt : null;
     return typeof at === 'number' && isFinite(at) && at > 0 ? at : 0;
 }
 
-export function cleanupEventAmounts(rev) {
+export function cleanupEventAmounts(rev: Partial<CleanupRevenue> | null | undefined) {
     return {
         cod: Math.round((parseFloat(rev && rev.cod) || 0) * 100) / 100,
         dod: Math.round((parseFloat(rev && rev.dod) || 0) * 100) / 100,
@@ -391,23 +476,23 @@ export function cleanupEventAmounts(rev) {
     };
 }
 
-function cleanupLedgerUnanchored(record) {
+function cleanupLedgerUnanchored(record: LedgerBucketView | null | undefined): record is LedgerBucketView {
     return !!record && typeof record === 'object' && !ledgerRecordTokens(record).length;
 }
 
-async function anchorCleanupLedger(api, anchorDb, daily, scanDate, current) {
+async function anchorCleanupLedger(api: BackendSdk, anchorDb: BackendDatabase, daily: boolean, scanDate: string, current: CleanupCurrent) {
     const ymKey = String(scanDate).substring(0, 7);
     const anchor = 'op_a' + ledgerEventToken(scanDate, getServerNow() + '|' + Math.random(), daily ? 'd' : 'm').slice(4);
-    const ref = api.ref(anchorDb, daily ? `zoew_daily_revenue_cod_dod/${scanDate}` : 'zoew_monthly_revenue_cod_dod');
-    const update = (latest) => {
+    const ref: BackendReference<CleanupLedgerNode> = api.ref(anchorDb, daily ? `zoew_daily_revenue_cod_dod/${scanDate}` : 'zoew_monthly_revenue_cod_dod');
+    const update: CleanupLedgerUpdater = (latest) => {
         if (!current()) return undefined;
         if (daily) return cleanupLedgerUnanchored(latest) ? { ...latest, op: anchor, ops: ledgerOpRing(latest, anchor) } : undefined;
-        const months = latest && typeof latest === 'object' ? latest : null;
+        const months = latest && typeof latest === 'object' ? latest as CleanupLedgerMonths : null;
         if (!months || ledgerMonthTrimmed(months, ymKey) || !cleanupLedgerUnanchored(months[ymKey])) return undefined;
         return { ...months, [ymKey]: { ...months[ymKey], op: anchor, ops: ledgerOpRing(months[ymKey], anchor) } };
     };
     update.txOutcomeWitness = (server) => {
-        const record = daily ? server : server && typeof server === 'object' ? server[ymKey] : null;
+        const record = daily ? server : server && typeof server === 'object' ? (server as CleanupLedgerMonths)[ymKey] : null;
         if (!record || typeof record !== 'object') return null;
         return ledgerTokenSeen(record, anchor) ? 'applied' : 'not-applied';
     };
@@ -416,12 +501,13 @@ async function anchorCleanupLedger(api, anchorDb, daily, scanDate, current) {
     } catch (e) {}
 }
 
-export async function cleanupLedgerPrior(scanDate) {
+export async function cleanupLedgerPrior(scanDate: string): Promise<CleanupLedgerPrior> {
     const priorDb = firebaseState.db;
     const priorGeneration = firebaseState.authGeneration;
     const priorScope = shopScope();
     const api = firebaseState.fb;
     const current = () => firebaseState.db === priorDb && firebaseState.authGeneration === priorGeneration && shopScope() === priorScope;
+    if (!api || !priorDb) throw new TypeError('CLEANUP_PRIOR_BACKEND_MISSING');
     const read = () => Promise.all([
         readRestoreServerNode(api, priorDb, `zoew_daily_revenue_cod_dod/${scanDate}`),
         readRestoreServerNode(api, priorDb, `zoew_monthly_revenue_cod_dod/${String(scanDate).substring(0, 7)}`)
@@ -438,22 +524,22 @@ export async function cleanupLedgerPrior(scanDate) {
     return { d: ledgerRecordTokens(records[0]), m: ledgerRecordTokens(records[1]) };
 }
 
-export async function deductCleanupLedgerKeyed(trashItem, rev, prior) {
+export async function deductCleanupLedgerKeyed(trashItem: CleanupTrash, rev: CleanupRevenue | null | undefined, prior: CleanupLedgerPrior | null | undefined): Promise<string> {
     const ledgerDb = firebaseState.db;
     const ledgerGeneration = firebaseState.authGeneration;
     const at = cleanupEventAt(trashItem);
     if (!at || !rev || !/^[a-zA-Z0-9_-]{1,64}$/.test(trashItem.id)) return 'refused';
     const amounts = cleanupEventAmounts(rev);
-    const monthly: any = await commitLedgerEventStep('monthly', rev.scanDate, trashItem.id, at, 'deduct', amounts, prior ? prior.m : null);
+    const monthly = await commitLedgerEventStep('monthly', rev.scanDate, trashItem.id, at, 'deduct', amounts, prior ? prior.m : null);
     if (firebaseState.db !== ledgerDb || firebaseState.authGeneration !== ledgerGeneration) return 'stale';
     if (monthly.state === 'restored') return 'deducted';
     if (monthly.state !== 'applied' && monthly.state !== 'already') return monthly.state;
-    const daily: any = await commitLedgerEventStep('daily', rev.scanDate, trashItem.id, at, 'deduct', amounts, prior ? prior.d : null);
+    const daily = await commitLedgerEventStep('daily', rev.scanDate, trashItem.id, at, 'deduct', amounts, prior ? prior.d : null);
     if (daily.state === 'applied' || daily.state === 'already' || daily.state === 'restored') return 'deducted';
-    return daily.state === 'refused' ? 'failed' : daily.state;
+    return (daily.state as string) === 'refused' ? 'failed' : daily.state;
 }
 
-export async function deductCleanupRevenue(itemId, trashItem, rev) {
+export async function deductCleanupRevenue(itemId: string, trashItem: CleanupTrash, rev: CleanupRevenue): Promise<string> {
     const priorDb = firebaseState.db;
     const priorGeneration = firebaseState.authGeneration;
     let prior;
@@ -465,17 +551,17 @@ export async function deductCleanupRevenue(itemId, trashItem, rev) {
         if (!stored || stored.stage !== CLEANUP_STAGE_LEDGER || stored.ledger !== CLEANUP_LEDGER_KEYED || JSON.stringify(stored.prior) !== JSON.stringify(prior)) return 'failed';
     } catch (priorError) {
         if (firebaseState.db !== priorDb || firebaseState.authGeneration !== priorGeneration) return 'stale';
-        return cleanupReadFailureTransient(priorError) && readCleanupJournal().some(entry => entry.trashItem.id === trashItem.id && cleanupJournalClaimMatches(entry, trashItem)) ? 'unread' : 'failed';
+        return cleanupReadFailureTransient(priorError as CleanupFailure) && readCleanupJournal().some(entry => entry.trashItem.id === trashItem.id && cleanupJournalClaimMatches(entry, trashItem)) ? 'unread' : 'failed';
     }
     return deductCleanupLedgerKeyed(trashItem, rev, null);
 }
 
-export async function undoCleanupLedgerKeyed(trashItem, rev, prior, uprior) {
+export async function undoCleanupLedgerKeyed(trashItem: CleanupTrash, rev: CleanupRevenue | null | undefined, prior: CleanupLedgerPrior, uprior: CleanupLedgerPrior | null | undefined): Promise<string> {
     const at = cleanupEventAt(trashItem);
     if (!at || !rev) return 'unknown';
-    const daily: any = await commitLedgerEventStep('daily', rev.scanDate, trashItem.id, at, 'undo', null, prior.d);
-    let amounts = null;
-    let evidence = null;
+    const daily = await commitLedgerEventStep('daily', rev.scanDate, trashItem.id, at, 'undo', null, prior.d);
+    let amounts: LedgerAmounts | null = null;
+    let evidence: string[] | null = null;
     if (daily.state === 'applied') {
         amounts = daily.entry;
     } else if (daily.state === 'already') {
@@ -485,14 +571,14 @@ export async function undoCleanupLedgerKeyed(trashItem, rev, prior, uprior) {
         amounts = cleanupEventAmounts(rev);
         evidence = prior.m;
     } else {
-        return daily.state === 'refused' ? 'failed' : daily.state;
+        return (daily.state as string) === 'refused' ? 'failed' : daily.state;
     }
-    const monthly: any = await commitLedgerEventStep('monthly', rev.scanDate, trashItem.id, at, 'undo', amounts, uprior ? uprior.m : null, evidence);
+    const monthly = await commitLedgerEventStep('monthly', rev.scanDate, trashItem.id, at, 'undo', amounts, uprior ? uprior.m : null, evidence);
     if (monthly.state === 'applied' || monthly.state === 'already' || monthly.state === 'absent') return 'done';
-    return monthly.state === 'refused' ? 'failed' : monthly.state;
+    return (monthly.state as string) === 'refused' ? 'failed' : monthly.state;
 }
 
-export async function undoCleanupRevenue(entry) {
+export async function undoCleanupRevenue(entry: CleanupJournalRecord): Promise<string> {
     const trashItem = entry.trashItem;
     const rev = entry.revenue;
     const rerun = entry.stage === CLEANUP_STAGE_UNDO;
@@ -501,6 +587,7 @@ export async function undoCleanupRevenue(entry) {
         const priorDb = firebaseState.db;
         const priorGeneration = firebaseState.authGeneration;
         try {
+            if (!rev) throw new TypeError('CLEANUP_REVENUE_MISSING');
             uprior = await cleanupLedgerPrior(rev.scanDate);
             if (firebaseState.db !== priorDb || firebaseState.authGeneration !== priorGeneration) return 'stale';
             if (!patchCleanupJournalEntry(trashItem.id, { stage: CLEANUP_STAGE_UNDO, uprior }, trashItem)) return 'failed';
@@ -513,7 +600,7 @@ export async function undoCleanupRevenue(entry) {
     return undoCleanupLedgerKeyed(trashItem, rev, entry.prior || CLEANUP_NO_PRIOR, rerun ? uprior : null);
 }
 
-export function cleanupLedgerResult(trashId, state, expectedTrash?, expectedScope?) {
+export function cleanupLedgerResult(trashId: string, state: string, expectedTrash?: DeletedParcelRow | null, expectedScope?: string) {
     if (state === 'done' || state === 'deducted') {
         clearCleanupJournalEntry(trashId, expectedTrash, expectedScope);
         return '';
@@ -526,7 +613,7 @@ export function cleanupLedgerResult(trashId, state, expectedTrash?, expectedScop
     return 'unverified';
 }
 
-export async function settleCleanupDeduction(itemId, trashItem, rev, decideGone, entry?) {
+export async function settleCleanupDeduction(itemId: string, trashItem: CleanupTrash, rev: CleanupRevenue | null | undefined, decideGone: boolean, entry?: CleanupJournalRecord): Promise<boolean | string> {
     const settleDb = firebaseState.db;
     const settleGeneration = firebaseState.authGeneration;
     const settleIsCurrent = () => firebaseState.db === settleDb && firebaseState.authGeneration === settleGeneration;
@@ -552,7 +639,7 @@ export const CLEANUP_KEY_SWEEP_GRACE_MS = 10 * 60 * 1000;
 
 export const CLEANUP_KEY_SWEEP_BATCH = 4;
 
-export const cleanupKeySweepInFlight = new Set();
+export const cleanupKeySweepInFlight = new Set<string | undefined>();
 
 export function runCleanupLedgerKeySweep() {
     if (!firebaseState.db || !firebaseState.fb || !cleanupClockIsTrustworthy()) return;
@@ -561,7 +648,7 @@ export function runCleanupLedgerKeySweep() {
     if (!bounds) return;
     const now = bounds.lowerMs;
     const days = dataState.dailyRevenueData && typeof dataState.dailyRevenueData === 'object' ? dataState.dailyRevenueData : {};
-    let journaled = [];
+    let journaled: string[] = [];
     try { journaled = readCleanupJournal().map((e) => e.trashItem.id); } catch (journalErr) {}
     let started = 0;
     for (const item of dataState.deletedItems) {
@@ -580,12 +667,12 @@ export function runCleanupLedgerKeySweep() {
         dbOp(markCleanupTrashDeducted(item)).then(done, (flipErr) => {
             done();
             if (dbOpStalled(flipErr)) return;
-            if (window.ZoeErrors) ZoeErrors.capture(flipErr, { zone: 'money', context: 'runCleanupLedgerKeySweep flip', itemId: item.id });
+            if (window.ZoeErrors) window.ZoeErrors.capture(flipErr, { zone: 'money', context: 'runCleanupLedgerKeySweep flip', itemId: item.id });
         });
     }
 }
 
-export async function cleanupHistoryForRecovery(sourceId, trashItem?, db?, restoreReceipt?) {
+export async function cleanupHistoryForRecovery(sourceId: unknown, trashItem?: CleanupTrash | null, db?: BackendDatabase | null, restoreReceipt?: TrashConsumption): Promise<ParcelRow[] | null> {
     if (typeof sourceId !== 'string' || !/^[a-zA-Z0-9_-]+$/.test(sourceId)) return null;
     const recoveryDatabase = db || firebaseState.db;
     const generation = firebaseState.authGeneration;
@@ -599,16 +686,21 @@ export async function cleanupHistoryForRecovery(sourceId, trashItem?, db?, resto
         return Object.entries(proof.history).map(([id, value]) => ({ ...(value as object), id }));
     }
     try {
-        const snap = await dbOp(firebaseState.fb.get(firebaseState.fb.ref(recoveryDatabase, `zoew_scan_history_cod_dod/${sourceId}`)));
+        const readNode = <T>(path: string): Promise<BackendSnapshot<T>> => {
+            const recoverySdk = firebaseState.fb;
+            if (!recoverySdk || !recoveryDatabase) throw new TypeError('CLEANUP_HISTORY_BACKEND_MISSING');
+            return dbOp(recoverySdk.get(recoverySdk.ref<T>(recoveryDatabase, path)));
+        };
+        const snap = await readNode<ParcelRow>(`zoew_scan_history_cod_dod/${sourceId}`);
         if (!current()) return null;
         const source = snap.exists() ? snap.val() : null;
-        const fresh = new Map([[sourceId, source]]);
+        const fresh = new Map<string | undefined, ParcelRow | null>([[sourceId, source]]);
         if (trashItem && typeof trashItem.id === 'string' && /^[a-zA-Z0-9_-]+$/.test(trashItem.id) && !trashSlotSharesClaim(source, trashItem)) {
-            const finalSnap = await dbOp(firebaseState.fb.get(firebaseState.fb.ref(recoveryDatabase, `zoew_restore_finalizations/${trashItem.id}`)));
+            const finalSnap = await readNode<{ targetId?: unknown }>(`zoew_restore_finalizations/${trashItem.id}`);
             if (!current()) return null;
             const targetId = finalSnap.exists() ? finalSnap.val()?.targetId : null;
             if (typeof targetId === 'string' && /^[a-zA-Z0-9_-]+$/.test(targetId)) {
-                const target = await dbOp(firebaseState.fb.get(firebaseState.fb.ref(recoveryDatabase, `zoew_scan_history_cod_dod/${targetId}`)));
+                const target = await readNode<ParcelRow>(`zoew_scan_history_cod_dod/${targetId}`);
                 if (!current()) return null;
                 fresh.set(targetId, target.exists() ? target.val() : null);
             }
@@ -621,7 +713,7 @@ export async function cleanupHistoryForRecovery(sourceId, trashItem?, db?, resto
     }
 }
 
-export async function resolveCleanupSlot(trashItem, sourceId?, owner = captureTrashGenerationOwner()) {
+export async function resolveCleanupSlot(trashItem: CleanupTrash, sourceId?: string, owner: CleanupOwner = captureTrashGenerationOwner()): Promise<'wait' | 'ours' | 'elsewhere' | 'claimed'> {
     if (!owner) return 'wait';
     const slotDb = owner.db;
     const slotIsCurrent = () => trashGenerationOwnerCurrent(owner);
@@ -638,7 +730,7 @@ export async function resolveCleanupSlot(trashItem, sourceId?, owner = captureTr
     if (existing && existing.deletedAt === trashItem.deletedAt) return 'wait';
     if (existing && trashSlotSharesClaim(existing, trashItem)) return 'elsewhere';
     if (dbListenerViewIsStale(DB_LISTENER_KEY_HISTORY) || dbListenerViewIsStale(DB_LISTENER_KEY_DELETED)) return 'wait';
-    let history = dataState.scanHistory;
+    let history: ParcelRow[] | null = dataState.scanHistory;
     if (sourceId !== undefined) {
         history = await cleanupHistoryForRecovery(sourceId, trashItem, slotDb);
         if (!history || !slotIsCurrent()) return 'wait';
@@ -657,11 +749,11 @@ export async function resolveCleanupSlot(trashItem, sourceId?, owner = captureTr
     }
 }
 
-export function cleanupDropsMirror(entry) {
+export function cleanupDropsMirror(entry: Pick<CleanupJournalRecord, 'reason' | 'revenue'> | null | undefined) {
     return !!entry && (!!entry.revenue || entry.reason === 'remove' || entry.reason === 'abandon');
 }
 
-export async function cleanupCollectedKept(entry, isCurrent, db?, restoreReceipt?) {
+export async function cleanupCollectedKept(entry: CleanupJournalRecord, isCurrent: CleanupCurrent, db?: BackendDatabase | null, restoreReceipt?: TrashConsumption): Promise<CleanupCollected | null> {
     const closed = cleanupDropsMirror(entry) ? barcodeEntriesOf(entry.trashItem.barcodes).map(({ barcode }) => barcode).filter((barcode) => barcode && barcode.isClosed && barcode.code) : [];
     const kept = new Map();
     if (!closed.length) return { closed, kept };
@@ -674,17 +766,19 @@ export async function cleanupCollectedKept(entry, isCurrent, db?, restoreReceipt
     history.forEach((item) => barcodeEntriesOf(item && item.barcodes).forEach(({ barcode }) => {
         if (barcode && wanted.has(barcode.code) && !kept.has(barcode.code) && !restorePendingCode(item, barcode.code)) kept.set(barcode.code, { id: item.id, trash: false, closed: !!barcode.isClosed });
     }));
-    const holds = (item, code) => !!item && barcodeEntriesOf(item.barcodes).some(({ barcode }) => barcode && barcode.code === code);
-    const keepsMark = (item, code) => {
+    const holds = (item: CleanupRow, code: string | undefined) => !!item && barcodeEntriesOf(item.barcodes).some(({ barcode }) => barcode && barcode.code === code);
+    const keepsMark = (item: CleanupRow, code: string | undefined) => {
         const reason = item ? trashReasonOf(item) : '';
         return (reason === 'pickup' || reason === 'delete')
-            && barcodeEntriesOf(item.barcodes).some(({ barcode }) => barcode && barcode.code === code && barcode.isClosed && barcode.isDeducted !== true);
+            && barcodeEntriesOf(item?.barcodes).some(({ barcode }) => barcode && barcode.code === code && barcode.isClosed && barcode.isDeducted !== true);
     };
     const copies = dataState.deletedItems.filter((item) => item && typeof item.id === 'string' && item.id !== entry.trashItem.id && /^[a-zA-Z0-9_-]+$/.test(item.id)
         && closed.some((barcode) => !kept.has(barcode.code) && holds(item, barcode.code)));
     try {
         for (const copy of copies) {
-            const snap = await dbOp(firebaseState.fb.get(firebaseState.fb.ref(keptDb, `zoew_recently_deleted_cod_dod/${copy.id}`)));
+            const keptSdk = firebaseState.fb;
+            if (!keptSdk || !keptDb) throw new TypeError('CLEANUP_KEPT_BACKEND_MISSING');
+            const snap = await dbOp(keptSdk.get(keptSdk.ref(keptDb, `zoew_recently_deleted_cod_dod/${copy.id}`)));
             if (!isCurrent()) return null;
             const fresh = snap.exists() ? snap.val() : null;
             closed.forEach((barcode) => { if (!kept.has(barcode.code) && keepsMark(fresh, barcode.code)) kept.set(barcode.code, { id: copy.id, trash: true, closed: true }); });
@@ -695,19 +789,20 @@ export async function cleanupCollectedKept(entry, isCurrent, db?, restoreReceipt
     return { closed, kept };
 }
 
-export function holdCleanupPickup(entry, reason) {
+export function holdCleanupPickup(entry: CleanupJournalRecord | null | undefined, reason: string) {
     if (!entry || !entry.trashItem) return false;
     patchCleanupJournalEntry(entry.trashItem.id, { pickupHold: reason }, entry.trashItem, entry.scope);
     return false;
 }
 
-export async function cleanupPickupContext(entry, date, isCurrent, db?): Promise<PickupContext & { resetCancelled?: boolean } | null> {
+export async function cleanupPickupContext(entry: CleanupJournalRecord, date: string, isCurrent: CleanupCurrent, db?: BackendDatabase | null): Promise<CleanupPickupContext | null> {
     if (!isCurrent() || (db && db !== firebaseState.db) || cleanupJournalScopeMismatch(entry)) return null;
     if (!firebaseState.isDatabaseConnected || (navigator.onLine as boolean) === false) {
         holdCleanupPickup(entry, 'recovery-pending');
         return null;
     }
-    if (!Number.isSafeInteger(entry.pickupResetEpoch) || entry.pickupResetEpoch < 0 || entry.pickupDate !== date
+    const resetEpoch = entry.pickupResetEpoch;
+    if (typeof resetEpoch !== 'number' || !Number.isSafeInteger(resetEpoch) || resetEpoch < 0 || entry.pickupDate !== date
         || entry.pickupUid !== firebaseState.auth?.currentUser?.uid) {
         holdCleanupPickup(entry, 'legacy-proof');
         return null;
@@ -715,8 +810,8 @@ export async function cleanupPickupContext(entry, date, isCurrent, db?): Promise
     try {
         const owner = await capturePickupContext(date);
         if (!isCurrent() || !pickupContextIsCurrent(owner)) return null;
-        if (owner.epoch > entry.pickupResetEpoch) return { ...owner, resetCancelled: true };
-        if (owner.epoch !== entry.pickupResetEpoch) {
+        if (owner.epoch > resetEpoch) return { ...owner, resetCancelled: true };
+        if (owner.epoch !== resetEpoch) {
             holdCleanupPickup(entry, 'reset-conflict');
             return null;
         }
@@ -727,14 +822,14 @@ export async function cleanupPickupContext(entry, date, isCurrent, db?): Promise
     }
 }
 
-export async function dropCleanupCollected(entry, isCurrent, db?, restoreReceipt?) {
+export async function dropCleanupCollected(entry: CleanupJournalRecord, isCurrent: CleanupCurrent, db?: BackendDatabase | null, restoreReceipt?: TrashConsumption): Promise<boolean | 'refused'> {
     const day = cleanupScanDateOf(entry.trashItem);
     const needsPickup = cleanupDropsMirror(entry) && barcodeEntriesOf(entry.trashItem.barcodes).some(({ barcode }) => barcode?.isClosed && barcode.code);
     const pickupOwner = needsPickup ? await cleanupPickupContext(entry, day, isCurrent, db) : null;
     if (needsPickup && !pickupOwner) return false;
     const found = await cleanupCollectedKept(entry, isCurrent, db, restoreReceipt);
     if (!found || !isCurrent()) return false;
-    const marks = [];
+    const marks: CollectedMark[] = [];
     found.closed.forEach((barcode) => { if (!found.kept.has(barcode.code)) marks.push(...collectedMarksFor(barcode, false, barcode.closedAt)); });
     const applied = marks.length ? markCollectedRevenue(marks, true) : null;
     const pickupMarks = found.closed.filter((barcode) => !(found.kept.get(barcode.code) || {}).closed)
@@ -750,13 +845,18 @@ export async function dropCleanupCollected(entry, isCurrent, db?, restoreReceipt
     return remarkCleanupCollectedKept(entry, isCurrent, db, applied || pickupDrop ? null : found, applied || pickupDrop ? null : pickupOwner, restoreReceipt);
 }
 
-export async function remarkCleanupCollectedKept(entry, isCurrent, db?, known?, knownContext?, restoreReceipt?) {
+export async function remarkCleanupCollectedKept(entry: CleanupJournalRecord, isCurrent: CleanupCurrent, db?: BackendDatabase | null, known?: CleanupCollected | null, knownContext?: CleanupPickupContext | null, restoreReceipt?: TrashConsumption): Promise<boolean | 'refused'> {
     const needsPickup = cleanupDropsMirror(entry) && barcodeEntriesOf(entry.trashItem.barcodes).some(({ barcode }) => barcode?.isClosed && barcode.code);
     const pickupOwner = knownContext || (needsPickup ? await cleanupPickupContext(entry, cleanupScanDateOf(entry.trashItem), isCurrent, db) : null);
     if (needsPickup && !pickupOwner) return false;
     const found = known || await cleanupCollectedKept(entry, isCurrent, db, restoreReceipt);
     if (!found) return false;
     const remarkDb = db || firebaseState.db;
+    const readNode = <T>(path: string): Promise<BackendSnapshot<T>> => {
+        const remarkSdk = firebaseState.fb;
+        if (!remarkSdk || !remarkDb) throw new TypeError('CLEANUP_REMARK_BACKEND_MISSING');
+        return dbOp(remarkSdk.get(remarkSdk.ref<T>(remarkDb, path)));
+    };
     const holders = new Map();
     found.kept.forEach((holder, code) => {
         if (!holder || typeof holder.id !== 'string' || !/^[a-zA-Z0-9_-]+$/.test(holder.id)) return;
@@ -770,7 +870,7 @@ export async function remarkCleanupCollectedKept(entry, isCurrent, db?, known?, 
     try {
         for (const [holderPath, holder] of holders) {
             if (!isCurrent()) return false;
-            const snap = await dbOp(firebaseState.fb.get(firebaseState.fb.ref(remarkDb, holderPath)));
+            const snap = await readNode<DeletedParcelRow>(holderPath);
             if (!isCurrent()) return false;
             const value = snap.exists() ? snap.val() : null;
             if (!value) return 'refused';
@@ -783,7 +883,7 @@ export async function remarkCleanupCollectedKept(entry, isCurrent, db?, known?, 
                 const mark = pickupDay ? counted.find((candidate) => candidate.key === key) : null;
                 if (mark && !pickupOwner?.resetCancelled) {
                     if (!pickupOwner || pickupDay !== pickupOwner.date) return holdCleanupPickup(entry, 'legacy-proof');
-                    const picked = await dbOp(firebaseState.fb.get(firebaseState.fb.ref(remarkDb, `zoew_daily_pickup_cod_dod/${pickupDay}/pickedUpBarcodes/${key}`)));
+                    const picked = await readNode(`zoew_daily_pickup_cod_dod/${pickupDay}/pickedUpBarcodes/${key}`);
                     if (!isCurrent()) return false;
                     if (!picked.exists()) {
                         if (!pickupDays.has(pickupDay)) pickupDays.set(pickupDay, []);
@@ -793,7 +893,7 @@ export async function remarkCleanupCollectedKept(entry, isCurrent, db?, known?, 
                 const barcode = barcodeEntriesOf(value.barcodes).map((held) => held.barcode).find((candidate) => candidate && candidate.code === code);
                 const day = barcode && barcode.isClosed && barcode.isDeducted !== true ? collectedDayOfStamp(barcode.closedAt) : '';
                 if (!day || bounds && day < cutoff) continue;
-                const leaf = await dbOp(firebaseState.fb.get(firebaseState.fb.ref(remarkDb, `zoew_daily_collected_cod_dod/${day}/${key}`)));
+                const leaf = await readNode(`zoew_daily_collected_cod_dod/${day}/${key}`);
                 if (!isCurrent()) return false;
                 if (!leaf.exists()) {
                     if (!bounds) return false;
@@ -824,11 +924,11 @@ export async function remarkCleanupCollectedKept(entry, isCurrent, db?, known?, 
     return true;
 }
 
-export function cleanupStoredOutcome(entry) {
+export function cleanupStoredOutcome(entry: CleanupJournalRecord | null | undefined) {
     return entry && (entry.outcome === 'restored' || entry.outcome === 'unverified') ? entry.outcome : '';
 }
 
-export async function finishCleanupCollected(entry, outcome, isCurrent, db?, restoreReceipt?) {
+export async function finishCleanupCollected(entry: CleanupJournalRecord, outcome: string, isCurrent: CleanupCurrent, db?: BackendDatabase | null, restoreReceipt?: TrashConsumption): Promise<string> {
     if (!isCurrent()) return '';
     const trashId = entry.trashItem.id;
     if (!cleanupDropsMirror(entry)) {
@@ -846,7 +946,7 @@ export async function finishCleanupCollected(entry, outcome, isCurrent, db?, res
             patchCleanupJournalEntry(trashId, { collectedTries: tries }, entry.trashItem, entry.scope);
             return '';
         }
-        if (window.ZoeErrors) ZoeErrors.capture(new Error('Cleanup collected mirror write refused'), { zone: 'data', context: 'finishCleanupCollected', itemId: entry.id });
+        if (window.ZoeErrors) window.ZoeErrors.capture(new Error('Cleanup collected mirror write refused'), { zone: 'data', context: 'finishCleanupCollected', itemId: entry.id });
     } else if (dropped !== true) {
         return '';
     }
@@ -863,7 +963,7 @@ export async function finishCleanupCollected(entry, outcome, isCurrent, db?, res
     return outcome;
 }
 
-export const cleanupJournalLive = new Map();
+export const cleanupJournalLive = new Map<string, CleanupJournalOwner>();
 
 export const cleanupResumeBarrier = { settled: Promise.resolve() };
 
@@ -880,7 +980,7 @@ export function cleanupLockManager() {
     }
 }
 
-export function markCleanupJournalLive(trashId, operation?) {
+export function markCleanupJournalLive(trashId: string | null | undefined, operation?: CleanupOperation | null) {
     if (typeof trashId !== 'string' || !trashId) return;
     const existing = cleanupJournalLive.get(trashId);
     if (existing) {
@@ -893,21 +993,22 @@ export function markCleanupJournalLive(trashId, operation?) {
         }
         releaseCleanupJournalLive(trashId, existing);
     }
-    let release = null;
+    let release: (() => void) | null = null;
     let settled = Promise.resolve();
     const locks = cleanupLockManager();
     if (locks) {
         try {
-            const held = new Promise((resolve) => { release = resolve; });
+            const held = new Promise<void>((resolve) => { release = resolve; });
             const granted = locks.request(CLEANUP_LIVE_LOCK_PREFIX + trashId, () => held);
             settled = Promise.resolve(granted).then(() => {}, () => {});
         } catch (e) {}
     }
-    cleanupJournalLive.set(trashId, { release, settled, db: firebaseState.db, generation: firebaseState.authGeneration, operations: new Set(operation ? [operation] : []) });
-    if (operation) operation.journal.set(trashId, cleanupJournalLive.get(trashId));
+    const liveOwner: CleanupJournalOwner = { release, settled, db: firebaseState.db, generation: firebaseState.authGeneration, operations: new Set(operation ? [operation] : []) };
+    cleanupJournalLive.set(trashId, liveOwner);
+    if (operation) operation.journal.set(trashId, liveOwner);
 }
 
-export function releaseCleanupJournalLive(trashId, expectedOwner?, operation?) {
+export function releaseCleanupJournalLive(trashId: string, expectedOwner?: CleanupJournalOwner | null, operation?: CleanupOperation | null) {
     const owner = cleanupJournalLive.get(trashId);
     if (!owner || expectedOwner && owner !== expectedOwner) return;
     if (operation) {
@@ -924,15 +1025,15 @@ export function releaseCleanupJournalLive(trashId, expectedOwner?, operation?) {
         if (firebaseState.db !== owner.db || firebaseState.authGeneration !== owner.generation || cleanupJournalScopeMismatch(entry)) return;
         await resumeInterruptedCleanups();
     }).catch((error) => {
-        if (window.ZoeErrors) ZoeErrors.capture(error, { zone: 'money', context: 'cleanup owner recovery handoff', itemId: entry.id });
+        if (window.ZoeErrors) window.ZoeErrors.capture(error, { zone: 'money', context: 'cleanup owner recovery handoff', itemId: entry.id });
     });
 }
 
-export function holdCleanupJournalLive(trashIds, pending, isCurrent, operation?) {
-    const owners = [];
+export function holdCleanupJournalLive(trashIds: readonly (string | null | undefined)[] | null | undefined, pending: unknown, isCurrent: CleanupCurrent, operation?: CleanupOperation | null) {
+    const owners: [string, CleanupJournalOwner][] = [];
     new Set(trashIds || []).forEach((trashId) => {
-        const owner = cleanupJournalLive.get(trashId);
-        if (!owner) return;
+        const owner = trashId ? cleanupJournalLive.get(trashId) : undefined;
+        if (!trashId || !owner) return;
         owner.hold = isCurrent;
         owners.push([trashId, owner]);
     });
@@ -944,7 +1045,7 @@ export function holdCleanupJournalLive(trashIds, pending, isCurrent, operation?)
     void settleLockWithin(pending, LOCK_STALL_RELEASE_MS, 'cleanup live hold').then(release, release);
 }
 
-export function withCleanupEntryOwnership(trashId, run) {
+export function withCleanupEntryOwnership(trashId: string, run: () => unknown): Promise<boolean> {
     const live = cleanupJournalLive.get(trashId);
     if (live) {
         if (typeof live.hold !== 'function' || live.hold()) return Promise.resolve(false);
@@ -953,7 +1054,7 @@ export function withCleanupEntryOwnership(trashId, run) {
     }
     const locks = cleanupLockManager();
     if (!locks) return Promise.resolve().then(run).then(() => true);
-    return new Promise((resolve, reject) => {
+    return new Promise<boolean>((resolve, reject) => {
         let phase = 'waiting';
         const start = () => {
             phase = 'running';
@@ -987,7 +1088,7 @@ export function withCleanupEntryOwnership(trashId, run) {
     });
 }
 
-export async function resumeCleanupJournalEntry(trashId, expectedTrash?) {
+export async function resumeCleanupJournalEntry(trashId: string, expectedTrash?: DeletedParcelRow | null): Promise<string> {
     const entry = readCleanupJournal().find((e) => e.trashItem.id === trashId && e.scope === cleanupJournalScope() && e.actorUid === firebaseState.auth?.currentUser?.uid && (!expectedTrash || cleanupJournalClaimMatches(e, expectedTrash)));
     if (!entry) return '';
     const trashItem = entry.trashItem;
@@ -1003,10 +1104,10 @@ export async function resumeCleanupJournalEntry(trashId, expectedTrash?) {
         if (!proof) {
             if (!collected && entry.stage !== CLEANUP_STAGE_UNDO && await cleanupTrashPurged(trashItem, generationOwner)) {
                 clearCleanupJournalEntry(trashItem.id, trashItem, entry.scope);
-                if (window.ZoeErrors) ZoeErrors.capture(new Error('Cleanup journal retired: trash purged'), { zone: 'data', context: 'resumeCleanupJournalEntry purged', itemId: trashItem.id });
+                if (window.ZoeErrors) window.ZoeErrors.capture(new Error('Cleanup journal retired: trash purged'), { zone: 'data', context: 'resumeCleanupJournalEntry purged', itemId: trashItem.id });
             } else if ((entry.stage === CLEANUP_STAGE_SLOT || entry.stage === CLEANUP_STAGE_MOVED) && await cleanupTrashRestored(trashItem, generationOwner)) {
                 clearCleanupJournalEntry(trashItem.id, trashItem, entry.scope);
-                if (window.ZoeErrors) ZoeErrors.capture(new Error('Cleanup journal retired: trash restored'), { zone: 'data', context: 'resumeCleanupJournalEntry restored', itemId: trashItem.id });
+                if (window.ZoeErrors) window.ZoeErrors.capture(new Error('Cleanup journal retired: trash restored'), { zone: 'data', context: 'resumeCleanupJournalEntry restored', itemId: trashItem.id });
             }
             return '';
         }
@@ -1044,7 +1145,9 @@ export async function resumeCleanupJournalEntry(trashId, expectedTrash?) {
     }
     let present = false;
     try {
-        const snap = await dbOp(firebaseState.fb.get(firebaseState.fb.ref(resumeDb, `zoew_recently_deleted_cod_dod/${trashItem.id}`)));
+        const resumeSdk = firebaseState.fb;
+        if (!resumeSdk || !resumeDb) throw new TypeError('CLEANUP_RESUME_BACKEND_MISSING');
+        const snap = await dbOp(resumeSdk.get(resumeSdk.ref(resumeDb, `zoew_recently_deleted_cod_dod/${trashItem.id}`)));
         present = snap.exists();
     } catch (readErr) {
         return '';
@@ -1139,7 +1242,7 @@ export async function resumeInterruptedCleanups() {
     } catch (resumeErr) {
         if (!resumeIsCurrent()) return;
         console.error('resumeInterruptedCleanups failed', resumeErr);
-        if (window.ZoeErrors) ZoeErrors.capture(resumeErr, { zone: 'money', context: 'resumeInterruptedCleanups' });
+        if (window.ZoeErrors) window.ZoeErrors.capture(resumeErr, { zone: 'money', context: 'resumeInterruptedCleanups' });
     } finally {
         if (cleanupResumeBarrier.settled === resumeBarrier) dataState.cleanupResumeInFlight = false;
         finishResume();
@@ -1147,19 +1250,25 @@ export async function resumeInterruptedCleanups() {
     if (!resumeIsCurrent()) return;
     if (restored) showToast('✅ បញ្ចប់ការសម្អាតស្វ័យប្រវត្តិដែលត្រូវរំខានពីមុនវិញ ' + restored + ' កញ្ចប់។');
     if (unverified) {
-        if (window.ZoeErrors) ZoeErrors.capture(new Error('Interrupted cleanup resumed with unverified ledger'), { zone: 'money', context: 'resumeInterruptedCleanups unverified', itemCount: unverified });
+        if (window.ZoeErrors) window.ZoeErrors.capture(new Error('Interrupted cleanup resumed with unverified ledger'), { zone: 'money', context: 'resumeInterruptedCleanups unverified', itemCount: unverified });
         showToast('⚠️ កញ្ចប់ត្រូវបានស្តារចូលធុងសំរាមវិញ ប៉ុន្តែស្ថិតិប្រាក់មិនអាចផ្ទៀងផ្ទាត់បានទេ! សូមប្រាប់ Admin ពិនិត្យ។');
     }
 }
 
-export async function restoreClaimedItemToScanHistory(id, claimedWhole, claimedPartial) {
+export async function restoreClaimedItemToScanHistory(id: string, claimedWhole: DeletedParcelRow | null, claimedPartial: DeletedParcelRow | null) {
     const restoreDb = firebaseState.db;
     const restoreGeneration = firebaseState.authGeneration;
-    const itemRef = firebaseState.fb.ref<ParcelRow>(restoreDb, `zoew_scan_history_cod_dod/${id}`);
+    const liveSdk = () => {
+        const sdk = firebaseState.fb;
+        if (!sdk) throw new TypeError('CLEANUP_RESTORE_BACKEND_MISSING');
+        return sdk;
+    };
+    if (!restoreDb) throw new TypeError('CLEANUP_RESTORE_BACKEND_MISSING');
+    const itemRef = liveSdk().ref<ParcelRow>(restoreDb, `zoew_scan_history_cod_dod/${id}`);
     let clearClaimBlocked = false;
     return retryAsync(() => (firebaseState.db !== restoreDb || firebaseState.authGeneration !== restoreGeneration
         ? Promise.reject(Object.assign(new Error('Restore session changed'), { noRetry: true }))
-        : dbOp(firebaseState.fb.runTransaction(itemRef, (currentItem) => {
+        : dbOp(liveSdk().runTransaction(itemRef, (currentItem) => {
         clearClaimBlocked = false;
         if (currentItem && (currentItem.clearClaim || rowOperationActive(currentItem))) {
             clearClaimBlocked = true;
@@ -1180,7 +1289,7 @@ export async function restoreClaimedItemToScanHistory(id, claimedWhole, claimedP
         if (claimedWhole) ensureBarcodeArrayForItem(source);
         const reclaimed = barcodeEntriesOf(source.barcodes).map(({ barcode }) => { const { isDeducted, ...rest } = barcode; return stripTrashClaim(rest); });
         if (!reclaimed.length) return currentItem;
-        const base = currentItem || { ...claimedPartial, barcodes: [] };
+        const base: DeletedParcelRow = currentItem || { ...claimedPartial, barcodes: [] };
         if (!currentItem) {
             delete base.restoreClaim;
             delete base.restoreClaimId;
@@ -1201,18 +1310,18 @@ export async function restoreClaimedItemToScanHistory(id, claimedWhole, claimedP
     });
 }
 
-export function trashSlotSharesClaim(occupant, trashItem) {
-    const codesOf = (item) => cleanupTrashCodes(item);
+export function trashSlotSharesClaim(occupant: CleanupRow, trashItem: CleanupRow) {
+    const codesOf = (item: CleanupRow) => cleanupTrashCodes(item);
     const ours = codesOf(trashItem);
     if (!ours.size) return true;
     const theirs = codesOf(occupant);
     return Array.from(ours).some((code) => theirs.has(code));
 }
 
-export function cleanupAdmissionMatches(expected, current) {
-    const canonical = value => value === null || typeof value !== 'object' ? JSON.stringify(value)
-        : '{' + Object.keys(value).filter(key => value[key] !== undefined).sort().map(key => JSON.stringify(key) + ':' + canonical(value[key])).join(',') + '}';
-    const basis = item => {
+export function cleanupAdmissionMatches(expected: CleanupRow, current: CleanupRow) {
+    const canonical = (value: unknown): string => value === null || typeof value !== 'object' ? JSON.stringify(value)
+        : '{' + Object.keys(value).filter(key => (value as CleanupFields)[key] !== undefined).sort().map(key => JSON.stringify(key) + ':' + canonical((value as CleanupFields)[key])).join(',') + '}';
+    const basis = (item: CleanupRow) => {
         if (!item || typeof item !== 'object') return null;
         const copied = cloneRestoreItem(item);
         normalizeBarcodesOf(copied);
@@ -1222,17 +1331,17 @@ export function cleanupAdmissionMatches(expected, current) {
     return !!expected && !!current && canonical(basis(expected)) === canonical(basis(current));
 }
 
-export function cleanupTrashLifecycleMatches(actual, expected) {
+export function cleanupTrashLifecycleMatches(actual: CleanupRow, expected: CleanupRow) {
     const generation = trashGenerationOf(expected);
-    const basis = item => barcodeEntriesOf(item?.barcodes).map(({ barcode }) => [barcode?.code, barcode?.createdAt ?? 0, barcode?.scanIntent ?? null, barcode?.restoredAt ?? null]).sort((a, b) => String(a[0]).localeCompare(String(b[0])));
+    const basis = (item: CleanupRow) => barcodeEntriesOf(item?.barcodes).map(({ barcode }) => [barcode?.code, barcode?.createdAt ?? 0, barcode?.scanIntent ?? null, barcode?.restoredAt ?? null]).sort((a, b) => String(a[0]).localeCompare(String(b[0])));
     return !!actual && !!expected && generation !== null && trashGenerationOf(actual) === generation
         && actual.deletedAt === expected.deletedAt && (actual.createdAt ?? 0) === (expected.createdAt ?? 0)
         && actual.scanDate === expected.scanDate && JSON.stringify(basis(actual)) === JSON.stringify(basis(expected));
 }
 
-export async function cleanupTrashSlotAdmission(trashItem, owner = captureTrashGenerationOwner(), requireSource = false): Promise<'ok' | 'held' | 'unreadable'> {
+export async function cleanupTrashSlotAdmission(trashItem: CleanupTrash, owner: CleanupOwner = captureTrashGenerationOwner(), requireSource = false): Promise<'ok' | 'held' | 'unreadable'> {
     if (!owner || !trashGenerationOwnerCurrent(owner)) return 'held';
-    const lost = (result) => (!result.ok && result.unreadable === true && trashGenerationOwnerCurrent(owner) ? 'unreadable' : 'held');
+    const lost = (result: { ok: boolean; unreadable?: boolean }) => (!result.ok && result.unreadable === true && trashGenerationOwnerCurrent(owner) ? 'unreadable' : 'held');
     const consumption = await readTrashConsumption(trashItem?.id, owner);
     if (!consumption.ok) return lost(consumption);
     if (!trashSourceUnconsumed(trashItem, consumption.value)) return 'held';
@@ -1249,11 +1358,11 @@ export async function cleanupTrashSlotAdmission(trashItem, owner = captureTrashG
     return trashGenerationOwnerCurrent(owner) && trashSourceUnconsumed(trashItem, confirmed.value) ? 'ok' : 'held';
 }
 
-export async function cleanupTrashUnconsumed(trashItem, owner = captureTrashGenerationOwner(), requireSource = false) {
+export async function cleanupTrashUnconsumed(trashItem: CleanupTrash, owner: CleanupOwner = captureTrashGenerationOwner(), requireSource = false) {
     return await cleanupTrashSlotAdmission(trashItem, owner, requireSource) === 'ok';
 }
 
-export async function cleanupTrashPurged(trashItem, owner = captureTrashGenerationOwner()) {
+export async function cleanupTrashPurged(trashItem: CleanupTrash, owner: CleanupOwner = captureTrashGenerationOwner()) {
     if (!owner || !trashGenerationOwnerCurrent(owner)) return false;
     const consumption = await readTrashConsumption(trashItem?.id, owner);
     const receipt = consumption.ok ? consumption.value : null;
@@ -1261,7 +1370,7 @@ export async function cleanupTrashPurged(trashItem, owner = captureTrashGenerati
         && receipt.generation === trashGenerationOf(trashItem) && receipt.deletedAt === trashItem.deletedAt;
 }
 
-export async function cleanupTrashRestored(trashItem, owner = captureTrashGenerationOwner()) {
+export async function cleanupTrashRestored(trashItem: CleanupTrash, owner: CleanupOwner = captureTrashGenerationOwner()) {
     if (!owner || !trashGenerationOwnerCurrent(owner)) return false;
     const consumption = await readTrashConsumption(trashItem?.id, owner);
     const receipt = consumption.ok ? consumption.value : null;
@@ -1269,9 +1378,9 @@ export async function cleanupTrashRestored(trashItem, owner = captureTrashGenera
         && receipt.generation === trashGenerationOf(trashItem) && receipt.deletedAt === trashItem.deletedAt && receipt.rowBirth === (trashItem.createdAt ?? 0);
 }
 
-async function cleanupCollectedRestoreProven(trashItem, owner, expectedReceipt?, entry?) {
+async function cleanupCollectedRestoreProven(trashItem: CleanupTrash | null | undefined, owner: CleanupOwner, expectedReceipt?: TrashConsumption, entry?: CleanupJournalRecord): Promise<CleanupRestoreProof | false> {
     const generation = trashGenerationOf(trashItem);
-    if (!owner || generation === null || !trashGenerationOwnerCurrent(owner)) return false;
+    if (!owner || !trashItem || generation === null || !trashGenerationOwnerCurrent(owner)) return false;
     const result = await readTrashConsumption(trashItem.id, owner);
     const receipt = result.ok ? result.value : null;
     if (!receipt || receipt.kind !== 'restore' || receipt.generation !== generation
@@ -1280,15 +1389,15 @@ async function cleanupCollectedRestoreProven(trashItem, owner, expectedReceipt?,
     try {
         const source = await readRestoreServerNode(owner.sdk, owner.db, `zoew_recently_deleted_cod_dod/${trashItem.id}`);
         const history = await readRestoreServerNode(owner.sdk, owner.db, 'zoew_scan_history_cod_dod');
-        const target = history && typeof history === 'object' && !Array.isArray(history) ? history[receipt.targetId] : null;
+        const target = receipt.targetId !== undefined && history && typeof history === 'object' && !Array.isArray(history) ? history[receipt.targetId] : null;
         if (!trashGenerationOwnerCurrent(owner) || source !== null || !target || rowOperationActive(target)
             || ['clearClaim', 'restoreClaimId', 'restoreClaimToken', 'restoreAddedCodes'].some(key => Object.prototype.hasOwnProperty.call(target, key))
             || itemHasRestoreMarkers(target)) return false;
         const expected = barcodeEntriesOf(trashItem.barcodes).map(({ barcode }) => barcode);
         const actual = barcodeEntriesOf(target.barcodes).map(({ barcode }) => barcode);
-        if (!expected.length || generation === 0 && expected.some(barcode => !Number.isSafeInteger(barcode.createdAt) || barcode.createdAt <= 0) || !expected.every(barcode => {
+        if (!expected.length || generation === 0 && expected.some(barcode => !Number.isSafeInteger(barcode.createdAt) || (barcode.createdAt ?? 0) <= 0) || !expected.every(barcode => {
             const matches = actual.filter(candidate => candidate?.code === barcode?.code);
-            const holders = Object.values(history).flatMap((item: any) => barcodeEntriesOf(item?.barcodes).map(({ barcode }) => barcode)).filter(candidate => candidate?.code === barcode?.code);
+            const holders = Object.values(history as Record<string, CleanupRow>).flatMap((item) => barcodeEntriesOf(item?.barcodes).map(({ barcode }) => barcode)).filter(candidate => candidate?.code === barcode?.code);
             return holders.length === 1 && matches.length === 1 && (matches[0].createdAt ?? 0) === (barcode.createdAt ?? 0)
                 && (matches[0].scanIntent ?? null) === (barcode.scanIntent ?? null)
                 && matches[0].isDeducted !== true && !['trashClaim', 'trashClaimAt'].some(key => Object.prototype.hasOwnProperty.call(matches[0], key));
@@ -1296,7 +1405,7 @@ async function cleanupCollectedRestoreProven(trashItem, owner, expectedReceipt?,
         if (entry && (entry.stage === CLEANUP_STAGE_FLIP || entry.stage === CLEANUP_STAGE_LEDGER || generation === 0 && entry.revenue)) {
             const day = trashItem.scanDate, month = typeof day === 'string' ? day.substring(0, 7) : '';
             if (entry.ledger !== CLEANUP_LEDGER_KEYED || !entry.revenue || entry.revenue.scanDate !== day || !/^\d{4}-\d{2}-\d{2}$/.test(day)
-                || expected.some(barcode => !Number.isSafeInteger(barcode.createdAt) || barcode.createdAt <= 0)) return false;
+                || expected.some(barcode => !Number.isSafeInteger(barcode.createdAt) || (barcode.createdAt ?? 0) <= 0)) return false;
             const records = await Promise.all([
                 readRestoreServerNode(owner.sdk, owner.db, `zoew_daily_revenue_cod_dod/${day}`),
                 readRestoreServerNode(owner.sdk, owner.db, `zoew_monthly_revenue_cod_dod/${month}`)
@@ -1314,11 +1423,11 @@ async function cleanupCollectedRestoreProven(trashItem, owner, expectedReceipt?,
     } catch (error) { return false; }
 }
 
-export async function prepareCleanupTrashGeneration(trashItem, operation, owner = captureTrashGenerationOwner()) {
+export async function prepareCleanupTrashGeneration(trashItem: CleanupTrash, operation: CleanupSlotPlan | null | undefined, owner: CleanupOwner = captureTrashGenerationOwner()) {
     if (!owner || !operation || !trashGenerationOwnerCurrent(owner)) return false;
     const clock = operation.clock || captureClockOperation();
     if (!clock.current()) return false;
-    const readSlot = async id => {
+    const readSlot = async (id: string) => {
         const value = await readRestoreServerNode(owner.sdk, owner.db, `zoew_recently_deleted_cod_dod/${id}`);
         if (!trashGenerationOwnerCurrent(owner)) throw new Error('TRASH_GENERATION_SESSION');
         return value;
@@ -1342,10 +1451,10 @@ export async function prepareCleanupTrashGeneration(trashItem, operation, owner 
     } catch (error) { return false; }
 }
 
-export async function claimCleanupTrashSlot(trashItem, moved?, operation?, owner = captureTrashGenerationOwner()) {
+export async function claimCleanupTrashSlot(trashItem: CleanupTrash, moved?: boolean, operation?: CleanupOperation | null, owner: CleanupOwner = captureTrashGenerationOwner()) {
     const admission = owner ? await cleanupTrashSlotAdmission(trashItem, owner) : 'held';
     if (admission === 'unreadable') throw Object.assign(new Error('TRASH_SLOT_UNREADABLE'), { trashNotSent: true });
-    if (admission !== 'ok') throw Object.assign(new Error('TRASH_GENERATION_HOLD'), { noRetry: true, trashNotSent: true });
+    if (!owner || admission !== 'ok') throw Object.assign(new Error('TRASH_GENERATION_HOLD'), { noRetry: true, trashNotSent: true });
     const result = await owner.sdk.runTransaction(owner.sdk.ref(owner.db, `zoew_recently_deleted_cod_dod/${trashItem.id}`), current =>
         !trashGenerationOwnerCurrent(owner) || current ? undefined : trashItem);
     if (!trashGenerationOwnerCurrent(owner)) throw Object.assign(new Error('TRASH_GENERATION_HOLD'), { noRetry: true });
@@ -1357,16 +1466,16 @@ export async function claimCleanupTrashSlot(trashItem, moved?, operation?, owner
 export function trashSendTracker() {
     let sent = false;
     return {
-        claim: <T>(attempt: Promise<T>): Promise<T> => attempt.then((value) => { sent = true; return value; }, (error) => {
+        claim: <T>(attempt: Promise<T>): Promise<T> => attempt.then((value) => { sent = true; return value; }, (error: CleanupFailure) => {
             if (!error?.trashNotSent) sent = true;
             throw error;
         }),
-        holds: (error) => error?.message === 'TRASH_GENERATION_HOLD'
+        holds: (error: CleanupFailure) => error?.message === 'TRASH_GENERATION_HOLD'
             || (sent && (error?.message === 'TRASH_SLOT_UNREADABLE' || error?.txOutcome === 'unknown' || (error?.txOutcome === undefined && transactionOutcomeUnknown(error))))
     };
 }
 
-export function cleanupPartialTrashId(itemId, reason, claimedPartial) {
+export function cleanupPartialTrashId(itemId: string | undefined, reason: string | undefined, claimedPartial: Pick<ParcelRow, 'createdAt' | 'barcodes'> | null | undefined) {
     const stamp = parseTimestampFromId(itemId) || parseFloat(claimedPartial && claimedPartial.createdAt) || 0;
     const parts = barcodeEntriesOf(claimedPartial && claimedPartial.barcodes)
         .map(({ barcode }) => [barcode.code, barcode.closedAt || '', barcode.restoredAt || ''].join(':'))
@@ -1374,9 +1483,10 @@ export function cleanupPartialTrashId(itemId, reason, claimedPartial) {
     return 'id_' + stamp + '_' + ledgerEventToken(itemId, String(reason) + '|' + parts.join(','), 'c').slice(4);
 }
 
-export function prepareCleanupClaim(id, reason, whole, partial, mode = getManualZtoTrashMode(), operation?, pickupContext?) {
+export function prepareCleanupClaim(id: string, reason: string, whole: DeletedParcelRow | null, partial: DeletedParcelRow | null, mode: string = getManualZtoTrashMode(), operation?: CleanupOperation | null,
+    pickupContext?: PickupContext | null): CleanupJournalEntry {
     if (operation?.clock && !operation.clock.current()) throw new Error('CLEANUP_CLOCK_CHANGED');
-    const trashItem = cloneRestoreItem(partial || whole);
+    const trashItem: CleanupTrash = cloneRestoreItem(partial || whole);
     trashItem.id = operation?.trashTargetId || (partial ? cleanupPartialTrashId(id, reason, partial) : id);
     if (operation?.trashGeneration !== null && operation?.trashGeneration !== undefined) trashItem.trashGeneration = operation.trashGeneration;
     if (operation && !operation.deletedAt) operation.deletedAt = getServerNow();
@@ -1393,14 +1503,14 @@ export function prepareCleanupClaim(id, reason, whole, partial, mode = getManual
     stripHistoryOnlyMarkers(trashItem);
     stampTrashPolicy(trashItem, mode);
     const owedBarcodes = reason === 'remove' && Array.isArray(trashItem.barcodes) ? trashItem.barcodes.filter(b => b && b.isDeducted !== true) : null;
-    const owed: any = owedBarcodes ? { barcodes: owedBarcodes, count: owedBarcodes.length } : trashItem;
+    const owed: Pick<DeletedParcelRow, 'barcodes' | 'cod' | 'dod' | 'price' | 'count'> = owedBarcodes ? { barcodes: owedBarcodes, count: owedBarcodes.length } : trashItem;
     if (owedBarcodes) recalcItemMoneyFromBarcodes(owed);
     const deduct = reason === 'abandon' || (reason === 'remove' && owed.count !== 0);
-    const entry: any = { id, reason, journalAt: getServerNow(), stage: CLEANUP_STAGE_SLOT, trashItem,
+    const entry: CleanupJournalRecord = { id, reason, journalAt: getServerNow(), stage: CLEANUP_STAGE_SLOT, trashItem,
         ...(operation?.journalId ? { journalId: operation.journalId } : {}),
         revenue: deduct ? { scanDate: cleanupScanDateOf(trashItem), cod: owed.cod, dod: owed.dod, count: owed.count } : null };
     if (cleanupDropsMirror(entry) && barcodeEntriesOf(trashItem.barcodes).some(({ barcode }) => barcode?.isClosed && barcode.code)) {
-        if (!pickupContextIsCurrent(pickupContext) || pickupContext.date !== cleanupScanDateOf(trashItem)) throw new Error('PICKUP_CONTEXT_REQUIRED');
+        if (!pickupContext || !pickupContextIsCurrent(pickupContext) || pickupContext.date !== cleanupScanDateOf(trashItem)) throw new Error('PICKUP_CONTEXT_REQUIRED');
         Object.assign(entry, { pickupDate: pickupContext.date, pickupResetEpoch: pickupContext.epoch, pickupUid: pickupContext.uid });
     }
     markCleanupJournalLive(trashItem.id, operation);
@@ -1415,13 +1525,13 @@ export function prepareCleanupClaim(id, reason, whole, partial, mode = getManual
     return persisted;
 }
 
-function cleanupReadFailureTransient(error) {
+function cleanupReadFailureTransient(error: CleanupFailure) {
     const text = String((error && error.message) || error || '');
     return error instanceof TypeError && /fetch|network|load failed/i.test(text) || dbOpStalled(error) || error?.code === 'DISCONNECT'
         || text === 'Client is offline.' || /timed out$/.test(text) || /^HTTP 5\d\d$/.test(text);
 }
 
-export async function claimAndCleanupItem(id, reason, opts?) {
+export async function claimAndCleanupItem(id: string, reason: string, opts?: CleanupOptions) {
     if (sessionVerificationRequired()) return;
     const clock = captureClockOperation();
     if (!clock.current()) return;
@@ -1438,25 +1548,26 @@ export async function claimAndCleanupItem(id, reason, opts?) {
     const cleanupDb = firebaseState.db;
     const cleanupGeneration = firebaseState.authGeneration;
     const cleanupIsCurrent = () => trashGenerationOwnerCurrent(generationOwner) && firebaseState.db === cleanupDb && firebaseState.authGeneration === cleanupGeneration;
-    const noteCleanupSessionSwitch = (step, trashId) => {
-        if (trashId) { try { patchCleanupJournalEntry(trashId, { switchReported: true }, preparedEntry?.trashItem, operation.scope); } catch (journalErr) {} }
-        if (window.ZoeErrors) ZoeErrors.capture(new Error('Cleanup stopped after a database switch'), { zone: 'money', context: 'claimAndCleanupItem session switch ' + step, itemId: id, reason });
+    const noteCleanupSessionSwitch = (step: string, trashId: string | null | undefined) => {
+        if (trashId && operation) { try { patchCleanupJournalEntry(trashId, { switchReported: true }, preparedEntry?.trashItem, operation.scope); } catch (journalErr) {} }
+        if (window.ZoeErrors && ZoeErrors) ZoeErrors.capture(new Error('Cleanup stopped after a database switch'), { zone: 'money', context: 'claimAndCleanupItem session switch ' + step, itemId: id, reason });
     };
 
-    let claimedWhole = null;
-    let claimedPartial = null;
+    let claimedWhole: ClaimedParcel | null = null;
+    let claimedPartial: ClaimedParcel | null = null;
     const forced = reason === 'abandon' && opts && Array.isArray(opts.codes) ? new Set(opts.codes) : null;
-    const forcedAt = forced && opts.returnedAt instanceof Map ? opts.returnedAt : null;
+    const forcedAt = forced && opts?.returnedAt instanceof Map ? opts.returnedAt : null;
     const held = reason === 'abandon' && !forced && opts && Array.isArray(opts.hold) ? new Set(opts.hold) : null;
     const trashClaim = beginTrashClaim(id);
     const claimToken = trashClaim.token;
     let claimPhase = true;
-    const collectedReady = new Map();
-    const collectedBasis = (item, barcode) => JSON.stringify([item?.scanDate, item?.createdAt ?? 0, barcode?.code, barcode?.createdAt ?? 0,
+    const collectedReady = new Map<string | undefined, string>();
+    const collectedBasis = (item: CleanupRow, barcode: CleanupBarcode) => JSON.stringify([item?.scanDate, item?.createdAt ?? 0, barcode?.code, barcode?.createdAt ?? 0,
         barcode?.scanIntent ?? null, barcode?.restoredAt ?? null, barcode?.closedAt ?? null, barcode?.cod, barcode?.dod, barcode?.isClosed, barcode?.isDeducted ?? false]);
-    const collectedAllows = (item, barcode) => reason !== 'close' || cleanupMode !== 'palm' || collectedReady.get(barcode?.code) === collectedBasis(item, barcode);
-    const claimable = (b) => (claimPhase ? !trashClaimHeldByOther(b, claimToken, getServerNow()) : trashClaimOwned(b, claimToken, getServerNow()));
-    const cleanupUpdater = (currentItem) => {
+    const collectedAllows = (item: CleanupRow, barcode: CleanupBarcode) => reason !== 'close' || cleanupMode !== 'palm' || collectedReady.get(barcode?.code) === collectedBasis(item, barcode);
+    const claimedNow = (): ClaimedParcel | null => claimedWhole || claimedPartial;
+    const claimable = (b: CleanupBarcode) => (claimPhase ? !trashClaimHeldByOther(b, claimToken, getServerNow()) : trashClaimOwned(b, claimToken, getServerNow()));
+    const cleanupUpdater = (currentItem: ParcelRow | null): ParcelRow | null | undefined => {
         claimedWhole = null;
         claimedPartial = null;
         if (!clock.current()) return;
@@ -1482,7 +1593,7 @@ export async function claimAndCleanupItem(id, reason, opts?) {
                 if (staleOpen.length === 0) return currentItem;
 
                 if (stillActive.length === 0) {
-                    claimedWhole = currentItem;
+                    claimedWhole = currentItem as ClaimedParcel;
                     return null;
                 }
 
@@ -1502,7 +1613,7 @@ export async function claimAndCleanupItem(id, reason, opts?) {
 
                 const keptBarcodes = currentItem.barcodes.filter(b => !ripeClosed.includes(b));
                 if (keptBarcodes.length === 0) {
-                    claimedWhole = currentItem;
+                    claimedWhole = currentItem as ClaimedParcel;
                     return null;
                 }
 
@@ -1517,16 +1628,16 @@ export async function claimAndCleanupItem(id, reason, opts?) {
             return currentItem;
         }
     };
-    let plannedSource = null;
-    let plannedSelection = null;
-    let preparedEntry = null;
+    let plannedSource: ParcelRow | null = null;
+    let plannedSelection: ParcelRow | null = null;
+    let preparedEntry: CleanupJournalEntry | null = null;
     let pendingCleanup = false;
     let cleanupFinishing = false;
     let claimSent = false;
     const releasePreparedClaim = () => releaseCleanupOperation(null, operation);
-    let movedCodes = [];
+    let movedCodes: (string | undefined)[] = [];
     const settleClaim = trashClaim.settle;
-    const durableCleanupUpdater: any = (currentItem) => {
+    const durableCleanupUpdater: CleanupUpdater = (currentItem) => {
         movedCodes = [];
         claimedWhole = null;
         claimedPartial = null;
@@ -1536,7 +1647,7 @@ export async function claimAndCleanupItem(id, reason, opts?) {
         if (!cleanupAdmissionMatches(plannedSource, currentItem)) { claimedWhole = null; claimedPartial = null; return; }
         claimPhase = false;
         let next = cleanupUpdater(currentItem);
-        const claimed = claimedWhole || claimedPartial;
+        const claimed = claimedNow();
         if (claimed) {
             if (!cleanupAdmissionMatches(plannedSelection, claimed)) { claimedWhole = null; claimedPartial = null; return; }
             barcodeEntriesOf(claimed.barcodes).forEach(({ barcode }) => { movedCodes.push(barcode.code); stripTrashClaim(barcode); });
@@ -1551,7 +1662,7 @@ export async function claimAndCleanupItem(id, reason, opts?) {
     };
     durableCleanupUpdater.txOutcomeWitness = (server) => (barcodeEntriesOf(server && server.barcodes)
         .some(({ barcode }) => barcode && barcode.trashClaim === claimToken && movedCodes.includes(barcode.code)) ? 'not-applied' : 'applied');
-    const finishCleanup = async (result) => {
+    const finishCleanup = async (result: BackendTransactionResult<ParcelRow>) => {
         if (!result.committed || (!claimedWhole && !claimedPartial)) {
             if (!cleanupIsCurrent()) return;
             if (preparedEntry) clearCleanupJournalEntry(preparedEntry.trashItem.id, preparedEntry.trashItem);
@@ -1562,10 +1673,10 @@ export async function claimAndCleanupItem(id, reason, opts?) {
             return;
         }
 
-        let trashItem;
+        let trashItem: ClaimedTrash;
         let revenuePending = false;
-        let revenueScanDate = null;
-        let revenueCod = 0, revenueDod = 0, revenueCount = 0;
+        let revenueScanDate = '';
+        let revenueCod: number | undefined = 0, revenueDod: number | undefined = 0, revenueCount = 0;
         if (claimedPartial) {
             const partialIsPickup = reason !== 'abandon';
             trashItem = { ...claimedPartial, id: cleanupPartialTrashId(id, reason, claimedPartial) };
@@ -1594,7 +1705,7 @@ export async function claimAndCleanupItem(id, reason, opts?) {
                 revenuePending = true;
             }
         } else {
-            trashItem = { ...claimedWhole, id };
+            trashItem = { ...claimedWhole, id } as ClaimedTrash;
             trashItem.deletedAt = getServerNow();
 
             if (reason === 'abandon') {
@@ -1648,7 +1759,7 @@ export async function claimAndCleanupItem(id, reason, opts?) {
                 TRASH_WRITE_SLOW_NOTICE_MS,
                 "⏳ បណ្តាញឆ្លើយមិនចេញ — កំពុងរក្សាទុកការសម្អាតស្វ័យប្រវត្តិ… សូមកុំបិទ App។", TRASH_WRITE_SLOW_NOTICE_MS * 4).then(() => {
                 trashSaved = true;
-            }).catch(async (trashErr) => {
+            }).catch(async (trashErr: CleanupFailure) => {
                 const staleIdx = dataState.deletedItems.findIndex(i => i.id === trashItem.id);
                 if (staleIdx !== -1) dataState.deletedItems.splice(staleIdx, 1);
                 console.error('Trash write permanently failed for automatic cleanup of', id, trashErr);
@@ -1657,18 +1768,18 @@ export async function claimAndCleanupItem(id, reason, opts?) {
                     return;
                 }
                 if (trashSend.holds(trashErr)) {
-                    if (window.ZoeErrors) ZoeErrors.capture(new Error('Cleanup trash held after the history row was deleted'), { zone: 'money', context: 'claimAndCleanupItem trash held', itemId: id, reason, cause: trashErr?.message });
+                    if (window.ZoeErrors && ZoeErrors) ZoeErrors.capture(new Error('Cleanup trash held after the history row was deleted'), { zone: 'money', context: 'claimAndCleanupItem trash held', itemId: id, reason, cause: trashErr?.message });
                     showToast('⏳ ការសម្អាតកំពុងរង់ចាំការផ្ទៀងជំនាន់ធុងសំរាម។');
                     return;
                 }
-                if (window.ZoeErrors) ZoeErrors.capture(trashErr, { zone: 'money', context: 'claimAndCleanupItem trash write failed after retries', itemId: id, reason });
+                if (window.ZoeErrors && ZoeErrors) ZoeErrors.capture(trashErr, { zone: 'money', context: 'claimAndCleanupItem trash write failed after retries', itemId: id, reason });
 
                 try {
                     await restoreClaimedItemToScanHistory(id, claimedWhole, claimedPartial);
                     try { clearCleanupJournalEntry(trashItem.id, trashItem); } catch (journalErr) {}
                 } catch (restoreErr) {
                     console.error('Failed to restore item to scan history after trash write failure for', id, restoreErr);
-                    if (window.ZoeErrors) ZoeErrors.capture(restoreErr, { zone: 'money', context: 'claimAndCleanupItem restore-after-trash-failure also failed', itemId: id, reason });
+                    if (window.ZoeErrors && ZoeErrors) ZoeErrors.capture(restoreErr, { zone: 'money', context: 'claimAndCleanupItem restore-after-trash-failure also failed', itemId: id, reason });
                     showToast('⚠️ បញ្ហាធ្ងន់ធ្ងរ៖ ទិន្នន័យកញ្ចប់ ' + id + ' អាចនឹងបាត់! សូមប្រាប់ Admin ត្រួតពិនិត្យភ្លាមៗ');
                 }
             });
@@ -1699,7 +1810,7 @@ export async function claimAndCleanupItem(id, reason, opts?) {
                 if (!settled) return;
             } else {
                 if (deduction === 'unread') console.warn('Automatic cleanup ledger read deferred until the network returns', id);
-                else if (window.ZoeErrors) ZoeErrors.capture(new Error('Automatic cleanup revenue awaits confirmation'), { zone: 'money', context: 'claimAndCleanupItem ledger ' + deduction, itemId: id, reason });
+                else if (window.ZoeErrors && ZoeErrors) ZoeErrors.capture(new Error('Automatic cleanup revenue awaits confirmation'), { zone: 'money', context: 'claimAndCleanupItem ledger ' + deduction, itemId: id, reason });
                 showToast('⏳ ការសម្អាតបានរក្សាទុក — ស្ថិតិប្រាក់នឹង Sync ស្វ័យប្រវត្តិ។');
                 return;
             }
@@ -1708,7 +1819,7 @@ export async function claimAndCleanupItem(id, reason, opts?) {
             try { releaseCleanupOperation(null, operation); } catch (liveErr) {}
         }
     };
-    const finishDurableCleanup = async (result) => {
+    const finishDurableCleanup = async (result: BackendTransactionResult<ParcelRow>) => {
         cleanupFinishing = true;
         settleClaim(!!(result && result.committed));
         try { return await finishCleanup(result); } finally { releasePreparedClaim(); }
@@ -1738,11 +1849,11 @@ export async function claimAndCleanupItem(id, reason, opts?) {
         await trashClaim.start();
         if (!clock.current()) return;
         claimSent = true;
-        const claim: any = await claimTrashBarcodes(id, claimToken, (item) => {
+        const claim = await claimTrashBarcodes(id, claimToken, (item) => {
             if ((reason === 'close' ? getShopZtoTrashMode() : getManualZtoTrashMode()) !== cleanupMode) return [];
             claimPhase = true;
             cleanupUpdater(JSON.parse(JSON.stringify(item)));
-            const target = claimedWhole || claimedPartial;
+            const target = claimedNow();
             claimedWhole = null;
             claimedPartial = null;
             return target ? barcodeEntriesOf(target.barcodes).map(({ barcode }) => barcode.code) : [];
@@ -1755,20 +1866,22 @@ export async function claimAndCleanupItem(id, reason, opts?) {
         plannedSource = cloneRestoreItem(claim.source);
         claimPhase = false;
         cleanupUpdater(cloneRestoreItem(plannedSource));
-        plannedSelection = cloneRestoreItem(claimedWhole || claimedPartial);
+        plannedSelection = cloneRestoreItem(claimedNow());
         if (!plannedSelection) return;
         const plannedId = claimedPartial ? cleanupPartialTrashId(id, reason, claimedPartial) : id;
         const plannedReason = reason === 'abandon' ? 'returned' : reason === 'remove' ? 'remove' : 'pickup';
         if (!await prepareCleanupTrashGeneration({ ...plannedSelection, id: plannedId, trashReason: plannedReason }, operation, generationOwner) || !cleanupIsCurrent() || !clock.current()) return;
         preparedEntry = prepareCleanupClaim(id, reason, claimedWhole, claimedPartial, cleanupMode, operation);
-        const cleanupTx = firebaseState.fb.runTransaction(firebaseState.fb.ref(firebaseState.db, `zoew_scan_history_cod_dod/${id}`), durableCleanupUpdater);
+        const claimSdk = firebaseState.fb;
+        if (!claimSdk || !cleanupDb) throw new TypeError('CLEANUP_CLAIM_BACKEND_MISSING');
+        const cleanupTx = claimSdk.runTransaction(claimSdk.ref<ParcelRow>(cleanupDb, `zoew_scan_history_cod_dod/${id}`), durableCleanupUpdater);
         let result;
         try {
             result = await dbOp(cleanupTx);
         } catch (txError) {
             if (dbOpStalled(txError)) {
                 pendingCleanup = true;
-                armLateCommit(cleanupTx, finishDurableCleanup, (lateErr, lateResult) => {
+                armLateCommit(cleanupTx, finishDurableCleanup, (lateErr: CleanupFailure, lateResult?: { committed?: boolean } | null) => {
                     if ((lateErr && lateErr.txOutcome === 'not-applied' || !lateErr && lateResult?.committed === false) && preparedEntry && cleanupIsCurrent()) clearCleanupJournalEntry(preparedEntry.trashItem.id, preparedEntry.trashItem);
                     settleClaim(false);
                     releasePreparedClaim();
@@ -1779,15 +1892,16 @@ export async function claimAndCleanupItem(id, reason, opts?) {
         }
         await settleLockWithin(finishDurableCleanup(result), LOCK_STALL_RELEASE_MS, 'claimAndCleanupItem ' + reason);
     } catch (e) {
-        if (e && e.txOutcome === 'not-applied') {
+        const failure = e as CleanupFailure;
+        if (failure && failure.txOutcome === 'not-applied') {
             if (preparedEntry && cleanupIsCurrent()) clearCleanupJournalEntry(preparedEntry.trashItem.id, preparedEntry.trashItem);
             console.warn('Automatic cleanup transaction was not applied (disconnect) for', id);
         } else if (!claimSent) {
             console.warn('Automatic cleanup stopped before any write for', id, e);
-            if (window.ZoeErrors && !cleanupReadFailureTransient(e)) ZoeErrors.capture(e, { zone: 'data', context: 'Automatic cleanup stopped before any write' });
+            if (window.ZoeErrors && ZoeErrors && !cleanupReadFailureTransient(failure)) ZoeErrors.capture(e, { zone: 'data', context: 'Automatic cleanup stopped before any write' });
         } else {
             console.error('Automatic cleanup transaction failed for', id, e);
-            if (window.ZoeErrors) ZoeErrors.capture(e, { zone: 'money', context: 'Automatic cleanup transaction failed for' });
+            if (window.ZoeErrors && ZoeErrors) ZoeErrors.capture(e, { zone: 'money', context: 'Automatic cleanup transaction failed for' });
         }
     } finally {
         releaseCleanupOperation(id, operation, true);
@@ -1796,35 +1910,36 @@ export async function claimAndCleanupItem(id, reason, opts?) {
     }
 }
 
-let deletedCleanupOwner = null;
-let deletedCleanupCursor = null;
+let deletedCleanupOwner: PurgeOwner | null = null;
+let deletedCleanupCursor: { owner: PurgeOwner; id: string | null } | null = null;
 export const PURGE_DEDUCTION_RETRY_MS = 10 * 60 * 1000;
 export const PURGE_DEDUCTION_RETRY_MAX_MS = 6 * 60 * 60 * 1000;
-export const purgeDeductionWaits = new Map();
+export const purgeDeductionWaits = new Map<string, { owner: PurgeOwner; at: number; gap: number; reported: boolean }>();
 const TRASH_PURGE_ROW_MAX_MS = 90000;
 const PURGE_HOLD_NOTICE_MS = 30000;
-const purgeHolds = new Map();
+const purgeHolds = new Map<string, { owner: PurgeOwner; since: number; at: number; gap: number }>();
 
-function purgeDeductionWaitKey(item) {
+function purgeDeductionWaitKey(item: Pick<DeletedParcelRow, 'id' | 'deletedAt'>) {
     return item.id + '|' + item.deletedAt;
 }
 
-function samePurgeOwner(left, right) {
+function samePurgeOwner(left: PurgeOwner | null | undefined, right: PurgeOwner | null | undefined) {
     return !!left && !!right && left.db === right.db && left.sdk === right.sdk && left.generation === right.generation && left.uid === right.uid && left.scope === right.scope;
 }
 
-function notePurgeDeductionWait(owner, item, state) {
+function notePurgeDeductionWait(owner: PurgeOwner, item: DeletedParcelRow, state: string) {
     const key = purgeDeductionWaitKey(item);
     const prior = purgeDeductionWaits.get(key);
     const same = !!prior && samePurgeOwner(prior.owner, owner);
     const gap = same ? Math.min(prior.gap * 2, PURGE_DEDUCTION_RETRY_MAX_MS) : PURGE_DEDUCTION_RETRY_MS;
-    purgeDeductionWaits.set(key, { owner, at: Date.now(), gap, reported: same && prior.reported });
-    if (same && prior.reported) return;
-    purgeDeductionWaits.get(key).reported = true;
-    if (window.ZoeErrors) ZoeErrors.capture(new Error('Trash purge waits for its deduction'), { zone: 'money', context: 'settlePurgeDeduction', itemId: item.id, state: String(state) });
+    const wait = { owner, at: Date.now(), gap, reported: same && prior.reported };
+    purgeDeductionWaits.set(key, wait);
+    if (wait.reported) return;
+    wait.reported = true;
+    if (window.ZoeErrors) window.ZoeErrors.capture(new Error('Trash purge waits for its deduction'), { zone: 'money', context: 'settlePurgeDeduction', itemId: item.id, state: String(state) });
 }
 
-export async function settlePurgeDeduction(candidate, owner, current) {
+export async function settlePurgeDeduction(candidate: PurgeCandidate | null | undefined, owner: PurgeOwner, current: CleanupCurrent): Promise<string | null> {
     const id = candidate && candidate.id;
     const local = candidate && candidate.source;
     if (!local || typeof id !== 'string' || !/^[a-zA-Z0-9_-]{1,64}$/.test(id) || !current()) return null;
@@ -1841,7 +1956,7 @@ export async function settlePurgeDeduction(candidate, owner, current) {
         || item.restoreClaim || itemHasRestoreMarkers(item) || item.clearClaim || rowOperationActive(item)) return null;
     const owedBarcodes = barcodeEntriesOf(item.barcodes).map(({ barcode }) => barcode).filter(barcode => barcode && barcode.isDeducted !== true);
     if (!owedBarcodes.length) return null;
-    const owed: any = { barcodes: owedBarcodes, count: owedBarcodes.length };
+    const owed: Pick<DeletedParcelRow, 'barcodes' | 'cod' | 'dod' | 'price' | 'count'> = { barcodes: owedBarcodes, count: owedBarcodes.length };
     recalcItemMoneyFromBarcodes(owed);
     const rev = { scanDate: cleanupScanDateOf(item), cod: owed.cod, dod: owed.dod, count: owed.count };
     if (typeof rev.scanDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(rev.scanDate)) { notePurgeDeductionWait(owner, item, 'day'); return null; }
@@ -1851,14 +1966,15 @@ export async function settlePurgeDeduction(candidate, owner, current) {
     return rev.scanDate;
 }
 
-export function notePurgeDeductionHeld(owner, item) {
+export function notePurgeDeductionHeld(owner: PurgeOwner, item: DeletedParcelRow) {
     notePurgeDeductionWait(owner, item, 'held');
 }
 
-function holdTrashPurge(owner, item) {
+function holdTrashPurge(owner: PurgeOwner, item: DeletedParcelRow) {
     const key = purgeDeductionWaitKey(item);
-    if (!purgeHolds.has(key)) purgeHolds.set(key, { owner, since: Date.now(), at: 0, gap: 0 });
-    const hold = purgeHolds.get(key);
+    const known = purgeHolds.get(key);
+    const hold = known || { owner, since: Date.now(), at: 0, gap: 0 };
+    if (!known) purgeHolds.set(key, hold);
     if (elapsedSince(hold.since) < PURGE_HOLD_NOTICE_MS) return;
     const told = [...purgeHolds.values()].some(other => other.gap);
     hold.at = Date.now();
@@ -1866,7 +1982,7 @@ function holdTrashPurge(owner, item) {
     if (!told) showToast('⏳ ធុងសំរាមចាស់ខ្លះមិនទាន់បានផ្ទៀងការលុប។ ទិន្នន័យនៅរង់ចាំ Sync។');
 }
 
-function deletedCleanupCurrent(owner) {
+function deletedCleanupCurrent(owner: PurgeOwner | null | undefined) {
     return !!owner && owner.db === firebaseState.db && owner.sdk === firebaseState.fb && owner.generation === firebaseState.authGeneration
         && owner.uid === firebaseState.auth?.currentUser?.uid && owner.scope === liveShopScope();
 }
@@ -1881,7 +1997,7 @@ export async function runAutomaticDeletedCleanup() {
     if (!bounds) return;
     const currentTime = bounds.lowerMs;
     if (!Number.isFinite(currentTime)) return;
-    const candidates = [];
+    const candidates: PurgeCandidate[] = [];
 
     dataState.deletedItems.forEach(item => {
         if (!item || !item.id) return;
@@ -1921,9 +2037,9 @@ export async function runAutomaticDeletedCleanup() {
         for (const candidate of due) {
             if (!current() || sessionVerificationRequired() || performance.now() - startedAt >= DB_OP_TIMEOUT_MS) return;
             cursor.id = candidate.id;
-            const candidateCurrent = () => current() && (getServerClockBounds()?.lowerMs ?? NaN) - candidate.source.deletedAt > trashRetentionMs(candidate.source);
+            const candidateCurrent = () => current() && (getServerClockBounds()?.lowerMs ?? NaN) - Number(candidate.source.deletedAt) > trashRetentionMs(candidate.source);
             if (!candidateCurrent()) continue;
-            let done: any = false;
+            let done: boolean | null = false;
             try {
                 done = await withTimeout(Promise.resolve().then(async () => {
                     if (candidate.staleClaim && !await releaseStaleRestoreClaimForPurge(candidate.id, candidateCurrent)) return false;

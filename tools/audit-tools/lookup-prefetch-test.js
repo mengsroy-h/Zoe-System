@@ -294,7 +294,8 @@ scenario('ZTO មិនគាំទ្រការទាញតារាង list=
     // រាល់ការស្កេនចប់ ធ្វើឲ្យ container នៅក្តៅពេញវគ្គ ដោយចំណាយត្រឹម ១ សំណើ
     // ក្នុងមួយ `ZTO_WARMUP_COOLDOWN_MS` (cooldown ជាអ្នកកំណត់ល្បឿន)។
     ok('⛔ ការស្កេនចប់ក៏ហៅ warm-up ដែរ (container មិនត្រជាក់កណ្តាលវគ្គ)',
-        fnBody('confirmPhone').indexOf('warmZtoLookupProxyNow()') !== -1);
+        fnBody('releaseScanModal').indexOf('warmZtoLookupProxyNow()') !== -1
+            && /finally \{[^}]*releaseScanModal\(save\);/.test(fnBody('confirmPhone')));
     // ⛔ ពិដានការត្រៀមត្រូវ **វែងជាង** ការអាន Blobs ខាង server
     // (`COOKIE_STORE_TIMEOUT_MS` = ៣ វិ.) បូកចន្លោះ cold start — បើមិនដូច្នេះ
     // client abort មុនការត្រៀមចប់ ➜ `ztoWarmupInFlight` ដោះដោយកុហក។

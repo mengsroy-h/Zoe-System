@@ -47,13 +47,14 @@ console.log('\n=== ផ្លូវសរសេរធុងសំរាមទា�
 
 const WRITE_PATHS = [
     { fn: 'removalTrashOf', reason: 'remove', why: 'removeSingleBarcode ៖ ដក barcode តែមួយ ➜ ដកលុយចេញពីស្ថិតិ' },
-    { fn: 'deleteSingleItem', reason: 'delete', why: 'លុបទាំងមូល ➜ មិនប៉ះស្ថិតិ' },
+    { fn: 'deletedTrashOf', reason: 'delete', why: 'deleteSingleItem ៖ លុបទាំងមូល ➜ មិនប៉ះស្ថិតិ' },
+    { fn: 'prepareDeletedTrash', reason: 'delete', text: "trashReason: 'delete'", why: 'deleteSingleItem ៖ journal មុនលុប ➜ ហេតុផលដដែល' },
     { fn: 'buildClearHistoryTrashItem', reason: 'delete', why: 'លុបទាំងអស់ ➜ មិនប៉ះស្ថិតិ' }
 ];
 WRITE_PATHS.forEach((p) => {
     const body = sliceFn(src, p.fn);
     ok(!!body, p.fn + ' មានក្នុង ZoeW/src/**');
-    ok(body.indexOf("trashReason = '" + p.reason + "'") !== -1,
+    ok(body.indexOf(p.text || "trashReason = '" + p.reason + "'") !== -1,
         p.fn + " ដាក់ trashReason = '" + p.reason + "' (" + p.why + ')');
 });
 

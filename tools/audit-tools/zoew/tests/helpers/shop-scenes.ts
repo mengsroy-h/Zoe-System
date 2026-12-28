@@ -4,7 +4,7 @@ import type vm from 'node:vm';
 import { type Backend, type Device, type Job, LAB_DAY, LAB_NOW, ROOTS, ShopLab } from './shop-lab';
 
 export type Books = ReturnType<ShopLab['books']>;
-export type Scene = { codes: string[]; ready: (device: Device) => Promise<void>; held: Partial<Books>; after: Partial<Books>; scan?: boolean };
+export type Scene = { codes: string[]; ready: (device: Device) => Promise<void>; held: Partial<Books>; after: Partial<Books>; scan?: boolean; phone?: string };
 export type Prepared = { lab: ShopLab; calls: number; start: (device: Device) => Job; left: (device: Device) => boolean };
 /** ការងារមួយរបស់បុគ្គលិក ៖ ឆាក · របៀបចុចលើទិន្នន័យដែលឆាកបង្កើត · ពេលណានៅសល់ត្រូវធ្វើ។ */
 export type Task = { title: string; scenes: Record<string, Scene>; on: (lab: ShopLab, scene: Scene) => Pick<Prepared, 'start' | 'left'> };
@@ -40,6 +40,31 @@ const REMOVE_SCENES: Record<string, Scene> = {
         held: { history: ['C1'], trash: [], ...FULL, pickup: ['C1'], picked: 1 }, after: { history: [], trash: ['C1'], ...TAKEN, pickup: [], picked: 0 } }
 };
 
+const DELETE_SCENES: Record<string, Scene> = {
+    'កញ្ចប់មាន barcode ពីរ': { codes: ['C1', 'C2'], ready: async () => {},
+        held: { history: ['C1', 'C2'], trash: [], ...FULL, pickup: [], picked: 0 }, after: { history: [], trash: ['C1', 'C2'], ...FULL, pickup: [], picked: 0 } },
+    'កញ្ចប់ដែលយករួចមួយ': { codes: ['C1', 'C2'], ready: close,
+        held: { history: ['C1', 'C2'], trash: [], ...FULL, pickup: ['C1'], picked: 1 }, after: { history: [], trash: ['C1', 'C2'], ...FULL, pickup: ['C1'], picked: 1 } }
+};
+
+const SCANNED = { daily: [105, 21, 11], monthly: [105, 21, 11] };
+const SCAN_SCENES: Record<string, Scene> = {
+    'អតិថិជនថ្មី': { codes: ['C1'], phone: '0960003333', ready: async () => {},
+        held: { history: ['C1'], trash: [], ...FULL, pickup: [], picked: 0 }, after: { history: ['C1', 'C3'], trash: [], ...SCANNED, pickup: [], picked: 0 } },
+    'អតិថិជនមានកញ្ចប់រួច': { codes: ['C1'], phone: '0960001111', ready: async () => {},
+        held: { history: ['C1'], trash: [], ...FULL, pickup: [], picked: 0 }, after: { history: ['C1', 'C3'], trash: [], ...SCANNED, pickup: [], picked: 0 } }
+};
+
+/** ស្កេន ➜ បំពេញប្រអប់ ➜ «យល់ព្រម» (ឬ «រំលង») ដូចបុគ្គលិក។ */
+export function scanIn(app: Device['app'], code: string, phone: string, cod = '5', dod = '1', say: (text: string) => void = () => {}) {
+    const typed: Record<string, string> = { modalPhoneInput: phone, modalCodInput: cod, modalDodInput: dod, modalLockerInput: '' };
+    for (const name of Object.keys(typed)) app.refTo(name)({ value: '', focus() {}, isConnected: true });
+    app.triggerScanAction(code, (outcome: string) => say('report ' + code + ' ' + outcome));
+    if (app.scanState.pendingBarcode !== code) return undefined;
+    for (const [name, value] of Object.entries(typed)) app.refTo(name)({ value, focus() {}, isConnected: true });
+    return app.confirmPhone(!phone);
+}
+
 const inRow = (device: Device, code: string) => Object.values(device.shop.raw(`${ROOTS.history}/${ROW}/barcodes`) || {}).some((barcode) => (barcode as { code: string }).code === code);
 const scanned = (app: Device['app']) => { app.uiState.pendingScannedRemoval = { itemId: ROW, barcodeCode: 'C1' }; return app.confirmScannedRemoval(); };
 export const TASKS = {
@@ -49,6 +74,11 @@ export const TASKS = {
     } },
     remove: { title: 'ដក', scenes: REMOVE_SCENES, on: (_lab, scene) => ({
         start: (device) => device.start('remove C1', scene.scan ? scanned : (app) => app.removeSingleBarcode(ROW, 'C1')), left: (device) => inRow(device, 'C1')
+    }) },
+    delete: { title: 'លុប', scenes: DELETE_SCENES, on: () => ({ start: (device) => device.start('delete', (app) => app.deleteSingleItem(ROW)), left: (device) => !!device.shop.raw(`${ROOTS.history}/${ROW}`) }) },
+    scan: { title: 'ស្កេនចូល', scenes: SCAN_SCENES, on: (_lab, scene) => ({
+        start: (device) => device.start('scan C3', (app) => scanIn(app, 'C3', scene.phone!, '5', '1', (text) => device.lab.say(device, text))),
+        left: (device) => !JSON.stringify(device.shop.raw(ROOTS.history) || {}).includes('"code":"C3"')
     }) }
 } satisfies Record<string, Task>;
 
@@ -64,6 +94,7 @@ function open(lab: ShopLab, name: string, backend: Backend, codes: string[]) {
         const barcodes = codes.map((code) => ({ code, time: `08:00:00 (${LAB_DAY})`, cod: PRICES[code][0], dod: PRICES[code][1], locker: 'N/A', isClosed: false, isDeducted: false, isFromDeletion: false, createdAt: BORN }));
         const cod = barcodes.reduce((sum, row) => sum + row.cod, 0), dod = barcodes.reduce((sum, row) => sum + row.dod, 0);
         shop.seed(`${ROOTS.history}/${ROW}`, { id: ROW, phone: '0960001111', scanDate: LAB_DAY, time: `08:00:00 (${LAB_DAY})`, createdAt: BORN, count: codes.length, cod, dod, price: cod + dod, isClosed: false, isCalled: false, barcode: codes[0], barcodes });
+        for (const code of codes) shop.seed(`zoew_barcode_registry/${code}`, true as never);
     }
     shop.seed(`${ROOTS.daily}/${LAB_DAY}`, LEDGER);
     shop.seed(`${ROOTS.monthly}/${LAB_DAY.slice(0, 7)}`, LEDGER);
@@ -103,6 +134,6 @@ export async function finishTask(scene: Prepared, device: Device) {
         await device.lab.run(turn ? 130000 : 20000);
     }
     await device.lab.run(300000);
-    const { cleanupInFlight, restoreInFlight, uiState } = device.app, held = [...cleanupInFlight, ...restoreInFlight, uiState.scanRemoveInFlight].filter(Boolean);
+    const { cleanupInFlight, restoreInFlight, uiState, viewState } = device.app, held = [...cleanupInFlight, ...restoreInFlight, uiState.scanRemoveInFlight, viewState.phoneModalBusy].filter(Boolean);
     if (held.length) throw new Error(`ការងារចប់ តែសោនៅជាប់ ៖ ${JSON.stringify(held)}\n${device.lab.trace.slice(-60).join('\n')}`);
 }

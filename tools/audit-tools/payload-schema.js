@@ -432,11 +432,14 @@ for (const app of ['ZoeW']) {
         for (const fn of TRASH_WRITERS) {
             const at = src.indexOf('function ' + fn + '(');
             if (at === -1) { console.log(`   note  ${fn} មិនមានក្នុង ${app}`); continue; }
-            // ជួរធុងសំរាមនៃការដកសាងក្នុង removalTrashOf ➜ finishRemoval ត្រូវសរសេរជួរដែលវាសាង មិនមែនជួរផ្សេង
-            const split = fn === 'removeSingleBarcode', body = split ? bodyOf('removalTrashOf') : bodyOf(fn);
-            const used = !split || bodyOf(fn).includes('finishRemoval(removal, ')
+            // ជួរធុងសំរាមនៃការដក និងការលុប សាងក្នុង removalTrashOf · deletedTrashOf ➜ ត្រូវសរសេរជួរដែលវាសាង មិនមែនជួរផ្សេង
+            const split = fn === 'removeSingleBarcode', deletion = fn === 'deleteSingleItem', body = bodyOf(split ? 'removalTrashOf' : deletion ? 'deletedTrashOf' : fn);
+            const used = deletion ? bodyOf(fn).includes('finishDeletion(deletion, ')
+                && /const removed = deletedTrashOf\(deletion\);[\s\S]*await saveDeletedTrash\(deletion, removed, /.test(bodyOf('finishDeletion'))
+                : !split || bodyOf(fn).includes('finishRemoval(removal, ')
                 && /const itemToTrash = removalTrashOf\(removal\);[\s\S]*saveRemovalTrash\(removal, itemToTrash, /.test(bodyOf('finishRemoval'));
-            const strips = used && (split ? /const itemToTrash = stripHistoryOnlyMarkers\([\s\S]*return itemToTrash;/.test(body) : body.includes('stripHistoryOnlyMarkers')) ||
+            const strips = used && (split ? /const itemToTrash = stripHistoryOnlyMarkers\([\s\S]*return itemToTrash;/.test(body)
+                : deletion ? /const removed = stripHistoryOnlyMarkers\([\s\S]*return removed;/.test(body) : body.includes('stripHistoryOnlyMarkers')) ||
                 HISTORY_ONLY.every((f) => new RegExp('delete\\s+\\w+\\.' + f).test(body));
             if (strips) console.log(`   ok    ${fn} លុប marker មុនសរសេរចូលធុងសំរាម`);
             else { console.log(`   FAIL  ${fn} អាចសរសេរ ${HISTORY_ONLY.join('/')} ចូលធុងសំរាម (rules បដិសេធទាំងមូល)`); problems++; }

@@ -64,7 +64,6 @@
 
 ### 🔍 Recovery និងចន្លោះការផ្ទៀង
 
-- 📦 **ស្តារពេលមានអ្វីជាន់គ្នា** (PR ដាច់)៖ ស្តារ ហើយឧបករណ៍ផ្សេងលុបកញ្ចប់ភ្លាម ➜ «យករួច» ខ្វះ ១ (លុយត្រូវ)។
 - **📤 Publish rules Firebase 2.50.285 (ផ្នែក ២ A756)**៖ ម្ចាស់ Publish `firebase-database.rules.min.json` (២៥២ ០២១ byte) ក្នុង Console រាល់ project Firebase ➜ ផ្ទៀងថា Console ទទួល (ដែនថ្មី ២៥២ ១៦០) ➜ សាកទូរស័ព្ទពីរស្កេនលេខថ្មីដដែល ➜ ជួរតែមួយ។
 - **📧 Sentry ពេល ZTO បដិសេធ Sign 2.50.287 (ផ្នែក ២ A760)**៖ ព្រឹត្តិការណ៍ `zone: palm-sign` ទៅ Sentry រួច · alert rule ផ្ញើ mail សម្រាប់ tag នេះ រង់ចាំពាក្យម្ចាស់គម្រោង។
 - **🔓 PIN បន្តឯង 2.50.295 (A787)**៖ iPhone · Android ពិត ៖ ក្រោយ ៤ ម៉ោង ចុច Sign ➜ PIN ➜ ផ្ទាំង Sign និងកាមេរ៉ាបើក។
@@ -108,6 +107,19 @@
 - **Strict mode សកល**៖ private RTDB/transport/env, hardware audio/scanner handles និង producer/raw parameters នៅត្រូវធ្វើតាម module មុនបើក global flags។ តំបន់ LOCK គោរពលក្ខខណ្ឌឧបករណ៍ពិតតាម [CLAUDE](../CLAUDE.md); មើល [ផែនការ TypeScript](zoew/TYPESCRIPT.md#២-ផ្លូវតឹងបន្តិចម្តងៗ)។
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
+
+### ZoeW [2.50.324] — 2026-12-28 · 📦 ការលុបកញ្ចប់ និងការស្កេនចូល បំបែកជាផ្នែកតូចៗ (ឥរិយាបថដដែល)
+
+**ZoeW** (`zoew-v587` ➜ `zoew-v588`)។ ⛔ **ZoeKeyGen មិនប្រែ**។
+
+- **`src/features/entry-ops.ts`** ៖ `deleteSingleItem()` ២៥៤ ➜ ៨៩ បន្ទាត់ ហើយ ១១ ផ្នែកថ្មី វែងបំផុត ៣៣ បន្ទាត់។
+- **`src/features/scan-action.ts`** ៖ `confirmPhone()` ២៦០ ➜ ៩៤ បន្ទាត់ ហើយ ១៤ ផ្នែកថ្មី វែងបំផុត ៤៤ បន្ទាត់។
+
+#### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
+
+- លុបកញ្ចប់ និងស្កេនបញ្ចូល ➜ ប្រាក់ ធុងសំរាម សារ និងប្រអប់ ដូចកំណែមុន។
+- អ្នកយាម ៖ `tools/audit-tools/zoew/tests/delete-interruptions-firebase.test.ts` · `tools/audit-tools/zoew/tests/delete-interruptions-supabase.test.ts` · `tools/audit-tools/zoew/tests/scan-interruptions-firebase.test.ts` · `tools/audit-tools/zoew/tests/scan-interruptions-supabase.test.ts` (ថ្មី ៩៤) · `tools/audit-tools/zoew/tests/restore-delete-gap.test.ts` (ថ្មី ២)។
+- គ្មានជំហានដោយដៃ ៖ rules · SQL · env · Edge Function នៅដដែល។
 
 ### ZoeW [2.50.323] — 2026-12-28 · 💰 អ៊ីនធឺណិតដាច់ពេលដក ឬលុប ➜ barcode នៅកន្លែងតែមួយ លុយកាត់តែម្តង
 
@@ -1090,6 +1102,17 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
 
+### 2026-12-28 · បំបែក function វែង ទី ៣ និងទី ៤ ៖ `deleteSingleItem()` · `confirmPhone()` (ZoeW 2.50.324)
+
+- **តេស្តសរសេរលើកូដចាស់ជាមុន** ៖ លុប ២ បែប (barcode ពីរ · មានមួយយករួច) និងស្កេន ២ បែប (អតិថិជនថ្មី · អតិថិជនមានកញ្ចប់) ។ រំខានគ្រប់ការហៅ Server ៖ ខ្សែដាច់ · App បិទ · ហាង ឬគណនីប្តូរ · ឧបករណ៍ទី ២។ ៩៤ តេស្តឆ្លងទាំងកូដចាស់ និងកូដបំបែក។
+- **ធៀបតាមប្រព័ន្ធ** ៖ ១៣ ៤១៧ ករណី (រាល់ការហៅ × ដាច់ ៤–៥០ វិនាទី · គាំង · បិទ · ប្តូរ · ឧបករណ៍ទី ២ លុប ដក បិទ ឬស្កេន · ទំហំផ្ទុកពេញ) ➜ សំណើ លុយ អេក្រង់ និងទិន្នន័យទូរស័ព្ទដូចគ្នាទាំងអស់។ **ធៀបចៃដន្យ** ៖ ៥ ៣០០ លំដាប់ ➜ ខុស ០។ សារ និងលេខក្នុងកូដទាំងពីរឯកសារក៏ដូចគ្នា (វាស់ដោយ TypeScript parser)។
+- **ធ្វើឲ្យខូចម្តងមួយ** ៖ ដកការការពារ ៤៧ កន្លែងចេញពីផ្នែកថ្មី ➜ ៣៩ ក្រហមក្នុងការធៀប · ១ ក្រហមក្នុង `batch-scan-save-outcome.test.ts` · ១ ក្រហមក្នុងតេស្តថ្មីខាងក្រោម · ៦ ទៀតមិនប្តូរលទ្ធផល ព្រោះមានការការពារដដែលនៅកន្លែងផ្សេង (អានកូដបញ្ជាក់ម្តងមួយ)។
+- **តេស្តថ្មី ៖ Server ឆ្លើយយឺត** ៖ App ឈប់រង់ចាំនៅវិនាទីទី ១៥ តែសំណើស្កេននៅរស់ ហើយបណ្តាញទូរស័ព្ទត្រឡប់មកវិញ ➜ ការសង្គ្រោះមិនត្រូវប៉ះស្កេននោះ។ គ្មានតេស្តណាយាមបន្ទាត់ `save.lateSave = serverSave` ពីមុនទេ។
+- **CI** ៖ Vitest បែង ៥ ➜ ៦ ភាគ ព្រោះភាគមួយនៃ PR មុនប្រើ ២១៨ វិនាទី ក្នុងពិដាន ២៤០។ ពិដាន និងចំនួនតេស្តនៅដដែល។
+- **Checker តាមទៅផ្នែកថ្មី** ៖ `payload-schema` · `trash-modal-test` · `restore-marker-hygiene-test` អាន `deletedTrashOf()`។ `write-stall-guard-test` ទាមទារឲ្យ `finishDeletion()` ប្រកាស «បានលុប» តែក្រោយធុងសំរាមទទួល។ `policy-test` ពិនិត្យថាគ្មានផ្នែកណានៃការលុបប៉ះលុយ។ `duplicate-money-test` · `lookup-prefetch-test` អាន `scanClaimRefused()` និង `releaseScanModal()`។ `late-commit-test` · `zto-sync-banner-test` · `emu/crud-rules-flow` ស្រង់ឈ្មោះថ្មី។ `structure-ratchet.test.ts` បន្ថយពី ២៥ មក ២៣។
+- **«យករួច» ខ្វះ ១ ក្រោយស្តារ ហើយឧបករណ៍ផ្សេងលុប ➜ មិនមែនកំហុស App** ៖ ហាងសាកល្បងខ្វះ key ក្នុង `zoew_barcode_registry` ដែលហាងពិតមានគ្រប់ barcode។ `pickupEndedKeys()` អាន key នោះមុនកាត់ចំនួន។ ករណីដដែល ១ ០១០ ៖ គ្មាន key ➜ ខ្វះ ៨ · មាន key ➜ ខ្វះ ០។ ហាងសាកល្បងឥឡូវមាន key ហើយ `restore-delete-gap.test.ts` ក្រហមបើដកការអាននោះចេញ (Firebase ១ · Supabase ៦ ក្នុង ៣៥)។
+- **ដែនកំណត់** ៖ Server ក្លែង និងម៉ោងក្លែង។ កាមេរ៉ា និងម៉ាស៊ីនស្កេនពិតមិនបានសាកក្នុងជុំនេះ។
+
 ### 2026-12-28 · កំហុសលុយ ៖ សំណើដាក់កញ្ចប់ត្រឡប់ចុះយឺត ➜ barcode ស្ទួន (ZoeW 2.50.323)
 
 - **មូលហេតុ** ៖ កញ្ចប់ចេញពីប្រវត្តិរួច តែបណ្តាញដាច់មុនធុងសំរាមទទួល ➜ App ដាក់កញ្ចប់ត្រឡប់វិញ ៣ ដង ម្តង ១៥ វិនាទី។ គាំងទាំងបី ➜ App ចាត់ទុកថាបរាជ័យ ហើយលែង journal ទោះ adapter Supabase នៅកាន់សំណើនោះ។ បណ្តាញមកវិញ ➜ recovery សរសេរធុងសំរាម និងកាត់លុយ រួចសំណើដែលនៅកាន់ចុះតាមក្រោយ។
@@ -1118,7 +1141,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 - **ធ្វើឲ្យខូច** ៖ ២៦ បែប ➜ ចាប់បាន ១៨ ៖ ១៤ ដោយលំដាប់ចៃដន្យ · ៤ ដោយតេស្តចាស់ និង checker។ ៨ នៅសល់ជាការការពារស្ទួន ឬផ្លូវ ZTO (ឧទាហរណ៍ `release()` ម្តងទៀតក្នុង `finally`) មានភស្តុតាងតែការធៀបបន្ទាត់។
 - **Checker** ៖ `payload-schema` និង `trash-modal-test` ឥឡូវទាមទារឲ្យ `executeRestoreItem()` ហៅ `refreshRestoredItem()` មុនសរសេរចូលប្រវត្តិ។ `payload-schema` ក៏ទាមទារ `delete` ច្បាស់សម្រាប់ field ធុងសំរាមនីមួយៗ ៖ ដក `delete` ណាមួយក្នុង ១០ ➜ ក្រហម (មុននេះចាប់បាន ៥)។ `policy-test` · `money-guardian-test` · `daily-collected-test` · `emu/restore-mutation-emu-test` អានផ្នែកថ្មី។ `structure-ratchet.test.ts` អនុញ្ញាត function វែងត្រឹម ២៦។
 - **ការរង់ចាំ** ៖ គ្មានការហៅ Server ថ្មី។ ផ្នែក async ៣ (`rejectAppliedRestore` · `moveRestoreTarget` · `resyncAfterFailedRestore`) បន្ថែមតែ microtask។
-- **ឃើញ មិនទាន់កែ** ៖ ឧបករណ៍ផ្សេងលុបកញ្ចប់ទាំងមូលក្នុងប្រហែលកន្លះវិនាទី មុនឧបករណ៍ដែលស្តារកត់ «យករួច» ➜ «យករួច» ខ្វះ ១ (លុយត្រូវ)។ កូដចាស់ និងថ្មីដូចគ្នា ៖ ៥ ក្នុង ៦៧០ ករណីដែលផ្តោតលើចន្លោះនោះ។
+- **ឃើញក្នុងហាងសាកល្បង ➜ មិនមែនកំហុស App** ៖ ស្តារ ហើយឧបករណ៍ផ្សេងលុបកញ្ចប់ក្នុងកន្លះវិនាទី ➜ «យករួច» ខ្វះ ១ (៥ ក្នុង ៦៧០) ព្រោះទិន្នន័យសាកល្បងខ្វះ registry (ពន្យល់ក្នុង 2.50.324)។
 - **ដែនកំណត់** ៖ លំដាប់ចៃដន្យមិនហៅ ZTO ពិត ៖ សារបដិសេធរបស់ ZTO ផ្ទៀងដោយតេស្តចាស់ និងការធៀបបន្ទាត់។
 
 ### 2026-12-28 · CI ជាប់ ២៥ នាទីលើ Android 8 ដោយគ្មានមូលហេតុ ៖ `adb` គ្មានកំណត់ពេល (`tools/audit-tools/` តែប៉ុណ្ណោះ ➜ គ្មានការឡើងកំណែ)
@@ -2044,7 +2067,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `dependency-security-test` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ៤ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `doc-scope-test` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៥ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `dom-hygiene` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
-| `duplicate-money-test` | — | ផ្នែក ១ · ផ្នែក ៤ |
+| `duplicate-money-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ៤ |
 | `duplicate-scan-test` | — | ផ្នែក ១ · ផ្នែក ៤ |
 | `empty-state-truth-test` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៥ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `emu/app-network-e2e-test` | — | ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
@@ -2117,7 +2140,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `lookup-config-secret-test` | — | ផ្នែក ១ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `lookup-failure-identity-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៩ |
 | `lookup-freshness-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
-| `lookup-prefetch-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
+| `lookup-prefetch-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `loop-termination-test` | ផ្នែក ១ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៥ · ផ្នែក ៩ |
 | `modal-keyboard-device-test` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `modal-keyboard-test` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
@@ -2273,7 +2296,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/backup-config-private-files.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/barcode-key-encoding.test.ts` | ផ្នែក ២ | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/barcode-origin.test.tsx` | ផ្នែក ១ | ផ្នែក ៨ |
-| `tools/audit-tools/zoew/tests/batch-scan-save-outcome.test.ts` | — | ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/batch-scan-save-outcome.test.ts` | ផ្នែក ២ | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/batch-scan.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/bell-over-window.test.tsx` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/biometric-android-prf.test.ts` | — | ផ្នែក ៨ |
@@ -2329,6 +2352,8 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/deep-audit-wave3-security-sync.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/deep-audit-wave4-zto-push-sign.test.ts` | ផ្នែក ២ | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/deep-audit-wave5-platform-qa.test.ts` | — | ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/delete-interruptions-firebase.test.ts` | ផ្នែក ១ | — |
+| `tools/audit-tools/zoew/tests/delete-interruptions-supabase.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/device-info.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/dialog-return-path.test.tsx` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/discard-pending-writes.test.tsx` | — | ផ្នែក ៨ · ផ្នែក ៩ |
@@ -2583,6 +2608,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/report-import-dialog.test.tsx` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/restore-attestation-rules-scope.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/restore-cycle-money.test.ts` | ផ្នែក ២ | — |
+| `tools/audit-tools/zoew/tests/restore-delete-gap.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/restore-interruptions-firebase.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/restore-interruptions-supabase.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/restore-merge-origin.test.ts` | ផ្នែក ១ | — |
@@ -2604,6 +2630,8 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/scan-evidence.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/scan-finalize-month-ring.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/scan-image-qr.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/scan-interruptions-firebase.test.ts` | ផ្នែក ១ | — |
+| `tools/audit-tools/zoew/tests/scan-interruptions-supabase.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/scan-late-claim-evidence.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/scan-modal-bad-input.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/scan-month-coordination.test.ts` | — | ផ្នែក ៩ |

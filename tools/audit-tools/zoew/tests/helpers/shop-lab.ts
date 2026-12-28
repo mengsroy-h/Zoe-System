@@ -4,6 +4,7 @@
  *   · Firebase ៖ SDK ក្លែងនៅក្រោម wrapper ពិត (`tx-outcome` · `connection-flow` · `native-write-recovery`)។
  *     ខ្សែដាច់ ➜ transaction ដែលផ្ញើរួច = «disconnect» · set/update/get ផ្ញើម្តងទៀតពេលខ្សែមកវិញ (ដូច SDK ពិត)។
  *   · Supabase ៖ `createSupabaseSdk` ពិត លើ transport ក្លែង · RPC មាន op id ដូច server ពិត (ផ្ញើពីរដង = អនុវត្តម្តង)។
+ *     `zoe_scan_commit_v3` (ស្កេនចូល) ធ្វើតាមជំហាន 1–6 នៃ `private.zoe_scan_commit_item_v1` សម្រាប់កញ្ចប់មិនទាន់យក · ជំហានណាធ្លាក់ = ត្រឡប់ទាំងអស់។
  *   · ការសរសេរទាំងអស់ឆ្លង `firebase-database.rules.json` ពិត (ប្រភពច្បាប់របស់ backend ទាំងពីរ)។
  * ⛔ ម៉ាស៊ីនវាយតម្លៃច្បាប់ខាងក្រោមជាការធ្វើត្រាប់ ➜ ច្បាប់ពិតវាស់លើ emulator និង PostgreSQL ក្នុង `tools/audit-tools/emu/`។
  */
@@ -139,6 +140,11 @@ export class Shop {
         for (const wake of this.watchers) wake();
         return docs;
     }
+    /** ជំហានច្រើនជា transaction តែមួយ ៖ ជំហានណាធ្លាក់ ➜ គ្មានអ្វីប្តូរ។ */
+    atomic<T>(work: () => T): T {
+        const { tree, seq } = this, docs = new Map(this.docs);
+        try { return work(); } catch (e) { this.tree = tree; this.seq = seq; this.docs = docs; throw e; }
+    }
     write(uid: string, updates: [string[], Json][]) {
         const values = updates.map(([at, value]) => [at, this.resolve(at, value)] as [string[], Json]);
         const after = values.reduce((tree, [at, value]) => placed(tree, at, value), this.tree);
@@ -150,9 +156,9 @@ export class Shop {
 const ENTRY = `export * from './src/core/state'; export { getServerNow } from './src/core/clock'; export { liveShopScope } from './src/core/shop-scope';
 export { initFirebase } from './src/services/firebase-init'; export { performLogin } from './src/features/auth'; export { executeRestoreItem, restoreInFlight } from './src/features/restore';
 export { removeSingleBarcode, applyBarcodeCloseChange } from './src/features/barcode-ops'; export { deleteSingleItem, toggleCloseStatus } from './src/features/entry-ops'; export { confirmScannedRemoval } from './src/features/scan-remove';
-export { confirmPhone } from './src/features/scan-action'; export { resumePickupIntents, readPickupJournal } from './src/domain/pickup';
+export { confirmPhone, triggerScanAction } from './src/features/scan-action'; export { refTo } from './src/app/refs'; export { viewState } from './src/core/view-state'; export { resumePickupIntents, readPickupJournal } from './src/domain/pickup';
 export { claimAndCleanupItem, cleanupInFlight, cleanupJournalLive, readCleanupJournal, resumeInterruptedCleanups } from './src/domain/cleanup';
-export { createSupabaseSdk, SbNetworkError, SbRpcError } from './src/services/supabase-sdk'; export { createLifecycleScope } from './src/app/lifecycle/scope'; export { bootApplication } from './src/app/lifecycle/boot';`;
+export { createSupabaseSdk, SbNetworkError, SbRpcError } from './src/services/supabase-sdk'; export { createLifecycleScope } from './src/app/lifecycle/scope'; export { bootApplication } from './src/app/lifecycle/boot'; export { setupConnectionRecovery } from './src/services/connection';`;
 
 /** ចង App ពីថតមួយ (`ZoeW/`) ➜ អ្នកប្រៀបធៀបអាចចងកូដចាស់ និងកូដថ្មីដាច់ពីគ្នា។ */
 export function bundleApp(zoew = path.join(REPO, 'ZoeW'), entry = ENTRY, edit = (code: string) => code) {
@@ -180,6 +186,8 @@ export class ShopLab {
     devices: Device[] = [];
     disks = new Map<string, Map<string, string>>();
     downMs = 4000;
+    /** Server Supabase ដែលមិនទាន់មាន RPC ស្កេន ➜ App ស្កេនតាមផ្លូវដូច Firebase។ */
+    oldServer = false;
     readonly random: () => number;
     private timers = new Map<number, Timer>();
     private nextId = 0;
@@ -397,6 +405,8 @@ export class Device {
     /** App បើកពេញ ៖ ចូលគណនីរួច ហើយបញ្ជីលើអេក្រង់មកពី server។ */
     ready() { const { firebaseState } = this.app; return !!(firebaseState.isDatabaseInitialized && firebaseState.isDatabaseConnected && firebaseState.auth?.currentUser && firebaseState.sessionExpiryCheck === 'live'); }
     standing() { const at = this.app.firebaseState; return JSON.stringify({ initialized: at.isDatabaseInitialized, connected: at.isDatabaseConnected, uid: at.auth?.currentUser?.uid, session: at.sessionExpiryCheck, clock: at.serverClockTrusted }); }
+    /** ទូរស័ព្ទប្រាប់ App ថាបណ្តាញត្រឡប់មកវិញ (ព្រឹត្តិការណ៍ `online`)។ */
+    networkReturned() { const stop = this.app.setupConnectionRecovery(); this.window.dispatchEvent(new this.window.Event('online')); stop(); }
     /** ចាប់ផ្តើមការងារមួយ ដោយមិនរង់ចាំ ➜ `lab.finish(job)`។ */
     start(label: string, work: (app: Json) => Json) {
         const job: Job = { done: false, device: this, error: null, value: undefined };
@@ -504,6 +514,46 @@ function firebaseSdk(device: Device): Json {
     return sdk;
 }
 
+/** ស្កេនចូលមួយលើ server Supabase (តែកញ្ចប់មិនទាន់យក) ➜ `private.zoe_scan_commit_item_v1`។ */
+function commitScan(shop: Shop, actorUid: string, item: Json): Json {
+    const { opId, code, registryKey, birth, cod, dod, scanDate, phone, locker, payloadHash } = item, month = scanDate.slice(0, 7), monthToken = 'op_m' + opId.slice(5);
+    const at = (...segs: string[]) => dig(shop.tree, segs), said = (status: string, more: Json = {}) => ({ opId, status, ...more });
+    if (item.closed || item.closedAt) throw new Error('Lab scan commit only knows open barcodes');
+    const base = { v: 2, id: opId, actorUid, scope: item.scope, code, registryKey, birth, scanDate, month, cod, dod, count: 1, monthToken, phase: 'admitted' };
+    const owner = { v: 2, intent: opId, actorUid, birth }, known = at('zoew_scan_operations', opId), claimed = at('zoew_barcode_registry', registryKey);
+    const report = { holderVerified: true, ledgerSaved: true, collectedSaved: true, pickupSaved: true, pickupResetCancelled: false };
+    if (known) {
+        if (Object.entries(base).some(([key, value]) => key !== 'phase' && canonical(known[key]) !== canonical(value))) return said('conflict', { reason: 'base' });
+        if (known.phase === 'committed') return known.payloadHash === payloadHash ? said('replayed', { replayed: true, code, registryKey, targetId: known.targetId, itemId: known.targetId, scanDate, ...report }) : said('conflict', { reason: 'payload' });
+        if (known.phase === 'cancelled') return said('cancelled');
+        if (known.phase !== 'admitted' || at('zoew_scan_pending', opId) !== actorUid || claimed && canonical(claimed) !== canonical(owner)) return said('in_progress');
+    } else if (claimed) return said('taken', { reason: 'registry' });
+    for (const root of [ROOTS.history, ROOTS.trash]) for (const row of Object.values(at(root) || {}) as Json[]) if (Object.values(row.barcodes || {}).some((barcode: Json) => barcode.code === code)) return said('taken', { reason: 'holder' });
+    const rows = Object.entries(at(ROOTS.history) || {}) as [string, Json][];
+    const found = phone === 'គ្មានលេខ' ? undefined : rows.filter(([, row]) => row.phone === phone && row.scanDate === scanDate && row.isClosed !== true).sort(([x], [y]) => x < y ? -1 : 1)[0];
+    const targetId = found ? found[0] : item.newTargetId, row = found?.[1], list = Object.values(row?.barcodes || {}) as Json[];
+    if (row && (['scanPending', 'pricePending', 'clearClaim', 'restoreClaim', 'restoreClaimId', 'restoreClaimToken', 'restoreAddedCodes', 'trashClaim', 'trashClaimAt'].some((mark) => row[mark] != null)
+        || list.some((barcode) => barcode.trashClaim != null || barcode.trashClaimAt != null))) return said('busy', { reason: 'row_active' });
+    const time = new Date(birth + 7 * 3600000).toISOString().slice(11, 19) + ` (${scanDate})`;
+    const barcode = { code, scanIntent: opId, time, cod, dod, locker, isClosed: false, isDeducted: false, isFromDeletion: false, createdAt: birth, ...(item.src ? { src: item.src } : {}) };
+    const barcodes = [...list, barcode], sum = (key: string) => Math.round(barcodes.reduce((all, one) => all + (Number(one[key]) || 0), 0) * 100) / 100;
+    const staged = { ...(row || { createdAt: birth, phone }), id: targetId, barcodes, count: barcodes.length, barcode: code, time, scanDate, isCalled: false, isClosed: false, cod: sum('cod'), dod: sum('dod'), price: Math.round((sum('cod') + sum('dod')) * 100) / 100,
+        scanPending: { intent: opId, actorUid, code, birth, slot: String(barcodes.length - 1), payloadHash }, closedAt: null };
+    const bucket = at(ROOTS.monthly, month) || { codDollar: 0, dodDollar: 0, totalCount: 0 }, ring = (Object.entries(bucket.ops || {}) as [string, number][]).sort((x, y) => y[1] - x[1]);
+    const prepared = { ...base, phase: 'prepared', targetId, payloadHash, phone, locker, closedAt: 0 }, plus = (by: number) => ({ '.sv': { increment: by } });
+    const steps: [string[], Json][][] = [
+        known ? [] : [[['zoew_scan_operations', opId], base], [['zoew_scan_pending', opId], actorUid]],
+        claimed ? [] : [[['zoew_barcode_registry', registryKey], owner]],
+        [[['zoew_scan_operations', opId], prepared]],
+        [[[ROOTS.monthly, month], { ...bucket, op: monthToken, ops: Object.fromEntries([[monthToken, (ring[0]?.[1] || 1) + 1], ...ring].slice(0, 12)) }]],
+        [[[ROOTS.history, targetId], staged]],
+        [[['zoew_scan_operations', opId], { ...prepared, phase: 'committed' }], [['zoew_scan_pending', opId], null], [[ROOTS.history, targetId, 'scanPending'], null], [['zoew_barcode_registry', registryKey], owner],
+            ...[[ROOTS.daily, scanDate], [ROOTS.monthly, month]].flatMap((book) => [[[...book, 'codDollar'], plus(cod)], [[...book, 'dodDollar'], plus(dod)], [[...book, 'totalCount'], plus(1)]] as [string[], Json][])]
+    ];
+    shop.atomic(() => { for (const step of steps) if (step.length) shop.write(actorUid, step); });
+    return said('applied', { replayed: false, code, registryKey, targetId, itemId: targetId, scanDate, merged: !!row, barcode, ...report });
+}
+
 /** ផ្លូវទៅ server Supabase ក្លែង ៖ RPC ដែល App ហៅ ជាមួយ op id។ */
 function supabaseTransport(device: Device, cfg: Json): Json {
     const lab = device.lab, name = /https:\/\/shop(\w)/.exec(cfg.supabaseUrl)![1];
@@ -533,6 +583,12 @@ function supabaseTransport(device: Device, cfg: Json): Json {
                 shop.ops.set(args.p_op_id, clone(reply));
                 return reply;
             } catch (e) { throw e instanceof Refused ? new SbRpcError(e.message, '42501', 403, '') : e; }
+        }
+        if (fn === 'zoe_scan_commit_v3' && !lab.oldServer) {
+            if (args.p_expected_tenant !== 'tenant-' + shop.name) throw new SbRpcError('tenant-mismatch', 'PT409', 409, '');
+            const startSeq = shop.seq;
+            const results = args.p_items.map((item: Json) => { try { return commitScan(shop, caller, item); } catch (e: Json) { if (!(e instanceof Refused)) throw e; return { opId: item.opId, status: 'failed', code: '42501', message: e.message }; } });
+            return { ok: true, startSeq, seq: shop.seq, now, docs: docs((key) => shop.docs.get(key)!.s > startSeq).sort((x, y) => x.s - y.s), results };
         }
         throw new SbRpcError('missing ' + fn, 'PGRST202', 404, '');
     };

@@ -298,12 +298,20 @@ for (const app of ['ZoeW']) {
         ['deductCleanupRevenue', 'commitLedgerEventStep', 'runLedgerTransaction'].every((n) => derivedSinks.indexOf(n) !== -1), true);
     derivedSinks.forEach((n) => { if (REVENUE_SINKS.indexOf(n) === -1) REVENUE_SINKS.push(n); });
     {
-        const body = fnBody(appSrc, 'deleteSingleItem');
+        const body = fnBody(appSrc, 'prepareDeletedTrash');
+        check('ការលុបដោយដៃសរសេរ journal មុន transaction', /prepareDeletedTrash\(deletion\);[\s\S]*runTransaction\(/.test(fnBody(appSrc, 'deleteSingleItem')), true);
         const journal = /noteCleanupJournalEntry\(\{[^}]*reason:\s*'delete'[^}]*\}\)/.exec(body);
         check('⛔ លុបដោយដៃ ៖ journal ការរំខានមាន `revenue: null` (ការស្តារមិនដកលុយសម្រាប់ Delete)',
             !!journal && /\brevenue:\s*null\b/.test(journal[0]), true);
     }
-    ['deleteSingleItem', 'buildClearHistoryTrashItem'].forEach((name) => {
+    // ការលុបដោយដៃបំបែកជា function តូចៗ ➜ គ្រប់ផ្នែកត្រូវមិនប៉ះលុយ (ផ្នែកដែលដាក់ trashReason វាស់ដាច់)
+    const DELETE_PARTS = ['openDeletion', 'noteDeleteSessionSwitch', 'dropShownRow', 'deletionUpdaterOf', 'deletedTrashOf', 'returnUnsavedDeletion', 'saveDeletedTrash', 'finishDeletion', 'armLateDeletion', 'showDeletionRefused', 'prepareDeletedTrash'];
+    ['deleteSingleItem', ...DELETE_PARTS].forEach((name) => {
+        const body = fnBody(appSrc, name);
+        check(`រកឃើញតួ ${name}`, body.length > 40, true);
+        REVENUE_SINKS.forEach((sink) => { if (body.indexOf(sink) !== -1) check(`⛔ ${name} មិនប៉ះ ${sink}`, false, true); });
+    });
+    ['deletedTrashOf', 'buildClearHistoryTrashItem'].forEach((name) => {
         const body = fnBody(appSrc, name);
         check(`ជាន់អប្បបរមា៖ តួ ${name} >= 200 តួអក្សរ`, body.length >= 200, true);
         check(`ស្រង់ត្រូវកន្លែង៖ ${name} សរសេរ trashReason 'delete'`, /trashReason\s*=\s*'delete'/.test(body), true);

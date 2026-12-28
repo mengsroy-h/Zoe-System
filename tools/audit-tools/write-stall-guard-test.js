@@ -449,14 +449,14 @@ async function testClockAdmissionFixture() {
         if (modules) {
             // រាល់ `await` លើការសរសេរធុងសំរាម ត្រូវរុំដោយ `notifyIfSlow(`
             const WRITE_HELPERS = ['saveSingleDeletedItemToFirebase', 'deleteSingleDeletedItemFromFirebase', 'claimCleanupTrashSlot'];
-            const manualOwners = ['saveRemovalTrash', 'deleteSingleItem'];
+            const manualOwners = ['saveRemovalTrash', 'saveDeletedTrash'];
             const awaited = [];
             for (const part of modules) {
             (function walk(node, stack) {
                 if (!node || typeof node.type !== 'string') return;
                 if (node.type === 'FunctionDeclaration' && node.id) stack = stack.concat(node.id.name);
-                // saveRemovalTrash ប្រគល់ promise ដែលរុំរួចទៅ finishRemoval (await ខាងក្រោម) ➜ `return` របស់វាវាស់ដូច await
-                if (node.type === 'AwaitExpression' || node.type === 'ReturnStatement' && stack.includes('saveRemovalTrash')) {
+                // saveRemovalTrash · saveDeletedTrash ប្រគល់ promise ដែលរុំរួចទៅ finishRemoval · finishDeletion (await ខាងក្រោម) ➜ `return` របស់វាវាស់ដូច await
+                if (node.type === 'AwaitExpression' || node.type === 'ReturnStatement' && manualOwners.some((owner) => stack.includes(owner))) {
                     const inner = part.source.slice(node.start, node.end);
                     WRITE_HELPERS.forEach((h) => {
                         if (h === 'claimCleanupTrashSlot' && !manualOwners.some((owner) => stack.includes(owner))) return;
@@ -476,6 +476,7 @@ async function testClockAdmissionFixture() {
             ok('ជាន់អប្បបរមា ៖ រកឃើញ await លើការសរសេរធុងសំរាម >= ៣', awaited.length >= 3, awaited.length);
             ok('⛔ ដក និងលុបត្រូវបានវាស់លើទ្វារសរសេរ trash ពិត', manualOwners.every((owner) => awaited.some((a) => a.owner === owner)), awaited);
             ok('ការដករង់ចាំការសរសេរធុងសំរាមមុនប៉ះលុយ', /await saveRemovalTrash\(removal, itemToTrash, trashWrite\);\s*if \(trashWrite\.saved\) \{/.test(extractFn(src, 'finishRemoval') || ''));
+            ok('ការលុបរង់ចាំការសរសេរធុងសំរាម មុនប្រកាសជោគជ័យ', /await saveDeletedTrash\(deletion, removed, trashWrite\);\s*if \(!trashWrite\.saved\) return 'failed';/.test(extractFn(src, 'finishDeletion') || ''));
             const bare = awaited.filter((a) => !a.wrapped);
             ok('⛔ រាល់ការរង់ចាំការសរសេរធុងសំរាម ត្រូវមានសារវឌ្ឍនភាព',
                 bare.length === 0, bare);

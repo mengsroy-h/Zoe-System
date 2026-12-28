@@ -2434,6 +2434,9 @@
     "ZoeW/src/services/supabase-write-slot.ts": {
       "policy": "zoew-supabase-adapter"
     },
+    "ZoeW/src/services/supabase-server-clock.ts": {
+      "policy": "zoew-supabase-adapter"
+    },
     "ZoeW/src/services/supabase-sdk.ts": {
       "policy": "zoew-supabase-adapter"
     },
@@ -6387,6 +6390,9 @@
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/supabase-write-slot.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/supabase-server-clock.test.ts": {
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/zto-list-money-cents.test.ts": {

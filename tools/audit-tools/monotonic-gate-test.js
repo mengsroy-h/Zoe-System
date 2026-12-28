@@ -140,7 +140,7 @@ function scanScope(node, body, inherited, params, onSub) {
 // និងសំណើហួសពិដាន វាស់ដោយ tools/audit-tools/zoew/tests/server-clock-estimator.test.ts។
 function pairedRequestAgeSubtractions(ast) {
     const allowed = new Set();
-    const factories = ast.body.filter(n => n.type === 'FunctionDeclaration' && n.id && n.id.name === 'createSupabaseDatabase');
+    const factories = ast.body.filter(n => n.type === 'FunctionDeclaration' && n.id && n.id.name === 'createServerClock');
     if (factories.length !== 1) return allowed;
     const declarations = factories[0].body.body.filter(n => n.type === 'VariableDeclaration').flatMap(n => n.declarations);
     const writers = declarations.filter(n => n.id.type === 'Identifier' && n.id.name === 'noteServerTime'
@@ -182,7 +182,7 @@ for (const rel of FILES) {
     const programs = modulePrograms(code, file, { ecmaVersion: 2022, locations: true, sourceType: 'script' });
     const moduleFile = path.join(path.dirname(file), 'audit-module-views.json');
     const requestAgeModule = rel === 'ZoeW/app.js' && fs.existsSync(moduleFile)
-        ? JSON.parse(fs.readFileSync(moduleFile, 'utf8'))['src/services/supabase-rtdb.ts'] : null;
+        ? JSON.parse(fs.readFileSync(moduleFile, 'utf8'))['src/services/supabase-server-clock.ts'] : null;
     let fileHasHelper = false;
     for (const ast of programs) {
 

@@ -1,6 +1,6 @@
 ---
 paths:
-  - "ZoeW/src/services/{native-write-recovery,write-journal,tx-outcome,tx-disconnect,write-lock,write-recovery-note,supabase-rtdb,supabase-write-slot,supabase-sdk,supabase-transport,supabase-types,manual-adjust,price-operation,scan-operation,scan-evidence,scan-pending,history-write,lookup-operation,connection-flow,network,pickup-reset,registry-purge,row-operation-lock,firebase-init}.ts"
+  - "ZoeW/src/services/{native-write-recovery,write-journal,tx-outcome,tx-disconnect,write-lock,write-recovery-note,supabase-rtdb,supabase-write-slot,supabase-server-clock,supabase-sdk,supabase-transport,supabase-types,manual-adjust,price-operation,scan-operation,scan-evidence,scan-pending,history-write,lookup-operation,connection-flow,network,pickup-reset,registry-purge,row-operation-lock,firebase-init}.ts"
   - "ZoeW/src/domain/{ledger,unproven-write,cleanup,pickup,collected,trash-claim,scan-protocol,scan-transport-proof,registry}.ts"
   - "ZoeW/src/features/{pending-writes,restore,barcode-ops,clear-history,scan-action,scan-queue,entry-ops,scan-remove,trash,parcel-windows,locker-assign}.ts"
   - "supabase/migrations/**"

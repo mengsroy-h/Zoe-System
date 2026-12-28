@@ -3,13 +3,14 @@ export { INVALID_KEY_RE, isValidKey, nameCompare, tryParseInt, utf8Length } from
 import { REGISTRY_RELEASES_ROOT, registryPurgeIntent, registryPurgeReceiptMatches, registryPurgeRowOps } from '../domain/registry-purge-proof';
 import { txDisconnectResolving } from './tx-disconnect';
 import { elapsedSince } from '../core/elapsed';
-import { SERVER_CLOCK_DIVERGENCE_MS } from '../core/clock';
 import { SB_DOCS_CACHE_VERSION, docsCacheRecordIsValid } from './supabase-docs-cache';
 import { scanTransportIntent, scanTransportReceipt } from '../domain/scan-transport-proof';
 import { SCAN_OPERATIONS_ROOT } from '../domain/scan-protocol';
 import { WRITE_JOURNAL_MAX_BYTES } from './write-journal';
 import { createWriteSlot, writeSlotPriority } from './supabase-write-slot';
 export { SB_WRITE_SLOT_AGING_MS } from './supabase-write-slot';
+import { createServerClock } from './supabase-server-clock';
+export { SB_CLOCK_SKEW_WARN_MS, SB_SERVER_NOW_FRESH_MS } from './supabase-server-clock';
 
 export const INVALID_PATH_RE = /[[\].#$\u0000-\u001F\u007F]/;
 const ARRAY_KEY_RE = /^(0|[1-9]\d*)$/;
@@ -22,7 +23,6 @@ export const SB_RETRY_STEPS_MS = [1000, 2000, 4000, 8000, 15000, 30000];
 export const SB_POLL_REALTIME_MS = 300000;
 export const SB_POLL_FALLBACK_MS = 30000;
 export const SB_REALTIME_RETRY_STEPS_MS = [5000, 15000, 30000, 60000];
-export const SB_CLOCK_SKEW_WARN_MS = 5 * 60 * 1000;
 export const SB_PULL_PAGE = 2000;
 export const SB_PULL_MAX_RESTARTS = 2;
 export const SB_DOCS_CACHE_LOAD_MAX_MS = 3000;
@@ -31,7 +31,6 @@ export const SB_DOCS_CACHE_MIN_INTERVAL_MS = 30000;
 export const SB_OPS_PER_WRITE = 500;
 export const SB_OP_REPLAY_SAFE_MS = 24 * 60 * 60 * 1000;
 export const SB_WRITE_LOCK_PREFIX = 'zoew-sb-write:';
-export const SB_SERVER_NOW_FRESH_MS = 10 * 60 * 1000;
 export const SB_SELF_ECHO_GRACE_MS = 200;
 
 export const SB_REPLAY_REFUSAL_PROOFS = Object.freeze([
@@ -567,14 +566,8 @@ export function createSupabaseDatabase(transport, hooks, options?) {
     };
     let online = true;
     let connected = false;
-    let serverOffset = 0;
-    let serverNowSeen = 0;
-    let serverNowSeenAt = 0;
-    const serverNowIsOld = () => serverTimeStale || !(serverNowSeen > 0) || elapsedSince(serverNowSeenAt) > SB_SERVER_NOW_FRESH_MS;
-    let serverTimeStale = false;
-    let offsetKnown = false;
-    let serverClockSample = null;
-    let serverClockSampleVersion = 0;
+    const { serverNowIsOld, markServerTimeStale, noteServerTime, serverNowSeen, serverOffset, offsetKnown, serverClockSample, serverClockSampleVersion }
+        = createServerClock(SB_SERVER_SAMPLE_MAX_RTT_MS, hooks, () => fireInfo());
     let retryAttempt = 0;
     let retryTimer = null;
     let pollTimer = null;
@@ -583,7 +576,6 @@ export function createSupabaseDatabase(transport, hooks, options?) {
     let realtimeGeneration = 0;
     let realtimeRetryTimer = null;
     let realtimeRetryAttempt = 0;
-    let clockSkewWarned = false;
     let tenantTopic = null;
     let forbidden = null;
     let closed = false;
@@ -776,14 +768,14 @@ export function createSupabaseDatabase(transport, hooks, options?) {
 
     const fireInfo = () => {
         infoListeners.forEach((l: any) => {
-            if (l.kind === 'offset' && !offsetKnown) return;
-            const value = l.kind === 'connected' ? connected : (offsetKnown ? serverOffset : 0);
-            const json = JSON.stringify(l.kind === 'offset' && offsetKnown ? [value, connected, serverClockSampleVersion] : value);
+            if (l.kind === 'offset' && !offsetKnown()) return;
+            const value = l.kind === 'connected' ? connected : (offsetKnown() ? serverOffset() : 0);
+            const json = JSON.stringify(l.kind === 'offset' && offsetKnown() ? [value, connected, serverClockSampleVersion()] : value);
             if (l.fired && json === l.last) return;
             l.fired = true;
             l.last = json;
             const snapshot = new SbSnapshot(l.ref, value);
-            if (l.kind === 'offset') snapshot.serverClockSample = serverClockSample;
+            if (l.kind === 'offset') snapshot.serverClockSample = serverClockSample();
             try { l.cb(snapshot); } catch (e) { hooks.onListenerError(e); }
         });
     };
@@ -792,29 +784,6 @@ export function createSupabaseDatabase(transport, hooks, options?) {
         value = !!value && online && (navigator.onLine as boolean) !== false;
         if (connected === value) return;
         connected = value;
-        fireInfo();
-    };
-
-    const noteServerTime = (now, t0, wallStarted) => {
-        const sampledAt = performance.now();
-        const roundTrip = sampledAt - t0;
-        const wallNow = Date.now();
-        const wallRoundTrip = wallNow - wallStarted;
-        if (typeof now !== 'number' || !Number.isFinite(now) || now <= 0 || !Number.isFinite(roundTrip) || roundTrip < 0 || roundTrip > SB_SERVER_SAMPLE_MAX_RTT_MS
-            || !Number.isFinite(wallRoundTrip) || Math.abs(wallRoundTrip - roundTrip) > SERVER_CLOCK_DIVERGENCE_MS) return;
-        const epochMs = now;
-        const estimateEpochMs = Math.round(now + roundTrip / 2);
-        serverClockSample = Object.freeze({ epochMs, estimateEpochMs, uncertaintyMs: Math.max(roundTrip, wallRoundTrip), monotonicMs: sampledAt, wallMs: wallNow, source: 'supabase-rpc' });
-        serverClockSampleVersion++;
-        serverOffset = estimateEpochMs - wallNow;
-        serverNowSeen = now;
-        serverNowSeenAt = wallNow;
-        serverTimeStale = false;
-        offsetKnown = true;
-        if (!clockSkewWarned && Math.abs(serverOffset) > SB_CLOCK_SKEW_WARN_MS && hooks.onClockSkew) {
-            clockSkewWarned = true;
-            hooks.onClockSkew(serverOffset);
-        }
         fireInfo();
     };
 
@@ -843,7 +812,7 @@ export function createSupabaseDatabase(transport, hooks, options?) {
                 }
                 const priorMaySent = !!prior && (prior.stage !== 'queued' || prior.uncertain === true);
                 journalRow = Object.assign({}, prior || { v: 1, scope: authScope, topic, opId: args.p_op_id,
-                    ops: args.p_ops, queuedAt: Date.now() }, { writeProtocol: 2, stage: 'sent', sentAfter: priorMaySent && prior.sentAfter > 0 ? prior.sentAfter : serverNowSeen },
+                    ops: args.p_ops, queuedAt: Date.now() }, { writeProtocol: 2, stage: 'sent', sentAfter: priorMaySent && prior.sentAfter > 0 ? prior.sentAfter : serverNowSeen() },
                     priorMaySent ? { uncertain: true } : {});
                 if (sbLedgerIntent(intent) && !journalRow.intent) journalRow.intent = intent;
                 if (!writeJournal.put(journalRow)) {
@@ -948,14 +917,14 @@ export function createSupabaseDatabase(transport, hooks, options?) {
             const prior = writeJournal?.list(row.scope, row.topic).find(item => item.opId === row.opId);
             if (!prior || prior.discarded === true || prior.writeProtocol !== 3 || prior.purgeHash !== row.purgeHash
                 || prior.awaitingRecovery === true || canonicalJson(prior.ops) !== canonicalJson(row.ops)) throw new SbRpcError('purge journal unverified', 'purge_context', 0, '');
-            const age = serverNowSeen - prior.sentAfter;
+            const age = serverNowSeen() - prior.sentAfter;
             if (!(prior.stage === 'purge-queued' && prior.sentAfter === 0 && !prior.uncertain
                 || (prior.stage === 'sent' || prior.stage === 'cancelled') && prior.sentAfter > 0 && age >= 0 && age <= SB_OP_REPLAY_SAFE_MS)) {
                 throw new SbRpcError('purge journal changed', 'purge_context', 0, '');
             }
             if (serverNowIsOld()) throw new SbNetworkError('server time unavailable', true);
             const sent = Object.assign({}, prior, { stage: 'sent', awaitingRecovery: false,
-                sentAfter: prior.sentAfter > 0 ? prior.sentAfter : serverNowSeen });
+                sentAfter: prior.sentAfter > 0 ? prior.sentAfter : serverNowSeen() });
             if (!(sent.sentAfter > 0) || JSON.stringify(sent).length > WRITE_JOURNAL_MAX_BYTES || !writeJournal.put(sent)) {
                 throw new SbRpcError('write journal unavailable', 'write_journal', 0, '');
             }
@@ -1113,7 +1082,7 @@ export function createSupabaseDatabase(transport, hooks, options?) {
                                 if (!writeJournal.remove(scope, topic, row.opId)) recoveryBlocked++;
                                 requestSync();
                             } else {
-                                const age = serverNowSeen - row.sentAfter;
+                                const age = serverNowSeen() - row.sentAfter;
                                 const unsent = row.stage === 'purge-queued' && row.sentAfter === 0 && !row.uncertain;
                                 if (unsent || (row.stage === 'sent' || row.stage === 'cancelled') && row.sentAfter > 0 && age >= 0 && age <= SB_OP_REPLAY_SAFE_MS) {
                                     const applied = await purgeRpc(row, false);
@@ -1172,7 +1141,7 @@ export function createSupabaseDatabase(transport, hooks, options?) {
                             }
                         }
                         if (purgeLikeOps(row.ops) && (!purge || row.ops.length > SB_OPS_PER_WRITE)) { recoveryBlocked++; continue; }
-                        const age = serverNowSeen - row.sentAfter;
+                        const age = serverNowSeen() - row.sentAfter;
                         if (topic !== 'zoe:' + serverTenant || row.stage === 'unresolved' || (row.stage !== 'queued' || row.uncertain === true)
                             && (!(row.sentAfter > 0) || !(age >= 0 && age <= SB_OP_REPLAY_SAFE_MS))) {
                             if (topic === 'zoe:' + serverTenant && sbPlainCasRow(row)) writeJournal.remove(scope, topic, row.opId);
@@ -1751,7 +1720,7 @@ export function createSupabaseDatabase(transport, hooks, options?) {
                     const currentBasis = refreshRetainedWrite();
                     if (currentBasis === false) return;
                     if (currentBasis !== journalBasis) continue;
-                    if (!w.uncertain) w.sentAfter = serverNowSeen;
+                    if (!w.uncertain) w.sentAfter = serverNowSeen();
                     sendingWrite = true;
                     let res;
                     if (purge) {
@@ -1776,7 +1745,7 @@ export function createSupabaseDatabase(transport, hooks, options?) {
                 } catch (e) {
                     if (e instanceof SbNetworkError) {
                         if (sendingWrite && !e.unsent) w.uncertain = true;
-                        else serverTimeStale = true;
+                        else markServerTimeStale();
                         if (sendEpoch === sessionEpoch && authScope === w.scope && tenantTopic === w.topic) { setConnected(false); scheduleRetry(); }
                         await delay(retrySteps[Math.min(Math.max(retryAttempt, w.lostAttempts++), retrySteps.length - 1)]);
                         continue;
@@ -1979,7 +1948,7 @@ export function createSupabaseDatabase(transport, hooks, options?) {
         const current = () => !closed && epoch === sessionEpoch && scope === authScope && topic === tenantTopic;
         if (!current()) throw disconnectError();
         const path = ref._path;
-        if (path[0] === '.info') return new SbSnapshot(ref, path[1] === 'connected' ? connected : serverOffset);
+        if (path[0] === '.info') return new SbSnapshot(ref, path[1] === 'connected' ? connected : serverOffset());
         if (!path.length) throw new Error('get() on the database root is not supported');
         let res;
         try {
@@ -2236,7 +2205,7 @@ export function createSupabaseDatabase(transport, hooks, options?) {
                     await waitForLink();
                     let res;
                     let lost = null;
-                    let sentAfter = serverNowSeen;
+                    let sentAfter = serverNowSeen();
                     let sentAt = Date.now();
                     let lostAttempts = 0;
                     const giveUp = () => {
@@ -2276,7 +2245,7 @@ export function createSupabaseDatabase(transport, hooks, options?) {
                                         await syncFresh();
                                         if (closed || sendEpoch !== sessionEpoch || authScope !== txScope || tenantTopic !== txTopic) continue;
                                         replayExpired = true;
-                                        res = { ok: false, conflict: true, now: typeof now === 'number' && Number.isFinite(now) ? now : serverNowSeen, value: serverValueAt(path) };
+                                        res = { ok: false, conflict: true, now: typeof now === 'number' && Number.isFinite(now) ? now : serverNowSeen(), value: serverValueAt(path) };
                                         break;
                                     }
                                 }
@@ -2402,7 +2371,7 @@ export function createSupabaseDatabase(transport, hooks, options?) {
 
     db.goOffline = () => {
         online = false;
-        serverTimeStale = true;
+        markServerTimeStale();
         stopRealtime();
         setConnected(false);
     };
@@ -2492,7 +2461,7 @@ export function createSupabaseDatabase(transport, hooks, options?) {
     };
 
     db.onBrowserOffline = () => {
-        serverTimeStale = true;
+        markServerTimeStale();
         setConnected(false);
     };
 

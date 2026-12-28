@@ -19,7 +19,8 @@ vi.mock('../../../../ZoeW/src/core/action-registry', () => ({
 import { RecentlyDeletedModal } from '../../../../ZoeW/src/app/components/modals/RecentlyDeletedModal';
 import { dataState, firebaseState, uiState } from '../../../../ZoeW/src/core/state';
 import { setFieldValue } from '../../../../ZoeW/src/app/refs';
-import { TRASH_REASON_META, closeRecentlyDeletedModal, filterRecentlyDeleted, openRecentlyDeletedModal, showMoreTrashRows,
+import { TRASH_REASON_META } from '../../../../ZoeW/src/domain/trash-reason';
+import { closeRecentlyDeletedModal, filterRecentlyDeleted, openRecentlyDeletedModal, showMoreTrashRows,
     toggleTrashReasonFilter } from '../../../../ZoeW/src/features/trash';
 import { ACTION_ALLOWLIST } from '../../../../ZoeW/src/core/runtime';
 import { dismissModal } from '../../../../ZoeW/src/ui/modal-stack';

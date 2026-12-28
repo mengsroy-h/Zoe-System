@@ -4,7 +4,7 @@ import { modalIsOpen } from '../core/modals';
 import { PICKUP_DATE_KEY_PATTERN, getServerNow } from '../core/clock';
 import { STATS_DAILY_VIEW_KEYS } from '../core/text';
 import { getFormattedClockTime, getZoneDateKey } from '../core/timezone';
-import { ledgerNumber } from '../domain/ledger';
+import { statsMoney, statsPositive } from '../domain/ledger';
 import { countPickedUpCustomers } from '../domain/pickup';
 import { updateDailyScheduleStats } from './daily-stats';
 import { beginPdfPrint, collectedMoneyText, collectedRielText, collectedValueIsMeasurable, collectedValueOf, exportFailureMessage, forceSheetTextCells, loadScriptOnce, pickupStatsAreMeasurable, uncollectedValueByDate } from './export';
@@ -30,15 +30,6 @@ export const MONTHLY_REPORT_MONEY_TOLERANCE = 0.005;
 export function statsMonthOf(dateKey) {
     const key = String(dateKey === undefined || dateKey === null ? '' : dateKey);
     return PICKUP_DATE_KEY_PATTERN.test(key) ? key.substring(0, 7) : '';
-}
-
-export function statsPositive(value) {
-    const n = ledgerNumber(value);
-    return n > 0 ? n : 0;
-}
-
-export function statsMoney(value) {
-    return Math.round(statsPositive(value) * 100) / 100;
 }
 
 export function statsCount(value) {

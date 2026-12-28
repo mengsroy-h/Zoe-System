@@ -16,7 +16,8 @@ import * as finalMarksModule from '../../../../ZoeW/src/features/zto-final-marks
 import { ztoPickupStatus, setZtoPickupVerdict } from '../../../../ZoeW/src/features/zto-status';
 import { applyBarcodeCloseChange } from '../../../../ZoeW/src/features/barcode-ops';
 import { toggleCloseStatus } from '../../../../ZoeW/src/features/entry-ops';
-import { TRASH_REASON_META, buildTrashGroups, promptRestoreDeletedItem } from '../../../../ZoeW/src/features/trash';
+import { TRASH_REASON_META } from '../../../../ZoeW/src/domain/trash-reason';
+import { buildTrashGroups, promptRestoreDeletedItem } from '../../../../ZoeW/src/features/trash';
 import { claimDeletedItemForRestore, executeRestoreItem } from '../../../../ZoeW/src/features/restore';
 import { buildHistoryRowModel } from '../../../../ZoeW/src/app/components/history/rowModel';
 import { HistoryRow } from '../../../../ZoeW/src/app/components/history/HistoryRow';

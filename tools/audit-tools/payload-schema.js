@@ -395,16 +395,24 @@ for (const app of ['ZoeW']) {
     // Direction-specific: writing a trash-only field back into scan_history is rejected
     // by the live schema ($other: false). Every restore path must strip them first.
     console.log(`\n=== ${app} — ផ្លូវស្តារត្រូវលុប field ធុងសំរាម មុនសរសេរទៅ scan_history ===`);
+    // `executeRestoreItem` លុប field តាម refreshRestoredItem ➜ ទាមទារការហៅមុនសរសេរ និង `delete` ច្បាស់សម្រាប់ field *នីមួយៗ*
+    // (គ្មានការលើកលែង «មិនមាននៅក្នុងតួ» ៖ ការបំបែកធ្វើឲ្យតួលែងនិយាយពី field ដែលភ្លេចលុប)
+    const bodyOf = (fn) => { const at = src.indexOf('function ' + fn + '('); return at === -1 ? '' : src.slice(at, at + sliceLimitFor(src, at)); };
+    const restoreMain = bodyOf('executeRestoreItem');
+    const stripAt = restoreMain.indexOf('refreshRestoredItem(itemToRestore, restoreClock)');
+    if (restoreMain && (stripAt === -1 || stripAt > restoreMain.indexOf('applyClaimedRestoreToHistory('))) {
+        console.log('   FAIL  executeRestoreItem មិនហៅ refreshRestoredItem មុនសរសេរ scan_history'); problems++;
+    }
     for (const fn of ['executeRestoreItem', 'restoreClaimedItemToScanHistory']) {
         const at = src.indexOf('function ' + fn + '(');
         if (at === -1) { console.log(`   note  ${fn} មិនមានក្នុង ${app}`); continue; }
         // ⛔ តួ function ពិត (ផ្គូ brace) មិនមែន ៤០០០ តួអក្សរថេរ ៖ function បន្ទាប់ដែលអាន `deletedAt` ត្រឹមត្រូវ
         //    (ឧ. `cleanupClaimAccountedElsewhere`) ធ្លាប់ធ្លាក់ចូល window ➜ FAIL ក្លែង
-        const body = src.slice(at, at + sliceLimitFor(src, at));
+        const split = fn === 'executeRestoreItem', body = split ? bodyOf('refreshRestoredItem') : bodyOf(fn);
         for (const f of trashOnly) {
-            const stripped = body.includes('delete ' + 'itemToRestore.' + f) ||
+            const stripped = body.includes('delete ' + 'itemToRestore.' + f + ';') ||
                 body.includes('delete ' + 'updated.' + f) ||
-                !body.includes(f);
+                !split && !body.includes(f);
             if (stripped) { console.log(`   ok    ${fn} មិនបញ្ជូន '${f}' ទៅ scan_history`); }
             else { console.log(`   FAIL  ${fn} អាចសរសេរ '${f}' ទៅ scan_history (schema បដិសេធ)`); problems++; }
         }

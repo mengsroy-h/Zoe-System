@@ -69,9 +69,12 @@ ok(pickupHits === 2,
     "claimAndCleanupItem ដាក់ 'pickup' ទាំងផ្លូវ partial និង whole តាមច្បាប់ mode", pickupHits);
 
 // ផ្លូវស្តារត្រូវលុបវាលចេញ មុនសរសេរទៅ scan_history
+// (ការលុបនៅក្នុង refreshRestoredItem ➜ executeRestoreItem ត្រូវហៅវា *មុន* applyClaimedRestoreToHistory)
 const restoreBody = sliceFn(src, 'executeRestoreItem');
-ok(restoreBody.indexOf('delete itemToRestore.trashReason') !== -1,
-    'executeRestoreItem លុប trashReason មុនសរសេរត្រឡប់ចូល scan_history');
+const refreshAt = restoreBody.indexOf('refreshRestoredItem(itemToRestore, restoreClock)');
+ok(sliceFn(src, 'refreshRestoredItem').indexOf('delete itemToRestore.trashReason') !== -1
+    && refreshAt !== -1 && refreshAt < restoreBody.indexOf('applyClaimedRestoreToHistory('),
+    'executeRestoreItem លុប trashReason (refreshRestoredItem) មុនសរសេរត្រឡប់ចូល scan_history');
 
 // រយៈពេលរក្សាទុក
 const RETURNED_RETENTION_DAYS = 2;

@@ -50,10 +50,10 @@ function buildRunner(appFile) {
         '                    trashItem.isFromDeletion = true;\n                    trashItem.trashReason = \'pickup\';\n                    trashItem.barcodes = trashItem.barcodes.map(b => ({ ...b, isFromDeletion: true }));\n                }\n            }',
         'claim');
 
-    // --- real block 2: executeRestoreItem's revenue + marker block ---
+    // --- real block 2: refreshRestoredItem's revenue + marker block (ផ្នែកនៃ executeRestoreItem) ---
     const restoreBlock = slice(src,
-        '            const appliedRevenueDeltas = [];\n            const revenueScanDate = itemToRestore.scanDate || getFormattedDate();',
-        "\n                });\n            }",
+        '        const appliedRevenueDeltas = [];\n        const revenueScanDate = itemToRestore.scanDate || getFormattedDate();',
+        "\n            });\n        }",
         'restore');
 
     // --- real block 3: removeSingleBarcode's deduct-once guard (ដក ដោយដៃ) ---

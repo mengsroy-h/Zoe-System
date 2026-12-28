@@ -24,7 +24,7 @@ const SRC = APP + '/src/';
 const MAX_LINES = 200;
 const RELEASE_LINES = 150;
 const UPPER_LAYER = /^(app|features|ui)\//;
-const START = { files: 6, imports: 18, names: 36, functions: 27 };
+const START = { files: 6, imports: 18, names: 36, functions: 26 };
 
 type Allowed = Record<string, { names: string[]; why: string }>;
 
@@ -85,7 +85,6 @@ const OLD_LONG: Record<string, string> = {
     'features/barcode-ops.ts › removeSingleBarcode': 'ដក barcode មួយ ព្រមទាំងលុយ',
     'features/entry-ops.ts › deleteSingleItem': 'លុបកញ្ចប់ទៅធុងសំរាម',
     'features/entry-ops.ts › toggleCloseStatus': 'បិទ/បើកកញ្ចប់ទាំងមូល',
-    'features/restore.ts › executeRestoreItem': 'ស្តារពីធុងសំរាម ព្រមទាំងលុយ',
     'features/scan-action.ts › addOrUpdateEntry': 'រក្សាទុកការស្កេន',
     'features/scan-action.ts › confirmPhone': 'បញ្ជាក់លេខទូរស័ព្ទក្រោយស្កេន',
     'features/scan-queue.ts › importScanQueue': 'បញ្ចូលជួរស្កេន',

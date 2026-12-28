@@ -1,9 +1,7 @@
 import { isValidKey, nameCompare } from '../core/rtdb-key';
 export { INVALID_KEY_RE, isValidKey, nameCompare, tryParseInt, utf8Length } from '../core/rtdb-key';
-import { REGISTRY_RELEASES_ROOT, registryPurgeIntent, registryPurgeReceiptMatches, registryPurgeRowOps } from '../domain/registry-purge-proof';
+import { REGISTRY_RELEASES_ROOT, registryPurgeRowOps } from '../domain/registry-purge-proof';
 import { docsCacheRecordIsValid } from './supabase-docs-cache';
-import { scanTransportIntent, scanTransportReceipt } from '../domain/scan-transport-proof';
-import { SCAN_OPERATIONS_ROOT } from '../domain/scan-protocol';
 import { WRITE_JOURNAL_MAX_BYTES } from './write-journal';
 import { createWriteSlot, writeSlotPriority } from './supabase-write-slot';
 export { SB_WRITE_SLOT_AGING_MS } from './supabase-write-slot';
@@ -15,6 +13,7 @@ import { createRealtimeLink } from './supabase-realtime-link';
 import { createBatchRpc } from './supabase-batch-rpc';
 import { createPickupResetRpc } from './supabase-pickup-reset-rpc';
 import { runTransaction } from './supabase-transaction';
+import { createRecoveryState, recoverWrites } from './supabase-write-recovery';
 export { SB_REALTIME_RETRY_STEPS_MS, SB_SELF_ECHO_GRACE_MS } from './supabase-realtime-link';
 
 export const INVALID_PATH_RE = /[[\].#$\u0000-\u001F\u007F]/;
@@ -513,12 +512,7 @@ export function createSupabaseDatabase(transport, hooks, options?) {
         writeLocks.set(opId, () => { release(); return released; });
         return true;
     };
-    const companionRecoveries = new Map<string, () => boolean>();
-    let companionRetryRequired = false;
-    let recoveryBlocked = 0;
-    let recoveredContext = null;
-    let recoveringWrites = null;
-    let retiredWrites = [];
+    const recovery = createRecoveryState(hooks);
     const cancelJournalRow = (row) => {
         if (!writeJournal || !row || row.discarded === true) return true;
         try { if (writeJournal.remove(row.scope, row.topic, row.opId)) return true; }
@@ -577,7 +571,8 @@ export function createSupabaseDatabase(transport, hooks, options?) {
         get authScope() { return authScope; },
         get tenantTopic() { return tenantTopic; },
         get ready() { return ready; },
-        get forbidden() { return forbidden; }
+        get forbidden() { return forbidden; },
+        get serverTenant() { return serverTenant; }
     };
     const { acquireWriteSlot, wakeAllWriteSlotWaiters } = createWriteSlot((epoch) => !closed && epoch === sessionEpoch,
         () => new SbNetworkError('local session closed', true));
@@ -963,221 +958,15 @@ export function createSupabaseDatabase(transport, hooks, options?) {
             return !!(result && (result.committed || ledgerRules.witness(result.snapshot?.val(), null, intent) === 'applied'));
         } catch (e) { hooks.onListenerError(e); return false; }
     };
-    const recoverWrites = () => {
-        const admitted = writeSessionWitness();
-        if (!writeJournal || !authed || !authScope || !tenantTopic || !admitted()) return Promise.resolve();
-        const context = authScope + '\n' + tenantTopic;
-        if (recoveredContext === context && !companionRetryRequired) return Promise.resolve();
-        if (recoveringWrites) return recoveringWrites;
-        const scope = authScope; const topic = tenantTopic; const epoch = sessionEpoch;
-        const current = () => !closed && authed && scope === authScope && topic === tenantTopic && epoch === sessionEpoch && admitted();
-        const followUps = [];
-        const holdRow = (row) => {
-            const owner = retireUnproven(row);
-            if (owner) retiredWrites.push({ owner, ops: row.ops, context });
-            else recoveryBlocked++;
-        };
-        const running = (async () => {
-            recoveryBlocked = 0;
-            companionRetryRequired = false;
-            let rows;
-            try {
-                const kept = writeJournal.list(scope, topic);
-                const waits = (row) => standaloneDeltaRow(row) && neverSentRow(row);
-                rows = [...kept.filter((row) => !waits(row)), ...kept.filter(waits)];
-            } catch (e) {
-                if (current()) {
-                    recoveryBlocked = 1;
-                    recoveredContext = context;
-                    if (typeof hooks.onWriteRecovery === 'function') hooks.onWriteRecovery({ blocked: 1 });
-                }
-                return;
-            }
-            const companions = [];
-            try {
-                for (const listed of rows) {
-                    if (!current()) return;
-                    const owner = companionRecoveries.get(listed.opId);
-                    if (owner && !owner()) {
-                        companionRecoveries.delete(listed.opId);
-                        await dropWrite(listed.opId);
-                        if (!current()) return;
-                    }
-                    if (!(await claimRow(listed.opId))) continue;
-                    const kept = current() ? writeJournal.list(scope, topic) : [];
-                    const row = kept.find((x) => x.opId === listed.opId);
-                    if (!row || kept.some((x) => x.intent && x.intent.follows === row.opId)) {
-                        dropWrite(listed.opId);
-                        if (!current()) return;
-                        continue;
-                    }
-                    if (row.intent && row.intent.follows) writeJournal.remove(scope, topic, row.intent.follows);
-                    if (row.discarded === true || standaloneDeltaRow(row) && neverSentRow(row) && deltaRows(scope, topic, row.intent).length > 1) {
-                        writeJournal.remove(scope, topic, row.opId);
-                        dropWrite(row.opId);
-                        continue;
-                    }
-                    if (row.awaitingRecovery === true) {
-                        holdRow(row);
-                        dropWrite(row.opId);
-                        continue;
-                    }
-                    if (row.writeProtocol === 3) {
-                        try {
-                            const answer = await purgeRpc(row, true);
-                            if (!current()) return;
-                            if (answer.purge.outcome === 'applied') {
-                                if (!writeJournal.remove(scope, topic, row.opId)) recoveryBlocked++;
-                                requestSync();
-                            } else {
-                                const age = serverNowSeen() - row.sentAfter;
-                                const unsent = row.stage === 'purge-queued' && row.sentAfter === 0 && !row.uncertain;
-                                if (unsent || (row.stage === 'sent' || row.stage === 'cancelled') && row.sentAfter > 0 && age >= 0 && age <= SB_OP_REPLAY_SAFE_MS) {
-                                    const applied = await purgeRpc(row, false);
-                                    if (!current()) return;
-                                    if (applied.purge.outcome === 'applied') {
-                                        if (!writeJournal.remove(scope, topic, row.opId)) recoveryBlocked++;
-                                        requestSync();
-                                    } else holdRow(row);
-                                } else holdRow(row);
-                            }
-                        } catch (error) {
-                            if (error instanceof SbNetworkError) throw error;
-                            if (sbPurgeRefusalProvesUnsent(error)) {
-                                if (!writeJournal.remove(scope, topic, row.opId) && current()) recoveryBlocked++;
-                                requestSync();
-                            } else if (current()) {
-                                if (error.code === 'purge_context') recoveryBlocked++;
-                                else holdRow(row);
-                                hooks.onListenerError(error);
-                            }
-                        }
-                        finally { dropWrite(row.opId); }
-                        continue;
-                    }
-                    if (row.writeProtocol !== 2 && !(row.stage === 'queued' && row.sentAfter === 0 && !row.uncertain)) {
-                        if (topic === 'zoe:' + serverTenant && sbPlainCasRow(row)) writeJournal.remove(scope, topic, row.opId);
-                        else recoveryBlocked++;
-                        dropWrite(row.opId);
-                        continue;
-                    }
-                    if (companionRow(row)) { companions.push(row); continue; }
-                    let undecided = null;
-                    try {
-                        const scan = scanTransportIntent(row.ops);
-                        if (scan && topic === 'zoe:' + serverTenant) {
-                            const answer = await rpc('zoe_read', { p_root: SCAN_OPERATIONS_ROOT, p_key: scan.operation.id });
-                            if (!current()) return;
-                            const receipt = Array.isArray(answer?.docs) ? answer.docs.find(doc => doc.k === scan.operation.id)?.v : null;
-                            const uid = scope.slice(scope.lastIndexOf('|') + 1);
-                            if (scanTransportReceipt(scan, receipt, uid)) {
-                                writeJournal.remove(scope, topic, row.opId);
-                                continue;
-                            }
-                        }
-                        const purge = registryPurgeIntent(row.ops) || purgeRules?.intent(row.ops);
-                        const releasingUid = scope.slice(scope.lastIndexOf('|') + 1);
-                        if (purge && topic === 'zoe:' + serverTenant && purge.receipts.every(receipt => receipt.releasedBy === releasingUid)) {
-                            const receipts = await Promise.all(purge.receipts.map(async receipt => {
-                                const answer = await rpc('zoe_read', { p_root: REGISTRY_RELEASES_ROOT, p_key: receipt.id });
-                                return Array.isArray(answer?.docs) ? answer.docs.find(doc => doc.k === receipt.id)?.v : null;
-                            }));
-                            if (!current()) return;
-                            if (receipts.every((receipt, index) => registryPurgeReceiptMatches(purge.receipts[index], receipt))) {
-                                writeJournal.remove(scope, topic, row.opId);
-                                continue;
-                            }
-                        }
-                        if (purgeLikeOps(row.ops) && (!purge || row.ops.length > SB_OPS_PER_WRITE)) { recoveryBlocked++; continue; }
-                        const age = serverNowSeen() - row.sentAfter;
-                        if (topic !== 'zoe:' + serverTenant || row.stage === 'unresolved' || (row.stage !== 'queued' || row.uncertain === true)
-                            && (!(row.sentAfter > 0) || !(age >= 0 && age <= SB_OP_REPLAY_SAFE_MS))) {
-                            if (topic === 'zoe:' + serverTenant && sbPlainCasRow(row)) writeJournal.remove(scope, topic, row.opId);
-                            else if (topic === 'zoe:' + serverTenant && standaloneDeltaRow(row)) undecided = row;
-                            else holdRow(row);
-                            continue;
-                        }
-                        let res;
-                        try { res = await rpc('zoe_write', { p_op_id: row.opId, p_ops: row.ops }, undefined, false, row.topic); }
-                        catch (error) {
-                            if (!(error instanceof SbRpcError) || error.status === 401 || error.message === 'forbidden') throw error;
-                            if (!current()) return;
-                            if (writeJournal.list(scope, topic).some((x) => x.opId === row.opId)) {
-                                const unsent = sbReplayRefusalProvesUnsent(error);
-                                if (standaloneDeltaRow(row) && (unsent || neverSentRow(row))) undecided = unsentRow(row);
-                                else if (unsent) writeJournal.remove(scope, topic, row.opId);
-                                else holdRow(row);
-                            }
-                            hooks.onListenerError(error);
-                            continue;
-                        }
-                        if (!current()) return;
-                        if (res && res.ok) applyWriteResult(res);
-                        else if (res && res.conflict && (sbPlainCasRow(row) || row.sentAfter > 0 && Number.isFinite(res.now)
-                            && res.now - row.sentAfter >= 0 && res.now - row.sentAfter <= SB_OP_REPLAY_SAFE_MS)) {
-                            if (standaloneDeltaRow(row)) undecided = unsentRow(row);
-                            else writeJournal.remove(scope, topic, row.opId);
-                        } else if (standaloneDeltaRow(row)) undecided = row;
-                        else holdRow(row);
-                    } finally { if (undecided) companions.push(undecided); else dropWrite(row.opId); }
-                }
-                for (const row of companions) {
-                    if (!current()) return;
-                    if (topic !== 'zoe:' + serverTenant) { recoveryBlocked++; continue; }
-                    const decided = companionDecision(row);
-                    if (decided === 'hold') recoveryBlocked++;
-                    else if (decided) {
-                        followUps.push({ intent: decided, opId: row.opId });
-                        companionRecoveries.set(row.opId, current);
-                    } else writeJournal.remove(scope, topic, row.opId);
-                }
-            } finally {
-                for (const row of companions) if (companionRecoveries.get(row.opId) !== current) dropWrite(row.opId);
-            }
-            if (current()) {
-                recoveredContext = context;
-                const retired = retiredWrites.filter((row) => row.context === context);
-                retiredWrites = [];
-                if (typeof hooks.onWriteRecovery === 'function') hooks.onWriteRecovery({ blocked: recoveryBlocked, retired });
-            }
-        })();
-        recoveringWrites = running;
-        running.finally(() => { if (recoveringWrites === running) recoveringWrites = null; }).then(async () => {
-            let failed = 0;
-            try {
-                for (const followUp of followUps) {
-                    if (!current()) return;
-                    const settled = await ledgerFollowUp(followUp, current);
-                    if (settled) writeJournal.remove(scope, topic, followUp.opId);
-                    if (!current()) return;
-                    if (!settled) failed++;
-                }
-            } finally {
-                for (const followUp of followUps) {
-                    if (companionRecoveries.get(followUp.opId) === current) {
-                        dropWrite(followUp.opId);
-                        companionRecoveries.delete(followUp.opId);
-                    }
-                }
-                if (current() && followUps.length) {
-                    recoveryBlocked += failed;
-                    if (failed) companionRetryRequired = true;
-                    if (typeof hooks.onWriteRecovery === 'function') hooks.onWriteRecovery({ blocked: recoveryBlocked });
-                }
-            }
-        }).catch(() => {});
-        return running;
-    };
-
     const waitForWriteRecovery = async () => {
         if (!writeJournal) return;
-        if (!ready || recoveredContext !== authScope + '\n' + tenantTopic) {
+        if (!ready || !recovery.recoveredFor(authScope + '\n' + tenantTopic)) {
             await new Promise<void>((resolve) => {
-                const wait = () => { if (closed || ready && recoveredContext === authScope + '\n' + tenantTopic) resolve(); else waiters.add(wait); };
+                const wait = () => { if (closed || ready && recovery.recoveredFor(authScope + '\n' + tenantTopic)) resolve(); else waiters.add(wait); };
                 wait();
             });
         }
-        if (recoveryBlocked) throw Object.assign(firebaseLikeError('write_recovery_pending', []), { txOutcome: 'not-applied', noRetry: true });
+        if (recovery.blocked()) throw Object.assign(firebaseLikeError('write_recovery_pending', []), { txOutcome: 'not-applied', noRetry: true });
     };
 
     const wakeWaiters = () => {
@@ -1364,7 +1153,7 @@ export function createSupabaseDatabase(transport, hooks, options?) {
                     if (staleSession) { settleSyncBatch(activeSyncBatch.splice(0), new SbNetworkError('stale-sync', true)); wantSync = true; continue; }
                     if (!pullComplete) throw new SbRpcError('pull incomplete', 'pull_incomplete', 0, '');
                     settleSyncBatch(activeSyncBatch.splice(0));
-                    await recoverWrites();
+                    await recoverWrites(sessionView, recovery, recoveryTools);
                     if (!syncIsCurrent()) { wantSync = true; continue; }
                     forbidden = null;
                     retryAttempt = 0;
@@ -1466,9 +1255,9 @@ export function createSupabaseDatabase(transport, hooks, options?) {
         w.done = new Promise((res, rej) => { resolveDone = res; rejectDone = rej; });
         const refuseQueued = (error) => {
             if (!cancelJournalRow(w.journalRow) && authScope === w.scope && tenantTopic === w.topic) {
-                recoveryBlocked++;
+                recovery.block();
                 Object.assign(error, { txOutcome: 'unknown', noRetry: true });
-                if (typeof hooks.onWriteRecovery === 'function') hooks.onWriteRecovery({ blocked: recoveryBlocked });
+                recovery.report();
             }
             settleWrite(w);
             notify();
@@ -1490,9 +1279,9 @@ export function createSupabaseDatabase(transport, hooks, options?) {
             settleWrite(w);
             if (authScope === w.scope && tenantTopic === w.topic) {
                 if (!owned) {
-                    recoveryBlocked++;
-                    recoveredContext = null;
-                    if (typeof hooks.onWriteRecovery === 'function') hooks.onWriteRecovery({ blocked: recoveryBlocked });
+                    recovery.block();
+                    recovery.forget();
+                    recovery.report();
                 }
                 if (typeof hooks.onTxOutcomeUnknown === 'function') hooks.onTxOutcomeUnknown(path, w.topic);
             }
@@ -1842,9 +1631,13 @@ export function createSupabaseDatabase(transport, hooks, options?) {
         if (entry && canonicalJson(entry.v) !== canonicalJson(value)) requestSync();
     };
 
+    const recoveryTools = {
+        hooks, writeJournal, purgeRules, writeSessionWitness, retireUnproven, claimRow, dropWrite, purgeRpc, purgeLikeOps, rpc, requestSync,
+        serverNowSeen, companionRow, companionDecision, ledgerFollowUp, standaloneDeltaRow, neverSentRow, unsentRow, deltaRows, applyWriteResult
+    };
     const transactionTools = {
         db, hooks, writeJournal, ledgerRules, retrySteps, pending, rpc, assertWritable, writeSessionWitness, standaloneDelta, deltaRows,
-        queueDelta, neverSentRow, nextWriteSeq, requireCompanionRetry: () => { companionRetryRequired = true; }, holdWrite, dropWrite, waitDeps,
+        queueDelta, neverSentRow, nextWriteSeq, requireCompanionRetry: recovery.requireRetry, holdWrite, dropWrite, waitDeps,
         waitForWriteRecovery, waitForLink, syncFresh, requestSync, scheduleRetry, setConnected, serverValueAt, serverNowSeen, serverNowIsOld,
         applyWriteResult, putDocFromConflict, notify, rpcFailureToError
     };
@@ -1896,8 +1689,7 @@ export function createSupabaseDatabase(transport, hooks, options?) {
     };
 
     const resetSyncView = () => {
-        recoveredContext = null;
-        recoveryBlocked = 0;
+        recovery.reset();
         sessionEpoch++;
         wakeAllWriteSlotWaiters();
         clearDeferredSync();
@@ -1972,18 +1764,18 @@ export function createSupabaseDatabase(transport, hooks, options?) {
     db.isReady = () => ready;
     db.recoveryState = () => {
         const own = pending.filter(w => w.scope === authScope && w.topic === tenantTopic);
-        return { blocked: recoveryBlocked, recovering: !!recoveringWrites || Array.from(companionRecoveries.values()).some(current => current()),
+        return { blocked: recovery.blocked(), recovering: recovery.active(),
             pending: own.length, pendingSince: own.length ? own[0].since : null };
     };
     db.resumeAcceptedSession = () => {
         if (closed || !writeSessionCurrent()) return false;
-        recoveredContext = null;
+        recovery.forget();
         wakeWaiters();
         if (authed && tenantTopic) requestSync();
         return true;
     };
     db.retryWriteRecovery = () => {
-        recoveredContext = null;
+        recovery.forget();
         requestSync();
         return waitForWriteRecovery();
     };
@@ -1998,7 +1790,7 @@ export function createSupabaseDatabase(transport, hooks, options?) {
         if (!current()) { out.failed = 1; return out; }
         let rows = [];
         try { rows = writeJournal.list(scope, topic); }
-        catch (e) { out.failed = 1; recoveryBlocked = Math.max(1, recoveryBlocked); return out; }
+        catch (e) { out.failed = 1; recovery.blockAtLeast(1); return out; }
         for (const listed of rows) {
             if (!(await claimRow(listed.opId))) continue;
             try {
@@ -2016,12 +1808,11 @@ export function createSupabaseDatabase(transport, hooks, options?) {
         }
         if (!current()) { out.failed = (out.failed || 0) + 1; return out; }
         if (out.failed) {
-            recoveryBlocked = Math.max(out.failed, recoveryBlocked);
-            if (typeof hooks.onWriteRecovery === 'function') hooks.onWriteRecovery({ blocked: recoveryBlocked });
+            recovery.blockAtLeast(out.failed);
+            recovery.report();
             return out;
         }
-        recoveredContext = null;
-        recoveryBlocked = 0;
+        recovery.reset();
         requestSync();
         return out;
     };

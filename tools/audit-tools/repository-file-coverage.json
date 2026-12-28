@@ -2458,6 +2458,9 @@
     "ZoeW/src/services/supabase-transaction.ts": {
       "policy": "zoew-supabase-adapter"
     },
+    "ZoeW/src/services/supabase-write-recovery.ts": {
+      "policy": "zoew-supabase-adapter"
+    },
     "ZoeW/src/services/supabase-sdk.ts": {
       "policy": "zoew-supabase-adapter"
     },
@@ -4542,7 +4545,7 @@
     },
     "tools/audit-tools/emu/import-paired-sdk-test.js": {
       "policy": "import-paired-harness-integrity",
-      "sha256": "b7986bcc0a28255d2735daba3dd28014790fc5c331319fda674bbe21586794fc"
+      "sha256": "d00f60b3ae25c50ab6e6dabc205ecc303af53402c1e8b98a67166594c49afccb"
     },
     "tools/audit-tools/emu/ledger-revert-emu-test.js": {
       "policy": "guard-1"
@@ -6432,6 +6435,9 @@
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/supabase-transaction-session.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/supabase-write-recovery.test.ts": {
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/zto-list-money-cents.test.ts": {

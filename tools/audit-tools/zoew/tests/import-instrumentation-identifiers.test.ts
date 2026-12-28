@@ -54,4 +54,22 @@ describe('ឈ្មោះ binding ក្នុង import harness (compile និ
         expect(() => transform.instrumentTransport(raw.replace(site, client + '.removeAllChannels().then'))).toThrow('exactly one transport instrumentation site');
         expect(() => transform.instrumentTransport(raw + '\n' + site)).toThrow('exactly one transport instrumentation site');
     });
+    it('ទាមទារម្ចាស់ state សង្គ្រោះតែមួយ និងកន្លែងចាប់ផ្តើមតែមួយ', () => {
+        const swap = (before: RegExp, after: string) => {
+            const code = raw.replace(before, after);
+            assert.notEqual(code, raw, 'ការធ្វើឲ្យខូចមិនចូលក្នុងកូដ ' + before);
+            return code;
+        };
+        const start = raw.match(/^ {2}state\d*\.track\((running\d*)\);\n {2}\1\.finally\(\(\) => \{\n {4}state\d*\.untrack\(\1\);\n/m)![0];
+        const owner = 'exactly one recovery state owner', producer = 'exactly one recovery or sync producer';
+        for (const [code, message] of [
+            [swap(/if \(recoveringWrites === running\d*\) recoveringWrites = null;/, 'recoveringWrites = null;'), owner],
+            [swap(/^ {4}forget: \(\) => \{$/m, '    leak: () => {\n      recoveringWrites = null;\n    },\n    forget: () => {'), 'outside its owner'],
+            [swap(/^ {2}state\d*\.track\(running\d*\);\n/m, ''), producer],
+            [swap(/^ {4}state\d*\.untrack\(running\d*\);\n/m, ''), producer],
+            [raw + '\n' + start, producer],
+            [swap(/^ {2}\}\)\.catch\(\(\) => \{\n {2}\}\);\n( {2}return running\d*;\n\}\nvar init_supabase_write_recovery)/m, '  });\n$1'), producer],
+            [swap(/(wantSync = true;\n) {4}if \(!syncing\) runSync\(\);/, '$1'), producer]
+        ]) expect(() => transform.instrumentRecovery(code)).toThrow(message);
+    });
 });

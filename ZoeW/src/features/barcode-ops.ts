@@ -8,7 +8,7 @@ import { dataState, firebaseState, uiState } from '../core/state';
 import { captureClockOperation, getServerNow } from '../core/clock';
 import { formatScanStamp, getFormattedDate } from '../core/timezone';
 import { applyBarcodeCloseState, claimBarcodeCloser, barcodeEntriesOf, barcodeSignBasis, barcodeSignIdentity, barcodeZtoSigned, ensureBarcodeArrayForItem, latestBarcodeCloseStamp, itemHasRestoreMarkers, settleRowCloseState, stampBarcodeCloser, stampTrashPolicy, stripHistoryOnlyMarkers, recalcItemMoneyFromBarcodes } from '../domain/barcode';
-import { cleanupAdmissionMatches, cleanupPartialTrashId, prepareCleanupTrashGeneration, CLEANUP_STAGE_COLLECTED, CLEANUP_STAGE_FLIP, CLEANUP_STAGE_MOVED, cleanupInFlight, beginCleanupOperation, releaseCleanupOperation, clearCleanupJournalEntry, claimCleanupTrashSlot, trashSendTracker, deductCleanupRevenue, holdCleanupJournalLive, markCleanupJournalStage, patchCleanupJournalEntry, prepareCleanupClaim, remarkCleanupCollectedKept, restoreClaimedItemToScanHistory, settleCleanupDeduction } from '../domain/cleanup';
+import { awaitReturnedItem, cleanupAdmissionMatches, cleanupPartialTrashId, prepareCleanupTrashGeneration, CLEANUP_STAGE_COLLECTED, CLEANUP_STAGE_FLIP, CLEANUP_STAGE_MOVED, cleanupInFlight, beginCleanupOperation, releaseCleanupOperation, clearCleanupJournalEntry, claimCleanupTrashSlot, trashSendTracker, deductCleanupRevenue, holdCleanupJournalLive, markCleanupJournalStage, patchCleanupJournalEntry, prepareCleanupClaim, remarkCleanupCollectedKept, restoreClaimedItemToScanHistory, settleCleanupDeduction } from '../domain/cleanup';
 import { collectedMarksFor, healPickupKeysLeftRow, holdCollectedSettle, markCollectedRevenue, reapplyPickupMarks, reconcileCollectedHistory, revertPickupMarks } from '../domain/collected';
 import { capturePickupContext, getPickupPhoneKey, markPickupBarcodes, pickupBarcodeKey, pickupIntentTracker, preparePickupClose, failPickupClose } from '../domain/pickup';
 import { beginTrashClaim, claimTrashBarcodes, trashClaimOwned } from '../domain/trash-claim';
@@ -241,20 +241,25 @@ async function returnUnsavedRemoval(removal, itemToTrash, trashSend, trashErr) {
         return;
     }
     if (window.ZoeErrors) ZoeErrors.capture(trashErr, { zone: 'money', context: 'removeSingleBarcode trash write failed after retries', itemId });
+    const returned = () => {
+        refreshCurrentHistoryView();
+        showToast("⚠️ ការដកត្រូវបានបោះបង់ ហើយកញ្ចប់បានស្ដារមកក្នុងបញ្ជីវិញ។ ស្ថិតិកំពុងកែសម្រួលដោយស្វ័យប្រវត្តិ។");
+    };
     let restoreOk = false;
     try {
         await restoreClaimedItemToScanHistory(itemId, claimedWhole, claimedWhole ? null : { ...claimedParent, barcodes: [claimedBarcode] });
         restoreOk = true;
         clearCleanupJournalEntry(itemToTrash.id, itemToTrash);
     } catch (restoreErr) {
+        if (awaitReturnedItem(restoreErr, itemToTrash, removeIsCurrent, returned, 'removeSingleBarcode')) {
+            showToast(`⏳ បណ្តាញឆ្លើយមិនចេញ — App នឹងដកកញ្ចប់ (${barcodeCode}) ឲ្យចប់ ឬដាក់វាត្រឡប់ចូលបញ្ជីដោយស្វ័យប្រវត្តិ ពេលបណ្តាញមកវិញ។ សូម Sync មុនដកម្តងទៀត។`);
+            return;
+        }
         console.error('Failed to restore barcode to scan history after trash write failure for', itemId, restoreErr);
         if (window.ZoeErrors) ZoeErrors.capture(restoreErr, { zone: 'money', context: 'removeSingleBarcode restore-after-trash-failure also failed', itemId });
         showToast('⚠️ បញ្ហាធ្ងន់ធ្ងរ៖ ទិន្នន័យកញ្ចប់ ' + barcodeCode + ' អាចនឹងបាត់! សូមប្រាប់ Admin ត្រួតពិនិត្យភ្លាមៗ');
     }
-    if (restoreOk) {
-        refreshCurrentHistoryView();
-        showToast("⚠️ ការដកត្រូវបានបោះបង់ ហើយកញ្ចប់បានស្ដារមកក្នុងបញ្ជីវិញ។ ស្ថិតិកំពុងកែសម្រួលដោយស្វ័យប្រវត្តិ។");
-    }
+    if (restoreOk) returned();
 }
 
 function saveRemovalTrash(removal, itemToTrash, trashWrite) {

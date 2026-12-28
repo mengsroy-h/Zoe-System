@@ -151,7 +151,7 @@ const ENTRY = `export * from './src/core/state'; export { getServerNow } from '.
 export { initFirebase } from './src/services/firebase-init'; export { performLogin } from './src/features/auth'; export { executeRestoreItem, restoreInFlight } from './src/features/restore';
 export { removeSingleBarcode, applyBarcodeCloseChange } from './src/features/barcode-ops'; export { deleteSingleItem, toggleCloseStatus } from './src/features/entry-ops'; export { confirmScannedRemoval } from './src/features/scan-remove';
 export { confirmPhone } from './src/features/scan-action'; export { resumePickupIntents, readPickupJournal } from './src/domain/pickup';
-export { cleanupInFlight, readCleanupJournal, resumeInterruptedCleanups } from './src/domain/cleanup';
+export { claimAndCleanupItem, cleanupInFlight, cleanupJournalLive, readCleanupJournal, resumeInterruptedCleanups } from './src/domain/cleanup';
 export { createSupabaseSdk, SbNetworkError, SbRpcError } from './src/services/supabase-sdk'; export { createLifecycleScope } from './src/app/lifecycle/scope'; export { bootApplication } from './src/app/lifecycle/boot';`;
 
 /** ចង App ពីថតមួយ (`ZoeW/`) ➜ អ្នកប្រៀបធៀបអាចចងកូដចាស់ និងកូដថ្មីដាច់ពីគ្នា។ */

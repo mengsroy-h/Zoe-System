@@ -49,7 +49,7 @@ type CleanupFields = Record<string, unknown>;
 type CleanupHoldOf = (barcode: CleanupBarcode) => number;
 type CleanupCurrent = () => boolean;
 type CleanupOwner = TrashGenerationOwner | null | undefined;
-type CleanupFailure = { code?: unknown; message?: unknown; txOutcome?: unknown; trashNotSent?: unknown } | null | undefined;
+type CleanupFailure = { code?: unknown; message?: unknown; txOutcome?: unknown; trashNotSent?: unknown; putBack?: Promise<BackendTransactionResult<ParcelRow>> } | null | undefined;
 type CleanupLedgerPrior = { d: string[]; m: string[] };
 type CleanupLedgerMonths = Partial<Record<string, LedgerBucketView>>;
 type CleanupLedgerNode = LedgerBucketView | CleanupLedgerMonths;
@@ -65,7 +65,7 @@ type CleanupJournalOwner = {
     settled: Promise<void>;
     db: typeof firebaseState.db;
     generation: number;
-    operations: Set<CleanupOperation>;
+    operations: Set<object>;
     hold?: CleanupCurrent;
 };
 type PurgeOwner = { db: typeof firebaseState.db; sdk: typeof firebaseState.fb; generation?: number; uid: string | undefined; scope: string };
@@ -1008,7 +1008,7 @@ export function markCleanupJournalLive(trashId: string | null | undefined, opera
     if (operation) operation.journal.set(trashId, liveOwner);
 }
 
-export function releaseCleanupJournalLive(trashId: string, expectedOwner?: CleanupJournalOwner | null, operation?: CleanupOperation | null) {
+export function releaseCleanupJournalLive(trashId: string, expectedOwner?: CleanupJournalOwner | null, operation?: object | null) {
     const owner = cleanupJournalLive.get(trashId);
     if (!owner || expectedOwner && owner !== expectedOwner) return;
     if (operation) {
@@ -1266,9 +1266,12 @@ export async function restoreClaimedItemToScanHistory(id: string, claimedWhole: 
     if (!restoreDb) throw new TypeError('CLEANUP_RESTORE_BACKEND_MISSING');
     const itemRef = liveSdk().ref<ParcelRow>(restoreDb, `zoew_scan_history_cod_dod/${id}`);
     let clearClaimBlocked = false;
+    const watched = (putBack: Promise<BackendTransactionResult<ParcelRow>>) => dbOp(putBack).catch((error: CleanupFailure) => {
+        throw dbOpStalled(error) ? Object.assign(new Error('Database operation stalled'), { noRetry: true, putBack }) : error;
+    });
     return retryAsync(() => (firebaseState.db !== restoreDb || firebaseState.authGeneration !== restoreGeneration
         ? Promise.reject(Object.assign(new Error('Restore session changed'), { noRetry: true }))
-        : dbOp(liveSdk().runTransaction(itemRef, (currentItem) => {
+        : watched(liveSdk().runTransaction(itemRef, (currentItem) => {
         clearClaimBlocked = false;
         if (currentItem && (currentItem.clearClaim || rowOperationActive(currentItem))) {
             clearClaimBlocked = true;
@@ -1309,6 +1312,27 @@ export async function restoreClaimedItemToScanHistory(id: string, claimedWhole: 
         if (clearClaimBlocked || !result || !result.committed) throw new Error('CLEAR_HISTORY_IN_PROGRESS');
         return result;
     });
+}
+
+export function awaitReturnedItem(error: CleanupFailure, trashItem: CleanupTrash, isCurrent: CleanupCurrent, onReturned: () => void, label: string): boolean {
+    const putBack = error?.putBack;
+    if (!putBack || !isCurrent()) return false;
+    markCleanupJournalLive(trashItem.id);
+    const live = cleanupJournalLive.get(trashItem.id), holder = {};
+    live?.operations.add(holder);
+    const release = () => releaseCleanupJournalLive(trashItem.id, live, holder);
+    return armLateCommit(putBack, () => {
+        try {
+            if (!isCurrent()) return;
+            clearCleanupJournalEntry(trashItem.id, trashItem);
+            onReturned();
+        } finally {
+            release();
+        }
+    }, (lateErr: CleanupFailure) => {
+        release();
+        if (lateErr && window.ZoeErrors) window.ZoeErrors.capture(lateErr, { zone: 'money', context: label + ' late put-back failed', itemId: trashItem.id });
+    }, label);
 }
 
 export function trashSlotSharesClaim(occupant: CleanupRow, trashItem: CleanupRow) {
@@ -1779,6 +1803,7 @@ export async function claimAndCleanupItem(id: string, reason: string, opts?: Cle
                     await restoreClaimedItemToScanHistory(id, claimedWhole, claimedPartial);
                     try { clearCleanupJournalEntry(trashItem.id, trashItem); } catch (journalErr) {}
                 } catch (restoreErr) {
+                    if (awaitReturnedItem(restoreErr as CleanupFailure, trashItem, cleanupIsCurrent, () => {}, 'claimAndCleanupItem')) return;
                     console.error('Failed to restore item to scan history after trash write failure for', id, restoreErr);
                     if (window.ZoeErrors && ZoeErrors) ZoeErrors.capture(restoreErr, { zone: 'money', context: 'claimAndCleanupItem restore-after-trash-failure also failed', itemId: id, reason });
                     showToast('⚠️ បញ្ហាធ្ងន់ធ្ងរ៖ ទិន្នន័យកញ្ចប់ ' + id + ' អាចនឹងបាត់! សូមប្រាប់ Admin ត្រួតពិនិត្យភ្លាមៗ');

@@ -6,10 +6,13 @@ import { sessionVerificationRequired } from '../core/session-verification';
 import { shopScopePending } from '../core/shop-scope';
 import { barcodeCloseIsRipe, itemHasRestoreMarkers, normalizeBarcodesOf } from './barcode';
 import { collectedDayOfStamp, collectedMarkValueOf, collectedRetentionCutoffKey, collectedSettleHeld } from './collected';
+import type { ParcelBarcode, ParcelRow } from './parcel';
 import { pickupBarcodeKey } from './pickup';
+import type { CollectedDayView } from './statistics';
 import { trashClaimHeldByOther } from './trash-claim';
 import { claimAndCleanupItem, cleanupInFlight, cleanupPartialTrashId } from './cleanup';
 import { getShopZtoTrashMode } from '../features/lookup-config';
+import type { BackendPickupCleanupItem, BackendPickupCleanupResult } from '../services/backend-types';
 import { dbListenerViewIsStale } from '../services/db-listeners';
 import { dbOp } from '../services/network';
 import { rowOperationActive } from '../services/row-operation-lock';
@@ -21,9 +24,11 @@ export const PICKUP_CLEANUP_RETRY_MS = 60 * 1000;
 
 export const pickupCleanupBatch = { inFlight: false, retryAt: new Map<string, number>(), running: null as null | Promise<boolean> };
 
-const DONE_STATUSES = ['applied', 'replayed', 'gone'];
+const DONE_STATUSES: string[] = ['applied', 'replayed', 'gone'];
 
-function pickupCollectedReady(barcode, cutoff, collected) {
+type CleanupMode = BackendPickupCleanupItem['mode'];
+
+function pickupCollectedReady(barcode: ParcelBarcode | null | undefined, cutoff: string, collected: Partial<Record<string, CollectedDayView>> | null | undefined) {
     const day = collectedDayOfStamp(barcode && barcode.closedAt);
     const key = pickupBarcodeKey(barcode && barcode.code);
     if (!day || !key) return false;
@@ -35,15 +40,15 @@ function pickupCollectedReady(barcode, cutoff, collected) {
         && leaf.c === expected.c && leaf.d === expected.d;
 }
 
-export function pickupCleanupPlan(item, now, mode) {
+export function pickupCleanupPlan(item: ParcelRow | null | undefined, now: number, mode: CleanupMode) {
     if (!item || typeof item.id !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(item.id)) return null;
     if (rowOperationActive(item) || item.clearClaim || itemHasRestoreMarkers(item)) return null;
     const source = normalizeBarcodesOf(JSON.parse(JSON.stringify(item)));
-    const barcodes = Array.isArray(source.barcodes) ? source.barcodes : [];
+    const barcodes: ParcelBarcode[] = Array.isArray(source.barcodes) ? source.barcodes : [];
     const cutoff = collectedRetentionCutoffKey(now);
     const picked = barcodes.filter((barcode) => barcodeCloseIsRipe(barcode, now, mode) && !trashClaimHeldByOther(barcode, null, now)
         && (mode !== 'palm' || pickupCollectedReady(barcode, cutoff, dataState.dailyCollectedData)));
-    if (!picked.length || picked.some((barcode) => typeof barcode.code !== 'string' || !barcode.code)) return null;
+    if (!picked.length || !picked.every((barcode): barcode is ParcelBarcode & { code: string } => typeof barcode.code === 'string' && !!barcode.code)) return null;
     const whole = picked.length === barcodes.length;
     return { codes: picked.map((barcode) => barcode.code), trashId: whole ? item.id : cleanupPartialTrashId(item.id, 'close', { ...source, barcodes: picked }) };
 }
@@ -55,7 +60,7 @@ function newPickupOpId() {
 }
 
 export function serverPickupCleanupAvailable() {
-    const sdk: any = firebaseState.fb;
+    const sdk = firebaseState.fb;
     return !!sdk && sdk.__supabase === true && typeof sdk.cleanupPickupBatch === 'function';
 }
 
@@ -65,20 +70,20 @@ export function serverPickupCleanupReady() {
         && !dbListenerViewIsStale(DB_LISTENER_KEY_HISTORY) && !dbListenerViewIsStale(DB_LISTENER_KEY_DELETED);
 }
 
-export function runServerPickupCleanup(items): Promise<boolean> {
-    const sdk: any = firebaseState.fb;
+export function runServerPickupCleanup(items: ParcelRow[] | null | undefined): Promise<boolean> {
+    const sdk = firebaseState.fb;
     const targetDb = firebaseState.db;
-    if (pickupCleanupBatch.inFlight || !serverPickupCleanupReady()) return Promise.resolve(false);
+    if (pickupCleanupBatch.inFlight || !serverPickupCleanupReady() || !sdk?.cleanupPickupBatch || !targetDb) return Promise.resolve(false);
     const mode = getShopZtoTrashMode();
     const clock = captureClockOperation();
     const owner = captureTrashGenerationOwner();
     const bounds = getServerClockBounds();
     if (!mode || !owner || !bounds || !clock.current()) return Promise.resolve(false);
     pickupCleanupBatch.retryAt.forEach((at, id) => { if (elapsedSince(at) >= PICKUP_CLEANUP_RETRY_MS) pickupCleanupBatch.retryAt.delete(id); });
-    const plans = [];
+    const plans: BackendPickupCleanupItem[] = [];
     for (const item of Array.isArray(items) ? items : []) {
         if (plans.length >= PICKUP_CLEANUP_BATCH_MAX) break;
-        if (!item || cleanupInFlight.has(item.id) || collectedSettleHeld(item.id)) continue;
+        if (!item || !item.id || cleanupInFlight.has(item.id) || collectedSettleHeld(item.id)) continue;
         if (elapsedSince(pickupCleanupBatch.retryAt.get(item.id)) < PICKUP_CLEANUP_RETRY_MS) continue;
         const plan = pickupCleanupPlan(item, bounds.lowerMs, mode);
         if (plan) plans.push({ opId: newPickupOpId(), itemId: item.id, mode, codes: plan.codes, trashId: plan.trashId });
@@ -87,7 +92,7 @@ export function runServerPickupCleanup(items): Promise<boolean> {
     const current = () => trashGenerationOwnerCurrent(owner) && clock.current() && getShopZtoTrashMode() === mode;
     pickupCleanupBatch.inFlight = true;
     plans.forEach((plan) => cleanupInFlight.add(plan.itemId));
-    let call;
+    let call: Promise<BackendPickupCleanupResult | null>;
     try {
         call = Promise.resolve(sdk.cleanupPickupBatch(targetDb, plans, current));
     } catch (error) {
@@ -103,12 +108,12 @@ export function runServerPickupCleanup(items): Promise<boolean> {
     return running;
 }
 
-async function settleServerPickupCleanup(call, plans, current) {
-    let out = null;
+async function settleServerPickupCleanup(call: Promise<BackendPickupCleanupResult | null>, plans: BackendPickupCleanupItem[], current: () => boolean) {
+    let out: BackendPickupCleanupResult | null = null;
     try {
         out = await dbOp(call, 'Pickup cleanup batch stalled');
     } catch (error) {
-        if (current() && window.ZoeErrors && !(error && error.txOutcome === 'not-applied')) ZoeErrors.capture(error, { zone: 'data', context: 'runServerPickupCleanup' });
+        if (current() && window.ZoeErrors && !(error && (error as { txOutcome?: unknown }).txOutcome === 'not-applied')) window.ZoeErrors.capture(error, { zone: 'data', context: 'runServerPickupCleanup' });
         return true;
     }
     if (!current()) return true;

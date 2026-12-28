@@ -1,3 +1,5 @@
+import type { DeletedParcelRow } from './parcel';
+
 export const TRASH_REASON_META = {
     remove: { label: 'ដក', cls: 'trash-tag-remove', deducted: true },
     returned: { label: 'ត្រឡប់', cls: 'trash-tag-returned', deducted: true },
@@ -7,13 +9,16 @@ export const TRASH_REASON_META = {
     delete: { label: 'លុប', cls: 'trash-tag-delete', deducted: false }
 };
 
-export function trashReasonOf(item) {
+export type TrashReason = keyof typeof TRASH_REASON_META;
+type TrashReasonSource = Pick<DeletedParcelRow, 'trashReason' | 'isFromDeletion' | 'isClosed'> | null | undefined;
+
+export function trashReasonOf(item: TrashReasonSource): TrashReason {
     if (!item) return 'delete';
-    if (typeof item.trashReason === 'string' && TRASH_REASON_META[item.trashReason] && item.trashReason !== 'misplaced' && item.trashReason !== 'sent') return item.trashReason;
+    if (typeof item.trashReason === 'string' && TRASH_REASON_META[item.trashReason as TrashReason] && item.trashReason !== 'misplaced' && item.trashReason !== 'sent') return item.trashReason as TrashReason;
     if (item.isFromDeletion) return item.isClosed ? 'pickup' : 'delete';
     return 'remove';
 }
 
-export function trashReasonDeducted(item) {
+export function trashReasonDeducted(item: TrashReasonSource) {
     return TRASH_REASON_META[trashReasonOf(item)].deducted;
 }

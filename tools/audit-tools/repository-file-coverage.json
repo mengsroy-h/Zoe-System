@@ -1561,6 +1561,9 @@
     "tools/audit-tools/zoew/scripts/doc-check.mjs": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/scripts/domain-strict-check.mjs": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/scripts/fake-capacitor.mjs": {
       "policy": "zoew-self-verification"
     },
@@ -5881,6 +5884,9 @@
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/structure-ratchet.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/domain-strict-check.test.ts": {
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/license-invitations-seller.test.ts": {

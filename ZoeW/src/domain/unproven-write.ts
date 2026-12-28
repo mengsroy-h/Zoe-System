@@ -2,8 +2,10 @@ import { ledgerEventToken, ledgerJournalRecord } from './ledger';
 import { boundedRegistryPurgeIntent, registryPurgeIntent } from './registry-purge-proof';
 import { SCAN_OPERATIONS_ROOT } from './scan-protocol';
 import { scanTransportIntent } from './scan-transport-proof';
-import { TRASH_CONSUMPTIONS_ROOT, trashConsumptionValid } from './trash-generation';
+import { TRASH_CONSUMPTIONS_ROOT, trashConsumptionValid, type TrashConsumption } from './trash-generation';
 
+type Fields = Record<string, unknown>;
+type WriteOp = { k?: unknown; p: string[]; v?: unknown; d?: unknown };
 type UnprovenWriteOwner = '' | 'cleanup' | 'purge' | 'scan' | 'price' | 'restore' | 'clear' | 'collected' | 'evidence' | 'sweep' | 'rate';
 
 const HISTORY_ROOT = 'zoew_scan_history_cod_dod';
@@ -15,23 +17,23 @@ const EVIDENCE_ROOTS = [SCAN_OPERATIONS_ROOT, 'zoew_registry_releases', TRASH_CO
 const CLAIM_FIELDS = ['restoreClaimId', 'restoreClaimToken', 'restoreAddedCodes'];
 const CALL_FIELDS = ['isCalled', 'callMark', 'callMarkTime'];
 
-const plain = (value) => !!value && typeof value === 'object' && !Array.isArray(value);
-const amount = (value) => typeof value === 'number' && Number.isFinite(value);
-const pathOf = (op) => plain(op) && Array.isArray(op.p) && op.p.length && op.p.every((part) => typeof part === 'string' && part && !part.includes('/')) ? op.p.join('/') : '';
-const incrementOf = (op) => op.k === 'inc' ? op.d : plain(op.v) && plain(op.v['.sv']) ? op.v['.sv'].increment : undefined;
+const plain = (value: unknown): value is Fields => !!value && typeof value === 'object' && !Array.isArray(value);
+const amount = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
+const pathOf = (op: unknown) => plain(op) && Array.isArray(op.p) && op.p.length && op.p.every((part: unknown) => typeof part === 'string' && part && !part.includes('/')) ? op.p.join('/') : '';
+const incrementOf = (op: WriteOp) => op.k === 'inc' ? op.d : plain(op.v) && plain(op.v['.sv']) ? op.v['.sv'].increment : undefined;
 
-function ledgerEventOwner(ops, intent): UnprovenWriteOwner {
+function ledgerEventOwner(ops: WriteOp[], intent: Fields): UnprovenWriteOwner {
     const op = ops.length === 1 ? ops[0] : null;
     const daily = intent.bucket === 'daily';
-    return pathOf(op) === (daily ? DAILY_ROOT + '/' + intent.key : MONTHLY_ROOT) && op.k === 'cas' && intent.kind === 'ledger-event' && (daily || intent.bucket === 'monthly')
+    return pathOf(op) === (daily ? DAILY_ROOT + '/' + intent.key : MONTHLY_ROOT) && op?.k === 'cas' && intent.kind === 'ledger-event' && (daily || intent.bucket === 'monthly')
         && intent.token === ledgerEventToken(intent.trashId, intent.at, intent.mode === 'undo' ? 'u' : 'd')
         && ledgerJournalRecord(op.v, intent)?.op === intent.token ? 'cleanup' : '';
 }
 
-export function unprovenWriteOwner(ops, intent?): UnprovenWriteOwner {
+export function unprovenWriteOwner(ops: unknown, intent?: unknown): UnprovenWriteOwner {
     if (!Array.isArray(ops) || !ops.length) return '';
     if (intent) return plain(intent) ? ledgerEventOwner(ops, intent) : '';
-    const entries = new Map<string, any>();
+    const entries = new Map<string, WriteOp>();
     for (const op of ops) {
         const path = pathOf(op);
         if (!path || op.k !== 'set' && op.k !== 'inc' || entries.has(path)) return '';
@@ -40,9 +42,9 @@ export function unprovenWriteOwner(ops, intent?): UnprovenWriteOwner {
     if (scanTransportIntent(ops)) return 'scan';
     if (registryPurgeIntent(ops) || boundedRegistryPurgeIntent(ops)) return 'purge';
     const rows = [...entries.values()];
-    const all = (test: (path: string[], op: any) => boolean) => rows.every((op) => test(op.p, op));
-    const put = (path) => entries.get(path)?.v;
-    const revenue = (path, op, fields) => path.length === 3 && (path[0] === DAILY_ROOT || path[0] === MONTHLY_ROOT)
+    const all = (test: (path: string[], op: WriteOp) => boolean) => rows.every((op) => test(op.p, op));
+    const put = (path: string) => entries.get(path)?.v;
+    const revenue = (path: string[], op: WriteOp, fields: string[]) => path.length === 3 && (path[0] === DAILY_ROOT || path[0] === MONTHLY_ROOT)
         && fields.includes(path[2]) && amount(incrementOf(op));
     if (all((path, op) => path[0] === COLLECTED_ROOT && (path.length === 3 || path.length === 2 && op.v === null) && op.k === 'set')) return 'collected';
     if (all((path, op) => path.length === 2 && EVIDENCE_ROOTS.includes(path[0]) && op.k === 'set' && op.v === null)) return 'evidence';
@@ -51,7 +53,7 @@ export function unprovenWriteOwner(ops, intent?): UnprovenWriteOwner {
     if (rows.length === 1 && amount(put('zoew_settings/exchange_rate'))) return 'rate';
     const consumption = rows.map((op) => op.p[0] === TRASH_CONSUMPTIONS_ROOT && op.p.length === 2 ? op.v : null).find((value) => value);
     if (consumption) {
-        const { sourceId, targetId, token } = consumption;
+        const { sourceId, targetId, token } = consumption as Partial<TrashConsumption>;
         const finalization = put('zoew_restore_finalizations/' + sourceId);
         return trashConsumptionValid(consumption) && consumption.kind === 'restore' && plain(finalization)
             && finalization.token === token && finalization.targetId === targetId && put(TRASH_ROOT + '/' + sourceId) === null

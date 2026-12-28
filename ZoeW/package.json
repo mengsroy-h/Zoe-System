@@ -1,7 +1,7 @@
 {
   "name": "zoew",
   "private": true,
-  "version": "2.50.311",
+  "version": "2.50.312",
   "description": "ZoeW — ប្រព័ន្ធគ្រប់គ្រងអីវ៉ាន់ (React + Vite)",
   "engines": {
     "node": "^24.12.0 || >=26.0.0"
@@ -16,7 +16,7 @@
     "android:icons": "node scripts/android-icons.mjs",
     "android:sync": "npm run build:android && cap sync android",
     "android:open": "cap open android",
-    "typecheck": "tsc -b --noEmit",
+    "typecheck": "tsc -b --noEmit && node ../tools/audit-tools/zoew/scripts/domain-strict-check.mjs",
     "lint": "cd .. && node ZoeW/node_modules/eslint/bin/eslint.js --config ZoeW/eslint.config.mjs ZoeW tools/audit-tools/zoew",
     "test": "vitest run --config ../tools/audit-tools/zoew/vitest.config.mts",
     "test:watch": "vitest --config ../tools/audit-tools/zoew/vitest.config.mts",

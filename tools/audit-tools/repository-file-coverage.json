@@ -2428,6 +2428,9 @@
     "ZoeW/src/services/supabase-rtdb.ts": {
       "policy": "zoew-supabase-adapter"
     },
+    "ZoeW/src/services/supabase-write-slot.ts": {
+      "policy": "zoew-supabase-adapter"
+    },
     "ZoeW/src/services/supabase-sdk.ts": {
       "policy": "zoew-supabase-adapter"
     },

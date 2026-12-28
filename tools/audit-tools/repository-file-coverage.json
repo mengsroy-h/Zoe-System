@@ -6380,6 +6380,9 @@
     "tools/audit-tools/zoew/tests/supabase-write-retry-backoff.test.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/supabase-write-slot.test.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/zto-list-money-cents.test.ts": {
       "policy": "zoew-self-verification"
     },

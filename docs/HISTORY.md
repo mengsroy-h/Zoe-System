@@ -1020,6 +1020,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 - **ផ្លាស់បី មិនមែនពីរ** ៖ `restorePendingCode()` ហៅ `restoreAddedCodesOf()` ➜ ទុកវានៅ `features/restore.ts` នឹងបង្កើត import ឡើងលើថ្មីមួយជំនួសមួយដែលដក។
 - **រាប់** ៖ ឈ្មោះដែល domain យកពីស្រទាប់លើ ៣៩ ➜ ៣៦ · គូឯកសារ ១៨ ដដែល ព្រោះ `cleanup.ts` និង `pickup.ts` នៅត្រូវការឈ្មោះផ្សេងពី `features/restore.ts`។
 - **JS ខុសពីរបន្ទាត់** ៖ type តឹងឃើញថាជួរអាចទទេ។ `restorePendingCode()` ពិនិត្យ `!item` មុន (លទ្ធផល `false` ដដែល) · `restoreClaimedItemToScanHistory()` បោះ `CLEANUP_RESTORE_ROW_MISSING` ត្រង់កន្លែងដែល JavaScript បោះ `TypeError` ខ្លួនឯង។ បន្ទាត់ផ្សេងទៀតនៃឯកសារទាំង ៥ ដូចដើម គ្រាន់តែប្តូរកន្លែង។
+- **Checker** ៖ `restore-race-test` ដកកូដស្តារជាដុំពី `features/restore.ts` ➜ ធ្លាក់ដោយ `cloneRestoreItem is not defined` ក្រោយផ្លាស់។ វាទាញបីឈ្មោះនេះពី bundle តាមឈ្មោះ ដូច `recalcItemMoneyFromBarcodes`; ករណីទាំង ២៣ មិនប្តូរ។
 
 ### 2026-12-28 · `rules:check` ក្រហមលើ main ដោយសំណាង ៖ ម៉ោងក្លែងលោតលឿនជាង Web Locks (`tools/audit-tools/` តែប៉ុណ្ណោះ ➜ គ្មានការឡើងកំណែ)
 

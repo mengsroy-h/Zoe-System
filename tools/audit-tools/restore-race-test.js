@@ -159,7 +159,7 @@ function tabFor(app, shared, suffix) {
     const policyHelpers = ['getZtoPickupVerdict', 'ztoVerdictCandidate', 'ztoImportLegacyValid', 'readDurableZtoImportLegacy', 'getZtoTrashMode', 'ztoTrashModeOf', 'getShopZtoTrashMode', 'getManualZtoTrashMode', 'lastSeenShopZtoTrashMode', 'effectiveZtoTrashMode', 'shopZtoTrashMode', 'lookupApiIsZto', 'lookupApiIsPalm', 'trashRestoreBlockOf',
         'trashZtoFinalBlock', 'trashZtoTerminalDecision', 'barcodeZtoSigned', 'barcodeZtoReturned', 'barcodeZtoMisplaced', 'barcodeZtoSentOut',
         'trashItemLeftBranch', 'trashReturnedEvery', 'barcodeZtoLeftKind', 'barcodeReturnedEvidence', 'barcodeReturnBasis', 'barcodeVerdictSigned',
-        'pickupBarcodeKey', 'barcodeRegistryKey', 'loadZtoPickupStatusOnce', 'safeStoreGet', 'safeStoreSet', 'shopScope', 'recalcItemMoneyFromBarcodes',
+        'pickupBarcodeKey', 'barcodeRegistryKey', 'loadZtoPickupStatusOnce', 'safeStoreGet', 'safeStoreSet', 'shopScope', 'recalcItemMoneyFromBarcodes', 'cloneRestoreItem', 'restoreAddedCodesOf', 'restorePendingCode',
         // helper ក្រៅប្លុកស្តារ ដែលមុខងារស្តារហៅ (ខ្វះ = ReferenceError ដែល catch លេបទៅជា 'pending')
         'barcodeEntriesOf', 'txRestUrl', 'txReadServerValue']
         .map((name) => extractFn(source, name)).filter(Boolean).join('\n');

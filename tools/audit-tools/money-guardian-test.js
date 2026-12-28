@@ -172,7 +172,7 @@ const MUTATIONS = [
     },
     {
         name: 'ការដកមានសោ ៖ ring ពេញដោយការស្កេនថ្មី ➜ ការដកដែលដាច់កណ្តាលមិនដែលត្រូវបញ្ចប់ (A967 ៖ លុយលើសជារៀងរហូត)',
-        from: ' && !(entry && entry.at > at) && ledgerReceiptsStand(record);',
+        from: ' && !(entry && entry.at > Number(at)) && ledgerReceiptsStand(record);',
         to: ' && false;'
     },
     {

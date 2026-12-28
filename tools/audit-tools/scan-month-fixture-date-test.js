@@ -4,6 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const assert = require('assert/strict');
+const { stripTypeScriptTypes } = require('node:module');
 const ROOT = path.resolve(process.env.SCANMONTHDATE_APP_DIR || process.env.ZOE_REPO_ROOT || path.join(__dirname, '../..'));
 const fixtureFile = 'tools/audit-tools/emu/scan-month-coordination-sdk-test.js';
 const source = fs.readFileSync(path.join(ROOT, fixtureFile), 'utf8');
@@ -32,7 +33,7 @@ for (const [file, name] of [
     ['ZoeW/src/domain/barcode.ts', 'barcodeAbandonBasis'],
     ['ZoeW/src/domain/barcode.ts', 'barcodeAbandonIsRipe'],
     ['ZoeW/src/features/zto-list-sync.ts', 'ztoListRowAgeState'],
-]) vm.runInContext(functionSource(file, name), context);
+]) vm.runInContext(stripTypeScriptTypes(functionSource(file, name)), context);
 let dates;
 if (source.includes('function scanMonthFixtureDates(')) {
     assert.match(source, /const fixtureDates = scanMonthFixtureDates\(Date.now\(\)\)/, 'capture real time once');

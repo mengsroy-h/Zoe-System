@@ -2018,7 +2018,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `repository-file-coverage` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `restore-finalization-fence-test` | — | ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `restore-marker-hygiene-test` | — | ផ្នែក ១ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៦ · ផ្នែក ៩ |
-| `restore-race-test` | — | ផ្នែក ៨ · ផ្នែក ៩ |
+| `restore-race-test` | ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `returned-trash-retention-test` | — | ផ្នែក ១ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `revenue-fuzz-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៥ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `revenue-rules-clamp-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៤ · ផ្នែក ៥ · ផ្នែក ៦ · ផ្នែក ៩ |

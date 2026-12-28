@@ -1,5 +1,6 @@
 import { dataState } from '../../../core/state';
-import { TRASH_FILTER_META, TRASH_REASON_META, trashGroupInFilter, trashItemTotals, trashItemCodes } from '../../../features/trash';
+import { TRASH_FILTER_META, trashGroupInFilter, trashItemTotals, trashItemCodes } from '../../../features/trash';
+import { TRASH_REASON_META } from '../../../domain/trash-reason';
 import { TRASH_CODES_PREVIEW } from '../../../features/locker';
 import { trashRestoreHalf, trashRowBusy } from '../../../features/restore';
 import { trashRestoreBlockOf, trashZtoTerminalDecision } from '../../../features/zto-final-marks';

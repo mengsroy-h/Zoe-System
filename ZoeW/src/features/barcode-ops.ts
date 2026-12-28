@@ -7,7 +7,7 @@ import { domText, viewState } from '../core/view-state';
 import { dataState, firebaseState, uiState } from '../core/state';
 import { captureClockOperation, getServerNow } from '../core/clock';
 import { formatScanStamp, getFormattedDate } from '../core/timezone';
-import { applyBarcodeCloseState, claimBarcodeCloser, barcodeEntriesOf, barcodeSignBasis, barcodeSignIdentity, barcodeZtoSigned, ensureBarcodeArrayForItem, latestBarcodeCloseStamp, itemHasRestoreMarkers, settleRowCloseState, stampBarcodeCloser, stampTrashPolicy, stripHistoryOnlyMarkers } from '../domain/barcode';
+import { applyBarcodeCloseState, claimBarcodeCloser, barcodeEntriesOf, barcodeSignBasis, barcodeSignIdentity, barcodeZtoSigned, ensureBarcodeArrayForItem, latestBarcodeCloseStamp, itemHasRestoreMarkers, settleRowCloseState, stampBarcodeCloser, stampTrashPolicy, stripHistoryOnlyMarkers, recalcItemMoneyFromBarcodes } from '../domain/barcode';
 import { cleanupAdmissionMatches, cleanupPartialTrashId, prepareCleanupTrashGeneration, CLEANUP_STAGE_COLLECTED, CLEANUP_STAGE_FLIP, CLEANUP_STAGE_MOVED, cleanupInFlight, beginCleanupOperation, releaseCleanupOperation, clearCleanupJournalEntry, claimCleanupTrashSlot, trashSendTracker, deductCleanupRevenue, holdCleanupJournalLive, markCleanupJournalStage, patchCleanupJournalEntry, prepareCleanupClaim, remarkCleanupCollectedKept, restoreClaimedItemToScanHistory, settleCleanupDeduction } from '../domain/cleanup';
 import { collectedMarksFor, healPickupKeysLeftRow, holdCollectedSettle, markCollectedRevenue, reapplyPickupMarks, reconcileCollectedHistory, revertPickupMarks } from '../domain/collected';
 import { capturePickupContext, getPickupPhoneKey, markPickupBarcodes, pickupBarcodeKey, pickupIntentTracker, preparePickupClose, failPickupClose } from '../domain/pickup';
@@ -18,7 +18,6 @@ import { armLateCommit, dbOp, dbOpStalled, notifyIfSlow, retryAsync, viewListMod
 import { refreshCurrentHistoryView } from '../ui/history-refresh';
 import { askInApp } from '../ui/ask';
 import { closeModal, openModalHelper } from '../ui/modal';
-import { recalcItemMoneyFromBarcodes } from '../ui/modal-stack';
 import { showToast } from '../ui/toast';
 import { RESTORE_IN_PROGRESS_CLOSE_TEXT, TRASH_CLAIM_CLOSE_TEXT, ZTO_SIGNED_REOPEN_TEXT } from '../core/text';
 import { itemOriginOf, originLabel } from './barcode-origin';

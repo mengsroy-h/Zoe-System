@@ -84,9 +84,3 @@ export function rawSnapshotToItemList(data, label?) {
     }
     return list;
 }
-
-export function recalcItemMoneyFromBarcodes(target) {
-    target.cod = Math.round(target.barcodes.reduce((sum, b) => sum + (parseFloat(b.cod) || 0), 0) * 100) / 100;
-    target.dod = Math.round(target.barcodes.reduce((sum, b) => sum + (parseFloat(b.dod) || 0), 0) * 100) / 100;
-    target.price = Math.round((target.cod + target.dod) * 100) / 100;
-}

@@ -108,6 +108,18 @@
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
 
+### ZoeW [2.50.311] — 2026-12-28 · 🧮 រូបមន្តលុយ និងមូលហេតុធុងសំរាមរស់នៅ `src/domain` (ឥរិយាបថ App មិនប្តូរ)
+
+**ZoeW** (`zoew-v574` ➜ `zoew-v575`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ ការបង្ហាញ ការបូកលុយ និងការសម្អាតដូចដើម។
+
+- **`src/domain/trash-reason.ts`** (ថ្មី) ៖ `TRASH_REASON_META` · `trashReasonOf` · `trashReasonDeducted` មកពី `features/trash.ts`។
+- **`src/domain/ledger.ts`** ៖ ទទួល `statsPositive` · `statsMoney` ពី `features/monthly-report.ts`។ **`src/domain/barcode.ts`** ៖ ទទួល `recalcItemMoneyFromBarcodes` ពី `ui/modal-stack.ts`។
+
+#### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
+
+- អ្នកយាម ៖ `tools/audit-tools/zoew/tests/structure-ratchet.test.ts` លែងអនុញ្ញាត import ទាំង ៤ នេះ។
+- **ធ្វើដោយដៃ** ៖ ម្ចាស់មិនបាច់ធ្វើអ្វីទេ។
+
 ### ZoeW [2.50.310] — 2026-12-28 · 📡 ខ្សែ realtime របស់ Supabase នៅឯកសារផ្ទាល់ខ្លួន (ឥរិយាបថ App មិនប្តូរ)
 
 **ZoeW** (`zoew-v573` ➜ `zoew-v574`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ ហាងដែលប្រើ Firebase រត់កូដដដែល។
@@ -934,6 +946,15 @@ iPhone ៖ ផ្ទាំង Sign លេចមកដោយរលាយ (មិ�
 App បិទ ឬបណ្តាញដាច់ពេលការសម្អាតស្វ័យប្រវត្តិទើបចាប់ផ្តើមលើថ្ងៃ ឬខែដែលគ្មាន ring ➜ បើកវិញ ការស្កេន និងការរក្សាទុកដំណើរការធម្មតា (មុននេះ ៖ ហាង Firebase ពេលឧបករណ៍ផ្សេងស្កេនថ្ងៃនោះមុនបើកវិញ ឬឧបករណ៍គ្មាន Web Locks ➜ រាល់ការសរសេរ «រង់ចាំផ្ទៀងផ្ទាត់» រហូតម្ចាស់ចុច ☰ ឧបករណ៍ ➜ «លុបការសរសេររង់ចាំ» · ហាង Supabase ៖ ការផ្ញើម្តងទៀតត្រូវបដិសេធ ឬបើកវិញក្រោយ ២៤ ម៉ោងហើយថ្ងៃនោះប្រែ ➜ ដូចគ្នា)។ អ្នកយាម ៖ `tools/audit-tools/zoew/tests/cleanup-anchor-recovery.test.ts` (ថ្មី ១៣ ករណី · `cleanupLedgerPrior()` · `commitDailyRevenueDelta()` ពិត · Firebase `withTransactionOutcomeResolution` + native write recovery · Supabase adapter ពិត) ៖ `main` `d91ae18` FAIL ៦ · វិធី `txAdvisory` (`ad6b0cb`) FAIL ៧ លើ ១១ ករណីដំបូង · ក្រោយកែ 13/13។ សកម្មភាពដោយដៃ ៖ គ្មាន។ ជួរ anchor ដែល 2.50.264 កត់រួចលើឧបករណ៍សាកល្បង មានរាងដូចគ្នា ➜ បើក 2.50.265 ម្តង ➜ recovery ដោះស្រាយដោយខ្លួនឯង។ ករណីដែលនៅសល់ (ការសរសេរ ledger ផ្សេងគណនាលើ anchor ហើយ anchor មិនដែលចុះ ហើយឧបករណ៍ផ្សេងប្តូរថ្ងៃនោះមុនបើកវិញ) នៅ HOLD ដូចមុន ➜ «លុបការសរសេររង់ចាំ»។
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
+
+### 2026-12-28 · សំណើម្ចាស់គម្រោង ៖ កាត់ import ពី `src/domain` ឡើងលើ · ជំហាន ២ រូបមន្តសុទ្ធ (ZoeW 2.50.311)
+
+- **សម្រេចផ្លាស់ទាំងបី** ៖ function ទាំងនោះគណនាពីតម្លៃដែលអ្នកហៅឲ្យ គ្មាន state · DOM · បណ្តាញ។ បន្ទាត់ដែលផ្លាស់ដូចដើមគ្រប់តួអក្សរ។
+- **`TRASH_REASON_META` ទៅជាមួយ** ៖ ទង់ `deducted` ក្នុងវាជាច្បាប់លុយ។ ស្លាក និងឈ្មោះ class នៅក្នុងថេរដដែល ព្រោះបំបែកវានឹងបង្កើតបញ្ជីមូលហេតុពីរ ហើយ checker ស្រង់ថេរនេះតាមឈ្មោះ។
+- **រាប់** ៖ import ពី domain ឡើងលើ ២២ ➜ ១៨ · ឈ្មោះ ៤៣ ➜ ៣៩ · ឯកសារ ៦ ដដែល។ បញ្ជីចាស់លើកូដថ្មី ➜ ក្រហម ៤ បន្ទាត់។
+- **ភស្តុតាង** ៖ តេស្តចាស់ ២៨៦ ឯកសារ (៨៣៦៨ ករណី) ឆ្លងមុនប្តូរ path ក្នុងតេស្ត។ Bundle ២៦៦ module ៖ លំដាប់ និងសំណុំបន្ទាត់ដូចគ្នា ខុសតែ comment ឈ្មោះឯកសារថ្មីមួយ។
+- **ទុក re-export មួយ** ៖ `features/trash.ts` នៅបញ្ចេញ `trashReasonOf` ព្រោះ `features/zto-status.ts` ជាប់សោ ZTO ហើយអានវាពីទីនោះ។
+- **១៨ ដែលនៅសល់** ៖ ភាគច្រើនបង្ហាញសារ សួរអ្នកប្រើ គូរអេក្រង់ ឬអាន Config · តម្រង · នាឡិកា។ `cloneRestoreItem` និង `restorePendingCode` ក្នុង `features/restore.ts` ជារូបមន្តសុទ្ធដែរ តែនៅក្រៅសំណើជំហាននេះ។
 
 ### 2026-12-28 · សំណើម្ចាស់គម្រោង ៖ បំបែក `createSupabaseDatabase()` · ជំហាន ៤ ខ្សែ realtime (ZoeW 2.50.310)
 
@@ -2353,7 +2374,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/staff-error-language.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/static-checker-contracts.test.ts` | ផ្នែក ២ | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/storage-full-messages.test.ts` | ផ្នែក ២ | — |
-| `tools/audit-tools/zoew/tests/structure-ratchet.test.ts` | ផ្នែក ២ | — |
+| `tools/audit-tools/zoew/tests/structure-ratchet.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/supabase-account-transport.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/supabase-account.test.tsx` | ផ្នែក ២ | ផ្នែក ៧ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/supabase-adapter-edges.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |

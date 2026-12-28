@@ -12,7 +12,7 @@ import { appLocalStore, safeStoreGet, safeStoreRemove, safeStoreSet } from '../c
 import { CLEANUP_JOURNAL_KEY } from '../core/storage-keys';
 import { DB_LISTENER_KEY_DAILY_REVENUE, DB_LISTENER_KEY_DELETED, DB_LISTENER_KEY_HISTORY } from '../core/text';
 import { getFormattedDate } from '../core/timezone';
-import { settleRowCloseState, stripTrashClaim, barcodeAbandonIsRipe, barcodeCloseIsRipe, barcodeReturnCounts, barcodeSignBasis, itemAbandonRipeAt, barcodeEntriesOf, ensureBarcodeArrayForItem, itemHasRestoreMarkers, normalizeBarcodesOf, parseTimestampFromId, stampTrashPolicy, stripHistoryOnlyMarkers } from './barcode';
+import { settleRowCloseState, stripTrashClaim, barcodeAbandonIsRipe, barcodeCloseIsRipe, barcodeReturnCounts, barcodeSignBasis, itemAbandonRipeAt, barcodeEntriesOf, ensureBarcodeArrayForItem, itemHasRestoreMarkers, normalizeBarcodesOf, parseTimestampFromId, stampTrashPolicy, stripHistoryOnlyMarkers, recalcItemMoneyFromBarcodes } from './barcode';
 import { collectedDayOfStamp, collectedMarkValueOf, collectedMarksFor, collectedRetentionCutoffKey, collectedSettleHeld, markCollectedRevenue, reconcileCollectedHistory, runAutomaticCollectedCleanup } from './collected';
 import { commitLedgerEventStep, ledgerDedOf, ledgerEventToken, ledgerMonthTrimmed, ledgerOpRing, ledgerRecordTokens, ledgerTokenSeen } from './ledger';
 import { capturePickupContext, pickupContextIsCurrent, commitPickupMarks, getPickupPhoneKey, pickupBarcodeKey, pickupCopyMarks, resumePickupIntents } from './pickup';
@@ -27,12 +27,11 @@ import { runEvidenceRetentionSweep } from '../services/evidence-retention';
 import { saveSingleDeletedItemToFirebase } from '../services/history-write';
 import { DB_OP_TIMEOUT_MS, LOCK_STALL_RELEASE_MS, armLateCommit, dbOp, dbOpStalled, notifyIfSlow, retryAsync, settleLockWithin, withTimeout } from '../services/network';
 import { transactionOutcomeUnknown } from '../services/tx-outcome';
-import { recalcItemMoneyFromBarcodes } from '../ui/modal-stack';
 import { beginTrashClaim, claimTrashBarcodes, pendingTrashClaims, releaseLeftoverTrashClaims, trashClaimHeldByOther, trashClaimOwned } from './trash-claim';
 import { showToast } from '../ui/toast';
 import { liveShopScope, shopScope, shopScopePending } from '../core/shop-scope';
 import { getManualZtoTrashMode, getShopZtoTrashMode } from '../features/lookup-config';
-import { trashReasonOf } from '../features/trash';
+import { trashReasonOf } from './trash-reason';
 import { pickupCleanupBatch, runServerPickupCleanup, serverPickupCleanupReady } from './pickup-cleanup-batch';
 import { sweepScanRowClaims } from '../services/scan-row-claim';
 

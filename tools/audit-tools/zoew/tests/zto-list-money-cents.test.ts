@@ -13,7 +13,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { classifyZtoListRows, ztoListRowOf } from '../../../../ZoeW/src/features/zto-list-sync';
 import { scanProtocolMoney } from '../../../../ZoeW/src/domain/scan-protocol';
 import { collectedMarkValueOf } from '../../../../ZoeW/src/domain/collected';
-import { statsMoney } from '../../../../ZoeW/src/features/monthly-report';
+import { statsMoney } from '../../../../ZoeW/src/domain/ledger';
 import { pickupBarcodeKey } from '../../../../ZoeW/src/domain/pickup';
 import { getZoneDateKey } from '../../../../ZoeW/src/core/timezone';
 

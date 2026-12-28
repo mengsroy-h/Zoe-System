@@ -12,7 +12,7 @@ import { DAILY_COLLECTED_KEEP_DAYS, collectedDayOfStamp, collectedRetentionCutof
 import { applyBarcodeCloseState, barcodeEntriesOf, barcodeSignIdentity, barcodeZtoSigned, dropStaleRestoreMarkers, generateUniqueId, itemHasRestoreMarkers, latestBarcodeCloseStamp, normalizeBarcodesOf } from './barcode';
 import { barcodeRegistryKey } from './registry';
 import { clearRestoreFinalization, restorePendingCode } from '../features/restore';
-import { trashReasonDeducted } from '../features/trash';
+import { trashReasonDeducted } from './trash-reason';
 import { dbListenerViewIsStale } from '../services/db-listeners';
 import { dailyScopeLoaded } from '../services/daily-window';
 import { NATIVE_RECEIPT_RETENTION_MS } from '../services/native-write-recovery';

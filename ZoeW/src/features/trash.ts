@@ -4,6 +4,8 @@ import { fieldValue, setFieldValue } from '../app/refs';
 import { dataState, uiState } from '../core/state';
 import { DB_LISTENER_KEY_DELETED, latinDigits, searchText } from '../core/text';
 import { barcodeEntriesOf } from '../domain/barcode';
+import { TRASH_REASON_META, trashReasonOf } from '../domain/trash-reason';
+export { trashReasonOf } from '../domain/trash-reason';
 import { DELETED_LIST_MAX_ROWS, expandedTrashGroups } from './locker';
 import { PHONE_QUERY_PATTERN, phoneHasDigits, phoneQueryDigits } from './phone-suggest';
 import { emptyViewMessage } from '../services/db-listeners';
@@ -11,15 +13,6 @@ import { closeModal, openModalHelper } from '../ui/modal';
 import { explainZtoRestoreBlock, trashItemMisplaced, trashItemSentOut, trashRestoreBlockOf } from './zto-final-marks';
 
 export const TRASH_PAGE_ROWS = 20;
-
-export const TRASH_REASON_META = {
-    remove: { label: 'ដក', cls: 'trash-tag-remove', deducted: true },
-    returned: { label: 'ត្រឡប់', cls: 'trash-tag-returned', deducted: true },
-    misplaced: { label: 'ខុសទីតាំង', cls: 'trash-tag-returned', deducted: true },
-    sent: { label: 'បញ្ជូនចេញ', cls: 'trash-tag-returned', deducted: true },
-    pickup: { label: 'យករួច', cls: 'trash-tag-pickup', deducted: false },
-    delete: { label: 'លុប', cls: 'trash-tag-delete', deducted: false }
-};
 
 export const TRASH_FILTER_META = {
     deducted: { note: 'បង្ហាញតែ ➖ ដក + ត្រឡប់', empty: 'គ្មានកញ្ចប់ «ដក» ឬ «ត្រឡប់» ក្នុងធុងសំរាមទេ' },
@@ -34,17 +27,6 @@ export function trashGroupInFilter(group, filter) {
     if (!filter) return true;
     const meta = TRASH_REASON_META[group && group.reason] || TRASH_REASON_META.delete;
     return (meta.deducted ? 'deducted' : 'kept') === filter;
-}
-
-export function trashReasonOf(item) {
-    if (!item) return 'delete';
-    if (typeof item.trashReason === 'string' && TRASH_REASON_META[item.trashReason] && item.trashReason !== 'misplaced' && item.trashReason !== 'sent') return item.trashReason;
-    if (item.isFromDeletion) return item.isClosed ? 'pickup' : 'delete';
-    return 'remove';
-}
-
-export function trashReasonDeducted(item) {
-    return TRASH_REASON_META[trashReasonOf(item)].deducted;
 }
 
 export function trashDisplayReasonOf(item) {

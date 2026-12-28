@@ -9,6 +9,15 @@ export function ledgerNumber(value) {
     return isFinite(n) ? n : 0;
 }
 
+export function statsPositive(value) {
+    const n = ledgerNumber(value);
+    return n > 0 ? n : 0;
+}
+
+export function statsMoney(value) {
+    return Math.round(statsPositive(value) * 100) / 100;
+}
+
 export function ledgerAppliedDelta(before, after): LedgerDelta {
     return {
         cod: Math.round((ledgerNumber(after.codDollar) - ledgerNumber(before.codDollar)) * 100) / 100,

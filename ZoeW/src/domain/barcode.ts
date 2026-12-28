@@ -92,6 +92,12 @@ export function dropStaleRestoreMarkers(currentItem) {
     return false;
 }
 
+export function recalcItemMoneyFromBarcodes(target) {
+    target.cod = Math.round(target.barcodes.reduce((sum, b) => sum + (parseFloat(b.cod) || 0), 0) * 100) / 100;
+    target.dod = Math.round(target.barcodes.reduce((sum, b) => sum + (parseFloat(b.dod) || 0), 0) * 100) / 100;
+    target.price = Math.round((target.cod + target.dod) * 100) / 100;
+}
+
 export function applyBarcodeCloseState(barcode, closed, at?) {
     if (!barcode || typeof barcode !== 'object') return barcode;
     barcode.isClosed = !!closed;

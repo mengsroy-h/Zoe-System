@@ -24,7 +24,7 @@ const SRC = APP + '/src/';
 const MAX_LINES = 200;
 const RELEASE_LINES = 150;
 const UPPER_LAYER = /^(app|features|ui)\//;
-const START = { files: 6, imports: 22, names: 43, functions: 27 };
+const START = { files: 6, imports: 18, names: 39, functions: 27 };
 
 type Allowed = Record<string, { names: string[]; why: string }>;
 
@@ -38,13 +38,11 @@ const DOMAIN_UPWARD: Record<string, Allowed> = {
                 'restoreAwaitsCancellation', 'restorePendingCode', 'resumeBlockedRestoreCancellations'],
             why: 'ការសម្អាតមិនប៉ះកញ្ចប់ដែលកំពុងស្តារ'
         },
-        'features/trash.ts': { names: ['trashReasonOf'], why: 'អានមូលហេតុក្នុងធុងសំរាម' },
         'features/zto-status.ts': {
             names: ['ZTO_STATUS_TTL_MS', 'getZtoPickupVerdict', 'loadZtoPickupStatusOnce', 'ztoAbandonCleanupIsHeld', 'ztoAutoCloseEnabled',
                 'ztoVerdictCandidate'],
             why: 'សាលក្រម ZTO សម្រេចថាសម្អាតបានឬអត់'
         },
-        'ui/modal-stack.ts': { names: ['recalcItemMoneyFromBarcodes'], why: 'រូបមន្តបូកលុយពី barcode រស់ក្នុង ui' },
         'ui/toast.ts': { names: ['showToast'], why: 'សារប្រាប់អ្នកប្រើ' }
     },
     'domain/collected.ts': {
@@ -52,7 +50,6 @@ const DOMAIN_UPWARD: Record<string, Allowed> = {
             names: ['getCurrentFilterLabel', 'getPickupResetTargetDates', 'pickupStatsAreMeasurable', 'pickupStatsScope'],
             why: 'ថ្ងៃ និងតម្រងដែល Reset ប៉ះ'
         },
-        'features/monthly-report.ts': { names: ['statsMoney'], why: 'បង្គត់លុយក្នុងស្ថិតិ' },
         'features/pin.ts': { names: ['requestPinBeforeConfig'], why: 'សួរ PIN មុន Reset' },
         'ui/ask.ts': { names: ['askInApp'], why: 'សំណួរបញ្ជាក់មុន Reset' },
         'ui/history-refresh.ts': { names: ['refreshCurrentHistoryView'], why: 'គូរប្រវត្តិវិញក្រោយ Reset' },
@@ -67,7 +64,6 @@ const DOMAIN_UPWARD: Record<string, Allowed> = {
     },
     'domain/pickup.ts': {
         'features/restore.ts': { names: ['clearRestoreFinalization', 'restorePendingCode'], why: 'ការរាប់ «យករួច» រង់ចាំការស្តារចប់' },
-        'features/trash.ts': { names: ['trashReasonDeducted'], why: 'ដឹងថាលុយដករួចឬនៅ' },
         'ui/toast.ts': { names: ['reannounceOrShowToast', 'showToast'], why: 'សារប្រាប់អ្នកប្រើ' }
     },
     'domain/registry.ts': {

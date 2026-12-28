@@ -6,7 +6,7 @@ import { sessionUserActionAllowed } from '../core/session-verification';
 import { appLocalStore, safeStoreSet } from '../core/storage';
 import { latinDigits, normalizeStoredPhone } from '../core/text';
 import { getFormattedClockTime, getFormattedDate, safeFocusScanner } from '../core/timezone';
-import { applyBarcodeCloseState, barcodeEntriesOf, generateUniqueId, normalizeBarcodesOf } from '../domain/barcode';
+import { applyBarcodeCloseState, barcodeEntriesOf, generateUniqueId, normalizeBarcodesOf, recalcItemMoneyFromBarcodes } from '../domain/barcode';
 import { addRevenueToDailyAndMonthlyRecord, correctRevenueLedgerToActual, revertRevenueLedgerDelta, ledgerCompanionState, ledgerDeltaCompanion } from '../domain/ledger';
 import { claimBarcodeInRegistry, isBarcodeAlreadyUsed, releaseBarcodesInRegistry, releaseLateBarcodeClaim } from '../domain/registry';
 import { armLookupFocus, attemptAutoLookup, clearLookupStatus, fillEmptyLookupFields, lookupAnswersHeldWhileSaving, takeHeldLookupAnswer } from './auto-lookup';
@@ -27,7 +27,7 @@ import { TX_OUTCOME_MAX_GAP_MS, TX_ROOT_READ_TIMEOUT_MS } from '../services/tx-o
 import { writeLocked } from '../services/write-lock';
 import { refreshCurrentHistoryView } from '../ui/history-refresh';
 import { closeModal, openModalHelper } from '../ui/modal';
-import { recalcItemMoneyFromBarcodes, rejectScanAndRefocus } from '../ui/modal-stack';
+import { rejectScanAndRefocus } from '../ui/modal-stack';
 import { showToast } from '../ui/toast';
 import { currentScanSource, sheetLookupConnected, ztoLookupConnected } from './data-source';
 

@@ -26,6 +26,13 @@
 `registry-purge-proof.ts`, `scan-protocol.ts`, `scan-transport-proof.ts` និង `src/services/backend-types.ts` ព្រមទាំងកិច្ចសន្យា type របស់វា។ វិសាលភាពនេះមិនបើក
 ការពិនិត្យ `null` សកលសម្រាប់ App ឬការចូលប្រើ DOM ទេ។
 
+ពាក្យបញ្ជាដដែលរត់ `tools/audit-tools/zoew/scripts/domain-strict-check.mjs` ផង។ វាអានជម្រើសតឹងពី tsconfig ខាងលើ
+ហើយរាប់កំហុសតែក្នុងឯកសារ `src/domain` ➜ ឯកសារដែល import រាប់រយឯកសារ ក៏ពិនិត្យបានដោយមិនរាប់កំហុសរបស់ App ទាំងមូល ៖
+
+- **គ្រប់ឯកសារ** ក្នុង `src/domain` ត្រូវតឹង លើកលែងបញ្ជី `PENDING` ក្នុងឧបករណ៍នោះ ➜ ឯកសារថ្មីត្រូវតឹងដោយស្វ័យប្រវត្តិ។
+- ពេលឯកសារមួយឆ្លងរួច លុបឈ្មោះវាចេញពី `PENDING`។ បញ្ជីនេះរួញបាន តែរីកមិនបាន។
+- `any` ថ្មី · សញ្ញា `!` · `@ts-ignore` ក្នុងឯកសារដែលពិនិត្យ ➜ ក្រហម។ `ANY_ALLOWED` កត់ `any` ដែលមានហេតុ ហើយចំនួនវាក៏រីកមិនបានដែរ។
+
 `ParcelRow`, `DeletedParcelRow` និង `ParcelBarcode` ក្នុង `src/domain/parcel.ts` ជា interface
 របស់ `scanHistory` និង `deletedItems` ក្នុង `src/core/state.ts`។ Field ដែលទិន្នន័យចាស់អាចខ្វះ
 រក្សាជា optional; ចំនួនប្រាក់ និងត្រាពេលមាន type `number`។ Recovery marker ក្នុង view អាចនៅមិនពេញលេញ;

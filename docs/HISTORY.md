@@ -108,6 +108,17 @@
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
 
+### ZoeW [2.50.312] — 2026-12-28 · 🧷 Type តឹងសម្រាប់ប្រភពកញ្ចប់ មូលហេតុធុងសំរាម និងការសម្អាតជាក្រុម (ឥរិយាបថ App មិនប្តូរ)
+
+**ZoeW** (`zoew-v575` ➜ `zoew-v576`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ អ្នកប្រើមិនឃើញអ្វីប្លែកទេ។
+
+- **`src/domain/origin-hold.ts`** · **`package-count-guard.ts`** · **`unproven-write.ts`** · **`pickup-cleanup-batch.ts`** · **`trash-reason.ts`** ៖ ដាក់ type លើ parameter និងលទ្ធផល ព្រមទាំងពិនិត្យតម្លៃទទេ ដែលមិនប្តូរចម្លើយ។
+
+#### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
+
+- អ្នកយាម ៖ `tools/audit-tools/zoew/scripts/domain-strict-check.mjs` (ថ្មី) រត់ក្នុង `npm --prefix ZoeW run typecheck` · `tools/audit-tools/zoew/tests/domain-strict-check.test.ts` (ថ្មី ១១)។
+- **ធ្វើដោយដៃ** ៖ ម្ចាស់មិនបាច់ធ្វើអ្វីទេ។
+
 ### ZoeW [2.50.311] — 2026-12-28 · 🧮 រូបមន្តលុយ និងមូលហេតុធុងសំរាមរស់នៅ `src/domain` (ឥរិយាបថ App មិនប្តូរ)
 
 **ZoeW** (`zoew-v574` ➜ `zoew-v575`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ ការបង្ហាញ ការបូកលុយ និងការសម្អាតដូចដើម។
@@ -946,6 +957,14 @@ iPhone ៖ ផ្ទាំង Sign លេចមកដោយរលាយ (មិ�
 App បិទ ឬបណ្តាញដាច់ពេលការសម្អាតស្វ័យប្រវត្តិទើបចាប់ផ្តើមលើថ្ងៃ ឬខែដែលគ្មាន ring ➜ បើកវិញ ការស្កេន និងការរក្សាទុកដំណើរការធម្មតា (មុននេះ ៖ ហាង Firebase ពេលឧបករណ៍ផ្សេងស្កេនថ្ងៃនោះមុនបើកវិញ ឬឧបករណ៍គ្មាន Web Locks ➜ រាល់ការសរសេរ «រង់ចាំផ្ទៀងផ្ទាត់» រហូតម្ចាស់ចុច ☰ ឧបករណ៍ ➜ «លុបការសរសេររង់ចាំ» · ហាង Supabase ៖ ការផ្ញើម្តងទៀតត្រូវបដិសេធ ឬបើកវិញក្រោយ ២៤ ម៉ោងហើយថ្ងៃនោះប្រែ ➜ ដូចគ្នា)។ អ្នកយាម ៖ `tools/audit-tools/zoew/tests/cleanup-anchor-recovery.test.ts` (ថ្មី ១៣ ករណី · `cleanupLedgerPrior()` · `commitDailyRevenueDelta()` ពិត · Firebase `withTransactionOutcomeResolution` + native write recovery · Supabase adapter ពិត) ៖ `main` `d91ae18` FAIL ៦ · វិធី `txAdvisory` (`ad6b0cb`) FAIL ៧ លើ ១១ ករណីដំបូង · ក្រោយកែ 13/13។ សកម្មភាពដោយដៃ ៖ គ្មាន។ ជួរ anchor ដែល 2.50.264 កត់រួចលើឧបករណ៍សាកល្បង មានរាងដូចគ្នា ➜ បើក 2.50.265 ម្តង ➜ recovery ដោះស្រាយដោយខ្លួនឯង។ ករណីដែលនៅសល់ (ការសរសេរ ledger ផ្សេងគណនាលើ anchor ហើយ anchor មិនដែលចុះ ហើយឧបករណ៍ផ្សេងប្តូរថ្ងៃនោះមុនបើកវិញ) នៅ HOLD ដូចមុន ➜ «លុបការសរសេររង់ចាំ»។
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
+
+### 2026-12-28 · សំណើម្ចាស់គម្រោង ៖ `src/domain` ឆ្លង type តឹង · ជំហាន ២ អ្នកពិនិត្យតាមឯកសារ (ZoeW 2.50.312)
+
+- **ហេតុអ្វីត្រូវការឧបករណ៍ថ្មី** ៖ បើកជម្រើសតឹងលើ program ដែលមាន `cleanup.ts` ➜ កំហុសមកពីឯកសារ App រាប់រយ។ `domain-strict-check.mjs` អានកំហុសតាមឯកសារតាម TypeScript API ហើយយកតែ `src/domain` (ប្រហែល ៣ វិនាទី)។
+- **ក្រហមមុនកែ** ៖ ៤៩ កំហុស type ក្នុង ៥ ឯកសារ (`pickup-cleanup-batch` ២១ · `unproven-write` ១៣ · `package-count-guard` ៦ · `origin-hold` ៥ · `trash-reason` ៤) និង `any` ៩ ➜ ០ ទាំងពីរ។
+- **កន្លែងដែល JS ប្តូរ** ៖ ប្រាំមួយ ៖ `?.` លើ op ដែលផ្ទៀងរួច · `every` ជំនួស `some` បញ្ច្រាស · អាន `dailyRevenue` ម្តង · ពិនិត្យ SDK និង db ម្តងទៀតក្រោយ `serverPickupCleanupReady()` · រំលងជួរគ្មាន `id` មុន `pickupCleanupPlan()` ដែលច្រានវាចោលដដែល · `window.ZoeErrors.capture`។
+- **ធៀបចាស់ និងថ្មី** ៖ function ៨ លើ ៩៩៩ ០១៥ ការហៅ (ទិន្នន័យត្រូវ ខូច និងចៃដន្យ) និងការសម្អាតជាក្រុម ៣០ ០០០ ស្ថានភាព (RPC ឆ្លើយ · ធ្លាក់ · គ្មាន · ប្តូរហាងកណ្តាលទី) ➜ ខុស ០។ ធ្វើឲ្យកូដថ្មីខូចដោយចេតនា ➜ ការធៀបឃើញ។
+- **នៅសល់ ៧** ៖ `barcode` ៥៧ · `registry` ៤៨ · `trash-claim` ៣៩ · `collected` ១០៦ · `ledger` ២២៩ · `pickup` ៣៧៥ · `cleanup` ៣៣១ កំហុស។
 
 ### 2026-12-28 · សំណើម្ចាស់គម្រោង ៖ កាត់ import ពី `src/domain` ឡើងលើ · ជំហាន ២ រូបមន្តសុទ្ធ (ZoeW 2.50.311)
 
@@ -2052,6 +2071,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/device-info.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/dialog-return-path.test.tsx` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/discard-pending-writes.test.tsx` | — | ផ្នែក ៨ · ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/domain-strict-check.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/durable-connection-write.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/edit-pin-gates.test.tsx` | ផ្នែក ១ | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/entry-list-rows.test.ts` | ផ្នែក ២ | — |

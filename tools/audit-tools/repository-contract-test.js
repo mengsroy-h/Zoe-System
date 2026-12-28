@@ -1496,5 +1496,88 @@ scenario('registration script ៖ ៤ runner · token លាក់ពី argv ·
     } finally { fs.rmSync(temp, { recursive: true, force: true }); }
 });
 
+scenario('adb របស់ emulator ជាប់ ➜ android-launch-check.sh ឈប់ឆាប់ ហើយប្រាប់ពាក្យបញ្ជា', () => {
+    // ⛔ script ពិតរត់លើ SDK ក្លែង ៖ adb ក្លែងមិនឆ្លើយនៅពាក្យបញ្ជាមួយ ➜ គ្មានកំណត់ពេល = job ជាប់រហូត GitHub បោះបង់ ដោយគ្មានមូលហេតុ
+    const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'zoe-launch-contract-'));
+    try {
+        const tool = (rel, text) => {
+            const file = path.join(temp, rel);
+            fs.mkdirSync(path.dirname(file), { recursive: true });
+            fs.writeFileSync(file, '#!/usr/bin/env bash\n' + text + '\n');
+            fs.chmodSync(file, 0o755);
+        };
+        const image = 'system-images;android-26;google_apis;x86_64';
+        tool('sdk/cmdline-tools/latest/bin/sdkmanager', 'case "$1" in --list) echo "  ' + image + ' | 1";; esac');
+        tool('sdk/cmdline-tools/latest/bin/avdmanager', 'cat > /dev/null');
+        tool('sdk/build-tools/36.0.0/zipalign', 'exit 0');
+        tool('sdk/build-tools/36.0.0/apksigner', 'exit 0');
+        tool('sdk/emulator/emulator', 'echo "synthetic emulator log"; exec "$ZOE_REAL_SLEEP" 25');
+        tool('bin/keytool', 'exit 0');
+        tool('bin/sleep', '"$ZOE_REAL_SLEEP" 0.01');
+        tool('sdk/platform-tools/adb', [
+            'printf "%s\\n" "$*" >> "$ZOE_ADB_LOG"',
+            // adb server នៅរស់ក្រោយ script ចប់ ➜ fd 3 ដែលវាកាន់ ធ្វើឲ្យ GitHub រង់ចាំ output មិនចេះចប់
+            'if { : >&3; } 2> /dev/null; then echo "$*" >> "$ZOE_ADB_LOG.fd3"; fi',
+            'if [ -n "$ZOE_ADB_HANG" ] && [[ "$*" == $ZOE_ADB_HANG ]]; then',
+            '    n=$(cat "$ZOE_ADB_LOG.hang" 2> /dev/null || echo 0); echo $((n + 1)) > "$ZOE_ADB_LOG.hang"',
+            '    [ "$n" -ge "$ZOE_ADB_HANGS" ] || exec "$ZOE_REAL_SLEEP" 25',
+            'fi',
+            'case "$*" in',
+            '    "shell getprop sys.boot_completed") echo 1;;',
+            '    "shell getprop ro.build.version.release") echo 8.0.0;;',
+            '    "shell getprop ro.build.version.sdk") echo 26;;',
+            '    "shell dumpsys webviewupdate") echo "  Current WebView package (name, version): (com.google.android.webview, 113.0.5672.136)";;',
+            '    "shell pidof "*) echo 4242;;',
+            '    "shell dumpsys window") echo "type=statusBars frame=[0,0][1080,63] visible=true"; echo "type=navigationBars frame=[0,1794][1080,1920] visible=true";;',
+            '    "shell dumpsys activity activities") echo "mResumedActivity: com.zoesystem.zoew/.MainActivity";;',
+            '    "exec-out cat "*) for y in 100 200 300; do echo "<node text=\\"កញ្ចប់\\" class=\\"android.widget.TextView\\" package=\\"com.zoesystem.zoew\\" bounds=\\"[10,$y][500,$((y + 50))]\\">"; done;;',
+            'esac'
+        ].join('\n'));
+        fs.writeFileSync(path.join(temp, 'app.apk'), 'synthetic');
+        const realSleep = cp.execFileSync('bash', ['-c', 'type -P sleep'], { encoding: 'utf8' }).trim();
+        let runs = 0;
+        // ករណីជាច្រើនរត់ស្របគ្នា (៤) ➜ ការជាប់ ១ វិនាទីក្នុងមួយករណីមិនបូកគ្នា
+        const launchAll = (cases) => {
+            const base = path.join(temp, 'round-' + (++runs));
+            cases.forEach(([hang, hangs], i) => {
+                fs.mkdirSync(base + '/' + i, { recursive: true });
+                fs.writeFileSync(base + '/' + i + '/hang', hang);
+                fs.writeFileSync(base + '/' + i + '/hangs', String(hangs));
+                fs.writeFileSync(base + '/' + i + '/adb.log', '');
+            });
+            const driver = 'cd "$1/$2"; export ZOE_ADB_LOG="$PWD/adb.log" ZOE_ADB_HANG="$(cat hang)" ZOE_ADB_HANGS="$(cat hangs)"; began=$EPOCHREALTIME; code=0\n'
+                + 'timeout -k 1 15 bash "$ZOE_LAUNCH_SCRIPT" "$ZOE_LAUNCH_APK" "$PWD/shots" > out.txt 2>&1 < /dev/null || code=$?\n'
+                + 'echo "$code $(( (${EPOCHREALTIME/./} - ${began/./}) / 1000 ))" > result';
+            cp.spawnSync('xargs', ['-P', '4', '-n', '1', 'bash', '-c', driver, 'case', base], {
+                input: cases.map((_, i) => i).join('\n') + '\n', encoding: 'utf8', timeout: 180000,
+                env: { ...process.env, PATH: path.join(temp, 'bin') + path.delimiter + process.env.PATH, ANDROID_HOME: path.join(temp, 'sdk'),
+                    SYSTEM_IMAGE: image, TMPDIR: temp, REOPENS: '1', ZOE_REAL_SLEEP: realSleep, ZOE_LAUNCH_APK: path.join(temp, 'app.apk'),
+                    ZOE_LAUNCH_SCRIPT: path.join(ROOT, 'tools/audit-tools/android-launch-check.sh'),
+                    ADB_LIMIT: '1', ADB_INSTALL_LIMIT: '1', ADB_BOOT_LIMIT: '1', BOOT_DEADLINE: '3' }
+            });
+            return cases.map((_, i) => {
+                const file = (name) => { try { return fs.readFileSync(base + '/' + i + '/' + name, 'utf8'); } catch (e) { return ''; } };
+                const [status, ms] = file('result').trim().split(' ').map(Number);
+                return { status, seconds: ms / 1000, text: file('out.txt'), calls: file('adb.log').trim().split('\n'), leaked: file('adb.log.fd3') };
+            });
+        };
+        const [healthy, once, boot] = launchAll([['', 0], ['shell getprop sys.boot_completed', 1], ['shell getprop sys.boot_completed', 99]]);
+        check('launch ៖ emulator ធម្មតា ➜ ឆ្លង (control)', healthy.status === 0 && healthy.text.includes('✅'), healthy.text.slice(-600));
+        check('launch ៖ adb ជាប់ម្តងពេល boot ➜ សួរម្តងទៀត ហើយឆ្លង', once.status === 0
+            && once.calls.filter((c) => c === 'shell getprop sys.boot_completed').length === 2, once.text.slice(-600));
+        check('launch ៖ adb ជាប់រហូតពេល boot ➜ ឈប់តាមកំណត់ពេលសរុប', boot.status === 1 && boot.seconds < 12
+            && boot.text.includes('emulator boot មិនចប់') && boot.text.includes('synthetic emulator log'), boot.status + ' ' + boot.text.slice(-600));
+        check('launch ៖ គ្មាន adb ណាកាន់ stdout របស់ job', healthy.calls.includes('emu kill') && healthy.leaked === '', healthy.leaked);
+        const steps = [...new Set(healthy.calls.map((c) => c.replace(/^install -r .*/, 'install -r ')))].filter((c) => c !== 'shell getprop sys.boot_completed' && c !== 'emu kill' && c !== 'wait-for-device');
+        check('launch ៖ រកឃើញពាក្យបញ្ជា adb គ្រប់ជំហាន', steps.length >= 18, steps.join(' | '));
+        launchAll(steps.map((step) => [step + (step === 'install -r ' ? '*' : ''), 99])).forEach((stuck, i) => {
+            const step = steps[i];
+            check('launch ៖ ជាប់នៅ «adb ' + step.slice(0, 60) + '» ➜ exit 1 · ប្រាប់ពាក្យបញ្ជា', stuck.status === 1 && stuck.seconds < 12
+                && stuck.text.includes('::error::adb មិនឆ្លើយក្នុង') && stuck.text.includes(step.slice(0, 40))
+                && stuck.text.includes('synthetic emulator log'), stuck.status + ' ' + stuck.seconds + 's ' + stuck.text.slice(-300));
+        });
+    } finally { fs.rmSync(temp, { recursive: true, force: true }); }
+});
+
 console.log('\n' + pass + ' ok, ' + fail + ' FAIL');
 process.exit(fail ? 1 : 0);

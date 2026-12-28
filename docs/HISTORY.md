@@ -108,6 +108,18 @@
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
 
+### ZoeW [2.50.320] — 2026-12-28 · 📦 ការសង្គ្រោះការសរសេររបស់ Supabase មានម្ចាស់ state តែមួយ (ឥរិយាបថ App មិនប្តូរ)
+
+**ZoeW** (`zoew-v583` ➜ `zoew-v584`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ ផ្លូវ Firebase (`native-write-recovery.ts`) មិនប៉ះ។
+
+- **`src/services/supabase-write-recovery.ts`** (ថ្មី) `recoverWrites()` និង `createRecoveryState()` ៖ state សង្គ្រោះទាំង ៦ រស់នៅទីនេះតែម្នាក់ ហើយអ្នកផ្សេងហៅ function របស់វា។
+
+#### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
+
+- បើក App ក្រោយដាច់កណ្តាលការសរសេរ ➜ ជួរក្នុងទូរស័ព្ទបញ្ចប់ ឬទប់ ដូចដើមគ្រប់ករណី។
+- អ្នកយាម ៖ `tools/audit-tools/zoew/tests/supabase-write-recovery.test.ts` (ថ្មី ៧៧)។
+- មិនត្រូវការ SQL · rules · env ឬការកំណត់អ្វីឡើយ។
+
 ### ZoeW [2.50.319] — 2026-12-28 · 📦 `runTransaction` របស់ Supabase នៅឯកសារផ្ទាល់ខ្លួន (ឥរិយាបថ App មិនប្តូរ)
 
 **ZoeW** (`zoew-v582` ➜ `zoew-v583`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ App ដែលប្រើ Firebase មិនអានឯកសារនេះ។
@@ -1039,6 +1051,27 @@ iPhone ៖ ផ្ទាំង Sign លេចមកដោយរលាយ (មិ�
 App បិទ ឬបណ្តាញដាច់ពេលការសម្អាតស្វ័យប្រវត្តិទើបចាប់ផ្តើមលើថ្ងៃ ឬខែដែលគ្មាន ring ➜ បើកវិញ ការស្កេន និងការរក្សាទុកដំណើរការធម្មតា (មុននេះ ៖ ហាង Firebase ពេលឧបករណ៍ផ្សេងស្កេនថ្ងៃនោះមុនបើកវិញ ឬឧបករណ៍គ្មាន Web Locks ➜ រាល់ការសរសេរ «រង់ចាំផ្ទៀងផ្ទាត់» រហូតម្ចាស់ចុច ☰ ឧបករណ៍ ➜ «លុបការសរសេររង់ចាំ» · ហាង Supabase ៖ ការផ្ញើម្តងទៀតត្រូវបដិសេធ ឬបើកវិញក្រោយ ២៤ ម៉ោងហើយថ្ងៃនោះប្រែ ➜ ដូចគ្នា)។ អ្នកយាម ៖ `tools/audit-tools/zoew/tests/cleanup-anchor-recovery.test.ts` (ថ្មី ១៣ ករណី · `cleanupLedgerPrior()` · `commitDailyRevenueDelta()` ពិត · Firebase `withTransactionOutcomeResolution` + native write recovery · Supabase adapter ពិត) ៖ `main` `d91ae18` FAIL ៦ · វិធី `txAdvisory` (`ad6b0cb`) FAIL ៧ លើ ១១ ករណីដំបូង · ក្រោយកែ 13/13។ សកម្មភាពដោយដៃ ៖ គ្មាន។ ជួរ anchor ដែល 2.50.264 កត់រួចលើឧបករណ៍សាកល្បង មានរាងដូចគ្នា ➜ បើក 2.50.265 ម្តង ➜ recovery ដោះស្រាយដោយខ្លួនឯង។ ករណីដែលនៅសល់ (ការសរសេរ ledger ផ្សេងគណនាលើ anchor ហើយ anchor មិនដែលចុះ ហើយឧបករណ៍ផ្សេងប្តូរថ្ងៃនោះមុនបើកវិញ) នៅ HOLD ដូចមុន ➜ «លុបការសរសេររង់ចាំ»។
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
+
+### 2026-12-28 · CI ជាប់ ២៥ នាទីលើ Android 8 ដោយគ្មានមូលហេតុ ៖ `adb` គ្មានកំណត់ពេល (`tools/audit-tools/` តែប៉ុណ្ណោះ ➜ គ្មានការឡើងកំណែ)
+
+- **រោគសញ្ញា** ៖ job «បើក App លើ Android 8» របស់ #534 ធម្មតាចប់ក្នុង ៣–៤ នាទី តែលើកនោះត្រូវ GitHub បោះបង់នៅនាទីទី ២៥។ Log គ្មានអ្វីក្រោយ «emulator ថ្មី» ➜ ជាប់មុនដំឡើង App។ រត់ឡើងវិញ ៖ បៃតងក្នុង ៣ នាទី។
+- **មូលហេតុ** ៖ emulator គាំង ➜ `adb shell` រង់ចាំមិនចេះចប់។ មានតែ `wait-for-device` និង `emu kill` ដែលមានកំណត់ពេល។ មិនដឹងថា emulator គាំងដោយសារអ្វីទេ។
+- **ការកែ** ៖ `android-launch-check.sh` ហៅ `adb` តាម function តែមួយ (៦០ វិនាទី · ដំឡើង ១៨០) ➜ លើសពេល ឈប់ភ្លាម ប្រាប់ពាក្យបញ្ជា និងចុងបញ្ចប់នៃ log emulator។ ពេល boot ៖ សួរម្តងទៀតរៀងរាល់ ១០ វិនាទី ក្នុងកំណត់សរុប ២៤០ វិនាទីដដែល។
+- **អ្នកយាម** ៖ `repository-contract-test` រត់ script ពិតលើ Android SDK ក្លែង ហើយឲ្យ `adb` ជាប់នៅពាក្យបញ្ជានីមួយៗ ➜ កូដចាស់ក្រហម ២១ ក្នុង ២៤ (បៃតងតែការរត់ធម្មតា ការរាប់ជំហាន និងការពិនិត្យ fd)។
+- ⛔ សារត្រូវចេញតាម fd 3 ព្រោះពាក្យបញ្ជាដែលជាប់អាចកំពុងសរសេរទៅឯកសារ · រាល់ការហៅ `adb` បិទ fd 3 បើមិនដូច្នោះ adb server កាន់ output របស់ job ក្រោយ script ចប់ · កុំដាក់ `$(adb …)` ពីរក្នុងពាក្យតែមួយ ព្រោះ bash អានបន្ទាត់ខុសពេល trap រត់។
+
+### 2026-12-28 · សំណើម្ចាស់គម្រោង ៖ បំបែក `createSupabaseDatabase()` បន្ត · ជំហាន ៧ ការសង្គ្រោះ (ZoeW 2.50.320)
+
+- **ទំហំ** ៖ `createSupabaseDatabase` ១៥៩១ ➜ ១៣៨៣។ `enqueueWrite` · `runSync` · `applyPull` · `rpc` នៅកន្លែងដើម។
+- **ម្ចាស់ state** ៖ `companionRecoveries` · `companionRetryRequired` · `recoveryBlocked` · `recoveredContext` · `recoveringWrites` · `retiredWrites` ជាអថេរឯកជននៃ `createRecoveryState()`។ `enqueueWrite` ប្តូរតែការកត់ចំនួនទប់ ៖ `block()` · `forget()` · `report()`។
+- **អ្វីដែលវាស់លើកូដចាស់មុនផ្លាស់** ៖ ប្តូរ session ៧ បែប គុណនឹង ៤ ដំណាក់ (ផ្ញើជួរឡើងវិញ · សួរជួរលុយ · ជួរទប់ · តាមដានលុយ) ➜ លុយចុះមិនលើសម្តង។
+- **ការចាកចេញ និងជួរទប់** ៖ ចូលគណនីដដែលវិញ ➜ ជួរ `unresolved` ក្លាយជា `cancelled` ហើយផ្ញើម្តងទៀតដោយ `op_id` ដើម។ Server ស្គាល់ `op_id` នោះ ដូច្នេះមិនចុះពីរដង។ តេស្តចាក់សោឥរិយាបថនេះ។
+- **ជួរពេលបើក App** ៖ សាក ១១០ ទម្រង់ (មិនទាន់ផ្ញើ · ផ្ញើហើយមិនដឹងលទ្ធផល · ហួស ២៤ ម៉ោង · ជួរស្ទួន · ជួរតាមដាន · ហាងផ្សេង · Server បដិសេធ) និង ៩៩ ករណីលុបធុងសំរាមចាស់ ➜ កូដចាស់ និងថ្មីដូចគ្នាទាំងអស់។ ជួរលុយស្ទួនចូលម្តងគត់។
+- **Getter** ៖ ចម្លង `closed` · `sessionEpoch` ឬ `tenantTopic` ➜ ក្រហម។ `authed` និង `authScope` យាមជំនួសគ្នា ៖ ចម្លងទាំងគូ ➜ ក្រហម។ `serverTenant` ប្តូរបានតែពេល session ប្តូរ។
+- **ការហៅម្ចាស់** ៖ ដកការហៅណាមួយក្នុង ១៦ កន្លែងចេញពី adapter ➜ តេស្តក្រហមទាំង ១៦។
+- **ឧបករណ៍វាស់** ៖ `emu/import-paired-sdk-test.js` រកអត្ថបទ `recoveringWrites` ក្នុងកូដ build រួច ➜ ឥឡូវ `instrumentRecovery()` ទាមទារម្ចាស់ state តែមួយ កន្លែងចាប់ផ្តើមតែមួយ និងគ្មានការសរសេរក្រៅម្ចាស់ ➜ បដិសេធកូដខូចទាំង ៧ បែប។ ឃើញដោយ CI job «ភស្តុតាង ZTO/native» មុន merge។
+- **ធៀបចាស់ និងថ្មី** ៖ ២១ ៩០០ លំដាប់ចៃដន្យ ក្នុងនោះយ៉ាងតិច ៩ ០០០ ផ្តោតលើការដាច់យូរ និងចូលវិញញឹក ➜ ខុស ០។
+- **ធ្វើឲ្យខូច** ៖ ៣២៥ បែប ➜ ចាប់បាន ២៦៥ ៖ ១៧៥ ដោយលំដាប់ចៃដន្យ · ៩០ ដោយតេស្ត។ ៦០ នៅសល់ (ឧទាហរណ៍ ការពិនិត្យ `current()` ដែលមានច្រើនជាន់ · ម៉ោងក្នុងចម្លើយ conflict) មានភស្តុតាងតែការធៀបបន្ទាត់។
 
 ### 2026-12-28 · សំណើម្ចាស់គម្រោង ៖ បំបែក `createSupabaseDatabase()` បន្ត · ជំហាន ៦ transaction (ZoeW 2.50.319)
 
@@ -2629,6 +2662,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/supabase-unsent-tx.test.ts` | — | ផ្នែក ៧ |
 | `tools/audit-tools/zoew/tests/supabase-update-contract.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/supabase-write-bad-body.test.ts` | — | ផ្នែក ៨ |
+| `tools/audit-tools/zoew/tests/supabase-write-recovery.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/supabase-write-retry-backoff.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/supabase-write-slot.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/supabase-zto-import-perf.test.ts` | ផ្នែក ១ | ផ្នែក ៨ · ផ្នែក ៩ |

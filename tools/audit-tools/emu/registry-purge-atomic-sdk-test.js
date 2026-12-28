@@ -15,7 +15,7 @@ const DAY = '2026-10-01', MONTH = '2026-10';
 const SUPABASE_FIXTURE_USERNAME = 'f03_checker';
 const SUPABASE_FIXTURE_EMAIL = SUPABASE_FIXTURE_USERNAME + '@users.zoew.invalid';
 const SOURCE_FILES = ['ZoeW/src/domain/registry-purge-proof.ts', 'ZoeW/src/services/registry-purge.ts',
-    'ZoeW/src/services/native-write-recovery.ts', 'ZoeW/src/services/supabase-rtdb.ts', 'ZoeW/src/services/supabase-write-slot.ts', 'ZoeW/src/services/supabase-server-clock.ts', 'ZoeW/src/services/supabase-docs-cache-link.ts', 'ZoeW/src/services/supabase-sdk.ts',
+    'ZoeW/src/services/native-write-recovery.ts', 'ZoeW/src/services/supabase-rtdb.ts', 'ZoeW/src/services/supabase-write-slot.ts', 'ZoeW/src/services/supabase-server-clock.ts', 'ZoeW/src/services/supabase-docs-cache-link.ts', 'ZoeW/src/services/supabase-realtime-link.ts', 'ZoeW/src/services/supabase-sdk.ts',
     'ZoeW/src/services/supabase-transport.ts', 'ZoeW/src/services/connection-flow.ts', 'ZoeW/src/services/write-journal.ts',
     'ZoeW/src/services/tx-outcome.ts', 'firebase-database.rules.json'];
 const clone = value => JSON.parse(JSON.stringify(value));

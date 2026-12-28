@@ -13,6 +13,8 @@ import { createServerClock } from './supabase-server-clock';
 export { SB_CLOCK_SKEW_WARN_MS, SB_SERVER_NOW_FRESH_MS } from './supabase-server-clock';
 import { createDocsCacheLink } from './supabase-docs-cache-link';
 export { SB_DOCS_CACHE_FIRST_SAVE_MS, SB_DOCS_CACHE_LOAD_MAX_MS, SB_DOCS_CACHE_MIN_INTERVAL_MS } from './supabase-docs-cache-link';
+import { createRealtimeLink } from './supabase-realtime-link';
+export { SB_REALTIME_RETRY_STEPS_MS, SB_SELF_ECHO_GRACE_MS } from './supabase-realtime-link';
 
 export const INVALID_PATH_RE = /[[\].#$\u0000-\u001F\u007F]/;
 const ARRAY_KEY_RE = /^(0|[1-9]\d*)$/;
@@ -24,13 +26,11 @@ export const SB_TX_MAX_RETRIES = 25;
 export const SB_RETRY_STEPS_MS = [1000, 2000, 4000, 8000, 15000, 30000];
 export const SB_POLL_REALTIME_MS = 300000;
 export const SB_POLL_FALLBACK_MS = 30000;
-export const SB_REALTIME_RETRY_STEPS_MS = [5000, 15000, 30000, 60000];
 export const SB_PULL_PAGE = 2000;
 export const SB_PULL_MAX_RESTARTS = 2;
 export const SB_OPS_PER_WRITE = 500;
 export const SB_OP_REPLAY_SAFE_MS = 24 * 60 * 60 * 1000;
 export const SB_WRITE_LOCK_PREFIX = 'zoew-sb-write:';
-export const SB_SELF_ECHO_GRACE_MS = 200;
 
 export const SB_REPLAY_REFUSAL_PROOFS = Object.freeze([
     { code: '42501', message: 'permission_denied', detail: null },
@@ -560,11 +560,6 @@ export function createSupabaseDatabase(transport, hooks, options?) {
     let retryAttempt = 0;
     let retryTimer = null;
     let pollTimer = null;
-    let realtimeHealthy = false;
-    let unsubscribeRealtime = null;
-    let realtimeGeneration = 0;
-    let realtimeRetryTimer = null;
-    let realtimeRetryAttempt = 0;
     let tenantTopic = null;
     let forbidden = null;
     let closed = false;
@@ -573,30 +568,21 @@ export function createSupabaseDatabase(transport, hooks, options?) {
     const dirtyRoots = new Set();
     let dirtyAll = true;
     let writeRpcInFlight = 0;
-    let deferredSyncSeq = 0;
-    let deferredSyncTimer: ReturnType<typeof setTimeout> | null = null;
     let barcodeHoldersRpc = true;
     const batchRpcMissing: string[] = [];
     const db: any = { _sb: true };
     const { acquireWriteSlot, wakeAllWriteSlotWaiters } = createWriteSlot((epoch) => !closed && epoch === sessionEpoch,
         () => new SbNetworkError('local session closed', true));
 
-    const clearDeferredSync = () => {
-        deferredSyncSeq = 0;
-        if (deferredSyncTimer) { clearTimeout(deferredSyncTimer); deferredSyncTimer = null; }
-    };
-    const flushDeferredSync = () => {
-        if (!deferredSyncSeq) return;
-        if (deferredSyncSeq <= cursor) {
-            clearDeferredSync();
-            return;
-        }
-        if (writeRpcInFlight === 0) {
-            const target = deferredSyncSeq;
-            clearDeferredSync();
-            if (target > cursor) requestSync();
-        }
-    };
+    const { startRealtime, stopRealtime, clearDeferredSync, flushDeferredSync, realtimeHealthy } = createRealtimeLink(transport, {
+        get closed() { return closed; },
+        get authed() { return authed; },
+        get online() { return online; },
+        get tenantTopic() { return tenantTopic; },
+        get cursor() { return cursor; },
+        get writeRpcInFlight() { return writeRpcInFlight; },
+        get pollTimer() { return pollTimer; }
+    }, requestSync, () => schedulePoll());
 
     const markDirty = (root) => { if (!dirtyAll) dirtyRoots.add(root); };
     const markAllDirty = () => { dirtyAll = true; dirtyRoots.clear(); };
@@ -1273,7 +1259,7 @@ export function createSupabaseDatabase(transport, hooks, options?) {
         pollTimer = setTimeout(() => {
             pollTimer = null;
             requestSync();
-        }, realtimeHealthy ? SB_POLL_REALTIME_MS : pollFallbackMs);
+        }, realtimeHealthy() ? SB_POLL_REALTIME_MS : pollFallbackMs);
     };
 
     const runSync = async () => {
@@ -1419,66 +1405,6 @@ export function createSupabaseDatabase(transport, hooks, options?) {
         syncWaiters.push({ resolve, reject });
         requestSync();
     });
-
-    const scheduleRealtimeRetry = () => {
-        if (realtimeRetryTimer || closed) return;
-        const step = SB_REALTIME_RETRY_STEPS_MS[Math.min(realtimeRetryAttempt++, SB_REALTIME_RETRY_STEPS_MS.length - 1)];
-        realtimeRetryTimer = setTimeout(() => {
-            realtimeRetryTimer = null;
-            if (realtimeHealthy || closed) return;
-            stopRealtime();
-            startRealtime();
-        }, step);
-    };
-
-    const startRealtime = () => {
-        if (unsubscribeRealtime || !tenantTopic || !online || closed || !authed) return;
-        const generation = ++realtimeGeneration;
-        try {
-            unsubscribeRealtime = transport.subscribe(tenantTopic, (payload) => {
-                if (generation !== realtimeGeneration) return;
-                const seq = payload && typeof payload.seq === 'number' ? payload.seq : Infinity;
-                if (seq > cursor) {
-                    if (writeRpcInFlight > 0 && Number.isFinite(seq)) {
-                        if (seq > deferredSyncSeq) deferredSyncSeq = seq;
-                        if (!deferredSyncTimer) {
-                            deferredSyncTimer = setTimeout(() => {
-                                deferredSyncTimer = null;
-                                if (writeRpcInFlight > 0) return;
-                                const target = deferredSyncSeq;
-                                deferredSyncSeq = 0;
-                                if (target > cursor) requestSync();
-                            }, SB_SELF_ECHO_GRACE_MS);
-                        }
-                    } else {
-                        requestSync();
-                    }
-                }
-            }, (status) => {
-                if (generation !== realtimeGeneration) return;
-                const healthy = status === 'SUBSCRIBED';
-                if (healthy && !realtimeHealthy) requestSync();
-                const healthChanged = healthy !== realtimeHealthy;
-                realtimeHealthy = healthy;
-                if (healthy) realtimeRetryAttempt = 0;
-                else scheduleRealtimeRetry();
-                if (healthChanged || !pollTimer) schedulePoll();
-            });
-        } catch (e) {
-            unsubscribeRealtime = null;
-            realtimeHealthy = false;
-            scheduleRealtimeRetry();
-        }
-    };
-
-    const stopRealtime = () => {
-        realtimeGeneration++;
-        realtimeHealthy = false;
-        clearDeferredSync();
-        if (realtimeRetryTimer) { clearTimeout(realtimeRetryTimer); realtimeRetryTimer = null; }
-        if (unsubscribeRealtime) { try { unsubscribeRealtime(); } catch (e) {} }
-        unsubscribeRealtime = null;
-    };
 
     const settleWrite = (w) => {
         if (w.opId) dropWrite(w.opId);

@@ -94,6 +94,32 @@ export function interruptions(name: keyof typeof TASKS, backend: Backend) {
             }
         }, LONG);
 
+        if (name === 'remove') it('កន្លែងធុងសំរាមមានកញ្ចប់ផ្សេងរួច ➜ រង់ចាំ មិនប៉ះលុយ មិនដាក់ barcode ត្រឡប់ចូលបញ្ជី', async () => {
+            await ready();
+            const { daily, monthly } = task.scenes[title].held;
+            let taken = 0;
+            for (let call = 1; call <= scene.calls; call++) {
+                lab = fromScene(scene, script, call);
+                const device = await lab.open('A'), shop = lab.shop('a');
+                let other = false;
+                lab.faults = [{ device: 'A', call, how: 'meanwhile', meanwhile: () => {
+                    const [entry] = device.app.readCleanupJournal(), now = shop.raw(ROOTS.trash);
+                    if (!entry || scene.left(device) || now && Object.keys(now).length) return;
+                    other = true;
+                    shop.seed(`${ROOTS.trash}/${entry.trashItem.id}`, { ...entry.trashItem, deletedAt: entry.trashItem.deletedAt - 1, barcode: 'C9', barcodes: { 0: { code: 'C9', cod: 1, dod: 0 } } });
+                } }];
+                await lab.finish(scene.start(device));
+                if (other) {
+                    taken++;
+                    await lab.run(20000);
+                    must(lab.books(), { history: settled.history, trash: ['C9'], daily, monthly }, lab, `ការហៅ ${call}`);
+                    expect(lab.trace.some((line) => line.includes('ការដកកំពុងរង់ចាំការផ្ទៀងជំនាន់ធុងសំរាម')), `ការហៅ ${call} សារ`).toBe(true);
+                }
+                lab.close();
+            }
+            expect(taken).toBeGreaterThan(0);
+        }, LONG);
+
         it('ឧបករណ៍ពីរធ្វើព្រមគ្នា', async () => {
             await ready();
             for (let call = 1; call <= scene.calls; call++) {

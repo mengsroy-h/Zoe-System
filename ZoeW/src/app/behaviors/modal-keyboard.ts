@@ -1280,7 +1280,7 @@ export function noteModalTouchStart(e: TouchEvent): void {
 }
 
 function keyboardButtonOf(target: EventTarget | null): HTMLButtonElement | null {
-    const el = htmlTarget(target);
+    const el = elementTarget(target);
     const button = el && typeof el.closest === 'function' ? el.closest('button') : null;
     const modal = button && !button.disabled ? button.closest('.modal') : null;
     if (!button || !modal || !modal.id || !modalIsOpen(modal.id) || composingField) return null;

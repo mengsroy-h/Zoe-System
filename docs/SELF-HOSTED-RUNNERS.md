@@ -504,7 +504,7 @@ Self-hosted compute មិនប្រើ quota នាទី GitHub-hosted; arti
 
 ៣. ចុច **Run workflow** → Branch ជ្រើស **main** → Run workflow។
 
-៤. បើក run ថ្មីមើល jobs៖ self-hosted ឬ private មានផ្នែក 1/4 ដល់ 4/4; GitHub mode លើ public មាន 1/5 ដល់ 5/5។ Shard អាចចាប់ព្រមគ្នាតាម runner capacity; jobs ភស្តុតាងបន្ថែមរបស់ workflow ដាច់ពី matrix នេះ។
+៤. បើក run ថ្មីមើល jobs៖ self-hosted ឬ private មាន ៥ job (កូដ 1/2 · 2/2 · browser 1/2 · 2/2 · Postgres 1/1); GitHub mode លើ public មាន ៨ job (កូដ 1/4 ដល់ 4/4 · browser 1/3 ដល់ 3/3 · Postgres 1/1)។ Shard អាចចាប់ព្រមគ្នាតាម runner capacity; jobs ភស្តុតាងបន្ថែមរបស់ workflow ដាច់ពី matrix នេះ។
 
 ៥. រង់ចាំគ្រប់ shard ដែល workflow បានជ្រើស និង jobs ភស្តុតាងបន្ថែមចប់។ លទ្ធផលត្រូវបៃតង ហើយ STRICT tests មិន SKIP។
 

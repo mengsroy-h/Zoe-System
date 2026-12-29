@@ -70,7 +70,7 @@ function SignLike({ disabled = false }: { disabled?: boolean }) {
                     <input id="btName" type="text" />
                     <div className="modal-btns">
                         <button type="button" id="btSign" disabled={disabled} onClick={() => { signClicks++; }}><span id="btSignLabel">✍️ Sign</span></button>
-                        <button type="button" id="btOther" onClick={() => { otherClicks++; }}>បិទ</button>
+                        <button type="button" id="btOther" onClick={() => { otherClicks++; }}><svg id="btOtherIcon" viewBox="0 0 24 24" aria-hidden="true" />បិទ</button>
                     </div>
                 </div>
             </Modal>
@@ -130,6 +130,19 @@ describe('iPhone standalone ៖ keyboard បើក ➜ ចុចប៊ូតុ�
         expect(second.defaultPrevented).toBe(true);
         expect(otherClicks).toBe(1);
         expect(signClicks).toBe(1);
+    });
+
+    it('⛔ ម្រាមដៃប៉ះចំរូប (svg) ក្នុងប៊ូតុង ➜ ប៊ូតុងនោះដំណើរការដូចប៉ះចំអក្សរ', () => {
+        setup();
+        const name = byId('btName') as HTMLInputElement;
+        name.focus();
+        keyboard(336);
+        const icon = byId('btOtherIcon') as unknown as SVGElement;
+        expect(icon instanceof HTMLElement).toBe(false);
+        const end = tap(icon, { x: 200, y: 700, t: 0 }, { x: 201, y: 701, t: 90 });
+        expect(end.defaultPrevented).toBe(true);
+        expect(otherClicks).toBe(1);
+        expect(document.activeElement).toBe(name);
     });
 
     it('⛔ click សំយោគដែល WebKit នៅតែផ្ញើក្រោយការចុចនោះ ➜ មិនចុច Sign ជាលើកទី ២ · ប៊ូតុងផ្សេង និងក្រោយ `CAUGHT_CLICK_MS` ➜ ចុចធម្មតា', () => {

@@ -1,5 +1,6 @@
 # ការត្រួតពិនិត្យស្វ័យប្រវត្តិលើរាល់ PR និង main ៖ `run-all.sh` ពេញ (រួមតេស្ត browser · RTDB emulator ពិត · Postgres ពិត)
-# បែងចែកជា ៥ ផ្នែកលើ GitHub public (៤ ផ្នែកលើ runner ២ CPU) (`RUNALL_SHARD`) ហើយរត់ស្របគ្នាទាំងអស់។ CI បៃតង = ផ្នែកទាំងអស់បៃតង។
+# បែងជា ៣ ក្រុម (`RUNALL_GROUP`) ៖ កូដ ៤ job · browser ៣ · Postgres ១ លើ GitHub public (២ · ២ · ១ លើ runner ២ CPU) (`RUNALL_SHARD`)
+# ហើយរត់ស្របគ្នាទាំងអស់។ CI បៃតង = job ទាំងអស់បៃតង។
 # ពេលធ្លាក់ ៖ `run-all.sh` រាយ `ឯកសារ:បន្ទាត់` នៃកូដ និងតេស្តនៅចុង log · ជា annotation លើបន្ទាត់កូដ · និងជាតារាងក្នុង job summary
 # (`tools/audit-tools/runall-report.cjs`)។
 #

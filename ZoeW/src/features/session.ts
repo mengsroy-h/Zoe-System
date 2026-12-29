@@ -20,7 +20,6 @@ import { resetZtoPalmRefresh } from './zto-palm-login';
 import { resetPhoneView } from './phone-view';
 import { expandedTrashGroups } from './locker';
 import { setPhoneSearchPulledUp } from '../app/behaviors/phone-search';
-import { clearSheetImportSession } from './sheet-import';
 import { ztoListSignedProbe } from './zto-list-sync';
 import { resetShopExpiry } from './shop-expiry';
 import { DB_OP_TIMEOUT_MS, withTimeout } from '../services/network';
@@ -39,7 +38,7 @@ import { loginBackendScope } from '../core/backend-scope';
 import type { BackendAuth, BackendSdk, BackendUser } from '../services/backend-types';
 import { FOUR_HOURS_MS } from '../domain/time-limits';
 import { SESSION_EXPIRED_TOAST, LOCAL_LOGOUT_UNPERSISTED_TOAST } from '../core/text';
-import { hidePhoneSuggestions, resetZtoFinalMarks, clearZtoPickupStatusStore, resetHealthCheck, resetChangePin, resetPushScheduleSession } from '../core/app-calls';
+import { hidePhoneSuggestions, resetZtoFinalMarks, clearZtoPickupStatusStore, resetHealthCheck, resetChangePin, resetPushScheduleSession, clearSheetImportSession } from '../core/app-calls';
 
 type SessionVerdict = 'unverified' | 'expired' | 'live';
 type SessionOwner = ReturnType<typeof sessionExpiryOwner>;

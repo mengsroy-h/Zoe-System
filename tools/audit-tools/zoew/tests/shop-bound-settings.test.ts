@@ -29,8 +29,9 @@ import { saveLookupApiConfig, testLookupApiConfig } from '../../../../ZoeW/src/f
 import * as customerTable from '../../../../ZoeW/src/features/customer-table';
 import { viewState } from '../../../../ZoeW/src/core/view-state';
 import * as network from '../../../../ZoeW/src/services/network';
-import { deriveSheetImportKey, readSheetImportStoredConfig, saveSheetImportConfig, refreshSheetImportStatus, runSheetImportClear } from '../../../../ZoeW/src/features/sheet-import';
+import { readSheetImportStoredConfig, saveSheetImportConfig, refreshSheetImportStatus, runSheetImportClear } from '../../../../ZoeW/src/features/sheet-import';
 import { getLookupApiConfig } from '../../../../ZoeW/src/services/lookup-mode';
+import { deriveSheetImportKey } from '../../../../ZoeW/src/features/sheet-key';
 
 const SB_URL = 'https://abcd.supabase.co';
 const FB_A = 'https://shop-a.firebaseio.com';
@@ -129,7 +130,6 @@ describe('ការតភ្ជាប់ Excel ➜ Sheet ៖ ជារបស់�
     });
 });
 
-
 describe('Deep audit ៖ លទ្ធផល encrypt ចាស់មិនឆ្លងហាង', () => {
     afterEach(() => { vi.restoreAllMocks(); securityState.lookupSecretKey = null; });
 
@@ -166,7 +166,6 @@ describe('Deep audit ៖ លទ្ធផល encrypt ចាស់មិនឆ្�
     });
 });
 
-
 describe('Deep audit ៖ សំណើចាស់ក្រោយប្តូរហាង', () => {
     afterEach(() => { vi.restoreAllMocks(); securityState.lookupSecretKey = null; sheetImportState.sheetImportKey = null; sheetImportState.sheetImportBusy = false; });
 
@@ -199,7 +198,6 @@ describe('Deep audit ៖ សំណើចាស់ក្រោយប្តូរ�
         expect(stored(SHEET_IMPORT_STORE_KEY)).toBeNull();
     });
 });
-
 
 describe('Deep audit ៖ លទ្ធផល Sheet មិនប៉ះ cache/UI ហាងថ្មី', () => {
     afterEach(() => { vi.restoreAllMocks(); sheetImportState.sheetImportBusy = false; });

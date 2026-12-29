@@ -71,6 +71,7 @@ export interface AppCalls {
     scheduleZtoFinalMarks: () => void;
     refreshPalmSignMode: () => void;
     resetHealthCheck: () => void;
+    clearSheetImportSession: () => void;
     resetChangePin: () => void;
     resetPushScheduleSession: () => void;
     proceedAfterLogin: (user: BackendUser | null, myAuthGeneration: number) => Promise<boolean>;
@@ -164,6 +165,7 @@ export const renderZtoSyncViews: AppCalls['renderZtoSyncViews'] = (...args) => a
 export const scheduleZtoStatusSweep: AppCalls['scheduleZtoStatusSweep'] = (...args) => appCall('scheduleZtoStatusSweep')(...args);
 export const scheduleZtoFinalMarks: AppCalls['scheduleZtoFinalMarks'] = (...args) => appCall('scheduleZtoFinalMarks')(...args);
 export const refreshPalmSignMode: AppCalls['refreshPalmSignMode'] = (...args) => appCall('refreshPalmSignMode')(...args);
+export const clearSheetImportSession: AppCalls['clearSheetImportSession'] = (...args) => appCall('clearSheetImportSession')(...args);
 export const resetHealthCheck: AppCalls['resetHealthCheck'] = (...args) => appCall('resetHealthCheck')(...args);
 export const resetChangePin: AppCalls['resetChangePin'] = (...args) => appCall('resetChangePin')(...args);
 export const resetPushScheduleSession: AppCalls['resetPushScheduleSession'] = (...args) => appCall('resetPushScheduleSession')(...args);

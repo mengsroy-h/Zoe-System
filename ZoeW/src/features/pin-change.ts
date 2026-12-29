@@ -15,7 +15,7 @@ import { showToast } from '../ui/toast';
 import { refreshAppLockUi } from './app-lock';
 import { clearBiometricRecord, isBiometricEnabled, refreshBiometricUi } from './biometric';
 import { PIN_MIN_LENGTH, requestPinBeforeConfig } from './pin';
-import { deriveSheetImportKey } from './sheet-import';
+import { deriveSheetImportKey } from './sheet-key';
 
 export const PIN_CHANGE_SESSION_MS = 300000;
 const PIN_HASH_KEY = 'zoew_security_pin_hash';

@@ -31,7 +31,7 @@ import { clearLookupStatus } from '../../features/auto-lookup';
 import { cancelZtoPalmSign, refreshPalmSignMode } from '../../features/zto-palm-sign';
 import { cancelZtoPalmLogin } from '../../features/zto-palm-login';
 import { cancelLicenseInvitation } from '../../features/license-invitations';
-import { resetHealthCheck } from '../../features/health-check';
+import { clearSheetImportSession, resetHealthCheck } from '../later-screens';
 import { resetChangePin } from '../../features/pin-change';
 import { resetPushScheduleSession } from '../../features/push';
 import { refreshEntryPagePanels } from '../../ui/entry-list';
@@ -105,6 +105,7 @@ export function connectAppCalls() {
         scheduleZtoFinalMarks: (...args) => scheduleZtoFinalMarks(...args),
         refreshPalmSignMode: (...args) => refreshPalmSignMode(...args),
         resetHealthCheck: (...args) => resetHealthCheck(...args),
+        clearSheetImportSession: (...args) => clearSheetImportSession(...args),
         resetChangePin: (...args) => resetChangePin(...args),
         resetPushScheduleSession: (...args) => resetPushScheduleSession(...args),
         proceedAfterLogin: (...args) => proceedAfterLogin(...args)

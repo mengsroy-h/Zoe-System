@@ -11,13 +11,13 @@ import { buildCustomerListApiUrl, clearZtoWarmSoon, lookupApiSendsHeader, lookup
 import { isPinFlowPending } from './config';
 import { lookupKeyedUrl, lookupSecretLocked } from './lookup-config';
 import { requestPinBeforeConfig, resumeInSameSession } from './pin';
-import { sheetImportCellToText, sheetImportToMoney } from './sheet-import';
 import { captureLookupOperation } from '../services/lookup-operation';
 import { decryptLookupSecret } from '../services/crypto';
 import { fetchFailureText, fetchWithTimeout, preconnectToLookupHost, retryAsync, retryTransientLookupResponse } from '../services/network';
 import { getLookupApiConfig } from '../services/lookup-mode';
 import { phoneHasDigits, phoneQueryDigits, PHONE_QUERY_PATTERN } from '../domain/phone-match';
 import type { LookupConfig } from '../services/lookup-types';
+import { sheetImportCellToText, sheetImportToMoney } from './sheet-cells';
 export type LookupScalar = string | number | null | undefined;
 
 export type CustomerRow = { barcode?: unknown; phone?: unknown; cod?: unknown; dod?: unknown };

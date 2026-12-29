@@ -21,6 +21,8 @@ let connectError: unknown;
 beforeAll(async () => {
     try {
         (await import('../../../../ZoeW/src/app/lifecycle/app-calls')).connectAppCalls();
+        // ផ្ទាំងដែល App ផ្ទុកពេលក្រោយ ➜ តេស្តឃើញវាភ្លាម ដូចក្រោយ App ផ្ទុករួច (ផ្លូវផ្ទុកពិត ៖ `lazy-screens.test.tsx`)
+        await (await import('../../../../ZoeW/src/app/later-screens')).loadLaterScreens();
     } catch (error) {
         connectError = error;
         const { registerAppCalls } = await import('../../../../ZoeW/src/core/app-calls');

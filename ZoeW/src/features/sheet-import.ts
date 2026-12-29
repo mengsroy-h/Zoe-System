@@ -14,7 +14,7 @@ import { fieldValue, openFilePicker, setFieldValue } from '../app/refs';
 import { viewState } from '../core/view-state';
 import { firebaseState, lookupState, sheetImportState } from '../core/state';
 import { appLocalStore, safeStoreSet } from '../core/storage';
-import { SHEET_IMPORT_SECRET_SALT, SHEET_IMPORT_STORE_KEY } from '../core/storage-keys';
+import { SHEET_IMPORT_STORE_KEY } from '../core/storage-keys';
 import { shopOwnsSetting, shopScope } from '../core/shop-scope';
 import { clearCustomerDataTableCache, seedCustomerTableFromImport } from './customer-table';
 import { scheduleCustomerTableSoonRefresh } from './customer-table-prefetch';
@@ -26,6 +26,8 @@ import { closeModal, openModalHelper } from '../ui/modal';
 import { drawerAction } from '../ui/page-nav';
 import { showToast } from '../ui/toast';
 import type { EncryptedSecret } from '../services/crypto';
+import { sheetImportCellToText } from './sheet-cells';
+import { deriveSheetImportKey } from './sheet-key';
 
 type SheetField = 'barcode' | 'dod' | 'cod' | 'phone';
 type SheetMapping = Record<SheetField, number>;
@@ -98,22 +100,6 @@ export const SHEET_IMPORT_PREPARE_PENDING_TEXT = 'កំពុងរកការ
 
 export const SHEET_IMPORT_UNKNOWN_TEXT = 'មិនទាន់ដឹងលទ្ធផលទេ — Sheet អាចបានទទួលរួច។ តារាងអតិថិជនក្នុងឧបករណ៍ត្រូវបានបោះចោល ហើយនឹងទាញថ្មី។ រក្សាប្រតិបត្តិការដើម ហើយផ្ទៀងផ្ទាត់ Sheet មុនប្រតិបត្តិការថ្មី។';
 
-export async function deriveSheetImportKey(pin: string) {
-    try {
-        const enc = new TextEncoder();
-        const keyMaterial = await crypto.subtle.importKey('raw', enc.encode(pin), { name: 'PBKDF2' }, false, ['deriveKey']);
-        return await crypto.subtle.deriveKey(
-            { name: 'PBKDF2', salt: enc.encode(SHEET_IMPORT_SECRET_SALT), iterations: 150000, hash: 'SHA-256' },
-            keyMaterial,
-            { name: 'AES-GCM', length: 256 },
-            false,
-            ['encrypt', 'decrypt']
-        );
-    } catch (e) {
-        return null;
-    }
-}
-
 export async function encryptSheetImportSecret(plainText: string): Promise<EncryptedSecret | null> {
     if (!sheetImportState.sheetImportKey || !plainText) return null;
     try {
@@ -180,20 +166,6 @@ export function sheetImportReadOptions(bytes: ArrayLike<number> | null | undefin
     const options: SheetReadOptions = { type: 'array' };
     if (!sheetImportIsBinaryWorkbook(bytes)) options.raw = true;
     return options;
-}
-
-export function sheetImportCellToText(value: unknown) {
-    if (value === null || value === undefined) return '';
-    if (value instanceof Date) return '';
-    if (typeof value === 'number') return isFinite(value) ? String(value) : '';
-    return String(value).trim();
-}
-
-export function sheetImportToMoney(value: unknown) {
-    if (value === null || value === undefined || value === '') return 0;
-    const n = typeof value === 'number' ? value : parseFloat(String(value).replace(/[^0-9.\-]/g, ''));
-    if (!isFinite(n)) return 0;
-    return Math.round(n * 100) / 100;
 }
 
 export const SHEET_IMPORT_COLUMN_LETTER_MAX = 12;

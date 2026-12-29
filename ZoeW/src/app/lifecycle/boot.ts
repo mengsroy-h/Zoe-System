@@ -65,6 +65,7 @@ import { listenThemeChanges } from '../../ui/theme';
 import { listenPinHashChanges } from '../../features/pin-change';
 import { setupPalmSignOutbox } from '../../features/palm-sign-outbox';
 import { resumeInterruptedCleanups } from '../../domain/cleanup-recovery';
+import { prefetchLaterScreens } from '../later-screens';
 
 export function bootApplication(scope: LifecycleScope): void {
     bootShell(scope);
@@ -83,6 +84,7 @@ export function bootApplication(scope: LifecycleScope): void {
         startGlobalDismissals(scope);
         scope.listen(window, 'scroll', sampleScrollHz, { capture: true, passive: true });
         revealAppAfterBoot();
+        prefetchLaterScreens(scope);
     });
 }
 

@@ -6943,6 +6943,33 @@
     },
     "ZoeW/src/services/listener-health.ts": {
       "policy": "zoew-app"
+    },
+    "ZoeW/src/app/lazy-screen.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/app/later-screens.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/app/components/LazyWindow.tsx": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/app/screens/sheet-import.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/app/screens/health-check.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/features/sheet-cells.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/features/sheet-key.ts": {
+      "policy": "zoew-app"
+    },
+    "tools/audit-tools/zoew/tests/bundle-split.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/lazy-screens.test.tsx": {
+      "policy": "zoew-self-verification"
     }
   }
 }

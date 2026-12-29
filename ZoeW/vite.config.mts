@@ -148,12 +148,29 @@ function auditRebindPlugin(): Plugin {
     };
 }
 
+const LATER_SCREENS_RE = /[\\/]src[\\/]app[\\/]later-screens\.ts$/;
+
+function auditEagerScreensPlugin(): Plugin {
+    return {
+        name: 'zoew-audit-eager-screens',
+        enforce: 'pre',
+        transform(code, id) {
+            if (!LATER_SCREENS_RE.test(id.split('?')[0])) return null;
+            const screens = [...code.matchAll(/^export const (\w+) = lazyScreen\('\w+', \(\) => import\('([^']+)'\)\);$/gm)];
+            if (!screens.length) throw new Error('later-screens.ts: no lazyScreen found');
+            const imports = screens.map(([, , from], i) => `import * as eager${i} from '${from}';`).join('\n');
+            const give = screens.map(([, name], i) => `${name}.give(eager${i});`).join('\n');
+            return { code: imports + '\n' + code + '\n' + give + '\n', map: null };
+        }
+    };
+}
+
 const AUDIT_BUILD = process.env.VITE_EXPOSE_GLOBALS === '1';
 const SENTRY_UPLOAD = sentryUploadForBuild(process.env, readAppVersion());
 
 export default defineConfig({
     base: './',
-    plugins: [react(), serviceWorkerPlugin(), ...(AUDIT_BUILD ? [auditRebindPlugin()] : []), ...sentrySourceMapPlugins(SENTRY_UPLOAD)],
+    plugins: [react(), serviceWorkerPlugin(), ...(AUDIT_BUILD ? [auditRebindPlugin(), auditEagerScreensPlugin()] : []), ...sentrySourceMapPlugins(SENTRY_UPLOAD)],
     resolve: {
         alias: { '@': path.resolve(ROOT, 'src') }
     },
@@ -177,7 +194,7 @@ export default defineConfig({
                 codeSplitting: {
                     groups: [
                         { name: 'preload-helper', test: /vite[\\/]preload-helper/, priority: 3 },
-                        { name: 'react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/, priority: 2 },
+                        { name: 'react', test: /node_modules[\\/](react|react-dom|scheduler|@tanstack)[\\/]/, priority: 2 },
                         { name: NATIVE_CHUNK, test: /node_modules[\\/]@(capacitor|capacitor-community|capgo)[\\/]|[\\/]src[\\/]platform[\\/]native-biometric/, priority: 1 },
                         { name: engineChunkOf(path.join(ROOT, 'src/main.tsx')), test: ENGINE_RE, priority: 0 }
                     ]

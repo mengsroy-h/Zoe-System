@@ -21,13 +21,14 @@ import { attachInfoListeners, detachInfoListeners } from '../../../../ZoeW/src/s
 import { setupAuthListener } from '../../../../ZoeW/src/features/auth';
 import { cancelActivationRetry } from '../../../../ZoeW/src/features/license';
 import { requestPinBeforeConfig } from '../../../../ZoeW/src/features/pin';
-import { openSheetImportModal, clearSheetImportSession, deriveSheetImportKey, encryptSheetImportSecret } from '../../../../ZoeW/src/features/sheet-import';
+import { openSheetImportModal, clearSheetImportSession, encryptSheetImportSecret } from '../../../../ZoeW/src/features/sheet-import';
 import { setFieldValue } from '../../../../ZoeW/src/app/refs';
 import { hashPin } from '../../../../ZoeW/src/services/crypto';
 import { installAuditActionAnnotations } from '../runtime/audit-compat';
 import { loadedScriptPromises } from '../../../../ZoeW/src/features/export';
 import { configureFixtureBackend } from './helpers/accepted-session';
 import { shopScope } from '../../../../ZoeW/src/core/shop-scope';
+import { deriveSheetImportKey } from '../../../../ZoeW/src/features/sheet-key';
 
 // គំរូដំណើរការ SW និង React ក្នុង happy-dom; មិនអះអាងថាបានបើក browser ពិត។
 const ROOT = path.resolve(process.env.BROWSER_ROUTE_ROOT || '..');

@@ -13,7 +13,6 @@ import { ChangePinModal } from './modals/ChangePinModal';
 import { ConfigModal } from './modals/ConfigModal';
 import { ConfigQrScanModal } from './modals/ConfigQrScanModal';
 import { LookupApiConfigModal } from './modals/LookupApiConfigModal';
-import { SheetImportModal } from './modals/SheetImportModal';
 import { ExchangeRateModal } from './modals/ExchangeRateModal';
 import { LoginModal } from './modals/LoginModal';
 import { ManualAdjustModal } from './modals/ManualAdjustModal';
@@ -39,7 +38,6 @@ import { MonthlyReportModal } from './modals/MonthlyReportModal';
 import { PhoneSuggestBox } from './PhoneSuggestBox';
 import { GlobalMoreMenu } from './GlobalMoreMenu';
 import { ActivationModal } from './modals/ActivationModal';
-import { HealthCheckModal } from './modals/HealthCheckModal';
 import { LockerPickerModal } from './modals/LockerPickerModal';
 import { LockerSettingsModal } from './modals/LockerSettingsModal';
 import { LocationWarningModal } from './modals/LocationWarningModal';
@@ -49,6 +47,8 @@ import { NextStepModal } from './modals/NextStepModal';
 import { AskModal } from './modals/AskModal';
 import { ToastContainer } from './ToastContainer';
 import { PdfExportPrintArea } from './PdfExportPrintArea';
+import { LazyWindow } from './LazyWindow';
+import { healthScreen, sheetScreen } from '../later-screens';
 
 export function AppShell() {
     return (
@@ -68,7 +68,7 @@ export function AppShell() {
             <ConfigModal />
             <ConfigQrScanModal />
             <LookupApiConfigModal />
-            <SheetImportModal />
+            <LazyWindow screen={sheetScreen} show={(parts) => <parts.SheetImportModal />} />
             <ExchangeRateModal />
             <LoginModal />
             <ManualAdjustModal />
@@ -94,7 +94,7 @@ export function AppShell() {
             <PhoneSuggestBox />
             <GlobalMoreMenu />
             <ActivationModal />
-            <HealthCheckModal />
+            <LazyWindow screen={healthScreen} show={(parts) => <parts.HealthCheckModal />} />
             <LockerPickerModal />
             <LockerSettingsModal />
             <LocationWarningModal />

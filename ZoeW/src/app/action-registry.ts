@@ -18,7 +18,6 @@ import { requestEditBarcodePrice, requestEditPhone } from '../features/protected
 import { saveExchangeRate } from '../features/exchange-rate';
 import { exportDataAsCsvForSheets, exportDataAsExcel, exportDataAsPDF } from '../features/export';
 import { openBatchScanModal, startBatchScan, stopBatchScan, updateBatchScanCount } from '../features/batch-scan';
-import { openHealthCheck, runHealthCheck } from '../features/health-check';
 import { toggleRememberPassword } from '../features/password-memory';
 import { submitLicenseInvitation, cancelLicenseInvitation, editLicenseInvitation } from '../features/license-invitations';
 import { submitActivationKey, repairSeatEnrollmentIdentity, prepareSeatEnrollment, clearSeatEnrollment, openSeatEnrollment, closeSeatEnrollment } from '../features/license';
@@ -35,7 +34,6 @@ import { cancelPermanentDelete, executePermanentDelete, executeRestoreItem, prom
 import { confirmPhone } from '../features/scan-action';
 import { cancelScannedRemoval, confirmScannedRemoval, setEntryScanMode } from '../features/scan-remove';
 import { drawerDiscardPendingWritesFlow, drawerResolvePriceOperationsFlow, drawerResolveScanEvidenceFlow } from '../features/pending-writes';
-import { applySheetImportHeaderRow, closeSheetImportModal, drawerSheetImportFlow, editSheetImportConfig, handleSheetImportFileInput, loadSheetImportSelectedSheet, pickSheetImportFile, renderSheetImportPreview, resetSheetImportFileSelection, runSheetImport, runSheetImportClear, saveSheetImportConfig } from '../features/sheet-import';
 import { openCollectedStatsModal, openDailyStatsModal, renameShopDevice, submitManualAdjustment } from '../features/stats-modals';
 import { cancelRestoreItem, closeRecentlyDeletedModal, filterRecentlyDeleted, promptRestoreDeletedItem, showMoreTrashRows, toggleTrashGroup, toggleTrashReasonFilter } from '../features/trash';
 import { closeZtoListSyncModal, drawerZtoListSyncFlow, importZtoListRows, openZtoListSyncModal, runZtoListSyncPreview } from '../features/zto-list-sync';
@@ -53,9 +51,21 @@ import { cancelApkUpdate, startApkUpdate } from '../features/apk-update';
 import { showMoreHistoryRows } from '../ui/history-render';
 import { clearNotifications, togglePush } from '../features/push';
 import { submitLoginForm, drawerConfigFlow, drawerLockerSettingsFlow, drawerLookupApiFlow, drawerCustomerTableFlow, drawerBiometricFlow, drawerAuthFlow, promptLogout, cancelLogout, confirmLogout } from '../features/drawer-flows';
+import { healthScreen, sheetScreen } from './later-screens';
 
 type RegisteredAction = (...args: never[]) => unknown;
 type CallableAction = (...args: unknown[]) => unknown;
+
+type SheetParts = NonNullable<ReturnType<typeof sheetScreen.ready>>;
+type HealthParts = NonNullable<ReturnType<typeof healthScreen.ready>>;
+
+function onSheet(name: Exclude<keyof SheetParts, 'SheetImportModal'>): RegisteredAction {
+    return (...args) => sheetScreen.run((parts) => { (parts[name] as RegisteredAction)(...args); });
+}
+
+function onHealth(name: Exclude<keyof HealthParts, 'HealthCheckModal'>): RegisteredAction {
+    return (...args) => healthScreen.run((parts) => { (parts[name] as RegisteredAction)(...args); });
+}
 
 export const ACTION_REGISTRY: Record<string, RegisteredAction> = Object.freeze({
     acceptAsk,
@@ -65,7 +75,7 @@ export const ACTION_REGISTRY: Record<string, RegisteredAction> = Object.freeze({
     disconnectZtoPalm,
     submitZtoPalmLogin,
     applySetupLinkFromInput,
-    applySheetImportHeaderRow,
+    applySheetImportHeaderRow: onSheet('applySheetImportHeaderRow'),
     askForgetAppLockPin,
     backToLoginForm,
     cancelApkUpdate,
@@ -86,7 +96,7 @@ export const ACTION_REGISTRY: Record<string, RegisteredAction> = Object.freeze({
     closeEditBarcodeModal,
     closeModal,
     closeRecentlyDeletedModal,
-    closeSheetImportModal,
+    closeSheetImportModal: onSheet('closeSheetImportModal'),
     closeSideDrawer,
     closeZtoListSyncModal,
     closeZtoSyncModal,
@@ -110,10 +120,10 @@ export const ACTION_REGISTRY: Record<string, RegisteredAction> = Object.freeze({
     drawerLookupApiFlow,
     drawerResolveScanEvidenceFlow,
     drawerResolvePriceOperationsFlow,
-    drawerSheetImportFlow,
+    drawerSheetImportFlow: onSheet('drawerSheetImportFlow'),
     drawerZtoAutoCloseFlow,
     drawerZtoListSyncFlow,
-    editSheetImportConfig,
+    editSheetImportConfig: onSheet('editSheetImportConfig'),
     executePermanentDelete,
     executeRestoreItem,
     explainZtoReopenLock,
@@ -129,9 +139,9 @@ export const ACTION_REGISTRY: Record<string, RegisteredAction> = Object.freeze({
     filterRecentlyDeleted,
     forgetAppLockPin,
     handleCallAction,
-    handleSheetImportFileInput,
+    handleSheetImportFileInput: onSheet('handleSheetImportFileInput'),
     importZtoListRows,
-    loadSheetImportSelectedSheet,
+    loadSheetImportSelectedSheet: onSheet('loadSheetImportSelectedSheet'),
     logoutApp,
     moreMenuClearHistory,
     moreMenuDelete,
@@ -153,7 +163,7 @@ export const ACTION_REGISTRY: Record<string, RegisteredAction> = Object.freeze({
     openDailyStatsModal,
     requestEditBarcodePrice,
     requestEditPhone,
-    openHealthCheck,
+    openHealthCheck: onHealth('openHealthCheck'),
     openLockerPicker,
     openNotifyDrawer,
     openRegisterForm,
@@ -162,21 +172,21 @@ export const ACTION_REGISTRY: Record<string, RegisteredAction> = Object.freeze({
     openViewListModal,
     openZtoListSyncModal,
     openZtoSyncModal,
-    pickSheetImportFile,
+    pickSheetImportFile: onSheet('pickSheetImportFile'),
     promptPermanentDelete,
     promptRestoreDeletedItem,
     recheckZtoPickupStatus,
     renderEntryList,
     renderLockerList,
     renderMonthlyReport,
-    renderSheetImportPreview,
+    renderSheetImportPreview: onSheet('renderSheetImportPreview'),
     requestCameraPermission,
-    resetSheetImportFileSelection,
+    resetSheetImportFileSelection: onSheet('resetSheetImportFileSelection'),
     runAppLockBiometric,
     runBiometricUnlock,
-    runHealthCheck,
-    runSheetImport,
-    runSheetImportClear,
+    runHealthCheck: onHealth('runHealthCheck'),
+    runSheetImport: onSheet('runSheetImport'),
+    runSheetImportClear: onSheet('runSheetImportClear'),
     runZtoListSyncPreview,
     saveEditedBarcodePrice,
     saveEditedPhone,
@@ -186,7 +196,7 @@ export const ACTION_REGISTRY: Record<string, RegisteredAction> = Object.freeze({
     saveLookupApiConfig,
     selectLookupMode,
     saveNewSecurityPin,
-    saveSheetImportConfig,
+    saveSheetImportConfig: onSheet('saveSheetImportConfig'),
     searchByPhone,
     selectConfigBackend,
     selectCustomLocker,

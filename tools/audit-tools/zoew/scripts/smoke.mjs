@@ -178,6 +178,54 @@ const termsOk = freshInfo.gate && !freshInfo.navbar && freshInfo.agreeDisabled;
 if (termsOk) console.log('✅ ឧបករណ៍ថ្មី ➜ ផ្ទាំងលក្ខខណ្ឌគ្របមុន App boot (គ្មាន navbar · «យល់ព្រម» បិទរហូតអានដល់ចប់)');
 else console.log('⛔ ផ្ទាំងលក្ខខណ្ឌ ៖ ' + JSON.stringify(freshInfo));
 
+/* ⛔ ផ្ទាំងដែល App ផ្ទុកពេលក្រោយ (`src/app/later-screens.ts`) លើ build ផលិតកម្មពិត ៖
+ *    (ក) ដំឡើង Service Worker រួច ➜ ផ្តាច់បណ្តាញ ➜ បើក App ឡើងវិញ ➜ ផ្ទាំងបើកបាន · (ខ) ឯកសាររបស់ផ្ទាំងបាត់ (deploy ថ្មី)
+ *    ➜ សារប្រាប់ម្តង ហើយ App នៅដើរ · (គ) ផ្ទាំងមិនត្រូវបានទាញមុន App បង្ហាញ។ */
+const HEALTH_LABEL = 'ពិនិត្យសុខភាពប្រព័ន្ធ';
+const pressHealth = (target) => target.evaluate((label) => {
+    const button = [...document.querySelectorAll('button.drawer-item')].find((one) => one.textContent.includes(label));
+    if (button) button.click();
+    return !!button;
+}, HEALTH_LABEL);
+const healthShown = () => {
+    const modal = document.getElementById('healthCheckModal');
+    return !!modal && getComputedStyle(modal).display !== 'none' && modal.getBoundingClientRect().height > 0;
+};
+const later = { offline: false, missing: false, order: [] };
+{
+    const ctx = await browser.newContext();
+    const app = await ctx.newPage();
+    await app.addInitScript(seedTermsScript(terms));
+    const seen = [];
+    app.on('request', (request) => { const hit = /\/assets\/(health-check|sheet-import)-/.exec(request.url()); if (hit) seen.push(hit[1]); });
+    await app.goto(`http://127.0.0.1:${port}/index.html`, { waitUntil: 'load' });
+    await app.waitForSelector('.app-navbar', { timeout: 15000 });
+    await app.waitForFunction(() => navigator.serviceWorker.ready.then(() => !!navigator.serviceWorker.controller), null, { timeout: 45000 });
+    later.order = seen.slice();
+    await ctx.setOffline(true);
+    await app.reload({ waitUntil: 'load' });
+    await app.waitForSelector('.app-navbar', { timeout: 15000 });
+    later.offline = await pressHealth(app) && await app.waitForFunction(healthShown, null, { timeout: 10000 }).then(() => true, () => false);
+    await ctx.close();
+}
+{
+    const ctx = await browser.newContext({ serviceWorkers: 'block' });
+    const app = await ctx.newPage();
+    const broken = [];
+    app.on('pageerror', (error) => broken.push(error.message));
+    await app.route((u) => !/^http:\/\/127\.0\.0\.1:/.test(u.href) || /\/assets\/health-check-/.test(u.pathname), (route) => route.abort('internetdisconnected'));
+    await app.addInitScript(seedTermsScript(terms));
+    await app.goto(`http://127.0.0.1:${port}/index.html`, { waitUntil: 'load' });
+    await app.waitForSelector('.app-navbar', { timeout: 15000 });
+    const pressed = await pressHealth(app);
+    const told = await app.waitForFunction(() => document.body.innerText.includes('ផ្ទុកផ្ទាំងនេះមិនបាន'), null, { timeout: 10000 }).then(() => true, () => false);
+    later.missing = pressed && told && !(await app.evaluate(healthShown)) && !broken.length && !!(await app.$('.app-navbar'));
+    await ctx.close();
+}
+const laterOk = later.offline && later.missing;
+if (laterOk) console.log('✅ ផ្ទាំងផ្ទុកពេលក្រោយ ៖ បើកបានពេលគ្មានបណ្តាញ · ឯកសារបាត់ ➜ សារម្តង App នៅដើរ (' + later.order.join(' · ') + ')');
+else console.log('⛔ ផ្ទាំងផ្ទុកពេលក្រោយ ៖ ' + JSON.stringify(later));
+
 await browser.close();
 server.close();
-process.exit(noisy.length || !bootOk || !bridgeOk || !syntaxOk || !swSplitOk || !tokenOk || !sdkGateOk || !termsOk ? 1 : 0);
+process.exit(noisy.length || !bootOk || !bridgeOk || !syntaxOk || !swSplitOk || !tokenOk || !sdkGateOk || !termsOk || !laterOk ? 1 : 0);

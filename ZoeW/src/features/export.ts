@@ -18,47 +18,66 @@ import { scanConfirmedBarcodes, scanPendingSlot } from '../domain/scan-protocol'
 import { priceValueUnproven } from '../services/row-operation-lock';
 import { showToast } from '../ui/toast';
 import { PRINT_RETURNED_EVENT, SHARE_CLOSED_NOTICE, printCurrentView, saveTextFile, saveWorkbook } from '../platform/file-output';
+import type { DeletedParcelRow, ParcelBarcode, ParcelRow } from '../domain/parcel';
+import type { CaughtFailure } from '../services/backend-types';
 
-export const EXPORT_LIBS = {
+type ScriptKey = keyof typeof EXPORT_LIBS;
+type DayValue = { cod: number; dod: number };
+type SheetCells = Record<string, { t?: string; v?: unknown; z?: string; w?: unknown; f?: unknown } | undefined>;
+type Failure = NonNullable<CaughtFailure>;
+export type ExportRow = {
+    no: number;
+    phone: string;
+    barcode: string;
+    locker: string;
+    cod: number;
+    dod: number;
+    total: number;
+    status: string;
+    scanDate: string;
+    time: string;
+};
+
+export const EXPORT_LIBS: { xlsx: { url: string; integrity?: string } } = {
     xlsx: { url: './vendor/xlsx.full.min.js' }
 };
 
-export const loadedScriptPromises = {};
+export const loadedScriptPromises: Partial<Record<ScriptKey, Promise<void>>> = {};
 
-export function exportFailureMessage(e, file = 'Excel') {
+export function exportFailureMessage(e: unknown, file = 'Excel') {
     const failed = '❌ Export ' + file + ' បរាជ័យ! ';
-    if (e && e.code === 'SCRIPT_LOAD_TIMEOUT') {
+    if (e && (e as Failure).code === 'SCRIPT_LOAD_TIMEOUT') {
         return failed + "ផ្ទុកឯកសារ Excel យូរពេក (បណ្តាញឆ្លើយមិនចេញ) — សូមសាកម្តងទៀត";
     }
-    if (e && e.code === 'SCRIPT_LOAD_FAILED') {
+    if (e && (e as Failure).code === 'SCRIPT_LOAD_FAILED') {
         return failed + ((navigator.onLine as boolean) === false
             ? "ឧបករណ៍ក្រៅបណ្ដាញ ហើយឯកសារ Excel មិនទាន់ចូល cache ទេ"
             : "ផ្ទុកឯកសារ Excel មិនបានទេ — សូម Refresh ទំព័រម្តង");
     }
-    const detail = e && e.message ? e.message : String(e);
+    const detail = e && (e as Failure).message ? (e as Failure).message as string : String(e);
     if (/ENOSPC|no space left/i.test(detail)) return failed + 'ទំហំផ្ទុកពេញ — សូមលុបរូប ឬ App ដែលមិនប្រើ រួចសាកម្តងទៀត។';
     if (/sharing is in progress/i.test(detail)) return failed + 'ផ្ទាំងចែករំលែកមុននៅបើក — សូមបិទវា រួចសាកម្តងទៀត។';
     return failed + detail;
 }
 
-export function loadScriptOnce(key) {
+export function loadScriptOnce(key: ScriptKey) {
     if (loadedScriptPromises[key]) return loadedScriptPromises[key];
     const lib = EXPORT_LIBS[key];
     const SCRIPT_LOAD_TIMEOUT_MS = 25000;
     const pending = new Promise<void>((resolve, reject) => {
         let settled = false;
-        let timer = null;
+        let timer: ReturnType<typeof setTimeout> | null = null;
         const stop = () => {
             if (timer === null) return;
             clearTimeout(timer);
             timer = null;
         };
-        const failWith = (code, message) => {
+        const failWith = (code: string, message: string) => {
             if (settled) return;
             settled = true;
             stop();
             if (loadedScriptPromises[key] === pending) delete loadedScriptPromises[key];
-            const err: any = new Error(message);
+            const err: Error & { code?: string } = new Error(message);
             err.code = code;
             reject(err);
         };
@@ -112,7 +131,7 @@ export function getExportFilenameBase() {
 
 export function buildExportRows() {
     const filteredData = getFilteredDataByDate();
-    const rows = [];
+    const rows: ExportRow[] = [];
     let rowNum = 0;
     filteredData.forEach(item => {
         if (item.pricePending && priceValueUnproven(item)) throw new Error('ការកែតម្លៃមិនទាន់ផ្ទៀងបញ្ចប់ — សូមរង់ចាំមុន Export');
@@ -142,7 +161,7 @@ export function buildExportRows() {
 function exportRowsForRequest() {
     try { return buildExportRows(); }
     catch (error) {
-        showToast('⚠️ ' + (error?.message || 'មិនអាចផ្ទៀងទិន្នន័យសម្រាប់ Export បានទេ។'));
+        showToast('⚠️ ' + ((error as Error | null | undefined)?.message || 'មិនអាចផ្ទៀងទិន្នន័យសម្រាប់ Export បានទេ។'));
         return null;
     }
 }
@@ -151,7 +170,7 @@ export const EXPORT_HEADERS = ['ល.រ', 'លេខទូរស័ព្ទ', '
 
 export const EXPORT_TEXT_COLUMN_INDEXES = [1, 2];
 
-export function forceSheetTextCells(ws, rowCount, columnIndexes) {
+export function forceSheetTextCells(ws: SheetCells, rowCount: number, columnIndexes: readonly number[]) {
     const cols = Array.isArray(columnIndexes) ? columnIndexes : [];
     const cellCount = ws && typeof ws === 'object' ? Object.keys(ws).length : 0;
     const rows = Math.min(Math.floor(rowCount), cellCount);
@@ -169,7 +188,7 @@ export function forceSheetTextCells(ws, rowCount, columnIndexes) {
     }
 }
 
-export function forceExportTextCells(ws, rowCount) {
+export function forceExportTextCells(ws: SheetCells, rowCount: number) {
     forceSheetTextCells(ws, rowCount, EXPORT_TEXT_COLUMN_INDEXES);
 }
 
@@ -278,7 +297,7 @@ export function beginPdfPrint(filenameBase: string) {
     }
 }
 
-function failPdfPrint(e, owner) {
+function failPdfPrint(e: unknown, owner: object | null) {
     if (!owner || pdfPrintOwner !== owner) return;
     restoreAfterPdfExport();
     if (window.ZoeErrors) ZoeErrors.capture(e, { context: 'Native print failed:' });
@@ -295,16 +314,16 @@ export function exportDataAsCsvForSheets() {
     const rows = exportRowsForOutput();
     if (!rows) return;
 
-    const csvEscape = (val) => {
+    const csvEscape = (val: unknown) => {
         let s = String(val === undefined || val === null ? '' : val);
         if (/[",\r\n]/.test(s)) s = '"' + s.replace(/"/g, '""') + '"';
         return s;
     };
-    const sheetsText = (val) => {
+    const sheetsText = (val: unknown) => {
         const s = String(val === undefined || val === null ? '' : val);
         return s === '' ? '' : '="' + s.replace(/"/g, '""') + '"';
     };
-    const csvSafeText = (val) => {
+    const csvSafeText = (val: unknown) => {
         const s = String(val === undefined || val === null ? '' : val);
         return /^[=+\-@\t\r\n＝＋－＠]/.test(s) ? "'" + s : s;
     };
@@ -324,15 +343,15 @@ export function exportDataAsCsvForSheets() {
     });
 }
 
-export function uncollectedBarcodeValue(entry) {
+export function uncollectedBarcodeValue(entry: Pick<ParcelBarcode, 'cod' | 'dod'> | null | undefined): DayValue | null {
     if (!entry || typeof entry !== 'object') return null;
     return { cod: statsMoney(entry.cod), dod: statsMoney(entry.dod) };
 }
 
-export function uncollectedItemValue(item, skipKeys?) {
+export function uncollectedItemValue(item: ParcelRow & { isDeducted?: boolean } | null | undefined, skipKeys?: Set<string> | null) {
     const out = { cod: 0, dod: 0 };
     if (!item || typeof item !== 'object') return out;
-    const add = (source) => {
+    const add = (source: Pick<ParcelBarcode, 'cod' | 'dod'>) => {
         const value = uncollectedBarcodeValue(source);
         if (!value) return;
         out.cod += value.cod;
@@ -348,7 +367,7 @@ export function uncollectedItemValue(item, skipKeys?) {
     return out;
 }
 
-export function trashDeductionLanded(item, date) {
+export function trashDeductionLanded(item: DeletedParcelRow | null | undefined, date: string) {
     if (!item || typeof item.id !== 'string' || typeof item.deletedAt !== 'number' || !isFinite(item.deletedAt)) return false;
     const record = dataState.dailyRevenueData && dataState.dailyRevenueData[date];
     const entry = ledgerDedOf(record, item.id);
@@ -356,8 +375,8 @@ export function trashDeductionLanded(item, date) {
 }
 
 export function uncollectedValueByDate() {
-    const out = {};
-    const restoring = new Map();
+    const out: Partial<Record<string, DayValue>> = {};
+    const restoring = new Map<string, Set<string>>();
     (Array.isArray(dataState.deletedItems) ? dataState.deletedItems : []).forEach((source) => {
         if (!source || typeof source !== 'object' || !source.restoreClaim || typeof source.id !== 'string') return;
         restoring.set(source.id, new Set((Array.isArray(source.barcodes) ? source.barcodes : []).filter(Boolean).map((b) => barcodeRegistryKey(b.code))));
@@ -380,8 +399,8 @@ export function uncollectedValueByDate() {
     return out;
 }
 
-export function collectedValueOf(ledgerCod, ledgerDod, uncollected) {
-    const open = (uncollected && typeof uncollected === 'object') ? uncollected : {};
+export function collectedValueOf(ledgerCod: unknown, ledgerDod: unknown, uncollected: Partial<DayValue> | null | undefined) {
+    const open: Partial<DayValue> = (uncollected && typeof uncollected === 'object') ? uncollected : {};
     const cod = Math.round(Math.max(0, statsMoney(ledgerCod) - statsMoney(open.cod)) * 100) / 100;
     const dod = Math.round(Math.max(0, statsMoney(ledgerDod) - statsMoney(open.dod)) * 100) / 100;
     return { cod: cod, dod: dod, total: Math.round((cod + dod) * 100) / 100 };
@@ -403,12 +422,12 @@ export function pickupStatsAreMeasurable(scope = '') {
     return !dbListenerViewIsStale(DB_LISTENER_KEY_DAILY_PICKUP) && dailyScopeLoaded(scope);
 }
 
-export function collectedMoneyText(dollar, measurable) {
+export function collectedMoneyText(dollar: unknown, measurable: unknown) {
     if (!measurable) return MONTHLY_REPORT_UNKNOWN;
     return '$' + statsMoney(dollar).toFixed(2);
 }
 
-export function collectedRielText(dollar, measurable) {
+export function collectedRielText(dollar: unknown, measurable: unknown) {
     if (!measurable) return VIEW_NOT_MEASURABLE_TEXT;
     return monthlyReportRiel(statsMoney(dollar)).toLocaleString() + ' ៛';
 }

@@ -7,6 +7,14 @@ import { isNativeAndroid, isNativeApp } from '../platform/native';
 import { openModalHelper } from '../ui/modal';
 import { proceedAfterLogin } from './license';
 import { fetchWithTimeout } from '../services/network';
+type SeatIdentity = { publicKey: unknown };
+type SeatClient = {
+    createIdentity(app: string, keyId: string): Promise<unknown>;
+    loadIdentity(app: string, keyId: string): Promise<SeatIdentity | null>;
+    fingerprint(publicKey: unknown): Promise<string>;
+    invitationEnrollmentRequest(app: string, keyId: string, inviteId: string, target: string): Promise<Enrollment>;
+    signInvitationCommand(app: string, keyId: string, command: Record<string, unknown>): Promise<Record<string, unknown>>;
+};
 
 const ENDPOINT = 'https://zoew.netlify.app/.netlify/functions/license-invitations';
 const AUDIENCE = 'https://zoew.netlify.app';
@@ -17,7 +25,7 @@ type Pending = { inviteId: string; target: string; expiresAt: number; enrollment
 let operation: { current: () => boolean; abort: AbortController; storageKey?: string } | null = null;
 let timer: ReturnType<typeof setTimeout> | null = null;
 let attempt = 0;
-let activationOwner: typeof operation = null;
+let activationOwner: { current: () => boolean; abort: AbortController; storageKey?: string } | null = null;
 let pendingLink: { code: string; at: number } | null = null;
 let pendingStorageKey: string | null = null;
 
@@ -134,7 +142,7 @@ async function enrollmentBinding(enrollment: Enrollment) {
     return { requestId, verificationCode: String(BigInt('0x' + requestId) % BigInt(100000000)).padStart(8, '0') };
 }
 
-function client() { return (window as any).ZoeSeatClient; }
+function client() { return (window as unknown as { ZoeSeatClient: SeatClient }).ZoeSeatClient; }
 
 export async function requestLicenseInvitation(resumeOnly = false) {
     if (operation?.current() || viewState.activationBusy || viewState.seatEnrollmentBusy || viewState.backendKind !== 'firebase' || !firebaseState.auth?.currentUser || !openModalIds().includes('activationModal')) return;
@@ -238,7 +246,7 @@ export async function requestLicenseInvitation(resumeOnly = false) {
             if (latestFingerprint !== pending.enrollment.fingerprint) throw new Error('invitation-identity');
             viewState.activationBusy = true;
             activationOwner = op;
-            let rejectActivation: () => void;
+            let rejectActivation: (() => void) | undefined;
             const aborted = new Promise<never>((_resolve, reject) => {
                 rejectActivation = () => reject(new Error('invitation-timeout'));
                 op.abort.signal.onabort = rejectActivation;

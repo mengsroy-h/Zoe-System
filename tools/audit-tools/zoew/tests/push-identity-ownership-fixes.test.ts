@@ -197,7 +197,7 @@ async function metadataSdk(readToken:()=>Promise<string|null>,cached=metadataJwt
  const transport={url:BASE,restoreSession:async()=>session,accessToken:vi.fn(readToken),onSession:(callback:any)=>{emit=callback;return()=>{};},onForeignSession:()=>()=>{},
   signOut:async()=>{emit('SIGNED_OUT',null);},signIn:async()=>{session={accessToken:metadataJwt(1,{sub:'metadata-b'}).token,user:{id:'metadata-b',email:'b@users.zoew.invalid'}};return session;},
   setPersistence:()=>{},rpc:async()=>[row],readAccount:()=>({uid:session.user.id,row}),writeAccount:()=>{},close:vi.fn()};
- const sdk=createSupabaseSdk(()=>transport,{onListenerError:()=>{},onAccountBlocked:()=>{},onSessionEnded:()=>{},onTxOutcomeUnknown:()=>{},docsCache:null});
+ const sdk=createSupabaseSdk((()=>transport) as any,{onListenerError:()=>{},onAccountBlocked:()=>{},onSessionEnded:()=>{},onTxOutcomeUnknown:()=>{},docsCache:null});
  const app=sdk.initializeApp({supabaseUrl:BASE,supabaseKey:'sb_publishable_metadata_synthetic'}),auth=sdk.getAuth(app);
  await vi.waitFor(()=>expect(auth.currentUser?.uid).toBe('metadata-a'));
  return {sdk,app,auth,transport,ended:SB_SESSION_ENDED_TEXT};

@@ -122,7 +122,7 @@ describe('G6 ៖ adapter ព្រមានពេលម៉ោងទូរស័�
             ping: async () => true,
             subscribe: () => () => {}
         };
-        const db = createSupabaseDatabase(transport, {
+        const db = createSupabaseDatabase(transport as any, {
             onListenerError: () => {}, onSynced: () => {}, onForbidden: () => {}, onTxOutcomeUnknown: () => {},
             onClockSkew: (ms: number) => { skews.push(ms); }
         }, { retryStepsMs: [5, 10], pollFallbackMs: 30 });

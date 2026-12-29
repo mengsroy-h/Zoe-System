@@ -31,7 +31,7 @@ describe('កូនសោ RTDB ដែលដូច prototype', () => {
             ping: async () => true,
             subscribe: () => () => {}
         };
-        const db = createSupabaseDatabase(transport, {}, { pollFallbackMs: 600000 });
+        const db = createSupabaseDatabase(transport as any, {} as any, { pollFallbackMs: 600000 });
         db.setTenantTopic('zoe:t1');
     db.setAuthed(true, 'scope');
         try {
@@ -58,7 +58,7 @@ describe('កូនសោ RTDB ដែលដូច prototype', () => {
             ping: async () => true,
             subscribe: () => () => {}
         };
-        const db = createSupabaseDatabase(transport, {}, { pollFallbackMs: 600000 });
+        const db = createSupabaseDatabase(transport as any, {} as any, { pollFallbackMs: 600000 });
         db.setTenantTopic('zoe:t1');
     db.setAuthed(true, 'scope');
         try {

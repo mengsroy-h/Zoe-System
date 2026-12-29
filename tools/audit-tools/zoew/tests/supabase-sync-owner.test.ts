@@ -10,7 +10,7 @@ describe('pull sync owns tenant and authenticated scope across awaits', () => {
       const replyA = deferred<any>(), replyB = deferred<any>();
       let calls = 0;
       const hooks = { onListenerError: vi.fn(), onSynced: vi.fn(), onForbidden: vi.fn(), onTxOutcomeUnknown: vi.fn() };
-      const db = createSupabaseDatabase({ rpc: async () => (++calls === 1 ? replyA.promise : replyB.promise), subscribe: () => () => {} }, hooks);
+      const db = createSupabaseDatabase({ rpc: async () => (++calls === 1 ? replyA.promise : replyB.promise), subscribe: () => () => {} } as any, hooks as any);
       db.setTenantTopic('zoe:A'); db.setAuthed(true, 'scope-A');
       const seen: any[] = [];
       db.onValue(db.ref(HIST), (snap: any) => seen.push(snap.val()));
@@ -25,7 +25,7 @@ describe('pull sync owns tenant and authenticated scope across awaits', () => {
       const result = db.snapshotState(); db.close('test');
       expect(leaked).toBe(false);
       expect(callsBeforeB).toBeGreaterThan(1);
-      expect(result.docs[HIST + '/private-B'].v).toEqual({ shop: 'B' });
+      expect((result.docs[HIST + '/private-B'] as any).v).toEqual({ shop: 'B' });
       expect(result.docs[HIST + '/private-A']).toBeUndefined();
     });
   }
@@ -35,7 +35,7 @@ describe('pull sync owns tenant and authenticated scope across awaits', () => {
     const db = createSupabaseDatabase({ rpc: async (fn: string, args: any) => {
       if (fn === 'zoe_write_v2') { expect.soft(args.p_expected_tenant).toBe(tenant); writes.push({ tenant, ops: args.p_ops }); return { ok: true, docs: [] }; }
       return { seq: 1, more: false, reset: true, tenant, now: Date.now(), rows: [] };
-    }, subscribe: () => () => {} }, { onListenerError: vi.fn(), onSynced: vi.fn(), onForbidden: vi.fn(), onTxOutcomeUnknown: vi.fn() });
+    }, subscribe: () => () => {} } as any, { onListenerError: vi.fn(), onSynced: vi.fn(), onForbidden: vi.fn(), onTxOutcomeUnknown: vi.fn() } as any);
     db.setTenantTopic('zoe:A'); db.setAuthed(true, 'same-user'); await turn(); db.goOffline();
     const write = db.set(db.ref(HIST + '/private-A'), { shop: 'A' }).then(() => 'committed', () => 'refused');
     await turn(); tenant = 'B'; db.setTenantTopic('zoe:B'); db.goOnline();
@@ -47,7 +47,7 @@ describe('pull sync owns tenant and authenticated scope across awaits', () => {
     const db = createSupabaseDatabase({ rpc: async (fn: string, args: any) => {
       if (fn === 'zoe_write_v2') { expect.soft(args.p_expected_tenant).toBe(tenant); writes.push(tenant); return writes.length === 1 ? first.promise : { ok: true, docs: [] }; }
       return { seq: 1, more: false, reset: true, tenant, now: Date.now(), rows: [] };
-    }, subscribe: () => () => {} }, { onListenerError: vi.fn(), onSynced: vi.fn(), onForbidden: vi.fn(), onTxOutcomeUnknown: vi.fn() });
+    }, subscribe: () => () => {} } as any, { onListenerError: vi.fn(), onSynced: vi.fn(), onForbidden: vi.fn(), onTxOutcomeUnknown: vi.fn() } as any);
     db.setTenantTopic('zoe:A'); db.setAuthed(true, 'same-user'); await turn();
     const tx = db.runTransaction(db.ref(HIST + '/private-A'), () => ({ shop: 'A' })).then(() => 'committed', () => 'refused');
     await turn(); expect(writes).toEqual(['A']);
@@ -61,7 +61,7 @@ describe('pull sync owns tenant and authenticated scope across awaits', () => {
       const db = createSupabaseDatabase({ rpc: async (fn: string, args: any) => {
         if (fn === 'zoe_write_v2') { expect.soft(args.p_expected_tenant).toBe(tenant); writes++; return sent.promise; }
         return { seq: 1, more: false, reset: true, tenant, now: Date.now(), rows: [] };
-      }, subscribe: () => () => {} }, { onListenerError: vi.fn(), onSynced: vi.fn(), onForbidden: vi.fn(), onTxOutcomeUnknown: vi.fn() });
+      }, subscribe: () => () => {} } as any, { onListenerError: vi.fn(), onSynced: vi.fn(), onForbidden: vi.fn(), onTxOutcomeUnknown: vi.fn() } as any);
       db.setTenantTopic('zoe:A'); db.setAuthed(true, 'same-user'); await turn();
       const ref = db.ref(HIST + '/private-A');
       const running = transaction ? db.runTransaction(ref, () => ({ shop: 'A' })) : db.set(ref, { shop: 'A' });
@@ -69,7 +69,7 @@ describe('pull sync owns tenant and authenticated scope across awaits', () => {
       tenant = 'B'; db.setTenantTopic('zoe:B'); await turn();
       sent.resolve({ ok: true, docs: [{ r: HIST, k: 'private-A', v: { shop: 'A' }, s: 90 }] });
       const verdict = await running; await turn(); const snapshot = db.snapshotState(); db.close('test');
-      if (transaction) expect(verdict.committed).toBe(true);
+      if (transaction) expect((verdict as any).committed).toBe(true);
       expect(snapshot.docs[HIST + '/private-A']).toBeUndefined();
     });
   }

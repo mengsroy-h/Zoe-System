@@ -1,5 +1,5 @@
 import { openIdbStore } from '../core/idb-store';
-type CachedDocs = { v: number; scope: string; tenant: string; cursor: number; docs: Array<[string, string, unknown, number]> };
+export type CachedDocs = { v: number; scope: string; tenant: string; cursor: number; docs: Array<[string, string, unknown, number]> };
 type RawCache = { [Field in keyof CachedDocs]?: unknown } | null | undefined;
 type SettleDone = (value: unknown) => boolean;
 

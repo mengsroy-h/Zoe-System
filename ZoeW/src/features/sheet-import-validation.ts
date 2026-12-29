@@ -1,4 +1,5 @@
-export function sheetImportMoneyShape(value): any {
+
+type MoneyShape = { text?: string; mark?: string; dot?: string; comma?: string; negative?: boolean };export function sheetImportMoneyShape(value: unknown): MoneyShape | null {
     if (typeof value !== 'string') return null;
     let text = value.trim().replace(/[០-៩]/g, function (digit) { return String(digit.charCodeAt(0) - 0x17e0); });
     if (!text) return { text: '0', mark: '', negative: false };
@@ -18,7 +19,7 @@ export function sheetImportMoneyShape(value): any {
     if (body.indexOf('-') !== -1) return null;
     let commas = body.split(',').length - 1;
     let dots = body.split('.').length - 1;
-    let shape = null;
+    let shape: MoneyShape | null = null;
     if (!commas && !dots) {
         shape = { text: body, mark: '' };
     } else if (!commas || !dots) {
@@ -48,7 +49,7 @@ export function sheetImportMoneyShape(value): any {
     if (shape) shape.negative = negative;
     return shape;
 }
-export function sheetImportStrictMoney(value, decimalMark) {
+export function sheetImportStrictMoney(value: unknown, decimalMark: string) {
     if (value === null || value === undefined || value === '') return 0;
     if (typeof value === 'number') return Number.isSafeInteger(Math.round(value * 100)) ? Math.round(value * 100) / 100 : null;
     let shape = sheetImportMoneyShape(value);
@@ -60,19 +61,19 @@ export function sheetImportStrictMoney(value, decimalMark) {
     let cents = Math.round((shape.negative ? -n : n) * 100);
     return Number.isSafeInteger(cents) ? cents / 100 : null;
 }
-export function sheetImportMoneyDecimalMark(values) {
+export function sheetImportMoneyDecimalMark(values: unknown[]) {
     let seen = '';
     for (let i = 0; i < values.length; i++) {
         if (typeof values[i] !== 'string' || values[i] === '') continue;
         let shape = sheetImportMoneyShape(values[i]);
-        let mark = shape ? shape.mark : '';
+        let mark = shape ? shape.mark as string : '';
         if (!mark) continue;
         if (seen && seen !== mark) return '';
         seen = mark;
     }
     return seen;
 }
-function detectDelimitedTextSeparator(text) {
+function detectDelimitedTextSeparator(text: string) {
     let sample = String(text).slice(0, 1024), candidates = [',', '\t', ';', '|'];
     let counts = [0, 0, 0, 0], quoted = false;
     for (let i = 0; i < sample.length; i++) {
@@ -88,7 +89,7 @@ function detectDelimitedTextSeparator(text) {
     return candidates[best];
 }
 
-export function validateDelimitedTextQuotes(text, delimiterHint) {
+export function validateDelimitedTextQuotes(text: string, delimiterHint: string) {
     let body = String(text).replace(/^\uFEFF/, '');
     let hint = /^sep=([^\r\n])(\r\n|\r|\n)/i.exec(body);
     let delimiter = hint ? hint[1] : delimiterHint;

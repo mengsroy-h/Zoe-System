@@ -48,8 +48,8 @@ async function boot(answer: (fn: string, args: any) => any, options: { rows?: an
             if (options.pull) await options.pull();
             return { seq: 5, more: false, reset: args.p_since === 0, head: 5, tenant: 'A', now: Date.now(), rows: args.p_since ? [] : [{ r: H, k: 'old', v: { id: 'old' }, s: 5 }] };
         }
-    }, { onListenerError: vi.fn(), onSynced: vi.fn(), onForbidden: vi.fn(), onTxOutcomeUnknown: vi.fn(), onWriteRecovery: vi.fn(), writeSessionWitness: options.witness },
-    { pollFallbackMs: 600000, rpcTimeoutMs: 600000, retryStepsMs: [RETRY], writeJournal: options.rows ? memoryJournal(options.rows) : null });
+    } as any, { onListenerError: vi.fn(), onSynced: vi.fn(), onForbidden: vi.fn(), onTxOutcomeUnknown: vi.fn(), onWriteRecovery: vi.fn(), writeSessionWitness: options.witness } as any,
+    { pollFallbackMs: 600000, rpcTimeoutMs: 600000, retryStepsMs: [RETRY], writeJournal: options.rows ? memoryJournal(options.rows) : null } as any);
     databases.push(db);
     const views: any[] = [];
     const links: boolean[] = [];

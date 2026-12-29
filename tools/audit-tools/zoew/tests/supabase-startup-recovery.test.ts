@@ -76,7 +76,7 @@ function fixture(order: 'pull-first' | 'account-first', options: { noSession?: b
             throw new Error('Unexpected synthetic RPC ' + fn);
         }
     };
-    const sdk = createSupabaseSdk(() => transport, { docsCache: null, writeJournal: journal,
+    const sdk = createSupabaseSdk((() => transport) as any, { docsCache: null, writeJournal: journal,
         onListenerError: vi.fn(), onAccountBlocked: vi.fn(), onSessionEnded: vi.fn(), onTenantChanged: vi.fn(),
         dbOptions: { pollFallbackMs: 600000, retryStepsMs: [10], rpcTimeoutMs: 5000 } });
     const config = { supabaseUrl: URL, supabaseKey: 'sb_publishable_synthetic' };

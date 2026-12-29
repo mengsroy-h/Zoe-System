@@ -313,7 +313,7 @@ describe('A821 · ស្វែងរកក្នុងធុងសំរាម',
     const group = { phone: '022222222', codes: ['SPXKH0855221'] };
     it.each([['0222', true], ['+855 22 222 222', true], ['85522222222', true], ['022-222-222', true], [KHMER('0222'), true], ['spxkh085', true], ['', true],
         ['0333', false], ['spx222', false], ['p2', false], ['+', false]])('«%s» ➜ %s', (query, found) => {
-        expect(trashGroupMatchesQuery(group, String(query).trim().toLowerCase())).toBe(found);
+        expect(trashGroupMatchesQuery(group as any, String(query).trim().toLowerCase())).toBe(found);
     });
 });
 

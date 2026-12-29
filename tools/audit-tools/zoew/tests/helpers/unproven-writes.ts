@@ -193,7 +193,7 @@ export function supabaseLife({ hang = false, read = () => [] as any[], write, ro
         sent.push({ fn, ...copy(args) });
         if (hang) await never();
         return write ? write(fn, args) : { ok: true, docs: [], now: now(), seq: 1 + sent.length };
-    } }, { onListenerError: () => {}, onSynced: () => {}, onForbidden: () => {}, onTxOutcomeUnknown: () => {}, onWriteRecovery: (note: any) => { notes.push(note); } },
+    } } as any, { onListenerError: () => {}, onSynced: () => {}, onForbidden: () => {}, onTxOutcomeUnknown: () => {}, onWriteRecovery: (note: any) => { notes.push(note); } } as any,
     { writeJournal: journal, pollFallbackMs: 10 ** 9, retryStepsMs: [1], rpcTimeoutMs: 1000, registryPurge: { intent: boundedRegistryPurgeIntent, hash: registryPurgeBindingHash }, ...(owned ? { unprovenWrite: unprovenWriteOwner } : {}) } as any);
     db.setTenantTopic(TOPIC);
     db.setAuthed(true, SCOPE);

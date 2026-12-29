@@ -7,6 +7,7 @@ import { lookupApiIsPalm } from './customer-table-prefetch';
 import { getLookupApiConfig, openLookupApiConfigModal } from './lookup-config';
 import { requestPinBeforeConfig } from './pin';
 import { closeModal, openModalHelper } from '../ui/modal';
+import type { MaybeLookupConfig } from '../services/lookup-types';
 
 export const NEXT_STEP_WAIT_MAX_MS = 10 * 60 * 1000;
 
@@ -18,7 +19,7 @@ export function noteSetupLinkConnected() {
     safeStoreSet(appSessionStore, NEXT_STEP_SESSION_KEY, '1');
 }
 
-export function lookupIsReady(cfg) {
+export function lookupIsReady(cfg: MaybeLookupConfig) {
     if (!cfg || !cfg.enabled || !cfg.url) return false;
     return !lookupApiIsPalm(cfg) || !!(cfg.palmTokenEnc || cfg.palmShared);
 }

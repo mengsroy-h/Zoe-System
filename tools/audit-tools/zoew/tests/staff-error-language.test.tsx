@@ -198,12 +198,13 @@ describe('កន្លែងដែលបង្ហាញ `.message` របស់�
     it('កន្លែងថ្មីត្រូវមានហេតុផលក្នុងបញ្ជីនេះ', () => {
         const src = resolve(process.cwd(), 'src');
         const found = new Set<string>();
+        const bare = (node: ts.Expression): ts.Expression => ts.isParenthesizedExpression(node) || ts.isAsExpression(node) ? bare(node.expression) : node;
         for (const name of readdirSync(src, { recursive: true }) as string[]) {
             if (!/\.tsx?$/.test(name)) continue;
             const file = ts.createSourceFile(name, readFileSync(resolve(src, name), 'utf8'), ts.ScriptTarget.Latest, true);
             const raw = (node: ts.Node): boolean => {
                 if (ts.isBinaryExpression(node) && /^[=!]==?$/.test(node.operatorToken.getText())) return false;
-                if (ts.isPropertyAccessExpression(node) && node.name.text === 'message' && /^(?:e|err|error)$/.test(node.expression.getText())) return true;
+                if (ts.isPropertyAccessExpression(node) && node.name.text === 'message' && /^(?:e|err|error)$/.test(bare(node.expression).getText())) return true;
                 return ts.forEachChild(node, (child) => raw(child) || undefined) === true;
             };
             const visit = (node: ts.Node, owner: string) => {

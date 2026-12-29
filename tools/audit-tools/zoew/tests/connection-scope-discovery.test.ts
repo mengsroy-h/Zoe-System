@@ -17,7 +17,7 @@ function shopLab(cachedAccount: any) {
       if (fn === 'zoe_write_v2') { expect.soft(args.p_expected_tenant).toBe('A'); seq++; const row = { r: args.p_ops[0].p[0], k: args.p_ops[0].p[1], v: args.p_ops[0].v, s: seq }; docs.push(row); return { ok: true, docs: [row], now: Date.now() }; }
       return { ok: true };
     } };
-  const sdk = withConnectionOwnership(createSupabaseSdk(() => transport, { onTenantChanged: vi.fn(), onListenerError: vi.fn(), docsCache: null, writeJournal: null }));
+  const sdk = withConnectionOwnership(createSupabaseSdk(() => transport, { onTenantChanged: vi.fn(), onListenerError: vi.fn(), docsCache: null, writeJournal: null } as any));
   const app = sdk.initializeApp({ supabaseUrl: 'https://abcdefghijklmnopqrst.supabase.co', supabaseKey: 'sb_publishable_test' });
   return { sdk, app, auth: sdk.getAuth(app), db: sdk.getDatabase(app), account: (row: any) => account(row) };
 }

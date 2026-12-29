@@ -45,7 +45,7 @@ describe('actual App tenant-change handler invalidates previous async feature fl
     const transport = { restoreSession: async () => ({ accessToken: 'test-token', user: { id: 'same-user' } }),
       readAccount: () => ({ uid: 'same-user', row: { tenant_id: 'A', status: 'active' } }),
       writeAccount() {}, onSession: () => () => {}, rpc: async () => [{ tenant_id: tenant, status: 'active' }], close() {} };
-    const sdk = createSupabaseSdk(() => transport, { onTenantChanged: changed, onListenerError: vi.fn(), docsCache: null });
+    const sdk = createSupabaseSdk((() => transport) as any, { onTenantChanged: changed, onListenerError: vi.fn(), docsCache: null } as any);
     const app = sdk.initializeApp({ supabaseUrl: 'https://abcdefghijklmnopqrst.supabase.co', supabaseKey: 'sb_publishable_test' });
     const auth = sdk.getAuth(app);
     for (let i = 0; i < 30; i++) await Promise.resolve();

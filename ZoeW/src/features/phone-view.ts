@@ -10,6 +10,7 @@ import { isPinFlowPending } from './config';
 import { autoPrintPhoneLabel, resetLabelPrinterSession } from './label-printer';
 import { requestPinBeforeConfig } from './pin';
 import { scanQueueActive, scanQueueState } from './scan-queue';
+import type { DeletedParcelRow, ParcelBarcode, ParcelRow } from '../domain/parcel';
 
 export const PHONE_VIEW_RECENT_MAX = 3;
 export const PHONE_VIEW_TAIL_DIGITS = 4;
@@ -67,17 +68,17 @@ function putPhoneViewEntry(entry: PhoneViewEntry) {
         : [entry, ...entries.filter((e) => e.code.toUpperCase() !== entry.code.toUpperCase())].slice(0, PHONE_VIEW_RECENT_MAX);
 }
 
-function phoneViewMoney(value): number {
+function phoneViewMoney(value: unknown): number {
     const n = Math.round((Number(value) || 0) * 100) / 100;
     return Number.isFinite(n) && n > 0 ? n : 0;
 }
 
-function phoneOf(raw): string {
+function phoneOf(raw: unknown): string {
     const phone = normalizeStoredPhone(raw === null || raw === undefined ? '' : String(raw));
     return phone && phone !== 'គ្មានលេខ' ? phone : '';
 }
 
-function lockerOf(...values): string {
+function lockerOf(...values: unknown[]): string {
     for (const value of values) {
         const text = String(value || '').trim();
         if (text && text.toUpperCase() !== 'N/A') return text;
@@ -85,12 +86,12 @@ function lockerOf(...values): string {
     return '';
 }
 
-function barcodeIn(item, key: string) {
+function barcodeIn(item: ParcelRow | DeletedParcelRow | null | undefined, key: string): ParcelBarcode | null {
     if (!item || !Array.isArray(item.barcodes)) return null;
     return item.barcodes.find((b) => b && String(b.code || '').trim().toUpperCase() === key) || null;
 }
 
-function hitOf(item, barcode): PhoneViewHit {
+function hitOf(item: ParcelRow | DeletedParcelRow, barcode: ParcelBarcode): PhoneViewHit {
     return { phone: phoneOf(item.phone), locker: lockerOf(barcode.locker, item.locker), cod: phoneViewMoney(barcode.cod), dod: phoneViewMoney(barcode.dod), date: String(item.scanDate || '') };
 }
 
@@ -183,7 +184,7 @@ function lookupPhone(seq: number, code: string, partial: PhoneViewHit | null) {
     });
 }
 
-export function showScannedPhone(raw): boolean {
+export function showScannedPhone(raw: unknown): boolean {
     const code = String(raw === null || raw === undefined ? '' : raw).trim();
     if (!code) return false;
     const key = code.toUpperCase();
@@ -191,15 +192,15 @@ export function showScannedPhone(raw): boolean {
     if (shown && shown.state === 'wait') return false;
     const seq = ++phoneViewSeq;
     const item = dataState.scanHistory.find((i) => !!barcodeIn(i, key));
-    const historyHit = item ? hitOf(item, barcodeIn(item, key)) : null;
+    const historyHit = item ? hitOf(item, barcodeIn(item, key) as ParcelBarcode) : null;
     if (historyHit && historyHit.phone) {
-        showPhone(seq, code, historyHit, 'history', barcodeIn(item, key).isClosed ? '✅ កញ្ចប់នេះយករួចហើយ' : '');
+        showPhone(seq, code, historyHit, 'history', (barcodeIn(item, key) as ParcelBarcode).isClosed ? '✅ កញ្ចប់នេះយករួចហើយ' : '');
         return true;
     }
     if (!historyHit) {
         const trashItem = dataState.deletedItems.find((i) => !!barcodeIn(i, key));
         if (trashItem) {
-            const trashHit = hitOf(trashItem, barcodeIn(trashItem, key));
+            const trashHit = hitOf(trashItem, barcodeIn(trashItem, key) as ParcelBarcode);
             showWarning(seq, code, '🗑️ កញ្ចប់នេះនៅក្នុងធុងសំរាម' + (trashHit.phone ? '' : ' · គ្មានលេខទូរស័ព្ទ'), trashHit, 'trash');
             return false;
         }

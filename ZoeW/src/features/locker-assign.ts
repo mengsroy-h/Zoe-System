@@ -13,8 +13,10 @@ import { renderLockerList } from '../ui/entry-list';
 import { refreshCurrentHistoryView } from '../ui/history-refresh';
 import { closeModal, openModalHelper } from '../ui/modal';
 import { showToast } from '../ui/toast';
+import type { BackendTransactionResult } from '../services/backend-types';
+import type { ParcelBarcode } from '../domain/parcel';
 
-export function handleLockerScan(code) {
+export function handleLockerScan(code: unknown) {
     const key = lockerCodeKey(code);
     if (!key) return;
     if (!isValidLockerName(uiState.activeLocker)) {
@@ -79,7 +81,7 @@ export function confirmLocationChange() {
     if (code) assignLockerToEntry(code);
 }
 
-export async function assignLockerToEntry(code) {
+export async function assignLockerToEntry(code: unknown) {
     const key = lockerCodeKey(code);
     const entry = uiState.lockerBarcodeIndex[key];
     if (!entry) {
@@ -129,11 +131,11 @@ export async function assignLockerToEntry(code) {
     let rowBusy = false;
     let reported = false;
 
-    const applyLockerTo = (item) => {
+    const applyLockerTo = (item: ParcelRow) => {
         const match = barcodeEntriesOf(item.barcodes).find((e) => e.barcode && typeof e.barcode === 'object' && lockerCodeKey(e.barcode.code) === key);
         if (!match) return item;
         normalizeBarcodesOf(item);
-        const target = item.barcodes.find((b) => lockerCodeKey(b.code) === key);
+        const target = (item.barcodes as ParcelBarcode[]).find((b) => lockerCodeKey(b.code) === key);
         if (!target) return item;
         target.locker = targetLocker;
         target.lockerUpdatedAt = ts;
@@ -152,7 +154,7 @@ export async function assignLockerToEntry(code) {
         if (updatedBy) barcode.lockerUpdatedBy = updatedBy;
     };
 
-    const reportResult = (result, late) => {
+    const reportResult = (result: BackendTransactionResult<ParcelRow>, late: boolean) => {
         if (reported) return;
         reported = true;
         if (!assignIsCurrent()) return;
@@ -169,7 +171,7 @@ export async function assignLockerToEntry(code) {
         safeFocusScanner();
     };
 
-    const reportFailure = (err) => {
+    const reportFailure = (err: unknown) => {
         if (reported) return;
         reported = true;
         if (!assignIsCurrent()) return;
@@ -194,7 +196,7 @@ export async function assignLockerToEntry(code) {
         const result = await withTimeout(writePromise, 12000, 'Save timed out');
         reportResult(result, false);
     } catch (err) {
-        if (err && err.message === 'Save timed out') {
+        if (err && (err as Error).message === 'Save timed out') {
             writePromise.then((result) => reportResult(result, true), reportFailure);
             showToast('⏳ កំពុងរក្សាទុកទីតាំង… សូមកុំស្កេន Barcode នេះម្ដងទៀត។');
             return;

@@ -135,7 +135,7 @@ async function openSession() {
     const journal = { put: (row: any) => { rows.set(row.opId, copy(row)); return true; },
         list: (scope: string, topic: string) => [...rows.values()].filter((row) => row.scope === scope && row.topic === topic).map(copy),
         remove: (_scope: string, _topic: string, id: string) => { rows.delete(id); return true; } };
-    const db: any = createSupabaseDatabase(engine(), hook, { writeJournal: journal, retryStepsMs: [5], pollFallbackMs: 600000 });
+    const db: any = createSupabaseDatabase(engine() as any, hook as any, { writeJournal: journal, retryStepsMs: [5], pollFallbackMs: 600000 } as any);
     const sdk: any = { __supabase: true, tenantScope: () => 'A', ref: (d: any, path?: string) => d.ref(path), get: (ref: any) => ref._db.get(ref),
         set: (ref: any, value: any) => ref._db.set(ref, value), update: (ref: any, values: any) => ref._db.update(ref, values),
         runTransaction: (ref: any, fn: any) => ref._db.runTransaction(ref, fn), increment: (delta: number) => new SbIncrement(delta) };

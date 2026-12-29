@@ -73,8 +73,8 @@ describe('អត្ថបទប្រភព ៖ ស្អាត · ពិដា�
         expect(itemOriginOf(it1, 'ZT0001')).toBe('Shopee SHPE');
         expect(itemOriginOf(it1, 'zt0001')).toBe('Shopee SHPE');
         expect(itemOriginOf(item('b', ['X']), 'X')).toBe('');
-        expect(itemOriginOf({ origins: 'x' }, 'X')).toBe('');
-        expect(itemOriginOf({ origins: ['a'] }, '0')).toBe('');
+        expect(itemOriginOf({ origins: 'x' } as any, 'X')).toBe('');
+        expect(itemOriginOf({ origins: ['a'] } as any, '0')).toBe('');
         expect(itemOriginOf(null, 'X')).toBe('');
     });
 

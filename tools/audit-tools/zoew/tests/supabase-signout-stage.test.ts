@@ -56,7 +56,7 @@ function memCache() {
 }
 
 function open(srv: ReturnType<typeof fakeServer>, cache: ReturnType<typeof memCache>, ev: { synced: number }) {
-    const db: any = createSupabaseDatabase(srv.transport, { onListenerError: () => {}, onSynced: () => { ev.synced++; }, onForbidden: () => {}, onTxOutcomeUnknown: () => {} },
+    const db: any = createSupabaseDatabase(srv.transport as any, { onListenerError: () => {}, onSynced: () => { ev.synced++; }, onForbidden: () => {}, onTxOutcomeUnknown: () => {} } as any,
         { pullPage: 2, retryStepsMs: [20, 40], pollFallbackMs: 600000, docsCache: cache, docsCacheFirstSaveMs: 5, docsCacheMinIntervalMs: 5 });
     const seen: { view: any } = { view: 'unset' };
     db.onValue(db.ref(HIST), (s: any) => { seen.view = s.val(); });

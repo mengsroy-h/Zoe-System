@@ -1,5 +1,5 @@
 import { elapsedSince } from '../core/elapsed';
-import type { SbFailure, SbNode, SbOp, SupabaseRpc, SupabaseSessionView, SupabaseWriteReply } from './supabase-types';
+import type { PendingWrite, SbFailure, SbNode, SbOp, SupabaseDatabase, SupabaseReference, SupabaseRpc, SupabaseSessionView, SupabaseWriteReply } from './supabase-types';
 import type { WriteJournalIntent } from './write-journal';
 import { txDisconnectResolving } from './tx-disconnect';
 import {
@@ -27,12 +27,12 @@ export interface TransactionView extends SupabaseSessionView {
 }
 
 export type TransactionTools = {
-    db: { get: (ref: TransactionReference) => Promise<{ _node: SbNode }> };
+    db: Pick<SupabaseDatabase, 'get'>;
     hooks: { onListenerError: (error: unknown) => void; onTxOutcomeUnknown: (path: string[], topic: string | null) => void };
     writeJournal: { list: (scope: string, topic: string) => JournalRow[]; remove: (scope: string, topic: string, opId: string) => boolean } | null;
-    ledgerRules: { update: (value: unknown, intent: LedgerIntent) => unknown } | null;
+    ledgerRules: { update(value: unknown, intent: LedgerIntent): unknown } | null;
     retrySteps: number[];
-    pending: unknown[];
+    pending: PendingWrite[];
     rpc: SupabaseRpc;
     assertWritable: (name: string, path: string[]) => void;
     writeSessionWitness: () => () => boolean;
@@ -44,7 +44,7 @@ export type TransactionTools = {
     requireCompanionRetry: () => void;
     holdWrite: (opId: string) => Promise<void> | undefined;
     dropWrite: (opId: string) => void | Promise<void>;
-    waitDeps: (write: unknown) => Promise<void>;
+    waitDeps: (write: PendingWrite) => Promise<void>;
     waitForWriteRecovery: () => Promise<void>;
     waitForLink: () => Promise<void>;
     syncFresh: () => Promise<unknown>;
@@ -101,7 +101,7 @@ export function runTransaction(view: TransactionView, tools: TransactionTools, r
                 base = cloneCanonical(serverValueAt(path));
             } else {
                 await waitForLink();
-                const snap = await db.get(ref);
+                const snap = await db.get(ref as unknown as SupabaseReference) as unknown as SbSnapshot;
                 base = cloneCanonical(snap._node);
             }
             for (let attempt = 0; attempt < SB_TX_MAX_RETRIES; attempt++) {

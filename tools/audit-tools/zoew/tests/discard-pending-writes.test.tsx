@@ -104,7 +104,7 @@ it.each([
   const db = createSupabaseDatabase({ subscribe: () => () => {}, rpc: async (fn: string, args: any) => {
     if (fn === 'zoe_write_v2') { expect.soft(args.p_expected_tenant).toBe('A'); writes.push(args); return { ok: true, docs: [], now: Date.now() }; }
     return { seq: 1, more: false, reset: true, tenant: 'A', now: Date.now(), rows: [] };
-  } }, { onListenerError: vi.fn(), onSynced: vi.fn(), onForbidden: vi.fn(), onTxOutcomeUnknown: vi.fn() }, { writeJournal: journal });
+  } } as any, { onListenerError: vi.fn(), onSynced: vi.fn(), onForbidden: vi.fn(), onTxOutcomeUnknown: vi.fn() } as any, { writeJournal: journal } as any);
   db.setTenantTopic('zoe:A'); db.setAuthed(true, 'project|user'); await turn();
   const before = await verdictOf(db.set(db.ref('zoew_settings/exchange_rate'), 4200));
   expect(writes).toEqual([]);

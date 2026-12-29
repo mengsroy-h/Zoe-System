@@ -108,7 +108,7 @@ function fixture() {
                 throw new Error('Unexpected fixture RPC: ' + fn);
             }
         };
-        const sdk = withConnectionOwnership(createSupabaseSdk(() => transport, {
+        const sdk = withConnectionOwnership(createSupabaseSdk((() => transport) as any, {
             onListenerError: (e: any) => errors.push(String(e.message || e)), onTenantChanged() {},
             onAccountBlocked() {}, docsCache: null, writeJournal: journal,
             ledgerCompanion: LEDGER_COMPANION_RULES,

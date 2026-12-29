@@ -22,6 +22,8 @@ import { hapticScan } from '../platform/haptics';
 import { closeModal, openModalHelper } from '../ui/modal';
 import { showToast } from '../ui/toast';
 import { reportPalmSignRefusal } from '../services/palm-sign-report';
+import type { ParcelBarcode, ParcelRow } from '../domain/parcel';
+import type { LookupConfig, MaybeLookupConfig } from '../services/lookup-types';
 
 const pendingPalmSignPhotos = new Map<string, { current: () => boolean }>();
 
@@ -53,10 +55,10 @@ async function runPool<T>(items: T[], limit: number, work: (item: T) => Promise<
     await Promise.all(Array.from({ length: Math.min(limit, items.length) }, lane));
 }
 
-function sameCustomerOpenRows(item) {
+function sameCustomerOpenRows(item: ParcelRow | null | undefined) {
     const phone = item?.phone;
     if (typeof phone !== 'string' || !phone || phone === 'គ្មានលេខ') return [];
-    return dataState.scanHistory.filter((row) => row && row.id !== item.id && row.phone === phone && Array.isArray(row.barcodes)
+    return dataState.scanHistory.filter((row) => row && row.id !== (item as ParcelRow).id && row.phone === phone && Array.isArray(row.barcodes)
         && !rowOperationActive(row) && !itemHasRestoreMarkers(row) && !row.clearClaim && !itemHasLiveTrashClaim(row, getServerNow()))
         .sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0) || String(b.scanDate || '').localeCompare(String(a.scanDate || '')));
 }
@@ -113,17 +115,17 @@ export function openZtoPalmSign(itemId: string, barcode?: string) {
     const order: string[] = [];
     const itemOf: Record<string, string> = {};
     const dayOf: Record<string, string> = {};
-    const take = (row, code: string) => {
+    const take = (row: ParcelRow, code: string) => {
         if (Object.prototype.hasOwnProperty.call(itemOf, code)) return;
         order.push(code);
-        itemOf[code] = row.id;
+        itemOf[code] = row.id as string;
         dayOf[code] = typeof row.scanDate === 'string' ? row.scanDate : '';
     };
-    codes.forEach((code) => take(item, code));
+    codes.forEach((code) => take(item as ParcelRow, code as string));
     if (!barcode) {
         const pending = palmSignJobCodes();
         for (const row of sameCustomerOpenRows(item)) {
-            for (const b of row.barcodes) if (b && !b.isClosed && typeof b.code === 'string' && b.code && !pending.has(b.code)) take(row, b.code);
+            for (const b of row.barcodes as ParcelBarcode[]) if (b && !b.isClosed && typeof b.code === 'string' && b.code && !pending.has(b.code)) take(row, b.code);
         }
     }
     primeScanFeedback();
@@ -441,11 +443,11 @@ export async function dispatchPalmSignCode(code: string, approval?: PalmSignConf
     palmSignState.dispatching = { ...palmSignState.dispatching, [code]: true };
     let result: PalmSignResult | null = null;
     try {
-        const headers = { ...await headersFor(op.cfg), 'Content-Type': 'application/json' };
+        const headers = { ...await headersFor(op.cfg as LookupConfig), 'Content-Type': 'application/json' };
         if (!current() || !itemHoldsOpen(op.itemFor(code), code)) return;
         const out = await requestPalmSignWithConfirmation((body) => {
             if (!itemHoldsOpen(op.itemFor(code), code)) throw new Error('palm:pending');
-            return fetchWithTimeout(endpoint(op.cfg, 'sign'), { method: 'POST', headers,
+            return fetchWithTimeout(endpoint(op.cfg as LookupConfig, 'sign'), { method: 'POST', headers,
                 body: JSON.stringify(body) }, 45000, 'Palm dispatch timed out', (r) => r.json().catch(() => null));
         },
         { barcode: code, stage: 'dispatch', signMan: '', requestId: palmSignState.requestId,
@@ -524,7 +526,7 @@ async function sendPalmSign(codes: string[], approval?: PalmSignConfirmation, wa
                     palmSignState.signWaiting = [...new Set(palmSignState.signWaiting.concat(job.code))];
                     return;
                 }
-                result = { code: job.code, state: 'failed', message: error?.message === 'outbox:duplicate'
+                result = { code: job.code, state: 'failed', message: (error as Error | null | undefined)?.message === 'outbox:duplicate'
                     ? '⚠️ កញ្ចប់នេះមានការងារ Sign រង់ចាំ ឬត្រូវសង្គ្រោះរួច។ សូមពិនិត្យបញ្ជី Sign និងការងារត្រូវសង្គ្រោះក្នុងឧបករណ៍នេះ។'
                     : '⚠️ រក្សារូប និងការងារ Sign មិនបាន។ សូមពិនិត្យទំហំផ្ទុក និងបញ្ជី Sign រង់ចាំ។' };
             }
@@ -551,8 +553,8 @@ export function setPalmSignName(value: string) {
     palmSignState.flush();
 }
 
-function palmSessionLapsed(cfg) {
-    return Number(cfg?.palmExpiresAt) > 0 && Number(cfg.palmExpiresAt) <= getServerNow();
+function palmSessionLapsed(cfg: MaybeLookupConfig) {
+    return Number(cfg?.palmExpiresAt) > 0 && Number((cfg as LookupConfig).palmExpiresAt) <= getServerNow();
 }
 
 async function renewPalmSignSession(op: ReturnType<typeof operation>) {
@@ -575,8 +577,8 @@ export async function checkZtoPalmSignStages() {
     let statusFailure = '';
     let rejected: string[] = [];
     const askStages = async (codes: string[]) => {
-        const headers = { ...await headersFor(op.cfg), 'Content-Type': 'application/json' };
-        const url = endpoint(op.cfg, 'sign');
+        const headers = { ...await headersFor(op.cfg as LookupConfig), 'Content-Type': 'application/json' };
+        const url = endpoint(op.cfg as LookupConfig, 'sign');
         await runPool(codes, PALM_SIGN_STATUS_CONCURRENCY, async (code) => {
             if (!op.current()) return false;
             const statusItem = dataState.scanHistory.find((row) => row.id === op.itemFor(code));

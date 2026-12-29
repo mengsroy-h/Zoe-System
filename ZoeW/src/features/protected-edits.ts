@@ -5,7 +5,7 @@ import { openEditModal } from './entry-ops';
 import { captureAuthDatabaseGuard, openExchangeRateModal } from './exchange-rate';
 import { requestPinBeforeConfig } from './pin';
 
-export function requestEditBarcodePrice(itemId?, code?) {
+export function requestEditBarcodePrice(itemId?: string, code?: string) {
     const blocked = barcodeMoneyEditBlockText(dataState.scanHistory.find((item) => item.id === itemId), code);
     if (blocked) { showToast(blocked); return; }
     const isCurrent = captureAuthDatabaseGuard();
@@ -14,7 +14,7 @@ export function requestEditBarcodePrice(itemId?, code?) {
     }, 'editBarcodePrice');
 }
 
-export function requestEditPhone(id?) {
+export function requestEditPhone(id?: string) {
     const isCurrent = captureAuthDatabaseGuard();
     requestPinBeforeConfig(() => {
         if (isCurrent()) openEditModal(id);

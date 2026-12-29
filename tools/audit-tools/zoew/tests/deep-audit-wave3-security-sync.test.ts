@@ -238,10 +238,10 @@ it('M-09a/b៖ Supabase runTransaction មិនត្រូវ resend zoe_write
         put: (row: any) => { journalRows.set(row.opId, JSON.parse(JSON.stringify(row))); return true; },
         remove: (_scope: string, _topic: string, opId: string) => { journalRows.delete(opId); return true; }
     };
-    const db = createSupabaseDatabase(transport, {
+    const db = createSupabaseDatabase(transport as any, {
         onListenerError: () => {}, onSynced: () => {}, onForbidden: () => {},
         onTxOutcomeUnknown: (p: string[]) => { unknownPaths.push(p.join('/')); }
-    }, { retryStepsMs: [50, 100, 600000], pollFallbackMs: 600000, rpcTimeoutMs: 1000, writeJournal });
+    } as any, { retryStepsMs: [50, 100, 600000], pollFallbackMs: 600000, rpcTimeoutMs: 1000, writeJournal } as any);
     db.setTenantTopic('zoe:t1');
     db.setAuthed(true, 'scope');
     let ready = false;
@@ -275,7 +275,7 @@ it('M-09a/b៖ Supabase runTransaction មិនត្រូវ resend zoe_write
     expect(maxConcurrentPulls).toBe(1);
     expect(abaResult?.txOutcome).toBe('unknown');
     expect(unknownPaths).toContain('ledger/d1');
-    expect(db.snapshotState().docs['other/k1']?.v).toEqual({ ok: 1 });
+    expect((db.snapshotState().docs['other/k1'] as any).v).toEqual({ ok: 1 });
     expect(pullCalls).toBeGreaterThan(pullsBefore);
 
     mode = 'drop';

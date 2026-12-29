@@ -79,7 +79,7 @@ describe('Supabase ZTO import performance & contention regressions', () => {
                 throw new Error('Unexpected RPC ' + fn);
             }
         };
-        const db: any = createSupabaseDatabase(transport, hooks(), { retryStepsMs: [40], pollFallbackMs: 600000, rpcTimeoutMs: 5000 });
+        const db: any = createSupabaseDatabase(transport as any, hooks() as any, { retryStepsMs: [40], pollFallbackMs: 600000, rpcTimeoutMs: 5000 });
         try {
             db.setTenantTopic(TOPIC);
             db.setAuthed(true, SCOPE);
@@ -142,7 +142,7 @@ describe('Supabase ZTO import performance & contention regressions', () => {
             }
         };
 
-        const db: any = createSupabaseDatabase(transport, hooks(), { deltaPull: true, pollFallbackMs: 600000, retryStepsMs: [10], rpcTimeoutMs: 5000 });
+        const db: any = createSupabaseDatabase(transport as any, hooks() as any, { deltaPull: true, pollFallbackMs: 600000, retryStepsMs: [10], rpcTimeoutMs: 5000 });
         let settingsView: any = null;
         db.onValue(db.ref('zoew_settings'), (snap: any) => { settingsView = snap.val(); });
         try {
@@ -204,7 +204,7 @@ describe('Supabase ZTO import performance & contention regressions', () => {
                 throw new Error('Unexpected RPC ' + fn);
             }
         };
-        const db: any = createSupabaseDatabase(transport, hooks(), { pollFallbackMs: 600000, rpcTimeoutMs: 5000 });
+        const db: any = createSupabaseDatabase(transport as any, hooks() as any, { pollFallbackMs: 600000, rpcTimeoutMs: 5000 });
         const seen: any[] = [];
         db.onValue(db.ref('big'), (s: any) => seen.push(s.val()));
         try {
@@ -538,7 +538,7 @@ describe('Supabase ZTO import performance & contention regressions', () => {
                     throw new Error('Unexpected RPC ' + fn);
                 }
             };
-            const db: any = createSupabaseDatabase(transport, hooks(), { pollFallbackMs: 600000, rpcTimeoutMs: 5000 });
+            const db: any = createSupabaseDatabase(transport as any, hooks() as any, { pollFallbackMs: 600000, rpcTimeoutMs: 5000 });
             let settingsSnap: any = 'unset';
             db.onValue(db.ref('zoew_settings'), (s: any) => { settingsSnap = s.val(); });
             try {
@@ -613,7 +613,7 @@ describe('Supabase ZTO import performance & contention regressions', () => {
             }
             return new Response(JSON.stringify({ code: 'PGRST202', message: fn }), { status: 404 });
         });
-        const db: any = createSupabaseDatabase(tRetry, hooks(), { retryStepsMs: [5, 10], pollFallbackMs: 600000, rpcTimeoutMs: 5000 });
+        const db: any = createSupabaseDatabase(tRetry, hooks() as any, { retryStepsMs: [5, 10], pollFallbackMs: 600000, rpcTimeoutMs: 5000 });
         try {
             db.setTenantTopic(TOPIC);
             db.setAuthed(true, SCOPE);
@@ -665,7 +665,7 @@ describe('Supabase ZTO import performance & contention regressions', () => {
                 throw new Error('Unexpected RPC ' + fn);
             }
         };
-        const db: any = createSupabaseDatabase(transport, hooks(), { pollFallbackMs: 600000, rpcTimeoutMs: 5000 });
+        const db: any = createSupabaseDatabase(transport as any, hooks() as any, { pollFallbackMs: 600000, rpcTimeoutMs: 5000 });
         try {
             db.setTenantTopic(TOPIC);
             db.setAuthed(true, SCOPE);

@@ -17,7 +17,7 @@ vi.mock('../../../../ZoeW/src/services/supabase-rtdb', async (original) => ({
 }));
 vi.mock('../../../../ZoeW/src/services/supabase-backend', async () => {
     const { createSupabaseSdk } = await import('../../../../ZoeW/src/services/supabase-sdk');
-    return { createZoeSupabaseSdk: (env: any) => createSupabaseSdk(() => ({ close() {} }), env) };
+    return { createZoeSupabaseSdk: (env: any) => createSupabaseSdk((() => ({ close() {} })) as any, env) };
 });
 import { loadSupabaseFb } from '../../../../ZoeW/src/services/firebase-init';
 

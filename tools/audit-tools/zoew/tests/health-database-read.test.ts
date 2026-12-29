@@ -140,7 +140,7 @@ describe('អានសុខភាព Database ពី Server មិនមែន 
     it.each([true, false])('Supabase adapter ពិត អាន zoe_read ជោគជ័យ=%s', async success => {
         supabase();
         const rpc = vi.fn(async () => { if (!success) throw new SbRpcError('denied', '42501', 403, ''); return { docs: [] }; });
-        const database = createSupabaseDatabase({ rpc }, {});
+        const database = createSupabaseDatabase({ rpc } as any, {} as any);
         closeDatabase = () => database.close('test');
         firebaseState.db = database;
         sdk.ref = (_database, path) => database.ref(path); sdk.get = vi.fn(ref => database.get(ref));
@@ -154,7 +154,7 @@ describe('អានសុខភាព Database ពី Server មិនមែន 
         const rpc = vi.fn(async () => ({ docs: [{ r: 'zoew_barcode_registry', k: '__zoew_liveness__', v: true, s: 4 }], now: Date.now() + 600000 }));
         const onClockSkew = vi.fn();
         const ping = vi.fn(async () => true);
-        const database = createSupabaseDatabase({ rpc, ping }, { onClockSkew });
+        const database = createSupabaseDatabase({ rpc, ping } as any, { onClockSkew } as any);
         closeDatabase = () => database.close('test');
         firebaseState.db = database;
         sdk.ref = (_database, path) => database.ref(path);

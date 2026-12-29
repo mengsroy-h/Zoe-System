@@ -8,26 +8,28 @@ import { verifyStoredPin } from '../services/crypto';
 import { askInApp } from '../ui/ask';
 import { showToast } from '../ui/toast';
 import { isNativeApp } from '../platform/native';
+export type BiometricRecord = { mode: string; credentialId: string; wrapped: { iv: string; data: string } };
+type PrfResults = { prf?: { enabled?: boolean; results?: { first?: BufferSource | null } | null } | null } | null | undefined;
 
 export const BIOMETRIC_PRF_SALT = 'zoew-biometric-pin-wrap-v1';
 
-export function bytesToB64(buf) {
+export function bytesToB64(buf: ArrayBuffer | Uint8Array) {
     const bytes = new Uint8Array(buf);
     let out = '';
     for (let i = 0; i < bytes.length; i++) out += String.fromCharCode(bytes[i]);
     return btoa(out);
 }
 
-export function b64ToBytes(b64) {
+export function b64ToBytes(b64: string) {
     const raw = atob(b64);
     const bytes = new Uint8Array(raw.length);
     for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
     return bytes;
 }
 
-export function readBiometricRecord() {
+export function readBiometricRecord(): BiometricRecord | null {
     try {
-        const raw = appLocalStore.getItem(BIOMETRIC_STORAGE_KEY);
+        const raw = (appLocalStore as Storage).getItem(BIOMETRIC_STORAGE_KEY);
         if (!raw) return null;
         const rec = JSON.parse(raw);
         if (!rec || typeof rec.credentialId !== 'string' || !rec.credentialId) return null;
@@ -39,9 +41,9 @@ export function readBiometricRecord() {
     }
 }
 
-export function writeBiometricRecord(rec) {
+export function writeBiometricRecord(rec: BiometricRecord) {
     try {
-        appLocalStore.setItem(BIOMETRIC_STORAGE_KEY, JSON.stringify(rec));
+        (appLocalStore as Storage).setItem(BIOMETRIC_STORAGE_KEY, JSON.stringify(rec));
         return true;
     } catch (e) {
         return false;
@@ -50,7 +52,7 @@ export function writeBiometricRecord(rec) {
 
 export function clearBiometricRecord() {
     try {
-        appLocalStore.removeItem(BIOMETRIC_STORAGE_KEY);
+        (appLocalStore as Storage).removeItem(BIOMETRIC_STORAGE_KEY);
         if (isNativeApp()) import('../platform/native-biometric').then((m) => m.nativeForgetPin(), () => {});
         return true;
     } catch (e) {
@@ -74,14 +76,14 @@ export async function biometricPlatformAvailable() {
     }
 }
 
-export async function wrapPinWithRawKey(pin, rawKey) {
+export async function wrapPinWithRawKey(pin: string, rawKey: Uint8Array<ArrayBuffer>) {
     const key = await crypto.subtle.importKey('raw', rawKey, { name: 'AES-GCM' }, false, ['encrypt']);
     const iv = crypto.getRandomValues(new Uint8Array(12));
     const cipher = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(pin));
     return { iv: bytesToB64(iv), data: bytesToB64(cipher) };
 }
 
-export async function unwrapPinWithRawKey(wrapped, rawKey) {
+export async function unwrapPinWithRawKey(wrapped: BiometricRecord['wrapped'], rawKey: Uint8Array<ArrayBuffer>) {
     try {
         const key = await crypto.subtle.importKey('raw', rawKey, { name: 'AES-GCM' }, false, ['decrypt']);
         const plain = await crypto.subtle.decrypt(
@@ -95,12 +97,12 @@ export async function unwrapPinWithRawKey(wrapped, rawKey) {
     }
 }
 
-export function biometricPrfFirst(results) {
+export function biometricPrfFirst(results: PrfResults) {
     const first = results && results.prf && results.prf.results && results.prf.results.first;
-    return first ? new Uint8Array(first) : null;
+    return first ? new Uint8Array(first as ArrayBuffer) : null;
 }
 
-export async function biometricPrfEval(credentialId) {
+export async function biometricPrfEval(credentialId: string) {
     const assertion = await navigator.credentials.get({
         publicKey: {
             challenge: crypto.getRandomValues(new Uint8Array(32)),
@@ -111,10 +113,10 @@ export async function biometricPrfEval(credentialId) {
             extensions: { prf: { eval: { first: new TextEncoder().encode(BIOMETRIC_PRF_SALT) } } }
         }
     });
-    return biometricPrfFirst(assertion && (assertion as any).getClientExtensionResults());
+    return biometricPrfFirst(assertion && (assertion as PublicKeyCredential).getClientExtensionResults());
 }
 
-export async function biometricPrfBytes(credentialId) {
+export async function biometricPrfBytes(credentialId: string) {
     try {
         return await biometricPrfEval(credentialId);
     } catch (e) {
@@ -122,7 +124,7 @@ export async function biometricPrfBytes(credentialId) {
     }
 }
 
-export async function enrollBiometricRecord(pin) {
+export async function enrollBiometricRecord(pin: string): Promise<BiometricRecord | null> {
     if (isNativeApp()) {
         const nativeBiometric = await import('../platform/native-biometric');
         await nativeBiometric.nativeStorePin(pin);
@@ -150,10 +152,10 @@ export async function enrollBiometricRecord(pin) {
         }
     });
     if (!credential) return null;
-    const credentialId = bytesToB64((credential as any).rawId);
-    let ext: any = {};
+    const credentialId = bytesToB64((credential as PublicKeyCredential).rawId);
+    let ext: NonNullable<PrfResults> = {};
     try {
-        ext = (credential as any).getClientExtensionResults() || {};
+        ext = (credential as PublicKeyCredential).getClientExtensionResults() || {};
     } catch (e) {
         ext = {};
     }
@@ -186,11 +188,11 @@ export async function biometricUnlockPin() {
     }
 }
 
-export function setBiometricLabel(target, busy) {
+export function setBiometricLabel(target: string, busy: boolean) {
     if (target === 'pin') viewState.pinBiometricBusy = !!busy;
 }
 
-export function setBiometricBusy(busy) {
+export function setBiometricBusy(busy: boolean) {
     setBiometricLabel('pin', busy);
 }
 
@@ -234,7 +236,7 @@ export async function runBiometricUnlock() {
     }
 }
 
-export async function startBiometricEnrollment(verifiedPin) {
+export async function startBiometricEnrollment(verifiedPin?: string) {
     if (securityState.biometricUnlockInFlight) return;
     if (!verifiedPin) {
         alert('មិនអាចបើកបានទេ! សូមវាយលេខកូដ PIN ម្តងទៀត។');

@@ -8,6 +8,8 @@ import { closeModal, openModalHelper } from '../ui/modal';
 import { showToast } from '../ui/toast';
 import { localAuthSessionCurrent, localLogoutIntent } from '../services/local-logout-intent';
 import { loginBackendScope } from './login-memory';
+import type { BackendReference, BackendSdk } from '../services/backend-types';
+import type { CaughtFailure } from '../services/backend-types';
 
 export const EXCHANGE_RATE_MIN = 4000;
 
@@ -79,7 +81,7 @@ export async function saveExchangeRate() {
         if (sessionIsCurrent()) showToast(`✅ បានរក្សាទុកអត្រាប្រាក់ 1$ = ${val.toLocaleString()} ៛ ទៅ Firebase រួចរាល់!`);
         return 'done';
     } catch (error) {
-        if (error && error.txOutcome === 'unknown') {
+        if (error && (error as NonNullable<CaughtFailure>).txOutcome === 'unknown') {
             reportUnknownRate();
             return 'pending';
         }
@@ -111,9 +113,9 @@ export async function saveExchangeRate() {
     }
 }
 
-export async function reportUnsavedRate(rate) {
+export async function reportUnsavedRate(rate: unknown) {
     const sessionIsCurrent = captureAuthDatabaseGuard();
-    const saved = await dbOp(firebaseState.fb.get(firebaseState.dbRefExchangeRate)).then((snapshot) => parseParcelNumber(snapshot.val()) || 4100, () => dataState.exchangeRateRiel);
+    const saved = await dbOp((firebaseState.fb as BackendSdk).get(firebaseState.dbRefExchangeRate as BackendReference<number>)).then((snapshot) => parseParcelNumber(snapshot.val()) || 4100, () => dataState.exchangeRateRiel);
     if (!sessionIsCurrent() || saved === rate) return;
-    showToast(`⚠️ អត្រាប្រាក់ 1$ = ${rate.toLocaleString()} ៛ ដែលបានកែលើកមុន មិនបានរក្សាទុកទេ — អត្រាបច្ចុប្បន្ន 1$ = ${saved.toLocaleString()} ៛។ សូមកែម្ដងទៀតបើនៅត្រូវការ។`);
+    showToast(`⚠️ អត្រាប្រាក់ 1$ = ${(rate as number).toLocaleString()} ៛ ដែលបានកែលើកមុន មិនបានរក្សាទុកទេ — អត្រាបច្ចុប្បន្ន 1$ = ${saved.toLocaleString()} ៛។ សូមកែម្ដងទៀតបើនៅត្រូវការ។`);
 }

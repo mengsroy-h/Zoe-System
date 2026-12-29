@@ -13,8 +13,10 @@ import { MONTHLY_REPORT_UNKNOWN } from './monthly-report';
 import { triggerScanAction } from './scan-action';
 import { resetLiveScanQuality, resetScanConfirm } from '../services/scan-engine';
 import { onScanVideoPause } from '../ui/modal';
+import type { ParcelRow } from '../domain/parcel';
+import type { LedgerBucketView, PickupDayView } from '../domain/statistics';
 
-export function updateDailyScheduleStats(filteredList, isSearchScoped = false) {
+export function updateDailyScheduleStats(filteredList: ParcelRow[], isSearchScoped = false) {
     let projectionUnknown = false;
     filteredList = filteredList.flatMap(item => {
         const barcodes = scanConfirmedBarcodes(item);
@@ -31,7 +33,7 @@ export function updateDailyScheduleStats(filteredList, isSearchScoped = false) {
     const statsScoped = !isSearchScoped && (!!targetDateKey || uiState.currentFilterMode === 'all');
     const statsScope = pickupStatsScope();
     const listUnknown = !filteredList.length && !viewIsMeasurable([DB_LISTENER_KEY_HISTORY]);
-    const dailyUnknown = (days, pathKey) => (targetDateKey ? !days[targetDateKey] : !Object.keys(days).length) && !viewIsMeasurable([pathKey]);
+    const dailyUnknown = (days: Partial<Record<string, unknown>>, pathKey: string) => (targetDateKey ? !days[targetDateKey] : !Object.keys(days).length) && !viewIsMeasurable([pathKey]);
     const archiveNeeded = statsScoped && !dailyScopeLoaded(statsScope);
     if (archiveNeeded) requestDailyArchive();
     const revenueUnknown = statsScoped ? archiveNeeded || dailyUnknown(dataState.dailyRevenueData, DB_LISTENER_KEY_DAILY_REVENUE) : listUnknown;
@@ -40,7 +42,7 @@ export function updateDailyScheduleStats(filteredList, isSearchScoped = false) {
     if (!isSearchScoped && targetDateKey && dataState.dailyRevenueData[targetDateKey]) {
         selectedAllPackages = parseParcelNumber(dataState.dailyRevenueData[targetDateKey].totalCount) || 0;
     } else if (!isSearchScoped && uiState.currentFilterMode === 'all') {
-        selectedAllPackages = Object.values(dataState.dailyRevenueData).reduce((sum, d) => sum + (parseParcelNumber(d.totalCount) || 0), 0);
+        selectedAllPackages = Object.values(dataState.dailyRevenueData).reduce((sum, d) => sum + (parseParcelNumber((d as LedgerBucketView).totalCount) || 0), 0);
     } else {
         selectedAllPackages = filteredList.reduce((sum, item) => {
             if (item.barcodes && Array.isArray(item.barcodes)) {
@@ -55,7 +57,7 @@ export function updateDailyScheduleStats(filteredList, isSearchScoped = false) {
         selectedPackagesPickedUpCount = parseParcelNumber(dataState.dailyPickupData[targetDateKey].packagesPickedUp) || 0;
     } else if (!isSearchScoped && uiState.currentFilterMode === 'all') {
         selectedClosedCount = Object.values(dataState.dailyPickupData).reduce((sum, d) => sum + countPickedUpCustomers(d), 0);
-        selectedPackagesPickedUpCount = Object.values(dataState.dailyPickupData).reduce((sum, d) => sum + (parseParcelNumber(d.packagesPickedUp) || 0), 0);
+        selectedPackagesPickedUpCount = Object.values(dataState.dailyPickupData).reduce((sum, d) => sum + (parseParcelNumber((d as PickupDayView).packagesPickedUp) || 0), 0);
     } else {
         const pickedPhones = new Set();
         selectedPackagesPickedUpCount = filteredList.reduce((sum, item) => {
@@ -97,7 +99,7 @@ export function updateDailyScheduleStats(filteredList, isSearchScoped = false) {
         return sum + (!item.isClosed ? (parseFloat(item.count) || 1) : 0);
     }, 0);
 
-    const summary = {
+    const summary: Record<string, string> = {
         grandTotalCount: String(filteredRemainingCount),
         todayTotalCount: revenueUnknown ? MONTHLY_REPORT_UNKNOWN : String(selectedAllPackages),
         todayClosedCount: pickupUnknown ? MONTHLY_REPORT_UNKNOWN : String(selectedClosedCount),

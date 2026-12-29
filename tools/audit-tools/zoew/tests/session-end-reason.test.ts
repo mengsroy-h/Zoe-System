@@ -185,7 +185,7 @@ describe('A959 ៖ ហាង Supabase ប្រាប់មូលហេតុត
         await loadSupabaseFb();
         const user = await signedIn();
         app.env.onAccountBlocked(SB_ACCOUNT_BLOCKED_TEXT.expired);
-        armSessionExpiryCheck(user, firebaseState.authGeneration);
+        armSessionExpiryCheck(user as any, firebaseState.authGeneration);
         event(null);
         expect(said()).toEqual(['⚠️ ' + SB_ACCOUNT_BLOCKED_TEXT.expired]);
     });

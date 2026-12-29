@@ -771,7 +771,7 @@ describe('ផ្ទាំងបញ្ជាក់ «ដក» ៖ Enter របស
     it('⛔ លុយ ៖ ប៊ូតុង «🗑️ បញ្ជាក់ដក» focus ➜ ស្កេន B + Enter ➜ មិនដក · ផ្ទាំងនៅ ➜ បោះបង់ ➜ B ស្កេនក្នុងរបៀបដក', async () => {
         const removeSpy = vi.spyOn(scanRemove, 'confirmScannedRemoval');
         const handled: string[] = [];
-        vi.spyOn(scanRemove, 'handleRemoveScan').mockImplementation((code: string) => { handled.push(code); });
+        vi.spyOn(scanRemove, 'handleRemoveScan').mockImplementation(((code: string) => { handled.push(code); }) as any);
         step(() => {
             uiState.entryScanMode = 'remove';
             uiState.pendingScannedRemoval = { itemId: 'item-a', barcodeCode: 'ZTQR' + seq + '0001' };

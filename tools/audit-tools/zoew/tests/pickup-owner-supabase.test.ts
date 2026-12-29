@@ -75,11 +75,11 @@ function server(rejectWrite: boolean) {
 async function open(rejectWrite = false) {
     const wire = server(rejectWrite);
     const errors: unknown[] = [];
-    const db = createSupabaseDatabase(wire.transport, { onListenerError: (error: unknown) => errors.push(error),
-        onSynced: () => {}, onForbidden: () => {}, onTxOutcomeUnknown: () => {} },
+    const db = createSupabaseDatabase(wire.transport as any, { onListenerError: (error: unknown) => errors.push(error),
+        onSynced: () => {}, onForbidden: () => {}, onTxOutcomeUnknown: () => {} } as any,
     { pollFallbackMs: 600000, retryStepsMs: [600000], rpcTimeoutMs: 1000 });
     opened.push(db);
-    const sdk = createSupabaseSdk(() => wire.transport, {});
+    const sdk = createSupabaseSdk((() => wire.transport) as any, {} as any);
     const auth: BackendAuth = { app: { name: 'pickup-owner-fixture', options: CONFIG },
         currentUser: { uid: 'fixture-owner', email: 'fixture-owner@example.invalid', getIdToken: async () => 'synthetic-token' },
         _account: { tenant_id: 't1' } };

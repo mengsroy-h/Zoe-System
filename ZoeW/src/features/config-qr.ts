@@ -12,8 +12,8 @@ export function isInAppBrowser() {
     return /FBAN|FBAV|Instagram|Messenger|MicroMessenger|Line\//i.test(navigator.userAgent);
 }
 
-export function describeCameraError(err) {
-    const name = err && err.name;
+export function describeCameraError(err: unknown) {
+    const name = err && (err as Error).name;
     if (name === 'NotAllowedError' || name === 'PermissionDeniedError') return '🚫 កាមេរ៉ាត្រូវបានបិទសិទ្ធិ! សូមអនុញ្ញាតកាមេរ៉ាក្នុង Browser Settings រួចសាកល្បងម្តងទៀត';
     if (name === 'NotFoundError' || name === 'DevicesNotFoundError') return '🚫 រកមិនឃើញកាមេរ៉ានៅលើឧបករណ៍នេះទេ';
     if (name === 'NotReadableError' || name === 'TrackStartError') return '🚫 កាមេរ៉ាកំពុងប្រើដោយកម្មវិធីផ្សេង — សូមបិទកម្មវិធីនោះសិន';
@@ -28,7 +28,7 @@ export function closeConfigQrScanner() {
     configQrScanSeq++;
     securityState.configQrScanActive = false;
     if (securityState.configQrStream) {
-        try { securityState.configQrStream.getTracks().forEach((t) => t.stop()); } catch (e) {}
+        try { securityState.configQrStream.getTracks().forEach((t: MediaStreamTrack) => t.stop()); } catch (e) {}
         securityState.configQrStream = null;
     }
     const video = videoElement('configQrVideo');
@@ -80,11 +80,11 @@ export async function openConfigQrScanner() {
     }
 }
 
-export function runConfigQrLoop(videoElement, seq = configQrScanSeq) {
+export function runConfigQrLoop(videoElement: HTMLVideoElement, seq = configQrScanSeq) {
     const current = () => seq === configQrScanSeq && securityState.configQrScanActive;
     let busy = false;
-    let canvas = null;
-    let ctx = null;
+    let canvas: HTMLCanvasElement | null = null;
+    let ctx: CanvasRenderingContext2D | null = null;
     const loop = () => {
         if (!current()) return;
         if (!busy && videoElement.readyState >= videoElement.HAVE_CURRENT_DATA && videoElement.videoWidth > 0) {
@@ -96,7 +96,7 @@ export function runConfigQrLoop(videoElement, seq = configQrScanSeq) {
             const height = Math.round(videoElement.videoHeight * (width / videoElement.videoWidth));
             if (canvas.width !== width) canvas.width = width;
             if (canvas.height !== height) canvas.height = height;
-            ctx.drawImage(videoElement, 0, 0, width, height);
+            (ctx as CanvasRenderingContext2D).drawImage(videoElement, 0, 0, width, height);
             busy = true;
             decodeBarcodeFromCanvasManual(securityState.configQrReader, canvas).then((text) => {
                 busy = false;
@@ -108,9 +108,9 @@ export function runConfigQrLoop(videoElement, seq = configQrScanSeq) {
     scheduleScanFrame(videoElement, loop);
 }
 
-export function handleConfigQrResult(text) {
+export function handleConfigQrResult(text: string) {
     if (!securityState.configQrScanActive) return;
-    const result: any = parseSetupLinkText(text);
+    const result = parseSetupLinkText(text);
     if (result.error === 'not-link') {
         reannounceOrShowToast("❌ QR នេះមិនមែនជា Setup Link ត្រឹមត្រូវទេ!");
         return;
@@ -126,7 +126,7 @@ export function handleConfigQrResult(text) {
 
 export const CONFIG_QR_IMAGE_MAX_DIM = 1600;
 
-export function decodeConfigQrImage(e?) {
+export function decodeConfigQrImage(e?: { target?: { files?: ArrayLike<File> | null } | null } | null) {
     const files = e && e.target && e.target.files;
     if (!files || files.length === 0) return;
     const file = files[0];
@@ -139,14 +139,14 @@ export function decodeConfigQrImage(e?) {
     const seq = ++configQrImageSeq;
     const current = () => seq === configQrImageSeq && modalIsOpen('configModal');
     const reader = new FileReader();
-    reader.onload = (evt) => { if (current()) decodeConfigQrDataUrl(evt.target.result, seq); };
+    reader.onload = (evt) => { if (current()) decodeConfigQrDataUrl((evt.target as FileReader).result as string, seq); };
     reader.onerror = () => { if (current()) showToast("❌ មិនអាចអានរូបភាពនេះបានទេ។ សូមសាកល្បងរូបភាពផ្សេង។"); };
     reader.readAsDataURL(file);
 }
 
 let configQrImageSeq = 0;
 
-export function decodeConfigQrDataUrl(dataUrl, seq = ++configQrImageSeq) {
+export function decodeConfigQrDataUrl(dataUrl: string, seq = ++configQrImageSeq) {
     const current = () => seq === configQrImageSeq && modalIsOpen('configModal');
     const notFound = () => { if (current()) showToast("⚠️ រកមិនឃើញ QR Setup Link ក្នុងរូបភាពនេះទេ។ សូមប្រើរូបថតអេក្រង់ QR ដែលច្បាស់ ឬបិទភ្ជាប់ Link ផ្ទាល់។"); };
     loadScratchImage(dataUrl, async (img) => {
@@ -166,7 +166,7 @@ export function decodeConfigQrDataUrl(dataUrl, seq = ++configQrImageSeq) {
         }
         if (!current()) return;
         if (!text) { notFound(); return; }
-        const result: any = parseSetupLinkText(text);
+        const result = parseSetupLinkText(text);
         if (!result.parsed) {
             showToast(result.error === 'not-link' ? "❌ QR នេះមិនមែនជា Setup Link ត្រឹមត្រូវទេ!" : "❌ QR Setup Link មិនត្រឹមត្រូវទេ!");
             return;

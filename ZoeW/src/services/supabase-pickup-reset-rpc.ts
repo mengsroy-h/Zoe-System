@@ -1,7 +1,7 @@
 import type { PickupResetAppliedReceipt, PickupResetCas, pickupResetBoundReceipt, pickupResetCasOf, pickupResetReceiptMatches } from '../domain/pickup-reset-proof';
 import type { SupabaseReplyDoc as ReplyDoc, SupabaseRpc, SupabaseSessionView } from './supabase-types';
 import { SbNetworkError, SbRpcError, SbSnapshot, canonicalJson, cloneCanonical, describe, firebaseLikeError, opDocKeys, toCanonical } from './supabase-rtdb';
-import type { SbNode, SbOp } from './supabase-types';
+import type { PendingWrite, SbNode, SbOp } from './supabase-types';
 
 type ResetGate = { seq: number; since: number; keys: string[]; ops: SbOp[]; overlay: boolean; scope: string | null; topic: string; done?: Promise<void> };
 
@@ -20,7 +20,7 @@ export type PickupResetRules = {
 export type PickupResetTools = {
     rpc: SupabaseRpc;
     writeSessionWitness: () => () => boolean;
-    waitDeps: (write: unknown) => Promise<void>;
+    waitDeps: (write: PendingWrite) => Promise<void>;
     waitForWriteRecovery: () => Promise<void>;
     waitForLink: () => Promise<void>;
     noteServerTime: (now: number, started: number, wallStarted: number) => void;
@@ -29,7 +29,7 @@ export type PickupResetTools = {
     notify: () => void;
     serverValueAt: (path: string[]) => SbNode;
     nextWriteSeq: () => number;
-    pending: unknown[];
+    pending: PendingWrite[];
 };
 
 export function createPickupResetRpc(db: object, view: SupabaseSessionView, tools: PickupResetTools, pickupResetRules: PickupResetRules | null,

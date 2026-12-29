@@ -97,7 +97,7 @@ async function openDb(backend: ReturnType<typeof fakeBackend>) {
     const unknown: string[] = [];
     const db = createSupabaseDatabase(transport, {
         onListenerError: () => {}, onSynced: () => {}, onForbidden: () => {}, onTxOutcomeUnknown: (p: string[]) => { unknown.push(p.join('/')); }
-    }, { retryStepsMs: [5, 10, 20], pollFallbackMs: 600000, rpcTimeoutMs: 1000 });
+    } as any, { retryStepsMs: [5, 10, 20], pollFallbackMs: 600000, rpcTimeoutMs: 1000 });
     db.setTenantTopic('zoe:t1');
     db.setAuthed(true, 'scope');
     db.onValue(db.ref('.info/connected'), (s: any) => { connected.push(!!s.val()); });
@@ -254,7 +254,7 @@ describe('adapter Supabase ៖ commit រួច ➜ gateway 5xx ➜ op_id ដដ
                 ? Promise.resolve(new Response(own ? JSON.stringify({ code: '42501', message: 'permission_denied' }) : GATEWAY_HTML, { status: 403 }))
                 : backend.fetch(input, init));
             const transport = transportFor({ ...backend, fetch } as any);
-            const db = createSupabaseDatabase(transport, { onListenerError: () => {}, onSynced: () => {}, onForbidden: (e: any) => { forbidden.push(e); }, onTxOutcomeUnknown: () => {} },
+            const db = createSupabaseDatabase(transport, { onListenerError: () => {}, onSynced: () => {}, onForbidden: (e: any) => { forbidden.push(e); }, onTxOutcomeUnknown: () => {} } as any,
                 { retryStepsMs: [5, 10, 20], pollFallbackMs: 15, rpcTimeoutMs: 1000 });
             db.setTenantTopic('zoe:t1');
             db.setAuthed(true, 'scope');

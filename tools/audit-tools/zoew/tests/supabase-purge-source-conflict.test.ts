@@ -47,7 +47,7 @@ const open = async (options: any = {}) => {
         if (fn === 'zoe_read') return { docs: [], now: Date.now() };
         return { seq: 1, more: false, reset: true, tenant: 'A', now: Date.now(), rows: [] };
     } };
-    const db = createSupabaseDatabase(transport, hooks, { writeJournal: journal, registryPurge: helpers, retryStepsMs: [1], pollFallbackMs: 600000 });
+    const db = createSupabaseDatabase(transport as any, hooks as any, { writeJournal: journal, registryPurge: helpers, retryStepsMs: [1], pollFallbackMs: 600000 });
     db.setTenantTopic(topic); db.setAuthed(true, scope); await turn();
     return { db, calls, journal, hooks };
 };

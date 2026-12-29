@@ -24,16 +24,16 @@ beforeEach(async () => {
     stored = new Map([[SB_AUTH_STORAGE_KEY, JSON.stringify(session)]]);
     const storage = { getItem: (key: string) => stored.get(key) ?? null, setItem: (key: string, value: string) => stored.set(key, value), removeItem: (key: string) => stored.delete(key) };
     transport = createSupabaseTransport({ supabaseUrl: 'https://health-test.supabase.co', supabaseKey: 'test-publishable' },
-        { fetch: fetchSpy, localStorage: storage, sessionStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} }, eventTarget: new EventTarget() });
+        { fetch: fetchSpy, localStorage: storage, sessionStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} }, eventTarget: new EventTarget() } as any);
     await transport.restoreSession();
     auth.getSession.mockClear();
-    database = createSupabaseDatabase(transport, {});
+    database = createSupabaseDatabase(transport, {} as any);
 });
 afterEach(() => { database.close('test'); transport.close(); vi.clearAllTimers(); vi.useRealTimers(); });
 
 describe('សុខភាព Supabase ប្រើ transport និង database ពិត ដោយក្លែងតែ auth/fetch', () => {
     it('SDK បញ្ជូនការអានសុខភាពទៅ adapter ដាច់ដោយឡែក', async () => {
-        const sdk = createSupabaseSdk(() => transport, {});
+        const sdk = createSupabaseSdk(() => transport, {} as any);
         const result = await sdk.getForHealth(database.ref('zoew_barcode_registry/__zoew_liveness__'), 1000, () => true);
         expect(result.val()).toBe(null);
         expect(fetchSpy).toHaveBeenCalledTimes(1);
@@ -89,7 +89,7 @@ describe('សុខភាព Supabase ប្រើ transport និង database 
         const freshReply = deferred();
         fetchSpy.mockReturnValueOnce(waiting.promise).mockReturnValueOnce(waiting.promise).mockReturnValueOnce(freshReply.promise);
         const ref = database.ref('zoew_barcode_registry/__zoew_liveness__');
-        const sdk = createSupabaseSdk(() => transport, {});
+        const sdk = createSupabaseSdk(() => transport, {} as any);
         const oldDb = sdk.getForHealth(ref, 1000, () => !stale.signal.aborted, stale.signal).catch(() => null);
         const oldShop = transport.rpc('my_account', {}, 1000, { observational: true,
             current: () => !stale.signal.aborted, deadline: performance.now() + 1000, signal: stale.signal }).catch(() => null);

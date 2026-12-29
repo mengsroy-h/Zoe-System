@@ -21,7 +21,7 @@ export type LookupConfig = {
     palmShared?: boolean;
 };
 
-export type MaybeLookupConfig = LookupConfig | null | undefined;
+export type MaybeLookupConfig = Partial<LookupConfig> | null | undefined;
 
 export type LookupReplyBody = { code?: string; reason?: string; message?: string; success?: boolean; barcode?: string; stage?: string; requestId?: string; [key: string]: unknown };
 export type LookupReply = { res?: { status?: number; ok?: boolean } | null; body?: LookupReplyBody | null };

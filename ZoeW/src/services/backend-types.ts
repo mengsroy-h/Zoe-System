@@ -42,6 +42,7 @@ export interface BackendAccount {
     tenant_name?: string;
     branch_code?: string;
     username?: string;
+    role?: string;
     status?: 'active' | 'expired' | 'revoked';
     expires_at?: string;
 }

@@ -62,7 +62,7 @@ function shop(world: World) {
             return { ok: true, seq, startSeq: seq - 1, now: world.serverNow(), docs: args.p_ops.map((op: any) => ({ r: op.p[0], k: op.p[1], v: op.v, s: seq })) };
         }
     };
-    const db: any = createSupabaseDatabase(transport, {
+    const db: any = createSupabaseDatabase(transport as any, {
         onListenerError: vi.fn(), onSynced: vi.fn(), onForbidden: vi.fn(), onTxOutcomeUnknown: vi.fn(),
         onClockSkew: (ms: number) => { skews.push(ms); events.push('skew'); }
     }, { pollFallbackMs: 86400000, rpcTimeoutMs: 600000, retryStepsMs: [5, 10] });

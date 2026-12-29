@@ -11,6 +11,7 @@ import { pendingScanScope, retainedPendingScans, SCAN_EVIDENCE_EXIT_LABEL } from
 import { ownPriceOperations, settleStuckPriceOperations } from '../services/price-operation';
 import { PRICE_EXIT_LABEL } from '../core/text';
 import { viewState } from '../core/view-state';
+import type { BackendSdk } from '../services/backend-types';
 
 export const PENDING_WRITES_DISCARD_PATHS_MAX = 20;
 
@@ -42,7 +43,7 @@ export async function discardPendingWrites() {
         showToast('⚠️ មិនអាចបញ្ជាក់ការលុបការសរសេររង់ចាំ ' + result.failed + ' — រក្សាភស្តុតាង និងផ្ទៀងផ្ទាត់មុនបន្ត');
         return false;
     }
-    try { await withTimeout(sdk.retryWriteRecovery(database), DB_LIVENESS_PROBE_TIMEOUT_MS, 'Write verification timed out'); } catch (e) {}
+    try { await withTimeout((sdk.retryWriteRecovery as NonNullable<BackendSdk['retryWriteRecovery']>)(database), DB_LIVENESS_PROBE_TIMEOUT_MS, 'Write verification timed out'); } catch (e) {}
     if (firebaseState.authGeneration !== generationAtStart || firebaseState.db !== database || firebaseState.fb !== sdk) return false;
     renderConnectionStatus();
     showToast(result.count

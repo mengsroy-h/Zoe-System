@@ -1,4 +1,4 @@
-export interface HealthAdvice { level: string; title: string; steps: string[]; healed: string[] }
+import type { HealthRow } from '../app/components/health/model';export interface HealthAdvice { level: string; title: string; steps: string[]; healed: string[] }
 
 export const HEALTH_ADVICE_MAX_STEPS = 3;
 
@@ -17,7 +17,7 @@ export const HEALTH_ADVICE_LABELS = {
 
 export const HEALTH_NO_BACKEND_TEXT = 'មិនទាន់កំណត់ Config — App ភ្ជាប់បាន Server ២ ប្រភេទ ៖ Firebase ឬ Supabase (តាមអ្វីដែលអ្នកលក់ផ្តល់)';
 
-function rowKind(row) {
+function rowKind(row: HealthRow | null | undefined) {
     const label = String(row && row.label || '');
     if (label === HEALTH_ADVICE_LABELS.network) return 'network';
     if (label === HEALTH_ADVICE_LABELS.clock) return 'clock';
@@ -31,11 +31,11 @@ function rowKind(row) {
     return '';
 }
 
-function detailHas(row, text) {
+function detailHas(row: HealthRow | null | undefined, text: string) {
     return String(row && row.detail || '').indexOf(text) !== -1;
 }
 
-function databaseStep(row) {
+function databaseStep(row: HealthRow) {
     if (detailHas(row, 'បិទ WebSocket')) return row.detail;
     if (detailHas(row, HEALTH_NO_BACKEND_TEXT)) return 'បើក ☰ ➜ Config / Reconfig ៖ 📷 ស្កេន QR ឬបិទភ្ជាប់ Setup Link ពីអ្នកលក់ (App ស្គាល់ Firebase ឬ Supabase ដោយខ្លួនឯង) · ឬ «✍️ បំពេញ Config ដោយដៃ» ➜ Firebase ៖ Config ពី Firebase Console + Activation Key · Supabase ៖ Project URL + Publishable key រួចចូលគណនីហាង ឬចុះឈ្មោះដោយលេខកូដអញ្ជើញ';
     if (detailHas(row, 'មិនទាន់ភ្ជាប់ម្តងណាទេ')) return 'បើក Config (☰ ➜ Config / Reconfig) ហើយផ្ទៀងផ្ទាត់ Setup Link ឬ QR របស់អ្នកលក់ — App មិនដែលភ្ជាប់ ' + row.label + ' ម្តងណាទេ';
@@ -47,7 +47,7 @@ function databaseStep(row) {
     return 'ដាច់ការតភ្ជាប់ ' + row.label + ' — App កំពុងភ្ជាប់ឡើងវិញ · សូមរង់ចាំ ឬទាញចុះ Refresh ម្តង';
 }
 
-function licenseStep(row) {
+function licenseStep(row: HealthRow) {
     if (row.label === HEALTH_ADVICE_LABELS.shop) {
         if (row.state === 'bad') return 'ហាង Supabase ត្រូវបានបិទ ឬផុតកំណត់ — សូមទាក់ទងអ្នកលក់ដើម្បីពន្យារ ឬបើកហាងវិញ (ទិន្នន័យកញ្ចប់មិនត្រូវលុបទេ)';
         return detailHas(row, 'ជិតផុតកំណត់')
@@ -60,7 +60,7 @@ function licenseStep(row) {
     return 'ផ្ទៀងផ្ទាត់ Key មិនបាន (មិនមែន Key ខុសទេ) — សូមភ្ជាប់អ៊ីនធឺណិត រួចពិនិត្យម្តងទៀត';
 }
 
-function lookupStep(row) {
+function lookupStep(row: HealthRow) {
     if (detailHas(row, 'បដិសេធ Cookie')) return 'ZTO បដិសេធ Cookie — ចូល Argus លើ Windows រួចរត់ sync-zto-cookie ដើម្បី Sync Cookie ថ្មី · ការស្កេននៅដំណើរការ តែត្រូវវាយលេខទូរស័ព្ទដោយដៃ';
     if (detailHas(row, 'គ្មាន Cookie')) return 'Netlify គ្មាន Cookie ZTO — រត់ sync-zto-cookie លើ Windows ម្តង';
     if (detailHas(row, 'ភ្ជាប់ទៅ Server មិនបាន')) return 'ភ្ជាប់ Server Lookup មិនបាន — ពិនិត្យអ៊ីនធឺណិត · បើបណ្ដាញល្អ សូមប្រាប់អ្នកគ្រប់គ្រង Netlify';
@@ -73,7 +73,7 @@ function lookupStep(row) {
     return 'Lookup ៖ ' + String(row.detail || '');
 }
 
-function stepFor(row) {
+function stepFor(row: HealthRow) {
     switch (rowKind(row)) {
         case 'network': return 'ភ្ជាប់ WiFi ឬទិន្នន័យចល័តសិន — ការស្កេនចូលជួររង់ចាំ ហើយ Lookup · ការសរសេរនឹងបន្តដោយខ្លួនឯងពេលបណ្ដាញមកវិញ';
         case 'storage': return 'ពិនិត្យទំហំទំនេរ និងសិទ្ធិ Site data របស់ Browser — បើក App ក្នុងផ្ទាំងធម្មតា ប្រសិនបើរបៀប Private រារាំងការផ្ទុក រួចពិនិត្យម្តងទៀត';
@@ -94,7 +94,7 @@ function stepFor(row) {
     }
 }
 
-function healedByNetwork(row, kind) {
+function healedByNetwork(row: HealthRow, kind: string) {
     if (kind === 'clock') return true;
     if (kind === 'database') return detailHas(row, 'ដាច់ការតភ្ជាប់ — កំពុងព្យាយាមភ្ជាប់ឡើងវិញ');
     if (kind === 'lookup') return detailHas(row, 'ពិនិត្យមិនបានខណៈក្រៅបណ្ដាញ');
@@ -103,10 +103,10 @@ function healedByNetwork(row, kind) {
 
 const HEALED_BY_DATABASE = ['clock'];
 
-export function buildHealthAdvice(rows) {
+export function buildHealthAdvice(rows: HealthRow[]): HealthAdvice {
     const list = Array.isArray(rows) ? rows.filter((row) => row && typeof row === 'object' && row.state !== 'ok' && row.state !== 'info') : [];
     const kinds = list.map(rowKind);
-    const healed = [];
+    const healed: string[] = [];
     const suppressed = new Set();
     const networkDown = kinds.indexOf('network') !== -1 && list[kinds.indexOf('network')].state === 'bad';
     const databaseDown = kinds.indexOf('database') !== -1 && list[kinds.indexOf('database')].state === 'bad';

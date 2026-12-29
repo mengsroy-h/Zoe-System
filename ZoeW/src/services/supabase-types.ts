@@ -5,7 +5,9 @@ import type { unprovenWriteOwner } from '../domain/unproven-write';
 import type { DocsCacheOptions } from './supabase-docs-cache-link';
 import type { PickupResetRules } from './supabase-pickup-reset-rpc';
 import type { createSupabaseTransport } from './supabase-transport';
-import type { createLocalWriteJournal } from './write-journal';
+import type { WriteJournalRow, createLocalWriteJournal } from './write-journal';
+
+export type SupabaseTransport = ReturnType<typeof createSupabaseTransport>;
 
 export interface SupabaseSession {
     accessToken: string;
@@ -23,7 +25,7 @@ export interface SupabaseUser extends BackendUser {
 export interface SupabaseAuth extends BackendAuth {
     app: SupabaseApp;
     currentUser: SupabaseUser | null;
-    _transport: ReturnType<typeof createSupabaseTransport>;
+    _transport: SupabaseTransport;
     _listeners: Set<(user: SupabaseUser | null) => void>;
     _ready: boolean;
     _account: BackendAccount | null;
@@ -66,7 +68,8 @@ export interface SupabaseDatabase extends BackendDatabaseFeatures {
     onBrowserOnline(): void;
     onBrowserOffline(): void;
     start(): void;
-    close(reason: string): void;
+    close(reason?: string): void;
+    cursor(): number;
     isReady(): boolean;
     resumeAcceptedSession(): boolean;
     snapshotState(): { cursor: number; docs: Record<string, unknown> };
@@ -80,6 +83,18 @@ export type SbOp = { p: string[] } & ({ k: 'set'; v: SbNode; x?: undefined; d?: 
     | { k: 'inc'; d: number; v?: undefined; x?: undefined });
 
 export type SbFailure = Error & { code: string; txOutcome?: string; txServerUnread?: boolean; noRetry?: boolean; blockedOpId?: string };
+
+export interface PendingWrite {
+    seq: number;
+    since: number;
+    keys: string[];
+    ops: SbOp[];
+    overlay: boolean;
+    scope: string | null;
+    topic: string | null;
+    opId?: string;
+    done?: Promise<unknown>;
+}
 
 export type SupabaseReplyDoc = { r: string; k: string; v?: unknown; s?: number };
 
@@ -100,13 +115,13 @@ export interface SupabaseHooks {
     onListenerError: (error: unknown) => void;
     onSynced: () => void;
     onForbidden: (error?: unknown) => void;
-    onTxOutcomeUnknown?: (path: string[], topic: string | null) => void;
+    onTxOutcomeUnknown: (path: string[], topic: string | null) => void;
     onWriteRecovery?: (note?: BackendRecoveryNote) => void;
     onClockSkew: (offsetMs: number) => void;
 }
 
 export interface SupabaseRules {
-    writeJournal?: ReturnType<typeof createLocalWriteJournal> | null;
+    writeJournal?: ReturnType<typeof createLocalWriteJournal<WriteJournalRow>> | null;
     ledgerCompanion?: typeof LEDGER_COMPANION_RULES | null;
     unprovenWrite?: typeof unprovenWriteOwner | null;
     registryPurge?: { intent: typeof boundedRegistryPurgeIntent; hash: typeof registryPurgeBindingHash; rowOps?: typeof registryPurgeRowOps } | null;
@@ -134,7 +149,7 @@ export interface SupabaseEnv extends SupabaseRules, Pick<DocsCacheOptions, 'docs
 
 export interface SupabaseApp extends BackendApp {
     options: BackendConfig;
-    _transport: ReturnType<typeof createSupabaseTransport>;
+    _transport: SupabaseTransport;
     _db: SupabaseDatabase | null;
     _auth: SupabaseAuth | null;
     _tenantTopic: string | null;

@@ -73,9 +73,9 @@ function fakeServer() {
 
 async function open(server: ReturnType<typeof fakeServer>, wait: (ms: number) => Promise<unknown>) {
     const unknown: string[] = [];
-    const db = createSupabaseDatabase(server.transport, {
+    const db = createSupabaseDatabase(server.transport as any, {
         onListenerError: () => {}, onSynced: () => {}, onForbidden: () => {}, onTxOutcomeUnknown: (p: string[]) => { unknown.push(p.join('/')); }
-    }, { retryStepsMs: [5, 10, 600000], pollFallbackMs: 600000, rpcTimeoutMs: 1000 });
+    } as any, { retryStepsMs: [5, 10, 600000], pollFallbackMs: 600000, rpcTimeoutMs: 1000 });
     db.setTenantTopic('zoe:t1');
     db.setAuthed(true, 'scope');
     let fired = false;

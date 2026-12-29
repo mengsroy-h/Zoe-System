@@ -48,7 +48,7 @@ function fakeNetwork() {
 function transportWith(net: ReturnType<typeof fakeNetwork>) {
     const local = memStore();
     const sess = memStore();
-    const t = createSupabaseTransport({ supabaseUrl: URL, supabaseKey: 'sb_publishable_test' }, { fetch: net.fetch, localStorage: local, sessionStorage: sess, fetchTimeoutMs: 150 });
+    const t = createSupabaseTransport({ supabaseUrl: URL, supabaseKey: 'sb_publishable_test' }, { fetch: net.fetch, localStorage: local, sessionStorage: sess, fetchTimeoutMs: 150 } as any);
     const expired = JSON.stringify(session(Math.floor(Date.now() / 1000) - 3600, 'old.token.x'));
     local.setItem(SB_AUTH_STORAGE_KEY, expired);
     sess.setItem(SB_AUTH_STORAGE_KEY, expired);

@@ -69,6 +69,6 @@ it('«📁 យក Barcode ពីរូបភាព» ៖ រើសឯកសា�
     decodeImageFile({ target: { files: null } });
     await new Promise((r) => setTimeout(r, 20));
     expect(image.urls).toEqual([]);
-    decodeImageFile({ target: { files: [new Blob(['x'], { type: 'image/png' })] } });
+    decodeImageFile({ target: { files: [new Blob(['x'], { type: 'image/png' })] } } as any);
     await vi.waitFor(() => expect(triggerScanAction).toHaveBeenCalledWith('77130500000036'));
 });

@@ -19,7 +19,7 @@ describe('C11 ៖ overlay របស់ increment() បូក មិនជំន�
                 return { ok: true, docs: [], now: 1 };
             }
         };
-        const db: any = rtdb.createSupabaseDatabase(transport, { onListenerError: vi.fn(), onSynced: vi.fn(), onForbidden: vi.fn(), onTxOutcomeUnknown: vi.fn() }, { pollFallbackMs: 10 ** 9 });
+        const db: any = rtdb.createSupabaseDatabase(transport as any, { onListenerError: vi.fn(), onSynced: vi.fn(), onForbidden: vi.fn(), onTxOutcomeUnknown: vi.fn() } as any, { pollFallbackMs: 10 ** 9 });
         db.setTenantTopic('zoe:A');
         db.setAuthed(true, 'project|user');
         await turn();

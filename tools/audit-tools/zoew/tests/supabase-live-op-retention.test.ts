@@ -48,9 +48,9 @@ function world() {
             return { ...result, now: now() };
         }
     };
-    const db = createSupabaseDatabase(transport, {
+    const db = createSupabaseDatabase(transport as any, {
         onListenerError: vi.fn(), onSynced: vi.fn(), onForbidden: vi.fn(), onTxOutcomeUnknown: vi.fn()
-    }, { writeJournal: journal, retryStepsMs: [10], pollFallbackMs: 600000, rpcTimeoutMs: 1000 });
+    } as any, { writeJournal: journal, retryStepsMs: [10], pollFallbackMs: 600000, rpcTimeoutMs: 1000 } as any);
     db.setTenantTopic('zoe:A');
     db.setAuthed(true, 'project|user');
     return { db, journalRows, writes, applied, value: () => value, mode: (next: string) => { mode = next; },

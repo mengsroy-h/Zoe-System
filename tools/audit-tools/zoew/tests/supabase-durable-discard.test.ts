@@ -66,7 +66,7 @@ function open() {
                 return answer;
             }
             return { seq: 1, more: false, reset: true, tenant: 'synthetic-shop', head: 1, now: serverNow, rows: [] };
-        } }, { onListenerError: () => { }, onSynced: () => { }, onForbidden: () => { }, onTxOutcomeUnknown: () => { }, onWriteRecovery: () => { } }, { writeJournal: journal, pollFallbackMs: 10 ** 9, retryStepsMs: [1], rpcTimeoutMs: 100 });
+        } } as any, { onListenerError: () => { }, onSynced: () => { }, onForbidden: () => { }, onTxOutcomeUnknown: () => { }, onWriteRecovery: () => { } } as any, { writeJournal: journal, pollFallbackMs: 10 ** 9, retryStepsMs: [1], rpcTimeoutMs: 100 });
     db.setTenantTopic(TOPIC);
     db.setAuthed(true, SCOPE);
     databases.push(db);

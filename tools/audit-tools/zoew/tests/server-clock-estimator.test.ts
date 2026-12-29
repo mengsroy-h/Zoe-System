@@ -40,7 +40,7 @@ function sampleWorld(authenticated = true) {
             entered = true;
             await reply;
             return sample;
-        } }, { onListenerError: vi.fn(), onSynced: vi.fn(), onForbidden: vi.fn(), onTxOutcomeUnknown: vi.fn() },
+        } } as any, { onListenerError: vi.fn(), onSynced: vi.fn(), onForbidden: vi.fn(), onTxOutcomeUnknown: vi.fn() } as any,
     { pollFallbackMs: DAY });
     databases.push(db);
     firebaseState.db = db;

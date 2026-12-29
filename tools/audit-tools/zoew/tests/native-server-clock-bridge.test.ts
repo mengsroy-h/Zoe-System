@@ -170,7 +170,7 @@ it.each([false, true])('SDK handshake ចាស់ក្រោយផ្អាក
     sdkReady(START);
     expect(offset).toBe(-3 * HOUR);
     const user = installUser();
-    expect(await getFirebaseSessionVerdict(user)).toBe('unverified');
+    expect(await getFirebaseSessionVerdict(user as any)).toBe('unverified');
     expect(lease.current()).toBe(false);
     expect(cleanupClockIsTrustworthy()).toBe(false);
     expect(firebaseState.fb.signOut).not.toHaveBeenCalled();
@@ -185,7 +185,7 @@ it.each([false, true])('bootstrap និង listener ថ្មីមិនជឿ
     reply(0, START); await turn();
     expect(cleanupClockIsTrustworthy()).toBe(false);
     const user = installUser();
-    expect(await getFirebaseSessionVerdict(user)).toBe('unverified');
+    expect(await getFirebaseSessionVerdict(user as any)).toBe('unverified');
 });
 
 it('SDK handshake ស្រស់តែមួយក៏មិនមែន time authority', async () => {
@@ -198,7 +198,7 @@ it('SDK handshake ស្រស់តែមួយក៏មិនមែន time au
     expect(cleanupClockIsTrustworthy()).toBe(true);
     expect(getServerNow()).toBe(START + 3 * HOUR);
     const user = installUser();
-    expect(await getFirebaseSessionVerdict(user)).toBe('expired');
+    expect(await getFirebaseSessionVerdict(user as any)).toBe('expired');
 });
 
 it('nonce មិនត្រូវគ្នាមិនបើក trust', async () => {
@@ -254,7 +254,7 @@ it('ម៉ោងនៅក្រៅបណ្តាញត្រឹមត្រូ�
     expect(serverClockIsTrustworthy()).toBe(true);
     expect(cleanupClockIsTrustworthy()).toBe(false);
     const user = installUser();
-    expect(await getFirebaseSessionVerdict(user)).toBe('expired');
+    expect(await getFirebaseSessionVerdict(user as any)).toBe('expired');
     await turn(); expect(requests).toHaveLength(1);
 });
 
@@ -280,7 +280,7 @@ it('nonce ស្រស់ offset សូន្យផ្ទៀងផ្ទាត�
     expect(serverClockIsTrustworthy()).toBe(true);
     expect(cleanupClockIsTrustworthy()).toBe(false);
     const user = installUser();
-    expect(await getFirebaseSessionVerdict(user)).toBe('live');
+    expect(await getFirebaseSessionVerdict(user as any)).toBe('live');
 });
 
 it('nonce ស្រស់កែ provider offset ខុស មិនរង់ចាំ retry មួយទៀត', async () => {
@@ -382,7 +382,7 @@ it('ព្រំដែនលើឆ្លងពេលផុតវគ្គ មិ
  const user = installUser('synthetic');
  callPartialBackendFixtureMethod(firebaseState.fb.getIdTokenResult, 'mockResolvedValue', [{authTime:new Date(START - 4*HOUR + 5000).toISOString()}]);
  expect(Date.now() - (START - 4*HOUR + 5000)).toBeGreaterThan(4*HOUR);
- expect(await getFirebaseSessionVerdict(user)).toBe('unverified');
+ expect(await getFirebaseSessionVerdict(user as any)).toBe('unverified');
 });
 it('sample ស្រស់ដែល interval ត្រួតគ្នា រក្សា lease ដើម', async () => {
  attachInfoListeners(); await turn();

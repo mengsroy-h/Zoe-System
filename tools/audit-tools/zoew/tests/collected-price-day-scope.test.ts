@@ -165,7 +165,7 @@ async function supabaseReal(tree: any): Promise<Backend & { close: () => void }>
         ping: async () => true,
         subscribe: () => () => {}
     };
-    const db = createSupabaseDatabase(transport, { onListenerError: () => {}, onSynced: () => {}, onForbidden: () => {}, onTxOutcomeUnknown: () => {} },
+    const db = createSupabaseDatabase(transport as any, { onListenerError: () => {}, onSynced: () => {}, onForbidden: () => {}, onTxOutcomeUnknown: () => {} } as any,
         { retryStepsMs: [5, 10, 600000], pollFallbackMs: 600000, rpcTimeoutMs: 1000 });
     db.setTenantTopic('zoe:t1');
     db.setAuthed(true, 'scope');

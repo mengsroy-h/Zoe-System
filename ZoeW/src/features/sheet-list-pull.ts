@@ -17,7 +17,7 @@ export const SHEET_LIST_NEED_SHEET_TEXT = '📗 ទាញបញ្ជីបា�
 
 let sheetListPullRunning = false;
 
-export function sheetListMissingCodes(rows, used: (code: string) => boolean = isBarcodeAlreadyUsed): string[] {
+export function sheetListMissingCodes(rows: unknown, used: (code: string) => boolean = isBarcodeAlreadyUsed): string[] {
     if (!Array.isArray(rows)) return [];
     const seen = new Set<string>();
     const out: string[] = [];

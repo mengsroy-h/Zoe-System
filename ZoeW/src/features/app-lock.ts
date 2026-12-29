@@ -39,7 +39,7 @@ export const APP_LOCK_EXCUSE_SELECTOR = 'a[href^="tel:"], a[href^="mailto:"], a[
 
 export function appLockPinIsSet() {
     try {
-        return !!appLocalStore.getItem('zoew_security_pin_hash');
+        return !!(appLocalStore as Storage).getItem('zoew_security_pin_hash');
     } catch (e) {
         return false;
     }
@@ -53,13 +53,13 @@ export function appLockIsEnabled() {
     return appLockPinIsSet() && appLockPrefIsOn();
 }
 
-export function setAppLockPref(enabled) {
+export function setAppLockPref(enabled: boolean) {
     return safeStoreSet(appLocalStore, APP_LOCK_PREF_KEY, enabled ? '1' : '0');
 }
 
 export function appLockUnlockedThisSession() {
     try {
-        return appSessionStore.getItem(APP_LOCK_SESSION_KEY) === '1';
+        return (appSessionStore as Storage).getItem(APP_LOCK_SESSION_KEY) === '1';
     } catch (e) {
         return false;
     }
@@ -136,11 +136,11 @@ export function relockAppAfterAway() {
     if (isBiometricEnabled()) runAppLockBiometric(true);
 }
 
-export function setAppLockMsg(text) {
+export function setAppLockMsg(text: string) {
     viewState.appLockMessage = text || '';
 }
 
-export function setAppLockBusy(busy) {
+export function setAppLockBusy(busy: boolean) {
     securityState.appLockBusy = !!busy;
 }
 
@@ -151,7 +151,7 @@ export function refreshAppLockUi() {
     viewState.changePinVisible = appLockPinIsSet();
 }
 
-export function showAppLockScreen(keepSessionFlag?) {
+export function showAppLockScreen(keepSessionFlag?: boolean) {
     appLockUnlockGeneration++;
     securityState.appIsLocked = true;
     if (keepSessionFlag !== true) clearAppUnlockedForSession();
@@ -206,7 +206,7 @@ function captureAppUnlock() {
     return () => generation === appLockUnlockGeneration && securityState.appIsLocked;
 }
 
-export async function completeAppUnlock(pin, savedPin = safeStoreGet(appLocalStore, 'zoew_security_pin_hash'), isCurrent = captureAppUnlock()) {
+export async function completeAppUnlock(pin: string, savedPin = safeStoreGet(appLocalStore, 'zoew_security_pin_hash'), isCurrent = captureAppUnlock()) {
     if (!await unlockLookupSecretForPin(pin, savedPin, () => isCurrent() && !!savedPin)) return false;
     if (!isCurrent() || safeStoreGet(appLocalStore, 'zoew_security_pin_hash') !== savedPin) return false;
     safeStoreRemove(appLocalStore, 'zoew_pin_fail_count');
@@ -233,7 +233,7 @@ export async function verifyAppLockPin() {
     }
     setAppLockBusy(true);
     try {
-        const savedPin = appLocalStore.getItem('zoew_security_pin_hash');
+        const savedPin = (appLocalStore as Storage).getItem('zoew_security_pin_hash');
         const verified = savedPin && (await verifyStoredPin(entered, savedPin));
         if (!isCurrent() || safeStoreGet(appLocalStore, 'zoew_security_pin_hash') !== savedPin) return false;
         if (verified) {
@@ -252,12 +252,12 @@ export async function verifyAppLockPin() {
     }
 }
 
-export function submitAppLockForm(event?) {
+export function submitAppLockForm(event?: { preventDefault(): void }) {
     if (event) event.preventDefault();
     verifyAppLockPin();
 }
 
-export async function runAppLockBiometric(silent?) {
+export async function runAppLockBiometric(silent?: boolean) {
     if (securityState.appLockBusy || securityState.biometricUnlockInFlight) return false;
     if (!isBiometricEnabled()) return false;
     const savedPin = safeStoreGet(appLocalStore, 'zoew_security_pin_hash');
@@ -356,7 +356,7 @@ export function forgetAppLockPin() {
     const logoutSdk = owner.sdk;
     refreshBiometricUi();
     refreshAppLockUi();
-    const finish = (signedOut, timedOut?) => {
+    const finish = (signedOut: boolean, timedOut?: boolean) => {
         if (appLockLogoutOwner !== owner) return;
         appLockLogoutOwner = null;
         if (owner.late && (!signedOut || !securityState.appIsLocked || generation !== appLockUnlockGeneration)) return;

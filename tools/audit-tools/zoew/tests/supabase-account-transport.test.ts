@@ -37,7 +37,7 @@ function attach(method: string, name: string, reply: () => unknown) {
         expect(url).toBe(config.supabaseUrl + '/functions/v1/' + name);
         return reply();
     });
-    transport = createSupabaseTransport(config, { fetch });
+    transport = createSupabaseTransport(config, { fetch } as any);
     setPartialBackendFixtureValue(firebaseState, 'fb', { __supabase: true, [method]: (_app, body) => transport.callFunction(name, body) });
     return fetch;
 }

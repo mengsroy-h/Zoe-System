@@ -5,6 +5,7 @@ import {
     SB_OP_REPLAY_SAFE_MS, SB_OPS_PER_WRITE, SbNetworkError, SbRpcError, sbPlainCasRow, sbPurgeRefusalProvesUnsent, sbReplayRefusalProvesUnsent
 } from './supabase-rtdb';
 import type { SbOp, SupabaseReplyDoc, SupabaseRpc, SupabaseSessionView, SupabaseWriteReply } from './supabase-types';
+import type { LedgerJournalIntent } from '../domain/ledger';
 import type { WriteJournalIntent, WriteJournalRow } from './write-journal';
 
 type RecoveryIntent = WriteJournalIntent;
@@ -71,8 +72,8 @@ export type WriteRecoveryTools = {
     requestSync: () => void;
     serverNowSeen: () => number;
     companionRow: (row: RecoveryRow) => boolean;
-    companionDecision: (row: RecoveryRow) => RecoveryIntent | 'hold' | null;
-    ledgerFollowUp: (followUp: { intent: RecoveryIntent; opId: string }, current: () => boolean) => Promise<boolean>;
+    companionDecision: (row: RecoveryRow) => LedgerJournalIntent | 'hold' | null;
+    ledgerFollowUp: (followUp: { intent: LedgerJournalIntent; opId: string }, current: () => boolean) => Promise<boolean>;
     standaloneDeltaRow: (row: RecoveryRow) => boolean;
     neverSentRow: (row: RecoveryRow) => boolean;
     unsentRow: (row: RecoveryRow) => RecoveryRow;
@@ -91,7 +92,7 @@ export function recoverWrites(view: WriteRecoveryView, state: RecoveryState, too
     if (active) return active;
     const scope = view.authScope; const topic = view.tenantTopic; const epoch = view.sessionEpoch;
     const current = () => !view.closed && view.authed && scope === view.authScope && topic === view.tenantTopic && epoch === view.sessionEpoch && admitted();
-    const followUps: Array<{ intent: RecoveryIntent; opId: string }> = [];
+    const followUps: Array<{ intent: LedgerJournalIntent; opId: string }> = [];
     const holdRow = (row: RecoveryRow) => {
         const owner = retireUnproven(row);
         if (owner) state.retire({ owner, ops: row.ops, context });

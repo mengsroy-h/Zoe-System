@@ -11,16 +11,22 @@ import { addZtoIdentityHeader, buildLookupRequestHeaders } from './lookup-api';
 import { getLookupApiConfig, getZtoTrashMode } from './lookup-config';
 import { getZtoPickupVerdict, setZtoPickupVerdict, ztoVerdictCandidate } from './zto-status';
 import { ztoReturnedEvidence } from './zto-final-marks';
+import type { BackendDatabase, BackendSdk } from '../services/backend-types';
+import type { DeletedParcelRow } from '../domain/parcel';
+import type { LookupConfig } from '../services/lookup-types';
+
+type RawRestorePolicy = { [Field in keyof RestorePolicy]?: unknown } | null;
+type RestoreFailure = { code?: unknown; message?: unknown };
 
 export const RESTORE_AUTH_TIMEOUT_MS = 48000;
 
 export type RestorePolicy = { v: 1; mode: 'local' | 'palm' | 'cookie'; scope: string; branch: string; epoch: number };
 export type RestoreProofOperation = { token: string; targetId: string; current: () => boolean; action?: 'authorize' | 'refresh' | 'rebind' | 'release' };
-export type RestoreAuthorization = { kind: 'local' | 'allow' | 'released' | 'already_applied'; source?: any; attestationId?: string; expiresAt?: number; policy?: RestorePolicy };
+export type RestoreAuthorization = { kind: 'local' | 'allow' | 'released' | 'already_applied'; source?: DeletedParcelRow; attestationId?: string; expiresAt?: number; policy?: RestorePolicy };
 
-function runtimeRestoreTerminal(item): boolean {
+function runtimeRestoreTerminal(item: DeletedParcelRow | null | undefined): boolean {
     return barcodeEntriesOf(item?.barcodes).some(({ barcode }) => {
-        const basis = Math.max(barcodeReturnBasis(barcode, item.createdAt), Number(item.restoredAt) || 0);
+        const basis = Math.max(barcodeReturnBasis(barcode, (item as DeletedParcelRow).createdAt), Number((item as DeletedParcelRow).restoredAt) || 0);
         const verdict = getZtoPickupVerdict(barcode.code, ztoVerdictCandidate(item, barcode));
         if (verdict?.closed === true && (!(verdict.signedAt > 0) || verdict.signedAt >= basis)) return true;
         const returned = ztoReturnedEvidence.get(pickupBarcodeKey(barcode.code));
@@ -35,21 +41,21 @@ export async function readRestorePolicy(isCurrent: () => boolean = () => true): 
     const current = () => isCurrent() && api === firebaseState.fb && policyDatabase === firebaseState.db && policyAuth === firebaseState.auth
         && generation === firebaseState.authGeneration && uid === policyAuth?.currentUser?.uid && scope === liveShopScope();
     if (!api || !policyDatabase || !uid || !scope || !current()) throw new Error('RESTORE_SESSION_SWITCHED');
-    let policy;
-    try { policy = (await dbOp(api.get(api.ref(policyDatabase, 'zoew_restore_policy/shop')))).val(); }
+    let policy: RawRestorePolicy;
+    try { policy = (await dbOp(api.get(api.ref(policyDatabase, 'zoew_restore_policy/shop')))).val() as RawRestorePolicy; }
     catch (e) {
         if (!current()) throw new Error('RESTORE_SESSION_SWITCHED');
-        throw new Error(/permission[_ ]denied/i.test(String((e && (e.code || e.message)) || e)) ? 'RESTORE_POLICY_UNSET' : 'RESTORE_SHOP_MODE_UNSYNCED');
+        throw new Error(/permission[_ ]denied/i.test(String((e && ((e as RestoreFailure).code || (e as RestoreFailure).message)) || e)) ? 'RESTORE_POLICY_UNSET' : 'RESTORE_SHOP_MODE_UNSYNCED');
     }
     if (!current()) throw new Error('RESTORE_SESSION_SWITCHED');
     if (!policy || typeof policy !== 'object' || Array.isArray(policy) || policy.v !== 1
-        || !['local', 'palm', 'cookie'].includes(policy.mode) || policy.scope !== scope
+        || !['local', 'palm', 'cookie'].includes(policy.mode as string) || policy.scope !== scope
         || typeof policy.branch !== 'string' || !(policy.mode === 'local' && policy.branch === '' || /^[A-Za-z0-9_-]{1,32}$/.test(policy.branch))
         || !Number.isSafeInteger(policy.epoch) || policy.epoch < 1 || policy.epoch > 9007199254740990) throw new Error('RESTORE_POLICY_UNSET');
-    return policy;
+    return policy as RestorePolicy;
 }
 
-export async function requestRestoreAuthorization(item, operation: RestoreProofOperation, policy?: RestorePolicy): Promise<RestoreAuthorization> {
+export async function requestRestoreAuthorization(item: DeletedParcelRow | null | undefined, operation: RestoreProofOperation, policy?: RestorePolicy): Promise<RestoreAuthorization> {
     if (!operation || typeof operation.current !== 'function' || !operation.current()) throw new Error('RESTORE_SESSION_SWITCHED');
     const sourceId = item?.id, expectedGeneration = trashGenerationOf(item);
     if (typeof sourceId !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(sourceId)
@@ -58,7 +64,7 @@ export async function requestRestoreAuthorization(item, operation: RestoreProofO
         || expectedGeneration === null) throw new Error('RESTORE_GENERATION_HOLD');
     const terminalAtStart = runtimeRestoreTerminal(item);
     policy = policy || await readRestorePolicy(operation.current);
-    const mode = item.trashMode === 'palm' || item.trashMode === 'cookie' ? item.trashMode : policy.mode;
+    const mode = (item as DeletedParcelRow).trashMode === 'palm' || (item as DeletedParcelRow).trashMode === 'cookie' ? (item as DeletedParcelRow).trashMode : policy.mode;
     if (mode === 'local') throw new Error('RESTORE_SHOP_MODE_UNSYNCED');
     if (getZtoTrashMode() !== mode) throw new Error('RESTORE_ZTO_NEEDS_LOOKUP');
     if (navigator.onLine === false) throw new Error('RESTORE_ZTO_UNVERIFIED');
@@ -68,12 +74,12 @@ export async function requestRestoreAuthorization(item, operation: RestoreProofO
         && scope === liveShopScope() && JSON.stringify(getLookupApiConfig()) === signature;
     let url;
     try {
-        url = new URL(resolveNativeApiUrl(cfg.url), window.location.href);
+        url = new URL(resolveNativeApiUrl((cfg as LookupConfig).url), window.location.href);
         if (!/\/\.netlify\/functions\/zto-order-detail$/.test(url.pathname)) throw new Error();
         url.pathname = url.pathname.replace(/zto-order-detail$/, 'zto-restore-proof');
         url.search = '';
     } catch { throw new Error('RESTORE_ZTO_NEEDS_LOOKUP'); }
-    const headers = await buildLookupRequestHeaders(cfg);
+    const headers: Record<string, string> = await buildLookupRequestHeaders(cfg);
     await addZtoIdentityHeader(cfg, headers);
     headers['Content-Type'] = 'application/json';
     if (!current()) throw new Error('RESTORE_SESSION_SWITCHED');
@@ -93,11 +99,11 @@ export async function requestRestoreAuthorization(item, operation: RestoreProofO
     }
     if (body.kind === 'already_applied') return { kind: 'already_applied' };
     if (!['allow', 'deny', 'released'].includes(body.kind)) throw new Error('RESTORE_ZTO_UNCONFIRMED');
-    let source;
+    let source: DeletedParcelRow | null;
     try {
-        const sourceRef = api.ref(proofDatabase, `zoew_recently_deleted_cod_dod/${sourceId}`);
+        const sourceRef = (api as BackendSdk).ref(proofDatabase as BackendDatabase, `zoew_recently_deleted_cod_dod/${sourceId}`);
         const sourceUrl = txRestUrl(sourceRef);
-        source = sourceUrl ? await txReadServerValue(sourceUrl, undefined, current) : (await dbOp(api.get(sourceRef))).val();
+        source = sourceUrl ? await txReadServerValue(sourceUrl, undefined, current) : (await dbOp((api as BackendSdk).get(sourceRef))).val();
     } catch { throw new Error(current() ? 'RESTORE_ZTO_UNVERIFIED' : 'RESTORE_SESSION_SWITCHED'); }
     if (!current()) throw new Error('RESTORE_SESSION_SWITCHED');
     if (!source || trashGenerationOf(source) !== expectedGeneration) throw new Error('RESTORE_GENERATION_HOLD');
@@ -121,10 +127,10 @@ export async function requestRestoreAuthorization(item, operation: RestoreProofO
     return { kind: 'allow', source, attestationId: body.attestationId, expiresAt: body.expiresAt };
 }
 
-export async function verifyZtoRestoreStatus(item, operation?: RestoreProofOperation): Promise<RestoreAuthorization> {
+export async function verifyZtoRestoreStatus(item: DeletedParcelRow | null | undefined, operation?: RestoreProofOperation): Promise<RestoreAuthorization> {
     const policy = await readRestorePolicy(operation?.current);
     if (Object.prototype.hasOwnProperty.call(item || {}, 'ztoTerminalDecision')) {
-        if (item.ztoTerminalDecision === 'signed' || item.ztoTerminalDecision === 'returned') throw new Error('RESTORE_ZTO_FINAL');
+        if ((item as DeletedParcelRow).ztoTerminalDecision === 'signed' || (item as DeletedParcelRow).ztoTerminalDecision === 'returned') throw new Error('RESTORE_ZTO_FINAL');
         throw new Error('RESTORE_ZTO_UNCONFIRMED');
     }
     if (policy.mode === 'local' && item?.trashMode !== 'palm' && item?.trashMode !== 'cookie' && !item?.restoreAttestationId) {

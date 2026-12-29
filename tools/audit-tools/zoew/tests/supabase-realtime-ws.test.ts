@@ -125,7 +125,7 @@ async function open() {
     const transport = createSupabaseTransport({ supabaseUrl: srv.url, supabaseKey: 'sb_publishable_test' }, { localStorage: local, sessionStorage: memStore(), fetchTimeoutMs: 3000 });
     const db = createSupabaseDatabase(transport, {
         onListenerError: () => {}, onSynced: () => {}, onForbidden: () => {}, onTxOutcomeUnknown: () => {}
-    }, { pollFallbackMs: 600000, retryStepsMs: [200, 400] });
+    } as any, { pollFallbackMs: 600000, retryStepsMs: [200, 400] });
     db.setAuthed(true, 'scope');
     db.setTenantTopic('zoe:t1');
     db.onValue(db.ref('x'), () => {});

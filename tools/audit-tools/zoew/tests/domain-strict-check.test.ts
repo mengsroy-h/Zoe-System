@@ -17,7 +17,7 @@ const swap = (name: string, from: string, to: string) => {
 };
 const ZTO_LOCKED = ['features/auto-lookup', 'features/lookup-api', 'features/zto-list-sync', 'features/zto-palm-login', 'features/zto-status', 'services/zto-shop-sweep', 'services/zto-sweep-lane'];
 /** ឯកសារមិនទាន់ធ្វើ ៖ លេខនេះត្រូវបន្ថយរាល់ពេលឯកសារមួយចប់ ⛔ មិនត្រូវបង្កើន។ */
-const NOT_YET = 59;
+const NOT_YET = 10;
 const inspect = (options = {}) => (inspectDomainStrict({ parsed, ...options }) as { chosen: string[]; problems: string[] });
 
 /** ករណីនីមួយៗ compile គម្រោងពិតម្តង ➜ ពិដានលំនាំដើម ៥ វិនាទី តឹងពេកលើម៉ាស៊ីន CI ដែលរត់តេស្តច្រើនស្របគ្នា។ */

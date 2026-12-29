@@ -62,9 +62,9 @@ function fakeServer(opts: { fullHead: boolean; live: number; purge: boolean; ten
 
 function open(server: ReturnType<typeof fakeServer>, pullPage: number, retryStepsMs = [20, 40], extra: any = {}) {
     const events = { synced: 0, forbidden: 0, fired: 0 };
-    const db = createSupabaseDatabase(server.transport, {
+    const db = createSupabaseDatabase(server.transport as any, {
         onListenerError: () => {}, onSynced: () => { events.synced++; }, onForbidden: () => { events.forbidden++; }, onTxOutcomeUnknown: () => {}
-    }, Object.assign({ pullPage, retryStepsMs, pollFallbackMs: 600000 }, extra));
+    } as any, Object.assign({ pullPage, retryStepsMs, pollFallbackMs: 600000 }, extra));
     let view: any = 'unset';
     db.onValue(db.ref(HIST), (s: any) => { view = s.val(); events.fired++; });
     return { db, events, view: () => view };

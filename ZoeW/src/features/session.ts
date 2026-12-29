@@ -41,10 +41,14 @@ import { paintToast, reannounceOrShowToast, refreshLiveToasts, settleLiveToast }
 import { detachDatabaseListeners } from '../services/db-listeners';
 import { forgetAppLockAbsence, hideAppLockScreen } from './app-lock';
 import { SESSION_ENDED_TEXT, localAuthSessionCurrent, localLogoutIntent } from '../services/local-logout-intent';
+import type { BackendAuth, BackendSdk, BackendUser } from '../services/backend-types';
+
+type SessionVerdict = 'unverified' | 'expired' | 'live';
+type SessionOwner = ReturnType<typeof sessionExpiryOwner>;
 
 export const FOUR_HOURS_MS = 4 * 60 * 60 * 1000;
 
-export function clearRememberedSession(keepEmail) {
+export function clearRememberedSession(keepEmail: boolean) {
     sessionAuthTime = null;
     safeStoreRemove(appLocalStore, 'zoew_login_time');
     if (!keepEmail) {
@@ -54,12 +58,12 @@ export function clearRememberedSession(keepEmail) {
     clearZtoPickupStatusStore();
 }
 
-let loginPrefillScope = null;
+let loginPrefillScope: string | null = null;
 
-let sessionAuthTime = null;
-let sessionExpiryArm = null;
+let sessionAuthTime: { owner: SessionOwner; authTimeMs: number } | null = null;
+let sessionExpiryArm: SessionOwner | null = null;
 
-function sessionExpiryOwner(user) {
+function sessionExpiryOwner(user: BackendUser) {
     const sessionAuth = firebaseState.auth;
     const sdk = firebaseState.fb;
     const sessionDb = firebaseState.db;
@@ -72,7 +76,7 @@ function sessionExpiryOwner(user) {
             && localAuthSessionCurrent(sessionAuth, scope, user) && logoutCurrent() };
 }
 
-function sessionVerdictAt(authTimeMs) {
+function sessionVerdictAt(authTimeMs: unknown): SessionVerdict {
     if (!Number.isFinite(authTimeMs) || !serverClockIsTrustworthy() || !Number.isFinite(firebaseState.serverTimeOffsetMs)) return 'unverified';
     const bounds = getServerClockBounds();
     if (!bounds || !Number.isFinite(bounds.lowerMs) || !Number.isFinite(bounds.upperMs) || !serverClockIsTrustworthy()) return 'unverified';
@@ -80,10 +84,10 @@ function sessionVerdictAt(authTimeMs) {
     return bounds.upperMs - authTimeMs <= FOUR_HOURS_MS ? 'live' : 'unverified';
 }
 
-export async function getFirebaseSessionVerdict(user) {
+export async function getFirebaseSessionVerdict(user: BackendUser): Promise<SessionVerdict> {
     const owner = sessionExpiryOwner(user);
     try {
-        const tokenResult = await withTimeout(owner.sdk.getIdTokenResult(user), DB_OP_TIMEOUT_MS, 'Session check stalled');
+        const tokenResult = await withTimeout((owner.sdk as BackendSdk).getIdTokenResult(user), DB_OP_TIMEOUT_MS, 'Session check stalled');
         if (!owner.current()) return 'unverified';
         const settling = serverClockSettled();
         if (settling) await settling;
@@ -110,9 +114,9 @@ export const SESSION_SIGNED_OUT_TOAST = '⚠️ បានចាកចេញព�
 
 export const LOCAL_LOGOUT_UNPERSISTED_TOAST = '⚠️ មិនទាន់អាចចាកចេញ ឬរក្សាស្ថានភាពចាកចេញបានទេ។ កុំបិទ ឬ Refresh App និងកុំបើក tab ថ្មី; សូមអនុញ្ញាត Storage រួចសាកចាកចេញម្ដងទៀត។';
 
-let openSession = null;
+let openSession: { auth: BackendAuth | null; uid: string; explained: boolean } | null = null;
 
-export function explainSessionEnd(reason) {
+export function explainSessionEnd(reason: string) {
     if (openSession) openSession.explained = true;
     const msg = '⚠️ ' + reason;
     const starting = uiState.toasts.find((toast) => toast.live === 'signin');
@@ -143,8 +147,8 @@ export function forceExpireSession() {
     firebaseState.isDatabaseInitialized = false;
     refreshLiveToasts();
     const isCurrent = () => firebaseState.auth === expiryAuth && firebaseState.fb === expiryFb && loginBackendScope() === expiryScope
-        && (!expiryAuth.currentUser || expiryAuth.currentUser === expiredUser && firebaseState.authGeneration === expiryGeneration) && !firebaseState.authLoginOperation;
-    const finish = (confirmed) => {
+        && (!(expiryAuth as BackendAuth).currentUser || (expiryAuth as BackendAuth).currentUser === expiredUser && firebaseState.authGeneration === expiryGeneration) && !firebaseState.authLoginOperation;
+    const finish = (confirmed: boolean) => {
         if (!isCurrent()) return;
         firebaseState.sessionExpiryCheck = 'signed-out';
         clearRememberedSession(true);
@@ -152,20 +156,20 @@ export function forceExpireSession() {
         showLoginModalWithPrefill();
         reannounceOrShowToast(!confirmed && !intentDurable ? LOCAL_LOGOUT_UNPERSISTED_TOAST : SESSION_EXPIRED_TOAST);
     };
-    withTimeout(Promise.resolve().then(() => isCurrent() ? expiryFb.signOut(expiryAuth) : undefined), DB_OP_TIMEOUT_MS, 'Session sign out stalled').then(() => finish(true), () => finish(false));
+    withTimeout(Promise.resolve().then(() => isCurrent() ? (expiryFb as BackendSdk).signOut(expiryAuth as BackendAuth) : undefined), DB_OP_TIMEOUT_MS, 'Session sign out stalled').then(() => finish(true), () => finish(false));
 }
 
-export function armSessionExpiryCheck(user, generation) {
+export function armSessionExpiryCheck(user: BackendUser | null, generation: number) {
     if (!localAuthSessionCurrent(firebaseState.auth, loginBackendScope(), user)) return false;
-    if (openSession?.uid !== user.uid || openSession.auth !== firebaseState.auth) openSession = { auth: firebaseState.auth, uid: user.uid, explained: false };
+    if (openSession?.uid !== (user as BackendUser).uid || openSession.auth !== firebaseState.auth) openSession = { auth: firebaseState.auth, uid: (user as BackendUser).uid, explained: false };
     if (sessionExpiryArm?.current() && sessionExpiryArm.user === user && sessionExpiryArm.generation === generation) return true;
-    const owner = sessionExpiryOwner(user);
+    const owner = sessionExpiryOwner(user as BackendUser);
     if (generation !== owner.generation || !owner.current()) return false;
     sessionExpiryArm = owner;
     const verifiedLive = firebaseState.sessionExpiryCheck === 'live' && sessionAuthTime?.owner.current()
         && sessionAuthTime.owner.user === user && sessionVerdictAt(sessionAuthTime.authTimeMs) === 'live';
     if (!verifiedLive) firebaseState.sessionExpiryCheck = 'pending';
-    const settle = (verdict) => {
+    const settle = (verdict: SessionVerdict) => {
         if (sessionExpiryArm === owner) sessionExpiryArm = null;
         if (generation !== firebaseState.authGeneration || !owner.current()) return;
         if (verdict !== 'unverified') verdict = sessionVerdictAt(sessionAuthTime?.authTimeMs);
@@ -173,7 +177,7 @@ export function armSessionExpiryCheck(user, generation) {
         if (verdict === 'expired') forceExpireSession();
         else refreshLiveToasts();
     };
-    getFirebaseSessionVerdict(user).then(settle, () => settle('unverified'));
+    getFirebaseSessionVerdict(user as BackendUser).then(settle, () => settle('unverified'));
     return true;
 }
 

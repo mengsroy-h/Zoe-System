@@ -73,12 +73,12 @@ afterEach(() => { license.cancelActivationRetry(); vi.clearAllTimers(); vi.useRe
 
 describe('License ដែលរក្សាទុកសង្គ្រោះក្រោយម៉ោង Server ត្រឡប់', () => {
     it('clock-unverified ធម្មតាសាកម្តងទៀត ហើយបិទប្រអប់ដោយមិនបញ្ចូល Key ឡើងវិញ', async () => {
-        await license.proceedAfterLogin(user, 71); expect(modalIsOpen('activationModal')).toBe(true); expect(store.has(KEY)).toBe(true); expect(effects.init).not.toHaveBeenCalled();
+        await license.proceedAfterLogin(user as any, 71); expect(modalIsOpen('activationModal')).toBe(true); expect(store.has(KEY)).toBe(true); expect(effects.init).not.toHaveBeenCalled();
         net.clockReady = true; await vi.advanceTimersByTimeAsync(license.ACTIVATION_RETRY_STEPS_MS[0]); await drain();
         expect(effects.init).toHaveBeenCalledOnce(); expect(modalIsOpen('activationModal')).toBe(false); expect(store.has(KEY)).toBe(true);
     });
     it('ពិនិត្យតាមកាលកំណត់អាចសង្គ្រោះមុនមាន listener ទោះប្រអប់ Activation បើក', async () => {
-        await license.proceedAfterLogin(user, 71); net.clockReady = true; await license.runPeriodicLicenseCheck();
+        await license.proceedAfterLogin(user as any, 71); net.clockReady = true; await license.runPeriodicLicenseCheck();
         expect(effects.init).toHaveBeenCalledOnce(); expect(modalIsOpen('activationModal')).toBe(false);
     });
     it('ការពិនិត្យតាមកាលកំណត់មិនឆ្លើយ ➜ រាយការណ៍កំហុស ហើយជុំក្រោយនៅតែរត់', async () => {
@@ -95,42 +95,42 @@ describe('License ដែលរក្សាទុកសង្គ្រោះក�
         expect(getStatus).toHaveBeenCalledTimes(2);
     });
     it('ពេលថ្មីអាចសង្គ្រោះបន្ទាប់ពីជណ្តើរសាកអស់', async () => {
-        await license.proceedAfterLogin(user, 71);
+        await license.proceedAfterLogin(user as any, 71);
         for (const step of license.ACTIVATION_RETRY_STEPS_MS) { await vi.advanceTimersByTimeAsync(step); await drain(); }
         const before = net.calls; await vi.advanceTimersByTimeAsync(180000); expect(net.calls).toBe(before);
         net.clockReady = true; expect(await recover()).toBe(true); expect(effects.init).toHaveBeenCalledOnce(); expect(modalIsOpen('activationModal')).toBe(false);
     });
     it.each(['auth', 'database', 'user'])('លទ្ធផលថ្មីមិនសង្គ្រោះវគ្គចាស់ពេល %s ប្ដូរ', async change => {
-        await license.proceedAfterLogin(user, 71); const before = net.calls; net.clockReady = true;
+        await license.proceedAfterLogin(user as any, 71); const before = net.calls; net.clockReady = true;
         if (change === 'auth') firebaseState.authGeneration++; else if (change === 'database') firebaseState.db = {} as any; else firebaseState.auth.currentUser = { uid: 'other' } as any;
         expect(await recover()).toBe(false); expect(net.calls).toBe(before); expect(effects.init).not.toHaveBeenCalled();
         await vi.advanceTimersByTimeAsync(license.ACTIVATION_RETRY_STEPS_MS[0]); expect(effects.init).not.toHaveBeenCalled();
     });
     it('សាលក្រម revoked នៅតែបដិសេធ ហើយឈប់សាកដោយស្វ័យប្រវត្តិ', async () => {
-        await license.proceedAfterLogin(user, 71); net.clockReady = true; net.revoked = true; expect(await recover()).toBe(false);
+        await license.proceedAfterLogin(user as any, 71); net.clockReady = true; net.revoked = true; expect(await recover()).toBe(false);
         expect(store.has(KEY)).toBe(false); expect(effects.init).not.toHaveBeenCalled(); const before = net.calls;
         await vi.advanceTimersByTimeAsync(180000); expect(net.calls).toBe(before); expect(await recover()).toBe(false);
     });
     it.each(['busy', 'other-modal'])('មិនជាន់ការងារអ្នកប្រើ %s', async reason => {
-        await license.proceedAfterLogin(user, 71); net.clockReady = true; const before = net.calls;
+        await license.proceedAfterLogin(user as any, 71); net.clockReady = true; const before = net.calls;
         if (reason === 'busy') viewState.activationBusy = true; else uiState.modalDisplay.configModal = 'flex';
         expect(await recover()).toBe(false); expect(net.calls).toBe(before); expect(effects.init).not.toHaveBeenCalled();
         viewState.activationBusy = false; uiState.modalDisplay.configModal = 'none'; expect(await recover()).toBe(true); expect(effects.init).toHaveBeenCalledOnce();
     });
     it('ប្ដូរ Database ខណៈសង្គ្រោះកំពុងរង់ចាំ មិនបិទប្រអប់ ឬភ្ជាប់ listener', async () => {
-        await license.proceedAfterLogin(user, 71); net.clockReady = true; let release!: () => void; net.gate = new Promise<void>(r => { release = r; });
+        await license.proceedAfterLogin(user as any, 71); net.clockReady = true; let release!: () => void; net.gate = new Promise<void>(r => { release = r; });
         const pending = recover(); await drain(); firebaseState.db = {} as any; release(); expect(await pending).toBe(false);
         expect(effects.init).not.toHaveBeenCalled(); expect(effects.signed).not.toHaveBeenCalled(); expect(modalIsOpen('activationModal')).toBe(true);
     });
     it('សង្គ្រោះវគ្គថ្មីមិនរង់ចាំលទ្ធផលវគ្គចាស់ដែលនៅ pending', async () => {
-        await license.proceedAfterLogin(user, 71); net.clockReady = true; let release!: () => void; net.gate = new Promise<void>(r => { release = r; });
+        await license.proceedAfterLogin(user as any, 71); net.clockReady = true; let release!: () => void; net.gate = new Promise<void>(r => { release = r; });
         const old = recover(); await drain(); firebaseState.db = {} as any;
         api.getStatus = async () => ({ state: 'offline-grace-exceeded', reason: 'clock-unverified' }); await license.ensureAppActivated();
         api.getStatus = async () => ({ state: 'active' }); const current = recover(); await drain(); const started = effects.init.mock.calls.length;
         release(); const results = await Promise.all([old, current]); expect(started).toBe(1); expect(results).toEqual([false, true]); expect(effects.init).toHaveBeenCalledOnce();
     });
     it('ការសង្គ្រោះដំណាលគ្នាចាប់ listener តែម្តង', async () => {
-        await license.proceedAfterLogin(user, 71); net.clockReady = true; let release!: () => void; net.gate = new Promise<void>(r => { release = r; });
+        await license.proceedAfterLogin(user as any, 71); net.clockReady = true; let release!: () => void; net.gate = new Promise<void>(r => { release = r; });
         const a = recover(), b = recover(); await drain(); release(); await Promise.all([a, b]); expect(effects.init).toHaveBeenCalledOnce(); expect(effects.signed).toHaveBeenCalledOnce();
     });
 });

@@ -12,11 +12,11 @@ let memorySeq = 0;
 let prefillSeq = 0;
 let prefilledPassword = '';
 
-function loginKey(login) {
+function loginKey(login: unknown) {
     return String(login === null || login === undefined ? '' : login).trim().toLowerCase();
 }
 
-function bindingOf(scope, login) {
+function bindingOf(scope: string, login: unknown) {
     return new TextEncoder().encode('zoew-login-password:' + scope + '|' + loginKey(login));
 }
 
@@ -24,7 +24,7 @@ export function rememberPasswordPrefIsOff() {
     return safeStoreGet(appLocalStore, REMEMBER_PASSWORD_PREF_KEY) === '0';
 }
 
-export function setRememberPasswordPref(enabled) {
+export function setRememberPasswordPref(enabled: boolean) {
     return enabled
         ? safeStoreRemove(appLocalStore, REMEMBER_PASSWORD_PREF_KEY)
         : safeStoreSet(appLocalStore, REMEMBER_PASSWORD_PREF_KEY, '0');
@@ -41,7 +41,7 @@ export function forgetLoginPassword() {
     }
 }
 
-export async function rememberLoginPassword(login, password, scope) {
+export async function rememberLoginPassword(login: unknown, password: unknown, scope: string) {
     const name = loginKey(login);
     if (!name || typeof password !== 'string' || !password || !scope) {
         await forgetLoginPassword();
@@ -62,11 +62,11 @@ export async function rememberLoginPassword(login, password, scope) {
     }
 }
 
-export async function rememberedPasswordFor(login, scope) {
+export async function rememberedPasswordFor(login: unknown, scope: string) {
     const name = loginKey(login);
     if (!name || !scope) return '';
     try {
-        const rec: any = await lookupKeyDbRun('readonly', (store) => store.get(REMEMBERED_PASSWORD_ID));
+        const rec = await lookupKeyDbRun('readonly', (store) => store.get(REMEMBERED_PASSWORD_ID)) as { key?: CryptoKey; iv?: unknown; data?: unknown } | null | undefined;
         if (!rec || typeof rec !== 'object' || !rec.key || typeof rec.key !== 'object' || rec.key.type !== 'secret' || !Array.isArray(rec.iv) || !Array.isArray(rec.data)) return '';
         const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: new Uint8Array(rec.iv), additionalData: bindingOf(scope, name) }, rec.key, new Uint8Array(rec.data));
         return new TextDecoder().decode(plain);
@@ -79,7 +79,7 @@ export function syncRememberPasswordBox() {
     setFieldChecked('rememberPasswordCheckbox', !rememberPasswordPrefIsOff());
 }
 
-export function prefillRememberedPassword(login, scope) {
+export function prefillRememberedPassword(login: unknown, scope: string) {
     const seq = ++prefillSeq;
     prefilledPassword = '';
     syncRememberPasswordBox();
@@ -94,7 +94,7 @@ export function prefillRememberedPassword(login, scope) {
     }, () => false);
 }
 
-export function toggleRememberPassword(el?) {
+export function toggleRememberPassword(el?: { checked?: boolean } | null) {
     const enabled = !!(el && el.checked);
     setRememberPasswordPref(enabled);
     if (enabled) return;

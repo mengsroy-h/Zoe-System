@@ -7,6 +7,7 @@ import { safeFocusScanner } from '../core/timezone';
 import { playBeep } from '../services/history-write';
 import { closeModal, openModalHelper } from '../ui/modal';
 import { showToast } from '../ui/toast';
+import type { LockerBarcodeEntry } from '../ui/view-types';
 
 export const LOCKER_COUNT_MIN = 1;
 
@@ -22,9 +23,9 @@ export const DELETED_LIST_MAX_ROWS = 200;
 
 export const TRASH_CODES_PREVIEW = 2;
 
-export const expandedTrashGroups = new Set();
+export const expandedTrashGroups = new Set<string>();
 
-export function lockerCodeKey(code) {
+export function lockerCodeKey(code: unknown) {
     return String(code === null || code === undefined ? '' : code).trim().toUpperCase();
 }
 
@@ -32,8 +33,8 @@ export function getLockerPrefix() {
     return safeStoreGet(appLocalStore, LOCKER_PREFIX_KEY) || 'ទូ';
 }
 
-export function clampLockerCount(raw) {
-    const n = parseInt(raw, 10);
+export function clampLockerCount(raw: string | null) {
+    const n = parseInt(raw as string, 10);
     if (!Number.isFinite(n) || !n) return LOCKER_COUNT_DEFAULT;
     return Math.min(LOCKER_COUNT_MAX, Math.max(LOCKER_COUNT_MIN, n));
 }
@@ -42,20 +43,20 @@ export function getLockerCount() {
     return clampLockerCount(safeStoreGet(appLocalStore, LOCKER_COUNT_KEY));
 }
 
-export function isValidLockerName(value) {
+export function isValidLockerName(value: unknown) {
     const locker = String(value || '').trim();
     return locker.length > 0 && locker.length <= 64 && locker.toUpperCase() !== 'N/A';
 }
 
 export function buildLockerBarcodeIndex() {
-    const idx = {};
+    const idx: Record<string, LockerBarcodeEntry> = {};
     dataState.scanHistory.forEach((item) => {
         if (!item || !item.id) return;
         if (Array.isArray(item.barcodes) && item.barcodes.length) {
             item.barcodes.forEach((b, i) => {
                 if (!b || typeof b !== 'object') return;
                 const key = lockerCodeKey(b.code);
-                if (key) idx[key] = { itemId: item.id, barcodeIdx: i, item };
+                if (key) idx[key] = { itemId: item.id as string, barcodeIdx: i, item };
             });
             return;
         }
@@ -63,24 +64,24 @@ export function buildLockerBarcodeIndex() {
     uiState.lockerBarcodeIndex = idx;
 }
 
-export function getEntryCurrentLocker(entry) {
+export function getEntryCurrentLocker(entry: LockerBarcodeEntry | null | undefined) {
     if (!entry) return null;
     const { barcodeIdx, item } = entry;
     const barcode = Array.isArray(item.barcodes) ? item.barcodes[barcodeIdx] : null;
     return (barcode && barcode.locker) || null;
 }
 
-export function isEntryBarcodeClosed(entry) {
+export function isEntryBarcodeClosed(entry: LockerBarcodeEntry | null | undefined) {
     if (!entry) return false;
     const { barcodeIdx, item } = entry;
     const barcode = Array.isArray(item.barcodes) ? item.barcodes[barcodeIdx] : null;
     return !!(barcode && barcode.isClosed);
 }
 
-export function findLockerOccupant(locker, excludeCode, excludeItemId) {
+export function findLockerOccupant(locker: string, excludeCode: string, excludeItemId: string) {
     for (const code in uiState.lockerBarcodeIndex) {
         if (code === excludeCode) continue;
-        const entry = uiState.lockerBarcodeIndex[code];
+        const entry = uiState.lockerBarcodeIndex[code] as LockerBarcodeEntry;
         if (excludeItemId && entry.itemId === excludeItemId) continue;
         if (isEntryBarcodeClosed(entry)) continue;
         if (getEntryCurrentLocker(entry) === locker) return { code, entry };
@@ -140,7 +141,7 @@ export function openLockerPicker() {
     openModalHelper('lockerPickerModal');
 }
 
-export function chooseLocker(val) {
+export function chooseLocker(val: unknown) {
     const locker = String(val || '').trim();
     if (!isValidLockerName(locker)) {
         showToast('⚠️ ទីតាំង Locker មិនត្រឹមត្រូវទេ។ សូមជ្រើសរើសទីតាំងពិតប្រាកដ។');

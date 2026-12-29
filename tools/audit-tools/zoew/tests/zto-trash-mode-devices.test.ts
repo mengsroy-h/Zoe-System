@@ -991,7 +991,7 @@ describe('FIXSHOP-3 review 4 ៖ rollout before the rules · advisory writes · 
                 throw new SbRpcError('new row violates rules', '42501', 403, '');
             }
             return { ok: true, docs: [], now: Date.now() };
-        } }, hook, { writeJournal: journal, retryStepsMs: [5], pollFallbackMs: 600000 });
+        } } as any, hook as any, { writeJournal: journal, retryStepsMs: [5], pollFallbackMs: 600000 } as any);
         sb.setTenantTopic('zoe:A'); sb.setAuthed(true, 'project|user');
         for (let i = 0; i < 60; i++) await Promise.resolve();
         appLocalStore.setItem('zoew_firebase_config', JSON.stringify({ supabaseUrl: SB_URL, supabaseKey: 'sb_publishable_x' }));
@@ -1011,7 +1011,7 @@ describe('FIXSHOP-3 review 4 ៖ rollout before the rules · advisory writes · 
         sb.close('test');
         const legacy = sent.find((w) => w.path === ZTO_TRASH_MODE_PATH + '/palmAt');
         const next: any = createSupabaseDatabase({ subscribe: () => () => {}, rpc: async (fn: string) => (fn === 'zoe_write_v2'
-            ? { ok: true, docs: [], now: Date.now() } : { ...pull, now: Date.now() }) }, hooks(), { writeJournal: journal });
+            ? { ok: true, docs: [], now: Date.now() } : { ...pull, now: Date.now() }) } as any, hooks() as any, { writeJournal: journal } as any);
         next.setTenantTopic('zoe:A'); next.setAuthed(true, 'project|user');
         for (let i = 0; i < 60; i++) await Promise.resolve();
         const later = await next.set(next.ref('zoew_settings/exchange_rate'), 4200).then(() => 'sent', (e: any) => e.code || e.message);

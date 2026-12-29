@@ -2,6 +2,7 @@ import { isValidKey, nameCompare } from '../core/rtdb-key';
 export { INVALID_KEY_RE, isValidKey, nameCompare, tryParseInt, utf8Length } from '../core/rtdb-key';
 import { REGISTRY_RELEASES_ROOT, registryPurgeRowOps } from '../domain/registry-purge-proof';
 import { docsCacheRecordIsValid } from './supabase-docs-cache';
+import type { CachedDocs } from './supabase-docs-cache';
 import { WRITE_JOURNAL_MAX_BYTES } from './write-journal';
 import { createWriteSlot, writeSlotPriority } from './supabase-write-slot';
 export { SB_WRITE_SLOT_AGING_MS } from './supabase-write-slot';
@@ -14,7 +15,34 @@ import { createBatchRpc } from './supabase-batch-rpc';
 import { createPickupResetRpc } from './supabase-pickup-reset-rpc';
 import { runTransaction } from './supabase-transaction';
 import { createRecoveryState, recoverWrites } from './supabase-write-recovery';
-import type { SbFailure, SbNode, SbOp, SbTree } from './supabase-types';
+import type { BackendSnapshot, BackendTransactionResult } from './backend-types';
+import type { TransactionUpdater } from './supabase-transaction';
+import type { LedgerJournalIntent } from '../domain/ledger';
+import type { RegistryPurgeIntent } from '../domain/registry-purge-proof';
+import type { PendingWrite, SbFailure, SbNode, SbOp, SbTree, SupabaseDatabase, SupabaseDatabaseOptions, SupabaseHooks, SupabaseReference, SupabaseReplyDoc, SupabaseRules, SupabaseTransport, SupabaseWriteReply } from './supabase-types';
+import type { WriteJournalIntent, WriteJournalRow } from './write-journal';
+
+type Timer = ReturnType<typeof setTimeout>;
+type DocEntry = { v: SbNode; s: number };
+type DocMap = Map<string, DocEntry>;
+type GetDoc = (root: string, key: string | null) => SbNode;
+type Settle = (value: unknown) => void;
+type SyncWaiter = { resolve: () => void; reject: (error: unknown) => void };
+type SnapshotCallback = (snapshot: BackendSnapshot) => void;
+type Listener = { ref: SnapshotReference; path: string[]; range: SbRange | null; cb: SnapshotCallback; errCb?: (error: Error) => void; fired: boolean; last: SbNode; cancelled: boolean };
+type InfoListener = { ref: SnapshotReference; path: string[]; cb: SnapshotCallback; errCb?: (error: Error) => void; kind: 'connected' | 'offset'; fired: boolean; last: string | null };
+type QueuedWrite = PendingWrite & { scope: string; topic: string; path: string[]; purge: boolean; opId: string; epoch: number; lostAttempts: number; journalRow?: WriteJournalRow; uncertain?: boolean; sentAfter?: number };
+type PullPatch = { p: string[]; v: SbNode };
+type PullRow = { r: string; k: string; v?: SbNode; s: number; d?: PullPatch[] };
+type PullReply = { rows: PullRow[]; seq: number; head?: number | null; reset?: boolean; more?: boolean; tenant?: string };
+type AppliedReply = { docs?: SupabaseReplyDoc[]; replayed?: unknown; seq?: unknown; startSeq?: unknown };
+type ReadReply = { docs: SupabaseReplyDoc[] } | null | undefined;
+type WriteReply = NonNullable<SupabaseWriteReply> & { replayed?: boolean };
+type PurgeProof = { outcome: string; proof?: string; [key: string]: unknown };
+type PurgeReply = { ok: boolean; seq: number; now: number; replayed?: boolean; docs: SupabaseReplyDoc[]; purge: PurgeProof };
+type LedgerRules = NonNullable<SupabaseRules['ledgerCompanion']>;
+type PurgeRules = NonNullable<SupabaseRules['registryPurge']>;
+type Journal = NonNullable<SupabaseRules['writeJournal']>;
 
 type SbNodeLike = SbNode | undefined;
 type SnapshotReference = { _db?: unknown; _path?: string[]; key?: string | null } | null | undefined;
@@ -240,7 +268,7 @@ export class SbSnapshot<T = unknown> {
     ref: SbRef | null;
     key: string | null;
     _node: SbNode;
-    serverClockSample: unknown;
+    serverClockSample: ZoeServerTimeSample | null | undefined;
     constructor(ref: SnapshotReference, node: SbNodeLike) {
         this.ref = ref as SbRef | null;
         this.key = ref ? ref.key as string | null : null;
@@ -369,10 +397,10 @@ function sbRangeNode(node: SbNode, range: SbRange | null): SbNode {
 }
 
 class SbRef {
-    _db: unknown;
+    _db: SupabaseDatabase;
     _path: string[];
     key: string | null;
-    constructor(db: unknown, path: string[]) {
+    constructor(db: SupabaseDatabase, path: string[]) {
         this._db = db;
         this._path = path;
         this.key = path.length ? path[path.length - 1] : null;
@@ -390,7 +418,7 @@ class SbRef {
     toString() {
         return 'supabase:' + describe(this._path);
     }
-    isEqual(other: { _db?: unknown; _path: string[] } | null | undefined) {
+    isEqual(other: { _db?: unknown; _path: string[] } | null | undefined): boolean {
         return !!other && other._db === this._db && describe(other._path) === describe(this._path);
     }
 }
@@ -447,8 +475,8 @@ function applyOpsToDocs(getDoc: (root: string, key: string | null) => SbNode, op
     return touched;
 }
 
-export function createSupabaseDatabase(transport, hooks, options?) {
-    const opt = options || {};
+export function createSupabaseDatabase(transport: SupabaseTransport, hooks: SupabaseHooks, options?: SupabaseDatabaseOptions | null): SupabaseDatabase {
+    const opt: SupabaseDatabaseOptions = options || {};
     const writeSessionWitness = () => {
         if (typeof hooks.writeSessionWitness !== 'function') return () => true;
         try {
@@ -466,15 +494,15 @@ export function createSupabaseDatabase(transport, hooks, options?) {
     const liveWriteIds = new Set<string>();
     const writeLocks = new Map<string, () => void | Promise<void>>();
     const webLocks = () => (typeof navigator !== 'undefined' && navigator.locks && typeof navigator.locks.request === 'function' ? navigator.locks : null);
-    const holdWrite = (opId) => {
+    const holdWrite = (opId: string) => {
         liveWriteIds.add(opId);
         const locks = webLocks();
         if (!locks || writeLocks.has(opId)) return;
-        let release;
+        let release: (() => void) | undefined;
         const held = new Promise<void>((resolve) => { release = resolve; });
         let granted = false;
         return new Promise<void>((resolve, reject) => {
-            writeLocks.set(opId, () => { release(); if (!granted) reject(disconnectError()); });
+            writeLocks.set(opId, () => { (release as () => void)(); if (!granted) reject(disconnectError()); });
             try {
                 locks.request(SB_WRITE_LOCK_PREFIX + opId, () => {
                     if (closed || !liveWriteIds.has(opId)) { reject(disconnectError()); return; }
@@ -488,21 +516,21 @@ export function createSupabaseDatabase(transport, hooks, options?) {
             throw Object.assign(firebaseLikeError('write_lock_unavailable', []), { txOutcome: 'not-applied', noRetry: true });
         });
     };
-    const dropWrite = (opId) => {
+    const dropWrite = (opId: string) => {
         liveWriteIds.delete(opId);
         const release = writeLocks.get(opId);
         if (!release) return;
         writeLocks.delete(opId);
         return release();
     };
-    const claimRow = async (opId) => {
+    const claimRow = async (opId: string) => {
         if (liveWriteIds.has(opId)) return false;
         const locks = webLocks();
         if (!locks) {
             liveWriteIds.add(opId);
             return true;
         }
-        let release;
+        let release: (() => void) | undefined;
         const held = new Promise<void>((resolve) => { release = resolve; });
         let released: Promise<void>;
         const granted = await new Promise<boolean>((resolve, reject) => {
@@ -512,44 +540,44 @@ export function createSupabaseDatabase(transport, hooks, options?) {
             } catch (e) { reject(e); }
         });
         if (!granted) return false;
-        if (liveWriteIds.has(opId)) { release(); return false; }
+        if (liveWriteIds.has(opId)) { (release as unknown as () => void)(); return false; }
         liveWriteIds.add(opId);
-        writeLocks.set(opId, () => { release(); return released; });
+        writeLocks.set(opId, () => { (release as () => void)(); return released; });
         return true;
     };
     const recovery = createRecoveryState(hooks);
-    const cancelJournalRow = (row) => {
+    const cancelJournalRow = (row: WriteJournalRow | null | undefined) => {
         if (!writeJournal || !row || row.discarded === true) return true;
         try { if (writeJournal.remove(row.scope, row.topic, row.opId)) return true; }
         catch (e) { hooks.onListenerError(e); }
         try { return writeJournal.put(Object.assign({}, row, { stage: 'unresolved', discarded: true })) === true; }
         catch (e) { hooks.onListenerError(e); return false; }
     };
-    const server = new Map();
-    const listeners = new Set();
-    const infoListeners = new Set();
-    const pending = [];
+    const server = new Map<string, DocMap>();
+    const listeners = new Set<Listener>();
+    const infoListeners = new Set<InfoListener>();
+    const pending: PendingWrite[] = [];
     let cursor = 0;
-    let pullFullHead = null;
-    let serverTenant = null;
+    let pullFullHead: number | null = null;
+    let serverTenant: string | null = null;
     let sessionEpoch = 0;
-    let authScope = null;
+    let authScope: string | null = null;
     let ready = false;
-    let pullStage = null;
+    let pullStage: Map<string, DocMap> | null = null;
     let pullStageAbove = 0;
     let pullStageFrom = 0;
-    const answeredSeqs = new Map();
+    const answeredSeqs = new Map<string, number | undefined>();
     let syncing = false;
     let wantSync = false;
-    const syncWaiters: Array<{ resolve: () => void; reject: (error: any) => void }> = [];
-    let activeSyncBatch: Array<{ resolve: () => void; reject: (error: any) => void }> = [];
-    const settleSyncBatch = (batch, error?) => {
+    const syncWaiters: SyncWaiter[] = [];
+    let activeSyncBatch: SyncWaiter[] = [];
+    const settleSyncBatch = (batch: SyncWaiter[], error?: unknown) => {
         for (const waiter of batch) {
             if (error) waiter.reject(error);
             else waiter.resolve();
         }
     };
-    const rejectAllSyncWaiters = (error) => {
+    const rejectAllSyncWaiters = (error: unknown) => {
         settleSyncBatch(activeSyncBatch.splice(0), error);
         settleSyncBatch(syncWaiters.splice(0), error);
     };
@@ -558,17 +586,17 @@ export function createSupabaseDatabase(transport, hooks, options?) {
     const { serverNowIsOld, markServerTimeStale, noteServerTime, serverNowSeen, serverOffset, offsetKnown, serverClockSample, serverClockSampleVersion }
         = createServerClock(SB_SERVER_SAMPLE_MAX_RTT_MS, hooks, () => fireInfo());
     let retryAttempt = 0;
-    let retryTimer = null;
-    let pollTimer = null;
-    let tenantTopic = null;
-    let forbidden = null;
+    let retryTimer: Timer | null = null;
+    let pollTimer: Timer | null = null;
+    let tenantTopic: string | null = null;
+    let forbidden: SbRpcError | null = null;
     let closed = false;
     let authed = false;
-    const waiters = new Set();
-    const dirtyRoots = new Set();
+    const waiters = new Set<() => void>();
+    const dirtyRoots = new Set<string>();
     let dirtyAll = true;
     let writeRpcInFlight = 0;
-    const db: any = { _sb: true };
+    const db = { _sb: true } as SupabaseDatabase;
     const sessionView = {
         get closed() { return closed; },
         get authed() { return authed; },
@@ -592,12 +620,12 @@ export function createSupabaseDatabase(transport, hooks, options?) {
         get pollTimer() { return pollTimer; }
     }, requestSync, () => schedulePoll());
 
-    const markDirty = (root) => { if (!dirtyAll) dirtyRoots.add(root); };
+    const markDirty = (root: string) => { if (!dirtyAll) dirtyRoots.add(root); };
     const markAllDirty = () => { dirtyAll = true; dirtyRoots.clear(); };
-    const markOpsDirty = (ops) => { for (const op of ops) markDirty(op.p[0]); };
+    const markOpsDirty = (ops: SbOp[]) => { for (const op of ops) markDirty(op.p[0]); };
     const clearServerView = () => { server.clear(); markAllDirty(); };
 
-    const serverDoc = (root, key) => {
+    const serverDoc: GetDoc = (root, key) => {
         const docs = server.get(root);
         if (key === null) {
             if (!docs) return null;
@@ -610,10 +638,10 @@ export function createSupabaseDatabase(transport, hooks, options?) {
     };
 
     const effectiveDocs = () => {
-        const overlay = new Map();
-        const getDoc = (root, key) => {
+        const overlay = new Map<string, SbNode>();
+        const getDoc: GetDoc = (root, key) => {
             if (key === null) {
-                const base = serverDoc(root, null) || {};
+                const base = serverDoc(root, null) as SbTree | null || {};
                 const out = Object.assign(Object.create(null), base);
                 overlay.forEach((v, k) => {
                     if (k.startsWith(root + '/')) {
@@ -625,7 +653,7 @@ export function createSupabaseDatabase(transport, hooks, options?) {
                 return Object.keys(out).length ? out : null;
             }
             const k = docKey(root, key);
-            return overlay.has(k) ? overlay.get(k) : serverDoc(root, key);
+            return overlay.has(k) ? overlay.get(k) as SbNode : serverDoc(root, key);
         };
         for (const w of pending) {
             if (!w.overlay || w.scope !== authScope || w.topic !== tenantTopic) continue;
@@ -634,7 +662,7 @@ export function createSupabaseDatabase(transport, hooks, options?) {
         return getDoc;
     };
 
-    const valueAt = (path, docs?) => {
+    const valueAt = (path: string[], docs?: GetDoc | null): SbNode => {
         const getDoc = docs || effectiveDocs();
         if (!path.length) {
             const out = Object.create(null);
@@ -650,12 +678,12 @@ export function createSupabaseDatabase(transport, hooks, options?) {
         return getAt(getDoc(path[0], path[1]), path.slice(2));
     };
 
-    const serverValueAt = (path) => {
+    const serverValueAt = (path: string[]) => {
         if (path.length === 1) return serverDoc(path[0], null);
         return getAt(serverDoc(path[0], path[1]), path.slice(2));
     };
 
-    const putDocIn = (target, root, key, value, seq) => {
+    const putDocIn = (target: Map<string, DocMap>, root: string, key: string, value: SbNode, seq: number) => {
         let docs = target.get(root);
         const entry = docs && docs.get(key);
         if (entry && seq < entry.s) return false;
@@ -667,15 +695,15 @@ export function createSupabaseDatabase(transport, hooks, options?) {
         return true;
     };
 
-    const putDoc = (root, key, value, seq) => putDocIn(server, root, key, value, seq);
+    const putDoc = (root: string, key: string, value: SbNode, seq: number) => putDocIn(server, root, key, value, seq);
 
-    const putAnsweredDoc = (d) => {
+    const putAnsweredDoc = (d: SupabaseReplyDoc) => {
         answeredSeqs.set(d.r + '/' + d.k, d.s);
-        putDoc(d.r, d.k, d.v === undefined ? null : d.v, d.s);
+        putDoc(d.r, d.k, d.v === undefined ? null : d.v as SbNode, d.s as number);
     };
 
-    const seedFromCache = (rec) => {
-        for (const d of rec.docs) putDoc(d[0], d[1], d[2], d[3]);
+    const seedFromCache = (rec: CachedDocs) => {
+        for (const d of rec.docs) putDoc(d[0], d[1], d[2] as SbNode, d[3]);
         cursor = rec.cursor;
         expectCacheTenant(rec.tenant);
     };
@@ -691,7 +719,7 @@ export function createSupabaseDatabase(transport, hooks, options?) {
             server
         });
 
-    const fireListener = (l, getDoc?) => {
+    const fireListener = (l: Listener, getDoc?: GetDoc) => {
         if (closed || !ready || l.cancelled || !listeners.has(l)) return;
         const node = sbRangeNode(valueAt(l.path, getDoc), l.range);
         if (l.fired && sameDocNode(node, l.last)) return;
@@ -706,8 +734,8 @@ export function createSupabaseDatabase(transport, hooks, options?) {
         const roots = new Set(dirtyRoots);
         dirtyAll = false;
         dirtyRoots.clear();
-        let getDoc = null;
-        listeners.forEach((l: any) => {
+        let getDoc: GetDoc | null = null;
+        listeners.forEach((l) => {
             if (!all && l.fired && !(l.path.length ? roots.has(l.path[0]) : roots.size > 0)) return;
             if (!getDoc) getDoc = effectiveDocs();
             fireListener(l, getDoc);
@@ -715,7 +743,7 @@ export function createSupabaseDatabase(transport, hooks, options?) {
     };
 
     const fireInfo = () => {
-        infoListeners.forEach((l: any) => {
+        infoListeners.forEach((l) => {
             if (l.kind === 'offset' && !offsetKnown()) return;
             const value = l.kind === 'connected' ? connected : (offsetKnown() ? serverOffset() : 0);
             const json = JSON.stringify(l.kind === 'offset' && offsetKnown() ? [value, connected, serverClockSampleVersion()] : value);
@@ -723,19 +751,19 @@ export function createSupabaseDatabase(transport, hooks, options?) {
             l.fired = true;
             l.last = json;
             const snapshot = new SbSnapshot(l.ref, value);
-            if (l.kind === 'offset') snapshot.serverClockSample = serverClockSample();
+            if (l.kind === 'offset') snapshot.serverClockSample = serverClockSample() as ZoeServerTimeSample | null;
             try { l.cb(snapshot); } catch (e) { hooks.onListenerError(e); }
         });
     };
 
-    const setConnected = (value) => {
+    const setConnected = (value: boolean) => {
         value = !!value && online && (navigator.onLine as boolean) !== false;
         if (connected === value) return;
         connected = value;
         fireInfo();
     };
 
-    const rpc = async (fn, args, intent?, unjournaled?, writeTopic?, ownerCurrent?) => {
+    const rpc = async <R = unknown>(fn: string, args: Record<string, unknown>, intent?: unknown, unjournaled?: boolean, writeTopic?: string | null, ownerCurrent?: () => boolean): Promise<R> => {
         const mutation = fn === 'zoe_write' || fn === 'zoe_purge_execute_v1' || fn === 'zoe_pickup_reset_execute_v1'
             || fn === 'zoe_scan_commit_v3' || fn === 'zoe_pickup_cleanup_v1';
         const sessionCurrent = mutation ? writeSessionWitness() : () => true;
@@ -748,7 +776,7 @@ export function createSupabaseDatabase(transport, hooks, options?) {
         try {
             const t0 = performance.now();
             const wallStarted = Date.now();
-            let journalRow = null;
+            let journalRow: WriteJournalRow | null = null;
             if (fn === 'zoe_write' && (typeof topic !== 'string' || !topic.startsWith('zoe:') || topic.length <= 4)) {
                 throw new SbRpcError('write context unavailable', 'write_context', 0, '');
             }
@@ -761,48 +789,48 @@ export function createSupabaseDatabase(transport, hooks, options?) {
                 const priorMaySent = !!prior && (prior.stage !== 'queued' || prior.uncertain === true);
                 journalRow = Object.assign({}, prior || { v: 1, scope: authScope, topic, opId: args.p_op_id,
                     ops: args.p_ops, queuedAt: Date.now() }, { writeProtocol: 2, stage: 'sent', sentAfter: priorMaySent && prior.sentAfter > 0 ? prior.sentAfter : serverNowSeen() },
-                    priorMaySent ? { uncertain: true } : {});
-                if (sbLedgerIntent(intent) && !journalRow.intent) journalRow.intent = intent;
+                    priorMaySent ? { uncertain: true } : {}) as WriteJournalRow;
+                if (sbLedgerIntent(intent as WriteJournalIntent | undefined) && !journalRow.intent) journalRow.intent = intent as WriteJournalIntent;
                 if (!writeJournal.put(journalRow)) {
                     if (prior && !priorMaySent && typeof ownerCurrent === 'function') writeJournal.remove(prior.scope, prior.topic, prior.opId);
                     throw new SbRpcError('write journal unavailable', 'write_journal', 0, '');
                 }
             }
-            let data;
+            let data: WriteReply | null;
             try {
                 if (!admitted()) throw new SbNetworkError('local session closed', true);
                 data = await transport.rpc(fn === 'zoe_write' ? 'zoe_write_v2' : fn,
-                    fn === 'zoe_write' ? Object.assign({}, args, { p_expected_tenant: topic.slice(4) }) : args, rpcTimeoutMs);
+                    fn === 'zoe_write' ? Object.assign({}, args, { p_expected_tenant: (topic as string).slice(4) }) : args, rpcTimeoutMs);
                 if (!admitted()) throw new SbNetworkError('local session closed');
                 if (fn === 'zoe_write' && (!data || typeof data !== 'object' || Array.isArray(data)
                     || data.ok !== true && data.conflict !== true)) throw new SbRpcError('write reply unreadable', 'bad_response', 0, '');
             } catch (e) {
                 if (journalRow) {
-                    let retained = null;
-                    try { retained = writeJournal.list(journalRow.scope, journalRow.topic).find((row) => row.opId === journalRow.opId); }
+                    let retained: WriteJournalRow | null | undefined = null;
+                    try { retained = (writeJournal as Journal).list(journalRow.scope, journalRow.topic).find((row) => row.opId === (journalRow as WriteJournalRow).opId); }
                     catch (error) { hooks.onListenerError(error); }
                     if (retained && retained.discarded !== true) {
                         if (e instanceof SbNetworkError && e.unsent) {
                             if (retained.stage !== 'unresolved') retained.stage = retained.uncertain
                                 ? !authed || authScope !== retained.scope || tenantTopic !== retained.topic ? 'cancelled' : 'sent' : 'queued';
-                            writeJournal.put(retained);
+                            (writeJournal as Journal).put(retained);
                         } else if (e instanceof SbNetworkError || e instanceof SbRpcError && e.code === 'bad_response') {
                             retained.uncertain = true;
                             if (retained.stage !== 'unresolved') retained.stage = !authed || authScope !== retained.scope || tenantTopic !== retained.topic ? 'cancelled' : 'sent';
-                            writeJournal.put(retained);
-                        } else if (soleDeltaRow(retained) && (!retained.uncertain || sbReplayRefusalProvesUnsent(e))) writeJournal.put(unsentRow(retained));
-                        else if (retained.uncertain && !sbPlainCasRow(retained)) { retained.stage = 'unresolved'; writeJournal.put(retained); }
-                        else writeJournal.remove(retained.scope, retained.topic, retained.opId);
+                            (writeJournal as Journal).put(retained);
+                        } else if (soleDeltaRow(retained) && (!retained.uncertain || sbReplayRefusalProvesUnsent(e))) (writeJournal as Journal).put(unsentRow(retained));
+                        else if (retained.uncertain && !sbPlainCasRow(retained)) { retained.stage = 'unresolved'; (writeJournal as Journal).put(retained); }
+                        else (writeJournal as Journal).remove(retained.scope, retained.topic, retained.opId);
                     }
                 }
                 if (fn === 'zoe_write' && e instanceof SbRpcError && e.code === 'bad_response') throw new SbNetworkError('write reply unreadable');
                 throw e;
             }
-            if (journalRow && admitted() && (data.ok || data.conflict && (!journalRow.uncertain || journalRow.sentAfter > 0 && Number.isFinite(data.now)
-                && data.now - journalRow.sentAfter >= 0 && data.now - journalRow.sentAfter <= SB_OP_REPLAY_SAFE_MS))) {
-                if (data.ok && journalRow.intent && journalRow.intent.follows) writeJournal.remove(journalRow.scope, journalRow.topic, journalRow.intent.follows);
-                if (data.ok || !soleDeltaRow(journalRow)) writeJournal.remove(journalRow.scope, journalRow.topic, journalRow.opId);
-                else writeJournal.put(unsentRow(journalRow));
+            if (journalRow && admitted() && ((data as WriteReply).ok || (data as WriteReply).conflict && (!journalRow.uncertain || journalRow.sentAfter > 0 && Number.isFinite((data as WriteReply).now)
+                && ((data as WriteReply).now as number) - journalRow.sentAfter >= 0 && ((data as WriteReply).now as number) - journalRow.sentAfter <= SB_OP_REPLAY_SAFE_MS))) {
+                if ((data as WriteReply).ok && journalRow.intent && journalRow.intent.follows) (writeJournal as Journal).remove(journalRow.scope, journalRow.topic, journalRow.intent.follows);
+                if ((data as WriteReply).ok || !soleDeltaRow(journalRow)) (writeJournal as Journal).remove(journalRow.scope, journalRow.topic, journalRow.opId);
+                else (writeJournal as Journal).put(unsentRow(journalRow));
             }
             if (!closed && epoch === sessionEpoch && topic === tenantTopic) {
                 if (fn === 'zoe_now') noteServerTime(data, t0, wallStarted);
@@ -810,7 +838,7 @@ export function createSupabaseDatabase(transport, hooks, options?) {
                     && fn !== 'zoe_pickup_reset_execute_v1' && fn !== 'zoe_pickup_reset_status_v1'
                     && data && typeof data === 'object' && typeof data.now === 'number') noteServerTime(data.now, t0, wallStarted);
             }
-            return data;
+            return data as R;
         } finally {
             if (mutation) {
                 writeRpcInFlight--;
@@ -827,15 +855,15 @@ export function createSupabaseDatabase(transport, hooks, options?) {
     const pickupResetRules = opt.pickupReset && typeof opt.pickupReset.boundReceipt === 'function'
         && typeof opt.pickupReset.receiptMatches === 'function' && typeof opt.pickupReset.cas === 'function' ? opt.pickupReset : null;
     const unprovenOwner = typeof opt.unprovenWrite === 'function' ? opt.unprovenWrite : () => '';
-    const retireUnproven = (row) => {
+    const retireUnproven = (row: WriteJournalRow) => {
         const owner = row.topic === 'zoe:' + serverTenant ? unprovenOwner(row.ops, row.intent) : '';
-        return owner && writeJournal.remove(row.scope, row.topic, row.opId) === true ? owner : '';
+        return owner && (writeJournal as Journal).remove(row.scope, row.topic, row.opId) === true ? owner : '';
     };
-    const purgeLikeOps = (ops) => ops.some(op => op?.p?.[0] === REGISTRY_RELEASES_ROOT && op.v !== null
-        || op?.p?.[0] === 'zoew_trash_consumptions' && op.v?.kind === 'purge')
+    const purgeLikeOps = (ops: SbOp[]) => ops.some(op => op?.p?.[0] === REGISTRY_RELEASES_ROOT && op.v !== null
+        || op?.p?.[0] === 'zoew_trash_consumptions' && (op.v as SbTree | null | undefined)?.kind === 'purge')
         || ops.some(op => op?.p?.[0] === 'zoew_recently_deleted_cod_dod' && op.v === null)
             && ops.some(op => op?.p?.[0] === 'zoew_barcode_registry' && op.v === null);
-    const purgeScopedIntent = (row) => {
+    const purgeScopedIntent = (row: WriteJournalRow | null | undefined): RegistryPurgeIntent | null => {
         if (!purgeRules || !row || typeof row.scope !== 'string' || typeof row.topic !== 'string' || !row.topic.startsWith('zoe:')
             || row.topic.length <= 4 || !/^[A-Za-z0-9_-]{16,64}$/.test(row.opId) || row.intent) return null;
         const split = row.scope.lastIndexOf('|');
@@ -844,15 +872,15 @@ export function createSupabaseDatabase(transport, hooks, options?) {
         if (!intent || !intent.receipts.every(receipt => receipt.releasedBy === uid && receipt.scope === row.scope.slice(0, split) + '#' + row.topic.slice(4))) return null;
         return intent;
     };
-    const purgeContext = async (row) => {
+    const purgeContext = async (row: WriteJournalRow): Promise<Record<string, unknown> & { tenant: string }> => {
         const intent = row?.v === 1 && row.writeProtocol === 3 ? purgeScopedIntent(row) : null;
         if (!intent || typeof row.purgeHash !== 'string' || !/^[a-f0-9]{64}$/.test(row.purgeHash)
-            || await purgeRules.hash(row.ops) !== row.purgeHash) throw new SbRpcError('purge context unverified', 'purge_context', 0, '');
+            || await (purgeRules as PurgeRules).hash(row.ops) !== row.purgeHash) throw new SbRpcError('purge context unverified', 'purge_context', 0, '');
         const first = intent.receipts[0];
         return { v: 1, tenant: row.topic.slice(4), actorUid: first.releasedBy, opId: row.opId, hash: row.purgeHash,
             sourceId: intent.sourceId, generation: first.generation, deletedAt: first.deletedAt, rowBirth: first.rowBirth, rowCount: first.rowCount };
     };
-    const purgeRpc = async (row, readOnly) => {
+    const purgeRpc = async (row: WriteJournalRow, readOnly: boolean) => {
         const admitted = writeSessionWitness();
         if (!admitted()) throw new SbNetworkError('local session closed', true);
         const epoch = sessionEpoch;
@@ -873,11 +901,11 @@ export function createSupabaseDatabase(transport, hooks, options?) {
             if (serverNowIsOld()) throw new SbNetworkError('server time unavailable', true);
             const sent = Object.assign({}, prior, { stage: 'sent', awaitingRecovery: false,
                 sentAfter: prior.sentAfter > 0 ? prior.sentAfter : serverNowSeen() });
-            if (!(sent.sentAfter > 0) || JSON.stringify(sent).length > WRITE_JOURNAL_MAX_BYTES || !writeJournal.put(sent)) {
+            if (!(sent.sentAfter > 0) || JSON.stringify(sent).length > WRITE_JOURNAL_MAX_BYTES || !(writeJournal as Journal).put(sent)) {
                 throw new SbRpcError('write journal unavailable', 'write_journal', 0, '');
             }
         }
-        let data;
+        let data: PurgeReply;
         const t0 = performance.now();
         const wallStarted = Date.now();
         const rowOps = (typeof purgeRules?.rowOps === 'function' ? purgeRules.rowOps : registryPurgeRowOps)(row.ops);
@@ -916,51 +944,51 @@ export function createSupabaseDatabase(transport, hooks, options?) {
         }
         return data;
     };
-    const companionRow = (row) => !!(ledgerRules && row && row.intent && typeof row.intent === 'object' && row.intent.kind === 'revenue-delta'
-        && row.intent.companion && typeof row.intent.companion === 'object' && typeof row.intent.companion.path === 'string'
+    const companionRow = (row: WriteJournalRow | null | undefined) => !!(ledgerRules && row && row.intent && typeof row.intent === 'object' && row.intent.kind === 'revenue-delta'
+        && row.intent.companion && typeof row.intent.companion === 'object' && typeof (row.intent.companion as { path?: unknown }).path === 'string'
         && Array.isArray(row.ops) && row.ops.length === 1 && row.ops[0].k === 'cas');
-    const standaloneDelta = (intent) => !!(ledgerRules && intent && typeof intent === 'object' && intent.kind === 'revenue-delta' && !intent.companion);
-    const standaloneDeltaRow = (row) => !!(row && standaloneDelta(row.intent) && Array.isArray(row.ops) && row.ops.length === 1 && row.ops[0].k === 'cas');
-    const neverSentRow = (row) => row.stage === 'queued' && row.uncertain !== true;
-    const unsentRow = (row) => ({ ...row, stage: 'queued', sentAfter: 0, uncertain: false });
-    const soleDeltaRow = (row) => standaloneDeltaRow(row) && !writeJournal.list(row.scope, row.topic).some((x) => x.opId === row.intent.follows);
-    const deltaRows = (scope, topic, intent) => writeJournal.list(scope, topic).filter((row) => row.intent && row.intent.token === intent.token && row.opId !== intent.follows);
-    const queueDelta = (scope, topic, opId, op, intent) => {
+    const standaloneDelta = (intent: WriteJournalIntent | null | undefined) => !!(ledgerRules && intent && typeof intent === 'object' && intent.kind === 'revenue-delta' && !intent.companion);
+    const standaloneDeltaRow = (row: WriteJournalRow | null | undefined) => !!(row && standaloneDelta(row.intent) && Array.isArray(row.ops) && row.ops.length === 1 && row.ops[0].k === 'cas');
+    const neverSentRow = (row: { stage?: string; uncertain?: boolean }) => row.stage === 'queued' && row.uncertain !== true;
+    const unsentRow = (row: WriteJournalRow): WriteJournalRow => ({ ...row, stage: 'queued', sentAfter: 0, uncertain: false });
+    const soleDeltaRow = (row: WriteJournalRow) => standaloneDeltaRow(row) && !(writeJournal as Journal).list(row.scope, row.topic).some((x) => x.opId === (row.intent as WriteJournalIntent).follows);
+    const deltaRows = (scope: string, topic: string, intent: WriteJournalIntent | undefined) => (writeJournal as Journal).list(scope, topic).filter((row) => row.intent && row.intent.token === (intent as WriteJournalIntent).token && row.opId !== (intent as WriteJournalIntent).follows);
+    const queueDelta = (scope: string, topic: string, opId: string, op: SbOp, intent: WriteJournalIntent) => {
         const earlier = deltaRows(scope, topic, intent).filter((row) => neverSentRow(row) && row.opId !== opId);
-        if (!writeJournal.put(unsentRow({ v: 1, scope, topic, opId, ops: [op], queuedAt: Date.now(), writeProtocol: 2, intent }))) return;
-        for (const row of earlier) writeJournal.remove(scope, topic, row.opId);
+        if (!(writeJournal as Journal).put(unsentRow({ v: 1, scope, topic, opId, ops: [op], queuedAt: Date.now(), writeProtocol: 2, intent } as WriteJournalRow))) return;
+        for (const row of earlier) (writeJournal as Journal).remove(scope, topic, row.opId);
     };
-    const companionDecision = (row) => {
-        const intent = row.intent;
+    const companionDecision = (row: WriteJournalRow): LedgerJournalIntent | 'hold' | null => {
+        const intent = row.intent as LedgerJournalIntent;
         const op = row.ops[0];
-        let held = intent.companion ? ledgerRules.state(exportVal(cloneCanonical(serverValueAt(parsePath(intent.companion.path)))), intent.companion) : 'holds';
-        if (held === 'absent' && typeof ledgerRules.copy === 'function' && Number(intent.companion.createdAt) > 0) {
-            held = ledgerRules.copy(['zoew_scan_history_cod_dod', 'zoew_recently_deleted_cod_dod']
+        let held = intent.companion ? (ledgerRules as LedgerRules).state(exportVal(cloneCanonical(serverValueAt(parsePath((intent.companion as { path: string }).path)))), intent.companion) : 'holds';
+        if (held === 'absent' && typeof (ledgerRules as LedgerRules).copy === 'function' && Number((intent.companion as { createdAt?: number }).createdAt) > 0) {
+            held = (ledgerRules as LedgerRules).copy(['zoew_scan_history_cod_dod', 'zoew_recently_deleted_cod_dod']
                 .map((root) => exportVal(cloneCanonical(serverValueAt(parsePath(root))))), intent.companion);
         }
-        const witnessed = ledgerRules.witness(exportVal(cloneCanonical(serverValueAt(op.p))), exportVal(cloneCanonical(op.x === undefined ? null : op.x)), intent);
+        const witnessed = (ledgerRules as LedgerRules).witness(exportVal(cloneCanonical(serverValueAt(op.p))), exportVal(cloneCanonical(op.x === undefined ? null : op.x)), intent);
         if (witnessed === 'applied') {
             if (held !== 'prior') return null;
             const undo = { ...intent, token: String(intent.token).replace(/^op_/, 'op_r'), cod: -(Number(intent.cod) || 0), dod: -(Number(intent.dod) || 0), count: -(Number(intent.count) || 0) };
-            delete undo.companion;
+            delete (undo as LedgerJournalIntent).companion;
             return undo;
         }
         if (held !== 'holds') return null;
-        if (witnessed !== 'not-applied' && !neverSentRow(row) && typeof ledgerRules.superseded === 'function'
-            && ledgerRules.superseded(exportVal(cloneCanonical(serverValueAt(op.p))), exportVal(cloneCanonical(op.x === undefined ? null : op.x)), intent)) return 'hold';
+        if (witnessed !== 'not-applied' && !neverSentRow(row) && typeof (ledgerRules as LedgerRules).superseded === 'function'
+            && (ledgerRules as LedgerRules).superseded(exportVal(cloneCanonical(serverValueAt(op.p))), exportVal(cloneCanonical(op.x === undefined ? null : op.x)), intent)) return 'hold';
         const apply = { ...intent };
         delete apply.companion;
         return apply;
     };
-    const ledgerFollowUp = async ({ intent, opId }, current) => {
+    const ledgerFollowUp = async ({ intent, opId }: { intent: LedgerJournalIntent; opId: string }, current: () => boolean) => {
         if (!current()) return false;
-        const updater: any = Object.assign((latest) => {
-            if (!current() || ledgerRules.witness(latest, null, intent) === 'applied') return;
-            return ledgerRules.update(latest, intent);
-        }, { connectionIntent: { ...intent, follows: opId }, txOutcomeWitness: (server, prior) => ledgerRules.witness(server, prior, intent) });
+        const updater = Object.assign((latest: unknown) => {
+            if (!current() || (ledgerRules as LedgerRules).witness(latest, null, intent) === 'applied') return;
+            return (ledgerRules as LedgerRules).update(latest, intent);
+        }, { connectionIntent: { ...intent, follows: opId }, txOutcomeWitness: (server: unknown, prior: unknown) => (ledgerRules as LedgerRules).witness(server, prior, intent) });
         try {
-            const result = await db.runTransaction(db.ref(intent.bucket === 'daily' ? 'zoew_daily_revenue_cod_dod/' + intent.key : 'zoew_monthly_revenue_cod_dod'), updater);
-            return !!(result && (result.committed || ledgerRules.witness(result.snapshot?.val(), null, intent) === 'applied'));
+            const result = await db.runTransaction<unknown>(db.ref(intent.bucket === 'daily' ? 'zoew_daily_revenue_cod_dod/' + intent.key : 'zoew_monthly_revenue_cod_dod'), updater);
+            return !!(result && (result.committed || (ledgerRules as LedgerRules).witness(result.snapshot?.val(), null, intent) === 'applied'));
         } catch (e) { hooks.onListenerError(e); return false; }
     };
     const waitForWriteRecovery = async () => {
@@ -977,7 +1005,7 @@ export function createSupabaseDatabase(transport, hooks, options?) {
     const wakeWaiters = () => {
         const list = Array.from(waiters);
         waiters.clear();
-        list.forEach((fn: any) => fn());
+        list.forEach((fn) => fn());
     };
 
     const waitForLink = () => new Promise<void>((resolve) => {
@@ -995,8 +1023,8 @@ export function createSupabaseDatabase(transport, hooks, options?) {
         wait();
     });
 
-    const cancelListenersWith = (error) => {
-        listeners.forEach((l: any) => {
+    const cancelListenersWith = (error: unknown) => {
+        listeners.forEach((l) => {
             if (l.cancelled) return;
             l.cancelled = true;
             listeners.delete(l);
@@ -1007,7 +1035,7 @@ export function createSupabaseDatabase(transport, hooks, options?) {
         void error;
     };
 
-    const applyPull = (res) => {
+    const applyPull: (res: PullReply | null | undefined) => asserts res is PullReply = (res) => {
         if (!res || !Array.isArray(res.rows)) throw new SbRpcError('bad pull response', 'bad_response', 0, '');
         if (res.reset) {
             if (!pullStage) pullStageFrom = cursor;
@@ -1015,7 +1043,7 @@ export function createSupabaseDatabase(transport, hooks, options?) {
             pullStageAbove = typeof res.head === 'number' && Number.isFinite(res.head) ? Math.max(res.seq, res.head) : res.seq;
         }
         const target = pullStage || server;
-        const updates = [];
+        const updates: Array<PullRow & { v: SbNode }> = [];
         for (const row of res.rows) {
             let value = row.v === undefined ? null : row.v;
             if (Object.prototype.hasOwnProperty.call(row, 'd')) {
@@ -1096,10 +1124,10 @@ export function createSupabaseDatabase(transport, hooks, options?) {
                 if (claimDocsCacheLoad()) {
                     if (cursor === 0 && server.size === 0) {
                         const scope = cacheScope();
-                        const rec = await loadCacheWithin(scope);
+                        const rec = await loadCacheWithin(scope as string);
                         if (closed) return;
                         if (!syncIsCurrent()) { retryDocsCache(); settleSyncBatch(activeSyncBatch.splice(0), new SbNetworkError('stale-sync', true)); wantSync = true; continue; }
-                        if (scope === cacheScope() && authed && cursor === 0 && server.size === 0 && docsCacheRecordIsValid(rec, scope)) seedFromCache(rec);
+                        if (scope === cacheScope() && authed && cursor === 0 && server.size === 0 && docsCacheRecordIsValid(rec as Partial<CachedDocs> | null, scope)) seedFromCache(rec as CachedDocs);
                     }
                 }
                 try {
@@ -1107,9 +1135,9 @@ export function createSupabaseDatabase(transport, hooks, options?) {
                     let staleSession = false;
                     let pullComplete = false;
                     for (let page = 0; page < 1000; page++) {
-                        const args: any = { p_since: cursor, p_limit: pullPage };
+                        const args: { p_since: number; p_limit: number; p_full_head?: number } = { p_since: cursor, p_limit: pullPage };
                         if (cursor > 0 && pullFullHead !== null) args.p_full_head = pullFullHead;
-                        let res;
+                        let res: PullReply | null | undefined;
                         try { res = await rpc(deltaPull ? 'zoe_pull_delta' : 'zoe_pull', args); }
                         catch (e) {
                             if (!deltaPull || !(e instanceof SbRpcError) || e.code !== 'PGRST202') throw e;
@@ -1121,7 +1149,7 @@ export function createSupabaseDatabase(transport, hooks, options?) {
                         if (cacheTenant() !== null) {
                             const sameShop = !!res && typeof res.tenant === 'string' && res.tenant === cacheTenant();
                             expectCacheTenant(null);
-                            if (!sameShop || res.reset) clearServerView();
+                            if (!sameShop || (res as PullReply).reset) clearServerView();
                             if (!sameShop) {
                                 cursor = 0;
                                 pullFullHead = null;
@@ -1184,7 +1212,7 @@ export function createSupabaseDatabase(transport, hooks, options?) {
                         hooks.onForbidden(e);
                         break;
                     }
-                    settleSyncBatch(activeSyncBatch.splice(0), new SbNetworkError(e?.message || 'sync-failed', true));
+                    settleSyncBatch(activeSyncBatch.splice(0), new SbNetworkError((e as Error)?.message || 'sync-failed', true));
                     setConnected(false);
                     scheduleRetry();
                     break;
@@ -1208,7 +1236,7 @@ export function createSupabaseDatabase(transport, hooks, options?) {
         requestSync();
     });
 
-    const settleWrite = (w) => {
+    const settleWrite = (w: PendingWrite) => {
         if (w.opId) dropWrite(w.opId);
         const i = pending.indexOf(w);
         if (i === -1) return;
@@ -1216,61 +1244,61 @@ export function createSupabaseDatabase(transport, hooks, options?) {
         if (w.overlay) markOpsDirty(w.ops);
     };
 
-    const applyWriteResult = (res, advanceCursor = true) => {
+    const applyWriteResult = (res: AppliedReply | null | undefined, advanceCursor = true) => {
         const docs = res && Array.isArray(res.docs) ? res.docs : [];
         let complete = true;
         for (const d of docs) {
             if (!('v' in d)) { complete = false; continue; }
             if (typeof d.s === 'number' && d.s > 0) putAnsweredDoc(d);
         }
-        if (advanceCursor && complete && !res.replayed && ready && !syncing && !pullStage
+        if (advanceCursor && complete && !(res as AppliedReply).replayed && ready && !syncing && !pullStage
             && cursor > 0 && serverTenant !== null && tenantTopic === 'zoe:' + serverTenant
-            && typeof res.seq === 'number' && Number.isSafeInteger(res.seq)
-            && Number.isSafeInteger(res.startSeq) && res.startSeq === cursor && res.seq > cursor) {
-            cursor = res.seq;
+            && typeof (res as AppliedReply).seq === 'number' && Number.isSafeInteger((res as AppliedReply).seq)
+            && Number.isSafeInteger((res as AppliedReply).startSeq) && (res as AppliedReply).startSeq === cursor && (res as { seq: number }).seq > cursor) {
+            cursor = (res as { seq: number }).seq;
             scheduleCacheSave();
         }
         flushDeferredSync();
-        if (!complete || res.replayed) requestSync();
+        if (!complete || (res as AppliedReply).replayed) requestSync();
     };
 
-    const journalUnavailable = (path) => Object.assign(firebaseLikeError('write_journal_unavailable', path), { txOutcome: 'not-applied', noRetry: true });
+    const journalUnavailable = (path: string[]) => Object.assign(firebaseLikeError('write_journal_unavailable', path), { txOutcome: 'not-applied', noRetry: true });
 
-    const rpcFailureToError = (e, path) => {
+    const rpcFailureToError = (e: unknown, path: string[]) => {
         if (e instanceof SbRpcError) {
             if (e.code === 'write_journal') return journalUnavailable(path);
             if (e.code === '42501' || e.status === 401 || e.status === 403) return firebaseLikeError('permission_denied', path);
             return firebaseLikeError(e.message || 'error', path, e.detail);
         }
-        return firebaseLikeError('unknown', path, String((e && e.message) || e));
+        return firebaseLikeError('unknown', path, String((e && (e as Error).message) || e));
     };
 
-    const waitDeps = async (w) => {
+    const waitDeps = async (w: PendingWrite) => {
         const deps = pending.filter((x) => x !== w && x.seq < w.seq && keysOverlap(x.keys, w.keys));
-        await Promise.all(deps.map((d) => d.done.catch(() => {})));
+        await Promise.all(deps.map((d) => (d.done as Promise<unknown>).catch(() => {})));
     };
 
     let writeSeq = 0;
     const nextWriteSeq = () => ++writeSeq;
-    const enqueueWrite = (ops, path, overlay, purge = false) => {
-        const w: any = { seq: ++writeSeq, since: performance.now(), ops, path, overlay, purge, keys: ops.flatMap(opDocKeys), opId: newOpId(), scope: authScope, topic: tenantTopic, epoch: sessionEpoch, lostAttempts: 0 };
+    const enqueueWrite = (ops: SbOp[], path: string[], overlay: boolean, purge = false): Promise<unknown> => {
+        const w: QueuedWrite = { seq: ++writeSeq, since: performance.now(), ops, path, overlay, purge, keys: ops.flatMap(opDocKeys), opId: newOpId(), scope: authScope as string, topic: tenantTopic as string, epoch: sessionEpoch, lostAttempts: 0 };
         if (purge && !writeJournal) return Promise.reject(journalUnavailable(path));
-        let resolveDone;
-        let rejectDone;
+        let resolveDone: Settle | undefined;
+        let rejectDone: Settle | undefined;
         w.done = new Promise((res, rej) => { resolveDone = res; rejectDone = rej; });
-        const refuseQueued = (error) => {
+        const refuseQueued = (error: unknown) => {
             if (!cancelJournalRow(w.journalRow) && authScope === w.scope && tenantTopic === w.topic) {
                 recovery.block();
-                Object.assign(error, { txOutcome: 'unknown', noRetry: true });
+                Object.assign(error as object, { txOutcome: 'unknown', noRetry: true });
                 recovery.report();
             }
             settleWrite(w);
             notify();
-            rejectDone(error);
+            (rejectDone as unknown as Settle)(error);
         };
         const stopUnverifiedWrite = () => {
             const error = Object.assign(firebaseLikeError('write_recovery_pending', path), { txOutcome: 'unknown', noRetry: true });
-            settleWrite(w); notify(); rejectDone(error);
+            settleWrite(w); notify(); (rejectDone as unknown as Settle)(error);
         };
         const holdUnknown = () => {
             let owned = '';
@@ -1292,18 +1320,18 @@ export function createSupabaseDatabase(transport, hooks, options?) {
             }
             const error = firebaseLikeError('write_recovery_pending', path);
             error.txOutcome = 'unknown';
-            rejectDone(error);
+            (rejectDone as unknown as Settle)(error);
             notify();
             requestSync();
         };
         const refreshRetainedWrite = () => {
             if (!writeJournal) return null;
-            let retained;
+            let retained: WriteJournalRow | undefined;
             try { retained = writeJournal.list(w.scope, w.topic).find((row) => row.opId === w.opId); }
             catch (e) { holdUnknown(); return false; }
             if (!retained || retained.discarded === true) { stopUnverifiedWrite(); return false; }
             if (retained.stage === 'unresolved' || retained.awaitingRecovery === true || purge && (retained.writeProtocol !== 3
-                || retained.purgeHash !== w.journalRow.purgeHash || canonicalJson(retained.ops) !== canonicalJson(ops))) { holdUnknown(); return false; }
+                || retained.purgeHash !== (w.journalRow as WriteJournalRow).purgeHash || canonicalJson(retained.ops) !== canonicalJson(ops))) { holdUnknown(); return false; }
             if (retained.uncertain === true || retained.stage === 'sent' || retained.stage === 'cancelled') {
                 w.uncertain = true;
                 w.sentAfter = retained.sentAfter;
@@ -1322,7 +1350,7 @@ export function createSupabaseDatabase(transport, hooks, options?) {
                 if (closed || authScope !== w.scope || tenantTopic !== w.topic || sessionEpoch !== w.epoch) {
                     settleWrite(w);
                     notify();
-                    rejectDone(Object.assign(firebaseLikeError(closed ? 'disconnect' : 'permission_denied', path), { txOutcome: 'not-applied', noRetry: true }));
+                    (rejectDone as unknown as Settle)(Object.assign(firebaseLikeError(closed ? 'disconnect' : 'permission_denied', path), { txOutcome: 'not-applied', noRetry: true }));
                     return;
                 }
                 if (writeJournal) {
@@ -1337,16 +1365,16 @@ export function createSupabaseDatabase(transport, hooks, options?) {
                 if (closed || authScope !== w.scope || tenantTopic !== w.topic || sessionEpoch !== w.epoch) {
                     settleWrite(w);
                     notify();
-                    rejectDone(firebaseLikeError(closed ? 'disconnect' : 'permission_denied', path));
+                    (rejectDone as unknown as Settle)(firebaseLikeError(closed ? 'disconnect' : 'permission_denied', path));
                     return;
                 }
                 if (writeJournal) {
                     const retained = writeJournal.list(w.scope, w.topic).find((row) => row.opId === w.opId);
                     if (!retained || retained.discarded === true || retained.awaitingRecovery !== true) { stopUnverifiedWrite(); return; }
-                    let purgeHash;
+                    let purgeHash: string | null | undefined;
                     if (purge) {
                         if (!purgeScopedIntent(retained)) throw new SbRpcError('purge context unverified', 'purge_context', 0, '');
-                        purgeHash = await purgeRules.hash(ops);
+                        purgeHash = await (purgeRules as PurgeRules).hash(ops);
                         if (closed || authScope !== w.scope || tenantTopic !== w.topic || sessionEpoch !== w.epoch) throw new SbRpcError('purge context changed', 'purge_context', 0, '');
                         if (typeof purgeHash !== 'string' || !/^[a-f0-9]{64}$/.test(purgeHash)) throw new SbRpcError('purge hash unavailable', 'purge_context', 0, '');
                         const latest = writeJournal.list(w.scope, w.topic).find(row => row.opId === w.opId);
@@ -1362,13 +1390,13 @@ export function createSupabaseDatabase(transport, hooks, options?) {
                 if (closed || authScope !== w.scope || tenantTopic !== w.topic || sessionEpoch !== w.epoch) {
                     settleWrite(w);
                     notify();
-                    rejectDone(firebaseLikeError(closed ? 'disconnect' : 'permission_denied', path));
+                    (rejectDone as unknown as Settle)(firebaseLikeError(closed ? 'disconnect' : 'permission_denied', path));
                     return;
                 }
                 refuseQueued(e); return;
             }
             for (;;) {
-                if (closed) { settleWrite(w); rejectDone(firebaseLikeError('disconnect', path)); return; }
+                if (closed) { settleWrite(w); (rejectDone as unknown as Settle)(firebaseLikeError('disconnect', path)); return; }
                 await waitForLink();
                 await waitForWriteSession();
                 if (closed) continue;
@@ -1378,7 +1406,7 @@ export function createSupabaseDatabase(transport, hooks, options?) {
                             const row = writeJournal.list(w.scope, w.topic).find((x) => x.opId === w.opId);
                             if (row && (row.stage === 'queued' || row.stage === 'purge-queued')) cancelJournalRow(row);
                         }
-                        settleWrite(w); notify(); rejectDone(firebaseLikeError('permission_denied', path)); return;
+                        settleWrite(w); notify(); (rejectDone as unknown as Settle)(firebaseLikeError('permission_denied', path)); return;
                     }
                     await delay(retrySteps[Math.min(retryAttempt, retrySteps.length - 1)]);
                     continue;
@@ -1390,11 +1418,11 @@ export function createSupabaseDatabase(transport, hooks, options?) {
                     const journalBasis = refreshRetainedWrite();
                     if (journalBasis === false) return;
                     if (w.uncertain || serverNowIsOld()) {
-                        const now = await rpc('zoe_now', {});
+                        const now = await rpc<number>('zoe_now', {});
                         if (closed || sendEpoch !== sessionEpoch || authScope !== w.scope || tenantTopic !== w.topic) continue;
                         if (w.uncertain) {
-                            const age = now - w.sentAfter;
-                            if (!(w.sentAfter > 0) || !Number.isFinite(now) || !(age >= 0 && age <= SB_OP_REPLAY_SAFE_MS)) {
+                            const age = now - (w.sentAfter as number);
+                            if (!((w.sentAfter as number) > 0) || !Number.isFinite(now) || !(age >= 0 && age <= SB_OP_REPLAY_SAFE_MS)) {
                                 holdUnknown(); return;
                             }
                         } else if (!Number.isFinite(now) || !(now > 0)) throw new SbNetworkError('server time unavailable', true);
@@ -1404,25 +1432,25 @@ export function createSupabaseDatabase(transport, hooks, options?) {
                     if (currentBasis !== journalBasis) continue;
                     if (!w.uncertain) w.sentAfter = serverNowSeen();
                     sendingWrite = true;
-                    let res;
+                    let res: PurgeReply | WriteReply | null | undefined;
                     if (purge) {
                         if (w.uncertain) {
-                            res = await purgeRpc(w.journalRow, true);
-                            if (res.purge.outcome !== 'applied') res = null;
+                            res = await purgeRpc(w.journalRow as WriteJournalRow, true);
+                            if ((res as PurgeReply).purge.outcome !== 'applied') res = null;
                         }
-                        if (!res) res = await purgeRpc(w.journalRow, false);
-                        if (res.purge.outcome !== 'applied' || sendEpoch !== sessionEpoch || authScope !== w.scope || tenantTopic !== w.topic) { holdUnknown(); return; }
-                        if (!writeJournal.remove(w.scope, w.topic, w.opId)) { holdUnknown(); return; }
-                    } else res = await rpc('zoe_write', { p_op_id: w.opId, p_ops: ops.map((o) => Object.assign({}, o)) }, undefined, false, w.topic);
+                        if (!res) res = await purgeRpc(w.journalRow as WriteJournalRow, false);
+                        if ((res as PurgeReply).purge.outcome !== 'applied' || sendEpoch !== sessionEpoch || authScope !== w.scope || tenantTopic !== w.topic) { holdUnknown(); return; }
+                        if (!(writeJournal as Journal).remove(w.scope, w.topic, w.opId)) { holdUnknown(); return; }
+                    } else res = await rpc('zoe_write', { p_op_id: w.opId, p_ops: ops.map((o) => Object.assign({}, o)) }, undefined, false, w.topic) as WriteReply;
                     if (sendEpoch === sessionEpoch && authScope === w.scope && tenantTopic === w.topic) {
                         retryAttempt = 0;
                         setConnected(true);
-                        if (!purge || res.purge.proof === 'operation') applyWriteResult(res, !purge);
+                        if (!purge || (res as PurgeReply).purge.proof === 'operation') applyWriteResult(res, !purge);
                     }
                     settleWrite(w);
                     notify();
                     if (purge) requestSync();
-                    resolveDone(res);
+                    (resolveDone as unknown as Settle)(res);
                     return;
                 } catch (e) {
                     if (e instanceof SbNetworkError) {
@@ -1438,7 +1466,7 @@ export function createSupabaseDatabase(transport, hooks, options?) {
                         }
                         settleWrite(w);
                         notify();
-                        rejectDone(Object.assign(rpcFailureToError(e, path), { txOutcome: 'not-applied', noRetry: true }));
+                        (rejectDone as unknown as Settle)(Object.assign(rpcFailureToError(e, path), { txOutcome: 'not-applied', noRetry: true }));
                         return;
                     }
                     if (w.uncertain || purge) { holdUnknown(); return; }
@@ -1449,15 +1477,15 @@ export function createSupabaseDatabase(transport, hooks, options?) {
                     }
                     settleWrite(w);
                     notify();
-                    rejectDone(rpcFailureToError(e, path));
+                    (rejectDone as unknown as Settle)(rpcFailureToError(e, path));
                     return;
                 }
             }
         })();
-        return w.done;
+        return w.done as Promise<unknown>;
     };
 
-    const writeOpsFor = (path, value) => {
+    const writeOpsFor = (path: string[], value: unknown): SbOp[] => {
         if (value instanceof SbIncrement) {
             if (path.length < 2) throw new Error('increment() needs a path below a node');
             return [{ k: 'inc', p: path, d: value.delta }];
@@ -1465,7 +1493,7 @@ export function createSupabaseDatabase(transport, hooks, options?) {
         return [{ k: 'set', p: path, v: toCanonical(value, describe(path)) }];
     };
 
-    db.ref = (path?) => {
+    db.ref = <T>(path?: string): SupabaseReference<T> => {
         if (path === undefined) return new SbRef(db, []);
         if (typeof path !== 'string' || !path.length) throw new Error('Invalid path "' + path + '": paths must be non-empty strings');
         const info = path.match(/^\/*\.info(\/|$)/);
@@ -1473,22 +1501,22 @@ export function createSupabaseDatabase(transport, hooks, options?) {
         return new SbRef(db, parsePath(path));
     };
 
-    const assertWritable = (fn, path) => {
+    const assertWritable = (fn: string, path: string[]) => {
         if (!path.length) throw new Error(fn + '() on the database root is not supported');
         if (path[0] === '.info') throw new Error(fn + '() failed: ' + describe(path) + ' is read-only');
     };
 
-    db.onValue = (ref, cb, errCb) => {
+    db.onValue = <T>(ref: SupabaseReference<T>, cb: (snapshot: BackendSnapshot<T>) => void, errCb?: (error: Error) => void) => {
         if (ref._path[0] === '.info') {
             const kind = ref._path[1] === 'connected' ? 'connected' : ref._path[1] === 'serverTimeOffset' ? 'offset' : null;
             if (!kind) throw new Error('Unsupported .info path ' + describe(ref._path));
-            const l = { ref, path: ref._path, cb, errCb, kind, fired: false, last: null };
+            const l: InfoListener = { ref, path: ref._path, cb: cb as SnapshotCallback, errCb, kind, fired: false, last: null };
             infoListeners.add(l);
             Promise.resolve().then(fireInfo);
             return () => infoListeners.delete(l);
         }
         const range = sbQueryRange(ref);
-        const l: any = { ref: range ? ref.ref : ref, path: ref._path, range, cb, errCb, fired: false, last: null, cancelled: false };
+        const l: Listener = { ref: range ? (ref as unknown as SbQuery).ref : ref, path: ref._path, range, cb: cb as SnapshotCallback, errCb, fired: false, last: null, cancelled: false };
         listeners.add(l);
         if (forbidden || !ready) {
             requestSync();
@@ -1498,15 +1526,15 @@ export function createSupabaseDatabase(transport, hooks, options?) {
         return () => { l.cancelled = true; listeners.delete(l); };
     };
 
-    db.off = (ref) => {
+    db.off = (ref: SupabaseReference) => {
         const key = describe(ref._path);
         const range = sbQueryRange(ref);
-        const sameRange = (l) => !range || (!!l.range && l.range.start === range.start && l.range.endBefore === range.endBefore);
-        listeners.forEach((l: any) => { if (describe(l.path) === key && sameRange(l)) { l.cancelled = true; listeners.delete(l); } });
-        infoListeners.forEach((l: any) => { if (describe(l.path) === key) infoListeners.delete(l); });
+        const sameRange = (l: Listener) => !range || (!!l.range && l.range.start === range.start && l.range.endBefore === range.endBefore);
+        listeners.forEach((l) => { if (describe(l.path) === key && sameRange(l)) { l.cancelled = true; listeners.delete(l); } });
+        infoListeners.forEach((l) => { if (describe(l.path) === key) infoListeners.delete(l); });
     };
 
-    db.getForHealth = async (ref, timeoutMs, ownerCurrent = () => true, signal?: AbortSignal) => {
+    db.getForHealth = async <T>(ref: SupabaseReference<T>, timeoutMs: number, ownerCurrent = () => true, signal?: AbortSignal) => {
         const epoch = sessionEpoch;
         const scope = authScope;
         const topic = tenantTopic;
@@ -1516,9 +1544,9 @@ export function createSupabaseDatabase(transport, hooks, options?) {
         if (!current()) throw disconnectError();
         const path = ref._path;
         if (ref._db !== db || path.length !== 2) throw new Error('Health read requires a document reference');
-        let res;
+        let res: ReadReply;
         try {
-            res = await transport.rpc('zoe_read', { p_root: path[0], p_key: path[1] }, timeoutMs,
+            res = await transport.rpc<ReadReply>('zoe_read', { p_root: path[0], p_key: path[1] }, timeoutMs,
                 { observational: true, current, deadline, signal });
         } catch (e) {
             if (!current()) throw disconnectError();
@@ -1530,29 +1558,29 @@ export function createSupabaseDatabase(transport, hooks, options?) {
         if (res.docs.length > 1 || res.docs.some(d => !d || d.r !== path[0] || d.k !== path[1] || d.v === undefined)) {
             throw new SbRpcError('bad read response', 'bad_response', 0, '');
         }
-        return new SbSnapshot(ref, res.docs.length ? res.docs[0].v : null);
+        return new SbSnapshot<T>(ref, res.docs.length ? res.docs[0].v as SbNode : null) as BackendSnapshot<T>;
     };
 
     const { findBarcodeHolders, commitScanOperations, cleanupPickupBatch } = createBatchRpc(sessionView, {
         rpc, writeSessionWitness, waitForWriteRecovery, waitForLink, requestSync, setConnected, scheduleRetry,
         applyWriteResult, putAnsweredDoc, notify, rpcFailureToError
     });
-    db.findBarcodeHolders = findBarcodeHolders;
-    db.commitScanOperations = commitScanOperations;
-    db.cleanupPickupBatch = cleanupPickupBatch;
+    db.findBarcodeHolders = findBarcodeHolders as SupabaseDatabase['findBarcodeHolders'];
+    db.commitScanOperations = commitScanOperations as SupabaseDatabase['commitScanOperations'];
+    db.cleanupPickupBatch = cleanupPickupBatch as SupabaseDatabase['cleanupPickupBatch'];
 
-    db.get = async (ref) => {
+    db.get = async <T>(ref: SupabaseReference<T>) => {
         const epoch = sessionEpoch;
         const scope = authScope;
         const topic = tenantTopic;
         const current = () => !closed && epoch === sessionEpoch && scope === authScope && topic === tenantTopic;
         if (!current()) throw disconnectError();
         const path = ref._path;
-        if (path[0] === '.info') return new SbSnapshot(ref, path[1] === 'connected' ? connected : serverOffset());
+        if (path[0] === '.info') return new SbSnapshot<T>(ref, path[1] === 'connected' ? connected : serverOffset()) as BackendSnapshot<T>;
         if (!path.length) throw new Error('get() on the database root is not supported');
-        let res;
+        let res: ReadReply;
         try {
-            res = await rpc('zoe_read', { p_root: path[0], p_key: path.length > 1 ? path[1] : null });
+            res = await rpc<ReadReply>('zoe_read', { p_root: path[0], p_key: path.length > 1 ? path[1] : null });
             if (!res || !Array.isArray(res.docs)) throw new SbRpcError('bad read response', 'bad_response', 0, '');
         } catch (e) {
             if (!current()) throw disconnectError();
@@ -1567,34 +1595,34 @@ export function createSupabaseDatabase(transport, hooks, options?) {
         for (const d of (res && res.docs) || []) {
             if (typeof d.s === 'number' && d.s > 0) putAnsweredDoc(d);
         }
-        let node = null;
+        let node: SbNode = null;
         if (path.length === 1) {
             const out = Object.create(null);
             for (const d of (res && res.docs) || []) if (d.v !== null && d.v !== undefined) out[d.k] = d.v;
             node = Object.keys(out).length ? out : null;
         } else {
             const doc = ((res && res.docs) || []).find((d) => d.k === path[1]);
-            node = getAt(doc ? doc.v : null, path.slice(2));
+            node = getAt(doc ? doc.v as SbNode : null, path.slice(2));
         }
         notify();
-        return new SbSnapshot(ref, node);
+        return new SbSnapshot<T>(ref, node) as BackendSnapshot<T>;
     };
 
-    db.set = (ref, value) => {
+    db.set = <T>(ref: SupabaseReference<T>, value: NoInfer<T> | null) => {
         const path = ref._path;
         assertWritable('set', path);
         const ops = writeOpsFor(path, value);
         return enqueueWrite(ops, path, true).then(() => undefined);
     };
 
-    db.update = (ref, values) => {
+    db.update = (ref: SupabaseReference, values: Record<string, unknown>) => {
         const base = ref._path;
         if (base[0] === '.info') assertWritable('update', base);
         if (values === null || typeof values !== 'object' || Array.isArray(values)) {
             throw new Error('update() failed: first argument must be an object containing the children to replace');
         }
-        const ops = [];
-        const paths = [];
+        const ops: SbOp[] = [];
+        const paths: string[][] = [];
         for (const rel of Object.keys(values)) {
             const full = base.concat(parsePath(rel));
             assertWritable('update', full);
@@ -1617,7 +1645,7 @@ export function createSupabaseDatabase(transport, hooks, options?) {
         if (ops.length > SB_OPS_PER_WRITE && ops.some((op) => op.k === 'inc')) {
             throw new Error('update() failed: ' + ops.length + ' paths with increment() exceed the atomic write limit of ' + SB_OPS_PER_WRITE);
         }
-        const writes = [];
+        const writes: Array<Promise<unknown>> = [];
         for (let i = 0; i < ops.length; i += SB_OPS_PER_WRITE) writes.push(enqueueWrite(ops.slice(i, i + SB_OPS_PER_WRITE), base, true));
         return Promise.all(writes).then(() => undefined);
     };
@@ -1626,10 +1654,10 @@ export function createSupabaseDatabase(transport, hooks, options?) {
         rpc, writeSessionWitness, waitDeps, waitForWriteRecovery, waitForLink, noteServerTime, requestSync,
         applyWriteResult, notify, serverValueAt, nextWriteSeq, pending
     }, pickupResetRules, hooks);
-    db.executePickupReset = executePickupReset;
-    db.pickupResetStatus = pickupResetStatus;
+    db.executePickupReset = executePickupReset as unknown as SupabaseDatabase['executePickupReset'];
+    db.pickupResetStatus = pickupResetStatus as unknown as SupabaseDatabase['pickupResetStatus'];
 
-    const putDocFromConflict = (path, value) => {
+    const putDocFromConflict = (path: string[], value: SbNode) => {
         if (path.length !== 2) return;
         const docs = server.get(path[0]);
         const entry = docs && docs.get(path[1]);
@@ -1646,7 +1674,8 @@ export function createSupabaseDatabase(transport, hooks, options?) {
         waitForWriteRecovery, waitForLink, syncFresh, requestSync, scheduleRetry, setConnected, serverValueAt, serverNowSeen, serverNowIsOld,
         applyWriteResult, putDocFromConflict, notify, rpcFailureToError
     };
-    db.runTransaction = (ref, updateFn) => runTransaction(sessionView, transactionTools, ref, updateFn);
+    db.runTransaction = <T>(ref: SupabaseReference<T>, updateFn: (value: NoInfer<T> | null) => NoInfer<T> | null | undefined) =>
+        runTransaction(sessionView, transactionTools, ref, updateFn as TransactionUpdater) as Promise<BackendTransactionResult<T>>;
 
     db.goOnline = () => {
         if (closed) return;
@@ -1663,7 +1692,7 @@ export function createSupabaseDatabase(transport, hooks, options?) {
         setConnected(false);
     };
 
-    db.setTenantTopic = (topic) => {
+    db.setTenantTopic = (topic: string | null) => {
         if (tenantTopic === topic) return;
         const changedShop = tenantTopic !== null && topic !== null;
         stopRealtime();
@@ -1673,7 +1702,7 @@ export function createSupabaseDatabase(transport, hooks, options?) {
         if (authed && tenantTopic !== null) requestSync();
     };
 
-    db.setAuthed = (value, scope?) => {
+    db.setAuthed = (value: boolean, scope?: string | null) => {
         const next = !!value;
         const nextScope = next && typeof scope === 'string' && scope ? scope : null;
         const changedScope = nextScope !== authScope;
@@ -1709,7 +1738,7 @@ export function createSupabaseDatabase(transport, hooks, options?) {
         resetDocsCache();
         ready = false;
         forbidden = null;
-        listeners.forEach((l: any) => { l.fired = false; l.last = null; });
+        listeners.forEach((l) => { l.fired = false; l.last = null; });
         markAllDirty();
         setConnected(false);
         rejectAllSyncWaiters(new SbNetworkError('stale-sync', true));
@@ -1748,7 +1777,7 @@ export function createSupabaseDatabase(transport, hooks, options?) {
         requestSync();
     };
 
-    db.close = (reason) => {
+    db.close = (reason?: string) => {
         closed = true;
         wakeAllWriteSlotWaiters();
         clearDeferredSync();
@@ -1793,7 +1822,7 @@ export function createSupabaseDatabase(transport, hooks, options?) {
         const admitted = writeSessionWitness();
         const current = () => !closed && scope === authScope && topic === tenantTopic && epoch === sessionEpoch && admitted();
         if (!current()) { out.failed = 1; return out; }
-        let rows = [];
+        let rows: WriteJournalRow[] = [];
         try { rows = writeJournal.list(scope, topic); }
         catch (e) { out.failed = 1; recovery.blockAtLeast(1); return out; }
         for (const listed of rows) {
@@ -1823,7 +1852,7 @@ export function createSupabaseDatabase(transport, hooks, options?) {
     };
     db.cursor = () => cursor;
     db.snapshotState = () => {
-        const out = {};
+        const out: Record<string, DocEntry> = {};
         server.forEach((docs, root) => docs.forEach((entry, key) => { out[docKey(root, key)] = entry; }));
         return { cursor, docs: out };
     };

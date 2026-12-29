@@ -11,6 +11,11 @@ import { addZtoIdentityHeader, buildLookupRequestHeaders } from './lookup-api';
 import { getLookupApiConfig, lookupKeyedUrl, lookupSecretLocked } from './lookup-config';
 import { ztoShopSweepHolds } from '../services/zto-shop-sweep';
 import { noteZtoPalmSessionRejected } from './zto-palm-login';
+import type { BackendDatabase } from '../services/backend-types';
+import type { ParcelRow } from '../domain/parcel';
+
+type OriginView = Pick<ParcelRow, 'origins'> | null | undefined;
+type OldestFirst = { readonly size: number; keys(): Iterator<string>; delete(key: string): unknown };
 
 export const ORIGIN_PROBE_LEAD_MS = 3 * 24 * 60 * 60 * 1000;
 export const ORIGIN_PROBE_TIMEOUT_MS = 13000;
@@ -25,7 +30,7 @@ type ProbeTry = { n: number; at: number };
 type OriginSeen = { at: number; late: boolean; ripeSince: number };
 
 const originProbeState = {
-    db: null as any,
+    db: null as BackendDatabase | null,
     known: new Map<string, string>(),
     settled: new Set<string>(),
     tries: new Map<string, ProbeTry>(),
@@ -51,8 +56,8 @@ export function resetOriginProbe() {
     originProbeState.queued.clear();
 }
 
-function trimOldest(collection) {
-    while (collection.size > ORIGIN_KNOWN_MAX) collection.delete(collection.keys().next().value);
+function trimOldest(collection: OldestFirst) {
+    while (collection.size > ORIGIN_KNOWN_MAX) collection.delete(collection.keys().next().value as string);
 }
 
 function originProbeScoped() {
@@ -60,7 +65,7 @@ function originProbeScoped() {
     return originProbeState;
 }
 
-export function noteKnownOrigins(entries) {
+export function noteKnownOrigins(entries: unknown) {
     const state = originProbeScoped();
     const list = Array.isArray(entries) ? entries : [];
     for (let i = 0; i < list.length; i++) {
@@ -73,14 +78,14 @@ export function noteKnownOrigins(entries) {
     trimOldest(state.known);
 }
 
-export function barcodeOrigin(item, code) {
+export function barcodeOrigin(item: OriginView, code: unknown) {
     const stored = itemStoredOrigin(item, code);
     if (stored) return stored;
     const key = canonicalBarcodeRegistryKey(code);
     return key ? originProbeScoped().known.get(key) || '' : '';
 }
 
-export function barcodeHoldMs(item, barcode) {
+export function barcodeHoldMs(item: OriginView, barcode: { code?: unknown } | null | undefined) {
     return originHoldMs(barcodeOrigin(item, barcode && barcode.code));
 }
 
@@ -89,7 +94,7 @@ export function originProbeAvailable() {
     return !!(cfg && cfg.enabled && cfg.url && lookupApiIsZto(cfg) && !lookupSecretLocked(cfg));
 }
 
-export function originProbeHolds(item, parentCreatedAt, now, available) {
+export function originProbeHolds(item: ParcelRow | null | undefined, parentCreatedAt: number, now: number, available: boolean) {
     const held = new Set<string>();
     if (!item || item.isClosed || !Array.isArray(item.barcodes)) return held;
     const state = originProbeScoped();
@@ -108,18 +113,18 @@ export function originProbeHolds(item, parentCreatedAt, now, available) {
         if (state.settled.has(key)) continue;
         const ripe = now > ripeAt;
         if (!available) {
-            if (originSettling(state, key, ripe, ripeAt)) held.add(b.code);
+            if (originSettling(state, key, ripe, ripeAt)) held.add(b.code as string);
             continue;
         }
         const tried = state.tries.get(key);
         if (tried && tried.n >= (ripe ? ORIGIN_PROBE_TRIES_MAX : ORIGIN_PROBE_TRIES_MAX - 1)) continue;
-        if (ripe) held.add(b.code);
+        if (ripe) held.add(b.code as string);
         if (!tried || elapsedSince(tried.at) >= ORIGIN_PROBE_RETRY_MS) enqueueProbe(key, String(b.code));
     }
     return held;
 }
 
-function originSettling(state, key, ripe, ripeAt) {
+function originSettling(state: typeof originProbeState, key: string, ripe: boolean, ripeAt: number) {
     const stamp = Date.now();
     let seen = state.seen.get(key);
     if (!seen) {
@@ -134,12 +139,12 @@ function originSettling(state, key, ripe, ripeAt) {
     return ztoShopSweepHolds(ripeAt) && originSettleRunning(seen.ripeSince);
 }
 
-function originSettleRunning(mark) {
+function originSettleRunning(mark: number) {
     const elapsed = elapsedSince(mark);
     return !Number.isFinite(elapsed) || elapsed < ORIGIN_SETTLE_MS;
 }
 
-function resaveOrigin(state, key, code, from) {
+function resaveOrigin(state: typeof originProbeState, key: string, code: string, from: string) {
     const last = state.resaved.get(key);
     if (last !== undefined && elapsedSince(last) < ORIGIN_RESAVE_MS) return;
     state.resaved.delete(key);
@@ -156,7 +161,7 @@ function flushOriginResave() {
     if (entries.length) saveBarcodeOrigins(entries).catch(() => 0);
 }
 
-function enqueueProbe(key, code) {
+function enqueueProbe(key: string, code: string) {
     const state = originProbeScoped();
     if (state.queued.has(key)) return;
     state.queued.add(key);
@@ -164,7 +169,7 @@ function enqueueProbe(key, code) {
     if (!state.running) pumpOriginProbes().catch(() => {});
 }
 
-async function probeOrigin(code) {
+async function probeOrigin(code: string) {
     const cfg = getLookupApiConfig();
     if (!cfg || !cfg.enabled || !cfg.url || !lookupApiIsZto(cfg)) return { answered: false, sent: false, from: '' };
     if (!ztoBarcodeShapeIsValid(code)) return { answered: true, sent: false, from: '' };
@@ -196,7 +201,7 @@ export async function pumpOriginProbes() {
     const current = () => probeDb === firebaseState.db && generation === firebaseState.authGeneration;
     try {
         while (state.queue.length && current()) {
-            const next = state.queue.shift();
+            const next = state.queue.shift() as { key: string; code: string };
             try {
                 if (state.settled.has(next.key) || state.known.has(next.key)) continue;
                 const outcome = await probeOrigin(next.code);

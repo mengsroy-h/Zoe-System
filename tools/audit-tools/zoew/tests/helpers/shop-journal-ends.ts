@@ -41,7 +41,10 @@ function scanned(lab: ShopLab, scope: string) {
     });
 }
 
-export function interruptedWorkEnds(backend: Backend, script = bundleApp()) {
+/** ការងារពីរក្រុម ➜ ឯកសារតេស្តពីរក្នុង backend មួយ ដើម្បីរត់ស្របគ្នា។ */
+export const REMOVE = Object.keys(WORK).slice(0, 2), CLEAR = Object.keys(WORK).slice(2);
+
+export function interruptedWorkEnds(backend: Backend, titles: string[], script = bundleApp()) {
     const scenes = new Map<string, Prepared>();
     let lab: ShopLab;
     afterEach(() => lab?.close());
@@ -108,7 +111,7 @@ export function interruptedWorkEnds(backend: Backend, script = bundleApp()) {
         return wrong;
     };
 
-    describe.each(Object.keys(WORK))(`${backend} · %s ដែលដាច់កណ្តាលទី`, (title) => {
+    describe.each(titles)(`${backend} · %s ដែលដាច់កណ្តាលទី`, (title) => {
         it.each(Object.keys(LIVES))('%s ➜ លុយម្តងគត់ · គ្មានកំណត់ត្រានៅសល់', async (life) => {
             const wrong: string[] = [];
             let died = 0;

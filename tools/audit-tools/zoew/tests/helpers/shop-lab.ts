@@ -458,7 +458,6 @@ export class Device {
 function firebaseSdk(device: Device): Json {
     const lab = device.lab, apps: Json[] = [];
     const denied = (e: Json) => e instanceof Refused ? Object.assign(new Error('PERMISSION_DENIED: Permission denied'), { code: 'PERMISSION_DENIED' }) : e;
-    const guarded = (work: () => Json) => () => { try { return work(); } catch (e) { throw denied(e); } };
     const shopOf = (app: Json) => lab.shop(/shop-(\w+)\./.exec(app.options.databaseURL)![1]);
     const userOf = (app: Json, uid: string) => ({ uid, email: uid + '@zoew.test', emailVerified: true, app, getIdToken: async () => 'token-' + uid,
         getIdTokenResult: async () => ({ token: 'token-' + uid, authTime: new Date(LAB_NOW + lab.now).toISOString(), claims: { aud: app.options.projectId, auth_time: Math.floor((LAB_NOW + lab.now) / 1000) } }) });
@@ -478,7 +477,9 @@ function firebaseSdk(device: Device): Json {
         }
         return null;
     };
-    const send = (ref: Json, kind: string, sent: Json, apply: () => Json, lost: Json) => device.exchange(kind, ref.path, sent, guarded(apply), lost, () => !ref.app.closed);
+    // SDK ពិតបដិសេធ transaction ដោយ `new Error('permission_denied')` គ្មាន `code` ខុសពី set និង update
+    const refusal = (kind: string, e: Json) => kind === 'tx' && e instanceof Refused ? new Error('permission_denied') : denied(e);
+    const send = (ref: Json, kind: string, sent: Json, apply: () => Json, lost: Json) => device.exchange(kind, ref.path, sent, () => { try { return apply(); } catch (e) { throw refusal(kind, e); } }, lost, () => !ref.app.closed);
     const uidOf = (ref: Json) => ref.app.auth?.currentUser?.uid || '';
     const makeRef = (app: Json, at: string, limits?: Json): Json => ({ app, path: segments(at).join('/'), key: segments(at).pop() || null, limits, toString: () => app.options.databaseURL + '/' + segments(at).join('/'),
         get parent() { return segments(at).length ? makeRef(app, segments(at).slice(0, -1).join('/')) : null; } });

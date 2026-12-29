@@ -2,6 +2,7 @@ import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { SlowestFirstSequencer } from './shard-sequencer.mjs';
 import { filesOfKind } from './test-kinds.mjs';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
@@ -27,6 +28,7 @@ export default defineConfig({
         globals: true,
         fsModuleCache: false,
         setupFiles: ['../tools/audit-tools/zoew/tests/setup.ts'],
+        sequence: { sequencer: SlowestFirstSequencer },
         restoreMocks: true
     }
 });

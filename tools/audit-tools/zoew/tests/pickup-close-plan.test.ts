@@ -347,14 +347,17 @@ it.each([true, false])('toast fixture៖ call-mark ACK=%s មិនត្រូ�
     const money = clone(tree.zoew_daily_revenue_cod_dod);
     const { sdk, control } = loadToastFixture();
     const paths: string[] = [], transact = sdk.runTransaction;
-    sdk.runTransaction = (ref: any, update: any) => { paths.push(ref.path); return transact(ref, update); };
+    let unanswered = false;
+    sdk.runTransaction = (ref: any, update: any) => { paths.push(ref.path); return transact(ref, update).catch((error: Error) => { throw unanswered ? new Error('disconnect') : error; }); };
     const flush = async () => { for (let i = 0; i < 100; i++) await Promise.resolve(); };
     const reload = async () => { dataState.scanHistory = Object.values((await sdk.get({ path: HISTORY })).val()); };
     await toggleCloseStatus('target'); await reload();
     control.holdHistory('target');
     const failedClose = toggleCloseStatus('target'); await flush();
+    unanswered = true;
     expect(control.resolveHistory(false, 'target')).toBe(true);
     await failedClose; await flush(); await reload();
+    unanswered = false;
     expect(readPickupJournal()).toHaveLength(1);
     expect(readPickupJournal()[0].outcome).not.toBe('not-applied');
     expect((await sdk.get({ path: HISTORY + '/target' })).val().isClosed).toBe(true);

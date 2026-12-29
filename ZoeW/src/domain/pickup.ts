@@ -464,7 +464,7 @@ export async function commitPickupMarks(scanDateStr: string, marks: PickupMarks,
             : (startDb === firebaseState.db && startGeneration === firebaseState.authGeneration && failure?.message !== 'PICKUP_CONTEXT_CHANGED');
         const intent = started?.intent;
         if (intent && stillCurrent) {
-            const refused = pickupWriteRefused(failure) && readPickupJournal().find((entry) => entry.id === intent);
+            const refused = pickupTransactionDenied(failure) && readPickupJournal().find((entry) => entry.id === intent);
             if (refused) notePickupCommitRefused(refused);
             else patchPickupJournalEntry(intent, { hold: 'recovery-pending' });
         }
@@ -1212,7 +1212,7 @@ export function preparePickupClose(item: PickupRow, date: string): { item: Picku
 }
 
 export function failPickupClose(journal: { cancel: () => unknown; finish: (collected?: unknown) => unknown }, error: PickupFailure, heal: (error: PickupFailure) => unknown): boolean {
-    const undone = error?.txOutcome === 'not-applied' || pickupWriteRefused(error);
+    const undone = error?.txOutcome === 'not-applied' || error?.txOutcome !== 'unknown' && pickupTransactionDenied(error);
     if (undone) journal.cancel();
     journal.finish(undone ? heal(Object.assign(new Error('Pickup close refused'), { txOutcome: 'not-applied' as const })) : heal(error));
     return undone;
@@ -1487,10 +1487,6 @@ export function notePickupCollectedRefused(entry: PickupJournalEntry) {
 }
 
 export const PICKUP_COMMIT_REFUSED_RETRY_MS = 10 * 60 * 1000;
-
-function pickupWriteRefused(error: PickupFailure) {
-    return /^(?:database\/)?permission_denied$/i.test(String(error?.code || ''));
-}
 
 function notePickupCommitRefused(entry: PickupJournalEntry) {
     const tries = (typeof entry.commitTries === 'number' && isFinite(entry.commitTries) ? entry.commitTries : 0) + 1;

@@ -125,7 +125,7 @@
 - ទូរស័ព្ទបិទកណ្តាលការ «បិទ» ហើយមិនត្រឡប់មកវិញ ➜ ទូរស័ព្ទផ្សេងកែ «យករួច» ឲ្យត្រូវក្នុងប្រហែល ៥–៦ នាទី។ មុននេះ ខ្វះ ឬលើសជារៀងរហូត។
 - Server បដិសេធការបិទ ➜ App ត្រឡប់ដើមវិញពិត។ មុននេះ App ប្រាប់ថាត្រឡប់ រួចបិទកញ្ចប់ដោយខ្លួនឯងប្រហែល ១ នាទីក្រោយ។
 - Server មិនទាន់បញ្ជាក់ ➜ សារថ្មី «⏳ Server មិនទាន់បញ្ជាក់ស្ថានភាពនេះ» ជំនួស «ត្រឡប់ដើមវិញ»។
-- អ្នកយាមថ្មី ៖ `tools/audit-tools/zoew/tests/cleanup-journal-ends-firebase.test.ts` និង `tools/audit-tools/zoew/tests/cleanup-journal-ends-supabase.test.ts` (៤៨) · `tools/audit-tools/zoew/tests/pickup-self-heal-firebase.test.ts` និង `tools/audit-tools/zoew/tests/pickup-self-heal-supabase.test.ts` (៤៦) · `tools/audit-tools/zoew/tests/close-journal-ends.test.ts` (២០) · `tools/audit-tools/zoew/tests/pickup-heal-idle.test.ts` (៦) · ករណីថ្មីក្នុង `toggle-two-phones` · `close-pickup-key-race` · `cleanup-deduct-order` · `ledger-event-once`។
+- អ្នកយាមថ្មី ៖ `tools/audit-tools/zoew/tests/cleanup-journal-ends-remove-firebase.test.ts` · `tools/audit-tools/zoew/tests/cleanup-journal-ends-clear-firebase.test.ts` · `tools/audit-tools/zoew/tests/cleanup-journal-ends-remove-supabase.test.ts` · `tools/audit-tools/zoew/tests/cleanup-journal-ends-clear-supabase.test.ts` (៤៨) · `tools/audit-tools/zoew/tests/pickup-self-heal-firebase.test.ts` និង `tools/audit-tools/zoew/tests/pickup-self-heal-supabase.test.ts` (៤៦) · `tools/audit-tools/zoew/tests/close-journal-ends.test.ts` (២០) · `tools/audit-tools/zoew/tests/pickup-heal-idle.test.ts` (៦) · ករណីថ្មីក្នុង `toggle-two-phones` · `close-pickup-key-race` · `cleanup-deduct-order` · `ledger-event-once`។
 - គ្មានជំហានដោយដៃ ៖ rules · SQL · env · Edge Function នៅដដែល។
 
 ### ZoeW [2.50.329] — 2026-12-30 · 🧹 កូដងាយថែទាំជាងមុន ៩ ជំហាន · ឯកសារចាប់ផ្តើមតូចជាង (ឥរិយាបថ App មិនប្តូរ)
@@ -1240,10 +1240,10 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 - **A1046 · សារពីរផ្ទុយគ្នាក្រោយបិទមិនបាន (Low · សារ)** ៖ «ត្រឡប់ដើមវិញ» រួច «បានរក្សាទុក» · ត្រូវដាច់ ២ ដង · ០ ក្នុង ១៧១២ ករណីដាច់ម្តង។
 - **A1047 · កំណត់ហេតុសម្អាតមិនចេះចប់ (Low)** ៖ ច្បាប់ចម្លងដែលត្រូវស្តារ លុបចោល ឬជំនួសរួច ➜ ទូរស័ព្ទព្យាយាមរៀងរាល់ជុំជារៀងរហូត (លុយត្រូវ)។ កែ ៖ ចប់ដោយមិនប៉ះលុយ។
 - **A1048 · កំណត់ហេតុ «យករួច» មិនចេះចប់ (Low)** ៖ «បើកវិញ» លើ barcode ដែលបើកស្រាប់ ហើយជួរនោះផ្លាស់ទីក្រោយ ➜ `pickupPlanSettled()` ត្រឡប់ `false` ជានិច្ច ព្រោះគ្មានអ្វីត្រូវប្តូរ។ ១៧ លំដាប់ចៃដន្យជាប់ ➜ ០។
-- **A1049 · Server បដិសេធការបិទ ➜ App ប្រាប់ថាត្រឡប់ រួចបិទខ្លួនឯង (Medium · សារ និងស្ថានភាព)** ៖ rules បដិសេធម្តង (`permission_denied`) ➜ កំណត់ហេតុនៅរស់ ហើយចាក់ផែនការម្តងទៀតប្រហែល ១ នាទីក្រោយ។ កែ ៖ បដិសេធ = មិនបានចុះ ➜ បោះបង់កំណត់ហេតុ។ ស្ថានភាពមិនដឹង ➜ `CLOSE_UNPROVEN_TEXT`។
+- **A1049 · Server បដិសេធការបិទ ➜ App ប្រាប់ថាត្រឡប់ រួចបិទខ្លួនឯង (Medium · សារ និងស្ថានភាព)** ៖ rules បដិសេធម្តង (`permission_denied`) ➜ កំណត់ហេតុនៅរស់ ហើយចាក់ផែនការម្តងទៀតប្រហែល ១ នាទីក្រោយ។ កែ ៖ បដិសេធ = មិនបានចុះ ➜ បោះបង់កំណត់ហេតុ។ ស្ថានភាពមិនដឹង ➜ `CLOSE_UNPROVEN_TEXT`។ SDK Firebase ពិតបដិសេធ transaction ដោយ `Error('permission_denied')` គ្មាន `code` (set និង update មាន) ➜ `pickupTransactionDenied()` អានទាំងពីរ · មុននេះពិដានព្យាយាមនៃការសរសេរ «យករួច» ដែល rules បដិសេធ (A654) ក៏មិនដែលរាប់លើ Firebase ដែរ។ រកឃើញដោយ `toast-action-truth-test` លើ browser ពិត ខណៈ `shop-lab.ts` ធ្លាប់ដាក់ `code` ដោយខុស។
 - **A1050 · អតិថិជនរាប់ពីរដងក្រោយលុបអចិន្ត្រៃយ៍ (កូដខុស តែធ្វើឲ្យកើតមិនបាន)** ៖ កូនសោ `'__item_' + id` ក្នុង `pickupEndedMarks()` ខុសទម្រង់។ ០ ក្នុងប្រហែល ២៧០ ថ្ងៃចៃដន្យធ្ងន់។ កែ ១ បន្ទាត់។
 - **A1051 · ឧបករណ៍វាស់ខុសពីរ** ៖ (១) checker លុយដែលស្រង់ function តាមបញ្ជីឈ្មោះ ឈប់ពាក់កណ្តាលទីដោយ `ReferenceError` ដែលកូដ App លេប ហើយនៅបៃតង ➜ `app-sandbox.cjs` បំពេញ declaration ពិត។ (២) `shop-lab.ts` ៖ ref របស់ Firebase ខ្វះ `.parent` ➜ ថ្ងៃក្រៅបង្អួចមិនដែលកាន់តម្លៃ Server ហើយបញ្ជីលុយហាក់ជាប់ (seed `1410`) ខណៈ App ត្រូវ។
-- **App ចាស់ និងថ្មីលាយគ្នា** ៖ ថ្ងៃធ្វើការចៃដន្យ ៥៥៣ ថ្ងៃ (Firebase និង Supabase · ទូរស័ព្ទ ២–៣ គ្រឿង · រាល់ការបើក App ជា `2.50.329` ឬ `2.50.330` · ចុងថ្ងៃ update ទាំងអស់ ឬត្រឡប់កំណែទាំងអស់) ➜ លុយ កន្លែង barcode «យករួច» និងកំណត់ហេតុខុស ០ (៩ ថ្ងៃឃើញតែការព្រមានចំនួនក្រោយលុបជាអចិន្ត្រៃយ៍ ដែលនៅសល់ខាងលើ)។ ការសរសេរកណ្តាលទីរបស់កំណែចាស់នៅមានម្ចាស់ (`unprovenWriteOwner()`) ➜ ទូរស័ព្ទមិនជាប់សោក្រោយ update។
+- **App ចាស់ និងថ្មីលាយគ្នា** ៖ ថ្ងៃធ្វើការចៃដន្យ ៥៥៣ ថ្ងៃ (Firebase និង Supabase · ទូរស័ព្ទ ២–៣ គ្រឿង · រាល់ការបើក App ជា `2.50.329` ឬ `2.50.330` · ចុងថ្ងៃ update ទាំងអស់ ឬត្រឡប់កំណែទាំងអស់) ➜ លុយ កន្លែង barcode «យករួច» និងកំណត់ហេតុខុស ០ (៩ ថ្ងៃឃើញតែការព្រមានចំនួនក្រោយលុបជាអចិន្ត្រៃយ៍ ដែលនៅបើកខាងក្រោម)។ ការសរសេរកណ្តាលទីរបស់កំណែចាស់នៅមានម្ចាស់ (`unprovenWriteOwner()`) ➜ ទូរស័ព្ទមិនជាប់សោក្រោយ update។
 - **ព្រំដែនដែលទទួលស្គាល់** ៖ ទូរស័ព្ទពីរងាប់ទាំងពីររវាងការផ្លាស់ និងច្បាប់ចម្លងក្នុងធុង ឆ្ងាយគ្នាលើស ២៤ ម៉ោង។
 - **នៅបើក** ៖ ការព្រមាន «ចំនួនកញ្ចប់ថ្ងៃ … មិនត្រូវគ្នា» ខុស ២ ករណី (ក្រោយកែចំនួនដោយដៃ · ក្រោយលុបអចិន្ត្រៃយ៍នូវកញ្ចប់ដែល «លុប» មុនយក) ត្រូវការ rules និង migration ➜ PR បន្ទាប់។
 
@@ -2527,8 +2527,10 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/cleanup-foreign-slot.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/cleanup-journal-cap.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/cleanup-journal-claim-race.test.ts` | — | ផ្នែក ៩ |
-| `tools/audit-tools/zoew/tests/cleanup-journal-ends-firebase.test.ts` | ផ្នែក ១ | — |
-| `tools/audit-tools/zoew/tests/cleanup-journal-ends-supabase.test.ts` | ផ្នែក ១ | — |
+| `tools/audit-tools/zoew/tests/cleanup-journal-ends-clear-firebase.test.ts` | ផ្នែក ១ | — |
+| `tools/audit-tools/zoew/tests/cleanup-journal-ends-clear-supabase.test.ts` | ផ្នែក ១ | — |
+| `tools/audit-tools/zoew/tests/cleanup-journal-ends-remove-firebase.test.ts` | ផ្នែក ១ | — |
+| `tools/audit-tools/zoew/tests/cleanup-journal-ends-remove-supabase.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/cleanup-journal-restored-retire.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/cleanup-ledger-key.test.ts` | ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/cleanup-remove-flip-sweep.test.ts` | — | ផ្នែក ៩ |

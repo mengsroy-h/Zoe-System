@@ -3113,10 +3113,16 @@
     "tools/audit-tools/zoew/tests/helpers/shop-pickup-heal.ts": {
       "policy": "zoew-self-verification"
     },
-    "tools/audit-tools/zoew/tests/cleanup-journal-ends-firebase.test.ts": {
+    "tools/audit-tools/zoew/tests/cleanup-journal-ends-clear-firebase.test.ts": {
       "policy": "zoew-self-verification"
     },
-    "tools/audit-tools/zoew/tests/cleanup-journal-ends-supabase.test.ts": {
+    "tools/audit-tools/zoew/tests/cleanup-journal-ends-remove-firebase.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/cleanup-journal-ends-clear-supabase.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/cleanup-journal-ends-remove-supabase.test.ts": {
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/helpers/shop-journal-ends.ts": {
@@ -6859,6 +6865,12 @@
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/test-kinds.mjs": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/shard-sequencer.mjs": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/shard-sequencer.test.ts": {
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/test-kinds.test.ts": {

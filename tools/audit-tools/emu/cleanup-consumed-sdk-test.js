@@ -212,7 +212,7 @@ export { firebaseState, dataState, uiState, ztoState } from './ZoeW/src/core/sta
         await bounded(api.resumeCleanupJournalEntry(trashId), 'repeat recovery');
         assert.equal(api.readCleanupJournal().length, 0);
         assert.deepEqual(await owner(), server);
-        results.push({ scenario, warmFinalization, actualOldPickupCommitted: held.outcome, actualOldPickupRevision: held.revisions, coldPickupHoldRecovered: scenario === 'cold-pickup', targetId: receipt.targetId, pickup: server[P][day].packagesPickedUp, dailyMoney: server[D][day].codDollar, monthlyMoney: server[M][month].codDollar, collectedPresent: true, journalHeld: expectedHeld, repeatedResumeUnchanged: true });
+        results.push({ scenario, warmFinalization, actualOldPickupCommitted: held.outcome, actualOldPickupRevision: held.revisions, coldPickupHoldRecovered: scenario === 'cold-pickup', targetId: receipt.targetId, pickup: server[P][day].packagesPickedUp, dailyMoney: server[D][day].codDollar, monthlyMoney: server[M][month].codDollar, collectedPresent: true, journalEnded: true, repeatedResumeUnchanged: true });
         for (const unsubscribe of [...unsubscribers, ...pickupUnsubscribers]) unsubscribe(); await sdk.deleteApp(app); api.firebaseState.authGeneration++; await owner('', 'DELETE');
     }
     assert.equal(results.filter(result => result.scenario !== 'cold-pickup').length, 8);

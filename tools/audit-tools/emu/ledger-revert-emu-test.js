@@ -18,6 +18,7 @@ const fs = require('fs');
 const path = require('path');
 const http = require('http');
 const { emuNamespace } = require('./ns.js');
+const { leafRuntime } = require('../react-view.js');
 const vm = require('vm');
 
 const ROOT = process.env.LEDGEREMU_APP_DIR ? path.resolve(process.env.LEDGEREMU_APP_DIR) : path.join(__dirname, '../../..');
@@ -138,7 +139,7 @@ function buildContext() {
         throw new Error('⛔ ផ្លូវដកវិញតាម delta ដែលអនុវត្តពិត មិនមានក្នុង tree នេះ: ' + missing.join(', ')
             + '\n        (ឥរិយាបថចាស់ ៖ ដកវិញតាម delta ដែល *ស្នើ* ➜ ការ clamp បង្កើតចំណូល)');
     }
-    vm.runInContext((src.match(/^\s*const LEDGER_OP_RING_MAX\s*=\s*[^;]+;/m) || [''])[0].trim() + '\n' + FNS.map((n) => extractFn(src, n)).join('\n'), ctx);
+    vm.runInContext(leafRuntime(src) + '\n' + (src.match(/^\s*const LEDGER_OP_RING_MAX\s*=\s*[^;]+;/m) || [''])[0].trim() + '\n' + FNS.map((n) => extractFn(src, n)).join('\n'), ctx);
     return ctx;
 }
 

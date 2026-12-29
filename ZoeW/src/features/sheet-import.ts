@@ -293,13 +293,13 @@ async function preparedSheetWrite_(kind: SheetWriteKind, payload: object, env: S
             var pendingKey = env.storage.key(pendingIndex);
             if (!pendingKey || pendingKey.indexOf('zoe_sheet_pending_v1_') !== 0) continue;
             var prior: SheetWriteRecord | null;
-            try { prior = JSON.parse(String(env.storage.getItem(pendingKey))); } catch (err) { throw fail('IMPORT_CLIENT_STORAGE_HOLD'); }
+            try { prior = JSON.parse(env.storage.getItem(pendingKey) as string); } catch (err) { throw fail('IMPORT_CLIENT_STORAGE_HOLD'); }
             if (!prior || prior.v !== 1 || !prior.intent || ['pending', 'done'].indexOf(prior.state) < 0) throw fail('IMPORT_CLIENT_STORAGE_HOLD');
             if (prior.state === 'pending' && prior.scopeHash === scopeHash && prior.kind === kind && (!prior.inputHash || prior.inputHash === inputHash)) priorPending = true;
         }
         var status = await env.rpc('status');
         if (!current()) throw fail('IMPORT_SESSION_CHANGED');
-        if (!status || status.writeProtocol !== 1 || !/^[a-f0-9]{64}$/.test(String(status.writeScope))) throw fail('IMPORT_UPGRADE_REQUIRED');
+        if (!status || status.writeProtocol !== 1 || !/^[a-f0-9]{64}$/.test(status.writeScope as string)) throw fail('IMPORT_UPGRADE_REQUIRED');
         var prefix = 'zoe_sheet_pending_v1_' + await hash({ scope: env.scope, writer: status.writeScope, kind: kind, source: payload }) + '_';
         if (!current()) throw fail('IMPORT_SESSION_CHANGED');
         var pending: { key: string; raw: string; saved: SheetWriteRecord }[] = [];
@@ -307,9 +307,9 @@ async function preparedSheetWrite_(kind: SheetWriteKind, payload: object, env: S
             var key = env.storage.key(i);
             if (!key || key.indexOf(prefix) !== 0) continue;
             var raw = env.storage.getItem(key), saved: SheetWriteRecord | null;
-            try { saved = JSON.parse(String(raw)); } catch (err) { throw fail('IMPORT_CLIENT_STORAGE_HOLD'); }
+            try { saved = JSON.parse(raw as string); } catch (err) { throw fail('IMPORT_CLIENT_STORAGE_HOLD'); }
             if (!saved || saved.v !== 1 || ['pending', 'done'].indexOf(saved.state) < 0 || saved.scopeHash !== scopeHash || saved.kind !== kind || saved.inputHash && saved.inputHash !== inputHash || !saved.intent || typeof saved.intent.id !== 'string' || key !== prefix + saved.intent.id) throw fail('IMPORT_CLIENT_STORAGE_HOLD');
-            pending.push({ key: key, raw: must(raw, 'saved import'), saved: saved });
+            pending.push({ key: key, raw: raw as string, saved: saved });
         }
         pending.sort(function (a, b) { return a.saved.intent.preparedAt - b.saved.intent.preparedAt || a.saved.intent.id.localeCompare(b.saved.intent.id); });
         var entry = pending[0];
@@ -342,14 +342,14 @@ async function preparedSheetWrite_(kind: SheetWriteKind, payload: object, env: S
         return result;
     } catch (err) {
         if (dispatched || priorPending) (err as SheetWriteFailure).outcomeUnknown = true;
-        var code = err && failureOf(err).message ? failureText(err) : String(err);
+        var code = err && (err as SheetWriteFailure).message ? (err as SheetWriteFailure).message : String(err);
         var text = /^(?:Error: )?ពាក្យសម្ងាត់មិនត្រឹមត្រូវ$/.test(code) ? 'ពាក្យសម្ងាត់មិនត្រឹមត្រូវ'
-            : !(err && failureOf(err).outcomeUnknown) && code === 'ឧបករណ៍ក្រៅបណ្ដាញ — សូមភ្ជាប់អ៊ីនធឺណិតជាមុនសិន' ? 'ឧបករណ៍ក្រៅបណ្ដាញ — សូមភ្ជាប់អ៊ីនធឺណិតជាមុនសិន'
+            : !(err && (err as SheetWriteFailure).outcomeUnknown) && code === 'ឧបករណ៍ក្រៅបណ្ដាញ — សូមភ្ជាប់អ៊ីនធឺណិតជាមុនសិន' ? 'ឧបករណ៍ក្រៅបណ្ដាញ — សូមភ្ជាប់អ៊ីនធឺណិតជាមុនសិន'
             : /STORAGE/.test(code) ? 'មិនអាចរក្សាភស្តុតាងសង្គ្រោះក្នុងឧបករណ៍។ បានផ្អាកការសរសេរ; សូមរក្សាទិន្នន័យ និងពិនិត្យការផ្ទុក។'
             : /STALE|SHEET_CHANGED|TARGET_CHANGED|SOURCE_CHANGED/.test(code) ? 'Sheet ឬឯកសារបានផ្លាស់ប្ដូរក្រោយការពិនិត្យ។ បានផ្អាកប្រតិបត្តិការដើម; សូមផ្ទៀងផ្ទាត់ទិន្នន័យមុនប្រតិបត្តិការថ្មី។'
             : /UPGRADE|INTENT_REQUIRED/.test(code) ? 'Apps Script នាំចូលត្រូវធ្វើបច្ចុប្បន្នភាពជាមួយ App មុនប្រើ។ មិនបានសរសេរទិន្នន័យ។'
             : 'លទ្ធផលប្រតិបត្តិការមុនមិនទាន់អាចផ្ទៀងផ្ទាត់បាន។ បានរក្សាភស្តុតាងដើម និងមិនសរសេរឡើងវិញ; សូមពិនិត្យ Sheet និងឯកសារដើម។';
-        throw Object.assign(new Error(text), { code: code, outcomeUnknown: !!(err && failureOf(err).outcomeUnknown) });
+        throw Object.assign(new Error(text), { code: code, outcomeUnknown: !!(err && (err as SheetWriteFailure).outcomeUnknown) });
     }
 }
 
@@ -363,7 +363,7 @@ async function forgetCompletedSheetWrites_(storage: Storage | null, scope: strin
         var key = storage.key(i);
         if (!key || key.indexOf('zoe_sheet_pending_v1_') !== 0) continue;
         var raw = storage.getItem(key), saved: SheetWriteRecord | null;
-        try { saved = JSON.parse(String(raw)); } catch (err) { throw new Error('IMPORT_CLIENT_STORAGE_HOLD'); }
+        try { saved = JSON.parse(raw as string); } catch (err) { throw new Error('IMPORT_CLIENT_STORAGE_HOLD'); }
         if (saved && saved.v === 1 && saved.state === 'done' && saved.scopeHash === scopeHash && saved.kind === kind) remove.push({ key: key, raw: raw });
     }
     remove.forEach(function (entry) {

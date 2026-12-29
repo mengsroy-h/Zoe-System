@@ -141,7 +141,7 @@ export function triggerScanAction(barcode: unknown, report?: ScanReport, manual?
     if (navigator.vibrate) navigator.vibrate(150);
 
     scanState.pendingBarcode = cleanBarcode;
-    scanState.pendingScanSession = { db: must(firebaseState.db, 'db'), auth: firebaseState.authGeneration, ...(firebaseState.auth?.currentUser ? {} : { early: true }) };
+    scanState.pendingScanSession = { db: firebaseState.db, auth: firebaseState.authGeneration, ...(firebaseState.auth?.currentUser ? {} : { early: true }) };
     if (report) scanConfirmationReports.set(scanState.pendingScanSession, report);
     if (manual) queueFillSessions.add(scanState.pendingScanSession);
     scanState.phoneModalTyped = false;

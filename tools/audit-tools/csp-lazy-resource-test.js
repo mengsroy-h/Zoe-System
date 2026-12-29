@@ -182,7 +182,7 @@ console.log('\n-- ៤. សារបរាជ័យត្រូវប្រាប
     if (fn) {
         const ctx = { navigator: { onLine: true }, String };
         vm.createContext(ctx);
-        vm.runInContext(fn + '\nthis.__msg = exportFailureMessage;', ctx);
+        vm.runInContext(require('./react-view').leafRuntime(js) + '\n' + fn + '\nthis.__msg = exportFailureMessage;', ctx);
         const loadErr = new Error('Failed to load ./vendor/xlsx.full.min.js');
         loadErr.code = 'SCRIPT_LOAD_FAILED';
 

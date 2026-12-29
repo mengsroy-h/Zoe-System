@@ -63,10 +63,11 @@ const LICENSE_STUB = `window.ZoeLicense = {
         const src = fs.readFileSync(path.join(ROOT, app, 'app.js'), 'utf8');
         check(/notReadyErr\.code = 'SDK_UNAVAILABLE'/.test(src),
             app + ' ៖ waitForFirebaseSDK ដាក់ code SDK_UNAVAILABLE');
-        check(/e\.code === 'SDK_UNAVAILABLE'/.test(src),
+        // ZoeW អានកំហុសតាម `failureOf(e)` (core/check.ts) · ZoeKeyGen អាន `e.code` ផ្ទាល់
+        const guard = src.search(/(?:failureOf\(e\)|\be)\.code === 'SDK_UNAVAILABLE'/);
+        check(guard !== -1,
             app + ' ៖ initFirebase បែងចែក SDK_UNAVAILABLE មុនបើកប្រអប់ Config');
         // លំដាប់សំខាន់៖ ការពិនិត្យត្រូវមក **មុន** checkPinAndOpenConfig
-        const guard = src.indexOf("e.code === 'SDK_UNAVAILABLE'");
         const prompt = src.indexOf('checkPinAndOpenConfig', guard);
         check(guard !== -1 && prompt !== -1 && guard < prompt,
             app + ' ៖ ការពិនិត្យមកមុនការបើកប្រអប់ Config');

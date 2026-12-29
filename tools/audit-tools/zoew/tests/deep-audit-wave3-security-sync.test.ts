@@ -4,13 +4,13 @@ import { appLocalStore, appSessionStore } from '../../../../ZoeW/src/core/storag
 import { registerModalMeta, setModalDisplay, unregisterModalMeta } from '../../../../ZoeW/src/core/modals';
 import { dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
 import { forgetAppLockPin, noteAppLockAway, showAppLockScreen } from '../../../../ZoeW/src/features/app-lock';
-import { localLogoutIntent } from '../../../../ZoeW/src/services/local-logout-intent';
+import { localLogoutIntent } from '../../../../ZoeW/src/core/local-logout-intent';
 import { detachDatabaseListeners, initDatabaseListeners } from '../../../../ZoeW/src/services/db-listeners';
 import { createSupabaseDatabase, SbNetworkError, SbRpcError } from '../../../../ZoeW/src/services/supabase-rtdb';
 import { createModeStorage, createSupabaseTransport, SB_AUTH_OWNER_KEY, SB_AUTH_STORAGE_KEY } from '../../../../ZoeW/src/services/supabase-transport';
 import { viewState } from '../../../../ZoeW/src/core/view-state';
 import { acceptFixtureSession, configureFixtureBackend } from './helpers/accepted-session';
-import { loginBackendScope } from '../../../../ZoeW/src/services/backend-scope';
+import { loginBackendScope } from '../../../../ZoeW/src/core/backend-scope';
 
 const deferred = <T>() => {
     let resolve!: (v: T) => void;

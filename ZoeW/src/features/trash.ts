@@ -1,51 +1,23 @@
 import { setModalDisplay } from '../core/modals';
-import { buildTrashRowModel, buildTrashSummaryModel } from '../app/components/trash/model';
+import { buildTrashRowModel, buildTrashSummaryModel, TRASH_FILTER_META, trashGroupInFilter, trashItemTotals, trashItemCodes } from './trash-rows';
 import { fieldValue, setFieldValue } from '../app/refs';
 import { dataState, uiState } from '../core/state';
 import { DB_LISTENER_KEY_DELETED, latinDigits, searchText } from '../core/text';
-import { barcodeEntriesOf } from '../domain/barcode';
-import { TRASH_REASON_META, trashReasonOf } from '../domain/trash-reason';
+import { trashReasonOf } from '../domain/trash-reason';
 export { trashReasonOf } from '../domain/trash-reason';
 import { DELETED_LIST_MAX_ROWS, expandedTrashGroups } from './locker';
-import { PHONE_QUERY_PATTERN } from './phone-suggest';
 import { emptyViewMessage } from '../services/db-listeners';
 import { closeModal, openModalHelper } from '../ui/modal';
 import { explainZtoRestoreBlock, trashItemMisplaced, trashItemSentOut, trashRestoreBlockOf } from './zto-final-marks';
-import { phoneHasDigits, phoneQueryDigits } from '../domain/phone-match';
+import { phoneHasDigits, phoneQueryDigits, PHONE_QUERY_PATTERN } from '../domain/phone-match';
 import type { DeletedParcelRow, ParcelRow } from '../domain/parcel';
 import type { TrashReason } from '../domain/trash-reason';
-
-export type TrashFilter = '' | keyof typeof TRASH_FILTER_META;
-export type TrashGroup = {
-    key: string;
-    reason: TrashReason;
-    phone: string;
-    scanDate: string;
-    time: string;
-    items: DeletedParcelRow[];
-    codes: string[];
-    cod: number;
-    dod: number;
-    count: number;
-    total: number;
-    deletedAt: number;
-};
+import type { TrashFilter, TrashGroup } from './trash-rows';
 
 export const TRASH_PAGE_ROWS = 20;
 
-export const TRASH_FILTER_META = {
-    deducted: { note: 'បង្ហាញតែ ➖ ដក + ត្រឡប់', empty: 'គ្មានកញ្ចប់ «ដក» ឬ «ត្រឡប់» ក្នុងធុងសំរាមទេ' },
-    kept: { note: 'បង្ហាញតែ ✅ យករួច + លុប', empty: 'គ្មានកញ្ចប់ «យករួច» ឬ «លុប» ក្នុងធុងសំរាមទេ' }
-};
-
 export function trashFilterOf(value: unknown): TrashFilter {
     return value === 'deducted' || value === 'kept' ? value : '';
-}
-
-export function trashGroupInFilter(group: Pick<TrashGroup, 'reason'>, filter: string) {
-    if (!filter) return true;
-    const meta = TRASH_REASON_META[group && group.reason] || TRASH_REASON_META.delete;
-    return (meta.deducted ? 'deducted' : 'kept') === filter;
 }
 
 export function trashDisplayReasonOf(item: DeletedParcelRow): TrashReason {
@@ -53,26 +25,6 @@ export function trashDisplayReasonOf(item: DeletedParcelRow): TrashReason {
     if (reason !== 'returned') return reason;
     if (trashItemMisplaced(item)) return 'misplaced';
     return trashItemSentOut(item) ? 'sent' : reason;
-}
-
-export function trashItemTotals(item: ParcelRow | null | undefined) {
-    const entries = barcodeEntriesOf(item && item.barcodes);
-    let cod = 0;
-    let dod = 0;
-    entries.forEach(({ barcode }) => {
-        cod += parseFloat(barcode && barcode.cod) || 0;
-        dod += parseFloat(barcode && barcode.dod) || 0;
-    });
-    return { cod: Math.round(cod * 100) / 100, dod: Math.round(dod * 100) / 100, count: entries.length };
-}
-
-export function trashItemCodes(item: ParcelRow | null | undefined) {
-    const codes: string[] = [];
-    barcodeEntriesOf(item && item.barcodes).forEach(({ barcode }) => {
-        const code = barcode && barcode.code;
-        if (code && codes.indexOf(code) === -1) codes.push(code);
-    });
-    return codes;
 }
 
 export function trashGroupKeyOf(item: ParcelRow, reason: string) {

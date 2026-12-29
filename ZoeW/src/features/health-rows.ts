@@ -1,5 +1,3 @@
-import { HEALTH_ICONS } from '../../../features/health-check';
-
 export interface HealthRow { state: string; icon: string; cls: string; label: string; detail: string | null }
 
 export function healthRow(state: string, label: string, detail: string): HealthRow {
@@ -24,3 +22,5 @@ export function healthWaitingRow(server = ''): HealthRow {
             + 'App ពិនិត្យឡើងវិញដោយខ្លួនឯងក្នុង 30 វិនាទី — ចង់ដឹងភ្លាម ចុច «ពិនិត្យម្តងទៀត»'
     };
 }
+
+export const HEALTH_ICONS = { ok: '✅', warn: '⚠️', bad: '❌', info: 'ℹ️' };

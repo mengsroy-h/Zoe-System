@@ -13,7 +13,7 @@ import { viewState } from '../../../../ZoeW/src/core/view-state';
 import { initAppLock } from '../../../../ZoeW/src/features/app-lock';
 import { labelPrinterState } from '../../../../ZoeW/src/features/label-printer';
 import { chooseLocker, openLockerPicker, openLockerSettingsModal } from '../../../../ZoeW/src/features/locker';
-import { triggerScanAction, type ManualScanFill } from '../../../../ZoeW/src/features/scan-action';
+import { triggerScanAction } from '../../../../ZoeW/src/features/scan-action';
 import { getFormattedDate } from '../../../../ZoeW/src/core/timezone';
 import { palmSignOutboxState } from '../../../../ZoeW/src/features/palm-sign-outbox';
 import { PIN_PROMPT_MESSAGES } from '../../../../ZoeW/src/features/pin';
@@ -22,16 +22,17 @@ import { SCAN_EVIDENCE_EXIT_LABEL } from '../../../../ZoeW/src/services/scan-pen
 import { ZTO_FAST_MODE_HINT } from '../../../../ZoeW/src/features/zto-list-sync';
 import { refreshZtoAutoCloseUi } from '../../../../ZoeW/src/features/zto-status';
 import { NOTIFY_GROUP_EXPIRY } from '../../../../ZoeW/src/features/notifications';
-import { emptySheetImportView } from '../../../../ZoeW/src/app/components/sheet/model';
+import { emptySheetImportView } from '../../../../ZoeW/src/features/sheet-import-view';
 import { buildHistoryRowModel } from '../../../../ZoeW/src/app/components/history/rowModel';
 import { closeModal, openModalHelper } from '../../../../ZoeW/src/ui/modal';
 import { BOOT_REVEAL_CLEANUP_MS, BOOT_SPLASH_FALLBACK_MS, BOOT_SPLASH_MIN_MS, revealAppAfterBoot } from '../../../../ZoeW/src/ui/boot-splash';
 import { renderLockerList } from '../../../../ZoeW/src/ui/entry-list';
 import { renderHistory } from '../../../../ZoeW/src/ui/history-render';
-import { toggleMoreDropdown } from '../../../../ZoeW/src/ui/more-menu';
+import { toggleMoreDropdown } from '../../../../ZoeW/src/features/more-menu';
 import { showToast } from '../../../../ZoeW/src/ui/toast';
 import { acceptFixtureSession, configureFixtureBackend } from './helpers/accepted-session';
 import { byId, mount, step, unmount } from './native/react-harness';
+import { type ManualScanFill } from '../../../../ZoeW/src/core/scan-report';
 
 // App ពិតទាំងមូល (`App.tsx` · `AppShell`) គូរម្តង ➜ state ប្តូរម្តងមួយ ➜ អ្វីដែលបុគ្គលិកឃើញត្រូវប្តូរតាម ទាំងពេលបើក និងពេលបិទ។
 // តែ boot ប៉ុណ្ណោះដែលជំនួស (គ្មាន listener · SDK · កាមេរ៉ាក្នុងតេស្តនេះ)។

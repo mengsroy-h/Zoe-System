@@ -40,7 +40,7 @@ import { revealAppAfterBoot, showUpdateAvailableBanner } from '../../ui/boot-spl
 import { setupChromeAutoHide } from '../behaviors/chrome-autohide';
 import { refreshViewsOnNewDay, sweepRecallHighlights } from '../../ui/history-refresh';
 import { cleanupResources } from '../../ui/modal';
-import { closeGlobalMoreMenu } from '../../ui/more-menu';
+import { closeGlobalMoreMenu } from '../../features/more-menu';
 import { switchAppPage } from '../../ui/page-nav';
 import { setupSwipeGestures } from '../behaviors/panel-motion';
 import { setupPhoneSuggestions } from '../behaviors/phone-search';

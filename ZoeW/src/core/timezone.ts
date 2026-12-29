@@ -1,6 +1,6 @@
-import { activeElementIsInModal, activeElementIsTextField, focusFieldAsIs } from '../app/refs';
 import { securityState, uiState } from './state';
 import { getServerNow } from './clock';
+import { activeElementIsInModal, activeElementIsTextField, focusFieldAsIs } from './app-calls';
 
 export const APP_TIME_ZONE = 'Asia/Phnom_Penh';
 

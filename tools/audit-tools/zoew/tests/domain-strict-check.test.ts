@@ -25,7 +25,7 @@ describe('domain-strict-check', { timeout: 60000 }, () => {
         const { chosen, problems } = inspect();
         expect(problems).toEqual([]);
         expect(chosen).toEqual(expect.arrayContaining(['domain/cleanup', 'domain/collected', 'domain/ledger', 'domain/pickup', 'domain/registry', 'services/scan-operation', 'services/write-journal', 'features/package-count-guard',
-            'core/clock', 'core/state', 'platform/native', 'ui/toast', 'ui/chrome-autohide', 'app/behaviors/panels', 'app/lifecycle/boot', 'app/components/trash/model', 'app/components/history/HistoryTableBody']));
+            'core/clock', 'core/state', 'platform/native', 'ui/toast', 'ui/chrome-autohide', 'app/behaviors/panels', 'app/lifecycle/boot', 'features/trash-rows', 'app/components/history/HistoryTableBody']));
         const pending = PENDING as Record<string, string>;
         expect(chosen.filter((name) => name.startsWith('domain/'))).toHaveLength(readdirSync(path.resolve(__dirname, '../../../../ZoeW/src/domain')).filter((file) => file.endsWith('.ts')).length);
         expect(Object.keys(pending).filter((name) => ![...ZTO_LOCKED, ...GESTURE_LOCKED].includes(name))).toEqual([]);

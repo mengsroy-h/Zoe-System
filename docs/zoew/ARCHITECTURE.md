@@ -49,16 +49,17 @@ ZoeW ប្រើ React + TypeScript ក្នុង `src/**` សម្រាប
 
 ### ទិសនៃ import
 
+- `src/core` **មិន import កូដណាមួយពីស្រទាប់លើវា**។ អនុញ្ញាតតែ `import type` (បាត់ពេល build) តាមបញ្ជី `CORE_TYPES` ក្នុង `structure-ratchet.test.ts`។
 - `src/domain` និង `src/services` **មិន import ឡើងលើ** ទៅ `src/app` · `src/features` · `src/ui`។ រូបមន្ត ថេរ និង state ដែលប្រើរួម រស់នៅស្រទាប់ក្រោម។
 - អ្វីដែលស្រទាប់ក្រោមត្រូវហៅពីលើ (សារ · ការគូរ · PIN · សាលក្រម ZTO) ជាធាតុមាន type ក្នុង `src/core/app-calls.ts`។ `connectAppCalls()`
   (`src/app/lifecycle/app-calls.ts`) ចុះឈ្មោះតារាងទាំងមូលក្នុង `main.tsx` មុន render។ អ្នកហៅមើលឃើញ `showToast(…)` ធម្មតា។
 - មិនទាន់ចុះឈ្មោះ ➜ ការហៅ throw និងរាយការណ៍ ហើយ `initFirebase()` ឈប់មុនអាន Config ➜ គ្មាន Database ➜ គ្មានការសម្អាត ឬការសរសេរលុយ។
-- លើកលែងតែមួយ ៖ `src/services/palm-sign-transport.ts` import ៦ ឯកសារពី `src/features` ព្រោះ Sign ប្រើច្បាប់បិទ barcode និងឯកសារ ZTO ជាប់សោដោយផ្ទាល់។
+- លើកលែងតែមួយ ៖ `src/services/palm-sign-transport.ts` import ៥ ឯកសារពី `src/features` ព្រោះ Sign ប្រើច្បាប់បិទ barcode និងឯកសារ ZTO ជាប់សោដោយផ្ទាល់។
   បញ្ជី និងហេតុផលម្តងមួយ ៖ `SERVICES_UPWARD` ក្នុង `structure-ratchet.test.ts` (រួញបាន តែរីកមិនបាន)។
 
-⛔ **វដ្ត import ក្នុងស្រទាប់ `src/features` ត្រូវបានទទួលយក** ៖ function នៃដែនមុខងារផ្សេងៗហៅគ្នាទៅវិញទៅមក។ ESM ដោះស្រាយវដ្តនៃ *function declaration* បានត្រឹមត្រូវ
+⛔ **វដ្ត import ក្នុងស្រទាប់ `src/features` ត្រូវបានទទួលយក តែរីកមិនបាន** ៖ function នៃដែនមុខងារផ្សេងៗហៅគ្នាទៅវិញទៅមក។ ESM ដោះស្រាយវដ្តនៃ *function declaration* បានត្រឹមត្រូវ
 (hoisting) ហើយ bundler រៀបលំដាប់ឲ្យ។ ការបំបែកវដ្តដោយបង្កើតស្រទាប់សិប្បនិម្មិត
-នឹងផ្លាស់ទីកូដដោយគ្មានហេតុផលអាជីវកម្ម ➜ ហានិភ័យដោយគ្មានផលចំណេញ។
+នឹងផ្លាស់ទីកូដដោយគ្មានហេតុផលអាជីវកម្ម ➜ ហានិភ័យដោយគ្មានផលចំណេញ។ ទំហំវដ្តនីមួយៗចាក់សោក្នុង `structure-ratchet.test.ts` (`LOOPS`) ៖ វដ្តថ្មី ឬវដ្តដែលធំជាង ➜ ក្រហម; រួញបាន ➜ បន្ថយលេខ។ ឯកសារជាប់សោ (ZTO · កាយវិការ) កាន់វដ្តធំបំផុតភាគច្រើន។
 
 ---
 
@@ -129,7 +130,7 @@ ZoeW ប្រើ React + TypeScript ក្នុង `src/**` សម្រាប
 ## ៦. ចុះបញ្ជីសកម្មភាព
 
 សកម្មភាពដែល React ហៅតាម `onAct()` ឆ្លង `lookupAction()` ដែលអនុញ្ញាតតែ function ក្នុង
-`ACTION_REGISTRY` (`src/core/action-registry.ts`)។ ចុះបញ្ជីនេះកែដោយដៃ ហើយ import function ពី module ម្ចាស់របស់វា;
+`ACTION_REGISTRY` (`src/app/action-registry.ts`)។ ចុះបញ្ជីនេះកែដោយដៃ ហើយ import function ពី module ម្ចាស់របស់វា;
 `ACTION_NAMES` ដេរីវេពី key របស់ចុះបញ្ជី។ `data-act` ជា attribute សម្រាប់ពិពណ៌នា និងការវាស់។
 
 TypeScript ផ្ទៀង import ពេល build។ ឈ្មោះសកម្មភាពដែលមិនស្គាល់ត្រូវបដិសេធពេលរត់;

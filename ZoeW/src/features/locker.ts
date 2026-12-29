@@ -1,6 +1,6 @@
 import { viewState } from '../core/view-state';
 import { fieldValue, setFieldValue } from '../app/refs';
-import { dataState, uiState } from '../core/state';
+import { uiState } from '../core/state';
 import { appLocalStore, safeStoreGet, safeStoreRemove, safeStoreSet } from '../core/storage';
 import { ACTIVE_LOCKER_KEY, LOCKER_COUNT_KEY, LOCKER_PREFIX_KEY } from '../core/storage-keys';
 import { safeFocusScanner } from '../core/timezone';
@@ -15,19 +15,9 @@ export const LOCKER_COUNT_MAX = 200;
 
 export const LOCKER_COUNT_DEFAULT = 24;
 
-export const ENTRY_LIST_MAX_ROWS = 200;
-
-export const LOCKER_LIST_MAX_ROWS = 200;
-
 export const DELETED_LIST_MAX_ROWS = 200;
 
-export const TRASH_CODES_PREVIEW = 2;
-
 export const expandedTrashGroups = new Set<string>();
-
-export function lockerCodeKey(code: unknown) {
-    return String(code === null || code === undefined ? '' : code).trim().toUpperCase();
-}
 
 export function getLockerPrefix() {
     return safeStoreGet(appLocalStore, LOCKER_PREFIX_KEY) || 'ទូ';
@@ -46,22 +36,6 @@ export function getLockerCount() {
 export function isValidLockerName(value: unknown) {
     const locker = String(value || '').trim();
     return locker.length > 0 && locker.length <= 64 && locker.toUpperCase() !== 'N/A';
-}
-
-export function buildLockerBarcodeIndex() {
-    const idx: Record<string, LockerBarcodeEntry> = {};
-    dataState.scanHistory.forEach((item) => {
-        if (!item || !item.id) return;
-        if (Array.isArray(item.barcodes) && item.barcodes.length) {
-            item.barcodes.forEach((b, i) => {
-                if (!b || typeof b !== 'object') return;
-                const key = lockerCodeKey(b.code);
-                if (key) idx[key] = { itemId: item.id as string, barcodeIdx: i, item };
-            });
-            return;
-        }
-    });
-    uiState.lockerBarcodeIndex = idx;
 }
 
 export function getEntryCurrentLocker(entry: LockerBarcodeEntry | null | undefined) {

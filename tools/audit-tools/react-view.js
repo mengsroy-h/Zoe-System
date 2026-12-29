@@ -75,18 +75,28 @@ function scanEvidenceRuntime(root, src) {
 // functions. Fixtures must omit the returned names from their old extraction
 // lists. Global accessors expose the same live sets/maps used by these functions,
 // so lock and journal assertions cannot accidentally inspect a disconnected copy.
+// ⛔ module ដែលបំបែកជាឯកសារតូចៗ ៖ fixture នៅហៅឈ្មោះ module មេ ➜ ផ្នែករបស់វាចូល closure ដដែល ដូចមុនបំបែក (state ឯកជនតែមួយច្បាប់ ·
+// `expose` ស្វែងរកក្នុងផ្នែកទាំងអស់)។ fixture ដែលរាយផ្នែកដោយផ្ទាល់ ➜ មិនផ្ទុកស្ទួន។
+const MODULE_PARTS = {
+    'src/services/row-operation-lock.ts': ['src/domain/price-marker.ts']
+};
+
 function moduleRuntime(root, src, modulePaths) {
     const fs = require('fs'), path = require('path'), acorn = auditAcorn();
     const views = JSON.parse(fs.readFileSync(path.join(root, 'ZoeW', 'audit-module-views.json'), 'utf8'));
     const names = new Set(), functionNames = new Set(), variableNames = new Set();
+    const listed = new Set(modulePaths.map((entry) => typeof entry === 'string' ? entry : entry?.path));
     const parts = modulePaths.map((entry) => {
         const file = typeof entry === 'string' ? entry : entry?.path;
         const expose = typeof entry === 'string' ? null : entry?.expose;
         if (typeof file !== 'string' || !file || typeof entry !== 'string' &&
             (!Array.isArray(expose) || expose.some(name => typeof name !== 'string' || !/^[A-Za-z_$][\w$]*$/.test(name))
                 || new Set(expose).size !== expose.length)) throw new Error('moduleRuntime: invalid expose descriptor');
-        const view = views[file];
-        if (typeof view !== 'string' || !view.trim() || !src.includes(view)) throw new Error('moduleRuntime: missing or mismatched actual module ' + file);
+        const view = [...(MODULE_PARTS[file] || []).filter((part) => !listed.has(part)), file].map((name) => {
+            const one = views[name];
+            if (typeof one !== 'string' || !one.trim() || !src.includes(one)) throw new Error('moduleRuntime: missing or mismatched actual module ' + name);
+            return one;
+        }).join('\n');
         const declarations = [];
         for (const node of acorn.parse(view, { ecmaVersion: 'latest' }).body) {
             if (node.type === 'FunctionDeclaration' && node.id) declarations.push({ name: node.id.name, kind: 'function' });

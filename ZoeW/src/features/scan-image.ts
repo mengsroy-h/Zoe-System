@@ -1,8 +1,8 @@
 import { createScratchCanvas, loadScratchImage } from '../platform/document-io';
 import { scanState } from '../core/state';
-import { triggerScanAction } from './scan-action';
 import { pickScanCode, readCanvasSymbols, scanQrReader } from '../services/scan-engine';
 import { showToast } from '../ui/toast';
+import { triggerScanAction } from '../core/app-calls';
 
 export function readImageFileBarcode(file: Blob) {
     const reader = new FileReader();

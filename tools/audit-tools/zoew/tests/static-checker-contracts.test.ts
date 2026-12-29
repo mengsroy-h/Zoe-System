@@ -377,7 +377,7 @@ it('local auth VM runtime executes a consistently mutated target instead of a di
     const target = fs.mkdtempSync(path.join(temporaryRoot, 'mutated-local-auth-'));
     fs.mkdirSync(path.join(target, 'ZoeW'));
     const views = JSON.parse(fs.readFileSync(path.join(fixtureRoot, 'ZoeW/audit-module-views.json'), 'utf8'));
-    const name = 'src/services/local-logout-intent.ts', original = views[name];
+    const name = 'src/core/local-logout-intent.ts', original = views[name];
     views[name] = original.replace('return !!accepted && accepted.scope === scope', 'return false && accepted.scope === scope');
     expect(views[name]).not.toBe(original);
     const source = fs.readFileSync(path.join(fixtureRoot, 'ZoeW/app.js'), 'utf8');

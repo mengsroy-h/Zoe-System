@@ -7,7 +7,6 @@ import { resumeInterruptedCleanups } from '../domain/cleanup';
 import { updateAuthButton } from './auth';
 import { prefetchCustomerDataTableRowsIfConfigured } from './customer-table';
 import { captureAuthDatabaseGuard } from './exchange-rate';
-import { refreshShopBoundUi } from './lookup-config';
 import { offerNextStepAfterLogin } from './next-step';
 import { requestPinBeforeConfig } from './pin';
 import { noteLicenseExpiry, refreshShopExpiryView, shopExpiryWantsLicenseCheck } from './shop-expiry';
@@ -20,11 +19,11 @@ import { showLiveToast, showToast } from '../ui/toast';
 
 import { resumeLicenseInvitation, restoreLicenseInvitationIntent } from './license-invitations';
 import type { BackendUser } from '../services/backend-types';
+import { LICENSE_APP_CODE } from '../core/text';
+import { refreshShopBoundUi } from '../core/app-calls';
 
 type PendingActivation = { isCurrent: () => boolean; user: BackendUser | null; generation: number };
 type ActivationRetry = { generation: number; attempt: number; timer: ReturnType<typeof setTimeout> | null };
-
-export const LICENSE_APP_CODE = 'ZOE';
 
 export const LICENSE_RECHECK_INTERVAL_MS = 15 * 60 * 1000;
 

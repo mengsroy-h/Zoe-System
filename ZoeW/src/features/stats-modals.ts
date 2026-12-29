@@ -20,7 +20,7 @@ import { closeModal, openModalHelper } from '../ui/modal';
 import { buildCollectedCardItem, buildStatCardItem } from '../ui/modal-stack';
 import { showToast } from '../ui/toast';
 import { moneyEditBlockText } from './data-source';
-import { SCAN_MONEY_MAX } from './scan-action';
+import { SCAN_MONEY_MAX } from '../domain/parcel-number';
 
 export function isMonthKeyRetained(ymKey: string) {
     const keys = new Set(Object.keys(dataState.monthlyRevenueData));

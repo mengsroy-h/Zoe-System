@@ -1,5 +1,5 @@
-import { firebaseState } from '../core/state';
-import type { BackendConfig } from './backend-types';
+import { firebaseState } from './state';
+import type { BackendConfig } from '../services/backend-types';
 
 export function loginBackendScope(cfg?: Partial<BackendConfig> | null) {
     const config = cfg === undefined ? firebaseState.firebaseConfig : cfg;

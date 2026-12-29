@@ -11,7 +11,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { uiState } from '../../../../ZoeW/src/core/state';
 import * as layers from '../../../../ZoeW/src/app/lifecycle/layers';
-import { MORE_MENU_FOLLOW_MAX_MS, closeGlobalMoreMenu, showGlobalMoreMenu } from '../../../../ZoeW/src/ui/more-menu';
+import { MORE_MENU_FOLLOW_MAX_MS, closeGlobalMoreMenu, showGlobalMoreMenu } from '../../../../ZoeW/src/features/more-menu';
 
 const setWidth = (w: number) => Object.defineProperty(window, 'innerWidth', { configurable: true, value: w });
 const setHeight = (h: number) => Object.defineProperty(window, 'innerHeight', { configurable: true, value: h });

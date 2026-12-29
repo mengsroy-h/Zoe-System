@@ -1,4 +1,3 @@
-
 export const DB_LISTENER_KEYS = ['exchangeRate', 'dailyRevenue', 'monthlyRevenue', 'dailyPickup', 'dailyCollected', 'history', 'deleted'];
 
 export const DB_LISTENER_KEY_DELETED = 'deleted';
@@ -95,3 +94,11 @@ export function ztoTextWithCodePoints(text: string): string {
     return '«' + text + '» (U+' + points.join(' ') + ')';
 }
 export const PRICE_EXIT_LABEL = 'បញ្ចប់ការកែតម្លៃដែលជាប់';
+
+export const SESSION_EXPIRED_TOAST = '⏱️ ផុតកំណត់ ៤ ម៉ោងហើយ! សូមវាយពាក្យសម្ងាត់ និងចុចចូលប្រព័ន្ធម្ដងទៀត។';
+
+export const SESSION_SIGNED_OUT_TOAST = '⚠️ បានចាកចេញពីប្រព័ន្ធ — សូមចូលប្រព័ន្ធម្ដងទៀត';
+
+export const LICENSE_APP_CODE = 'ZOE';
+
+export const LOCAL_LOGOUT_UNPERSISTED_TOAST = '⚠️ មិនទាន់អាចចាកចេញ ឬរក្សាស្ថានភាពចាកចេញបានទេ។ កុំបិទ ឬ Refresh App និងកុំបើក tab ថ្មី; សូមអនុញ្ញាត Storage រួចសាកចាកចេញម្ដងទៀត។';

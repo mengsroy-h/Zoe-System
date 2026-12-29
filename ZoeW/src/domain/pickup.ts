@@ -9,7 +9,7 @@ import { captureClockOperation, getServerClockBounds, getServerNow } from '../co
 import { getFormattedDate, getZoneDateKey } from '../core/timezone';
 import { CLEANUP_LEDGER_RETRY_MAX, cleanupJournalEntryKey, cleanupJournalStorageKeys, readCleanupJournal } from './cleanup';
 import { DAILY_COLLECTED_KEEP_DAYS, collectedDayOfStamp, collectedRetentionCutoffKey, commitCollectedMarks, reconcileCollectedHistory } from './collected';
-import { applyBarcodeCloseState, barcodeEntriesOf, barcodeSignIdentity, barcodeZtoSigned, dropStaleRestoreMarkers, generateUniqueId, itemHasRestoreMarkers, latestBarcodeCloseStamp, normalizeBarcodesOf, restorePendingCode } from './barcode';
+import { applyBarcodeCloseState, barcodeEntriesOf, barcodeSignIdentity, barcodeZtoSigned, generateUniqueId, itemHasRestoreMarkers, latestBarcodeCloseStamp, normalizeBarcodesOf, restorePendingCode } from './barcode';
 import { barcodeRegistryKey } from './registry';
 import { trashReasonDeducted } from './trash-reason';
 import { dbListenerViewIsStale } from '../services/db-listeners';
@@ -25,6 +25,7 @@ import type { BackendReference, BackendTransactionResult } from '../services/bac
 import type { DeletedParcelRow, ParcelBarcode, ParcelRow, PickupTransition } from './parcel';
 import type { PickupApplied, PickupContext, PickupDayView, PickupFence, PickupMark, PickupOwner, PickupPreviousMark, PickupRestoreGuard } from './statistics';
 import type { TrashConsumption } from './trash-generation';
+import { dropStaleRestoreMarkers } from './restore-markers';
 
 type PickupRow = DeletedParcelRow | null | undefined;
 type PickupRows = readonly PickupRow[] | null | undefined;

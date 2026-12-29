@@ -21,7 +21,6 @@ import { resetZtoFinalMarks, syncZtoFinalMarks } from '../../../../ZoeW/src/feat
 import { setZtoPickupVerdict } from '../../../../ZoeW/src/features/zto-status';
 import { clearHistory } from '../../../../ZoeW/src/features/clear-history';
 import { deleteSingleItem, saveEditedPhone, setCallMark, toggleCloseStatus } from '../../../../ZoeW/src/features/entry-ops';
-import { buildLockerBarcodeIndex } from '../../../../ZoeW/src/features/locker';
 import { assignLockerToEntry } from '../../../../ZoeW/src/features/locker-assign';
 import { cancelBlockedRestore, executePermanentDelete, executeRestoreItem } from '../../../../ZoeW/src/features/restore';
 import { addOrUpdateEntry } from '../../../../ZoeW/src/features/scan-action';
@@ -36,6 +35,7 @@ import { runServerPickupCleanup } from '../../../../ZoeW/src/domain/pickup-clean
 import { activeRestoreClaims } from '../../../../ZoeW/src/domain/restore-claim';
 import { activeClearHistoryClaims, releaseStaleClearHistoryClaim } from '../../../../ZoeW/src/domain/clear-claim';
 import { resetPickupStats } from '../../../../ZoeW/src/features/pickup-reset-flow';
+import { buildLockerBarcodeIndex } from '../../../../ZoeW/src/domain/locker-index';
 
 // ⛔ fuzz ប្តូរ session ៖ ប្រតិបត្តិការសរសេរពិតនីមួយៗចាប់ផ្តើមក្នុងហាង A ➜ ចម្លើយនៃការហៅ Firebase ទី k មកដល់ក្រោយ macrotask ដែលប្តូរទៅហាង B
 //    (Database ថ្មី + authGeneration ថ្មី · k = ១ … N ៖ គ្រប់ចំណុច await · ការប្តូរកើតតែពេល event loop ទំនេរ ដូចសកម្មភាពអ្នកប្រើពិត) ➜ ដំណើរការ timer រហូត retry · ពិដាន dbOp · late commit អស់ ➜ **គ្មានការសរសេរណាមួយចេញក្រោយការប្តូរ**

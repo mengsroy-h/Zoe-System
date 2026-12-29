@@ -10,8 +10,8 @@ import { acceptFixtureSession, configureFixtureBackend } from './helpers/accepte
 const effects = vi.hoisted(() => ({ init: vi.fn(), signed: vi.fn(), arm: vi.fn() }));
 vi.mock('../../../../ZoeW/src/features/exchange-rate', async () => {
     const { readFileSync } = await import('node:fs'); const { firebaseState } = await import('../../../../ZoeW/src/core/state');
-    const { loginBackendScope } = await import('../../../../ZoeW/src/services/backend-scope');
-    const { localAuthSessionCurrent, localLogoutIntent } = await import('../../../../ZoeW/src/services/local-logout-intent');
+    const { loginBackendScope } = await import('../../../../ZoeW/src/core/backend-scope');
+    const { localAuthSessionCurrent, localLogoutIntent } = await import('../../../../ZoeW/src/core/local-logout-intent');
     const { default: ts } = await import('typescript');
     const src = ts.transpileModule(readFileSync('src/features/exchange-rate.ts', 'utf8'), { compilerOptions: { target: ts.ScriptTarget.ESNext } }).outputText;
     const body = src.slice(src.indexOf('export function captureAuthDatabaseGuard('), src.indexOf('export async function saveExchangeRate(')).replace('export ', '');
@@ -26,7 +26,7 @@ vi.mock('../../../../ZoeW/src/services/network', async () => {
 });
 vi.mock('../../../../ZoeW/src/features/auth', () => ({ updateAuthButton: effects.signed }));
 vi.mock('../../../../ZoeW/src/features/customer-table', () => ({ prefetchCustomerDataTableRowsIfConfigured: vi.fn() }));
-vi.mock('../../../../ZoeW/src/features/lookup-config', () => ({ refreshShopBoundUi: vi.fn() }));
+vi.mock('../../../../ZoeW/src/core/app-calls', async (original) => ({ ...await original<typeof import('../../../../ZoeW/src/core/app-calls')>(), refreshShopBoundUi: vi.fn() }));
 vi.mock('../../../../ZoeW/src/features/session', () => ({ armSessionExpiryCheck: effects.arm }));
 vi.mock('../../../../ZoeW/src/features/shop-expiry', () => ({ noteLicenseExpiry: vi.fn(), refreshShopExpiryView: vi.fn(), shopExpiryWantsLicenseCheck: vi.fn(() => false) }));
 vi.mock('../../../../ZoeW/src/features/next-step', () => ({ offerNextStepAfterLogin: vi.fn() }));

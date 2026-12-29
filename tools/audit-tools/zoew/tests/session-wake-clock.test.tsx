@@ -8,8 +8,8 @@ import { sessionUserActionAllowed, sessionVerificationRequired } from '../../../
 import { retrySessionVerification, runSessionExpiryCheck } from '../../../../ZoeW/src/features/session';
 import { AppLockScreen } from '../../../../ZoeW/src/app/components/AppLockScreen';
 import { mount, step, unmount } from './native/react-harness';
-import { acceptLocalAuthSession } from '../../../../ZoeW/src/services/local-logout-intent';
-import { loginBackendScope } from '../../../../ZoeW/src/services/backend-scope';
+import { acceptLocalAuthSession } from '../../../../ZoeW/src/core/local-logout-intent';
+import { loginBackendScope } from '../../../../ZoeW/src/core/backend-scope';
 
 const START = Date.UTC(2026, 11, 11, 2);
 const HOUR = 3600000;

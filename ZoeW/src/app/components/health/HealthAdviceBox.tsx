@@ -1,6 +1,6 @@
 import { uiState } from '../../../core/state';
-import { HEALTH_ICONS } from '../../../features/health-check';
 import { useStore } from '../../hooks/useStore';
+import { HEALTH_ICONS } from '../../../features/health-rows';
 
 const HEALTH_ADVICE_CLASSES = {
     ok: 'health-advice health-ok',

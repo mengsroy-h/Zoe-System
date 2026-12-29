@@ -2,8 +2,8 @@ import { firebaseState } from '../core/state';
 import { dbListenerPendingPaths } from '../core/text';
 import { createNativeWriteRecovery, nativeWriteRecoveryState } from './native-write-recovery';
 import { appLocalStore, safeStoreGet } from '../core/storage';
-import { localAuthSessionCurrent, localLogoutIntent } from './local-logout-intent';
-import { loginBackendScope } from './backend-scope';
+import { localAuthSessionCurrent, localLogoutIntent } from '../core/local-logout-intent';
+import { loginBackendScope } from '../core/backend-scope';
 import type { BackendApp, BackendAuth, BackendDatabase, BackendPickupResetRequest, BackendQuery, BackendPickupCleanupItem, BackendQueryConstraint, BackendRecoveryNote, BackendRecoveryState, BackendScanCommitItem, BackendReference, BackendSdk, BackendSnapshot, BackendUpdateProof, BackendUpdater, BackendUser } from './backend-types';
 import type { NativeWriteRecovery } from './native-write-recovery';
 

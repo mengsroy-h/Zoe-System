@@ -15,7 +15,6 @@ import { awaitReturnedItem, CLEANUP_STAGE_SLOT, cleanupAdmissionMatches, prepare
 import { healPickupKeysLeftRow, holdCollectedSettle, reapplyPickupMarks, reconcileCollectedHistory, revertPickupMarks } from '../domain/collected';
 import { beginTrashClaim, claimTrashBarcodes, trashClaimOwned } from '../domain/trash-claim';
 import { collectPickupMarks, getPickupPhoneKey, markPickupBarcodes, pickupBarcodeKey, pickupIntentTracker, preparePickupClose, failPickupClose } from '../domain/pickup';
-import { applyCurrentFilter } from './monthly-report';
 import { TRASH_WRITE_SLOW_NOTICE_MS } from '../domain/time-limits';
 import { updateRecentPhonesList } from '../services/db-listeners';
 import { patchHistoryItemFields } from '../services/history-write';
@@ -31,6 +30,7 @@ import type { PickupApplied, PickupMark } from '../domain/statistics';
 import type { BackendDatabase, BackendSdk, BackendTransactionResult } from '../services/backend-types';
 import type { HistoryPatchResult } from '../services/history-write';
 import type { TrashGenerationOwner } from '../services/trash-generation';
+import { applyCurrentFilter } from '../core/app-calls';
 
 type RowFailure = { message?: string; txOutcome?: unknown; trashNotSent?: unknown } | null | undefined;
 type RowResult = BackendTransactionResult<ParcelRow> | null | undefined;

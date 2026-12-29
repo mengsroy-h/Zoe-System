@@ -1,7 +1,7 @@
 import { sheetImportStrictMoney, sheetImportMoneyDecimalMark, validateSheetImportDelimitedBytes } from './sheet-import-validation';
 import { uiState } from '../core/state';
 import type { SheetWorkbook } from '../ui/view-types';
-import { emptySheetImportView, type SheetImportView } from '../app/components/sheet/model';
+import { emptySheetImportView, type SheetImportView } from './sheet-import-view';
 function patchSheetImportView(patch: Partial<SheetImportView>) {
     uiState.sheetImportView = Object.assign({}, uiState.sheetImportView || emptySheetImportView(), patch);
 }
@@ -968,4 +968,3 @@ export function resetSheetImportFileSelection() {
     showSheetImportPart('siPreviewWrap', false);
     ['siFileMsg', 'siMapMsg', 'siActionMsg'].forEach((id) => setSheetImportMsg(id, ''));
 }
-

@@ -13,8 +13,8 @@ import { expect, it } from 'vitest';
 const requireReal = createRequire(import.meta.url);
 
 let requestedTimeout = 0;
-function fakeSpawn(run: (command: string, args: string[], options: { timeout: number }) => { status?: number | null; stdout?: string; stderr?: string; error?: { code: string } }) {
-    return (command: string, args: string[], options: { timeout: number }) => {
+function fakeSpawn(run: (command: string, args: string[], options: { timeout: number; env: Record<string, string> }) => { status?: number | null; stdout?: string; stderr?: string; error?: { code: string } }) {
+    return (command: string, args: string[], options: { timeout: number; env: Record<string, string> }) => {
         const child = Object.assign(new EventEmitter(), { stdout: new EventEmitter(), stderr: new EventEmitter() });
         queueMicrotask(() => {
             const result = run(command, args, { ...options, timeout: requestedTimeout });

@@ -1,4 +1,3 @@
-import { refreshPalmSignMode } from './zto-palm-sign';
 import { fieldChecked, fieldValue, setFieldChecked, setFieldValue } from '../app/refs';
 import { modalIsOpen } from '../core/modals';
 import { viewState } from '../core/view-state';
@@ -22,6 +21,7 @@ import { showToast } from '../ui/toast';
 import { lookupApiIsPalm, lookupApiIsZto, getLookupApiConfig, ztoTrashModeOf, getZtoTrashMode } from '../services/lookup-mode';
 import type { RefName } from '../app/refs';
 import type { LookupConfig, MaybeLookupConfig } from '../services/lookup-types';
+import { refreshPalmSignMode } from '../core/app-calls';
 export { getLookupApiConfig } from '../services/lookup-mode';
 
 export const LOOKUP_URL_KEY_NOTE = '🔒 key របស់ Apps Script រក្សាទុកអ៊ិនគ្រីបក្រោម PIN — URL ខាងលើគ្មាន key · បិទភ្ជាប់ URL ពេញដែលមាន &key=… ដើម្បីប្តូរ';

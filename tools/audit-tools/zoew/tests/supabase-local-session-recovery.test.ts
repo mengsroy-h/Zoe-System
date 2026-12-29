@@ -9,10 +9,10 @@ import { withConnectionOwnership, connectionFlowSnapshot } from '../../../../Zoe
 import { setupAuthListener, logoutApp, performLogin } from '../../../../ZoeW/src/features/auth';
 import { firebaseState, dataState, uiState } from '../../../../ZoeW/src/core/state';
 import { viewState } from '../../../../ZoeW/src/core/view-state';
-import { localAuthSessionCurrent, localLogoutIntent } from '../../../../ZoeW/src/services/local-logout-intent';
+import { localAuthSessionCurrent, localLogoutIntent } from '../../../../ZoeW/src/core/local-logout-intent';
 import { detachDatabaseListeners, resetDbListenerHealthState } from '../../../../ZoeW/src/services/db-listeners';
 import { SB_AUTH_STORAGE_KEY, SB_AUTH_OWNER_KEY } from '../../../../ZoeW/src/services/supabase-transport';
-import { loginBackendScope } from '../../../../ZoeW/src/services/backend-scope';
+import { loginBackendScope } from '../../../../ZoeW/src/core/backend-scope';
 
 const UID = 'logout-recovery-probe-user', TENANT = 'logout-recovery-probe-tenant';
 const TOPIC = 'zoe:' + TENANT;
@@ -222,7 +222,7 @@ it('logout racing a delayed recovery pull blocks replay even if another tab alre
     const pull = latch(); f.setBeforePull(() => pull.promise);
     const second = f.open('delayed-pull');
     await until(() => localAuthSessionCurrent(second.auth, loginBackendScope(), second.auth.currentUser));
-    const { createLocalLogoutIntentStore } = await import('../../../../ZoeW/src/services/local-logout-intent');
+    const { createLocalLogoutIntentStore } = await import('../../../../ZoeW/src/core/local-logout-intent');
     const session = new Map<string, string>();
     const other = createLocalLogoutIntentStore(localStorage, {
         get length() { return session.size; }, key: (i: number) => [...session.keys()][i] ?? null,

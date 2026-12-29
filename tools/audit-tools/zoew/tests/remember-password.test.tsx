@@ -22,7 +22,7 @@ import { clearRememberedSession, showLoginModalWithPrefill } from '../../../../Z
 import { byId, mount, step, unmount } from './native/react-harness';
 import { beginAsync, settleAsync, trackCryptoSubtle } from './async-settle';
 import { acceptServerClockOffset, resetServerClock } from '../../../../ZoeW/src/core/clock';
-import { loginBackendScope } from '../../../../ZoeW/src/services/backend-scope';
+import { loginBackendScope } from '../../../../ZoeW/src/core/backend-scope';
 
 const FB = { apiKey: 'A', databaseURL: 'https://shop-a.firebaseio.com', projectId: 'p' };
 const FB_OTHER = { apiKey: 'A', databaseURL: 'https://shop-b.firebaseio.com', projectId: 'q' };

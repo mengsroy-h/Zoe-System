@@ -7,10 +7,9 @@ import { getFormattedDate } from '../core/timezone';
 import type { ParcelRow } from '../domain/parcel';
 import { parseTimestampFromId } from '../domain/barcode';
 import { parseParcelNumber } from '../domain/parcel-number';
-import { ENTRY_LIST_MAX_ROWS, LOCKER_LIST_MAX_ROWS, buildLockerBarcodeIndex } from '../features/locker';
-import { PHONE_QUERY_PATTERN } from '../features/phone-suggest';
 import { viewCountText } from '../services/db-listeners';
-import { phoneHasDigits, phoneQueryDigits } from '../domain/phone-match';
+import { phoneHasDigits, phoneQueryDigits, PHONE_QUERY_PATTERN } from '../domain/phone-match';
+import { buildLockerBarcodeIndex } from '../domain/locker-index';
 
 const LIST_NO_MATCH_TEXT = 'រកមិនឃើញកញ្ចប់ដែលត្រូវនឹងការស្វែងរកនេះទេ';
 
@@ -139,3 +138,7 @@ export function renderLockerList() {
     };
     uiState.touch();
 }
+
+export const ENTRY_LIST_MAX_ROWS = 200;
+
+export const LOCKER_LIST_MAX_ROWS = 200;

@@ -1,6 +1,8 @@
 import type { DeletedParcelRow, ParcelBarcode, ParcelRow } from '../domain/parcel';
 import type { RefName } from '../app/refs';
 import type { ScanImportBinding, ScanImportProof } from '../services/scan-import-proof';
+import type { BackendUser } from '../services/backend-types';
+import type { ManualScanFill, ScanReport } from './scan-report';
 import type { ToastKind } from '../ui/view-types';
 
 export interface AppCalls {
@@ -34,7 +36,7 @@ export interface AppCalls {
     refreshOpenParcelWindows: () => void;
     warnUnfinishedRestores: () => void;
     reportUnsavedRate: (value: unknown) => Promise<void>;
-    triggerScanAction: (barcode: unknown) => void;
+    triggerScanAction: (barcode: unknown, report?: ScanReport, manual?: ManualScanFill) => void;
     searchByPhone: () => void;
     returnCancelledScan: (record: { id: string; barcode?: string; mode?: string }) => void;
     warmZtoLookupProxyNow: () => void;
@@ -51,6 +53,23 @@ export interface AppCalls {
     originProbeHolds: (item: ParcelRow | null | undefined, parentCreatedAt: number, now: number, available: boolean) => Set<string>;
     ztoAbandonCleanupIsHeld: (ripeAt?: number) => boolean;
     abandonZtoSignedHolds: (item: ParcelRow | null | undefined, itemTimestamp: number, currentTime: number, holdOf?: ((barcode: ParcelBarcode | null | undefined) => number) | null) => Set<unknown>;
+    lookupAction: (name: string) => ((...args: unknown[]) => unknown) | null;
+    activeElementIsInModal: () => boolean;
+    activeElementIsTextField: () => boolean;
+    focusFieldAsIs: (name: RefName) => void;
+    hidePhoneSuggestions: () => void;
+    clearLookupStatus: () => void;
+    cancelZtoPalmSign: () => void;
+    cancelZtoPalmLogin: () => void;
+    cancelLicenseInvitation: () => void;
+    renderZtoSyncViews: (dataToScan?: ParcelRow[], trashToScan?: DeletedParcelRow[]) => void;
+    scheduleZtoStatusSweep: (delayMs?: number) => void;
+    scheduleZtoFinalMarks: () => void;
+    refreshPalmSignMode: () => void;
+    resetHealthCheck: () => void;
+    resetChangePin: () => void;
+    resetPushScheduleSession: () => void;
+    proceedAfterLogin: (user: BackendUser | null, myAuthGeneration: number) => Promise<boolean>;
 }
 
 let registered: AppCalls | null = null;
@@ -124,3 +143,20 @@ export const resumeZtoStatusSweep: AppCalls['resumeZtoStatusSweep'] = (...args) 
 export const clearZtoPickupStatusStore: AppCalls['clearZtoPickupStatusStore'] = (...args) => appCall('clearZtoPickupStatusStore')(...args);
 export const resetZtoFinalMarks: AppCalls['resetZtoFinalMarks'] = (...args) => appCall('resetZtoFinalMarks')(...args);
 export const persistZtoImportVerdict: AppCalls['persistZtoImportVerdict'] = (...args) => appCall('persistZtoImportVerdict')(...args);
+export const lookupAction: AppCalls['lookupAction'] = (...args) => appCall('lookupAction')(...args);
+export const activeElementIsInModal: AppCalls['activeElementIsInModal'] = (...args) => appCall('activeElementIsInModal')(...args);
+export const activeElementIsTextField: AppCalls['activeElementIsTextField'] = (...args) => appCall('activeElementIsTextField')(...args);
+export const focusFieldAsIs: AppCalls['focusFieldAsIs'] = (...args) => appCall('focusFieldAsIs')(...args);
+export const hidePhoneSuggestions: AppCalls['hidePhoneSuggestions'] = (...args) => appCall('hidePhoneSuggestions')(...args);
+export const clearLookupStatus: AppCalls['clearLookupStatus'] = (...args) => appCall('clearLookupStatus')(...args);
+export const cancelZtoPalmSign: AppCalls['cancelZtoPalmSign'] = (...args) => appCall('cancelZtoPalmSign')(...args);
+export const cancelZtoPalmLogin: AppCalls['cancelZtoPalmLogin'] = (...args) => appCall('cancelZtoPalmLogin')(...args);
+export const cancelLicenseInvitation: AppCalls['cancelLicenseInvitation'] = (...args) => appCall('cancelLicenseInvitation')(...args);
+export const renderZtoSyncViews: AppCalls['renderZtoSyncViews'] = (...args) => appCall('renderZtoSyncViews')(...args);
+export const scheduleZtoStatusSweep: AppCalls['scheduleZtoStatusSweep'] = (...args) => appCall('scheduleZtoStatusSweep')(...args);
+export const scheduleZtoFinalMarks: AppCalls['scheduleZtoFinalMarks'] = (...args) => appCall('scheduleZtoFinalMarks')(...args);
+export const refreshPalmSignMode: AppCalls['refreshPalmSignMode'] = (...args) => appCall('refreshPalmSignMode')(...args);
+export const resetHealthCheck: AppCalls['resetHealthCheck'] = (...args) => appCall('resetHealthCheck')(...args);
+export const resetChangePin: AppCalls['resetChangePin'] = (...args) => appCall('resetChangePin')(...args);
+export const resetPushScheduleSession: AppCalls['resetPushScheduleSession'] = (...args) => appCall('resetPushScheduleSession')(...args);
+export const proceedAfterLogin: AppCalls['proceedAfterLogin'] = (...args) => appCall('proceedAfterLogin')(...args);

@@ -63,3 +63,5 @@ export function collectPhoneSuggestions(rawQuery: string, limit?: number) {
         return b.stamp - a.stamp;
     }).slice(0, limit || PHONE_SUGGEST_MAX);
 }
+
+export const PHONE_QUERY_PATTERN = /^[0-9+().\s-]+$/;

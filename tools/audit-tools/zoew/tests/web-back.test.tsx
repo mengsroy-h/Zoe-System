@@ -20,10 +20,10 @@ import { PhoneModal } from '../../../../ZoeW/src/app/components/modals/PhoneModa
 import * as native from '../../../../ZoeW/src/platform/native';
 import { askInApp } from '../../../../ZoeW/src/ui/ask';
 import { closeModal, openModalHelper } from '../../../../ZoeW/src/ui/modal';
-import { acceptLocalAuthSession } from '../../../../ZoeW/src/services/local-logout-intent';
+import { acceptLocalAuthSession } from '../../../../ZoeW/src/core/local-logout-intent';
 import '../../../../ZoeW/src/app/flush';
 import { mount, step, unmount } from './native/react-harness';
-import { loginBackendScope } from '../../../../ZoeW/src/services/backend-scope';
+import { loginBackendScope } from '../../../../ZoeW/src/core/backend-scope';
 
 const ANDROID = 'Mozilla/5.0 (Linux; Android 14; SM-A155F) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36';
 const live: FakeWatcher[] = [];

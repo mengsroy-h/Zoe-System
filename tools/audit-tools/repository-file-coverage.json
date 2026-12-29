@@ -1750,9 +1750,6 @@
     "ZoeW/src/app/components/health/HealthCheckList.tsx": {
       "policy": "zoew-react-ui"
     },
-    "ZoeW/src/app/components/health/model.ts": {
-      "policy": "zoew-react-ui"
-    },
     "ZoeW/src/app/components/history/HistoryRow.tsx": {
       "policy": "zoew-react-ui"
     },
@@ -1897,9 +1894,6 @@
     "ZoeW/src/app/components/sheet/SheetImportSelects.tsx": {
       "policy": "zoew-react-ui"
     },
-    "ZoeW/src/app/components/sheet/model.ts": {
-      "policy": "zoew-react-ui"
-    },
     "ZoeW/src/app/components/shell/AppErrorBoundary.tsx": {
       "policy": "zoew-react-ui"
     },
@@ -1946,9 +1940,6 @@
       "policy": "zoew-react-ui"
     },
     "ZoeW/src/app/components/trash/TrashTableBody.tsx": {
-      "policy": "zoew-react-ui"
-    },
-    "ZoeW/src/app/components/trash/model.ts": {
       "policy": "zoew-react-ui"
     },
     "ZoeW/src/app/components/zto/Code128Svg.tsx": {
@@ -2007,9 +1998,6 @@
     },
     "tools/audit-tools/zoew/runtime/audit-compat.ts": {
       "policy": "zoew-audit-bridge"
-    },
-    "ZoeW/src/core/action-registry.ts": {
-      "policy": "zoew-app"
     },
     "ZoeW/src/core/actions.ts": {
       "policy": "zoew-app"
@@ -2362,9 +2350,6 @@
     "ZoeW/src/services/app-lock-state.ts": {
       "policy": "zoew-app"
     },
-    "ZoeW/src/services/backend-scope.ts": {
-      "policy": "zoew-app"
-    },
     "ZoeW/src/services/camera-stream.ts": {
       "policy": "zoew-app"
     },
@@ -2582,9 +2567,6 @@
       "policy": "zoew-app"
     },
     "ZoeW/src/ui/modal.ts": {
-      "policy": "zoew-app"
-    },
-    "ZoeW/src/ui/more-menu.ts": {
       "policy": "zoew-app"
     },
     "ZoeW/src/ui/page-nav.ts": {
@@ -4653,7 +4635,7 @@
     },
     "tools/audit-tools/emu/import-paired-sdk-test.js": {
       "policy": "import-paired-harness-integrity",
-      "sha256": "2fb9ce4ecc4da18e654661c8d15ea4fef0bb6732bd67d8aadb0f556e134e2a53"
+      "sha256": "4d184db427351ae9a4eb8206be35706abff51a9c06be0c5bf46c7c9bd65320f1"
     },
     "tools/audit-tools/emu/ledger-revert-emu-test.js": {
       "policy": "guard-1"
@@ -6063,9 +6045,6 @@
     "tools/audit-tools/zoew/tests/keygen-logout-reload.test.ts": {
       "policy": "zoew-self-verification"
     },
-    "ZoeW/src/services/local-logout-intent.ts": {
-      "policy": "zoew-self-verification"
-    },
     "tools/audit-tools/zoew/tests/local-logout-intent.test.ts": {
       "policy": "zoew-self-verification"
     },
@@ -6838,6 +6817,48 @@
     },
     "tools/audit-tools/zoew/tests/test-kinds.test.ts": {
       "policy": "zoew-self-verification"
+    },
+    "ZoeW/src/app/action-registry.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/core/backend-scope.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/core/local-logout-intent.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/core/scan-report.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/domain/date-filter.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/domain/locker-index.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/domain/price-marker.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/domain/restore-markers.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/features/drawer-flows.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/features/health-rows.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/features/more-menu.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/features/sheet-import-view.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/features/trash-rows.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/ui/money-text.ts": {
+      "policy": "zoew-app"
     }
   }
 }

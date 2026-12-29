@@ -7,7 +7,7 @@ import { setAppLockMsg } from '../../features/app-lock';
 import { queueScannedCode } from '../../features/batch-scan';
 import { closeConfigQrScanner } from '../../features/config-qr';
 import { submitManualBarcode } from '../../features/daily-stats';
-import { restoreDateFilter } from '../../ui/more-menu';
+import { restoreDateFilter } from '../../features/more-menu';
 import { closeSideDrawer } from '../../ui/page-nav';
 import { reannounceOrShowToast, showToast } from '../../ui/toast';
 import { activeElementPicksValue, activeElementTakesText, elementOf, fieldValue, focusElementWithoutScroll, focusFieldAsIs, insertFieldText, isFieldFocused, pageTextIsSelected, pickedValue, replaceFieldText, restorePickedValue, setFieldValue, targetTakesText, typeIntoElement, untypeFromElement, type PickedValue, type RefName } from '../refs';

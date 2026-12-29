@@ -4,12 +4,12 @@ import { barcodeSignIdentity } from '../domain/barcode';
 import { addZtoIdentityHeader, buildLookupRequestHeaders } from '../features/lookup-api';
 import { applyBarcodeCloseChange } from '../features/barcode-ops';
 import { deviceCloserKey } from '../features/device-info';
-import { scheduleZtoFinalMarks } from '../features/zto-final-marks';
 import { setZtoPickupVerdict, ztoSignedTimeMillis } from '../features/zto-status';
 import { ZTO_BRANCH_UNSET_TEXT, palmRefreshHeld, ztoBranchUnsetReason } from '../features/zto-palm-login';
 import { resolveNativeApiUrl, ztoIdentityTargetTrusted } from '../platform/native';
 import { decryptLookupSecret } from './crypto';
 import type { LookupConfig, LookupReply, MaybeLookupConfig, PalmAccount } from './lookup-types';
+import { scheduleZtoFinalMarks } from '../core/app-calls';
 
 export const PALM_KEY_REFUSED_TEXT = 'Server មិនទទួលសោភ្ជាប់ ZoeW របស់ទូរស័ព្ទនេះ។ បើក ☰ ➜ API ស្វែងរកអតិថិជន ➜ 🔐 ZTO ហើយវាយ «🔑 សោភ្ជាប់ ZoeW» ម្ដងទៀត។';
 
@@ -84,7 +84,6 @@ export async function palmSignConnectionKey(cfg: MaybeLookupConfig): Promise<str
     try { await rememberConnectionSecret(connectionSlot(cfg) as NonNullable<ReturnType<typeof connectionSlot>>, await decryptLookupSecret((cfg as LookupConfig).headerValueEnc)); } catch { return ''; }
     return palmSignConnectionKeyNow(cfg) ?? '';
 }
-
 
 export async function headersFor(cfg: LookupConfig) {
     const identityHeaders: Record<string, string> = {};
@@ -187,7 +186,6 @@ export function palmPhotoConfirmed(out: LookupReply | null | undefined, job: { c
         && proof.barcode === job.code && proof.requestId === job.requestId && /^[a-f0-9]{64}$/.test(job.originalSHA256 || '')
         && proof.originalSHA256 === job.originalSHA256;
 }
-
 
 export async function palmOriginalFingerprint(barcode: string, requestId: string, signMan: string, photo: string) {
     const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify([barcode, requestId, signMan.trim(), photo])));

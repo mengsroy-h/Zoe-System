@@ -1,7 +1,7 @@
 ---
 paths:
   - "ZoeW/src/domain/**"
-  - "ZoeW/src/features/{barcode-ops,clear-history,entry-ops,exchange-rate,export,landed-receipts,monthly-report,daily-stats,stats-modals,pickup-reset-flow,restore,zto-restore-status,scan-remove,scan-action,scan-queue,trash,data-source,locker,locker-assign,protected-edits,package-count-guard,zto-final-marks,zto-returned,barcode-origin,zto-list-sync}.ts"
+  - "ZoeW/src/features/{barcode-ops,clear-history,entry-ops,exchange-rate,export,landed-receipts,monthly-report,daily-stats,stats-modals,pickup-reset-flow,restore,zto-restore-status,scan-remove,scan-action,scan-queue,trash,trash-rows,data-source,locker,locker-assign,protected-edits,package-count-guard,zto-final-marks,zto-returned,barcode-origin,zto-list-sync}.ts"
   - "ZoeW/src/services/{price-operation,history-write,row-operation-lock,scan-row-claim,scan-operation,scan-pending,scan-evidence,scan-import-proof,registry-purge,trash-generation,zto-trash-mode,lookup-mode,server-node}.ts"
   - "ZoeW/src/app/components/{trash,stats,reports,history,locker}/**"
   - "firebase-database.rules.json"

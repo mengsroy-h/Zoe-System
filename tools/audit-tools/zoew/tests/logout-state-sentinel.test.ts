@@ -13,7 +13,7 @@ import { logoutApp, setupAuthListener } from '../../../../ZoeW/src/features/auth
 import { labelPrinterState } from '../../../../ZoeW/src/features/label-printer';
 import { palmSignOutboxState, setupPalmSignOutbox } from '../../../../ZoeW/src/features/palm-sign-outbox';
 import { scanQueueState } from '../../../../ZoeW/src/features/scan-queue';
-import { acceptLocalAuthSession } from '../../../../ZoeW/src/services/local-logout-intent';
+import { acceptLocalAuthSession } from '../../../../ZoeW/src/core/local-logout-intent';
 
 // `state-hygiene.js` អានកូដ ៖ វាឃើញតែអថេរកម្រិតម៉ូឌុល មិនឃើញវាលដែលកូដហៅតាម `uiState.X`/`viewState.X` ទេ។
 // ទីនេះដាក់ទិន្នន័យសម្គាល់ក្នុងវាលនីមួយៗនៃ store គ្រប់ក្រុម រួចចាកចេញតាមផ្លូវពិត ➜ វាលដែលនៅសល់ត្រូវមានហេតុផល។

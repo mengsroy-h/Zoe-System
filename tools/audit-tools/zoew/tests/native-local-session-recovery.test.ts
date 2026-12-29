@@ -120,6 +120,7 @@ it('actual Firebase Auth reload holds the production native journal until owned 
     nativeReads.length = 0;
     const restored = await bindSdk(false);
     const { setupAuthListener, performLogin } = await import('../../../../ZoeW/src/features/auth');
+    (await import('../../../../ZoeW/src/app/lifecycle/app-calls')).connectAppCalls();
     setupAuthListener();
     cleanups.push(() => { restored.state.authUnsubscribe?.(); restored.state.authUnsubscribe = null; });
     await vi.waitFor(() => expect(restored.state.sessionExpiryCheck).toBe('signed-out'));

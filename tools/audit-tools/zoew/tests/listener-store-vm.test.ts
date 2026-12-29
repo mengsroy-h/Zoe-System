@@ -16,7 +16,7 @@ it.each(['connection-state-fuzz-test.js', 'registry-release-test.js'])('%s ៖ l
     const { moduleView, aliasStateFields } = await import(pathToFileURL(path.resolve('../tools/audit-tools/zoew/scripts/checker-view.mjs')).href);
     const groups = JSON.parse(fs.readFileSync('../tools/audit-tools/zoew/runtime/generated-state.json', 'utf8'));
     const modules = ['src/core/store.ts', 'src/core/storage.ts', 'src/core/shop-scope.ts',
-        'src/services/backend-scope.ts', 'src/services/local-logout-intent.ts', 'src/services/connection-flow.ts',
+        'src/core/backend-scope.ts', 'src/core/local-logout-intent.ts', 'src/services/connection-flow.ts',
         'src/services/pickup-reset.ts', 'src/domain/barcode-key.ts', 'src/domain/registry.ts',
         'src/services/network.ts', 'src/services/db-listeners.ts', 'src/features/notifications.ts'];
     const views = Object.fromEntries(modules.map(name => [name,

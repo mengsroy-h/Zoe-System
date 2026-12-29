@@ -1,7 +1,7 @@
 import { beforeEach, afterEach, expect, it, vi } from 'vitest';
 import { sheetImportState, uiState } from '../../../../ZoeW/src/core/state';
 import { viewState } from '../../../../ZoeW/src/core/view-state';
-import { emptySheetImportView } from '../../../../ZoeW/src/app/components/sheet/model';
+import { emptySheetImportView } from '../../../../ZoeW/src/features/sheet-import-view';
 import { clearSheetImportSession, sheetImportMappedRows, renderSheetImportPreview, runSheetImport, sheetImportToMoney, handleSheetImportFile } from '../../../../ZoeW/src/features/sheet-import';
 import { sheetImportStrictMoney, validateDelimitedTextQuotes, validateSheetImportDelimitedBytes } from '../../../../ZoeW/src/features/sheet-import-validation';
 import { loadScriptOnce } from '../../../../ZoeW/src/features/export';

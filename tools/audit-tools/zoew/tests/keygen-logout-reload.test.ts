@@ -100,7 +100,7 @@ function fake(signOut: (auth: any) => Promise<void> = async () => { throw new Er
 }
 
 it('KeyGen និង ZoeW ប្រើ factory intent ឥរិយាបថដូចគ្នា ដោយបំបែក prefix តាម App', () => {
-    const canonical = fs.readFileSync(ROOT + '/ZoeW/src/services/local-logout-intent.ts', 'utf8');
+    const canonical = fs.readFileSync(ROOT + '/ZoeW/src/core/local-logout-intent.ts', 'utf8');
     const tree = ts.createSourceFile('local-logout-intent.ts', canonical, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
     const node = tree.statements.find((statement): statement is ts.FunctionDeclaration => ts.isFunctionDeclaration(statement) && statement.name?.text === 'createLocalLogoutIntentStore')!;
     const start = node.getChildren(tree).find(child => child.kind === ts.SyntaxKind.FunctionKeyword)!.getStart(tree);

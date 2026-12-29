@@ -70,8 +70,8 @@ export { executeRestoreItem, executePermanentDelete } from './ZoeW/src/features/
 export { readCleanupJournal, resumeCleanupJournalEntry, cleanupJournalLive, cleanupInFlight } from './ZoeW/src/domain/cleanup';
 export { CLEANUP_JOURNAL_KEY } from './ZoeW/src/core/storage-keys';
 export { withTransactionOutcomeResolution } from './ZoeW/src/services/tx-outcome';
-export { acceptLocalAuthSession } from './ZoeW/src/services/local-logout-intent';
-export { loginBackendScope } from './ZoeW/src/services/backend-scope';
+export { acceptLocalAuthSession } from './ZoeW/src/core/local-logout-intent';
+export { loginBackendScope } from './ZoeW/src/core/backend-scope';
 export { appLocalStore } from './ZoeW/src/core/storage';
 export { resetServerClock, acceptServerClockOffset } from './ZoeW/src/core/clock';
 export { liveShopScope } from './ZoeW/src/core/shop-scope';

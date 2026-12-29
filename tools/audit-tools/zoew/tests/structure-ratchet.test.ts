@@ -8,11 +8,13 @@
  *   ២. គ្មាន function ថ្មីវែងលើស `MAX_LINES` បន្ទាត់ (រាប់ពីបន្ទាត់ដើមដល់ `}` · រាប់ function ខាងក្នុងដែរ)។
  *      function ចាស់ក្នុង `OLD_LONG` វែងប៉ុណ្ណាក៏បាន ➜ ការកែកំហុសក្នុងវាមិនជាប់។
  *
- * ⛔ បញ្ជីទាំងបីរួញបាន តែរីកមិនបាន (`START`)។ របស់ដែលលែងមានក្នុងកូដ ត្រូវលុបចេញពីបញ្ជីក្នុង PR ដដែល។
+ *   ៣. `src/core` មិន import កូដពីស្រទាប់លើវាទាល់តែសោះ (`import type` តាម `CORE_TYPES` ប៉ុណ្ណោះ ព្រោះបាត់ពេល build)។
+ *   ៤. វង់ជុំ import មិនធំជាង `LOOPS` ៖ វដ្តចាស់ទទួលយក (`docs/zoew/ARCHITECTURE.md` ផ្នែក ២) តែវដ្តថ្មី ឬរីក ➜ ក្រហម។
+ *
+ * ⛔ បញ្ជីទាំងនេះរួញបាន តែរីកមិនបាន (`START`)។ របស់ដែលលែងមានក្នុងកូដ ត្រូវលុបចេញពីបញ្ជីក្នុង PR ដដែល។
  *    ប្តូរឈ្មោះ ឬផ្លាស់ទី function ចាស់ ➜ ប្តូរឈ្មោះក្នុងបញ្ជី (ចំនួនដដែល)។
  * `RELEASE_LINES` ៖ function ចាស់ចេញពីបញ្ជីពេលបំបែកដល់ ១៥០ ឬតិចជាង — កែឲ្យខ្លីបន្តិចពី ២០៥ មក ១៩៨ មិនធ្វើឲ្យក្រហម ហើយកែវិញមិនជាប់។
  *    ដោយហេតុដដែល function ខាងក្នុងនៃ function ចាស់ ដែលវែងជាង ១៥០ រួចហើយ ក៏នៅក្នុងបញ្ជី។
- * វង់ជុំ import មិនវាស់ទេ ៖ `docs/zoew/ARCHITECTURE.md` ផ្នែក ២ ទទួលយកវា។
  */
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
@@ -25,7 +27,7 @@ const SRC = APP + '/src/';
 const MAX_LINES = 200;
 const RELEASE_LINES = 150;
 const UPPER_LAYER = /^(app|features|ui)\//;
-const START = { domain: { files: 0, imports: 0, names: 0 }, services: { files: 1, imports: 6, names: 10 }, functions: 23 };
+const START = { domain: { files: 0, imports: 0, names: 0 }, services: { files: 1, imports: 5, names: 9 }, functions: 23 };
 
 type Allowed = Record<string, { names: string[]; why: string }>;
 
@@ -36,7 +38,6 @@ const SERVICES_UPWARD: Record<string, Allowed> = {
         'features/barcode-ops.ts': { names: ['applyBarcodeCloseChange'], why: 'Sign បានភស្តុតាង ➜ បិទ barcode តាមផ្លូវលុយដដែលនឹងការបិទដោយដៃ' },
         'features/device-info.ts': { names: ['deviceCloserKey'], why: 'ឈ្មោះឧបករណ៍ដែលបិទ ត្រូវដូចគ្នានឹងការបិទដោយដៃ' },
         'features/lookup-api.ts': { names: ['addZtoIdentityHeader', 'buildLookupRequestHeaders'], why: 'header របស់សំណើ ZTO នៅក្នុងឯកសារជាប់សោ (`zto-lock`)' },
-        'features/zto-final-marks.ts': { names: ['scheduleZtoFinalMarks'], why: 'កត់សញ្ញា ZTO ចុងក្រោយភ្លាមក្រោយ Sign' },
         'features/zto-palm-login.ts': {
             names: ['ZTO_BRANCH_UNSET_TEXT', 'palmRefreshHeld', 'ztoBranchUnsetReason'],
             why: 'ស្ថានភាពចូល Palm នៅក្នុងឯកសារជាប់សោ (`zto-lock`)'
@@ -44,6 +45,17 @@ const SERVICES_UPWARD: Record<string, Allowed> = {
         'features/zto-status.ts': { names: ['setZtoPickupVerdict', 'ztoSignedTimeMillis'], why: 'សាលក្រម ZTO នៅក្នុងឯកសារជាប់សោ (`zto-lock`)' }
     }
 };
+
+const CORE_ABOVE = /^(app|features|ui|domain|services|platform|sw)\//;
+const CORE_TYPES: Record<string, string[]> = {
+    'core/app-calls.ts': ['app/refs.ts', 'domain/parcel.ts', 'services/backend-types.ts', 'services/scan-import-proof.ts', 'ui/view-types.ts'],
+    'core/backend-scope.ts': ['services/backend-types.ts'],
+    'core/local-logout-intent.ts': ['services/backend-types.ts'],
+    'core/shop-scope.ts': ['services/backend-types.ts'],
+    'core/state.ts': ['domain/parcel.ts', 'domain/phone-match.ts', 'domain/statistics.ts', 'features/customer-table.ts', 'services/backend-types.ts', 'ui/view-types.ts'],
+    'core/view-state.ts': ['ui/view-types.ts']
+};
+const LOOPS = [43, 31, 5, 3, 2];
 
 const LAYERS: Record<string, Record<string, Allowed>> = { domain: DOMAIN_UPWARD, services: SERVICES_UPWARD };
 
@@ -163,6 +175,50 @@ function importVerdict(tree: Tree, layer: string, allowed = LAYERS[layer]!) {
     return { all, added, stale, unread };
 }
 
+type Edge = { from: string; to: string; value: boolean };
+
+/** import ដែលនៅសល់ក្នុង bundle ៖ `import type` · `{ type A }` ទាំងអស់ ➜ បាត់ពេល build ហើយ `import()` ផ្ទុកក្រោយ ➜ មិនបង្កវដ្តពេលបើក */
+function staticEdges(tree: Tree): Edge[] {
+    return [...tree].flatMap(([rel, text]) => parse(rel, text).statements.flatMap((node) => {
+        if (!(ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) || !node.moduleSpecifier || !ts.isStringLiteralLike(node.moduleSpecifier)) return [];
+        const to = resolveInSrc(tree, rel, node.moduleSpecifier.text);
+        if (!to) return [];
+        const clause = ts.isImportDeclaration(node) ? node.importClause : undefined, bindings = clause?.namedBindings;
+        const typeOnly = ts.isExportDeclaration(node) ? node.isTypeOnly : !!clause && (clause.isTypeOnly
+            || !clause.name && !!bindings && ts.isNamedImports(bindings) && bindings.elements.length > 0 && bindings.elements.every((one) => one.isTypeOnly));
+        return [{ from: rel, to, value: !typeOnly }];
+    }));
+}
+
+function coreVerdict(tree: Tree, allowed = CORE_TYPES) {
+    const upward = staticEdges(tree).filter((one) => one.from.startsWith('core/') && CORE_ABOVE.test(one.to));
+    return {
+        code: upward.filter((one) => one.value).map((one) => `src/${one.from} ⟵ src/${one.to}`),
+        types: upward.filter((one) => !one.value && !allowed[one.from]?.includes(one.to)).map((one) => `src/${one.from} ⟵ src/${one.to}`),
+        stale: Object.entries(allowed).flatMap(([from, targets]) => targets.filter((to) => !upward.some((one) => one.from === from && one.to === to)).map((to) => `src/${from} ⟵ src/${to}`))
+    };
+}
+
+/** សមាសភាគជាប់គ្នាខ្លាំង (Tarjan) នៃ import កូដ ➜ បញ្ជីឯកសារក្នុងវដ្តនីមួយៗ ធំមុន */
+function importLoops(tree: Tree): string[][] {
+    const next = new Map<string, string[]>([...tree.keys()].map((rel) => [rel, []]));
+    for (const one of staticEdges(tree)) if (one.value) next.get(one.from)!.push(one.to);
+    const order = new Map<string, number>(), low = new Map<string, number>(), stack: string[] = [], open = new Set<string>(), loops: string[][] = [];
+    const visit = (at: string) => {
+        order.set(at, order.size); low.set(at, order.get(at)!); stack.push(at); open.add(at);
+        for (const to of next.get(at)!) {
+            if (!order.has(to)) { visit(to); low.set(at, Math.min(low.get(at)!, low.get(to)!)); }
+            else if (open.has(to)) low.set(at, Math.min(low.get(at)!, order.get(to)!));
+        }
+        if (low.get(at) !== order.get(at)) return;
+        const loop: string[] = [];
+        for (let one = ''; one !== at;) { one = stack.pop()!; open.delete(one); loop.push(one); }
+        if (loop.length > 1 || next.get(at)!.includes(at)) loops.push(loop.sort());
+    };
+    for (const rel of tree.keys()) if (!order.has(rel)) visit(rel);
+    return loops.sort((a, b) => b.length - a.length);
+}
+
 function functionName(node: ts.SignatureDeclaration): string {
     if (node.name) return node.name.getText();
     if (ts.isConstructorDeclaration(node)) return 'constructor';
@@ -233,6 +289,27 @@ describe('⛔ ច្បាប់ ២ ៖ គ្មាន function ថ្មី�
 
     it('បញ្ជីអនុញ្ញាតគ្មាន function ដែលលែងមាន ឬបំបែករួច', () => {
         expect(realFunctions.stale, DROP).toEqual([]);
+    });
+});
+
+describe('⛔ ច្បាប់ ៣ ៖ `src/core` ឈរក្រោមគេ', () => {
+    const real = coreVerdict(REAL);
+
+    it('គ្មាន import កូដពីស្រទាប់លើ', () => {
+        expect(real.code, '⛔ ផ្លាស់របស់រួមចុះ `src/core` ឬហៅតាម `src/core/app-calls.ts`').toEqual([]);
+    });
+
+    it('`import type` ពីស្រទាប់លើមានតែក្នុង `CORE_TYPES` ហើយបញ្ជីគ្មានធាតុចាស់', () => {
+        expect(real.types).toEqual([]);
+        expect(real.stale, DROP).toEqual([]);
+        expect(Object.values(CORE_TYPES).flat().length).toBeLessThanOrEqual(15);
+    });
+});
+
+describe('⛔ ច្បាប់ ៤ ៖ វង់ជុំ import មិនរីក', () => {
+    it('វដ្តនីមួយៗមិនធំជាង `LOOPS` ហើយគ្មានវដ្តថ្មី', () => {
+        const loops = importLoops(REAL);
+        expect(loops.map((one) => one.length), 'រួញបាន ➜ បន្ថយ `LOOPS` · រីក ➜ កាត់ import ថ្មី ៖ ' + loops.map((one) => one.join(' · ')).join(' ‖ ')).toEqual(LOOPS);
     });
 });
 
@@ -324,6 +401,23 @@ describe('ទិសផ្ទុយ ៖ បំពានច្បាប់លើ�
     it('ច្បាប់ ១ ៖ ស្រទាប់ក្រោម · កញ្ចប់ npm · អត្ថបទក្នុង comment ឬ string មិនជាប់', () => {
         const text = "import { state as again } from '@/core/state';\nimport npm from 'some-package';\n// import { showToast } from '../ui/toast';\nexport const note = \"import '../ui/toast'\";";
         expect(imports(appended('domain/clean.ts', text))).toEqual({ added: [], stale: [], unread: [] });
+    });
+
+    it('ច្បាប់ ៣ ៖ import កូដ ឬ type ថ្មីក្នុង core ➜ ក្រហម · `{ type A }` រាប់ជា type', () => {
+        const core = (line: string) => coreVerdict(withFile('core/state.ts', line + '\n'), {});
+        expect(core("import { showToast } from '../ui/toast';").code).toEqual(['src/core/state.ts ⟵ src/ui/toast.ts']);
+        expect(core("export { showToast } from '../ui/toast';").code).toEqual(['src/core/state.ts ⟵ src/ui/toast.ts']);
+        expect(core("import { type Probe, showToast } from '../ui/toast';").code).toEqual(['src/core/state.ts ⟵ src/ui/toast.ts']);
+        expect(core("import { type Probe } from '../ui/toast';")).toMatchObject({ code: [], types: ['src/core/state.ts ⟵ src/ui/toast.ts'] });
+        expect(core("import type { Probe } from '../ui/toast';")).toMatchObject({ code: [], types: ['src/core/state.ts ⟵ src/ui/toast.ts'] });
+        expect(coreVerdict(SAMPLE, { 'core/state.ts': ['ui/toast.ts'] }).stale).toEqual(['src/core/state.ts ⟵ src/ui/toast.ts']);
+    });
+
+    it('ច្បាប់ ៤ ៖ វដ្តថ្មីត្រូវបានឃើញ · `import type` និង `import()` មិនបង្កវដ្ត', () => {
+        expect(importLoops(SAMPLE)).toEqual([]);
+        expect(importLoops(appended('ui/toast.ts', "import { paid } from '../domain/money';"))).toEqual([['domain/money.ts', 'ui/toast.ts']]);
+        expect(importLoops(appended('ui/toast.ts', "import type { paid } from '../domain/money';"))).toEqual([]);
+        expect(importLoops(appended('ui/toast.ts', "export const later = () => import('../domain/money');"))).toEqual([]);
     });
 
     it('ច្បាប់ ១ ៖ ដក import ចាស់ ➜ ធាតុចាស់ត្រូវលុប', () => {

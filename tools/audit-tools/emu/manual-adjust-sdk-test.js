@@ -72,8 +72,8 @@ export { commitManualAdjustment } from './ZoeW/src/services/manual-adjust';
 export { ledgerDeltaIntent, ledgerJournalUpdate } from './ZoeW/src/domain/ledger';
 export { nativeWriteRecoveryState } from './ZoeW/src/services/native-write-recovery';
 export { acceptServerClockOffset, resetServerClock } from './ZoeW/src/core/clock';
-export { acceptLocalAuthSession } from './ZoeW/src/services/local-logout-intent';
-export { loginBackendScope } from './ZoeW/src/services/backend-scope';
+export { acceptLocalAuthSession } from './ZoeW/src/core/local-logout-intent';
+export { loginBackendScope } from './ZoeW/src/core/backend-scope';
 export { appLocalStore } from './ZoeW/src/core/storage';
 export { withTransactionOutcomeResolution } from './ZoeW/src/services/tx-outcome';
 export { firebaseState } from './ZoeW/src/core/state';`, resolveDir: ROOT },

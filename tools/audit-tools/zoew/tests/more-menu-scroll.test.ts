@@ -10,7 +10,7 @@ import { MORE_MENU_WHEEL_GAP_MS, moreMenuScrollDismisses, noteMoreMenuInput } fr
 import { createLifecycleScope } from '../../../../ZoeW/src/platform/lifecycle-scope';
 import { refTo } from '../../../../ZoeW/src/app/refs';
 import { uiState } from '../../../../ZoeW/src/core/state';
-import { closeGlobalMoreMenu, moreMenuAnchor, showGlobalMoreMenu } from '../../../../ZoeW/src/ui/more-menu';
+import { closeGlobalMoreMenu, moreMenuAnchor, showGlobalMoreMenu } from '../../../../ZoeW/src/features/more-menu';
 
 function setup() {
     const card = document.createElement('div');

@@ -28,7 +28,7 @@ import { ASK_CHANGED_TEXT, askInApp } from '../../../../ZoeW/src/ui/ask';
 import { closeModal, dismissPhoneModal, openModalHelper } from '../../../../ZoeW/src/ui/modal';
 import * as clock_ from '../../../../ZoeW/src/core/clock';
 import * as exportView from '../../../../ZoeW/src/features/export';
-import * as moreMenu from '../../../../ZoeW/src/ui/more-menu';
+import * as dateFilter from '../../../../ZoeW/src/domain/date-filter';
 import * as sessionRules from '../../../../ZoeW/src/core/session-verification';
 import { getFormattedDate } from '../../../../ZoeW/src/core/timezone';
 import { TRASH_FINAL_CONFIRM_NOTE } from '../../../../ZoeW/src/core/text';
@@ -48,7 +48,7 @@ import { clearScanQueue, enqueueScannedBarcodes, resetScanQueue, scanQueueState 
 import { discardPendingWrites } from '../../../../ZoeW/src/features/pending-writes';
 import { clearSheetImportSession, runSheetImport, runSheetImportClear } from '../../../../ZoeW/src/features/sheet-import';
 import * as connectionFlow from '../../../../ZoeW/src/services/connection-flow';
-import { emptySheetImportView } from '../../../../ZoeW/src/app/components/sheet/model';
+import { emptySheetImportView } from '../../../../ZoeW/src/features/sheet-import-view';
 import { refTo, setFieldValue } from '../../../../ZoeW/src/app/refs';
 import '../../../../ZoeW/src/app/flush';
 import { byId, mount, step, unmount } from './native/react-harness';
@@ -254,7 +254,7 @@ describe('កន្លែងដែលសួរទាំង ៧', () => {
         live = row();
         vi.spyOn(clock_, 'captureClockOperation').mockReturnValue({ current: () => true });
         vi.spyOn(exportView, 'pickupStatsAreMeasurable').mockReturnValue(true);
-        vi.spyOn(moreMenu, 'getFilteredDataByDate').mockImplementation(() => dataState.scanHistory as any);
+        vi.spyOn(dateFilter, 'getFilteredDataByDate').mockImplementation(() => dataState.scanHistory as any);
         vi.spyOn(sessionRules, 'sessionUserActionAllowed').mockReturnValue(true);
         step(() => {
             firebaseState.db = null as never; firebaseState.fb = null as never;

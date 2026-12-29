@@ -4,9 +4,10 @@ paths:
   - "ZoeW/netlify.toml"
   - "ZoeW/index.html"
   - "ZoeW/public/**"
-  - "ZoeW/src/core/{actions,action-registry,runtime,storage,storage-keys,rtdb-key,terms}.ts"
-  - "ZoeW/src/services/{app-lock-state,backend-scope,crypto,lookup-mode,setup-lookup,palm-sign-report}.ts"
-  - "ZoeW/src/features/{license,license-invitations,app-lock,pin,pin-change,biometric,auth,config,config-qr,account,login-memory,password-memory,shop-expiry,next-step,lookup-config,protected-edits}.ts"
+  - "ZoeW/src/core/{actions,backend-scope,local-logout-intent,runtime,storage,storage-keys,rtdb-key,terms}.ts"
+  - "ZoeW/src/services/{app-lock-state,crypto,lookup-mode,setup-lookup,palm-sign-report}.ts"
+  - "ZoeW/src/features/{license,license-invitations,app-lock,pin,pin-change,biometric,auth,config,config-qr,account,login-memory,password-memory,shop-expiry,next-step,lookup-config,protected-edits,drawer-flows}.ts"
+  - "ZoeW/src/app/action-registry.ts"
   - "ZoeW/src/platform/native-biometric.ts"
   - "ZoeW/src/types/**"
   - "ZoeW/src/app/components/{AppLockScreen,TermsGate}.tsx"
@@ -146,7 +147,7 @@ REST-only with its own helpers ➜ apply every network rule separately (`network
 | other events | `data-on="change"` (`input`/`submit`) |
 
 1. The allowlist is the boundary ⛔ never plain `window[name]`: ZoeKeyGen `ACTION_ALLOWLIST` (`app.js`) · ZoeW `ACTION_REGISTRY`
-   through `lookupAction()` (`src/core/action-registry.ts`); ZoeW `ACTION_ALLOWLIST` (`src/core/runtime.ts`, never imported by the
+   through `lookupAction()` (`src/app/action-registry.ts`); ZoeW `ACTION_ALLOWLIST` (`src/core/runtime.ts`, never imported by the
    app) only mirrors its names for checkers (equality: `tools/audit-tools/zoew/tests/batch-scan.test.ts`).
 2. New button ➜ add its name (ZoeW: `ACTION_REGISTRY` **and** the mirror) (`wiring.js` · `csp-enforced-test.js` assert both directions).
 3. `event.currentTarget` is `document` ➜ use `data-self`.

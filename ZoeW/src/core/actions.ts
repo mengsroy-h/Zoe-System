@@ -1,47 +1,7 @@
-import { firebaseState } from './state';
-import { modalIsOpen } from './modals';
 import { viewState } from './view-state';
 import { appLocalStore, safeStoreGet, safeStoreSet } from './storage';
 import { DRAWER_GROUP_KEY } from './storage-keys';
 import { APP_VERSION } from './version';
-import { loginWithFirebase, logoutApp } from '../features/auth';
-import { toggleBiometricUnlock } from '../features/biometric';
-import { askPinForCustomerTable } from '../features/customer-table';
-import { openLockerSettingsModal } from '../features/locker';
-import { openCustomerDataTableModal } from '../features/lookup-api';
-import { openLookupApiConfigModal } from '../features/lookup-config';
-import { requestPinBeforeConfig } from '../features/pin';
-import { showLoginModalWithPrefill } from '../features/session';
-import { closeModal, openModalHelper } from '../ui/modal';
-import { drawerAction } from '../ui/page-nav';
-
-export function submitLoginForm(event?: { preventDefault(): void }) {
-    if (event) event.preventDefault();
-    loginWithFirebase();
-}
-
-export function drawerConfigFlow() {
-    drawerAction(function () { requestPinBeforeConfig(null, 'config'); });
-}
-
-export function drawerLockerSettingsFlow() {
-    drawerAction(function () { requestPinBeforeConfig(openLockerSettingsModal, 'locker'); });
-}
-
-export function drawerLookupApiFlow() {
-    drawerAction(function () { requestPinBeforeConfig(openLookupApiConfigModal, 'lookupApi'); });
-}
-
-export function drawerCustomerTableFlow() {
-    drawerAction(function () {
-        openCustomerDataTableModal();
-        if (modalIsOpen('customerDataTableModal')) askPinForCustomerTable();
-    });
-}
-
-export function drawerBiometricFlow() {
-    drawerAction(toggleBiometricUnlock);
-}
 
 export function openDrawerGroupKeys() {
     const raw = safeStoreGet(appLocalStore, DRAWER_GROUP_KEY);
@@ -85,23 +45,6 @@ export function toggleDrawerGroup(group?: string) {
     else open.splice(at, 1);
     rememberDrawerGroups(open);
     applyDrawerGroupState(group, at === -1);
-}
-
-export function drawerAuthFlow() {
-    drawerAction(firebaseState.authButtonIsLoggedIn ? promptLogout : showLoginModalWithPrefill);
-}
-
-export function promptLogout() {
-    openModalHelper('logoutConfirmModal');
-}
-
-export function cancelLogout() {
-    closeModal('logoutConfirmModal');
-}
-
-export function confirmLogout() {
-    closeModal('logoutConfirmModal');
-    logoutApp();
 }
 
 export function renderAppVersionLabels() {

@@ -5,12 +5,11 @@ import { viewState } from '../core/view-state';
 import { appLocalStore, safeStoreGet, safeStoreSet } from '../core/storage';
 import { isMobileDevice } from '../core/timezone';
 import { sameShop, shopScope } from '../core/shop-scope';
-import { DB_LISTENER_KEY_HISTORY } from '../core/text';
+import { DB_LISTENER_KEY_HISTORY, LICENSE_APP_CODE } from '../core/text';
 import { isNativeAndroid } from '../platform/native';
 import { installedDisplay } from '../platform/orientation';
 import { dbListenerViewIsStale } from '../services/db-listeners';
 import { fetchWithTimeout, withTimeout } from '../services/network';
-import { LICENSE_APP_CODE } from './license';
 import { dismissNotifyFeed, expiryScheduleTimes, fetchNotifyFeed, openNotifyDrawer } from './notifications';
 import { shopExpiryScheduleTag } from './shop-expiry';
 import { phoneShowsNotifications } from './device-info';
@@ -775,4 +774,3 @@ export function handleServiceWorkerMessage(data: { type?: unknown } | null | und
     if (data.type === 'zoew-open-notify') openNotifyDrawer();
     else if (data.type === 'zoew-push') fetchNotifyFeed(true);
 }
-

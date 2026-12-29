@@ -9,10 +9,11 @@ import { dbListenerViewIsStale } from './db-listeners';
 import { dbOp, dbOpStalled } from './network';
 import { monthlyRootMutation } from './scan-operation';
 import { txReadServerValue, txRestUrl } from './tx-outcome';
-import { movePriceOperation, priceOperationFromRow, priceOperationMarkerValid, priceOperationOwned, priceOperationProtocol, pricedRow, type PriceOperationHandle, type PriceOperationMarker } from './row-operation-lock';
+import { movePriceOperation, priceOperationFromRow, priceOperationOwned, priceOperationProtocol, pricedRow, type PriceOperationHandle, type PriceOperationMarker } from './row-operation-lock';
 import { showToast } from '../core/app-calls';
 import type { CaughtFailure } from './backend-types';
 import type { ParcelRow } from '../domain/parcel';
+import { priceOperationMarkerValid } from '../domain/price-marker';
 
 type PriceOwner = ReturnType<typeof priceOwner>;
 type OwnPriceOperation = ReturnType<typeof ownPriceOperations>[number];

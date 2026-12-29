@@ -5,7 +5,7 @@ paths:
   - "ZoeW/src/styles/**"
   - "ZoeW/src/core/{modals,view-state,store,theme-pref,text}.ts"
   - "ZoeW/src/platform/{document-io,file-output,haptics,orientation}.ts"
-  - "ZoeW/src/features/{export,phone-suggest,monthly-report,daily-stats}.ts"
+  - "ZoeW/src/features/{export,more-menu,phone-suggest,monthly-report,daily-stats}.ts"
   - "ZoeW/public/{guide.html,boot-flags.js}"
   - "ZoeW/index.html"
   - "ZoeKeyGen/{index.html,style.css}"

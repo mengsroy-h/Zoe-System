@@ -6,11 +6,12 @@ import { viewState } from '../../../../ZoeW/src/core/view-state';
 import { acceptServerClockOffset, resetServerClock } from '../../../../ZoeW/src/core/clock';
 import { registerModalMeta, unregisterModalMeta } from '../../../../ZoeW/src/core/modals';
 import { logoutApp, setupAuthListener } from '../../../../ZoeW/src/features/auth';
-import { SESSION_EXPIRED_TOAST, armSessionExpiryCheck, forceExpireSession } from '../../../../ZoeW/src/features/session';
+import { armSessionExpiryCheck, forceExpireSession } from '../../../../ZoeW/src/features/session';
 import { loadSupabaseFb } from '../../../../ZoeW/src/services/firebase-init';
-import { createLocalLogoutIntentStore, LOCAL_LOGOUT_INTENT_PREFIX } from '../../../../ZoeW/src/services/local-logout-intent';
+import { createLocalLogoutIntentStore, LOCAL_LOGOUT_INTENT_PREFIX } from '../../../../ZoeW/src/core/local-logout-intent';
 import { SB_ACCOUNT_BLOCKED_TEXT, SB_SESSION_ENDED_TEXT } from '../../../../ZoeW/src/services/supabase-sdk';
 import { showLiveToast } from '../../../../ZoeW/src/ui/toast';
+import { SESSION_EXPIRED_TOAST } from '../../../../ZoeW/src/core/text';
 
 /**
  * A959 ៖ វគ្គដែលបញ្ចប់ដោយបុគ្គលិកមិនបានចុច (ផ្ទាំង browser ផ្សេងចាកចេញ · Server លែងទទួលគណនី) ត្រូវប្រាប់មូលហេតុម្ដង លើ backend ទាំងពីរ។

@@ -1,7 +1,7 @@
 import { BACKDROP_KEEP_MODALS, modalMeta, openModalIds } from '../../core/modals';
 import { uiState } from '../../core/state';
 import { dismissModal } from '../../ui/modal-stack';
-import { MORE_MENU_FOLLOW_MAX_MS, closeGlobalMoreMenu, moreMenuAnchor, moreMenuOpenedAt, moreMenuOpenedViewport, moreMenuOpenedWidth, moreMenuViewportKey } from '../../ui/more-menu';
+import { MORE_MENU_FOLLOW_MAX_MS, closeGlobalMoreMenu, moreMenuAnchor, moreMenuOpenedAt, moreMenuOpenedViewport, moreMenuOpenedWidth, moreMenuViewportKey } from '../../features/more-menu';
 import { closeSideDrawer, isSideDrawerOpen } from '../../ui/page-nav';
 import { modalElement } from '../components/modals/Modal';
 import { elementOf } from '../refs';

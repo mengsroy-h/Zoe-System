@@ -3,7 +3,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act } from '../../../../ZoeW/src/app/actions';
 import { fieldValue, refTo } from '../../../../ZoeW/src/app/refs';
-import { ACTION_REGISTRY } from '../../../../ZoeW/src/core/action-registry';
+import { ACTION_REGISTRY } from '../../../../ZoeW/src/app/action-registry';
 import { dataState, firebaseState, scanState, uiState } from '../../../../ZoeW/src/core/state';
 import { appLocalStore } from '../../../../ZoeW/src/core/storage';
 import { dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
@@ -27,7 +27,7 @@ import { TOPIC, SCOPE, UID, HOST, firebaseLife, supabaseLife } from './helpers/u
  */
 
 const calls = vi.hoisted(() => [] as string[]);
-vi.mock('../../../../ZoeW/src/core/action-registry', async (original) => {
+vi.mock('../../../../ZoeW/src/app/action-registry', async (original) => {
     const real: any = await original();
     return { ...real, lookupAction: (name: string) => real.lookupAction(name) && (() => { calls.push(name); }) };
 });

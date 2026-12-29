@@ -11,7 +11,6 @@ import { addRevenueToDailyAndMonthlyRecord, correctRevenueLedgerToActual, revert
 import { claimBarcodeInRegistry, isBarcodeAlreadyUsed, releaseBarcodesInRegistry, releaseLateBarcodeClaim } from '../domain/registry';
 import { armLookupFocus, attemptAutoLookup, clearLookupStatus, fillEmptyLookupFields, lookupAnswersHeldWhileSaving, takeHeldLookupAnswer } from './auto-lookup';
 import { handleLockerScan } from './locker-assign';
-import { warmZtoLookupProxyNow } from './lookup-api';
 import { handleRemoveScan } from './scan-remove';
 import { showScannedPhone } from './phone-view';
 import { SCAN_QUEUE_MODE, enqueueScannedBarcode, returnCancelledScan, scanQueueActive } from './scan-queue';
@@ -33,6 +32,9 @@ import { getLookupApiConfig } from '../services/lookup-mode';
 import type { BackendDatabase, BackendSdk, CaughtFailure } from '../services/backend-types';
 import type { ParcelRow } from '../domain/parcel';
 import type { LedgerCompanion } from '../domain/ledger';
+import { SCAN_MONEY_MAX } from '../domain/parcel-number';
+import { warmZtoLookupProxyNow } from '../core/app-calls';
+import type { ScanConfirmationOutcome, ScanReport, ManualScanFill } from '../core/scan-report';
 
 type HeldAnswer = { phone?: unknown; cod?: unknown; dod?: unknown } | null | undefined;
 type ScanFailure = CaughtFailure & { scanReleaseHandled?: boolean; scanSettlement?: Promise<unknown> | null };
@@ -52,10 +54,8 @@ type ServerSave = {
     outcome: ScanConfirmationOutcome;
 };
 
-export const SCAN_MONEY_MAX = 100000;
 export const SCAN_COMMIT_NOT_STARTED = new Set(['busy', 'held', 'failed', 'duplicate_in_batch']);
 
-export type ScanConfirmationOutcome = 'saving' | 'saved' | 'pending' | 'skipped' | 'unsaved';
 type ServerScanOutcome = 'saved' | 'taken' | 'refused' | 'held' | 'pending' | null;
 
 async function commitScanOnServer(handle: PendingScanHandle, phone: string, locker: string, closedAt: number, current: () => boolean): Promise<ServerScanOutcome> {
@@ -89,16 +89,8 @@ async function commitScanOnServer(handle: PendingScanHandle, phone: string, lock
     try { notePendingScan(handle, 'hold'); } catch (e) {}
     return result.status === 'busy' || result.status === 'held' || result.status === 'in_progress' ? 'held' : 'pending';
 }
-type ScanReport = (outcome: ScanConfirmationOutcome, typed?: { phone: string; cod: number; dod: number }) => void;
 const scanConfirmationReports = new WeakMap<object, ScanReport>();
 const queueFillSessions = new WeakSet<object>();
-
-export interface ManualScanFill {
-    phone?: string;
-    cod?: number;
-    dod?: number;
-    src?: 'zto' | 'sheet';
-}
 
 export function triggerScanAction(barcode: unknown, report?: ScanReport, manual?: ManualScanFill) {
     if (!sessionUserActionAllowed('scan')) return;

@@ -38,6 +38,7 @@ import { activeRestoreClaims, isActiveRestoreClaim } from './restore-claim';
 import { releaseStaleClearHistoryClaim } from './clear-claim';
 import { getManualZtoTrashMode, getShopZtoTrashMode } from '../services/lookup-mode';
 import { releaseStaleRestoreClaimForPurge, restoreAwaitsCancellation, resumeBlockedRestoreCancellations, barcodeHoldMs, originProbeAvailable, originProbeHolds, ztoAbandonCleanupIsHeld, showToast, abandonZtoSignedHolds } from '../core/app-calls';
+import { clearStaleRestoreMarkers } from './restore-markers';
 
 type CleanupRow = DeletedParcelRow | null | undefined;
 type CleanupTrash = DeletedParcelRow & { id: string };
@@ -139,51 +140,8 @@ export function releaseCleanupOperation(id: string | null | undefined, owner: Cl
     if (!keepJournal) owner.journal.forEach((journalOwner, trashId) => releaseCleanupJournalLive(trashId, journalOwner, owner));
 }
 
-export const staleRestoreMarkerSweeps = new Set<string | undefined>();
-
 export function trashRetentionMs(item: Pick<DeletedParcelRow, 'trashReason'> | null | undefined) {
     return item && item.trashReason === 'returned' ? RETURNED_TRASH_RETENTION_MS : TRASH_RETENTION_MS;
-}
-
-export function clearStaleRestoreMarkers(item: ParcelRow | null | undefined) {
-    const markerDb = firebaseState.db, markerApi = firebaseState.fb, markerGeneration = firebaseState.authGeneration;
-    const markerCurrent = () => firebaseState.db === markerDb && firebaseState.authGeneration === markerGeneration;
-    if (!markerDb || !markerApi || !item || !item.id || !/^[a-zA-Z0-9_-]+$/.test(item.id)) return;
-    if (rowOperationActive(item)) return;
-    if (staleRestoreMarkerSweeps.has(item.id)) return;
-    if (dbListenerViewIsStale(DB_LISTENER_KEY_DELETED)) return;
-    const sourceId = item.restoreClaimId;
-    const sourceToken = item.restoreClaimToken;
-    if (typeof sourceId === 'string' && activeRestoreClaims.has(sourceId)) return;
-    const source = (typeof sourceId === 'string')
-        ? dataState.deletedItems.find((entry) => entry && entry.id === sourceId)
-        : null;
-    if (source && source.restoreClaim) return;
-    staleRestoreMarkerSweeps.add(item.id);
-    const release = () => { staleRestoreMarkerSweeps.delete(item.id); };
-    const sourceRead = Promise.resolve().then(() => markerCurrent() && typeof sourceId === 'string' && /^[a-zA-Z0-9_-]+$/.test(sourceId)
-        ? dbOp(markerApi.get(markerApi.ref(markerDb, `zoew_recently_deleted_cod_dod/${sourceId}`)))
-        : null);
-    sourceRead.then((snapshot) => {
-        if (!markerCurrent()) return;
-        const currentSource = snapshot && snapshot.val();
-        if (currentSource && currentSource.restoreClaim) return;
-        return dbOp(markerApi.runTransaction(markerApi.ref<ParcelRow>(markerDb, `zoew_scan_history_cod_dod/${item.id}`), (currentItem) => {
-            if (!markerCurrent() || rowOperationActive(currentItem)) return;
-            if (!currentItem) return currentItem;
-            if (!itemHasRestoreMarkers(currentItem)) return;
-            if (currentItem.restoreClaimId !== sourceId || currentItem.restoreClaimToken !== sourceToken) return;
-            delete currentItem.restoreClaimId;
-            delete currentItem.restoreClaimToken;
-            delete currentItem.restoreAddedCodes;
-            return currentItem;
-        }));
-    }).then(release, (error) => {
-        release();
-        if (dbOpStalled(error)) return;
-        console.error('Failed to clear stale restore markers for', item.id, error);
-        if (window.ZoeErrors) window.ZoeErrors.capture(error, { zone: 'data', context: 'clearStaleRestoreMarkers', itemId: item.id });
-    });
 }
 
 export const CLEANUP_SWEEP_BATCH = 8;

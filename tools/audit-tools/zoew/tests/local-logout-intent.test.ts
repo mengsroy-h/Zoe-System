@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { acceptLocalAuthSession, createLocalLogoutIntentStore, localAuthSessionCurrent, localLogoutIntent, LOCAL_LOGOUT_INTENT_PREFIX } from '../../../../ZoeW/src/services/local-logout-intent';
+import { acceptLocalAuthSession, createLocalLogoutIntentStore, localAuthSessionCurrent, localLogoutIntent, LOCAL_LOGOUT_INTENT_PREFIX } from '../../../../ZoeW/src/core/local-logout-intent';
 import { appLocalStore, appSessionStore } from '../../../../ZoeW/src/core/storage';
 
 function storage() {
@@ -277,7 +277,6 @@ it('intent ខូចមិនត្រូវចាត់ថាគ្មាន lo
     expect(store.blocked(scope, uid)).toBe(true);
     expect(store.capture(scope).ready).toBe(false);
 });
-
 
 it('initial implicit witnesses retain an unacknowledged capture while owned credential witnesses remain usable', () => {
     const local = storage(), tab = createLocalLogoutIntentStore(local, storage()), other = createLocalLogoutIntentStore(local, storage());

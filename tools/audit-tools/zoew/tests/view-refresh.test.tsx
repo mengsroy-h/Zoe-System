@@ -4,11 +4,11 @@ import { PageData } from '../../../../ZoeW/src/app/components/PageData';
 import { PageEntry } from '../../../../ZoeW/src/app/components/PageEntry';
 import { dataState, firebaseState, uiState } from '../../../../ZoeW/src/core/state';
 import { viewState } from '../../../../ZoeW/src/core/view-state';
-import { FOUR_HOURS_MS } from '../../../../ZoeW/src/features/session';
 import { applyCurrentFilter } from '../../../../ZoeW/src/features/monthly-report';
 import { refreshEntryPagePanels, renderEntryList } from '../../../../ZoeW/src/ui/entry-list';
 import { scheduleHistoryViewRefresh, sweepRecallHighlights } from '../../../../ZoeW/src/ui/history-refresh';
 import { byId, mount, step, unmount } from './native/react-harness';
+import { FOUR_HOURS_MS } from '../../../../ZoeW/src/domain/time-limits';
 
 const at = (day: string, time: string) => Date.parse(day + 'T' + time + '+07:00');
 const DAY = '2026-12-24';

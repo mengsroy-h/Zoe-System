@@ -113,6 +113,7 @@ it('Firebase Auth ពិត៖ persistence បរាជ័យរក្សា loc
     expect(auth.currentUser?.uid).toBe(uid);
     const reloaded = (await import('../../../../ZoeW/src/core/state')).firebaseState;
     const { setupAuthListener } = await import('../../../../ZoeW/src/features/auth');
+    (await import('../../../../ZoeW/src/app/lifecycle/app-calls')).connectAppCalls();
     const { connectionFlowSnapshot } = await import('../../../../ZoeW/src/services/connection-flow');
     const { acceptServerClockOffset } = await import('../../../../ZoeW/src/core/clock');
     const { proceedAfterLogin } = await import('../../../../ZoeW/src/features/license');
@@ -136,7 +137,7 @@ it('Firebase Auth ពិត៖ persistence បរាជ័យរក្សា loc
     expect(loginRequests).toBe(2);
     expect(reloaded.sessionExpiryCheck).toBe('live');
     expect(connectionFlowSnapshot().canWrite).toBe(true);
-    const { localLogoutIntent } = await import('../../../../ZoeW/src/services/local-logout-intent');
+    const { localLogoutIntent } = await import('../../../../ZoeW/src/core/local-logout-intent');
     expect(localLogoutIntent.blocked('fb:' + config.databaseURL, uid)).toBe(false);
     reloaded.authUnsubscribe?.();
 });

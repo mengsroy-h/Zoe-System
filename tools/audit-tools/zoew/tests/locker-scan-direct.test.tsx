@@ -8,9 +8,9 @@ import { LocationWarningModal } from '../../../../ZoeW/src/app/components/modals
 import { dataState, firebaseState, uiState } from '../../../../ZoeW/src/core/state';
 import { viewState } from '../../../../ZoeW/src/core/view-state';
 import { DB_LISTENER_KEY_HISTORY, dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
-import { buildLockerBarcodeIndex } from '../../../../ZoeW/src/features/locker';
 import { cancelLocationChange, confirmLocationChange, handleLockerScan } from '../../../../ZoeW/src/features/locker-assign';
 import { byId, mount, step, unmount } from './native/react-harness';
+import { buildLockerBarcodeIndex } from '../../../../ZoeW/src/domain/locker-index';
 
 vi.mock('../../../../ZoeW/src/ui/entry-list', async (importOriginal) => ({ ...(await importOriginal<any>()), renderLockerList: () => {} }));
 vi.mock('../../../../ZoeW/src/ui/history-refresh', async (importOriginal) => ({ ...(await importOriginal<any>()), refreshCurrentHistoryView: () => {} }));
@@ -164,7 +164,6 @@ describe('Locker ៖ ស្កេនដាក់ទីតាំង = ចុះ�
         expect(toasts().some((m) => m.indexOf('រួចហើយ') !== -1)).toBe(true);
     });
 });
-
 
 it('[audit-fixture-clock] clock មិនទាន់ផ្ទៀង មិនសរសេរ Locker ហើយបន្តក្រោយផ្ទៀង', async () => {
     seed([{ id: 'clock-item', phone: '0962222222', barcodes: [{ code: 'CLOCKITEM', isClosed: false }] }]);

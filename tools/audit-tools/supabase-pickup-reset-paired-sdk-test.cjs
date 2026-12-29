@@ -87,8 +87,8 @@ async function build() {
     ({ Window } = await import(pathToFileURL(path.join(DEPS, 'happy-dom/lib/index.js')).href));
     const entry = [
         "export { createSupabaseSdk } from './ZoeW/src/services/supabase-sdk';",
-        "export { acceptLocalAuthSession } from './ZoeW/src/services/local-logout-intent';",
-        "export { loginBackendScope } from './ZoeW/src/services/backend-scope';",
+        "export { acceptLocalAuthSession } from './ZoeW/src/core/local-logout-intent';",
+        "export { loginBackendScope } from './ZoeW/src/core/backend-scope';",
         "export { createSupabaseTransport } from './ZoeW/src/services/supabase-transport';",
         "export { withConnectionOwnership,captureConnectionOperation,connectionFlowSnapshot } from './ZoeW/src/services/connection-flow';",
         "export { appLocalStore,appSessionStore } from './ZoeW/src/core/storage';",

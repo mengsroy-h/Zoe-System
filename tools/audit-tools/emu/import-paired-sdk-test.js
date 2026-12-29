@@ -50,8 +50,8 @@ export { initDatabaseListeners, detachDatabaseListeners, resetDbListenerHealthSt
 export { withTransactionOutcomeResolution } from './ZoeW/src/services/tx-outcome';
 export { withConnectionOwnership } from './ZoeW/src/services/connection-flow';
 export { createSupabaseSdk } from './ZoeW/src/services/supabase-sdk';
-export { acceptLocalAuthSession } from './ZoeW/src/services/local-logout-intent';
-export { loginBackendScope } from './ZoeW/src/services/backend-scope';
+export { acceptLocalAuthSession } from './ZoeW/src/core/local-logout-intent';
+export { loginBackendScope } from './ZoeW/src/core/backend-scope';
 export { createSupabaseTransport } from './ZoeW/src/services/supabase-transport';
 export { resumePendingScanOperations } from './ZoeW/src/services/scan-operation';
 export { createScanEvidenceJournal } from './ZoeW/src/services/scan-evidence';

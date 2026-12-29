@@ -16,8 +16,7 @@ import { BarcodeListContainer } from '../../../../ZoeW/src/app/components/barcod
 import { HistoryRow } from '../../../../ZoeW/src/app/components/history/HistoryRow';
 import { CustomerDataTableModal } from '../../../../ZoeW/src/app/components/modals/CustomerDataTableModal';
 import { acceptServerClockOffset, resetServerClock } from '../../../../ZoeW/src/core/clock';
-import { lookupAction } from '../../../../ZoeW/src/core/action-registry';
-import { drawerCustomerTableFlow } from '../../../../ZoeW/src/core/actions';
+import { lookupAction } from '../../../../ZoeW/src/app/action-registry';
 import { modalIsOpen, registerModalMeta, setModalDisplay, unregisterModalMeta } from '../../../../ZoeW/src/core/modals';
 import { palmSignState } from '../../../../ZoeW/src/core/palm-sign-state';
 import { dataState, firebaseState, lookupState, securityState, uiState } from '../../../../ZoeW/src/core/state';
@@ -35,6 +34,7 @@ import { decryptLookupSecret, deriveLookupSecretKey, encryptLookupSecret, hashPi
 import { buildHistoryRowModel } from '../../../../ZoeW/src/app/components/history/rowModel';
 import { mount, step, unmount } from './native/react-harness';
 import { getLookupApiConfig } from '../../../../ZoeW/src/services/lookup-mode';
+import { drawerCustomerTableFlow } from '../../../../ZoeW/src/features/drawer-flows';
 
 const PIN = '482915', CODE = '77130500000012', SECOND = '77130500000013', SHOP = 'https://unlock-shop.firebaseio.com';
 const MODALS = ['pinModal', 'pinSetupModal', 'ztoPalmSignModal', 'viewListModal', 'scanQueueModal'] as const;

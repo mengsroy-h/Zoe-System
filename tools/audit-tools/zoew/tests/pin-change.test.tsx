@@ -25,7 +25,7 @@ import { securityState, sheetImportState } from '../../../../ZoeW/src/core/state
 import { appLocalStore } from '../../../../ZoeW/src/core/storage';
 import { viewState } from '../../../../ZoeW/src/core/view-state';
 import { modalIsOpen } from '../../../../ZoeW/src/core/modals';
-import { ACTION_REGISTRY } from '../../../../ZoeW/src/core/action-registry';
+import { ACTION_REGISTRY } from '../../../../ZoeW/src/app/action-registry';
 import { ACTION_ALLOWLIST } from '../../../../ZoeW/src/core/runtime';
 import { setFieldValue } from '../../../../ZoeW/src/app/refs';
 import { BIOMETRIC_STORAGE_KEY, SHEET_IMPORT_STORE_KEY } from '../../../../ZoeW/src/core/storage-keys';

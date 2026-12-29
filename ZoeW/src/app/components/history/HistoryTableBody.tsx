@@ -6,7 +6,6 @@ import { sessionVerificationRequired, sessionUserActionAllowed } from '../../../
 import { parseTimestampFromId } from '../../../domain/barcode';
 import { emptyViewMessage } from '../../../services/db-listeners';
 import { DB_LISTENER_KEY_HISTORY } from '../../../core/text';
-import { FOUR_HOURS_MS } from '../../../features/session';
 import { useStore, useStoreFields } from '../../hooks/useStore';
 import { act, onAct } from '../../actions';
 import { HISTORY_PAGE_ROWS, historyRenderCap, historyRowsWindowed } from '../../../ui/history-render';
@@ -14,6 +13,7 @@ import { buildHistoryRowModel } from './rowModel';
 import { HistoryRow } from './HistoryRow';
 import { ReadingPlace, browserKeepsReadingPlace } from './ReadingPlace';
 import { elementOf, setElementScrollTop } from '../../refs';
+import { FOUR_HOURS_MS } from '../../../domain/time-limits';
 
 const TWENTY_FOUR_HOURS_MS = 24 * 60 * 60 * 1000;
 

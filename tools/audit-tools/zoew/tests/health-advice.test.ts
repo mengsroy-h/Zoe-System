@@ -7,7 +7,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { HEALTH_ADVICE_LABELS, HEALTH_ADVICE_MAX_STEPS, HEALTH_NO_BACKEND_TEXT, buildHealthAdvice } from '../../../../ZoeW/src/features/health-advice';
-import { healthRow } from '../../../../ZoeW/src/app/components/health/model';
+import { healthRow } from '../../../../ZoeW/src/features/health-rows';
 import { resetReactOwned } from '../../../../ZoeW/src/app/slot-resets';
 import { uiState } from '../../../../ZoeW/src/core/state';
 

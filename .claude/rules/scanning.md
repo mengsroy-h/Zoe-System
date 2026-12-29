@@ -7,6 +7,7 @@ paths:
   - "ZoeW/src/app/components/{entry,barcode,customer,suggest}/**"
   - "ZoeW/src/app/components/modals/{Phone,ScanQueue,BatchScan,ScanRemove,CustomerDataTable,ConfigQrScan}Modal.tsx"
   - "ZoeW/src/ui/entry-list.ts"
+  - "ZoeW/src/core/scan-report.ts"
   - "ZoeW/public/vendor/**"
 ---
 

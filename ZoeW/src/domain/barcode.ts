@@ -1,9 +1,6 @@
-import { priceOperationMarkerValid } from '../services/row-operation-lock';
-import { DB_LISTENER_KEY_DELETED } from '../core/text';
-import { clearStaleRestoreMarkers } from './cleanup';
 import { ABANDON_AGE_MS, TWO_HOURS_MS } from './time-limits';
-import { dbListenerViewIsStale } from '../services/db-listeners';
 import type { DeletedParcelRow, ParcelBarcode, ParcelRow } from './parcel';
+import { priceOperationMarkerValid } from './price-marker';
 
 export type BarcodeEntry = { barcode: ParcelBarcode; index: number };
 type MaybeBarcode = ParcelBarcode | null | undefined;
@@ -115,13 +112,6 @@ export function restorePendingCode(item: Pick<ParcelRow, 'restoreClaimId' | 'res
     if (!item || !itemHasRestoreMarkers(item)) return false;
     const added: Array<string | undefined> | null = typeof item.restoreClaimToken === 'string' ? restoreAddedCodesOf(item) : null;
     return !added || added.includes(code);
-}
-
-export function dropStaleRestoreMarkers(currentItem: ParcelRow | null | undefined) {
-    if (!itemHasRestoreMarkers(currentItem)) return false;
-    if (dbListenerViewIsStale(DB_LISTENER_KEY_DELETED)) return false;
-    clearStaleRestoreMarkers(currentItem);
-    return false;
 }
 
 export function recalcItemMoneyFromBarcodes(target: Pick<ParcelRow, 'cod' | 'dod' | 'price' | 'barcodes'>) {

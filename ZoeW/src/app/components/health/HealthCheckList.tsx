@@ -1,6 +1,6 @@
 import { uiState } from '../../../core/state';
 import { useStore } from '../../hooks/useStore';
-import type { HealthRow } from './model';
+import type { HealthRow } from '../../../features/health-rows';
 
 export function HealthCheckList() {
     useStore(uiState);

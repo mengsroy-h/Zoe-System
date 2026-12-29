@@ -4,15 +4,13 @@ import { injectScript } from '../platform/document-io';
 import { viewState } from '../core/view-state';
 import { dataState, uiState } from '../core/state';
 import { PICKUP_DATE_KEY_PATTERN, getServerNow } from '../core/clock';
-import { DB_LISTENER_KEY_DAILY_PICKUP, DB_LISTENER_KEY_DAILY_REVENUE, DB_LISTENER_KEY_DELETED, DB_LISTENER_KEY_HISTORY, STATS_DAILY_VIEW_KEYS, VIEW_NOT_MEASURABLE_TEXT } from '../core/text';
+import { DB_LISTENER_KEY_DAILY_PICKUP, DB_LISTENER_KEY_DAILY_REVENUE, DB_LISTENER_KEY_DELETED, DB_LISTENER_KEY_HISTORY, STATS_DAILY_VIEW_KEYS } from '../core/text';
 import { getFormattedClockTime, getFormattedDate, getZoneDateKey } from '../core/timezone';
-import { MONTHLY_REPORT_UNKNOWN, monthlyReportRiel } from './monthly-report';
 import { dbListenerViewIsStale, emptyViewMessage } from '../services/db-listeners';
 import { dailyScopeLoaded } from '../services/daily-window';
 import { barcodeRegistryKey } from '../domain/registry';
 import { ledgerDedOf, statsMoney } from '../domain/ledger';
 import { closeModal, openModalHelper } from '../ui/modal';
-import { getFilteredDataByDate } from '../ui/more-menu';
 import { scanConfirmedBarcodes, scanPendingSlot } from '../domain/scan-protocol';
 import { priceValueUnproven } from '../services/row-operation-lock';
 import { showToast } from '../ui/toast';
@@ -20,6 +18,7 @@ import { PRINT_RETURNED_EVENT, SHARE_CLOSED_NOTICE, printCurrentView, saveTextFi
 import { noteAppLockExcuse } from '../services/app-lock-state';
 import type { DeletedParcelRow, ParcelBarcode, ParcelRow } from '../domain/parcel';
 import type { CaughtFailure } from '../services/backend-types';
+import { getFilteredDataByDate } from '../domain/date-filter';
 
 type ScriptKey = keyof typeof EXPORT_LIBS;
 type DayValue = { cod: number; dod: number };
@@ -420,14 +419,4 @@ export function collectedValueIsMeasurable(scope = '') {
 
 export function pickupStatsAreMeasurable(scope = '') {
     return !dbListenerViewIsStale(DB_LISTENER_KEY_DAILY_PICKUP) && dailyScopeLoaded(scope);
-}
-
-export function collectedMoneyText(dollar: unknown, measurable: unknown) {
-    if (!measurable) return MONTHLY_REPORT_UNKNOWN;
-    return '$' + statsMoney(dollar).toFixed(2);
-}
-
-export function collectedRielText(dollar: unknown, measurable: unknown) {
-    if (!measurable) return VIEW_NOT_MEASURABLE_TEXT;
-    return monthlyReportRiel(statsMoney(dollar)).toLocaleString() + ' ៛';
 }

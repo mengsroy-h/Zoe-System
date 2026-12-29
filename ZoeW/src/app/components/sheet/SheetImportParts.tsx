@@ -2,7 +2,7 @@ import { uiState } from '../../../core/state';
 import { useStore } from '../../hooks/useStore';
 import { SHEET_IMPORT_CHIP_CLASSES, SHEET_IMPORT_MSG_CLASSES } from '../../../features/sheet-import';
 import type { SheetImportView } from '../../../ui/view-types';
-import { emptySheetImportView } from './model';
+import { emptySheetImportView } from '../../../features/sheet-import-view';
 
 function view(): SheetImportView {
     return uiState.sheetImportView || emptySheetImportView();

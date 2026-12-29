@@ -28,7 +28,7 @@ import { barcodeRegistryKey } from '../../../../ZoeW/src/domain/registry';
 import { autoLookupFailureAt, autoLookupInFlight, lookupFastCache } from '../../../../ZoeW/src/features/auto-lookup';
 import { resetBatchScan, startBatchScan } from '../../../../ZoeW/src/features/batch-scan';
 import { clearCustomerDataTableCache } from '../../../../ZoeW/src/features/customer-table';
-import { SCAN_MONEY_MAX, addOrUpdateEntry, confirmPhone, triggerScanAction } from '../../../../ZoeW/src/features/scan-action';
+import { addOrUpdateEntry, confirmPhone, triggerScanAction } from '../../../../ZoeW/src/features/scan-action';
 import {
     SCAN_QUEUE_BUSY_RETRY_MS, SCAN_QUEUE_MAX, SCAN_QUEUE_OFFLINE_RECHECK_MS, SCAN_QUEUE_RETRY_STEPS_MS, enqueueScannedBarcode, enqueueScannedBarcodes, fillScanQueueRow, importScanQueue, returnCancelledScan, SCAN_QUEUE_ROW_TIMEOUT_MS,
     openScanQueueModal, removeScanQueueRow, resetScanQueue, restoreScanQueue, retryScanQueueLookups, scanQueueActive, scanQueueRowCounts, scanQueueState,
@@ -41,6 +41,7 @@ import * as toast from '../../../../ZoeW/src/ui/toast';
 import { closeModal } from '../../../../ZoeW/src/ui/modal';
 import { ScanQueueModal, ScanQueueStrip } from '../../../../ZoeW/src/app/components/modals/ScanQueueModal';
 import { mount, step, unmount } from './native/react-harness';
+import { SCAN_MONEY_MAX } from '../../../../ZoeW/src/domain/parcel-number';
 
 const nodeRequire = createRequire(import.meta.url);
 const fn = nodeRequire(path.resolve(__dirname, '../../../../ZoeW', 'netlify', 'functions', '_shared', 'zto-order-detail-core.cjs'));

@@ -14,7 +14,6 @@ import { requestPinBeforeConfig } from './pin';
 import { updateRecentPhonesList } from '../services/db-listeners';
 import { dbOp, dbOpStalled } from '../services/network';
 import { refreshCurrentHistoryView } from '../ui/history-refresh';
-import { getFilteredDataByDate } from '../ui/more-menu';
 import { askInApp } from '../ui/ask';
 import { showToast, startJobToast } from '../ui/toast';
 import { itemHasLiveTrashClaim } from '../domain/trash-claim';
@@ -24,6 +23,7 @@ import { activeClearHistoryClaims, clearHistoryClaimValid, isActiveClearHistoryC
 import { getManualZtoTrashMode } from '../services/lookup-mode';
 import type { DeletedParcelRow, ParcelRow } from '../domain/parcel';
 import type { BackendFinalization, CaughtFailure } from '../services/backend-types';
+import { getFilteredDataByDate } from '../domain/date-filter';
 type ClearFailure = CaughtFailure & { clearFinalUnknown?: unknown };
 type ClearReceipts = Record<string, { token?: unknown; scope?: unknown }>;
 

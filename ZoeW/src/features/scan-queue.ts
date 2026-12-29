@@ -15,7 +15,7 @@ import { originText, saveBarcodeOrigins } from './barcode-origin';
 import { currentScanSource, sheetLookupConnected, ZTO_NOT_ANSWERED_TEXT, type DataSource } from './data-source';
 import { isPinFlowPending } from './config';
 import { requestPinBeforeConfig } from './pin';
-import { SCAN_COMMIT_NOT_STARTED, SCAN_MONEY_MAX, addOrUpdateEntry, triggerScanAction } from './scan-action';
+import { SCAN_COMMIT_NOT_STARTED, addOrUpdateEntry, triggerScanAction } from './scan-action';
 import { playBeep } from '../services/history-write';
 import { armLateWrite, withTimeout } from '../services/network';
 import { finishPendingScan, notePendingScan, pendingScanIsCurrent, preparePendingScan, releasePendingScan, releasePendingScanAfter, sameScanIsLive, scanEvidenceRefusalText, warnPendingScans, type PendingScanHandle } from '../services/scan-pending';
@@ -27,6 +27,7 @@ import { closeModal, openModalHelper } from '../ui/modal';
 import { showToast } from '../ui/toast';
 import { getLookupApiConfig } from '../services/lookup-mode';
 import type { BackendDatabase, BackendScanCommitItem, BackendScanCommitResult } from '../services/backend-types';
+import { SCAN_MONEY_MAX } from '../domain/parcel-number';
 
 type SavedQueue = { shop: string; uid: string; codes: unknown[] };
 type EvidenceRefusal = { code?: unknown; reason?: unknown };

@@ -3,7 +3,7 @@ import { SB_ACCOUNT_BLOCKED_TEXT, SB_LOGIN_DOMAIN_DEFAULT, SB_SESSION_ENDED_TEXT
 import { SB_ACCOUNT_STORAGE_KEY, SB_AUTH_STORAGE_KEY, createModeStorage, createSupabaseTransport } from '../../../../ZoeW/src/services/supabase-transport';
 import { createLocalWriteJournal } from '../../../../ZoeW/src/services/write-journal';
 import { createZoeSupabaseSdk } from '../../../../ZoeW/src/services/supabase-backend';
-import { acceptLocalAuthSession } from '../../../../ZoeW/src/services/local-logout-intent';
+import { acceptLocalAuthSession } from '../../../../ZoeW/src/core/local-logout-intent';
 import { unprovenWriteOwner } from '../../../../ZoeW/src/domain/unproven-write';
 
 /** គែមរបស់ SDK Supabase ដែលគ្មានតេស្តណាចាប់ពេលកូដត្រូវដកចេញ ៖ «មិនចងចាំ» · ហាងបិទពេលកំពុងប្រើ · journal ដើមនៅលើឧបករណ៍ · រក token យឺត = មិនបានផ្ញើ។ */

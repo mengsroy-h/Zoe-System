@@ -8,9 +8,9 @@ import { dataState, firebaseState, uiState, ztoState } from '../../../../ZoeW/sr
 import { getServerNow } from '../../../../ZoeW/src/core/clock';
 import { appZoneParts } from '../../../../ZoeW/src/core/timezone';
 import { dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
-import { clearStaleRestoreMarkers, runAutomaticDeletedCleanup } from '../../../../ZoeW/src/domain/cleanup';
+import { runAutomaticDeletedCleanup } from '../../../../ZoeW/src/domain/cleanup';
 import { applyClaimedRestoreToHistory, cancelBlockedRestore, claimDeletedItemForRestore, executeRestoreItem, releaseStaleRestoreClaimForPurge, restoreCancellationInFlight, restoreInFlight, restoreLostCodesText, restoreRecoveryHolds, resumeBlockedRestoreCancellations, saveRestoreClaim, storedRestoreClaims, RESTORE_RECOVERY_REQUIRED_TEXT } from '../../../../ZoeW/src/features/restore';
-import { buildTrashRowModel, trashRestoreHalf } from '../../../../ZoeW/src/app/components/trash/model';
+import { buildTrashRowModel, trashRestoreHalf } from '../../../../ZoeW/src/features/trash-rows';
 import { noteZtoReturnedEvidence, resetZtoFinalMarks, ztoReturnedEvidence } from '../../../../ZoeW/src/features/zto-final-marks';
 import { applyBarcodeCloseChange, openEditBarcodePriceModal, removeSingleBarcode } from '../../../../ZoeW/src/features/barcode-ops';
 import { deleteSingleItem, toggleCloseStatus } from '../../../../ZoeW/src/features/entry-ops';
@@ -19,6 +19,7 @@ import { modalIsOpen } from '../../../../ZoeW/src/core/modals';
 import { RESTORE_IN_PROGRESS_CLOSE_TEXT } from '../../../../ZoeW/src/core/text';
 import { setZtoPickupVerdict, ztoPickupStatus } from '../../../../ZoeW/src/features/zto-status';
 import { activeRestoreClaims } from '../../../../ZoeW/src/domain/restore-claim';
+import { clearStaleRestoreMarkers } from '../../../../ZoeW/src/domain/restore-markers';
 
 const H = 'zoew_scan_history_cod_dod', T = 'zoew_recently_deleted_cod_dod', F = 'zoew_restore_finalizations';
 const D = 'zoew_daily_revenue_cod_dod', M = 'zoew_monthly_revenue_cod_dod', DAY = '2026-10-19';
@@ -497,7 +498,6 @@ describe('🗑️ row actions for a restore claim', () => {
     });
 });
 
-
 describe('pickup protocol restore admission', () => {
     function closedRemovedAfterReset() {
         localStorage.setItem('zoew_firebase_config', JSON.stringify({ databaseURL: 'https://cancel.firebaseio.com' }));
@@ -559,7 +559,6 @@ describe('final restore write retry respects observed terminal evidence', () => 
         expect(at(F)).toBeNull();
     });
 });
-
 
 describe('final restore retry proof controls', () => {
     it.each((['local', 'cookie', 'palm'] as const).flatMap(mode => (['not-applied', 'applied-lost-ack'] as const).map(outcome => ({ mode, outcome }))))('$mode $outcome retains one financial effect and exact recovery proof', async ({ mode, outcome }) => {

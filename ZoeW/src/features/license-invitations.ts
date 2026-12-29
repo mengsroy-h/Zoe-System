@@ -5,8 +5,8 @@ import { appLocalStore, safeStoreGet, safeStoreSet, safeStoreRemove } from '../c
 import { captureAuthDatabaseGuard } from './exchange-rate';
 import { isNativeAndroid, isNativeApp } from '../platform/native';
 import { openModalHelper } from '../ui/modal';
-import { proceedAfterLogin } from './license';
 import { fetchWithTimeout } from '../services/network';
+import { proceedAfterLogin } from '../core/app-calls';
 type SeatIdentity = { publicKey: unknown };
 type SeatClient = {
     createIdentity(app: string, keyId: string): Promise<unknown>;

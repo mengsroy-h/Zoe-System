@@ -11,8 +11,8 @@ import { refTo } from '../../../../ZoeW/src/app/refs';
 import { dataState, firebaseState, uiState } from '../../../../ZoeW/src/core/state';
 import { getFormattedDate } from '../../../../ZoeW/src/core/timezone';
 import { saveEditedBarcodePrice } from '../../../../ZoeW/src/features/barcode-ops';
-import { SCAN_MONEY_MAX } from '../../../../ZoeW/src/features/scan-action';
 import { acceptFixtureSession } from './helpers/accepted-session';
+import { SCAN_MONEY_MAX } from '../../../../ZoeW/src/domain/parcel-number';
 
 const H = 'zoew_scan_history_cod_dod', D = 'zoew_daily_revenue_cod_dod', M = 'zoew_monthly_revenue_cod_dod';
 const HOST = 'https://price-edit-guard.firebaseio.com';

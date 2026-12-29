@@ -7,7 +7,7 @@ import { normalizeThemePref, storedThemePref, themeIsDark } from '../../../../Zo
 import { listenThemeChanges, setThemePreference } from '../../../../ZoeW/src/ui/theme';
 import { createLifecycleScope } from '../../../../ZoeW/src/platform/lifecycle-scope';
 import { statusBarLayerSignature } from '../../../../ZoeW/src/app/lifecycle/native-shell';
-import { lookupAction } from '../../../../ZoeW/src/core/action-registry';
+import { lookupAction } from '../../../../ZoeW/src/app/action-registry';
 import { ACTION_ALLOWLIST } from '../../../../ZoeW/src/core/runtime';
 import { SideDrawer } from '../../../../ZoeW/src/app/components/SideDrawer';
 import { DocumentEffects } from '../../../../ZoeW/src/app/components/shell/DocumentEffects';

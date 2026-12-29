@@ -3,7 +3,7 @@ import { createIdbDocsCache } from './supabase-docs-cache';
 import { createLocalWriteJournal } from './write-journal';
 import { SB_LOGIN_DOMAIN_DEFAULT, isSupabaseConfig } from './supabase-config';
 import { documentIsHidden, onDocumentVisibilityChange } from '../platform/document-io';
-import { SESSION_ENDED_TEXT as SB_SESSION_ENDED_TEXT, localAuthSessionCurrent, localLogoutIntent } from './local-logout-intent';
+import { SESSION_ENDED_TEXT as SB_SESSION_ENDED_TEXT, localAuthSessionCurrent, localLogoutIntent } from '../core/local-logout-intent';
 import type { BackendAccount, BackendApp, BackendAuth, BackendConfig, BackendPersistence, BackendPickupCleanupItem, BackendPickupResetRequest, BackendQueryConstraint, BackendReference, BackendScanCommitItem, BackendSnapshot, BackendUser } from './backend-types';
 import type { SupabaseApp, SupabaseAuth, SupabaseDatabase, SupabaseEnv, SupabaseReference, SupabaseSdk, SupabaseSession, SupabaseTransport, SupabaseUser } from './supabase-types';
 
@@ -11,7 +11,6 @@ type BlockedReason = keyof typeof SB_ACCOUNT_BLOCKED_TEXT;
 type AuthFailure = { code?: unknown; error_code?: unknown; status?: unknown; message?: unknown } | null | undefined;
 type TokenClaims = Record<string, unknown>;
 type WiredAuth = SupabaseAuth & Required<Pick<SupabaseAuth, '_verifyAccount' | '_onChange' | '_signIn' | '_signOut' | '_setPersistence' | '_close'>>;
-
 
 export { SB_LOGIN_DOMAIN_DEFAULT, SB_SESSION_ENDED_TEXT, isSupabaseConfig };
 

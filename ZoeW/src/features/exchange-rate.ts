@@ -6,8 +6,8 @@ import { armLateWrite, dbOp, dbOpStalled } from '../services/network';
 import { refreshCurrentHistoryView } from '../ui/history-refresh';
 import { closeModal, openModalHelper } from '../ui/modal';
 import { showToast } from '../ui/toast';
-import { localAuthSessionCurrent, localLogoutIntent } from '../services/local-logout-intent';
-import { loginBackendScope } from '../services/backend-scope';
+import { localAuthSessionCurrent, localLogoutIntent } from '../core/local-logout-intent';
+import { loginBackendScope } from '../core/backend-scope';
 import type { BackendReference, BackendSdk } from '../services/backend-types';
 import type { CaughtFailure } from '../services/backend-types';
 

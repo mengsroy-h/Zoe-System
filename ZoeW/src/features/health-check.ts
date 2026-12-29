@@ -2,7 +2,7 @@ import { healthDatabaseRead } from '../services/health-database-read';
 import { healthLicenseStatus } from './health-license-status';
 import { loadDeviceInfo } from './device-info';
 import { modalIsOpen } from '../core/modals';
-import { healthPendingRow, healthRow, healthWaitingRow } from '../app/components/health/model';
+import { healthPendingRow, healthRow, healthWaitingRow } from './health-rows';
 import { createLifecycleScope } from '../platform/lifecycle-scope';
 import { documentIsHidden } from '../platform/document-io';
 import { viewState } from '../core/view-state';
@@ -48,10 +48,7 @@ type HealthDiagnostics = {
 } | null | undefined;
 type KeyValidity = { exp?: unknown; daysLeft?: unknown };
 
-
 export const SHEET_SCRIPT_VERSION_EXPECTED = 3;
-
-export const HEALTH_ICONS = { ok: '✅', warn: '⚠️', bad: '❌', info: 'ℹ️' };
 
 export function healthBackendKind() {
     const saved = safeStoreGet(appLocalStore, 'zoew_firebase_config');

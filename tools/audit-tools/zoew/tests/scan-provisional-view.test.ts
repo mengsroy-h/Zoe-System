@@ -4,7 +4,7 @@ import { viewState } from '../../../../ZoeW/src/core/view-state';
 import { dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
 import { buildExportRows, collectedValueIsMeasurable, uncollectedItemValue, uncollectedValueByDate } from '../../../../ZoeW/src/features/export';
 import { updateDailyScheduleStats } from '../../../../ZoeW/src/features/daily-stats';
-import { MONTHLY_REPORT_UNKNOWN } from '../../../../ZoeW/src/features/monthly-report';
+import { MONTHLY_REPORT_UNKNOWN } from '../../../../ZoeW/src/ui/money-text';
 
 function item() {
     return { id: 'row1', scanDate: '2026-10-24', phone: '012345678', cod: 15, dod: 0, price: 15, count: 2,

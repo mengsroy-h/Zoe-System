@@ -8,7 +8,7 @@ vi.mock('../../../../ZoeW/src/features/zto-status', async original => ({ ...(awa
 vi.mock('../../../../ZoeW/src/features/zto-palm-login', async original => ({ ...(await original<any>()), refreshZtoPalmSession: vi.fn() }));
 vi.mock('../../../../ZoeW/src/features/auth', async original => ({ ...(await original<any>()), logoutApp: vi.fn() }));
 /** អ្នកប្រើ mock ត្រូវបើកមុនគេ ៖ ក្នុងវង់ជុំ import ឯកសារដែលបើកខណៈ `original()` កំពុងផ្ទុក នឹងចាប់ function ដើម មិនមែន mock ទេ។ */
-import '../../../../ZoeW/src/core/action-registry';
+import '../../../../ZoeW/src/app/action-registry';
 import { refTo, setFieldValue } from '../../../../ZoeW/src/app/refs';
 import { firebaseState, securityState, uiState } from '../../../../ZoeW/src/core/state';
 import { viewState } from '../../../../ZoeW/src/core/view-state';
@@ -17,7 +17,7 @@ import { openSeatEnrollment, closeSeatEnrollment } from '../../../../ZoeW/src/fe
 import { cancelPinEntryFlow, cancelPinSetupFlow } from '../../../../ZoeW/src/features/config';
 import { saveNewSecurityPin, verifySecurityPin } from '../../../../ZoeW/src/features/pin';
 import { logoutApp } from '../../../../ZoeW/src/features/auth';
-import { ACTION_NAMES } from '../../../../ZoeW/src/core/action-registry';
+import { ACTION_NAMES } from '../../../../ZoeW/src/app/action-registry';
 import { sessionUserActionAllowed } from '../../../../ZoeW/src/core/session-verification';
 import { SideDrawer } from '../../../../ZoeW/src/app/components/SideDrawer';
 import { ActivationModal } from '../../../../ZoeW/src/app/components/modals/ActivationModal';

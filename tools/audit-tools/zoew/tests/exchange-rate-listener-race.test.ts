@@ -3,10 +3,10 @@ import { refTo } from '../../../../ZoeW/src/app/refs';
 import { dataState, firebaseState } from '../../../../ZoeW/src/core/state';
 import { appLocalStore } from '../../../../ZoeW/src/core/storage';
 import { saveExchangeRate } from '../../../../ZoeW/src/features/exchange-rate';
-import { monthlyReportRiel } from '../../../../ZoeW/src/features/monthly-report';
 import { detachDatabaseListeners, initDatabaseListeners } from '../../../../ZoeW/src/services/db-listeners';
 import { DB_OP_TIMEOUT_MS } from '../../../../ZoeW/src/services/network';
 import { acceptFixtureSession } from './helpers/accepted-session';
+import { monthlyReportRiel } from '../../../../ZoeW/src/ui/money-text';
 
 const PATH = 'zoew_settings/exchange_rate';
 let listener: (snapshot: { val: () => unknown }) => void;

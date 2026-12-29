@@ -359,7 +359,7 @@ export interface UiState {
     monthlyReportView: MonthlyReportView | null;
     dailyStatsView: CardsView<DailyStatCard> | null;
     collectedStatsView: CardsView<CollectedStatCard> | null;
-    healthRows: import('../app/components/health/model').HealthRow[] | null;
+    healthRows: import('../features/health-rows').HealthRow[] | null;
     healthAdvice: import('../features/health-advice').HealthAdvice | null;
     healthRunSeq: number;
     viewListView: BarcodeListRow[] | null;

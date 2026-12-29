@@ -1,5 +1,5 @@
 import { captureConnectionOperation } from '../services/connection-flow';
-import { LICENSE_APP_CODE } from './license';
+import { LICENSE_APP_CODE } from '../core/text';
 
 export interface HealthLicenseStatus {
     state: 'active' | 'required' | 'unverified' | 'offline-grace-exceeded';

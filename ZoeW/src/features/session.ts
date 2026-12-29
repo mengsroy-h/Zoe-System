@@ -1,5 +1,4 @@
 import { cancelLicenseInvitation, clearLicenseInvitationIntent } from './license-invitations';
-import { resetHealthCheck } from './health-check';
 import { blankElementById } from '../app/slot-resets';
 import { MODAL_IDS } from '../core/modals';
 import { fieldValue, setFieldChecked, setFieldValue } from '../app/refs';
@@ -20,15 +19,10 @@ import { resetScanQueue } from './scan-queue';
 import { resetZtoPalmRefresh } from './zto-palm-login';
 import { resetPhoneView } from './phone-view';
 import { expandedTrashGroups } from './locker';
-import { hidePhoneSuggestions } from './phone-suggest';
 import { setPhoneSearchPulledUp } from '../app/behaviors/phone-search';
 import { clearSheetImportSession } from './sheet-import';
-import { resetChangePin } from './pin-change';
 import { ztoListSignedProbe } from './zto-list-sync';
-import { resetZtoFinalMarks } from './zto-final-marks';
-import { resetPushScheduleSession } from './push';
 import { resetShopExpiry } from './shop-expiry';
-import { clearZtoPickupStatusStore } from './zto-status';
 import { DB_OP_TIMEOUT_MS, withTimeout } from '../services/network';
 import { forceDatabaseReconnect } from '../services/connection';
 import { resetScanConfirm } from '../services/scan-engine';
@@ -40,14 +34,15 @@ import { endPanelGlideSnapPause } from '../app/behaviors/panel-motion';
 import { paintToast, reannounceOrShowToast, refreshLiveToasts, settleLiveToast } from '../ui/toast';
 import { detachDatabaseListeners } from '../services/db-listeners';
 import { forgetAppLockAbsence, hideAppLockScreen } from './app-lock';
-import { SESSION_ENDED_TEXT, localAuthSessionCurrent, localLogoutIntent } from '../services/local-logout-intent';
-import { loginBackendScope } from '../services/backend-scope';
+import { SESSION_ENDED_TEXT, localAuthSessionCurrent, localLogoutIntent } from '../core/local-logout-intent';
+import { loginBackendScope } from '../core/backend-scope';
 import type { BackendAuth, BackendSdk, BackendUser } from '../services/backend-types';
+import { FOUR_HOURS_MS } from '../domain/time-limits';
+import { SESSION_EXPIRED_TOAST, LOCAL_LOGOUT_UNPERSISTED_TOAST } from '../core/text';
+import { hidePhoneSuggestions, resetZtoFinalMarks, clearZtoPickupStatusStore, resetHealthCheck, resetChangePin, resetPushScheduleSession } from '../core/app-calls';
 
 type SessionVerdict = 'unverified' | 'expired' | 'live';
 type SessionOwner = ReturnType<typeof sessionExpiryOwner>;
-
-export const FOUR_HOURS_MS = 4 * 60 * 60 * 1000;
 
 export function clearRememberedSession(keepEmail: boolean) {
     sessionAuthTime = null;
@@ -108,12 +103,6 @@ export function retrySessionVerification() {
     requestServerClockRefresh();
     return runSessionExpiryCheck();
 }
-
-export const SESSION_EXPIRED_TOAST = '⏱️ ផុតកំណត់ ៤ ម៉ោងហើយ! សូមវាយពាក្យសម្ងាត់ និងចុចចូលប្រព័ន្ធម្ដងទៀត។';
-
-export const SESSION_SIGNED_OUT_TOAST = '⚠️ បានចាកចេញពីប្រព័ន្ធ — សូមចូលប្រព័ន្ធម្ដងទៀត';
-
-export const LOCAL_LOGOUT_UNPERSISTED_TOAST = '⚠️ មិនទាន់អាចចាកចេញ ឬរក្សាស្ថានភាពចាកចេញបានទេ។ កុំបិទ ឬ Refresh App និងកុំបើក tab ថ្មី; សូមអនុញ្ញាត Storage រួចសាកចាកចេញម្ដងទៀត។';
 
 let openSession: { auth: BackendAuth | null; uid: string; explained: boolean } | null = null;
 

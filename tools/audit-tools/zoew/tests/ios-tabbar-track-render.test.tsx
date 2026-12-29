@@ -9,7 +9,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
-vi.mock('../../../../ZoeW/src/core/action-registry', () => ({
+vi.mock('../../../../ZoeW/src/app/action-registry', () => ({
     ACTION_REGISTRY: {},
     ACTION_NAMES: [],
     lookupAction: () => () => {}

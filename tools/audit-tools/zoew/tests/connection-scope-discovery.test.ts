@@ -17,7 +17,7 @@ function shopLab(cachedAccount: any) {
       if (fn === 'zoe_write_v2') { expect.soft(args.p_expected_tenant).toBe('A'); seq++; const row = { r: args.p_ops[0].p[0], k: args.p_ops[0].p[1], v: args.p_ops[0].v, s: seq }; docs.push(row); return { ok: true, docs: [row], now: Date.now() }; }
       return { ok: true };
     } };
-  const sdk = withConnectionOwnership(createSupabaseSdk(() => transport, { onTenantChanged: vi.fn(), onListenerError: vi.fn(), docsCache: null, writeJournal: null }));
+  const sdk = withConnectionOwnership(createSupabaseSdk(() => transport, { onTenantChanged: vi.fn(), onListenerError: vi.fn(), docsCache: null, writeJournal: null } as any));
   const app = sdk.initializeApp({ supabaseUrl: 'https://abcdefghijklmnopqrst.supabase.co', supabaseKey: 'sb_publishable_test' });
   return { sdk, app, auth: sdk.getAuth(app), db: sdk.getDatabase(app), account: (row: any) => account(row) };
 }
@@ -65,9 +65,9 @@ it('a page-level fetch (version feed) survives the boot auth restore while a ses
 it('a write refused before it is sent carries a definitive not-applied verdict, never unknown', async () => {
   const app = { options: { databaseURL: 'https://shop.firebaseio.com' } }; const auth = { app, currentUser: { uid: 'A' } }; const db = { app };
   const raw = { getAuth: () => auth, getDatabase: () => db, ref: (_db: any, path = '') => ({ toString: () => 'https://shop.firebaseio.com/' + path }), set: vi.fn(), update: vi.fn(), runTransaction: vi.fn() };
-  const sdk = withConnectionOwnership(raw); sdk.getAuth(app); sdk.getDatabase(app);
+  const sdk = withConnectionOwnership(raw as any); sdk.getAuth(app as any); sdk.getDatabase(app as any);
   Object.assign(firebaseState, { firebaseConfig: app.options, fb: sdk, auth, db, isInitializingFirebase: false, firebaseSdkUnavailable: false, sessionExpiryCheck: 'expired', authLoginOperation: null });
-  const refused = await sdk.runTransaction(sdk.ref(db, 'zoew_daily_revenue_cod_dod/day'), (v: any) => v).catch((e: any) => e);
+  const refused = await sdk.runTransaction(sdk.ref(db as any, 'zoew_daily_revenue_cod_dod/day'), (v: any) => v).catch((e: any) => e);
   expect({ code: refused.code, outcome: refused.txOutcome, sent: raw.runTransaction.mock.calls.length }).toEqual({ code: 'CONNECTION_SCOPE_CHANGED', outcome: 'not-applied', sent: 0 });
 });
 it('server បដិសេធ listener ➜ App ដឹងម្តង ហើយ listener នោះត្រូវដោះ ៖ ទិន្នន័យ ឬកំហុសដែលមកក្រោយមិនចូល App', () => {

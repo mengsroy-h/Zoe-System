@@ -41,7 +41,7 @@ function open() {
     };
     const store = new Map<string, any>();
     const cache = { load: async () => null, save: async (scope: string, rec: any) => { store.set(scope, structuredClone(rec)); return true; }, clear: async () => { store.clear(); return true; } };
-    const db: any = createSupabaseDatabase(transport, { onListenerError: () => {}, onSynced: () => {}, onForbidden: () => {}, onTxOutcomeUnknown: () => {} },
+    const db: any = createSupabaseDatabase(transport as any, { onListenerError: () => {}, onSynced: () => {}, onForbidden: () => {}, onTxOutcomeUnknown: () => {} } as any,
         { retryStepsMs: [10, 20], pollFallbackMs: 600000, docsCache: cache, docsCacheFirstSaveMs: 20, docsCacheMinIntervalMs: 20 });
     const seen: { view: any } = { view: null };
     db.onValue(db.ref(HIST), (s: any) => { seen.view = s.val(); });

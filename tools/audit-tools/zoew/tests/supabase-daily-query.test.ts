@@ -56,7 +56,7 @@ async function until(fn: () => boolean) {
 
 async function open() {
     const fake = fakeTransport();
-    const db = rtdb.createSupabaseDatabase(fake.transport, { onListenerError: () => {}, onSynced: () => {}, onForbidden: () => {}, onTxOutcomeUnknown: () => {} },
+    const db = rtdb.createSupabaseDatabase(fake.transport as any, { onListenerError: () => {}, onSynced: () => {}, onForbidden: () => {}, onTxOutcomeUnknown: () => {} } as any,
         { retryStepsMs: [5, 10, 20], pollFallbackMs: 600000, rpcTimeoutMs: 1000 });
     db.setTenantTopic('zoe:t1');
     db.setAuthed(true, 'scope');
@@ -94,9 +94,9 @@ describe('A695 ៖ query របស់ adapter Supabase ដូច Firebase', () =
     it('startAt ➜ key ≥ ព្រំដែន · endBefore ➜ key < ព្រំដែន · ចន្លោះទទេ ➜ null · snapshot.ref = ref មូលដ្ឋាន', async () => {
         const { db } = await open();
         const seen = { window: [] as any[], archive: [] as any[], empty: [] as any[], refKey: '', refIsBase: false };
-        db.onValue(windowQuery(db), (s: any) => { seen.window.push(s.val()); seen.refKey = s.ref.key; seen.refIsBase = typeof s.ref.child === 'function' && s.ref.toString() === db.ref(REV).toString(); });
-        db.onValue(archiveQuery(db), (s: any) => seen.archive.push(s.val()));
-        db.onValue(rtdb.sbQuery(db.ref(REV), rtdb.sbOrderByKey(), rtdb.sbStartAt('2027-01-01')), (s: any) => seen.empty.push(s.val()));
+        db.onValue(windowQuery(db) as any, (s: any) => { seen.window.push(s.val()); seen.refKey = s.ref.key; seen.refIsBase = typeof s.ref.child === 'function' && s.ref.toString() === db.ref(REV).toString(); });
+        db.onValue(archiveQuery(db) as any, (s: any) => seen.archive.push(s.val()));
+        db.onValue(rtdb.sbQuery(db.ref(REV), rtdb.sbOrderByKey(), rtdb.sbStartAt('2027-01-01')) as any, (s: any) => seen.empty.push(s.val()));
         await until(() => seen.window.length === 1 && seen.archive.length === 1 && seen.empty.length === 1);
         expect(Object.keys(seen.window[0]).sort()).toEqual(['2026-10-01', '2026-12-15']);
         expect(Object.keys(seen.archive[0]).sort()).toEqual(['2026-06-10', '2026-09-30']);
@@ -115,7 +115,7 @@ describe('A695 ៖ query របស់ adapter Supabase ដូច Firebase', () =
         const seen: any[] = [];
         const writes = keys.map((k) => db.set(db.ref('zoew_probe_keys/' + k), { n: 1 }));
         await Promise.all(writes);
-        db.onValue(rtdb.sbQuery(db.ref('zoew_probe_keys'), rtdb.sbOrderByKey(), rtdb.sbStartAt(startAt)), (s: any) => seen.push(s.val()));
+        db.onValue(rtdb.sbQuery(db.ref('zoew_probe_keys'), rtdb.sbOrderByKey(), rtdb.sbStartAt(startAt)) as any, (s: any) => seen.push(s.val()));
         await until(() => seen.length >= 1);
         expect(Object.keys(seen[seen.length - 1]).sort(nameCompare)).toEqual(keys.filter((k) => nameCompare(k, startAt) >= 0).sort(nameCompare));
         db.close?.();
@@ -124,8 +124,8 @@ describe('A695 ៖ query របស់ adapter Supabase ដូច Firebase', () =
     it('ការប្រែក្រៅចន្លោះមិនហៅ listener · ការប្រែក្នុងចន្លោះហៅតែ listener នោះ (pull និងការសរសេរ)', async () => {
         const { db, fake } = await open();
         const seen = { window: [] as any[], archive: [] as any[] };
-        db.onValue(windowQuery(db), (s: any) => seen.window.push(s.val()));
-        db.onValue(archiveQuery(db), (s: any) => seen.archive.push(s.val()));
+        db.onValue(windowQuery(db) as any, (s: any) => seen.window.push(s.val()));
+        db.onValue(archiveQuery(db) as any, (s: any) => seen.archive.push(s.val()));
         await until(() => seen.window.length === 1 && seen.archive.length === 1);
         fake.queue.push([{ r: REV, k: '2026-05-01', v: { codDollar: 1, totalCount: 1 }, s: fake.nextSeq() }]);
         await pullOnce(db);
@@ -142,11 +142,11 @@ describe('A695 ៖ query របស់ adapter Supabase ដូច Firebase', () =
     it('off(query) ដកតែ query នោះ · off(ref) ដកទាំងអស់ · unsubscribe ដកតែខ្លួន', async () => {
         const { db } = await open();
         const seen = { window: 0, archive: 0, plain: 0 };
-        const unWindow = db.onValue(windowQuery(db), () => { seen.window++; });
-        db.onValue(archiveQuery(db), () => { seen.archive++; });
+        const unWindow = db.onValue(windowQuery(db) as any, () => { seen.window++; });
+        db.onValue(archiveQuery(db) as any, () => { seen.archive++; });
         db.onValue(db.ref(REV), () => { seen.plain++; });
         await until(() => seen.window === 1 && seen.archive === 1 && seen.plain === 1);
-        db.off(archiveQuery(db));
+        db.off(archiveQuery(db) as any);
         await db.set(db.ref(REV + '/2026-01-02'), { codDollar: 1, totalCount: 1 });
         await sleep(20);
         expect(seen).toEqual({ window: 1, archive: 1, plain: 2 });
@@ -154,7 +154,7 @@ describe('A695 ៖ query របស់ adapter Supabase ដូច Firebase', () =
         await db.set(db.ref(REV + '/2026-12-20'), { codDollar: 1, totalCount: 1 });
         await sleep(20);
         expect(seen).toEqual({ window: 1, archive: 1, plain: 3 });
-        db.onValue(windowQuery(db), () => { seen.window++; });
+        db.onValue(windowQuery(db) as any, () => { seen.window++; });
         await until(() => seen.window === 2);
         db.off(db.ref(REV));
         await db.set(db.ref(REV + '/2026-12-21'), { codDollar: 1, totalCount: 1 });

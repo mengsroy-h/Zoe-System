@@ -94,7 +94,7 @@ for (const mode of ['receipt', 'absent', 'foreign', 'extra']) it('native restart
     if (mode === 'extra') ops.push(set('zoew_settings/exchange_rate', 1));
     const hash = Array.from(new Uint8Array(await webcrypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(ops)))), n => n.toString(16).padStart(2, '0')).join('');
     const journal = createLocalWriteJournal(); const scope = host + '/|user';
-    journal.put({ v: 1, scope, topic: 'firebase', opId: 'operation_scan_final', ops, hash, stage: 'sent', sentAfter: 1, queuedAt: Date.now() - 3 * 86400000 });
+    journal.put({ v: 1, scope, topic: 'firebase', opId: 'operation_scan_final', ops, hash, stage: 'sent', sentAfter: 1, queuedAt: Date.now() - 3 * 86400000 } as any);
     const receipt = mode === 'absent' ? null : { ...operation, actorUid: mode === 'foreign' ? 'other' : 'user' };
     vi.stubGlobal('fetch', async (url: any) => Response.json(String(url).includes(SCAN_OPERATIONS_ROOT) ? receipt : null));
     const app = { options: { databaseURL: host } }; const db = { app };
@@ -102,19 +102,19 @@ for (const mode of ['receipt', 'absent', 'foreign', 'extra']) it('native restart
     const sent = vi.fn(async (_ref: unknown, _patch: Record<string, unknown>) => {});
     const raw = { getAuth: () => auth, getDatabase: () => db, ref: (_db: any, path = '') => ({ toString: () => host + '/' + path }),
         update: sent, set: sent, runTransaction: vi.fn(), deleteApp: async () => {}, get: async () => ({ val: () => null }) };
-    const sdk = withTransactionOutcomeResolution(raw); sdk.getAuth(app); sdk.getDatabase(app);
+    const sdk = withTransactionOutcomeResolution(raw as any); sdk.getAuth(app as any); sdk.getDatabase(app as any);
     Object.assign(firebaseState, { firebaseConfig: app.options, fb: sdk, auth, db, isDatabaseInitialized: true,
         isInitializingFirebase: false, firebaseSdkUnavailable: false, isDatabaseConnected: true, serverClockTrusted: true, sessionExpiryCheck: 'live', authLoginOperation: null });
     localStorage.setItem('zoew_firebase_config', JSON.stringify(app.options));
     acceptFixtureSession();
     try {
-        const verdict = await sdk.set(sdk.ref(db, 'zoew_settings/exchange_rate'), 4200).then(() => 'sent', (error: any) => error.code);
+        const verdict = await sdk.set(sdk.ref(db as any, 'zoew_settings/exchange_rate'), 4200).then(() => 'sent', (error: any) => error.code);
         const held = mode === 'extra';
         expect(verdict).toBe(held ? 'write_recovery_pending' : 'sent');
         expect(sent.mock.calls.map(([, patch]) => Object.keys(patch).filter(path => !path.startsWith('zoew_write_receipts/'))), 'ប្រាក់មិនដែលបូកម្ដងទៀត').toEqual(held ? [] : [['zoew_settings/exchange_rate']]);
         expect(journal.list(scope, 'firebase')).toHaveLength(held ? 1 : 0);
-        expect(nativeWriteRecoveryState(db).blocked).toBe(held ? 1 : 0);
-    } finally { await sdk.deleteApp(app); }
+        expect(nativeWriteRecoveryState(db as any).blocked).toBe(held ? 1 : 0);
+    } finally { await sdk.deleteApp(app as any); }
 });
 
 for (const mode of ['receipt', 'absent', 'foreign', 'extra', 'legacy']) it('Supabase restart លើស២៤ម៉ោង ' + mode + ' មិន replay increment', async () => {
@@ -132,7 +132,7 @@ for (const mode of ['receipt', 'absent', 'foreign', 'extra', 'legacy']) it('Supa
         if (fn === 'zoe_read') return { docs: receipt ? [{ k: id, v: receipt, s: 1 }] : [], now: Date.now() };
         if (fn === 'zoe_write_v2') { expect.soft(args.p_expected_tenant).toBe('A'); writes.push(args); return { ok: true, docs: [], now: Date.now() }; }
         return { seq: 1, more: false, reset: true, tenant: 'A', now: Date.now(), rows: [] };
-    } }, { onListenerError: vi.fn(), onSynced: vi.fn(), onForbidden: vi.fn(), onTxOutcomeUnknown: vi.fn() }, { writeJournal: journal });
+    } } as any, { onListenerError: vi.fn(), onSynced: vi.fn(), onForbidden: vi.fn(), onTxOutcomeUnknown: vi.fn() } as any, { writeJournal: journal });
     try {
         db.setTenantTopic('zoe:A'); db.setAuthed(true, 'project|user'); await turn();
         const verdict = await db.set(db.ref('zoew_settings/exchange_rate'), 4200).then(() => 'sent', (error: any) => error.code);

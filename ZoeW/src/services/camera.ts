@@ -8,6 +8,7 @@ import { warmZtoLookupProxyNow } from '../features/lookup-api';
 import { LIVE_SCAN_BACKOFF, LIVE_SCAN_MAX_INTERVAL_MS, LIVE_SCAN_MIN_INTERVAL_MS, confirmLiveScan, nativeScanResults, pickScanCode, processScannedCode, scheduleScanFrame, startZxingVideoScan, takeFreshVideoFrame } from './scan-engine';
 import { onScanVideoPause } from '../ui/modal';
 import { showToast } from '../ui/toast';
+import type { ScanDetector, ScanVideoTrack } from '../core/state';
 
 export const BLANK_VIDEO_POSTER = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 
@@ -99,8 +100,8 @@ export function requestCameraPermission() {
         });
 }
 
-export function setupTrackCapabilities(stream) {
-    scanState.currentVideoTrack = stream.getVideoTracks()[0] || null;
+export function setupTrackCapabilities(stream: MediaStream) {
+    scanState.currentVideoTrack = stream.getVideoTracks()[0] as ScanVideoTrack || null;
     scanState.torchOn = false;
 
     viewState.cameraZoomDisplay = 'none';
@@ -119,7 +120,7 @@ export function setupTrackCapabilities(stream) {
 
     if (caps.zoom && caps.zoom.max > caps.zoom.min) {
         viewState.cameraZoomRange = { min: caps.zoom.min, max: caps.zoom.max, step: caps.zoom.step || 0.1 };
-        let settings: any = {};
+        let settings: { zoom?: number } = {};
         try { settings = scanState.currentVideoTrack.getSettings(); } catch (e) {}
         commitNow();
         setFieldValue('zoomSlider', String(settings.zoom || caps.zoom.min));
@@ -135,7 +136,7 @@ export function setupTrackCapabilities(stream) {
     }
 }
 
-export function applyCameraZoomFromSlider(value) {
+export function applyCameraZoomFromSlider(value: string) {
     if (!scanState.currentVideoTrack) return;
     scanState.currentVideoTrack.applyConstraints({ advanced: [{ zoom: parseFloat(value) }] }).catch(() => {});
 }
@@ -153,7 +154,7 @@ export function toggleTorch() {
         .catch(() => {});
 }
 
-export function getCoverCropRect(videoElement, container) {
+export function getCoverCropRect(videoElement: Pick<HTMLVideoElement, 'videoWidth' | 'videoHeight'>, container: Element | null) {
     const vw = videoElement.videoWidth, vh = videoElement.videoHeight;
     const cw = container ? container.clientWidth : 0, ch = container ? container.clientHeight : 0;
     if (!vw || !vh || !cw || !ch) return { sx: 0, sy: 0, sWidth: vw, sHeight: vh };
@@ -170,7 +171,7 @@ export function getCoverCropRect(videoElement, container) {
     return { sx: Math.round((vw - sWidth) / 2), sy: Math.round((vh - sHeight) / 2), sWidth, sHeight };
 }
 
-export function startFastNativeScan(videoElement) {
+export function startFastNativeScan(videoElement: HTMLVideoElement) {
     scanState.nativeLoopActive = true;
     const requestId = scanState.cameraRequestId;
     const stream = scanState.currentStream;
@@ -179,7 +180,7 @@ export function startFastNativeScan(videoElement) {
     const container = elementOf('videoContainer');
     let lastCheck = 0;
     let nextDelay = LIVE_SCAN_MIN_INTERVAL_MS;
-    async function renderLoop(timestamp) {
+    async function renderLoop(timestamp: number) {
         if (!current()) return;
         if (timestamp - lastCheck > nextDelay) {
             if (!uiState.isModalOpen && videoElement && videoElement.readyState >= videoElement.HAVE_CURRENT_DATA && videoElement.videoWidth > 0 && takeFreshVideoFrame(videoElement)) {
@@ -190,7 +191,7 @@ export function startFastNativeScan(videoElement) {
                     const bitmap = await createImageBitmap(videoElement, crop.sx, crop.sy, crop.sWidth, crop.sHeight);
                     try {
                         if (!current()) return;
-                        const barcodes = await scanState.nativeDetector.detect(bitmap);
+                        const barcodes = await (scanState.nativeDetector as ScanDetector).detect(bitmap);
                         if (!current()) return;
                         const confirmed = confirmLiveScan(pickScanCode(nativeScanResults(barcodes)));
                         if (confirmed && !uiState.isModalOpen && scanState.currentStream && scanState.isCameraScanning && scanState.nativeLoopActive) {

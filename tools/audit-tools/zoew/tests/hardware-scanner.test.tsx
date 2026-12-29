@@ -56,7 +56,7 @@ const KHMER_DIGITS: Record<string, string> = { 0: '០', 1: '១', 2: '២', 3: 
 
 beforeEach(() => {
     scanned = [];
-    vi.spyOn(scanAction, 'triggerScanAction').mockImplementation((code: string) => { scanned.push(code); });
+    vi.spyOn(scanAction, 'triggerScanAction').mockImplementation(((code: string) => { scanned.push(code); }) as any);
     step(() => {
         uiState.modalDisplay = {};
         uiState.modalStack = [];

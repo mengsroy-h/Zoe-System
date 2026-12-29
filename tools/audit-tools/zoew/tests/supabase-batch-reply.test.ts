@@ -32,7 +32,7 @@ async function boot(answer: (fn: string, args: any) => any) {
             if (fn === 'zoe_pull' || fn === 'zoe_pull_delta') return { seq: 5, more: false, reset: args.p_since === 0, head: 5, tenant: TENANT, now: NOW, rows: [] };
             return answer(fn, args);
         }
-    }, { onListenerError: vi.fn(), onSynced: vi.fn(), onForbidden: vi.fn(), onTxOutcomeUnknown: vi.fn() }, { pollFallbackMs: 600000, rpcTimeoutMs: 5000 });
+    } as any, { onListenerError: vi.fn(), onSynced: vi.fn(), onForbidden: vi.fn(), onTxOutcomeUnknown: vi.fn() } as any, { pollFallbackMs: 600000, rpcTimeoutMs: 5000 });
     open.push(db);
     const view: { value: any } = { value: 'unset' };
     db.onValue(db.ref(H), (snap: any) => { view.value = snap.val(); });

@@ -206,8 +206,8 @@ it('the actual Supabase adapter get performs a fresh zoe_read even after its pri
         if (name !== 'zoe_read') throw new Error('Unexpected RPC');
         return { now: Date.now(), docs: [{ r: args.p_root, k: args.p_key, v: structuredClone(serverValue), s: ++seq }] };
     });
-    const db = createSupabaseDatabase({ rpc, ping: async () => true, subscribe: () => () => {} },
-        { onListenerError: () => {}, onSynced: () => {}, onForbidden: () => {} });
+    const db = createSupabaseDatabase({ rpc, ping: async () => true, subscribe: () => () => {} } as any,
+        { onListenerError: () => {}, onSynced: () => {}, onForbidden: () => {} } as any);
     try {
         const ref = db.ref(sourcePath);
         expect(txRestUrl(ref)).toBe('');

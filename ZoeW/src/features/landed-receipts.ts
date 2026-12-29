@@ -8,31 +8,36 @@ import { dbListenerViewIsStale } from '../services/db-listeners';
 import { captureTrashGenerationOwner, trashGenerationOwnerCurrent, type TrashGenerationOwner } from '../services/trash-generation';
 import { clearClearHistoryFinalization, noteClearReceipt, storedClearReceipts } from './clear-history';
 import { activeRestoreClaims, clearRestoreFinalization, readRestoreServerNode, restoreInFlight, saveRestoreClaim, storedRestoreClaims } from './restore';
+import type { BackendFinalization } from '../services/backend-types';
+import type { ParcelRow } from '../domain/parcel';
+
+type StoredReceipt = { token?: unknown; scope?: unknown; finals?: unknown[] };
+type OwedReceipt = StoredReceipt & { token: string };
 
 const ROW_ID = /^[a-zA-Z0-9_-]+$/;
 let landedReceiptsSettling = false;
 
-function owedHere(claims: Record<string, any>, view: any[], listenerKey: string, scope: string): Array<[string, any]> {
+function owedHere(claims: Record<string, StoredReceipt | null>, view: ReadonlyArray<ParcelRow | null>, listenerKey: string, scope: string): Array<[string, OwedReceipt]> {
     const owed = Object.entries(claims).filter(([id, claim]) => ROW_ID.test(id) && claim?.scope === scope && typeof claim.token === 'string' && claim.token);
     if (!owed.length || dbListenerViewIsStale(listenerKey)) return [];
     const shown = new Set(view.map((item) => item?.id));
-    return owed.filter(([id]) => !shown.has(id));
+    return (owed as Array<[string, OwedReceipt]>).filter(([id]) => !shown.has(id));
 }
 
-async function settleRestore(id: string, claim: any, owner: TrashGenerationOwner, current: () => boolean) {
+async function settleRestore(id: string, claim: OwedReceipt, owner: TrashGenerationOwner, current: () => boolean) {
     if (restoreInFlight.has(id) || readPickupJournal().some((entry) => entry.restorePlan?.consumption?.sourceId === id)
         || pickupPendingSummary().reasons.includes('storage-unavailable')) return;
     if (await readRestoreServerNode(owner.sdk, owner.db, 'zoew_recently_deleted_cod_dod/' + id) !== null) return;
-    const receipt = claim.finals?.length ? await readRestoreServerNode(owner.sdk, owner.db, 'zoew_restore_finalizations/' + id) : null;
-    if (receipt?.token === claim.token && claim.finals.includes(receipt.finalizedAt)) await clearRestoreFinalization(id, claim.token, current);
+    const receipt = claim.finals?.length ? await readRestoreServerNode<{ token?: unknown; finalizedAt?: unknown }>(owner.sdk, owner.db, 'zoew_restore_finalizations/' + id) : null;
+    if (receipt?.token === claim.token && (claim.finals as unknown[]).includes((receipt as { finalizedAt?: unknown }).finalizedAt)) await clearRestoreFinalization(id, claim.token, current);
     if (!current() || restoreInFlight.has(id) || storedRestoreClaims()[id]?.token !== claim.token) return;
     saveRestoreClaim(id, null);
     if (activeRestoreClaims.get(id)?.token === claim.token) activeRestoreClaims.delete(id);
 }
 
-async function settleClear(id: string, { token }: any, owner: TrashGenerationOwner, current: () => boolean) {
+async function settleClear(id: string, { token }: OwedReceipt, owner: TrashGenerationOwner, current: () => boolean) {
     if (dataState.clearHistoryInFlight || await readRestoreServerNode(owner.sdk, owner.db, 'zoew_scan_history_cod_dod/' + id) !== null) return;
-    const receipt = await readRestoreServerNode(owner.sdk, owner.db, 'zoew_clear_history_finalizations/' + id);
+    const receipt = await readRestoreServerNode<BackendFinalization>(owner.sdk, owner.db, 'zoew_clear_history_finalizations/' + id);
     if (receipt?.token === token) await clearClearHistoryFinalization(id, token, owner);
     if (current() && storedClearReceipts()[id]?.token === token) noteClearReceipt(id, null);
 }

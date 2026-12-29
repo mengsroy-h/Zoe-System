@@ -95,7 +95,7 @@ async function openDb(backend: ReturnType<typeof fakeBackend>) {
     const unknown: string[] = [];
     const db = createSupabaseDatabase(transport, {
         onListenerError: () => {}, onSynced: () => {}, onForbidden: () => {}, onTxOutcomeUnknown: (p: string[]) => { unknown.push(p.join('/')); }
-    }, { retryStepsMs: [5, 10, 20], pollFallbackMs: 600000, rpcTimeoutMs: 1000 });
+    } as any, { retryStepsMs: [5, 10, 20], pollFallbackMs: 600000, rpcTimeoutMs: 1000 });
     db.setTenantTopic('zoe:t1');
     db.setAuthed(true, 'scope');
     db.onValue(db.ref('.info/connected'), (s: any) => { connected.push(!!s.val()); });

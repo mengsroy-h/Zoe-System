@@ -56,7 +56,7 @@ it('Supabase SDK ពិត៖ storage removal បរាជ័យ និង logou
         isInitializingFirebase: false, isDatabaseConnected: true, isDatabaseInitialized: true, dbListenersFailed: false });
     const { acceptServerClockOffset } = await import('../../../../ZoeW/src/core/clock');
     expect(acceptServerClockOffset(0, Object.freeze({ source: 'nonce', generation: 1, monotonicMs: performance.now(), wallMs: Date.now(),
-        epochMs: Date.now(), uncertaintyMs: 0 }), true)).toBe(true);
+        epochMs: Date.now(), uncertaintyMs: 0 }) as any, true)).toBe(true);
     const { setupAuthListener } = await import('../../../../ZoeW/src/features/auth');
     setupAuthListener(); await turn();
     const { connectionFlowSnapshot } = await import('../../../../ZoeW/src/services/connection-flow');

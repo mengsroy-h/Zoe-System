@@ -6,6 +6,7 @@ const crypto = require('node:crypto');
 const assert = require('node:assert/strict');
 const { createRequire } = require('node:module');
 const fixture = require('./sheet-import-fixture.cjs');
+const { scriptView } = require('../../scripts/checker-view.mjs');
 function definitions() { const cases = []; return { cases, test: (name, run) => cases.push({ name, run }) }; }
 
 function serverCases(repoRoot) {
@@ -60,7 +61,7 @@ const ts=appRequire('typescript'),acorn=appRequire('acorn');
 const serverSource=fs.readFileSync(path.join(base,'tools/zto-import/Code.gs'),'utf8');
 const {cases,test}=definitions();
 function extract(which){const source=fs.readFileSync(base+(which==='app'?'ZoeW/src/features/sheet-import.ts':'tools/zto-import/Index.html'),'utf8');let out=[];
- if(which==='app'){const ast=ts.createSourceFile('sheet-import.ts',source,ts.ScriptTarget.Latest,true);for(const n of ast.statements)if(ts.isFunctionDeclaration(n)&&['preparedSheetWrite_','forgetCompletedSheetWrites_'].includes(n.name?.text))out.push(source.slice(n.getStart(ast),n.end));const emitted=ts.transpileModule(source,{reportDiagnostics:true,compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}});assert.equal((emitted.diagnostics||[]).filter(d=>d.category===ts.DiagnosticCategory.Error).length,0);}
+ if(which==='app'){const plain=scriptView(source,'sheet-import.ts');for(const n of acorn.parse(plain,{ecmaVersion:'latest',sourceType:'module'}).body)if(n.type==='FunctionDeclaration'&&['preparedSheetWrite_','forgetCompletedSheetWrites_'].includes(n.id.name))out.push(plain.slice(n.start,n.end));const emitted=ts.transpileModule(source,{reportDiagnostics:true,compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}});assert.equal((emitted.diagnostics||[]).filter(d=>d.category===ts.DiagnosticCategory.Error).length,0);}
  else for(const m of source.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)){const ast=acorn.parse(m[1],{ecmaVersion:'latest'});for(const n of ast.body)if(n.type==='FunctionDeclaration'&&['preparedSheetWrite_','forgetCompletedSheetWrites_'].includes(n.id.name))out.push(m[1].slice(n.start,n.end));}
  assert.equal(out.length,2);return out.join('\n');}
 function client(code){const c=vm.createContext({TextEncoder,Uint8Array});vm.runInContext(code,c);return c;}

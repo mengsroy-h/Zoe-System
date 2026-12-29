@@ -19,8 +19,8 @@ afterEach(() => { captured.hooks = null; });
 
 it('⛔ unknown ៖ scope = គម្រោង + tenant នៃ topic របស់ transaction ⛔ មិនមែនគណនីដែលកំពុងចូលពេលរាយការណ៍', () => {
     const reports: any[] = [];
-    const sdk = createSupabaseSdk(() => ({ close() {} }), { onListenerError() {}, docsCache: null, writeJournal: null,
-        onTxOutcomeUnknown: (path: any, scope: string) => { reports.push([path.join('/'), scope]); } });
+    const sdk = createSupabaseSdk((() => ({ close() {} })) as any, { onListenerError() {}, docsCache: null, writeJournal: null,
+        onTxOutcomeUnknown: (path: any, scope: string) => { reports.push([path.join('/'), scope]); } } as any);
     const app = sdk.initializeApp({ supabaseUrl: 'https://shop-p.supabase.co/' });
     setPartialBackendFixtureValue(app, "_auth", { currentUser: null, _account: { tenant_id: 'B' } });
     sdk.getDatabase(app);

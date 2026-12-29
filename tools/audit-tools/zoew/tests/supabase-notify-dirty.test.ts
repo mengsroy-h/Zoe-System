@@ -72,7 +72,7 @@ async function until(fn: () => boolean) {
 async function open() {
     const fake = fakeTransport();
     let rounds = 0;
-    const db = rtdb.createSupabaseDatabase(fake.transport, { onListenerError: () => {}, onSynced: () => { rounds++; }, onForbidden: () => {}, onTxOutcomeUnknown: () => {} },
+    const db = rtdb.createSupabaseDatabase(fake.transport as any, { onListenerError: () => {}, onSynced: () => { rounds++; }, onForbidden: () => {}, onTxOutcomeUnknown: () => {} } as any,
         { retryStepsMs: [5, 10, 20], pollFallbackMs: 600000, rpcTimeoutMs: 1000 });
     db.setTenantTopic('zoe:t1');
     db.setAuthed(true, 'scope');

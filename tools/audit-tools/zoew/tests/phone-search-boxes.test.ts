@@ -19,7 +19,7 @@ const BOXES: Record<string, (query: string) => string[]> = {
     'លេខស្នើ': (query) => phones(collectPhoneSuggestions(query)),
     'បានបញ្ចូលថ្ងៃនេះ': (query) => { type('entryListSearchInput', query); renderEntryList(); return phones(uiState.entryListView); },
     'ទីតាំង': (query) => { type('lockerListSearchInput', query); renderLockerList(); return phones(uiState.lockerListView?.rows); },
-    'ធុងសំរាម': (query) => phones(dataState.scanHistory.filter((item) => trashGroupMatchesQuery({ phone: item.phone, codes: item.barcodes.map((b: any) => b.code) }, query.trim().toLowerCase()))),
+    'ធុងសំរាម': (query) => phones(dataState.scanHistory.filter((item) => trashGroupMatchesQuery({ phone: item.phone, codes: item.barcodes.map((b: any) => b.code) } as any, query.trim().toLowerCase()))),
     'តារាងអតិថិជន': (query) => {
         lookupState.customerDataTableRows = dataState.scanHistory.map((item: any) => ({ barcode: item.barcodes[0].code, phone: item.phone, cod: 0, dod: 0 })) as any;
         type('customerDataTableSearchInput', query);

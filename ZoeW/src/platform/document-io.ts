@@ -42,7 +42,7 @@ export function loadScratchImage(url: string, onLoad: (img: HTMLImageElement) =>
 
 export function addPreconnectHint(origin: string): void {
     const already = Array.from(document.querySelectorAll('link[rel="preconnect"], link[rel="dns-prefetch"]'))
-        .some((l: any) => l.href.replace(/\/$/, '') === origin);
+        .some((l) => (l as HTMLLinkElement).href.replace(/\/$/, '') === origin);
     if (already) return;
     const preconnect = document.createElement('link');
     preconnect.rel = 'preconnect';

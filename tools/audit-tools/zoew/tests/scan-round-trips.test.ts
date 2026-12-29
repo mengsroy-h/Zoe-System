@@ -131,17 +131,17 @@ function makeNative() {
         const run: any = raw[name];
         (raw as any)[name] = (ref: any, ...rest: any[]) => traced(name, ref.path, () => run(ref, ...rest));
     }
-    const sdk = withTransactionOutcomeResolution(raw);
-    sdk.getAuth(app); sdk.getDatabase(app);
+    const sdk = withTransactionOutcomeResolution(raw as any);
+    sdk.getAuth(app as any); sdk.getDatabase(app as any);
     Object.assign(firebaseState, { firebaseConfig: app.options, fb: sdk, auth, db, isDatabaseInitialized: true,
         isInitializingFirebase: false, firebaseSdkUnavailable: false, isDatabaseConnected: true,
         serverClockTrusted: true, sessionExpiryCheck: 'live', authLoginOperation: null, dbLivenessProbe: Promise.resolve(null) });
     acceptFixtureSession();
-    firebaseState.dbRefHistory = sdk.ref(db, H);
-    firebaseState.dbRefDailyRevenue = sdk.ref(db, D);
-    firebaseState.dbRefMonthlyRevenue = sdk.ref(db, M);
-    firebaseState.dbRefDailyCollected = sdk.ref(db, 'zoew_daily_collected_cod_dod');
-    firebaseState.dbRefDailyPickup = sdk.ref(db, 'zoew_daily_pickup_cod_dod');
+    firebaseState.dbRefHistory = sdk.ref(db as any, H);
+    firebaseState.dbRefDailyRevenue = sdk.ref(db as any, D);
+    firebaseState.dbRefMonthlyRevenue = sdk.ref(db as any, M);
+    firebaseState.dbRefDailyCollected = sdk.ref(db as any, 'zoew_daily_collected_cod_dod');
+    firebaseState.dbRefDailyPickup = sdk.ref(db as any, 'zoew_daily_pickup_cod_dod');
     const result = { sdk, db, app };
     applications.push(result);
     return result;
@@ -198,14 +198,14 @@ async function crashAfterStage() {
     await flush();
     expect(operation()?.phase).toBe('prepared');
     expect(holders()[0].scanPending?.intent).toBe(operation().id);
-    await first.sdk.deleteApp(first.app);
+    await first.sdk.deleteApp(first.app as any);
     firebaseState.authGeneration++; txResolvingPaths.clear();
     holdFinalize = false;
 }
 
 async function reboot() {
     const second = makeNative();
-    await second.sdk.retryWriteRecovery(second.db);
+    await second.sdk.retryWriteRecovery(second.db as any);
     dataState.scanHistory = Object.values(get(H));
     dataState.dailyRevenueData = get(D); dataState.monthlyRevenueData = get(M);
     return second;

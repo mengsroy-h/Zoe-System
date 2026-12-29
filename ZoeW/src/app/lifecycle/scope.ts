@@ -1,6 +1,9 @@
+type ScopeEvent<Type extends string> = Type extends keyof WindowEventMap ? WindowEventMap[Type]
+    : Type extends keyof DocumentEventMap ? DocumentEventMap[Type] : Event;
+
 export interface LifecycleScope {
     readonly disposed: boolean;
-    listen(target: EventTarget | null | undefined, type: string, handler: any, options?: boolean | AddEventListenerOptions): void;
+    listen<Type extends string>(target: EventTarget | null | undefined, type: Type, handler: (event: ScopeEvent<Type>) => unknown, options?: boolean | AddEventListenerOptions): void;
     every(ms: number, fn: () => void): void;
     onLoad(fn: () => void): void;
     onDispose(fn: () => void): void;
@@ -15,9 +18,9 @@ export function createLifecycleScope(): LifecycleScope {
         get disposed() { return disposed; },
         listen(target, type, handler, options) {
             if (disposed || !target) return;
-            target.addEventListener(type, handler, options);
+            target.addEventListener(type, handler as EventListener, options);
             const capture = typeof options === 'boolean' ? options : !!(options && options.capture);
-            cleanups.push(() => target.removeEventListener(type, handler, capture));
+            cleanups.push(() => target.removeEventListener(type, handler as EventListener, capture));
         },
         every(ms, fn) {
             if (disposed) return;
@@ -42,7 +45,7 @@ export function createLifecycleScope(): LifecycleScope {
             if (disposed) return;
             disposed = true;
             while (cleanups.length) {
-                const fn = cleanups.pop();
+                const fn = cleanups.pop() as () => void;
                 try { fn(); } catch { }
             }
         }

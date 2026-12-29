@@ -188,7 +188,7 @@ it.each([undefined, null, NaN, {}, []])('sample មិនត្រឹមត្�
     vi.setSystemTime(START + DAY);
     expect(cleanupClockIsTrustworthy()).toBe(false);
     if (sample === undefined || sample === null) return;
-    expect(() => acceptServerClockOffset(0, sample, false)).not.toThrow();
+    expect(() => acceptServerClockOffset(0, sample as any, false)).not.toThrow();
     expect(cleanupClockIsTrustworthy()).toBe(false);
 });
 

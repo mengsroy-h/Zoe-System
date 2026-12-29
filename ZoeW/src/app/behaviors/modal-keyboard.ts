@@ -776,8 +776,8 @@ export function iosTapFieldOf(target: EventTarget | null): HTMLElement | null {
         if (icon && field.parentElement && icon.parentElement === field.parentElement) return field;
     }
     const modal = label && label.htmlFor ? label.closest('.modal') : null;
-    const control = modal ? (label!.control as HTMLElement | null) : null;
-    return control && control !== node && modal!.contains(control) ? control : null;
+    const control = modal ? ((label as HTMLLabelElement).control as HTMLElement | null) : null;
+    return control && control !== node && (modal as Element).contains(control) ? control : null;
 }
 
 function modalTapField(target: EventTarget | null): HTMLElement | null {
@@ -818,7 +818,7 @@ export function pageFieldPartOf(target: EventTarget | null): HTMLElement | null 
     if (!node || typeof node.closest !== 'function' || !pageKeyboardManaged() || uiState.isModalOpen) return null;
     for (const name of PAGE_TAP_FIELDS) {
         const field = elementOf<HTMLInputElement>(name);
-        const card = field && node !== field ? fieldCardOf(field) : null;
+        const card: Element | null = field && node !== field ? fieldCardOf(field) : null;
         if (!field || !card || !card.contains(node)) continue;
         const control = node.closest(PAGE_PART_CONTROLS);
         const ownLabel = !!control && !!field.labels && Array.prototype.includes.call(field.labels, control);

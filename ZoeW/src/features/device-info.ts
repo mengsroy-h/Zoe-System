@@ -1,6 +1,12 @@
 import { uiState } from '../core/state';
 import { isNativeAndroid } from '../platform/native';
 import { withTimeout } from '../services/network';
+type WebDeviceHints = { model?: unknown; platform?: unknown; platformVersion?: unknown } | null | undefined;
+type BrowserNavigator = Navigator & { userAgentData?: { platform?: unknown; getHighEntropyValues?: (names: string[]) => Promise<WebDeviceHints> } };
+interface DevicePlugin {
+    notifications(options: { channel: string }): Promise<{ shown?: unknown } | null | undefined>;
+    info(): Promise<{ release?: unknown; androidId?: unknown; manufacturer?: unknown; model?: unknown } | null | undefined>;
+}
 
 export const DEVICE_PLUGIN_NAME = 'ZoeDevice';
 export const DEVICE_INFO_TIMEOUT_MS = 4000;
@@ -26,7 +32,7 @@ const CLOSER_SALT = 'zoew-closer:';
 const CLOSER_BYTES = 4;
 
 let devicePending: Promise<DeviceInfo> | null = null;
-let devicePlugin: Promise<{ ZD: any }> | null = null;
+let devicePlugin: Promise<{ ZD: DevicePlugin }> | null = null;
 let closerKey = '';
 
 function cleanDeviceText(value: unknown, max: number): string {
@@ -50,9 +56,9 @@ export function nativeModelName(manufacturer: unknown, model: unknown): string {
 
 export function webKitAtLeast26(): boolean {
     try {
-        const css: any = (window as any).CSS;
+        const css = (window as { CSS?: Partial<typeof CSS> }).CSS;
         if (!css || typeof css.supports !== 'function') return false;
-        return SAFARI_26_FEATURES.some((q) => css.supports(q) === true);
+        return SAFARI_26_FEATURES.some((q) => (css as typeof CSS).supports(q) === true);
     } catch (e) {
         return false;
     }
@@ -83,14 +89,14 @@ export function deviceFromUserAgent(ua: unknown, engine26 = false): { model: str
 }
 
 async function webDeviceInfo(): Promise<{ model: string; platform: string }> {
-    const nav: any = window.navigator;
+    const nav: BrowserNavigator = window.navigator;
     const fromUa = deviceFromUserAgent(nav && nav.userAgent, webKitAtLeast26());
     let model = fromUa.model;
     let platform = fromUa.platform;
     const uad = nav && nav.userAgentData;
     if (uad && typeof uad.getHighEntropyValues === 'function') {
         try {
-            const hints: any = await withTimeout(Promise.resolve().then(() => uad.getHighEntropyValues(['model', 'platformVersion'])),
+            const hints = await withTimeout(Promise.resolve().then(() => (uad as Required<typeof uad>).getHighEntropyValues(['model', 'platformVersion'])),
                 DEVICE_INFO_TIMEOUT_MS, 'Device hints timed out');
             const hintModel = cleanDeviceText(hints && hints.model, 80);
             const hintPlatform = cleanDeviceText((hints && hints.platform) || uad.platform, 40);
@@ -103,9 +109,9 @@ async function webDeviceInfo(): Promise<{ model: string; platform: string }> {
     return { model: model, platform: platform };
 }
 
-function loadDevicePlugin(): Promise<{ ZD: any }> {
+function loadDevicePlugin(): Promise<{ ZD: DevicePlugin }> {
     if (!devicePlugin) {
-        devicePlugin = import('@capacitor/core').then((core) => ({ ZD: core.registerPlugin(DEVICE_PLUGIN_NAME) }));
+        devicePlugin = import('@capacitor/core').then((core) => ({ ZD: core.registerPlugin<DevicePlugin>(DEVICE_PLUGIN_NAME) }));
         devicePlugin.catch(() => { devicePlugin = null; });
     }
     return devicePlugin;
@@ -113,7 +119,7 @@ function loadDevicePlugin(): Promise<{ ZD: any }> {
 
 export async function phoneShowsNotifications(channel: string): Promise<boolean> {
     try {
-        const answer: any = await withTimeout(loadDevicePlugin().then(({ ZD }) => ZD.notifications({ channel: channel })),
+        const answer = await withTimeout(loadDevicePlugin().then(({ ZD }) => ZD.notifications({ channel: channel })),
             DEVICE_INFO_TIMEOUT_MS, 'Phone notification setting timed out');
         return !answer || answer.shown !== false;
     } catch (e) {
@@ -123,7 +129,7 @@ export async function phoneShowsNotifications(channel: string): Promise<boolean>
 
 async function nativeDeviceInfo(): Promise<{ model: string; platform: string; serial: string }> {
     const { ZD } = await loadDevicePlugin();
-    const info: any = await ZD.info();
+    const info = await ZD.info();
     const release = cleanDeviceText(info && info.release, 20);
     const androidId = cleanDeviceText(info && info.androidId, 32);
     return {
@@ -135,7 +141,7 @@ async function nativeDeviceInfo(): Promise<{ model: string; platform: string; se
 
 function licenseDeviceId(): string {
     try {
-        const lic: any = window.ZoeLicense;
+        const lic = window.ZoeLicense;
         if (!lic || typeof lic.getDeviceId !== 'function') return '';
         return cleanDeviceText(lic.getDeviceId(), 64);
     } catch (e) {
@@ -169,7 +175,7 @@ export function deviceCloserKey(): string {
 
 function shareWithLicense(info: DeviceInfo): boolean {
     try {
-        const lic: any = window.ZoeLicense;
+        const lic = window.ZoeLicense;
         if (!lic || typeof lic.setDeviceMeta !== 'function') return false;
         lic.setDeviceMeta({ model: info.model, platform: info.platform, serial: info.serial });
         return true;

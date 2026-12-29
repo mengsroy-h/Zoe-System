@@ -62,7 +62,7 @@ it('body យឺតតែនៅក្នុងពិដាន ➜ ជោគជ័
   vi.stubGlobal('fetch', async (_url: unknown, options: RequestInit) => { signal = options.signal!; return new Response('{}'); });
   const pending = fetchWithTimeout('https://example.invalid/data', {}, 20000, '', () => new Promise(resolve => { body = resolve; }));
   await turn(); await vi.advanceTimersByTimeAsync(19999); body({ value: 3 });
-  expect((await pending).body.value).toBe(3);
+  expect((await pending as any).body.value).toBe(3);
   expect(signal.aborted).toBe(false);
   expect(vi.getTimerCount()).toBe(0);
 });

@@ -60,7 +60,7 @@ describe('ការរៀបចំសំណើចុះឈ្មោះឧបក�
         expect(html).toContain('id="seatEnrollmentFingerprint"');
     });
     it('ប្រអប់ចុះឈ្មោះសម្រាប់អ្នកកំពុងប្រើអាចបិទវិញ ដោយមិនបិទការទាមទារ Active', () => {
-        api().openSeatEnrollment(); securityState.pinTargetAction();
+        api().openSeatEnrollment(); (securityState.pinTargetAction as any)();
         expect((viewState as any).seatEnrollmentOnly).toBe(true);
         api().closeSeatEnrollment(); expect((viewState as any).seatEnrollmentOnly).toBe(false);
         uiState.modalDisplay.activationModal = 'flex'; api().openSeatEnrollment();

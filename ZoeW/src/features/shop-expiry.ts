@@ -9,6 +9,7 @@ import { documentIsHidden } from '../platform/document-io';
 import { captureConnectionOperation } from '../services/connection-flow';
 import { withTimeout } from '../services/network';
 import { showToast } from '../ui/toast';
+import type { BackendAuth } from '../services/backend-types';
 
 export const SHOP_EXPIRY_REMIND_DAYS = 3;
 export const SHOP_EXPIRY_PAY_TEXT = 'សូមទាក់ទងអ្នកលក់ ដើម្បីបង់ប្រាក់បន្តសុពលភាព';
@@ -53,7 +54,7 @@ function zoneDayNumber(ms: number) {
     return Math.floor(Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day)) / 86400000);
 }
 
-export function shopExpiryDaysLeft(expiresAt, now) {
+export function shopExpiryDaysLeft(expiresAt: unknown, now: unknown) {
     if (typeof expiresAt !== 'number' || !Number.isFinite(expiresAt) || typeof now !== 'number' || !Number.isFinite(now) || expiresAt <= now) return -1;
     return zoneDayNumber(expiresAt) - zoneDayNumber(now);
 }
@@ -95,12 +96,12 @@ function writeShopExpirySaved(next: ShopExpirySaved) {
     safeStoreSet(appLocalStore, SHOP_EXPIRY_STATE_KEY, JSON.stringify(next));
 }
 
-export function noteLicenseExpiry(status) {
+export function noteLicenseExpiry(status: ZoeLicenseStatus | null | undefined) {
     const owner = shopExpirySessionKey();
     const exp = status && status.state === 'active' ? Number(status.exp) : NaN;
     const prev = shopExpiryRuntime.license;
     if (!owner || viewState.backendKind !== 'firebase' || !Number.isFinite(exp) || exp <= 0) shopExpiryRuntime.license = null;
-    else if (status.checkedOnline === true) shopExpiryRuntime.license = { owner, expiresAt: exp, at: Date.now() };
+    else if ((status as ZoeLicenseStatus).checkedOnline === true) shopExpiryRuntime.license = { owner, expiresAt: exp, at: Date.now() };
     else shopExpiryRuntime.license = prev && prev.owner === owner && prev.at > 0 ? prev : { owner, expiresAt: exp, at: 0 };
     refreshShopExpiryView();
 }
@@ -119,7 +120,7 @@ export function shopExpiryWantsLicenseCheck() {
 
 function accountRow() {
     const sdk = firebaseState.fb;
-    return sdk && typeof sdk.accountOf === 'function' ? sdk.accountOf(firebaseState.auth) : null;
+    return sdk && typeof sdk.accountOf === 'function' ? sdk.accountOf(firebaseState.auth as BackendAuth) : null;
 }
 
 function accountExpiry(owner: string) {

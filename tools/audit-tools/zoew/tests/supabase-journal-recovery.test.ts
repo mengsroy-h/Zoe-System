@@ -28,7 +28,7 @@ it.each([[null], [{}], [[]], [{ ok: 'true' }]])('ចម្លើយសរសេ�
       throw new SbNetworkError('auth-unavailable', true);
     }
     return { seq: 1, more: false, reset: true, tenant: 'A', now: Date.now(), rows: [] };
-  } }, hooks(), { writeJournal: journal, retryStepsMs: [5], pollFallbackMs: 600000 });
+  } } as any, hooks() as any, { writeJournal: journal, retryStepsMs: [5], pollFallbackMs: 600000 } as any);
   try {
     db.setTenantTopic('zoe:A'); db.setAuthed(true, 'project|user'); await turn();
     const pending = db.set(db.ref('zoew_settings/exchange_rate'), 4200);
@@ -46,7 +46,7 @@ it('an uncertain write left by a sign-out is replayed by the same account and sh
   const db = createSupabaseDatabase({ subscribe: () => () => {}, rpc: async (fn: string, args: any) => {
     if (fn === 'zoe_write_v2') { expect.soft(args.p_expected_tenant).toBe('A'); seen.push(args.p_op_id); return { ok: true, docs: [], now: Date.now(), replayed: seen.length === 1 }; }
     return { seq: 1, more: false, reset: true, tenant: 'A', now: Date.now(), rows: [] };
-  } }, hooks(), { writeJournal: journal });
+  } } as any, hooks() as any, { writeJournal: journal } as any);
   db.setTenantTopic('zoe:A'); db.setAuthed(true, 'project|user'); await turn();
   const verdict = await verdictOf(db.set(db.ref('zoew_settings/exchange_rate'), 4200));
   const state = db.recoveryState(); db.close('test');
@@ -60,7 +60,7 @@ it('an uncertain sign-out write older than the server replay window stays blocke
   const db = createSupabaseDatabase({ subscribe: () => () => {}, rpc: async (fn: string, args: any) => {
     if (fn === 'zoe_write_v2') writes.push(args);
     return { seq: 1, more: false, reset: true, tenant: 'A', now: Date.now(), rows: [] };
-  } }, hooks(), { writeJournal: journal });
+  } } as any, hooks() as any, { writeJournal: journal } as any);
   db.setTenantTopic('zoe:A'); db.setAuthed(true, 'project|user'); await turn();
   const state = db.recoveryState(); db.close('test');
   expect({ writes: writes.length, blocked: state.blocked, rows: journal.rows.size }).toEqual({ writes: 0, blocked: 1, rows: 1 });
@@ -72,7 +72,7 @@ it('a write refused while recovery is blocked leaves no queued journal row behin
   const db = createSupabaseDatabase({ subscribe: () => () => {}, rpc: async (fn: string, args: any) => {
     if (fn === 'zoe_write_v2') { expect.soft(args.p_expected_tenant).toBe('A'); return { ok: true, docs: [], now: Date.now() }; }
     return { seq: 1, more: false, reset: true, tenant: 'A', now: Date.now(), rows: [] };
-  } }, hooks(), { writeJournal: journal });
+  } } as any, hooks() as any, { writeJournal: journal } as any);
   db.setTenantTopic('zoe:A'); db.setAuthed(true, 'project|user'); await turn();
   const verdict = await verdictOf(db.set(db.ref('zoew_settings/exchange_rate'), 4200));
   db.close('test');
@@ -117,7 +117,7 @@ describe('advisory transactions (`txAdvisory`) ៖ never journaled · a refusal 
       }
       return { seq: 1, more: false, reset: true, tenant: 'A', now: Date.now(), rows: [] };
     } };
-    const db: any = createSupabaseDatabase(transport, hook, { writeJournal: journal, retryStepsMs: [5], pollFallbackMs: 600000 });
+    const db: any = createSupabaseDatabase(transport as any, hook as any, { writeJournal: journal, retryStepsMs: [5], pollFallbackMs: 600000 } as any);
     let verdict: any = null;
     try {
       db.setTenantTopic('zoe:A'); db.setAuthed(true, 'project|user'); await turn();
@@ -130,7 +130,7 @@ describe('advisory transactions (`txAdvisory`) ៖ never journaled · a refusal 
     const db2: any = createSupabaseDatabase({ subscribe: () => () => {}, rpc: async (fn: string, args: any) => {
       if (fn === 'zoe_write_v2') { expect.soft(args.p_expected_tenant).toBe('A'); return { ok: true, docs: [], now: Date.now() }; }
       return { seq: 1, more: false, reset: true, tenant: 'A', now: Date.now(), rows: [] };
-    } }, hooks(), { writeJournal: journal });
+    } } as any, hooks() as any, { writeJournal: journal } as any);
     db2.setTenantTopic('zoe:A'); db2.setAuthed(true, 'project|user'); await turn();
     const later = await verdictOf(db2.set(db2.ref('zoew_settings/exchange_rate'), 4200));
     const blocked = db2.recoveryState().blocked; db2.close('test');
@@ -183,7 +183,7 @@ describe('boot recovery ៖ rows that never reached the server or that only a pl
       if (fn === 'zoe_now') return Date.now();
       if (fn === 'zoe_write' || fn === 'zoe_write_v2') { writes.push({ fn, op: args.p_op_id, tenant: args.p_expected_tenant }); return { ok: true, docs: [], now: Date.now() }; }
       return { seq: 1, more: false, reset: true, tenant: 'A', now: Date.now(), rows: [] };
-    } }, hooks(), { writeJournal: journal });
+    } } as any, hooks() as any, { writeJournal: journal } as any);
     db.setTenantTopic(TOPIC); db.setAuthed(true, SCOPE); await turn(); await turn();
     const later = await verdictOf(db.set(db.ref('zoew_settings/other'), 1));
     const out = { writes, blocked: db.recoveryState().blocked, journal: [...journal.rows.values()].map(r => r.stage), later };
@@ -215,7 +215,7 @@ describe('boot recovery ៖ rows that never reached the server or that only a pl
       if (fn === 'zoe_now') return Date.now();
       if (fn === 'zoe_write' || fn === 'zoe_write_v2') { writes.push(args.p_op_id); return { ok: true, docs: [], now: Date.now() }; }
       return { seq: 1, more: false, reset: true, tenant: 'A', now: Date.now(), rows: [] };
-    } }, hooks(), { writeJournal: journal });
+    } } as any, hooks() as any, { writeJournal: journal } as any);
     db.setTenantTopic(TOPIC); db.setAuthed(true, SCOPE); await turn(); await turn();
     expect(writes).toEqual([]);
     expect([...journal.rows.values()].map(r => r.stage)).toEqual(['sent']);
@@ -236,7 +236,7 @@ describe('session changes ៖ a write the caller was told failed is never sent l
         return { ok: true, docs: [], now: Date.now() };
       }
       return { seq: 1, more: false, reset: true, tenant: 'A', now: Date.now(), rows: [{ r: 'zoew_barcode_registry', k: 'BC1', v: null, s: 1 }] };
-    } }, hooks(), { writeJournal: journal, retryStepsMs: [400] });
+    } } as any, hooks() as any, { writeJournal: journal, retryStepsMs: [400] } as any);
     try {
       db.setTenantTopic('zoe:A'); db.setAuthed(true, 'project|u1'); await turn(); await turn();
       const tx = verdictOf(db.runTransaction(db.ref('zoew_barcode_registry/BC1'), (cur: any) => cur === null ? true : undefined));
@@ -256,7 +256,7 @@ describe('session changes ៖ a write the caller was told failed is never sent l
     const db = createSupabaseDatabase({ subscribe: () => () => {}, ping: async () => true, rpc: async (fn: string) => {
       if (fn === 'zoe_now') return Date.now();
       return { seq: 1, more: false, reset: true, tenant: 'A', now: Date.now(), rows: [] };
-    } }, hooks(), { writeJournal: journal });
+    } } as any, hooks() as any, { writeJournal: journal } as any);
     try {
       db.setTenantTopic('zoe:A'); db.setAuthed(true, 'project|u1'); await turn(); await turn();
       journal.put({ v: 1, writeProtocol: 3, scope: 'project|u1', topic: 'zoe:A', stage: 'purge-queued', awaitingRecovery: false, opId: 'operation_purgequeued01', sentAfter: 0, queuedAt: Date.now(), ops: [] });
@@ -284,7 +284,7 @@ it('an admitted purge whose status read fails on the network defers the recovery
     }
     if (fn === 'zoe_write_v2') return { ok: true, docs: [], now: Date.now() };
     return { seq: 1, more: false, reset: true, tenant: 'A', now: Date.now(), rows: [] };
-  } }, hooks(), { writeJournal: journal, registryPurge, retryStepsMs: [20] } as any);
+  } } as any, hooks() as any, { writeJournal: journal, registryPurge, retryStepsMs: [20] } as any);
   try {
     db.setTenantTopic('zoe:A'); db.setAuthed(true, 'project|user'); await turn(); await turn();
     for (let i = 0; i < 20 && journal.rows.size; i++) { await new Promise(r => setTimeout(r, 30)); await turn(); }
@@ -302,7 +302,7 @@ it.each([['queued', false], ['cancelled', true]])('a recovery resend (%s) refuse
     if (fn === 'zoe_now') return Date.now();
     if (fn === 'zoe_write_v2') { writes++; throw new SbRpcError('permission_denied', '42501', 403, ''); }
     return { seq: 1, more: false, reset: true, tenant: 'A', now: Date.now(), rows: [{ r: 'zoew_settings', k: 'exchange_rate', v: 4000, s: 1 }] };
-  } }, h, { writeJournal: journal, retryStepsMs: [5], pollFallbackMs: 600000 });
+  } } as any, h as any, { writeJournal: journal, retryStepsMs: [5], pollFallbackMs: 600000 } as any);
   try {
     db.onValue(db.ref('zoew_settings/exchange_rate'), () => { seen++; }, (error: any) => { listenerErrors.push(String(error?.code || error?.message)); });
     db.setTenantTopic('zoe:A'); db.setAuthed(true, 'project|user'); await turn(); await turn();
@@ -321,7 +321,7 @@ it('control ៖ a tenant forbidden answer during recovery still takes the accoun
     if (fn === 'zoe_now') return Date.now();
     if (fn === 'zoe_write_v2') throw new SbRpcError('forbidden', '42501', 403, '');
     return { seq: 1, more: false, reset: true, tenant: 'A', now: Date.now(), rows: [] };
-  } }, h, { writeJournal: journal, retryStepsMs: [5], pollFallbackMs: 600000 });
+  } } as any, h as any, { writeJournal: journal, retryStepsMs: [5], pollFallbackMs: 600000 } as any);
   try {
     db.onValue(db.ref('zoew_settings/exchange_rate'), () => {}, (error: any) => { listenerErrors.push(String(error?.code || error?.message)); });
     db.setTenantTopic('zoe:A'); db.setAuthed(true, 'project|user'); await turn(); await turn();
@@ -359,7 +359,7 @@ it.each([
       return { ok: true, docs: [], now: Date.now() };
     }
     return { seq: 1, more: false, reset: true, tenant: 'A', now: Date.now(), rows: [] };
-  } }, h, { writeJournal: journal, retryStepsMs: [5], pollFallbackMs: 600000 });
+  } } as any, h as any, { writeJournal: journal, retryStepsMs: [5], pollFallbackMs: 600000 } as any);
   try {
     db.setTenantTopic('zoe:A'); db.setAuthed(true, 'project|user'); await vi.advanceTimersByTimeAsync(10);
     const outcome = db.set(db.ref('zoew_settings/exchange_rate'), 4200).then(() => 'sent', (e: any) => e.txOutcome || e.code);
@@ -379,7 +379,7 @@ it.each(REPLAY_REFUSALS)('recovery ៖ an uncertain journal row whose resend is 
     if (fn === 'zoe_now') return Date.now();
     if (fn === 'zoe_write_v2') { if (++writes === 1) throw error(); return { ok: true, docs: [], now: Date.now() }; }
     return { seq: 1, more: false, reset: true, tenant: 'A', now: Date.now(), rows: [] };
-  } }, h, { writeJournal: journal, retryStepsMs: [5], pollFallbackMs: 600000 });
+  } } as any, h as any, { writeJournal: journal, retryStepsMs: [5], pollFallbackMs: 600000 } as any);
   try {
     db.setTenantTopic('zoe:A'); db.setAuthed(true, 'project|user');
     await vi.waitFor(() => expect(writes).toBe(1));
@@ -489,7 +489,7 @@ describe('ledger rows (A497) ៖ a CAS of the whole monthly root decides exactly
         throw refusals[refusal]();
       }
       return pull();
-    } }, hook, { writeJournal: journal, retryStepsMs: [5], pollFallbackMs: 600000 });
+    } } as any, hook as any, { writeJournal: journal, retryStepsMs: [5], pollFallbackMs: 600000 } as any);
     let verdict: any = 'pending';
     try {
       db.setTenantTopic(TOPIC); db.setAuthed(true, SCOPE); await vi.advanceTimersByTimeAsync(10);
@@ -503,7 +503,7 @@ describe('ledger rows (A497) ៖ a CAS of the whole monthly root decides exactly
       if (fn === 'zoe_now') return Date.now();
       if (fn === 'zoe_write_v2') { resent.push(args.p_op_id); return { ok: true, docs: [], now: Date.now() }; }
       return pull();
-    } }, hooks(), { writeJournal: journal });
+    } } as any, hooks() as any, { writeJournal: journal } as any);
     db2.setTenantTopic(TOPIC); db2.setAuthed(true, SCOPE); await turn(); await turn();
     const later = await verdictOf(db2.set(db2.ref('zoew_settings/exchange_rate'), 4200));
     const blocked = db2.recoveryState().blocked; db2.close('test');
@@ -553,7 +553,7 @@ describe('ledger rows (A497) ៖ a CAS of the whole monthly root decides exactly
       if (fn === 'zoe_now') return Date.now();
       if (fn === 'zoe_write_v2') { expect.soft(args.p_expected_tenant).toBe('A'); writes.push(args.p_op_id); return reply(); }
       return pull();
-    } }, hooks(), { writeJournal: journal });
+    } } as any, hooks() as any, { writeJournal: journal } as any);
     db.setTenantTopic(TOPIC); db.setAuthed(true, SCOPE); await turn(); await turn();
     const later = await verdictOf(db.set(db.ref('zoew_settings/other'), 1));
     const out = { replayed: writes.filter((op) => op === row.opId).length, blocked: db.recoveryState().blocked, journal: [...journal.rows.values()].map((r) => r.stage), later };
@@ -627,7 +627,7 @@ describe('live ledger transaction ៖ a resend whose conflict lands past the rep
         return { ok: false, conflict: true, now: Date.now() + LATER, value };
       }
       return { seq: 1, more: false, reset: true, tenant: 'A', now: Date.now(), rows: seed() };
-    } }, hook, { writeJournal: journal, retryStepsMs: [5], pollFallbackMs: 600000 });
+    } } as any, hook as any, { writeJournal: journal, retryStepsMs: [5], pollFallbackMs: 600000 } as any);
     let verdict: any = 'pending';
     try {
       db.setTenantTopic(TOPIC); db.setAuthed(true, SCOPE); await vi.advanceTimersByTimeAsync(10);
@@ -643,7 +643,7 @@ describe('live ledger transaction ៖ a resend whose conflict lands past the rep
       if (fn === 'zoe_now') return Date.now() + LATER;
       if (fn === 'zoe_write_v2') { resent.push(args.p_op_id); return { ok: true, docs: [], now: Date.now() + LATER }; }
       return { seq: 1, more: false, reset: true, tenant: 'A', now: Date.now() + LATER, rows: seed() };
-    } }, hooks(), { writeJournal: journal });
+    } } as any, hooks() as any, { writeJournal: journal } as any);
     db2.setTenantTopic(TOPIC); db2.setAuthed(true, SCOPE); await turn(); await turn();
     const later = await verdictOf(db2.set(db2.ref('zoew_settings/exchange_rate'), 4200));
     const blocked = db2.recoveryState().blocked; db2.close('test');

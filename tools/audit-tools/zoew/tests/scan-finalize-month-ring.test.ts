@@ -126,17 +126,17 @@ function makeNative() {
         onValue: () => () => {},
         off: () => {}
     };
-    const sdk = withTransactionOutcomeResolution(raw);
-    sdk.getAuth(app); sdk.getDatabase(app);
+    const sdk = withTransactionOutcomeResolution(raw as any);
+    sdk.getAuth(app as any); sdk.getDatabase(app as any);
     Object.assign(firebaseState, { firebaseConfig: app.options, fb: sdk, auth, db, isDatabaseInitialized: true,
         isInitializingFirebase: false, firebaseSdkUnavailable: false, isDatabaseConnected: true,
         serverClockTrusted: true, sessionExpiryCheck: 'live', authLoginOperation: null, dbLivenessProbe: Promise.resolve(null) });
     acceptFixtureSession();
-    firebaseState.dbRefHistory = sdk.ref(db, H);
-    firebaseState.dbRefDailyRevenue = sdk.ref(db, D);
-    firebaseState.dbRefMonthlyRevenue = sdk.ref(db, M);
-    firebaseState.dbRefDailyCollected = sdk.ref(db, 'zoew_daily_collected_cod_dod');
-    firebaseState.dbRefDailyPickup = sdk.ref(db, 'zoew_daily_pickup_cod_dod');
+    firebaseState.dbRefHistory = sdk.ref(db as any, H);
+    firebaseState.dbRefDailyRevenue = sdk.ref(db as any, D);
+    firebaseState.dbRefMonthlyRevenue = sdk.ref(db as any, M);
+    firebaseState.dbRefDailyCollected = sdk.ref(db as any, 'zoew_daily_collected_cod_dod');
+    firebaseState.dbRefDailyPickup = sdk.ref(db as any, 'zoew_daily_pickup_cod_dod');
     const result = { sdk, db, app };
     applications.push(result);
     return result;
@@ -190,14 +190,14 @@ async function crashAfterStage() {
     expect(holders()[0].scanPending?.intent).toBe(operation().id);
     expect(money(), 'មុន commit ប្រាក់មិនទាន់ចូល ledger').toEqual([[10, 0, 1], [10, 0, 1]]);
     expect(evidence()).toHaveLength(1);
-    await first.sdk.deleteApp(first.app);
+    await first.sdk.deleteApp(first.app as any);
     firebaseState.authGeneration++; txResolvingPaths.clear();
     holdFinalize = false;
 }
 
 async function reboot() {
     const second = makeNative();
-    await second.sdk.retryWriteRecovery(second.db);
+    await second.sdk.retryWriteRecovery(second.db as any);
     dataState.scanHistory = Object.values(get(H));
     dataState.dailyRevenueData = get(D); dataState.monthlyRevenueData = get(M);
     return second;
@@ -266,11 +266,11 @@ it.each(['after', 'before'] as const)('Firebase parity (A498) ៖ App ត្រ�
     expect(monthRows[0].intent, 'CAS token ខែគ្មាន connectionIntent').toBeUndefined();
     expect(Object.values(monthRows[0].ops[0].v).some((record: any) => typeof record?.op === 'string'), 'token នៅក្រោមកូនសោខែ').toBe(true);
     expect(ledgerTokenSeen(get(M + '/' + month()), operation().monthToken)).toBe(landed === 'after');
-    await second.sdk.deleteApp(second.app);
+    await second.sdk.deleteApp(second.app as any);
     firebaseState.authGeneration++; txResolvingPaths.clear();
     for (const [key, text] of crashed) localStorage.setItem(key, text);
     const third = await reboot();
-    expect({ blocked: nativeWriteRecoveryState(third.db).blocked, rows: journalKeys().length }).toEqual({ blocked: 0, rows: 0 });
+    expect({ blocked: nativeWriteRecoveryState(third.db as any).blocked, rows: journalKeys().length }).toEqual({ blocked: 0, rows: 0 });
     await resumePendingScanOperations();
     await flush();
     expect(operation().phase).toBe('committed');

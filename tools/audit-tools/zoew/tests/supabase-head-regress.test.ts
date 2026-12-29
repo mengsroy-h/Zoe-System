@@ -30,7 +30,7 @@ function restoredProject() {
             return { seq: 5, more: false, reset: true, tenant: 'A', head: 5, now: 2, rows: [{ r: H, k: 'keep', v: { n: 1 }, s: 3 }] };
         }
     };
-    const db: any = createSupabaseDatabase(transport, hooks(), { pollFallbackMs: 10 ** 9 });
+    const db: any = createSupabaseDatabase(transport as any, hooks() as any, { pollFallbackMs: 10 ** 9 });
     return { db, state };
 }
 

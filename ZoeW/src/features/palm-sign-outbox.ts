@@ -13,6 +13,7 @@ import { noteZtoPalmSessionRejected } from './zto-palm-login';
 import { dbOp, fetchWithTimeout } from '../services/network';
 import { PALM_KEY_REFUSED_TEXT, endpoint, failureMessage, headersFor, palmKeyRefused, palmSignConfigKey, palmSignConnectionKey, palmSignConnectionKeyNow, recordPalmSignResult, requestPalmSignWithConfirmation } from '../services/palm-sign-transport';
 import { addSignJob, listSignJobs, openSignJob, PALM_RESERVATION_PROTOCOL, replaceSignJob, sealSignJob, SIGN_OUTBOX_LEASE_MS, signOutboxActivity, type SignJob, type SignRecoveryCheck, type StoredSignJob } from '../services/palm-sign-outbox-store';
+import type { DeletedParcelRow } from '../domain/parcel';
 import type { LifecycleScope } from '../app/lifecycle/scope';
 import { askInApp } from '../ui/ask';
 import { showToast } from '../ui/toast';
@@ -22,6 +23,11 @@ import { elapsedSince } from '../core/elapsed';
 import { isNativeAndroid } from '../platform/native';
 import { holdSignKeepAlive } from '../platform/sign-keep-alive';
 import { reportPalmSignRefusal } from '../services/palm-sign-report';
+import type { LookupConfig, LookupReplyBody } from '../services/lookup-types';
+import type { BackendDatabase } from '../services/backend-types';
+
+type SignReply = { res: { status: number; ok: boolean }; body?: LookupReplyBody | null };
+type MaybeSignReply = SignReply | null | undefined;
 
 export type SignQueueView = { restartAllowed?: boolean; restartPending?: boolean; restartReady?: boolean; id: string; code: string; signMan?: string; message: string; phase: SignJob['phase']; warning?: string; continuationAllowed?: boolean; verificationRequired?: boolean; manualReviewReason?: string; recovery?: boolean; recoveryContinuation?: boolean; dismissed?: boolean; signed?: boolean; statusUnavailable?: boolean; photoVerified?: boolean; cleanupAt?: number; busy: boolean };
 export const palmSignOutboxState = createStore('palmSignOutbox', { owner: '', rows: [] as SignQueueView[], recoveryRows: [] as SignQueueView[], message: '', unreadable: 0 });
@@ -54,13 +60,13 @@ function pendingDeadline(deadline: number, now: number, maximum: number) {
 function waiting(row: StoredSignJob['row'], now: number, job: SignJob) {
     if (!pendingDeadline(row.leaseUntil, now, SIGN_OUTBOX_LEASE_MS) && photoGraceEnded(job, now)) return false;
     const step = job.photoPollStep;
-    const maximum = job.scanCompleted && !job.photoVerified && Number.isInteger(step) && step! > 0 && step! <= PHOTO_POLL_DELAYS.length
-        && typeof job.photoPollDelay === 'number' && job.photoPollDelay > 0 && job.photoPollDelay <= PHOTO_POLL_DELAYS[step! - 1] ? job.photoPollDelay : 15000;
+    const maximum = job.scanCompleted && !job.photoVerified && Number.isInteger(step) && step > 0 && step <= PHOTO_POLL_DELAYS.length
+        && typeof job.photoPollDelay === 'number' && job.photoPollDelay > 0 && job.photoPollDelay <= PHOTO_POLL_DELAYS[step - 1] ? job.photoPollDelay : 15000;
     return pendingDeadline(row.leaseUntil, now, SIGN_OUTBOX_LEASE_MS) || pendingDeadline(row.due, now, maximum);
 }
 
 function photoPoll(job: SignJob) {
-    const step = Number.isInteger(job.photoPollStep) && job.photoPollStep! >= 0 && job.photoPollStep! <= PHOTO_POLL_DELAYS.length ? job.photoPollStep! : 0;
+    const step = Number.isInteger(job.photoPollStep) && job.photoPollStep >= 0 && job.photoPollStep <= PHOTO_POLL_DELAYS.length ? job.photoPollStep : 0;
     const next = Math.min(step + 1, PHOTO_POLL_DELAYS.length);
     return { photoPollStep: next, photoPollDelay: PHOTO_POLL_DELAYS[next - 1] };
 }
@@ -205,13 +211,13 @@ async function updateJob(op: NonNullable<ReturnType<typeof localContext>>, value
 }
 
 async function request(op: NonNullable<ReturnType<typeof context>>, body: object, current = op.current) {
-    const headers = { ...await headersFor(getLookupApiConfig()), 'Content-Type': 'application/json' };
+    const headers = { ...await headersFor(getLookupApiConfig() as LookupConfig), 'Content-Type': 'application/json' };
     if (!current()) throw new Error('outbox:session');
     return fetchWithTimeout(endpoint(op.cfg, 'sign'), { method: 'POST', headers, body: JSON.stringify(body) },
         45000, 'Palm sign timed out', (r) => r.json().catch(() => null));
 }
 
-function reservationBinding(body, job: SignJob) {
+function reservationBinding(body: LookupReplyBody | null | undefined, job: SignJob) {
     return body?.stage === 'receipt'
         && body.barcode === job.code && body.requestId === job.requestId && body.photoProtocol === PHOTO_PROTOCOL
         && body.originalSHA256 === job.originalSHA256 && body.originalFingerprint === job.originalFingerprint
@@ -221,17 +227,17 @@ function reservationBinding(body, job: SignJob) {
         && typeof body.reservationToken === 'string' && body.reservationToken.length > 0 && body.reservationToken.length <= 8192;
 }
 
-function reservationReady(out, job: SignJob) {
+function reservationReady(out: MaybeSignReply, job: SignJob) {
     return out?.res?.status === 409 && out.body?.code === 'ZTO_PALM_SIGN_RESUME_READY' && reservationBinding(out.body, job);
 }
 
-function warningRefreshRequired(out, job: SignJob) {
+function warningRefreshRequired(out: MaybeSignReply, job: SignJob) {
     return out?.res?.status === 409 && out.body?.code === 'ZTO_PALM_SIGN_WARNING_REFRESH_REQUIRED' && out.body.warningRefreshRequired === true
         && reservationBinding(out.body, job) && out.body.reservationToken === job.reservationToken
         && !!job.confirmationToken && out.body.confirmationToken === job.confirmationToken;
 }
 
-function manualReview(out, job: SignJob) {
+function manualReview(out: MaybeSignReply, job: SignJob) {
     const body = out?.body;
     return body?.code === 'ZTO_PALM_SIGN_MANUAL_REVIEW_REQUIRED' && body.manualReview === true && body.stage === 'receipt'
         && body.barcode === job.code && body.requestId === job.requestId && body.photoProtocol === PHOTO_PROTOCOL
@@ -261,15 +267,15 @@ function matchingTrash(job: SignJob) {
     return dataState.deletedItems.find(item => trashMatches(job, item));
 }
 
-function partialTrashReason(item) {
+function partialTrashReason(item: DeletedParcelRow) {
     return item.trashReason === 'pickup' ? 'close' : item.trashReason === 'returned' ? 'abandon' : item.trashReason === 'remove' ? 'remove' : '';
 }
 
-function trashMatches(job: SignJob, item) {
-    return item && typeof item.id === 'string' && /^[a-zA-Z0-9_-]+$/.test(item.id)
+function trashMatches(job: SignJob, item: DeletedParcelRow | null | undefined): item is DeletedParcelRow {
+    return (item && typeof item.id === 'string' && /^[a-zA-Z0-9_-]+$/.test(item.id)
         && Number.isFinite(item.deletedAt) && item.deletedAt > 0 && Array.isArray(item.barcodes)
         && (item.id === job.itemId || !!partialTrashReason(item) && item.id === cleanupPartialTrashId(job.itemId, partialTrashReason(item), item))
-        && item.barcodes.some(barcode => barcode?.code === job.code && barcodeSignIdentity(item, barcode) === job.parcelIdentity);
+        && item.barcodes.some(barcode => barcode?.code === job.code && barcodeSignIdentity(item, barcode) === job.parcelIdentity)) as boolean;
 }
 
 function signedEvidence(job: SignJob) {
@@ -288,13 +294,13 @@ function recoveryMessage(check: SignRecoveryCheck) {
     return (check.statusUnavailable ? 'ពិនិត្យ ZTO ថ្មីមិនបាន។ ស្ថានភាពដែលរក្សាទុក៖ ' : '') + status + detail + ' រូប និងការងារដើមនៅរក្សាទុកក្នុងឧបករណ៍នេះ។';
 }
 
-function freshSignStatus(out, job: SignJob): boolean | undefined {
+function freshSignStatus(out: MaybeSignReply, job: SignJob): boolean | undefined {
     if (out?.res?.ok === true && out.res.status === 200 && out.body?.success === true && out.body.stage === 'status'
         && out.body.barcode === job.code && typeof out.body.ztoClosed === 'boolean' && out.body.cached !== true
         && out.body.returned !== true && out.body.ztoReturned !== true) return out.body.ztoClosed;
 }
 
-function freshSignedStatus(out, job: SignJob) {
+function freshSignedStatus(out: MaybeSignReply, job: SignJob) {
     return freshSignStatus(out, job) === true;
 }
 
@@ -304,7 +310,7 @@ function previousSignCheck(job: SignJob): SignRecoveryCheck {
         statusChecked: true, statusUnavailable: true, signedStatusVerified: false };
 }
 
-function applyFreshSignStatus(check: SignRecoveryCheck, out, job: SignJob) {
+function applyFreshSignStatus(check: SignRecoveryCheck, out: MaybeSignReply, job: SignJob) {
     const signed = freshSignStatus(out, job);
     check.statusChecked = true;
     check.statusUnavailable = signed === undefined;
@@ -328,7 +334,7 @@ function originalParcelIsOpen(job: SignJob) {
 async function retainSignedJob(op: NonNullable<ReturnType<typeof context>>, value: StoredSignJob, check: SignRecoveryCheck) {
     if (!op.current() || !check.signedStatusVerified || !retainedParcelCurrent(value.job)) return false;
     const clock = captureClockOperation();
-    const existing = Number.isFinite(value.job.signedVerifiedAt) && value.job.signedVerifiedAt! > 0;
+    const existing = Number.isFinite(value.job.signedVerifiedAt) && value.job.signedVerifiedAt > 0;
     const verifiedAt = existing ? value.job.signedVerifiedAt : cleanupClockIsTrustworthy() && clock.current() ? getServerNow() : undefined;
     const unverifiedOpen = !check.photoVerified && originalParcelIsOpen(value.job);
     await updateJob({ ...op, current: () => op.current() && retainedParcelCurrent(value.job)
@@ -356,8 +362,8 @@ async function checkTrashedParent(op: NonNullable<ReturnType<typeof context>>, v
     if (!trash) return false;
     const current = () => {
         const latest = matchingTrash(value.job);
-        return op.current() && latest?.id === trash.id && latest.deletedAt === trash.deletedAt
-            && !latest.restoreClaim && !latest.restoreClaimId && !latest.restoreClaimToken;
+        return op.current() && latest?.id === trash.id && (latest as DeletedParcelRow).deletedAt === trash.deletedAt
+            && !(latest as DeletedParcelRow).restoreClaim && !(latest as DeletedParcelRow).restoreClaimId && !(latest as DeletedParcelRow).restoreClaimToken;
     };
     let verified = false, signed: boolean | undefined = signedEvidence(value.job) || undefined, statusChecked = false, statusUnavailable = false;
     try {
@@ -385,12 +391,12 @@ async function checkTrashedParent(op: NonNullable<ReturnType<typeof context>>, v
         }
         const api = firebaseState.fb, database = firebaseState.db;
         if (verified && firebaseState.isDatabaseConnected && /^[a-zA-Z0-9_-]+$/.test(job.itemId) && api?.get && api?.ref) {
-            const readTrash = async () => (await dbOp(api.get(api.ref(database, `zoew_recently_deleted_cod_dod/${trash.id}`)))).val();
-            const sameTrash = item => trashMatches(job, item) && item.id === trash.id && item.deletedAt === trash.deletedAt
+            const readTrash = async () => (await dbOp(api.get(api.ref(database as BackendDatabase, `zoew_recently_deleted_cod_dod/${trash.id}`)))).val();
+            const sameTrash = (item: DeletedParcelRow | null) => trashMatches(job, item) && item.id === trash.id && item.deletedAt === trash.deletedAt
                 && !item.restoreClaim && !item.restoreClaimId && !item.restoreClaimToken;
             const deleted = await readTrash();
             if (current() && sameTrash(deleted)) {
-                const history = await cleanupHistoryForRecovery(job.itemId, deleted, database);
+                const history = await cleanupHistoryForRecovery(job.itemId, deleted as DeletedParcelRow & { id: string }, database);
                 if (current() && history && !history.some(item => item.barcodes?.some(barcode => barcode.code === job.code))
                     && sameTrash(await readTrash()) && current() && firebaseState.isDatabaseConnected
                     && await retainSignedJob(op, value, { at: Date.now(), signed: true, photoVerified: true, statusChecked: true, signedStatusVerified: true })) {
@@ -407,15 +413,15 @@ async function checkTrashedParent(op: NonNullable<ReturnType<typeof context>>, v
     return true;
 }
 
-function warningOf(out, code: string) {
+function warningOf(out: SignReply, code: string) {
     const b = out.body;
     return out.res.status === 409 && b?.code === 'ZTO_PALM_SIGN_CONFIRM_REQUIRED' && b.barcode === code && b.stage === 'receipt'
         && typeof b.message === 'string' && b.message.trim() && b.message.length <= 4000
         && typeof b.confirmationToken === 'string' && b.confirmationToken.length > 0 && b.confirmationToken.length <= 8192;
 }
 
-function signedStatusTime(out, job: SignJob) {
-    const at = freshSignedStatus(out, job) ? out.body.ztoSignedAt : undefined;
+function signedStatusTime(out: MaybeSignReply, job: SignJob) {
+    const at = freshSignedStatus(out, job) ? ((out as SignReply).body as LookupReplyBody).ztoSignedAt : undefined;
     return typeof at === 'string' && at.length > 0 && at.length <= 32 ? at : undefined;
 }
 
@@ -553,7 +559,7 @@ async function applyRefreshDecision(op: NonNullable<ReturnType<typeof context>>,
     return out;
 }
 
-function freshDispatchProof(out, job: SignJob) {
+function freshDispatchProof(out: MaybeSignReply, job: SignJob) {
     const body = out?.body;
     return out?.res?.ok === true && body?.success === true && body.stage === 'status' && body.barcode === job.code
         && body.ztoClosed === false && body.dispatched === true && typeof body.dispatchProof === 'string'
@@ -728,8 +734,8 @@ async function processJob(op: NonNullable<ReturnType<typeof context>>, value: St
     }
 }
 
-function signJobShapeError(error) {
-    return error instanceof SyntaxError || error?.message === 'outbox:shape';
+function signJobShapeError(error: unknown) {
+    return error instanceof SyntaxError || (error as Error | null | undefined)?.message === 'outbox:shape';
 }
 
 async function readJobs(op: NonNullable<ReturnType<typeof localContext>>) {
@@ -860,23 +866,23 @@ async function maintainQueueLifecycle(op: NonNullable<ReturnType<typeof localCon
             return current() && !!fresh && fresh.lowerMs - since >= age;
         };
         if (job.signedCleanupAt !== undefined) {
-            if (Number.isFinite(job.signedVerifiedAt) && job.signedVerifiedAt! > 0
-                && job.signedCleanupAt === job.signedVerifiedAt! + SIGN_CLEANUP_MS
+            if (Number.isFinite(job.signedVerifiedAt) && job.signedVerifiedAt > 0
+                && job.signedCleanupAt === job.signedVerifiedAt + SIGN_CLEANUP_MS
                 && bounds.lowerMs >= job.signedCleanupAt && job.signedCleanupConfirmed === true) {
-                await replaceSignJob(value.row, null, () => ageCurrent(job.signedVerifiedAt!, SIGN_CLEANUP_MS));
+                await replaceSignJob(value.row, null, () => ageCurrent(job.signedVerifiedAt as number, SIGN_CLEANUP_MS));
             }
             continue;
         }
         if (job.signedCleanupConfirmed === true) {
-            const verifiedAt = Number.isFinite(job.signedVerifiedAt) && job.signedVerifiedAt! > 0 ? job.signedVerifiedAt! : now;
+            const verifiedAt = Number.isFinite(job.signedVerifiedAt) && job.signedVerifiedAt > 0 ? job.signedVerifiedAt : now;
             await updateJob({ ...op, current }, value, { signedVerifiedAt: verifiedAt, signedCleanupAt: verifiedAt + SIGN_CLEANUP_MS });
             continue;
         }
         if (job.recovery || signedEvidence(job)) continue;
-        if (!Number.isFinite(job.signQueuedAt) || job.signQueuedAt! <= 0) {
+        if (!Number.isFinite(job.signQueuedAt) || job.signQueuedAt <= 0) {
             await updateJob({ ...op, current }, value, { signQueuedAt: now }, value.row.due, value.row.leaseUntil);
         } else {
-            const since = Number.isFinite(job.userRetryAt) && job.userRetryAt! >= job.signQueuedAt! ? job.userRetryAt! : job.signQueuedAt!;
+            const since = Number.isFinite(job.userRetryAt) && job.userRetryAt >= job.signQueuedAt ? job.userRetryAt : job.signQueuedAt;
             if (bounds.lowerMs - since < SIGN_QUEUE_WAIT_MS) continue;
             await updateJob({ ...op, current: () => ageCurrent(since, SIGN_QUEUE_WAIT_MS) }, value, { recovery: { archivedAt: now, previousPhase: job.phase, previousMessage: job.message },
                 phase: 'action', readOnlyProbe: true, continueRequested: false, continuationAllowed: false,
@@ -1034,7 +1040,7 @@ async function recoverQueuedSign(id: string, resume: boolean) {
         if (!check.statusUnavailable && check.signed === false) await updateJob(op, value, { signedCleanupConfirmed: false, signedCleanupAt: undefined, signedVerifiedAt: undefined }, 0, value.row.leaseUntil);
         if (resume && check.continuation && check.signed === false && !signedEvidence(value.job) && recoveryParentCurrent(value.job)) {
             const blocked = check.continuation === 'blocked' || !!value.job.restartHistory?.length && !value.job.dispatchProof;
-            await updateJob(op, value, { recoveryHistory: [...(value.job.recoveryHistory || []), { ...value.job.recovery!, resumedAt: Date.now() }],
+            await updateJob(op, value, { recoveryHistory: [...(value.job.recoveryHistory || []), { ...value.job.recovery as NonNullable<SignJob['recovery']>, resumedAt: Date.now() }],
                 recovery: undefined, userRetryAt: getServerNow(), recoveryCheck: { ...check, continuation: undefined }, phase: 'checking', readOnlyProbe: false, autoConfirm: false,
                 continuationAllowed: blocked, continueRequested: blocked, refreshRequestId: blocked ? crypto.randomUUID() : undefined,
                 refreshStage: blocked ? 'receipt-prewrite-refresh' : undefined, warningRefreshRetryAfter: 0, confirmationToken: '', warningToken: '',
@@ -1059,7 +1065,7 @@ function restartEligible(job: SignJob) {
         && !job.refreshStage && (job.restartIntent !== undefined || (job.manualReviewReason || job.recoveryCheck?.reason) === 'different_request');
 }
 
-function restartBinding(body, job: SignJob) {
+function restartBinding(body: LookupReplyBody | null | undefined, job: SignJob) {
     return !!job.restartIntent && body?.barcode === job.code && body.requestId === job.restartIntent.requestId
         && body.restartFromRequestId === job.requestId && body.photoProtocol === PHOTO_PROTOCOL
         && body.originalSHA256 === job.originalSHA256 && body.reservationProtocol === PALM_RESERVATION_PROTOCOL
@@ -1101,7 +1107,7 @@ async function restartQueuedSign(id: string) {
                 await updateJob(op, value, { restartIntent: original.restartIntent?.pending ? original.restartIntent : undefined, message: original.message });
                 return;
             }
-            await updateJob(op, value, { restartIntent: { ...value.job.restartIntent!, pending: true } }, 0, Date.now() + SIGN_OUTBOX_LEASE_MS);
+            await updateJob(op, value, { restartIntent: { ...value.job.restartIntent as NonNullable<SignJob['restartIntent']>, pending: true } }, 0, Date.now() + SIGN_OUTBOX_LEASE_MS);
             out = await request(op, { ...body, stage: 'receipt-restart-confirm', restartToken: out.body.restartToken, restartConsent: true }, op.current);
             if (!op.current()) return;
         }

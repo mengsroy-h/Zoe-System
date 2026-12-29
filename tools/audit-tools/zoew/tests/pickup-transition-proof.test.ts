@@ -277,7 +277,7 @@ it.each(['claim', 'date', 'restore'])('preflight %s មិន normalize ឬប�
     const item: any = { id: 'guard', scanDate: DAY, barcodes: { 2: { code: 'ONE', isClosed: false } } };
     if (kind === 'claim') item.clearClaim = { token: 'pending' };
     if (kind === 'date') item.scanDate = '2026-10-29';
-    if (kind === 'restore') { item.restoreClaimId = 'source'; item.restoreClaimToken = 'token'; activeRestoreClaims.set('source', 'token'); }
+    if (kind === 'restore') { item.restoreClaimId = 'source'; item.restoreClaimToken = 'token'; activeRestoreClaims.set('source', 'token' as any); }
     const before = clone(item);
     expect(preparePickupClose(item, DAY)).toEqual({ item: undefined, restoreHeld: kind === 'restore' });
     expect(item).toEqual(before); expect(writes).toEqual([]);

@@ -4,7 +4,7 @@ import { appLocalStore, safeStoreGet } from '../core/storage';
 import { appLockShouldArm, appLockUnlockedThisSession } from '../features/app-lock';
 import { openIdbStore } from '../core/idb-store';
 
-export async function hashPin(pin) {
+export async function hashPin(pin: string) {
     const enc = new TextEncoder();
     const keyMaterial = await crypto.subtle.importKey('raw', enc.encode(pin), { name: 'PBKDF2' }, false, ['deriveBits']);
     const bits = await crypto.subtle.deriveBits(
@@ -15,12 +15,12 @@ export async function hashPin(pin) {
     return 'pbkdf2:' + Array.from(new Uint8Array(bits)).map(b => b.toString(16).padStart(2, '0')).join('');
 }
 
-export async function verifyStoredPin(enteredPin, savedHash) {
+export async function verifyStoredPin(enteredPin: string, savedHash: string | null | undefined) {
     if (!savedHash) return false;
     return (await hashPin(enteredPin)) === savedHash;
 }
 
-export async function deriveLookupSecretKey(pin) {
+export async function deriveLookupSecretKey(pin: string) {
     try {
         const enc = new TextEncoder();
         const keyMaterial = await crypto.subtle.importKey('raw', enc.encode(pin), { name: 'PBKDF2' }, false, ['deriveKey']);
@@ -50,7 +50,7 @@ export function lookupKeyDbFactory() {
     }
 }
 
-export function lookupKeyDbDeadline(done) {
+export function lookupKeyDbDeadline(done: (value: null) => void) {
     try {
         setTimeout(() => done(null), LOOKUP_KEY_DB_TIMEOUT_MS);
         return true;
@@ -63,14 +63,14 @@ export function openLookupKeyDb() {
     return openIdbStore(LOOKUP_KEY_DB_NAME, LOOKUP_KEY_STORE, lookupKeyDbFactory, lookupKeyDbDeadline);
 }
 
-export function lookupKeyDbRun(mode, action) {
+export function lookupKeyDbRun(mode: IDBTransactionMode, action: (store: IDBObjectStore) => IDBRequest | null | undefined): Promise<unknown> {
     return new Promise((resolve) => {
         let settled = false;
-        const done = (value) => { if (!settled) { settled = true; resolve(value); } };
+        const done = (value: unknown) => { if (!settled) { settled = true; resolve(value); } };
         if (!lookupKeyDbDeadline(done)) { done(null); return; }
-        openLookupKeyDb().then((db: any) => {
+        openLookupKeyDb().then((db) => {
             if (!db) { done(null); return; }
-            const finish = (value) => {
+            const finish = (value: unknown) => {
                 try { db.close(); } catch (e) { }
                 done(value);
             };
@@ -89,7 +89,7 @@ export function lookupKeyDbRun(mode, action) {
     });
 }
 
-export function rememberLookupSecretKey(key) {
+export function rememberLookupSecretKey(key: CryptoKey | null | undefined) {
     if (!key) return Promise.resolve(false);
     try {
         return lookupKeyDbRun('readwrite', (store) => store.put(key, LOOKUP_KEY_ID)).then((r) => r !== null, () => false);
@@ -107,13 +107,13 @@ export function forgetStoredLookupSecretKey() {
     }
 }
 
-let lookupKeyRestoreOwner = null;
+let lookupKeyRestoreOwner: object | null = null;
 
 export function invalidateLookupKeyRestore() {
     lookupKeyRestoreOwner = null;
 }
 
-export function restoreLookupSecretKey(allowInitialAuthRetry = false) {
+export function restoreLookupSecretKey(allowInitialAuthRetry = false): Promise<boolean> {
     if (securityState.lookupSecretKey) return Promise.resolve(true);
     const generation = firebaseState.authGeneration;
     const initialAuth = firebaseState.auth;
@@ -135,8 +135,8 @@ export function restoreLookupSecretKey(allowInitialAuthRetry = false) {
                     && initiallyUnlocked && appLockUnlockedThisSession()) return restoreLookupSecretKey();
                 return false;
             }
-            if (!stored || typeof stored !== 'object' || (stored as any).type !== 'secret') return false;
-            securityState.lookupSecretKey = stored;
+            if (!stored || typeof stored !== 'object' || (stored as { type?: unknown }).type !== 'secret') return false;
+            securityState.lookupSecretKey = stored as CryptoKey;
             return true;
         }, () => false).finally(() => {
             if (lookupKeyRestoreOwner === owner) lookupKeyRestoreOwner = null;
@@ -146,7 +146,7 @@ export function restoreLookupSecretKey(allowInitialAuthRetry = false) {
     }
 }
 
-export async function encryptLookupSecret(plainText) {
+export async function encryptLookupSecret(plainText: string | null | undefined) {
     if (!securityState.lookupSecretKey || !plainText) return null;
     try {
         const iv = crypto.getRandomValues(new Uint8Array(12));
@@ -157,7 +157,9 @@ export async function encryptLookupSecret(plainText) {
     }
 }
 
-export async function decryptLookupSecret(encObj) {
+export type EncryptedSecret = { iv: number[]; data: number[] };
+
+export async function decryptLookupSecret(encObj: { iv?: unknown; data?: unknown } | null | undefined) {
     if (!securityState.lookupSecretKey || !encObj || !Array.isArray(encObj.data) || !Array.isArray(encObj.iv)) return '';
     try {
         const iv = new Uint8Array(encObj.iv);

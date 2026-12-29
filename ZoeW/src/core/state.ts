@@ -6,7 +6,8 @@ import type { DeletedParcelRow, ParcelRow } from '../domain/parcel';
 import type { BackendAuth, BackendConfig, BackendDatabase, BackendReference, BackendSdk } from '../services/backend-types';
 import type { CollectedDayView, LedgerBucketView, PickupDayView } from '../domain/statistics';
 import type { EntryMode } from './view-state';
-import type { BarcodeListRow, CardsView, CollectedStatCard, DailyStatCard, EntryListRow, LockerBarcodeEntry, LockerGridView, LockerListView, MonthlyReportView, MoreMenuItem, PdfExportView, PhoneSuggestion, ScannedRemoval, ScannedRemovalOperation, SheetImportView, ToastView, TrashSummaryModel, TrashView } from '../ui/view-types';
+import type { CustomerRow } from '../features/customer-table';
+import type { BarcodeListRow, CardsView, CollectedStatCard, CustomerTableView, DailyStatCard, EntryListRow, LockerBarcodeEntry, LockerGridView, LockerListView, MonthlyReportView, MoreMenuItem, PdfExportView, PhoneSuggestion, ScannedRemoval, ScannedRemovalOperation, SheetImportView, SheetWorkbook, ToastView, TrashSummaryModel, TrashView, ZtoBannerView, ZtoListPreview, ZtoSyncListView } from '../ui/view-types';
 
 void ACTIVE_LOCKER_KEY; void ENTRY_SCAN_MODE_KEY; void appLocalStore; void safeStoreGet;
 
@@ -31,7 +32,7 @@ export interface FirebaseState {
     authUnsubscribe: (() => void) | null;
     authRecoveryTimeout: ReturnType<typeof setTimeout> | null;
     authGeneration: number;
-    authLoginOperation: any;
+    authLoginOperation: object | null;
     sessionExpiryCheck: string;
     isDatabaseConnected: boolean;
     hasEverConnectedToDatabase: boolean;
@@ -42,7 +43,7 @@ export interface FirebaseState {
     serverClockTrusted: boolean;
     isDatabaseInitialized: boolean;
     dbListenersFailed: boolean;
-    dbListenerRecoveryTimer: any;
+    dbListenerRecoveryTimer: ReturnType<typeof setTimeout> | null;
     dbListenerRecoveryAttempt: number;
     lastDbListenerAttemptAt: number;
     dbListenerOutageNoticeShown: boolean;
@@ -53,13 +54,13 @@ export interface FirebaseState {
     dailyArchiveState: 'idle' | 'pending' | 'ready' | 'failed';
     dailyArchiveFailedAt: number;
     infoListenersFailed: boolean;
-    infoListenerRecoveryTimer: any;
+    infoListenerRecoveryTimer: ReturnType<typeof setTimeout> | null;
     infoListenerRecoveryAttempt: number;
     infoListenerGeneration: number;
-    reconnectWatchdogTimer: any;
+    reconnectWatchdogTimer: ReturnType<typeof setTimeout> | null;
     reconnectWatchdogAttempt: number;
     lastForcedReconnectAt: number;
-    firebaseSdkRetryTimer: any;
+    firebaseSdkRetryTimer: ReturnType<typeof setTimeout> | null;
     firebaseSdkRetryAttempt: number;
     lastFirebaseSdkAttemptAt: number;
     lastFirebaseSdkReloadAt: number;
@@ -142,7 +143,7 @@ export const firebaseState = createStore<FirebaseState>('firebaseState', {
 registerStore(firebaseState);
 
 export interface DataState {
-    exchangeRateRiel: any;
+    exchangeRateRiel: number;
     exchangeRateObservedVersion: number;
     scanHistory: ParcelRow[];
     deletedItems: DeletedParcelRow[];
@@ -152,16 +153,16 @@ export interface DataState {
     dailyCollectedData: Partial<Record<string, CollectedDayView>>;
     pickupResetInFlight: boolean;
     exchangeRateSaveInFlight: boolean;
-    exchangeRateSaveOperation: any;
+    exchangeRateSaveOperation: object | null;
     historyPatchFlushInFlight: boolean;
     registryReleaseFlushInFlight: boolean;
     pickupResumeInFlight: boolean;
     pickupPendingVersion: number;
-    recentPhonesSignature: any;
+    recentPhonesSignature: string | null;
     deletedCleanupInFlight: boolean;
     cleanupResumeInFlight: boolean;
     cleanupSweepVisited: Set<string>;
-    cleanupSweepTimer: any;
+    cleanupSweepTimer: ReturnType<typeof setTimeout> | null;
     clearHistoryInFlight: boolean;
     recentPhonesOptions: string[];
 }
@@ -192,18 +193,30 @@ export const dataState = createStore<DataState>('dataState', {
 });
 registerStore(dataState);
 
+export type ScanReaderOptions = ReturnType<typeof import('../services/scan-formats').buildReaderOptions> & { reset?: () => void };
+
+export interface ScanDetector {
+    detect(source: CanvasImageSource | ImageData | Blob): Promise<unknown>;
+}
+
+export type ScanVideoTrack = Omit<MediaStreamTrack, 'applyConstraints' | 'getCapabilities' | 'getSettings'> & {
+    applyConstraints(constraints: { advanced: Array<{ focusMode?: string; zoom?: number; torch?: boolean }> }): Promise<void>;
+    getCapabilities?(): { focusMode?: string[]; zoom?: { min: number; max: number; step?: number }; torch?: boolean };
+    getSettings(): { zoom?: number };
+};
+
 export interface ScanState {
-    codeReader: any;
-    liveScanCodeReader: any;
+    codeReader: ScanReaderOptions | null;
+    liveScanCodeReader: ScanReaderOptions | null;
     scanConfirmCode: string;
     scanConfirmCount: number;
     scanConfirmAt: number;
-    scanVideoResumeTimer: any;
-    currentStream: any;
+    scanVideoResumeTimer: ReturnType<typeof setTimeout> | null;
+    currentStream: MediaStream | null;
     isCameraScanning: boolean;
     isCameraStarting: boolean;
     cameraRequestId: number;
-    pendingLoadedMetadataHandler: any;
+    pendingLoadedMetadataHandler: (() => void) | null;
     nativeLoopActive: boolean;
     zxingLoopActive: boolean;
     liveScanWidthIndex: number;
@@ -211,7 +224,7 @@ export interface ScanState {
     lastDecodedVideoTime: number;
     staleFrameStreak: number;
     freshFrameGateUsable: boolean;
-    currentVideoTrack: any;
+    currentVideoTrack: ScanVideoTrack | null;
     torchOn: boolean;
     pendingBarcode: string;
     pendingScanSession: { db: BackendDatabase; auth: number; early?: boolean } | null;
@@ -220,15 +233,15 @@ export interface ScanState {
     phoneModalTyped: boolean;
     lastScannedCode: string;
     lastScanTime: number;
-    nativeDetector: any;
-    ownCaptureCanvas: any;
-    ownCaptureCtx: any;
-    ownQrCanvas: any;
-    ownQrCtx: any;
+    nativeDetector: ScanDetector | null;
+    ownCaptureCanvas: HTMLCanvasElement | null;
+    ownCaptureCtx: CanvasRenderingContext2D | null;
+    ownQrCanvas: HTMLCanvasElement | null;
+    ownQrCtx: CanvasRenderingContext2D | null;
     liveScanRound: number;
     scanEngineDown: boolean;
     scanEngineFailures: number;
-    scanEngineRetryTimer: any;
+    scanEngineRetryTimer: ReturnType<typeof setTimeout> | null;
     scanEngineFailureReported: boolean;
 }
 
@@ -298,7 +311,7 @@ export interface UiState {
     isModalOpen: boolean;
     askQuestion: { text: string; yes: string } | null;
     searchTimer: ReturnType<typeof setTimeout> | null;
-    globalAudioCtx: any;
+    globalAudioCtx: AudioContext | null;
     lastEnteredLocker: string;
     currentAppPage: string;
     panelGlideTokens: number;
@@ -554,8 +567,8 @@ export const scrollThumbState = createStore<ScrollThumbState>('scrollThumbState'
 registerStore(scrollThumbState);
 
 export interface SecurityState {
-    lookupSecretKey: any;
-    pinTargetAction: any;
+    lookupSecretKey: CryptoKey | null;
+    pinTargetAction: ((pin: string) => unknown) | null;
     pinFlowGeneration: number;
     isVerifyingPin: boolean;
     biometricUnlockInFlight: boolean;
@@ -565,8 +578,8 @@ export interface SecurityState {
     appLockExcuseTrips: number;
     appLockVeiled: boolean;
     appLockAwayNoted: boolean;
-    configQrReader: any;
-    configQrStream: any;
+    configQrReader: ScanReaderOptions | null;
+    configQrStream: MediaStream | null;
     configQrScanActive: boolean;
 }
 
@@ -589,26 +602,26 @@ export const securityState = createStore<SecurityState>('securityState', {
 registerStore(securityState);
 
 export interface LookupState {
-    customerDataTableRows: any;
+    customerDataTableRows: CustomerRow[] | null;
     customerDataTableFetchedAt: number;
-    customerDataTableFetchPromise: any;
+    customerDataTableFetchPromise: Promise<unknown> | null;
     customerDataTableSessionGeneration: number;
     customerDataTableFetchGeneration: number;
     customerDataTableLastFailedAt: number;
-    ztoWarmSoonTimer: any;
+    ztoWarmSoonTimer: ReturnType<typeof setTimeout> | null;
     ztoWarmSoonArmedAt: number;
-    customerTableRetryTimer: any;
+    customerTableRetryTimer: ReturnType<typeof setTimeout> | null;
     customerTableFailStreak: number;
-    customerTableSoonTimer: any;
+    customerTableSoonTimer: ReturnType<typeof setTimeout> | null;
     customerTableSoonArmedAt: number;
     customerTableIsPartial: boolean;
-    sheetScriptVersionSeen: any;
+    sheetScriptVersionSeen: number | null;
     ztoWarmupAt: number;
     ztoWarmupInFlight: boolean;
     lookupLockedNoticeShown: boolean;
     pendingLookupUnlockBarcode: string;
-    pendingLookupUnlockResolve: any;
-    customerTableView: any | null;
+    pendingLookupUnlockResolve: ((value?: unknown) => void) | null;
+    customerTableView: CustomerTableView | null;
 }
 
 export const lookupState = createStore<LookupState>('lookupState', {
@@ -636,12 +649,12 @@ export const lookupState = createStore<LookupState>('lookupState', {
 registerStore(lookupState);
 
 export interface SheetImportState {
-    sheetImportKey: any;
+    sheetImportKey: CryptoKey | null;
     sheetImportUrl: string;
     sheetImportPassword: string;
-    sheetImportWorkbook: any;
-    sheetImportSheetRows: any[];
-    sheetImportHeaders: any[];
+    sheetImportWorkbook: SheetWorkbook | null;
+    sheetImportSheetRows: unknown[][];
+    sheetImportHeaders: string[];
     sheetImportSignature: string;
     sheetImportBusy: boolean;
 }
@@ -658,10 +671,39 @@ export const sheetImportState = createStore<SheetImportState>('sheetImportState'
 });
 registerStore(sheetImportState);
 
+export interface ZtoListSyncResult {
+    verifiedAt: number;
+    verifiedServerAt: number;
+    rows: unknown[];
+    signedRows: unknown[] | null | undefined;
+    from: string;
+    to: string;
+    total: number;
+    truncated: boolean;
+    site: unknown;
+    siteName: unknown;
+    otherScans: unknown;
+    signedMismatch: unknown;
+    signedMismatchTexts: unknown;
+    signedDescExpected: unknown;
+    signedCount: number;
+    signedState: string;
+    pageLimit: number;
+    palm: boolean;
+    unverified: unknown[];
+    failedPages: unknown[];
+    candidates: number;
+    elapsedMs: number;
+    returned: unknown[];
+    signed: unknown[];
+    returnedState: unknown;
+    sentState: unknown;
+}
+
 export interface ZtoState {
     ztoSessionGeneration: number;
     ztoStatusLoaded: boolean;
-    ztoStatusSweepTimer: any;
+    ztoStatusSweepTimer: ReturnType<typeof setTimeout> | null;
     ztoStatusInFlight: boolean;
     ztoStatusLastSweepAt: number;
     ztoStatusFailStreak: number;
@@ -669,7 +711,7 @@ export interface ZtoState {
     ztoStatusModalSig: string;
     ztoStatusSweepCursor: number;
     ztoListSyncInFlight: boolean;
-    ztoListSyncResult: any;
+    ztoListSyncResult: ZtoListSyncResult | null;
     ztoSignedSweepAt: number;
     ztoReturnedSweepAt: number;
     ztoSignedSweepOkAt: number;
@@ -690,14 +732,14 @@ export interface ZtoState {
     ztoSignedSplitFrom: string;
     ztoSignedMismatchFrom: string;
     ztoSignedMismatchWideAt: number;
-    ztoOriginRefusedDb: any;
-    ztoFinalRefusedDb: any;
+    ztoOriginRefusedDb: BackendDatabase | null;
+    ztoFinalRefusedDb: BackendDatabase | null;
     ztoFinalRefusedAt: number;
     ztoFinalInFlight: boolean;
-    ztoFinalTimer: any;
-    ztoBannerView: any | null;
-    ztoSyncListView: any | null;
-    ztoListPreview: any | null;
+    ztoFinalTimer: ReturnType<typeof setTimeout> | null;
+    ztoBannerView: ZtoBannerView | null;
+    ztoSyncListView: ZtoSyncListView | null;
+    ztoListPreview: ZtoListPreview | null;
 }
 
 export const ztoState = createStore<ZtoState>('ztoState', {

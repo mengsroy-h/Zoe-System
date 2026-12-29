@@ -322,7 +322,7 @@ describe('អ្នកវាស់លុយអាន clock owner ពិត', () 
             confirmPhone: async () => { createdAt = getServerNow(); } });
         try {
             expect(acceptServerClockOffset(0, Object.freeze({ epochMs: epoch, wallMs: wall, monotonicMs: mono,
-                uncertaintyMs: 0, source: 'nonce', generation: 0 }), true)).toBe(true);
+                uncertaintyMs: 0, source: 'nonce', generation: 0 }) as any, true)).toBe(true);
             wall += Number(wallAhead); mono += 0.5;
             expect(getServerNow()).toBe(epoch);
             expect(Date.now() + firebaseState.serverTimeOffsetMs).toBe(epoch + Number(wallAhead));
@@ -345,7 +345,7 @@ describe('អ្នកវាស់លុយអាន clock owner ពិត', () 
         resetServerClock(); const db = firebaseState.db; firebaseState.db = {} as any;
         const accept = (change: number) => expect(acceptServerClockOffset(change, Object.freeze({
             epochMs: wall + change, wallMs: wall, monotonicMs: mono, uncertaintyMs: 0, source: 'nonce', generation: 0
-        }), true)).toBe(true);
+        }) as any, true)).toBe(true);
         vi.stubGlobal('window', { getServerNow, get serverTimeOffsetMs() { return firebaseState.serverTimeOffsetMs; },
             confirmPhone: async () => {
                 wall += 10; mono += 10; accept(offset); createdAt = getServerNow();
@@ -388,7 +388,7 @@ describe('អ្នកវាស់លុយអាន clock owner ពិត', () 
         vi.stubGlobal('window', win);
         try {
             expect(acceptServerClockOffset(0, Object.freeze({ epochMs: epoch, wallMs: wall, monotonicMs: mono,
-                uncertaintyMs: 0, source: 'nonce', generation: 0 }), true)).toBe(true);
+                uncertaintyMs: 0, source: 'nonce', generation: 0 }) as any, true)).toBe(true);
             wall++; mono += 0.5;
             installMoneyClockWitness();
             expect(Date.now()).toBe(epoch + 1);

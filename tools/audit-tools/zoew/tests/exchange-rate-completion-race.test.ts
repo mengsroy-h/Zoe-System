@@ -17,7 +17,7 @@ beforeEach(() => { vi.useFakeTimers(); dataState.exchangeRateSaveInFlight = fals
 afterEach(() => { vi.clearAllTimers(); vi.useRealTimers(); });
 function database(name: string, reply: Promise<any>) {
   const db = createSupabaseDatabase({ rpc: async (fn: string) => fn === 'zoe_write_v2' ? reply : { seq: 1, more: false, reset: true, tenant: name, now: Date.now(), rows: [] },
-    subscribe: () => () => {} }, hooks);
+    subscribe: () => () => {} } as any, hooks as any);
   db.setTenantTopic('zoe:' + name); db.setAuthed(true, name); return db;
 }
 function attach(db: any, name: string, set: any) {

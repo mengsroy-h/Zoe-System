@@ -9,6 +9,11 @@ import { rememberedLoginFor } from './login-memory';
 import { forgetLoginPassword, syncRememberPasswordBox } from './password-memory';
 import { showToast } from '../ui/toast';
 import { canonicalServerUrl } from '../services/supabase-config';
+import type { BackendApp, BackendFunctionResponse } from '../services/backend-types';
+
+type AccountFunction = (app: BackendApp, body: Record<string, unknown>) => Promise<BackendFunctionResponse>;
+type AccountSdk = { registerAccount: AccountFunction; resetPassword: AccountFunction };
+type AccountKind = 'register' | 'reset';
 
 export const ACCOUNT_USERNAME_RE = /^[a-z0-9_.]{3,32}$/;
 
@@ -46,11 +51,11 @@ let pendingInvite = '';
 let pendingInviteScope = '';
 let inviteRouteSeq = 0;
 
-export function inviteScopeOf(url) {
+export function inviteScopeOf(url: unknown) {
     return typeof url === 'string' && url ? canonicalServerUrl(url) : '';
 }
 
-export function rememberSetupInvite(code, scope?) {
+export function rememberSetupInvite(code: unknown, scope?: unknown) {
     pendingInvite = typeof code === 'string' ? code.trim().slice(0, 64) : '';
     pendingInviteScope = pendingInvite ? inviteScopeOf(scope) : '';
     inviteRouteSeq++;
@@ -66,7 +71,7 @@ export function hasPendingInvite() {
     return !!pendingInvite;
 }
 
-export function normalizeInviteText(raw) {
+export function normalizeInviteText(raw: unknown) {
     if (typeof raw !== 'string' || raw.length > 64) return '';
     const cleaned = raw.replace(/[^0-9A-Za-z]/g, '').toUpperCase().replace(/O/g, '0').replace(/[IL]/g, '1');
     return /^[0-9A-HJKMNP-TV-Z]{20}$/.test(cleaned) ? cleaned : '';
@@ -77,7 +82,7 @@ export function currentSupabaseScope() {
     return cfg && typeof cfg.supabaseUrl === 'string' ? inviteScopeOf(cfg.supabaseUrl) : '';
 }
 
-export async function inviteFingerprint(code, scope) {
+export async function inviteFingerprint(code: unknown, scope: unknown) {
     const normalized = normalizeInviteText(code);
     const where = inviteScopeOf(scope);
     if (!normalized || !where) return '';
@@ -89,7 +94,7 @@ export async function inviteFingerprint(code, scope) {
     }
 }
 
-export function readUsedInvites() {
+export function readUsedInvites(): string[] {
     const raw = safeStoreGet(appLocalStore, USED_INVITES_KEY);
     if (!raw) return [];
     try {
@@ -100,23 +105,23 @@ export function readUsedInvites() {
     }
 }
 
-export async function noteInviteUsed(code, scope) {
+export async function noteInviteUsed(code: string, scope: string) {
     const fp = await inviteFingerprint(code, scope);
     if (!fp) return false;
     const list = [fp].concat(readUsedInvites().filter((x) => x !== fp)).slice(0, USED_INVITES_MAX);
     return safeStoreSet(appLocalStore, USED_INVITES_KEY, JSON.stringify(list));
 }
 
-export async function inviteKnownUsed(code, scope) {
+export async function inviteKnownUsed(code: string, scope: string) {
     const fp = await inviteFingerprint(code, scope);
     return !!fp && readUsedInvites().indexOf(fp) !== -1;
 }
 
-export async function checkInviteWithServer(invite) {
+export async function checkInviteWithServer(invite: string) {
     const app = accountApp();
     if (!app) return 'unknown';
     try {
-        const res = await firebaseState.fb.registerAccount(app, { invite, check: true });
+        const res = await (firebaseState.fb as unknown as AccountSdk).registerAccount(app, { invite, check: true });
         const code = res && res.body && typeof res.body.code === 'string' ? res.body.code : '';
         if (code === 'invite-usable') return 'usable';
         if (code === 'invite-invalid') return 'used';
@@ -165,13 +170,13 @@ export async function routePendingInvite() {
     return 'register';
 }
 
-export function accountReplyText(code) {
-    if (Object.prototype.hasOwnProperty.call(ACCOUNT_REPLY_TEXT, code)) return ACCOUNT_REPLY_TEXT[code];
+export function accountReplyText(code: string) {
+    if (Object.prototype.hasOwnProperty.call(ACCOUNT_REPLY_TEXT, code)) return ACCOUNT_REPLY_TEXT[code as keyof typeof ACCOUNT_REPLY_TEXT];
     if (BUSY_CODES.indexOf(code) !== -1) return ACCOUNT_REPLY_TEXT.busy;
     return 'មិនបានសម្រេច (' + (code || 'unknown') + ')';
 }
 
-export function normalizeAccountUsername(raw) {
+export function normalizeAccountUsername(raw: unknown) {
     const text = String(raw === null || raw === undefined ? '' : raw).trim().toLowerCase();
     return ACCOUNT_USERNAME_RE.test(text) ? text : '';
 }
@@ -181,20 +186,20 @@ function accountApp() {
     return firebaseState.auth.app;
 }
 
-function passwordProblem(password, confirm) {
+function passwordProblem(password: string, confirm: string) {
     if (Array.from(password).length < ACCOUNT_PASSWORD_MIN) return ACCOUNT_REPLY_TEXT['password-short'];
     if (new TextEncoder().encode(password).length > 72) return ACCOUNT_REPLY_TEXT['password-long'];
     if (password !== confirm) return 'ពាក្យសម្ងាត់ទាំង ២ មិនដូចគ្នា';
     return '';
 }
 
-async function callAccountFunction(kind, body) {
+async function callAccountFunction(kind: AccountKind, body: Record<string, unknown>) {
     const app = accountApp();
     if (!app) return { ok: false, code: 'server-unconfigured' };
     try {
-        const res = kind === 'register' ? await firebaseState.fb.registerAccount(app, body) : await firebaseState.fb.resetPassword(app, body);
+        const res = kind === 'register' ? await (firebaseState.fb as unknown as AccountSdk).registerAccount(app, body) : await (firebaseState.fb as unknown as AccountSdk).resetPassword(app, body);
         if (res?.status === 429) return { ok: false, code: 'rate-limited' };
-        const out = res && res.body && typeof res.body === 'object' ? res.body : {};
+        const out: Record<string, unknown> = res && res.body && typeof res.body === 'object' ? res.body : {};
         if (out.code === 'account-outcome-unknown') return { ok: false, code: unknownAccountOutcome(kind) };
         return { ok: out.ok === true, code: typeof out.code === 'string' ? out.code : 'bad-response' };
     } catch (e) {
@@ -203,12 +208,12 @@ async function callAccountFunction(kind, body) {
     }
 }
 
-function unknownAccountOutcome(kind) {
+function unknownAccountOutcome(kind: AccountKind) {
     return kind === 'register' ? 'registration-unknown' : 'password-reset-unknown';
 }
 
-function accountCallTimedOut(e) {
-    return !!e && e.message === 'timeout';
+function accountCallTimedOut(e: unknown) {
+    return !!e && (e as Error).message === 'timeout';
 }
 
 export function openRegisterForm() {
@@ -250,7 +255,7 @@ function beginAccountOperation() {
         && accountApp() === app && currentSupabaseScope() === scope;
 }
 
-export async function submitRegisterForm(event?) {
+export async function submitRegisterForm(event?: { preventDefault(): void }) {
     if (event) event.preventDefault();
     if (viewState.loginBusy) return;
     const invite = fieldValue('registerInviteInput').trim();
@@ -293,7 +298,7 @@ export async function submitRegisterForm(event?) {
     performLogin(username, password, true);
 }
 
-export async function submitResetPasswordForm(event?) {
+export async function submitResetPasswordForm(event?: { preventDefault(): void }) {
     if (event) event.preventDefault();
     if (viewState.loginBusy) return;
     const username = normalizeAccountUsername(fieldValue('resetUsernameInput'));

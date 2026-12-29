@@ -253,7 +253,7 @@ describe('🩺 ជួរ ZTO ៖ `?diag=1` រាយជួរ «ចុះហត�
             { list: { signedMismatch: 'x' } }, { list: { signedMismatch: [] } }, { list: { signedMismatch: { observed: true } } },
             { list: { signedMismatch: { observed: true, count: 'x' } } }, { list: { signedMismatch: { observed: true, count: -2 } } },
             { list: { signedMismatch: { observed: true, count: NaN } } }, { list: { signedMismatch: { observed: true, count: Infinity } } }];
-        for (const body of junk) expect(ztoSignedMismatchText(body), JSON.stringify(body)).toBe('');
+        for (const body of junk) expect(ztoSignedMismatchText(body as any), JSON.stringify(body)).toBe('');
         const text = ztoSignedMismatchText({ list: { signedMismatch: { observed: true, count: 4, ageMs: 3 * 3600000 } } });
         expect(text).toContain('4');
         expect(text).toContain('3 ម៉ោង');

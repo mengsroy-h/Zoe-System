@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { journaled, realWrites, unprovenWriteOwner, type RealWrite } from './helpers/unproven-writes';
 import { BIRTH } from './helpers/scan-operation-bench';
+import { plainSource } from './helpers/plain-source';
 
 /**
  * A965 ៖ ជួរ journal ដែលគ្មានភស្តុតាងថាបានចុះ ឬមិនបានចុះ ធ្លាប់ចាក់សោទូរស័ព្ទទាំងមូល (គ្មានអ្វីរក្សាទុកបាន រហូតមាន PIN)។
@@ -157,7 +158,9 @@ it('កន្លែងសរសេរគ្រប់កន្លែងក្ន�
             const full = path.join(dir, entry.name);
             if (entry.isDirectory()) { walk(full); continue; }
             if (!/\.tsx?$/.test(entry.name) || /supabase-/.test(entry.name)) continue;
-            const text = fs.readFileSync(full, 'utf8');
+            const raw = fs.readFileSync(full, 'utf8');
+            if (!/\.(?:update|set)\b/.test(raw)) continue;
+            const text = plainSource(raw, full);
             for (const match of text.matchAll(/(?:\b(?:fb|sdk|api)|[a-z](?:Fb|Sdk|Api))\.(?:update|set)\(/g)) {
                 const names = [...text.slice(0, match.index).matchAll(/(?:^|\n)(?:export\s+)?(?:async\s+)?function\s+([A-Za-z0-9_]+)\s*\(/g)];
                 found.add(path.relative(SRC, full).replace(/\\/g, '/') + '#' + (names.length ? names[names.length - 1][1] : '?'));

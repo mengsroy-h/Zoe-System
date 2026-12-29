@@ -101,7 +101,7 @@ export async function realWrites(): Promise<Record<string, RealWrite>> {
         const receipt = (id: string) => trashConsumptionOf(binRow(id), 'restore', captureTrashGenerationOwner() as any, 'restore-token', id + '_t');
         const deducted = (path: string) => ({ path: path + '/ded/row_r', value: { at: BIRTH - 5000, cod: 5, dod: 1, count: 1, back: true } });
         await take('restore', () => finalizeClaimedRestore('row_r', 'restore-token', 'row_r_t', ['daily', 'monthly'].map(bucket => ({ scanDate: DAY, bucket, cod: 5, dod: 1, count: 1 })),
-            [deducted(D + '/' + DAY), deducted(M + '/' + MONTH)], { isCalled: true, callMark: 'called', callMarkTime: '10:00' }, false, receipt('row_r')), updates);
+            [deducted(D + '/' + DAY), deducted(M + '/' + MONTH)] as any, { isCalled: true, callMark: 'called', callMarkTime: '10:00' } as any, false, receipt('row_r')), updates);
         await take('restoreDrop', () => finalizeClaimedRestore('row_e', 'restore-token', 'row_e_t', [], null, null, true, receipt('row_e')), updates);
 
         const amounts = { cod: 5, dod: 1, count: 1 }, at = BIRTH - 5000;
@@ -132,7 +132,7 @@ export async function realWrites(): Promise<Record<string, RealWrite>> {
         state.auth.currentUser.getIdToken = async () => 'fixture';
         Object.assign(evidenceSweep, { at: 0, running: false, owner: null, cursors: {} });
         await take('evidence', () => runEvidenceRetentionSweep(), updates);
-        await take('rowClaims', () => sweepScanRowClaims(rest, state.db, () => true, DAY), updates);
+        await take('rowClaims', () => sweepScanRowClaims(rest as any, state.db, () => true, DAY), updates);
         if (!liveShopScope()) throw new Error('scope');
     } finally { closeBench(); }
     return out;
@@ -175,7 +175,7 @@ export function firebaseLife({ hang = false, server = () => null as any, clock =
     const native = createNativeWriteRecovery(raw, auth, db, () => open, (note: any) => { if (note) notes.push(note); }, () => { throw new Error('No Web Locks fixture'); });
     const journal = createLocalWriteJournal(), scope = HOST + '/|' + UID;
     return { db, rows: () => journal.list(scope, 'firebase'), state: () => nativeWriteRecoveryState(db) as any, sent, notes,
-        attempt: (write) => verdictOf(native.mutate(write.method, ref(db, write.path), write.value, undefined, write.path)),
+        attempt: (write) => verdictOf(native.mutate(write.method, ref(db, write.path) as any, write.value, undefined, write.path)),
         settle: () => until(() => !(nativeWriteRecoveryState(db) as any).recovering), again: () => native.retry(), close: () => { open = false; } };
 }
 
@@ -193,7 +193,7 @@ export function supabaseLife({ hang = false, read = () => [] as any[], write, ro
         sent.push({ fn, ...copy(args) });
         if (hang) await never();
         return write ? write(fn, args) : { ok: true, docs: [], now: now(), seq: 1 + sent.length };
-    } }, { onListenerError: () => {}, onSynced: () => {}, onForbidden: () => {}, onTxOutcomeUnknown: () => {}, onWriteRecovery: (note: any) => { notes.push(note); } },
+    } } as any, { onListenerError: () => {}, onSynced: () => {}, onForbidden: () => {}, onTxOutcomeUnknown: () => {}, onWriteRecovery: (note: any) => { notes.push(note); } } as any,
     { writeJournal: journal, pollFallbackMs: 10 ** 9, retryStepsMs: [1], rpcTimeoutMs: 1000, registryPurge: { intent: boundedRegistryPurgeIntent, hash: registryPurgeBindingHash }, ...(owned ? { unprovenWrite: unprovenWriteOwner } : {}) } as any);
     db.setTenantTopic(TOPIC);
     db.setAuthed(true, SCOPE);

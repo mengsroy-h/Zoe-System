@@ -137,7 +137,7 @@ async function openReceipt(codes: string[]) {
 const bodies = () => vi.mocked(fetch).mock.calls.map(([, init]) => JSON.parse(String(init?.body)));
 function verifiedUiSession() {
     resetServerClock(); firebaseState.isDatabaseConnected = true;
-    expect(acceptServerClockOffset(0, { epochMs: Date.now(), wallMs: Date.now(), monotonicMs: performance.now() }, false)).toBe(true);
+    expect(acceptServerClockOffset(0, { epochMs: Date.now(), wallMs: Date.now(), monotonicMs: performance.now() } as any, false)).toBe(true);
     firebaseState.sessionExpiryCheck = 'live';
 }
 function deferred() {

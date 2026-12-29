@@ -803,7 +803,7 @@ describe('FIXSHOP-3 ៖ ត្រារបៀបធុងសំរាម ↔ jou
         const ndb = { app };
         const raw = { getAuth: () => auth, getDatabase: () => ndb, ref: (_db: any, path = '') => ({ path, toString: () => SHOP + '/' + path }),
             update, set: update, runTransaction: transaction, onValue, off: () => {}, deleteApp: async () => {} };
-        const sdk: any = withTransactionOutcomeResolution(raw); sdk.getAuth(app); sdk.getDatabase(app);
+        const sdk: any = withTransactionOutcomeResolution(raw as any); sdk.getAuth(app); sdk.getDatabase(app);
         Object.assign(firebaseState, { firebaseConfig: app.options, fb: sdk, auth, db: ndb, isDatabaseInitialized: true,
             isInitializingFirebase: false, firebaseSdkUnavailable: false, sessionExpiryCheck: 'live', authLoginOperation: null });
         acceptFixtureSession();
@@ -830,7 +830,7 @@ describe('FIXSHOP-3 ៖ ត្រារបៀបធុងសំរាម ↔ jou
         const second = nativeLab(dispatched, async (r: any, update: any) => { const next = update(null); committed.push(r.path); return { committed: true, snapshot: { val: () => next } }; });
         firebaseState.isDatabaseConnected = true;
         const verdict = await second.sdk.set(second.sdk.ref(second.db, 'zoew_settings/exchange_rate'), 4300).then(() => 'sent', (e: any) => e.code || e.message);
-        expect({ offline, verdict, blocked: nativeWriteRecoveryState(second.db).blocked }, 'nothing journaled while the marker was pending ➜ nothing to block')
+        expect({ offline, verdict, blocked: nativeWriteRecoveryState(second.db as any).blocked }, 'nothing journaled while the marker was pending ➜ nothing to block')
             .toEqual({ offline: { sent: [], rows: 0 }, verdict: 'sent', blocked: 0 });
         resetZtoTrashMode();
         attachZtoTrashModeListener(firebaseState.dbListenerGeneration);
@@ -991,7 +991,7 @@ describe('FIXSHOP-3 review 4 ៖ rollout before the rules · advisory writes · 
                 throw new SbRpcError('new row violates rules', '42501', 403, '');
             }
             return { ok: true, docs: [], now: Date.now() };
-        } }, hook, { writeJournal: journal, retryStepsMs: [5], pollFallbackMs: 600000 });
+        } } as any, hook as any, { writeJournal: journal, retryStepsMs: [5], pollFallbackMs: 600000 } as any);
         sb.setTenantTopic('zoe:A'); sb.setAuthed(true, 'project|user');
         for (let i = 0; i < 60; i++) await Promise.resolve();
         appLocalStore.setItem('zoew_firebase_config', JSON.stringify({ supabaseUrl: SB_URL, supabaseKey: 'sb_publishable_x' }));
@@ -1011,7 +1011,7 @@ describe('FIXSHOP-3 review 4 ៖ rollout before the rules · advisory writes · 
         sb.close('test');
         const legacy = sent.find((w) => w.path === ZTO_TRASH_MODE_PATH + '/palmAt');
         const next: any = createSupabaseDatabase({ subscribe: () => () => {}, rpc: async (fn: string) => (fn === 'zoe_write_v2'
-            ? { ok: true, docs: [], now: Date.now() } : { ...pull, now: Date.now() }) }, hooks(), { writeJournal: journal });
+            ? { ok: true, docs: [], now: Date.now() } : { ...pull, now: Date.now() }) } as any, hooks() as any, { writeJournal: journal } as any);
         next.setTenantTopic('zoe:A'); next.setAuthed(true, 'project|user');
         for (let i = 0; i < 60; i++) await Promise.resolve();
         const later = await next.set(next.ref('zoew_settings/exchange_rate'), 4200).then(() => 'sent', (e: any) => e.code || e.message);
@@ -1045,7 +1045,7 @@ describe('FIXSHOP-3 review 4 ៖ rollout before the rules · advisory writes · 
             for (let i = 0; i < 40; i++) await new Promise((r) => setTimeout(r, 0));
             const later = await sdk.set(sdk.ref(ndb, 'zoew_settings/exchange_rate'), 4300).then(() => 'sent', (e: any) => e.code || e.message);
             const money = ((window as any).ZoeErrors.capture as any).mock.calls.filter((c: any) => c[1] && c[1].zone === 'money');
-            expect({ blocked: nativeWriteRecoveryState(ndb).blocked, later, money: money.length }).toEqual({ blocked: 0, later: 'sent', money: 0 });
+            expect({ blocked: nativeWriteRecoveryState(ndb as any).blocked, later, money: money.length }).toEqual({ blocked: 0, later: 'sent', money: 0 });
         });
     }
 
@@ -1272,7 +1272,7 @@ describe('FIXSHOP-3 review 5 ៖ advisory transactions on Firebase · late refus
             expect(markZtoTrashMode('palm')).toBe(true);
             await vi.advanceTimersByTimeAsync(20 * 60 * 1000);
             const later = await laterWrite(l);
-            expect({ reads, outcome: thrown[0] && thrown[0].txOutcome, money: money(), blocked: nativeWriteRecoveryState(l.db).blocked, rows: journalRows().length, later })
+            expect({ reads, outcome: thrown[0] && thrown[0].txOutcome, money: money(), blocked: nativeWriteRecoveryState(l.db as any).blocked, rows: journalRows().length, later })
                 .toEqual({ reads: 0, outcome: 'not-applied', money: 0, blocked: 0, rows: 0, later: 'sent' });
         } finally { vi.useRealTimers(); }
     });
@@ -1286,7 +1286,7 @@ describe('FIXSHOP-3 review 5 ៖ advisory transactions on Firebase · late refus
             const l = lab(failing(thrown, disconnect));
             const verdict = l.sdk.runTransaction(l.sdk.ref(l.db, 'zoew_settings/review5_control'), () => 7).then(() => 'sent', (e: any) => e.txOutcome);
             await vi.advanceTimersByTimeAsync(20 * 60 * 1000);
-            expect({ reads, outcome: await verdict, money: money(), blocked: nativeWriteRecoveryState(l.db).blocked, rows: journalRows().length })
+            expect({ reads, outcome: await verdict, money: money(), blocked: nativeWriteRecoveryState(l.db as any).blocked, rows: journalRows().length })
                 .toEqual({ reads: 30, outcome: 'unknown', money: 1, blocked: 0, rows: 0 });
             expect(await laterWrite(l)).toBe('sent');
         } finally { vi.useRealTimers(); }
@@ -1297,8 +1297,8 @@ describe('FIXSHOP-3 review 5 ៖ advisory transactions on Firebase · late refus
         const l = lab(async () => { throw new Error('unused'); });
         l.raw.update.mockRejectedValueOnce(disconnect());
         const outcome = await l.sdk.set(l.sdk.ref(l.db, 'zoew_settings/exchange_rate'), 4300).then(() => 'sent', () => 'rejected');
-        await vi.waitFor(() => expect(nativeWriteRecoveryState(l.db).deferred).toBe(true));
-        expect({ outcome, blocked: nativeWriteRecoveryState(l.db).blocked, rows: journalRows().length }).toEqual({ outcome: 'rejected', blocked: 0, rows: 1 });
+        await vi.waitFor(() => expect(nativeWriteRecoveryState(l.db as any).deferred).toBe(true));
+        expect({ outcome, blocked: nativeWriteRecoveryState(l.db as any).blocked, rows: journalRows().length }).toEqual({ outcome: 'rejected', blocked: 0, rows: 1 });
     });
 
     for (const cut of ['reconfig', 'logout'] as const) {
@@ -1329,7 +1329,7 @@ describe('FIXSHOP-3 review 5 ៖ advisory transactions on Firebase · late refus
                 }
                 firebaseState.authGeneration++;
                 const later = await laterWrite(next);
-                expect({ ...atCut, later, blocked: nativeWriteRecoveryState(next.db).blocked })
+                expect({ ...atCut, later, blocked: nativeWriteRecoveryState(next.db as any).blocked })
                     .toEqual({ outcome: 'not-applied', money: 0, rows: 0, later: 'sent', blocked: 0 });
             } finally { vi.useRealTimers(); }
         });
@@ -1342,7 +1342,7 @@ describe('FIXSHOP-3 review 5 ៖ advisory transactions on Firebase · late refus
             expect(markZtoTrashMode('palm')).toBe(true);
             await settle();
             const later = await laterWrite(l);
-            expect({ outcome: thrown[0] && thrown[0].txOutcome, money: money(), blocked: nativeWriteRecoveryState(l.db).blocked, rows: journalRows().length, later },
+            expect({ outcome: thrown[0] && thrown[0].txOutcome, money: money(), blocked: nativeWriteRecoveryState(l.db as any).blocked, rows: journalRows().length, later },
                 'an error the app cannot annotate (frozen) is still dropped by the journal')
                 .toEqual({ outcome: reason === 'frozen' ? undefined : 'not-applied', money: 0, blocked: 0, rows: 0, later: 'sent' });
         });
@@ -1354,7 +1354,7 @@ describe('FIXSHOP-3 review 5 ៖ advisory transactions on Firebase · late refus
         expect(markZtoTrashMode('palm')).toBe(true);
         await settle();
         const later = await laterWrite(l);
-        expect({ code: thrown[0] && thrown[0].code, outcome: thrown[0] && thrown[0].txOutcome, blocked: nativeWriteRecoveryState(l.db).blocked, rows: journalRows().length, later })
+        expect({ code: thrown[0] && thrown[0].code, outcome: thrown[0] && thrown[0].txOutcome, blocked: nativeWriteRecoveryState(l.db as any).blocked, rows: journalRows().length, later })
             .toEqual({ code: 'PERMISSION_DENIED', outcome: undefined, blocked: 0, rows: 0, later: 'sent' });
     });
 

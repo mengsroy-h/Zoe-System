@@ -56,7 +56,7 @@ beforeEach(() => {
     firebaseState.auth = null;
     firebaseState.db = {} as any;
     expect(acceptServerClockOffset(0, Object.freeze({ epochMs: Date.now(), wallMs: Date.now(),
-        monotonicMs: performance.now(), uncertaintyMs: 0, source: 'nonce', generation: 0 }), false)).toBe(true);
+        monotonicMs: performance.now(), uncertaintyMs: 0, source: 'nonce', generation: 0 }) as any, false)).toBe(true);
     firebaseState.auth = { currentUser: { uid: 'observer-test' } } as any;
     acceptFixtureSession();
     firebaseState.sessionExpiryCheck = 'unverified';
@@ -141,7 +141,7 @@ it('នាឡិកាបាត់ trust ពិត៖ sample ថ្មី និ
     expect(sessionUserActionAllowed('showMoreHistoryRows')).toBe(false);
     step(() => {
         expect(acceptServerClockOffset(0, Object.freeze({ epochMs: Date.now(), wallMs: Date.now(),
-            monotonicMs: performance.now(), uncertaintyMs: 0, source: 'nonce', generation: 1 }), false)).toBe(true);
+            monotonicMs: performance.now(), uncertaintyMs: 0, source: 'nonce', generation: 1 }) as any, false)).toBe(true);
         firebaseState.sessionExpiryCheck = 'live';
     });
     initialObservations();

@@ -39,7 +39,7 @@ describe('A753 ៖ Supabase realtime ៖ broadcast ពី subscription ចាស
     it('subscription ចាស់ផ្ញើ broadcast យឺត ➜ គ្មានការទាញ · subscription បច្ចុប្បន្ន ➜ ទាញ ១', async () => {
         vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true });
         const fake = fakeTransport();
-        const db: any = createSupabaseDatabase(fake.transport, hooks(), { deltaPull: true, pollFallbackMs: 600000, retryStepsMs: [10], rpcTimeoutMs: 5000 });
+        const db: any = createSupabaseDatabase(fake.transport as any, hooks() as any, { deltaPull: true, pollFallbackMs: 600000, retryStepsMs: [10], rpcTimeoutMs: 5000 });
         db.onValue(db.ref('zoew_settings'), () => {});
         try {
             db.setTenantTopic('zoe:tenant-rt');

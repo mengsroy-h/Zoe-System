@@ -375,9 +375,9 @@ describe('⛔ ការចុះឈ្មោះ push ធ្លាក់ ឬប�
                 return { remove: async () => { live[name]--; } };
             }
         };
-        await ensureNativePushListeners(plugin);
+        await ensureNativePushListeners(plugin as any);
         expect(pushRuntime.nativeListeners, 'លក្ខខណ្ឌចាំបាច់ ៖ លើកទីមួយបរាជ័យ').toBe(false);
-        await ensureNativePushListeners(plugin);
+        await ensureNativePushListeners(plugin as any);
         expect(pushRuntime.nativeListeners).toBe(true);
         expect(live).toEqual({ registration: 1, registrationError: 1, pushNotificationActionPerformed: 1, pushNotificationReceived: 1 });
     });

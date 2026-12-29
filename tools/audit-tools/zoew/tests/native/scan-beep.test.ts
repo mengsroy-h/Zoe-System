@@ -16,7 +16,7 @@ it('APK ➜ សម្លេងពី native plugin ម្តង គ្មាន 
 it('web ➜ ប្រើ gain ពេញដោយគ្មាន native plugin ហើយកាត់ node ក្រោយសម្លេងចប់', () => {
     const gain = { gain: { setValueAtTime: vi.fn(), linearRampToValueAtTime: vi.fn() }, connect: vi.fn(), disconnect: vi.fn() };
     const osc: any = { frequency: {}, connect: vi.fn(), start: vi.fn(), stop: vi.fn(), disconnect: vi.fn() };
-    executeBeepSound({ state: 'running', currentTime: 4, destination: {}, createOscillator: () => osc, createGain: () => gain });
+    executeBeepSound({ state: 'running', currentTime: 4, destination: {}, createOscillator: () => osc, createGain: () => gain } as any);
     expect(gain.gain.linearRampToValueAtTime).toHaveBeenCalledWith(1, 4.01);
     expect(osc.stop).toHaveBeenCalledWith(4.15);
     osc.onended();
@@ -27,7 +27,7 @@ it('APK ចាស់គ្មាន plugin ➜ fallback web beep ម្តង �
     (window as any).Capacitor = { isNativePlatform: () => true, getPlatform: () => 'android' };
     h.play.mockRejectedValue(new Error('not implemented'));
     const stop = vi.fn();
-    uiState.globalAudioCtx = { state: 'running', currentTime: 0, destination: {}, createOscillator: () => ({ frequency: {}, connect() {}, start() {}, stop }), createGain: () => ({ gain: { setValueAtTime() {}, linearRampToValueAtTime() {} }, connect() {} }) };
+    uiState.globalAudioCtx = { state: 'running', currentTime: 0, destination: {}, createOscillator: () => ({ frequency: {}, connect() {}, start() {}, stop }), createGain: () => ({ gain: { setValueAtTime() {}, linearRampToValueAtTime() {} }, connect() {} }) } as any;
     playBeep();
     await vi.waitFor(() => expect(stop).toHaveBeenCalledOnce());
 });
@@ -37,16 +37,16 @@ it('web ៖ scan ជាប់គ្នាមិនបង្កើតសម្ល
         const osc = { frequency: {}, connect: vi.fn(), start: vi.fn(), stop: vi.fn(), disconnect: vi.fn(), onended: null };
         nodes.push(osc); return osc;
     }), createGain: () => ({ gain: { setValueAtTime: vi.fn(), linearRampToValueAtTime: vi.fn() }, connect: vi.fn(), disconnect: vi.fn() }) };
-    executeBeepSound(ctx);
+    executeBeepSound(ctx as any);
     ctx.currentTime = 4.04;
-    executeBeepSound(ctx);
+    executeBeepSound(ctx as any);
     expect(ctx.createOscillator).toHaveBeenCalledTimes(1);
     ctx.currentTime = 4.16;
-    executeBeepSound(ctx);
+    executeBeepSound(ctx as any);
     expect(ctx.createOscillator).toHaveBeenCalledTimes(2);
     nodes[0].onended();
     ctx.currentTime = 4.17;
-    executeBeepSound(ctx);
+    executeBeepSound(ctx as any);
     expect(ctx.createOscillator).toHaveBeenCalledTimes(2);
     nodes[1].onended();
     expect(nodes.every((node) => node.disconnect.mock.calls.length === 1)).toBe(true);
@@ -55,10 +55,10 @@ it('web ៖ resume កំពុងរង់ចាំប្រើតែមួយ 
     let resolve!: () => void;
     const old = { state: 'suspended', resume: vi.fn(() => new Promise<void>((r) => { resolve = r; })) };
     const create = vi.fn();
-    uiState.globalAudioCtx = old;
+    uiState.globalAudioCtx = old as any;
     playBeep(); playBeep();
     expect(old.resume).toHaveBeenCalledTimes(1);
-    uiState.globalAudioCtx = { state: 'running', currentTime: 0, createOscillator: create };
+    uiState.globalAudioCtx = { state: 'running', currentTime: 0, createOscillator: create } as any;
     resolve();
     await Promise.resolve(); await Promise.resolve();
     expect(create).not.toHaveBeenCalled();

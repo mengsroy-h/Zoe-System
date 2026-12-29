@@ -15,12 +15,12 @@ const settle = async () => {
 };
 const trust = () => acceptServerClockOffset(0, null, false);
 function interval(lower = START - 1000, upper = START + 1000) {
-  expect(acceptServerClockOffset(0, Object.freeze({ epochMs: lower, estimateEpochMs: START, uncertaintyMs: upper - lower, wallMs: wall, monotonicMs: mono }), false)).toBe(true);
+  expect(acceptServerClockOffset(0, Object.freeze({ epochMs: lower, estimateEpochMs: START, uncertaintyMs: upper - lower, wallMs: wall, monotonicMs: mono }) as any, false)).toBe(true);
 }
 function start(get: any = vi.fn(async () => ({ val: () => ({ fresh: { uid: 'u', at: START } }) })), update = vi.fn(async (..._args: any[]) => {})) {
   const database = firebaseState.db;
   const sdk = { ref: (_db: any, p = '') => 'https://example.test/' + p, get, update, runTransaction: vi.fn() };
-  const api = createNativeWriteRecovery(sdk, { currentUser: { uid: 'u' } }, firebaseState.db, () => live && firebaseState.db === database, () => {}, () => ({ watch: () => () => {} }));
+  const api = createNativeWriteRecovery(sdk as any, { currentUser: { uid: 'u' } } as any, firebaseState.db, () => live && firebaseState.db === database, () => {}, (() => ({ watch: () => () => {} })) as any);
   return { api, sdk };
 }
 async function row(age = DAY) {
@@ -89,13 +89,13 @@ it('កុំ replay ពេល clock មិនប្រាកដហើយ sync �
 it('កុំ purge ក្រោយ clock មិនប្រាកដក្នុងការអាន ហើយរក្សាសិទ្ធិសាកវិញ', async () => {
   trust(); const get = vi.fn(async () => { wall += 3 * DAY; serverClockIsTrustworthy(); trust(); return { val: () => ({ old: { uid: 'u', at: START - 3 * DAY } }) }; });
   const { sdk } = start(get); await settle(); expect(sdk.update).not.toHaveBeenCalled();
-  expect(nativeWriteRecoveryState(firebaseState.db).purged).toBe(false);
+  expect((nativeWriteRecoveryState(firebaseState.db) as any).purged).toBe(false);
   expect(Object.keys(localStorage).filter(k => k.startsWith('zoew_receipt_purge_v1:'))).toHaveLength(0);
 });
 it('write ដែលអនុញ្ញាតនៅបន្ត តែ clock មិនប្រាកដមិនបង្កើតអាយុ replay', async () => {
   const update = vi.fn(() => new Promise<void>(() => {}));
   const { api } = start(undefined, update); await settle();
-  void api.mutate('set', 'https://example.test/business/value', 99); await settle();
+  void api.mutate('set', 'https://example.test/business/value' as any, 99); await settle();
   expect(update).toHaveBeenCalledTimes(1); expect(lab.put.mock.calls[0][0].queuedAt).toBe(0);
 });
 it('clock មិនប្រាកដក្នុង digest ដកសិទ្ធិ queuedAt មិនទម្លាក់ write ដែលអនុញ្ញាត', async () => {
@@ -103,7 +103,7 @@ it('clock មិនប្រាកដក្នុង digest ដកសិទ្�
   vi.spyOn(webcrypto.subtle, 'digest').mockImplementation(async (...args) => { wall += DAY; serverClockIsTrustworthy(); trust(); return digest(...args); });
   const update = vi.fn(() => new Promise<void>(() => {}));
   const { api } = start(undefined, update); await settle();
-  void api.mutate('set', 'https://example.test/business/value', 99); await settle();
+  void api.mutate('set', 'https://example.test/business/value' as any, 99); await settle();
   expect(update).toHaveBeenCalledTimes(1); expect(lab.put.mock.calls[0][0].queuedAt).toBe(0);
 });
 it('anchor ដែលស្គាល់អនុញ្ញាត replay ដោយមិនទាមទារ cleanup connection ហើយ sample ធម្មតាមិនកាត់', async () => {
@@ -123,6 +123,6 @@ it('purge ផ្ទៀង lease រវាង batch ហើយដោះ latch ន�
   const update = vi.fn(async () => { wall += DAY; serverClockIsTrustworthy(); trust(); });
   const { sdk } = start(vi.fn(async () => ({ val: () => receipts })), update); await settle();
   expect(sdk.update).toHaveBeenCalledTimes(1);
-  expect(nativeWriteRecoveryState(firebaseState.db).purged).toBe(false);
+  expect((nativeWriteRecoveryState(firebaseState.db) as any).purged).toBe(false);
   expect(Object.keys(localStorage).filter(k => k.startsWith('zoew_receipt_purge_v1:'))).toHaveLength(0);
 });

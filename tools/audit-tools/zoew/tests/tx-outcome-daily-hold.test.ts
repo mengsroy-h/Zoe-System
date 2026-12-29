@@ -80,7 +80,7 @@ describe('A699 ៖ transaction លើថ្ងៃក្រៅបង្អួច 
     it('⛔ ដកលុយថ្ងៃចាស់ ខណៈថ្ងៃចាស់មិនទាន់ទាញ ➜ ត្រូវឃើញតម្លៃពិត ហើយ commit (មិនមែន null ➜ បោះបង់ក្នុងម៉ាស៊ីន)', async () => {
         const server = { 'zoew_daily_revenue_cod_dod/2026-06-10': { codDollar: 5 } };
         const sdk = localFirstSdk(server);
-        const result: any = await runTransactionResolved(sdk, makeRef('zoew_daily_revenue_cod_dod/2026-06-10'), deduct, undefined);
+        const result: any = await runTransactionResolved(sdk as any, makeRef('zoew_daily_revenue_cod_dod/2026-06-10') as any, deduct, undefined);
         expect(sdk.seen[0]).toEqual({ codDollar: 5 });
         expect(result.committed).toBe(true);
         expect(server['zoew_daily_revenue_cod_dod/2026-06-10']).toEqual({ codDollar: 4 });
@@ -90,8 +90,8 @@ describe('A699 ៖ transaction លើថ្ងៃក្រៅបង្អួច 
     it('⛔ «យករួច» ថ្ងៃចាស់ (zoew_daily_pickup_cod_dod) និងផ្លូវកូនក្រោមថ្ងៃ ➜ ឃើញតម្លៃពិតដូចគ្នា', async () => {
         const server = { 'zoew_daily_pickup_cod_dod/2026-06-10': { codDollar: 3 }, 'zoew_daily_revenue_cod_dod/2026-06-10/ded/t1': { codDollar: 2 } };
         const sdk = localFirstSdk(server);
-        const a: any = await runTransactionResolved(sdk, makeRef('zoew_daily_pickup_cod_dod/2026-06-10'), deduct, undefined);
-        const b: any = await runTransactionResolved(sdk, makeRef('zoew_daily_revenue_cod_dod/2026-06-10/ded/t1'), deduct, undefined);
+        const a: any = await runTransactionResolved(sdk as any, makeRef('zoew_daily_pickup_cod_dod/2026-06-10') as any, deduct, undefined);
+        const b: any = await runTransactionResolved(sdk as any, makeRef('zoew_daily_revenue_cod_dod/2026-06-10/ded/t1') as any, deduct, undefined);
         expect([a.committed, b.committed]).toEqual([true, true]);
         expect(sdk.active()).toBe(0);
     });
@@ -99,20 +99,20 @@ describe('A699 ៖ transaction លើថ្ងៃក្រៅបង្អួច 
     it('ថ្ងៃក្នុងបង្អួច ឬថ្ងៃចាស់ទាញរួច (ready) ឬបង្អួចបិទ ➜ មិនភ្ជាប់អ្វីបន្ថែម', async () => {
         const server = { 'zoew_daily_revenue_cod_dod/2026-12-10': { codDollar: 5 }, 'zoew_daily_revenue_cod_dod/2026-06-10': { codDollar: 5 }, 'zoew_monthly_revenue_cod_dod/2026-06': { codDollar: 5 } };
         const sdk = localFirstSdk(server);
-        await runTransactionResolved(sdk, makeRef('zoew_daily_revenue_cod_dod/2026-12-10'), (v: any) => v, undefined);
-        await runTransactionResolved(sdk, makeRef('zoew_monthly_revenue_cod_dod/2026-06'), (v: any) => v, undefined);
+        await runTransactionResolved(sdk as any, makeRef('zoew_daily_revenue_cod_dod/2026-12-10') as any, (v: any) => v, undefined);
+        await runTransactionResolved(sdk as any, makeRef('zoew_monthly_revenue_cod_dod/2026-06') as any, (v: any) => v, undefined);
         firebaseState.dailyArchiveState = 'ready';
-        await runTransactionResolved(sdk, makeRef('zoew_daily_revenue_cod_dod/2026-06-10'), (v: any) => v, undefined);
+        await runTransactionResolved(sdk as any, makeRef('zoew_daily_revenue_cod_dod/2026-06-10') as any, (v: any) => v, undefined);
         firebaseState.dailyArchiveState = 'pending';
         firebaseState.dailyWindowFrom = '';
-        await runTransactionResolved(sdk, makeRef('zoew_daily_revenue_cod_dod/2026-06-10'), (v: any) => v, undefined);
+        await runTransactionResolved(sdk as any, makeRef('zoew_daily_revenue_cod_dod/2026-06-10') as any, (v: any) => v, undefined);
         expect(sdk.listens()).toBe(0);
     });
 
     it('ការអានថ្ងៃចាស់ត្រូវបដិសេធ ➜ transaction បរាជ័យដោយកំហុសនោះ មិនដំណើរការ updater លើ null', async () => {
         const denied = Object.assign(new Error('permission_denied'), { code: 'PERMISSION_DENIED' });
         const sdk = localFirstSdk({ 'zoew_daily_revenue_cod_dod/2026-06-10': { codDollar: 5 } }, { failListen: denied });
-        await expect(runTransactionResolved(sdk, makeRef('zoew_daily_revenue_cod_dod/2026-06-10'), deduct, undefined)).rejects.toBe(denied);
+        await expect(runTransactionResolved(sdk as any, makeRef('zoew_daily_revenue_cod_dod/2026-06-10') as any, deduct, undefined)).rejects.toBe(denied);
         expect(sdk.seen).toEqual([]);
         expect(sdk.active()).toBe(0);
     });
@@ -125,7 +125,7 @@ describe('A699 ៖ transaction លើថ្ងៃក្រៅបង្អួច 
         const sdk = localFirstSdk(server);
         const ref = makeRef(path);
         const release = txTrackResolving(txPathKey(txRestUrl(ref)), new Error('disconnect'));
-        const run: any = runTransactionResolved(sdk, ref, deduct, undefined);
+        const run: any = runTransactionResolved(sdk as any, ref as any, deduct, undefined);
         await Promise.resolve();
         firebaseState.dailyArchiveState = 'failed';
         release();
@@ -160,11 +160,11 @@ describe('A699 ៖ transaction លើថ្ងៃក្រៅបង្អួច 
         const ref = { ...makeRef(path), toString: () => scope + '/' + path };
         const owner = { tenant, actorUid, tokenRealm: async () => tenant };
         const refused = localFirstSdk(server, { failListen: new Error('permission_denied') });
-        await expect(executeNativePickupReset(refused, ref, request, () => true, owner)).rejects.toMatchObject({ txOutcome: 'not-applied' });
+        await expect(executeNativePickupReset(refused as any, ref as any, request as any, () => true, owner)).rejects.toMatchObject({ txOutcome: 'not-applied' });
         expect(refused.seen).toEqual([]);
         expect(server[path]).toEqual(basis);
         const sdk = localFirstSdk(server);
-        const result: any = await executeNativePickupReset(sdk, ref, request, () => true, owner);
+        const result: any = await executeNativePickupReset(sdk as any, ref as any, request as any, () => true, owner);
         expect(sdk.seen[0]).toEqual(basis);
         expect(result.committed).toBe(true);
         expect(server[path]).toMatchObject(desired);
@@ -182,7 +182,7 @@ describe('A700 ៖ ការរង់ចាំថ្ងៃចាស់ មិន
         };
         const updater = vi.fn(deduct);
         let settled: any = null;
-        const run = Promise.resolve(runTransactionResolved(sdk as any, makeRef('zoew_daily_revenue_cod_dod/2026-06-10'), updater, undefined))
+        const run = Promise.resolve(runTransactionResolved(sdk as any, makeRef('zoew_daily_revenue_cod_dod/2026-06-10') as any, updater, undefined))
             .then((v) => { settled = { v }; }, (e) => { settled = { e }; });
         await Promise.resolve();
         expect(sdk.onValue).toHaveBeenCalledTimes(1);

@@ -50,13 +50,13 @@ afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe('native pickup reset fixed-attempt boundary', () => {
     it('exposes dedicated execute and read-only status without generic replay', () => {
-        const sdk = withTransactionOutcomeResolution({ runTransaction() {} });
+        const sdk = withTransactionOutcomeResolution({ runTransaction() {} } as any);
         expect(typeof sdk.executePickupReset).toBe('function');
         expect(typeof sdk.pickupResetStatus).toBe('function');
     });
     it('commits one original fixed CAS with its exact APPLIED receipt', async () => {
         const original = await request();
-        const result = await executeNativePickupReset(raw, ref, original, () => current, owner);
+        const result = await executeNativePickupReset(raw, ref as any, original as any, () => current, owner);
         expect(result.committed).toBe(true);
         expect(result.pickupReset).toMatchObject({ attemptId: original.attemptId, actorUid, tenant, beforeRevision: 4, afterRevision: 5, beforeEpoch: 2, afterEpoch: 3 });
         expect(server).toEqual({ ...desired(), pickupResetApplied: result.pickupReset });
@@ -67,7 +67,7 @@ describe('native pickup reset fixed-attempt boundary', () => {
         const original = await request();
         server.pickupRevision++;
         const before = copy(server);
-        expect((await executeNativePickupReset(raw, ref, original, () => current, owner)).committed).toBe(false);
+        expect((await executeNativePickupReset(raw, ref as any, original as any, () => current, owner)).committed).toBe(false);
         expect(server).toEqual(before);
         expect(raw.runTransaction).toHaveBeenCalledTimes(1);
     });
@@ -75,33 +75,33 @@ describe('native pickup reset fixed-attempt boundary', () => {
         const original = await request();
         if (field === 'nonce') original.context.nonce += '-changed';
         else original[field] += '-changed';
-        await expect(executeNativePickupReset(raw, ref, original, () => current, owner)).rejects.toMatchObject({ txOutcome: 'not-applied' });
+        await expect(executeNativePickupReset(raw, ref as any, original as any, () => current, owner)).rejects.toMatchObject({ txOutcome: 'not-applied' });
         expect(raw.runTransaction).not.toHaveBeenCalled();
         expect(reads).not.toHaveBeenCalled();
     });
     it('refuses a token from another project before native dispatch', async () => {
-        await expect(executeNativePickupReset(raw, ref, await request(), () => current, { ...owner, tokenRealm: async () => 'foreign-project' })).rejects.toMatchObject({ txOutcome: 'not-applied' });
+        await expect(executeNativePickupReset(raw, ref as any, (await request()) as any, () => current, { ...owner, tokenRealm: async () => 'foreign-project' })).rejects.toMatchObject({ txOutcome: 'not-applied' });
         expect(raw.runTransaction).not.toHaveBeenCalled();
         expect(reads).not.toHaveBeenCalled();
     });
     it('keeps missing token-project evidence UNKNOWN for status', async () => {
-        expect(await nativePickupResetStatus(ref, await request(), () => current, { ...owner, tokenRealm: undefined })).toEqual({ outcome: 'unknown', pickupReset: null });
+        expect(await nativePickupResetStatus(ref as any, (await request()) as any, () => current, { ...owner, tokenRealm: undefined })).toEqual({ outcome: 'unknown', pickupReset: null });
         expect(raw.runTransaction).not.toHaveBeenCalled();
         expect(reads).not.toHaveBeenCalled();
     });
     it('refuses a different physical day path before any write', async () => {
-        await expect(executeNativePickupReset(raw, { toString: () => scope + '/zoew_daily_pickup_cod_dod/2026-11-02' }, await request(), () => current, owner)).rejects.toMatchObject({ txOutcome: 'not-applied' });
+        await expect(executeNativePickupReset(raw, { toString: () => scope + '/zoew_daily_pickup_cod_dod/2026-11-02' } as any, (await request()) as any, () => current, owner)).rejects.toMatchObject({ txOutcome: 'not-applied' });
         expect(raw.runTransaction).not.toHaveBeenCalled();
     });
     it('refuses a stale owner before dispatch', async () => {
         const original = await request(); current = false;
-        await expect(executeNativePickupReset(raw, ref, original, () => current, owner)).rejects.toMatchObject({ txOutcome: 'not-applied' });
+        await expect(executeNativePickupReset(raw, ref as any, original as any, () => current, owner)).rejects.toMatchObject({ txOutcome: 'not-applied' });
         expect(raw.runTransaction).not.toHaveBeenCalled();
     });
     it('resolves lost ACK only through exact read-only retained proof', async () => {
         const original = await request();
         raw.runTransaction.mockImplementationOnce(async (_ref, updater) => { server = updater(copy(server)); throw new Error('disconnect'); });
-        const result = await executeNativePickupReset(raw, ref, original, () => current, owner);
+        const result = await executeNativePickupReset(raw, ref as any, original as any, () => current, owner);
         expect(result.committed).toBe(true);
         expect(result.pickupReset.attemptId).toBe(original.attemptId);
         expect(result.snapshot).toBeUndefined();
@@ -118,7 +118,7 @@ describe('native pickup reset fixed-attempt boundary', () => {
             if (fault === 'refused') reads.mockImplementation(async () => new Response('', { status: 403 }));
             throw new Error('disconnect');
         });
-        await expect(executeNativePickupReset(raw, ref, original, () => current, owner)).rejects.toMatchObject({ txOutcome: 'unknown' });
+        await expect(executeNativePickupReset(raw, ref as any, original as any, () => current, owner)).rejects.toMatchObject({ txOutcome: 'unknown' });
         expect(raw.runTransaction).toHaveBeenCalledTimes(1);
     });
     it('treats SDK false after a proposal as APPLIED only with authoritative retained proof', async () => {
@@ -127,7 +127,7 @@ describe('native pickup reset fixed-attempt boundary', () => {
             server = updater(copy(server));
             return { committed: false, snapshot: { val: () => copy(server) } };
         });
-        const result = await executeNativePickupReset(raw, ref, original, () => current, owner);
+        const result = await executeNativePickupReset(raw, ref as any, original as any, () => current, owner);
         expect(result.committed).toBe(true);
         expect(result.pickupReset.attemptId).toBe(original.attemptId);
         expect(result.snapshot).toBeUndefined();
@@ -140,7 +140,7 @@ describe('native pickup reset fixed-attempt boundary', () => {
             updater(copy(server));
             return { committed: false, snapshot: { val: () => copy(server) } };
         });
-        await expect(executeNativePickupReset(raw, ref, original, () => current, owner)).resolves.toMatchObject({ committed: false });
+        await expect(executeNativePickupReset(raw, ref as any, original as any, () => current, owner)).resolves.toMatchObject({ committed: false });
         expect(reads).toHaveBeenCalledTimes(1);
         expect(raw.runTransaction).toHaveBeenCalledTimes(1);
     });
@@ -151,7 +151,7 @@ describe('native pickup reset fixed-attempt boundary', () => {
             server = { ...copy(server), pickupRevision: (server.pickupRevision || 0) + 2, pickupResetEpoch: (server.pickupResetEpoch || 0) + 1 };
             return { committed: false, snapshot: { val: () => copy(server) } };
         });
-        await expect(executeNativePickupReset(raw, ref, original, () => current, owner)).rejects.toMatchObject({ txOutcome: 'unknown' });
+        await expect(executeNativePickupReset(raw, ref as any, original as any, () => current, owner)).rejects.toMatchObject({ txOutcome: 'unknown' });
         expect(reads).toHaveBeenCalledTimes(1);
         expect(raw.runTransaction).toHaveBeenCalledTimes(1);
     });
@@ -161,7 +161,7 @@ describe('native pickup reset fixed-attempt boundary', () => {
             server = updater(copy(server)); current = false;
             return { committed: true, snapshot: { val: () => copy(server) } };
         });
-        await expect(executeNativePickupReset(raw, ref, original, () => current, { ...owner, sessionCurrent: () => true })).rejects.toMatchObject({ txOutcome: 'unknown' });
+        await expect(executeNativePickupReset(raw, ref as any, original as any, () => current, { ...owner, sessionCurrent: () => true })).rejects.toMatchObject({ txOutcome: 'unknown' });
         expect(reads).not.toHaveBeenCalled();
     });
     it('retains exact old ACK proof after session ends without a snapshot or another read', async () => {
@@ -170,7 +170,7 @@ describe('native pickup reset fixed-attempt boundary', () => {
             server = updater(copy(server)); current = false;
             return { committed: true, snapshot: { val: () => copy(server) } };
         });
-        const result = await executeNativePickupReset(raw, ref, original, () => current, owner);
+        const result = await executeNativePickupReset(raw, ref as any, original as any, () => current, owner);
         expect(result).toEqual({ committed: true, pickupReset: server.pickupResetApplied, txOutcome: 'applied' });
         expect(result.snapshot).toBeUndefined();
         expect(raw.runTransaction).toHaveBeenCalledTimes(1);
@@ -181,7 +181,7 @@ describe('native pickup reset fixed-attempt boundary', () => {
         const receipt = pickupResetAppliedReceipt(tenant, actorUid, original.context, original.attemptId, original.casText, 'native-day');
         server = { ...desired(), pickupResetApplied: receipt, pickupRevision: 6, packagesPickedUp: 1, pickedUpPhones: { newer: 1 }, pickedUpBarcodes: { SYNTHETIC_NEW: 'newer' } };
         const before = copy(server);
-        expect(await nativePickupResetStatus(ref, original, () => current, owner)).toEqual({ outcome: 'applied', pickupReset: receipt });
+        expect(await nativePickupResetStatus(ref as any, original as any, () => current, owner)).toEqual({ outcome: 'applied', pickupReset: receipt });
         expect(server).toEqual(before);
         expect(raw.runTransaction).not.toHaveBeenCalled();
     });
@@ -190,7 +190,7 @@ describe('native pickup reset fixed-attempt boundary', () => {
         if (fault === 'stale') current = false;
         if (fault === 'invalid') original.context.nonce += '-changed';
         const statusRef = fault === 'wrong-day' ? { toString: () => scope + '/zoew_daily_pickup_cod_dod/2026-11-02' } : ref;
-        expect(await nativePickupResetStatus(statusRef, original, () => current, owner)).toEqual({ outcome: 'unknown', pickupReset: null });
+        expect(await nativePickupResetStatus(statusRef as any, original as any, () => current, owner)).toEqual({ outcome: 'unknown', pickupReset: null });
         expect(raw.runTransaction).not.toHaveBeenCalled();
     });
 });

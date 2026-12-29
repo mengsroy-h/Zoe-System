@@ -225,14 +225,14 @@ it('Supabase owned proxy រក្សា tenant ដើម និង operation re
     const execute = vi.fn(async (_ref, sent, current, owner) => { expect(current()).toBe(true); expect(sent).toEqual(req); expect(owner.tenant).toBe(tenant); return { committed: true, pickupReset: proof }; });
     const status = vi.fn(async (_ref, sent, current, owner) => { expect(current()).toBe(true); expect(sent).toEqual(req); expect(owner.tenant).toBe(tenant); return { outcome: 'applied', pickupReset: proof }; });
     const sbSdk = withConnectionOwnership({ __supabase: true, getAuth: () => sbAuth, getDatabase: () => sbDb, ref: (_db, path) => ({ path }),
-        executePickupReset: execute, pickupResetStatus: status });
-    sbSdk.getAuth(sbApp); sbSdk.getDatabase(sbApp); const sbRef = sbSdk.ref(sbDb, 'zoew_daily_pickup_cod_dod/' + DAY);
+        executePickupReset: execute, pickupResetStatus: status } as any);
+    sbSdk.getAuth(sbApp as any); sbSdk.getDatabase(sbApp as any); const sbRef = sbSdk.ref(sbDb as any, 'zoew_daily_pickup_cod_dod/' + DAY);
     firebaseState.auth = sbAuth as any; firebaseState.db = sbDb as any; firebaseState.fb = sbSdk;
     firebaseState.firebaseConfig = sbApp.options;
     appLocalStore.setItem('zoew_firebase_config', JSON.stringify(sbApp.options));
     acceptFixtureSession();
-    expect(await sbSdk.executePickupReset(sbRef, req, () => true)).toEqual({ committed: true, pickupReset: proof });
-    expect(await sbSdk.pickupResetStatus(sbRef, req, () => true)).toEqual({ outcome: 'applied', pickupReset: proof });
+    expect(await sbSdk.executePickupReset(sbRef, req as any, () => true)).toEqual({ committed: true, pickupReset: proof });
+    expect(await sbSdk.pickupResetStatus(sbRef, req as any, () => true)).toEqual({ outcome: 'applied', pickupReset: proof });
     expect(execute).toHaveBeenCalledTimes(1); expect(status).toHaveBeenCalledTimes(1); expect(nativeToken).not.toHaveBeenCalled();
 });
 

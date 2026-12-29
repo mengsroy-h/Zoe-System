@@ -12,7 +12,8 @@ const network = source(path.join(root, 'src/services/network.ts'));
 const keygen = source(path.join(root, '../ZoeKeyGen/app.js'));
 function retryDeclaration(file: ts.SourceFile) {
     const node = file.statements.find((n) => ts.isFunctionDeclaration(n) && n.name?.text === 'retryAsync')!;
-    return node.getText(file).replace(/^export /, '');
+    // ⛔ type មិនមែនកូដ ៖ ដកវាចេញពី App ទាំងពីរតាម compiler តែមួយ រួចធៀប JavaScript គ្រប់តួអក្សរ។
+    return ts.transpileModule(node.getText(file).replace(/^export /, ''), { compilerOptions: { target: ts.ScriptTarget.ESNext, moduleDetection: ts.ModuleDetectionKind.Legacy, alwaysStrict: false } }).outputText.trim();
 }
 const keygenRetry = vm.runInNewContext('(' + retryDeclaration(keygen) + ')', { setTimeout: (...args: any[]) => (setTimeout as any)(...args) });
 

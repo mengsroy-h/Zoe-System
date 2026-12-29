@@ -20,14 +20,16 @@ import { lookupUrlSecretParams, lookupUrlSplitKey, lookupUrlWithKey } from '../s
 import { effectiveZtoTrashMode, lastSeenShopZtoTrashMode, markZtoTrashMode, pruneZtoTrashMode, withdrawLeftZtoTrashModes, withdrawZtoTrashMode } from '../services/zto-trash-mode';
 import { closeModal, openModalHelper } from '../ui/modal';
 import { showToast } from '../ui/toast';
+import type { RefName } from '../app/refs';
+import type { LookupConfig, MaybeLookupConfig } from '../services/lookup-types';
 
 export const LOOKUP_URL_KEY_NOTE = '🔒 key របស់ Apps Script រក្សាទុកអ៊ិនគ្រីបក្រោម PIN — URL ខាងលើគ្មាន key · បិទភ្ជាប់ URL ពេញដែលមាន &key=… ដើម្បីប្តូរ';
 
-export function lookupSecretLocked(cfg) {
+export function lookupSecretLocked(cfg: MaybeLookupConfig) {
     return !!cfg && ((lookupApiSendsHeader(cfg) && !!cfg.headerValueEnc) || !!cfg.urlKeyEnc) && !securityState.lookupSecretKey;
 }
 
-export async function lookupKeyedUrl(cfg, url) {
+export async function lookupKeyedUrl(cfg: MaybeLookupConfig, url: string) {
     if (!cfg || !cfg.urlKeyEnc) return url;
     const key = await decryptLookupSecret(cfg.urlKeyEnc);
     return key ? lookupUrlWithKey(url, key) : url;
@@ -41,9 +43,9 @@ export function refreshShopBoundUi() {
     restoreScanQueue();
 }
 
-export function getLookupApiConfig(adoptLegacy = true) {
+export function getLookupApiConfig(adoptLegacy = true): LookupConfig | null {
     try {
-        const raw = appLocalStore.getItem('zoew_lookup_api_config');
+        const raw = (appLocalStore as Storage).getItem('zoew_lookup_api_config');
         const cfg = raw ? JSON.parse(raw) : null;
         return shopOwnsSetting(cfg, 'zoew_lookup_api_config', adoptLegacy) ? cfg : null;
     } catch (e) {
@@ -51,7 +53,7 @@ export function getLookupApiConfig(adoptLegacy = true) {
     }
 }
 
-export function ztoTrashModeOf(cfg) {
+export function ztoTrashModeOf(cfg: MaybeLookupConfig) {
     if (!cfg?.enabled || !lookupApiIsZto(cfg)) return 'local';
     return lookupApiIsPalm(cfg) ? 'palm' : 'cookie';
 }
@@ -88,22 +90,22 @@ export const LOOKUP_MODES = ['zto', 'sheet', 'custom'] as const;
 
 export type LookupMode = (typeof LOOKUP_MODES)[number];
 
-export function lookupModeOf(cfg): LookupMode {
+export function lookupModeOf(cfg: MaybeLookupConfig): LookupMode {
     if (!cfg || !cfg.url) return 'zto';
     if (lookupApiIsPalm(cfg)) return 'zto';
     if (lookupApiIsAppsScript(cfg)) return 'sheet';
     return 'custom';
 }
 
-function fillLookupSecretHints(cfg) {
+function fillLookupSecretHints(cfg: Partial<LookupConfig>) {
     const readable = !viewState.lookupSecretUnreadable;
     viewState.lookupUrlKeyNote = readable && cfg.urlKeyEnc ? LOOKUP_URL_KEY_NOTE : '';
     viewState.lookupHeaderValuePlaceholder = readable && cfg.headerValueEnc ? '•••••••• (មានរួច — ទុកទទេប្រសិនបើមិនចង់ប្តូរ)' : 'ឧ. Bearer xxxxx ឬ Secret Key';
     viewState.sheetKeyPlaceholder = readable && cfg.urlKeyEnc ? '•••••••• (មានរួច — ទុកទទេដើម្បីរក្សា)' : 'API_KEY ដែលដាក់ក្នុង Script Properties';
 }
 
-function fillLookupFields(cfg) {
-    const setVal = (id, val) => { setFieldValue(id, val || ''); };
+function fillLookupFields(cfg: Partial<LookupConfig>) {
+    const setVal = (id: RefName, val: string | undefined) => { setFieldValue(id, val || ''); };
     setFieldChecked('lookupApiEnabledCheckbox', !!cfg.enabled);
     setFieldChecked('lookupApiFastModeCheckbox', !!cfg.fastMode);
     setVal('lookupApiUrlInput', cfg.url);
@@ -124,7 +126,7 @@ async function checkStoredLookupSecret() {
     if (securityState.lookupSecretKey !== key || !modalIsOpen('lookupApiConfigModal') || JSON.stringify(getLookupApiConfig()) !== JSON.stringify(cfg)) return;
     viewState.lookupSecretUnreadable = lost ? lookupModeOf(cfg) : '';
     fillLookupSecretHints(cfg || {});
-    if (!lost || String(cfg.headerName || '').toLowerCase() !== 'x-zoe-proxy-key') return;
+    if (!lost || String((cfg as LookupConfig).headerName || '').toLowerCase() !== 'x-zoe-proxy-key') return;
     viewState.palmProxyKeyOpen = true;
     if (!lookupApiIsPalm(cfg) || viewState.palmLoginBusy) return;
     viewState.palmLoginConnected = false;
@@ -135,19 +137,19 @@ export function openLookupApiConfigModal() {
     viewState.lookupTestResult = '';
     viewState.lookupSecretUnreadable = '';
     refreshZtoPalmLogin();
-    const cfg = getLookupApiConfig() || {};
+    const cfg: Partial<LookupConfig> = getLookupApiConfig() || {};
     viewState.lookupMode = lookupModeOf(cfg);
     fillLookupFields(cfg);
     openModalHelper('lookupApiConfigModal');
     void checkStoredLookupSecret();
 }
 
-export function selectLookupMode(mode) {
+export function selectLookupMode(mode: LookupMode) {
     if (LOOKUP_MODES.indexOf(mode) === -1 || viewState.lookupMode === mode) return;
     viewState.lookupTestResult = '';
     if (mode === 'sheet') {
-        const stored = getLookupApiConfig() || {};
-        const keep = lookupApiIsAppsScript(stored) ? stored : {};
+        const stored: Partial<LookupConfig> = getLookupApiConfig() || {};
+        const keep: Partial<LookupConfig> = lookupApiIsAppsScript(stored) ? stored : {};
         fillLookupFields({ enabled: true, fastMode: false, url: keep.url, urlKeyEnc: keep.urlKeyEnc });
     } else if (mode === 'zto' && !viewState.palmLoginBusy) {
         fillLookupFields(getLookupApiConfig() || {});
@@ -168,7 +170,7 @@ export function lookupFormUrl() {
     return key ? lookupUrlWithKey(lookupUrlSplitKey(url).url, key) : url;
 }
 
-export function storeLookupApiConfig(cfg) {
+export function storeLookupApiConfig(cfg: LookupConfig) {
     const before = storedZtoTrashModeHere();
     if (!safeStoreSet(appLocalStore, 'zoew_lookup_api_config', JSON.stringify(cfg))) {
         alert("មិនអាចរក្សាទុក Config បានទេ! ទំហំផ្ទុករបស់ browser ពេញ ឬត្រូវបានបិទ (ឧ. Private Mode)។");
@@ -206,7 +208,7 @@ export async function saveLookupApiConfig() {
         codField: fieldValue('lookupApiCodFieldInput').trim() || 'cod',
         dodField: fieldValue('lookupApiDodFieldInput').trim() || 'dod'
     };
-    const existingCfg = getLookupApiConfig() || {};
+    const existingCfg: Partial<LookupConfig> = getLookupApiConfig() || {};
     const headerValueRaw = fieldValue('lookupApiHeaderValueInput').trim();
     if (lookupApiIsPalm({ url }) && (headerValueRaw || snapshot.headerName !== 'X-Zoe-Proxy-Key')) {
         alert('សូមប្រើ Login ZTO ដើម្បីប្តូរសោភ្ជាប់។');
@@ -256,11 +258,11 @@ export async function saveLookupApiConfig() {
     }
 
     if (!current()) return;
-    const cfg: any = Object.assign({}, snapshot, { enabled, url, headerValueEnc });
+    const cfg: LookupConfig & Record<string, unknown> = Object.assign({}, snapshot, { enabled, url, headerValueEnc });
     if (urlKeyEnc) cfg.urlKeyEnc = urlKeyEnc;
     if (lookupApiIsPalm(cfg)) {
         if (!existingCfg.palmTokenEnc && !existingCfg.palmShared && !lookupApiIsPalm(existingCfg)) { alert('សូម Login ZTO ជាមុនសិន។'); return; }
-        for (const name of PALM_CONFIG_FIELDS) if (existingCfg[name] !== undefined) cfg[name] = existingCfg[name];
+        for (const name of PALM_CONFIG_FIELDS) if (existingCfg[name as keyof LookupConfig] !== undefined) cfg[name] = existingCfg[name as keyof LookupConfig];
     }
     if (shop) cfg.shop = shop;
 
@@ -279,7 +281,7 @@ export async function saveLookupApiConfig() {
 
 let lookupTestGeneration = 0;
 
-export async function testLookupApiConfig(btnEl?) {
+export async function testLookupApiConfig(btnEl?: unknown) {
     const generation = ++lookupTestGeneration;
     viewState.lookupTestBusy = false;
     viewState.lookupTestResult = '';
@@ -297,7 +299,7 @@ export async function testLookupApiConfig(btnEl?) {
     let testBarcode = prompt("បញ្ចូលលេខ Barcode សាកល្បង (សម្រាប់សាកល្បង API មុននឹងរក្សាទុក):", "");
     if (!testBarcode || !testBarcode.trim()) return;
 
-    const existingCfg = getLookupApiConfig() || {};
+    const existingCfg: Partial<LookupConfig> = getLookupApiConfig() || {};
     let testUrl = url.replace('{barcode}', encodeURIComponent(testBarcode.trim()));
     if (lookupApiIsAppsScript({ url }) && !lookupUrlSplitKey(url).secret) testUrl = await lookupKeyedUrl(existingCfg, testUrl);
     if (!current()) return;
@@ -306,7 +308,7 @@ export async function testLookupApiConfig(btnEl?) {
         palmTestUrl.searchParams.set('track', '1');
         testUrl = palmTestUrl.href;
     }
-    const headers = {};
+    const headers: Record<string, string> = {};
     const hName = fieldValue('lookupApiHeaderNameInput').trim();
     const typedValue = fieldValue('lookupApiHeaderValueInput').trim();
     const hValue = typedValue || (existingCfg.headerValueEnc ? await decryptLookupSecret(existingCfg.headerValueEnc) : '');
@@ -337,7 +339,7 @@ export async function testLookupApiConfig(btnEl?) {
     } catch (e) {
         if (!current()) return;
         if (window.ZoeErrors) ZoeErrors.capture(e, { zone: 'lookup', context: 'testLookupApiConfig' });
-        const timedOut = e && e.message === 'Test API timed out';
+        const timedOut = e && (e as Error).message === 'Test API timed out';
         const slowNote = testIsZto
             ? "អស់ពេល (Timeout) — មិនទាន់ទទួលបានចម្លើយពី ZTO។ សូមពិនិត្យបណ្ដាញ ហើយសាកល្បងម្ដងទៀត"
             : "អស់ពេល (Timeout) — Google Apps Script ដំបូងអាចយឺត (cold start), សូមសាកល្បងម្តងទៀត ឬពិនិត្យ URL/ការតភ្ជាប់អ៊ីនធឺណិត";

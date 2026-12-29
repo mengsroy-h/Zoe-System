@@ -35,7 +35,7 @@ interface BatchRun {
 
 let batchRun: BatchRun | null = null;
 
-export function parseBatchBarcodes(text) {
+export function parseBatchBarcodes(text: unknown) {
     const seen = new Set<string>();
     const codes: string[] = [];
     String(text || '').split(/[\s,;]+/).forEach((raw) => {

@@ -7,18 +7,22 @@ import { readImageFileBarcode } from '../domain/registry';
 import { updateDailyScheduleStats } from './daily-stats';
 import { applyCurrentFilter } from './monthly-report';
 import { renderHistory } from '../ui/history-render';
+import type { PhoneSuggestion } from '../ui/view-types';
+
+type PhoneMatch = Required<PhoneSuggestion>;
+type FileEvent = { target: { files: ArrayLike<File> } };
 
 export const PHONE_SUGGEST_MAX = 12;
 
 export const RECENT_PHONES_MAX = 300;
 
-export function normalizePhoneDigits(value) {
-    return latinDigits(value === null || value === undefined ? '' : value).replace(/[^0-9]/g, '');
+export function normalizePhoneDigits(value: unknown) {
+    return latinDigits(value === null || value === undefined ? '' : value as string).replace(/[^0-9]/g, '');
 }
 
 export const PHONE_QUERY_PATTERN = /^[0-9+().\s-]+$/;
 
-export function phoneQueryDigits(query) {
+export function phoneQueryDigits(query: string | null | undefined) {
     const typed = normalizePhoneDigits(query);
     const local = typed.replace(/^8550?/, '0');
     if (/^\s*\+/.test(query || '')) return local ? [local] : [];
@@ -26,14 +30,14 @@ export function phoneQueryDigits(query) {
     return local === typed || local === '0' ? [typed] : [typed, local];
 }
 
-export function phoneHasDigits(phone, wanted) {
+export function phoneHasDigits(phone: unknown, wanted: string[]) {
     const digits = normalizePhoneDigits(phone);
     return wanted.some((part) => digits.indexOf(part) !== -1);
 }
 
-export function collectPhoneSuggestions(rawQuery, limit?) {
+export function collectPhoneSuggestions(rawQuery: string, limit?: number) {
     const wanted = phoneQueryDigits(rawQuery);
-    const byPhone = new Map();
+    const byPhone = new Map<string, PhoneMatch>();
     dataState.scanHistory.forEach((item) => {
         if (!item || !item.phone || item.phone === "គ្មានលេខ") return;
         const digits = normalizePhoneDigits(item.phone);
@@ -49,7 +53,7 @@ export function collectPhoneSuggestions(rawQuery, limit?) {
             byPhone.set(item.phone, { phone: item.phone, digits: digits, packages: packages, stamp: stamp });
         }
     });
-    const rankOf = (digits) => {
+    const rankOf = (digits: string) => {
         if (!wanted.length) return 1;
         if (wanted.some((part) => digits.endsWith(part))) return 0;
         if (wanted.some((part) => digits.startsWith(part))) return 1;
@@ -63,7 +67,7 @@ export function collectPhoneSuggestions(rawQuery, limit?) {
     }).slice(0, limit || PHONE_SUGGEST_MAX);
 }
 
-export function renderPhoneSuggestions(matches) {
+export function renderPhoneSuggestions(matches: PhoneSuggestion[]) {
     uiState.phoneSuggestItems = matches;
     uiState.phoneSuggestActiveIndex = -1;
     uiState.touch();
@@ -89,7 +93,7 @@ export function hidePhoneSuggestions() {
     uiState.phoneSuggestOpen = false;
 }
 
-export function setPhoneSuggestActive(index) {
+export function setPhoneSuggestActive(index: number) {
     const count = uiState.phoneSuggestItems.length;
     if (!count) return;
     let target = index;
@@ -99,7 +103,7 @@ export function setPhoneSuggestActive(index) {
     scrollPhoneSuggestRowIntoView(target);
 }
 
-export function applyPhoneSuggestion(phone) {
+export function applyPhoneSuggestion(phone: string) {
     setFieldValue('searchPhoneInput', phone);
     hidePhoneSuggestions();
     searchByPhone();
@@ -122,9 +126,9 @@ export function searchByPhone() {
     updateDailyScheduleStats(searched, true);
 }
 
-export function decodeImageFile(e?) {
-    if (!e.target.files || e.target.files.length === 0) return;
-    const f = e.target.files[0];
+export function decodeImageFile(e?: { target: { files?: ArrayLike<File> | null } }) {
+    if (!(e as FileEvent).target.files || (e as FileEvent).target.files.length === 0) return;
+    const f = (e as FileEvent).target.files[0];
     setFieldValue('fileInput', '');
     readImageFileBarcode(f);
 }

@@ -14,7 +14,7 @@ import { SCAN_LEDGER_MAX_MONEY, SCAN_OPERATIONS_ROOT, SCAN_PENDING_ROOT, scanLed
 import { readRestoreServerNode } from '../features/restore';
 import { refreshCurrentHistoryView } from '../ui/history-refresh';
 import { showToast } from '../ui/toast';
-import { createScanEvidenceJournal } from './scan-evidence';
+import { createScanEvidenceJournal, type ScanEvidencePayload, type ScanEvidenceRecord } from './scan-evidence';
 import { finishPendingScan, notePendingScan, pendingScanIsCurrent, pendingScanIsLive, pendingScanScope, releasePendingScan, retainedPendingScans,
     SCAN_EVIDENCE_LOCK_PREFIX, warnPendingScans, withIdleScanEvidence, type PendingScanHandle } from './scan-pending';
 import { returnCancelledScan } from '../features/scan-queue';
@@ -25,7 +25,20 @@ import { releaseScanRowClaim, resolveScanRowTarget, scanRowClaimKey, SCAN_ROW_LO
 import { dbOp, DB_OP_TIMEOUT_MS, withTimeout } from './network';
 import { EVIDENCE_RETENTION_MS } from './evidence-retention';
 import { nativeRecoveryRound, nativeScanUnsent } from './native-write-recovery';
-import type { BackendScanCommitItem, BackendScanCommitResult } from './backend-types';
+import type { BackendDatabase, BackendScanCommitItem, BackendScanCommitItemResult, BackendScanCommitResult, BackendSdk, BackendUpdater, CaughtFailure } from './backend-types';
+import type { DeletedParcelRow, ParcelBarcode, ParcelRow } from '../domain/parcel';
+import type { CollectedAmountView, LedgerBucketView, LedgerTotals } from '../domain/statistics';
+import type { LedgerMap } from '../domain/ledger';
+
+type RecoveryOwner = { db: BackendDatabase; sdk: BackendSdk; auth: number; scope: string; active: boolean; again?: boolean };
+type HeldRow = DeletedParcelRow | null | undefined;
+type HeldBarcode = ParcelBarcode | null | undefined;
+type ScanHolder = { id: string; item: DeletedParcelRow; barcode: ParcelBarcode; trash: boolean; consumed?: unknown };
+type ScanImportReport = Pick<BackendScanCommitItemResult, 'collectedSaved' | 'pickupSaved' | 'itemId' | 'scanDate'> & { barcode?: ParcelBarcode };
+type Settled = { value?: unknown; error?: unknown };
+type ScanMonthUpdater = ((current: LedgerMap | null) => LedgerMap | null | undefined) & { txOutcomeWitness?: (value: LedgerMap | null) => 'applied' | null };
+type StagedRow = ParcelRow & { barcodes: ParcelBarcode[] };
+type RetainedScan = ReturnType<typeof retainedPendingScans>[number];
 
 const activeScans = new Map<string, PendingScanHandle>();
 const freshScanAdmissions = new WeakSet<PendingScanHandle>();
@@ -33,21 +46,21 @@ const claimedScanHandles = new WeakSet<PendingScanHandle>();
 const liveImportCollected = new WeakMap<PendingScanHandle, ScanOperation>();
 const originalScanHandles = new WeakSet<PendingScanHandle>();
 const unsentScans = new Set<string>();
-let recoveryOwner: any = null;
+let recoveryOwner: RecoveryOwner | null = null;
 export const SCAN_IMPORT_PICKUP_TRIES_MAX = 8;
 export const SCAN_EVIDENCE_DROP_CODES_MAX = 20;
-let recoveryCursor: any = null;
+let recoveryCursor: (RecoveryOwner & { id: string | null }) | null = null;
 const recoveryAttempts = new Map<string, { handle: PendingScanHandle; promise: Promise<void> }>();
 const attemptOutcomes = new Map<string, 'held' | 'retry'>();
 const SCAN_EVIDENCE_EXIT_ATTEMPTS = 2;
 export const SCAN_RECOVERY_AFTER_FAILURE_MS = 1000;
 
-type MonthlyWaiter = { current: () => boolean; action: () => Promise<any>;
-    resolve: (value: any) => void; reject: (error: Error) => void; deadline: number; timer: ReturnType<typeof setTimeout> };
+type MonthlyWaiter = { current: () => boolean; action: () => Promise<unknown>;
+    resolve: (value: unknown) => void; reject: (error: unknown) => void; deadline: number; timer: ReturnType<typeof setTimeout> | undefined };
 type MonthlyQueue = { active: MonthlyWaiter | null; waiting: MonthlyWaiter[] };
 const monthlyQueues = new WeakMap<object, MonthlyQueue>();
 
-export function monthlyRootMutation<T>(db, sdk, current: () => boolean, action: () => Promise<T>): Promise<T> {
+export function monthlyRootMutation<T>(db: BackendDatabase, sdk: BackendSdk, current: () => boolean, action: () => Promise<T>): Promise<T> {
     if (sdk.__supabase) return Promise.resolve().then(() => {
         if (!current()) throw new Error('Monthly mutation owner changed');
         return action();
@@ -79,7 +92,7 @@ export function monthlyRootMutation<T>(db, sdk, current: () => boolean, action: 
         });
     };
     return new Promise<T>((resolve, reject) => {
-        const waiter: MonthlyWaiter = { current, action, resolve, reject, deadline: performance.now() + DB_OP_TIMEOUT_MS, timer: undefined as any };
+        const waiter: MonthlyWaiter = { current, action, resolve: resolve as MonthlyWaiter['resolve'], reject, deadline: performance.now() + DB_OP_TIMEOUT_MS, timer: undefined };
         waiter.timer = setTimeout(() => {
             const index = owner.waiting.indexOf(waiter);
             if (index >= 0) owner.waiting.splice(index, 1);
@@ -114,25 +127,25 @@ function scanMayStartEffect(handle: PendingScanHandle, operation: ScanOperation)
     return operationCurrent(handle, operation) && handle.clock?.current() === true;
 }
 
-async function readOperationNode(handle: PendingScanHandle, operation: ScanOperation, path: string) {
+async function readOperationNode<T = unknown>(handle: PendingScanHandle, operation: ScanOperation, path: string): Promise<T | null> {
     if (!operationCurrent(handle, operation)) throw new Error('Scan operation owner changed');
-    const value = await readRestoreServerNode(handle.sdk, handle.db, path);
+    const value = await readRestoreServerNode<T>(handle.sdk, handle.db, path);
     if (!operationCurrent(handle, operation)) throw new Error('Scan operation owner changed');
-    return value;
+    return value as T | null;
 }
 
-async function readOperationBarcodeRoots(handle: PendingScanHandle, operation: ScanOperation) {
+async function readOperationBarcodeRoots(handle: PendingScanHandle, operation: ScanOperation): Promise<Array<Record<string, DeletedParcelRow> | null>> {
     if (!operationCurrent(handle, operation)) throw new Error('Scan operation owner changed');
     if (typeof handle.sdk.findBarcodeHolders === 'function') {
         const found = await dbOp(handle.sdk.findBarcodeHolders(handle.db, operation.code));
         if (!operationCurrent(handle, operation)) throw new Error('Scan operation owner changed');
-        if (Array.isArray(found) && found.length === 2) return found;
+        if (Array.isArray(found) && found.length === 2) return found as Array<Record<string, DeletedParcelRow> | null>;
     }
-    return await Promise.all(['zoew_scan_history_cod_dod', 'zoew_recently_deleted_cod_dod'].map(path => readOperationNode(handle, operation, path)));
+    return await Promise.all(['zoew_scan_history_cod_dod', 'zoew_recently_deleted_cod_dod'].map(path => readOperationNode<Record<string, DeletedParcelRow>>(handle, operation, path)));
 }
 
-function scanRefused(error) {
-    return /permission[_ ]denied/i.test(String(error?.code || error?.message));
+function scanRefused(error: unknown) {
+    return /permission[_ ]denied/i.test(String((error as CaughtFailure)?.code || (error as CaughtFailure)?.message));
 }
 
 function scanHeld(handle: PendingScanHandle, definitive = true) {
@@ -153,7 +166,7 @@ export async function importPickupEpoch(date: string) {
     catch (e) { throw Object.assign(new Error('Pickup epoch unavailable'), { code: 'pickup_epoch_unavailable', noRetry: true }); }
 }
 
-async function settleImportPickup(handle: PendingScanHandle, operation: ScanOperation, readHolder: () => Promise<any>) {
+async function settleImportPickup(handle: PendingScanHandle, operation: ScanOperation, readHolder: () => Promise<ScanHolder | null>) {
     const recorded = handle.record.pickupEpoch;
     const epoch = recorded === undefined ? 0 : recorded;
     const key = pickupBarcodeKey(operation.code);
@@ -170,41 +183,41 @@ async function settleImportPickup(handle: PendingScanHandle, operation: ScanOper
     return false;
 }
 
-async function completeImportCollected(handle: PendingScanHandle, operation: ScanOperation, live: boolean, report?) {
+async function completeImportCollected(handle: PendingScanHandle, operation: ScanOperation, live: boolean, report?: ScanImportReport | null) {
     try {
         if (!pendingScanIsCurrent(handle) || live && (report?.collectedSaved !== true || report?.pickupSaved !== true)) return false;
-        const matches = (item, barcode) => item?.scanDate === operation.scanDate
+        const matches = (item: { scanDate?: string } | null | undefined, barcode: HeldBarcode) => item?.scanDate === operation.scanDate
             && barcode?.code === operation.code && barcode.scanIntent === operation.id && barcode.createdAt === operation.birth
             && barcode.isClosed === true && barcode.isDeducted !== true && barcode.closedAt === operation.closedAt
             && barcodeSignIdentity(item, barcode) === handle.record.importProof?.identity;
-        if (live && (report.itemId !== operation.targetId || !matches({ scanDate: report.scanDate }, report.barcode)
-            || report.barcode.cod !== operation.cod || report.barcode.dod !== operation.dod)) return false;
+        if (live && ((report as ScanImportReport).itemId !== operation.targetId || !matches({ scanDate: (report as ScanImportReport).scanDate }, (report as ScanImportReport).barcode)
+            || ((report as ScanImportReport).barcode as ParcelBarcode).cod !== operation.cod || ((report as ScanImportReport).barcode as ParcelBarcode).dod !== operation.dod)) return false;
         const saved = createScanEvidenceJournal(appLocalStore, 2).list(handle.record.scope).find(entry => entry.id === operation.id);
         if (!saved || saved.corrupt || saved.phase !== 'collected-pending' || JSON.stringify(saved.importProof) !== JSON.stringify(handle.record.importProof)
             || saved.pickupEpoch !== handle.record.pickupEpoch) return false;
-        const readHolder = async () => {
+        const readHolder = async (): Promise<ScanHolder | null> => {
             const roots = ['zoew_scan_history_cod_dod', 'zoew_recently_deleted_cod_dod'];
             const [target, receipt, registry] = await Promise.all([
-                readOperationNode(handle, operation, roots[0] + '/' + operation.targetId),
+                readOperationNode<ParcelRow>(handle, operation, roots[0] + '/' + operation.targetId),
                 readOperationNode(handle, operation, SCAN_OPERATIONS_ROOT + '/' + operation.id),
                 readOperationNode(handle, operation, 'zoew_barcode_registry/' + operation.registryKey)
             ]);
             if (!scanOperationSame(receipt, operation) || receipt.phase !== 'committed' || !scanRegistryOwned(registry, operation)) return null;
-            const validHolder = (item, barcode, id) => item?.id === id && /^[a-zA-Z0-9_-]+$/.test(id) && matches(item, barcode)
+            const validHolder = (item: HeldRow, barcode: HeldBarcode, id: string | undefined): item is DeletedParcelRow => item?.id === id && /^[a-zA-Z0-9_-]+$/.test(id as string) && matches(item, barcode)
                 && !rowOperationActive(item) && !itemHasRestoreMarkers(item)
-                && !['clearClaim', 'restoreClaim'].some(key => item[key] !== undefined && item[key] !== null)
-                && !['trashClaim', 'trashClaimAt'].some(key => barcode[key] !== undefined && barcode[key] !== null);
+                && !(['clearClaim', 'restoreClaim'] as const).some(key => (item as DeletedParcelRow)[key] !== undefined && (item as DeletedParcelRow)[key] !== null)
+                && !(['trashClaim', 'trashClaimAt'] as const).some(key => (barcode as ParcelBarcode)[key] !== undefined && (barcode as ParcelBarcode)[key] !== null);
             const ownCodes = barcodeEntriesOf(target?.barcodes).filter(entry => entry.barcode?.code === operation.code);
             if (ownCodes.length) return ownCodes.length === 1 && validHolder(target, ownCodes[0].barcode, operation.targetId)
-                ? { id: operation.targetId, item: target, barcode: ownCodes[0].barcode, trash: false } : null;
+                ? { id: operation.targetId as string, item: target, barcode: ownCodes[0].barcode, trash: false } : null;
             const values = await readOperationBarcodeRoots(handle, operation);
-            const holders = values.flatMap((root, index) => Object.entries(root || {}).flatMap(([id, item]: [string, any]) =>
+            const holders = values.flatMap((root, index) => Object.entries(root || {}).flatMap(([id, item]) =>
                 barcodeEntriesOf(item?.barcodes).filter(entry => entry.barcode?.code === operation.code)
                     .map(entry => ({ id, item, barcode: entry.barcode, trash: index === 1 }))));
             if (holders.length !== 1) return null;
             const holder = holders[0], { item, barcode } = holder;
             if (!holder.trash || !validHolder(item, barcode, holder.id) || item.trashReason !== 'pickup'
-                || item.isDeducted === true || !(item.trashGeneration > 0)) return null;
+                || (item as { isDeducted?: unknown }).isDeducted === true || !((item.trashGeneration as number) > 0)) return null;
             const consumed = await readOperationNode(handle, operation, TRASH_CONSUMPTIONS_ROOT + '/' + holder.id);
             return trashSourceUnconsumed(item, consumed) ? { ...holder, consumed } : null;
         };
@@ -213,8 +226,8 @@ async function completeImportCollected(handle: PendingScanHandle, operation: Sca
         const day = collectedDayOfStamp(operation.closedAt);
         if (!day) { attemptOutcomes.set(handle.record.id, 'held'); return false; }
         const leafPath = 'zoew_daily_collected_cod_dod/' + day + '/' + operation.registryKey;
-        const leafHolds = leaf => !!leaf && typeof leaf === 'object' && !Array.isArray(leaf) && Object.keys(leaf).length === 2
-            && leaf.c === holder.barcode.cod && leaf.d === holder.barcode.dod;
+        const leafHolds = (leaf: unknown) => !!leaf && typeof leaf === 'object' && !Array.isArray(leaf) && Object.keys(leaf).length === 2
+            && (leaf as CollectedAmountView).c === holder.barcode.cod && (leaf as CollectedAmountView).d === holder.barcode.dod;
         const leaf = await readOperationNode(handle, operation, leafPath);
         const bounds = getServerClockBounds();
         if (!leafHolds(leaf) && !(leaf === null && cleanupClockIsTrustworthy() && bounds && day < collectedRetentionCutoffKey(bounds.lowerMs))) {
@@ -224,7 +237,7 @@ async function completeImportCollected(handle: PendingScanHandle, operation: Sca
         }
         if (!await settleImportPickup(handle, operation, readHolder)) return false;
         const after = await readHolder();
-        const stableBarcode = barcode => {
+        const stableBarcode = (barcode: ParcelBarcode) => {
             const value = { ...barcode };
             delete value.ztoSignedAt; delete value.ztoSignedExact;
             return JSON.stringify(value);
@@ -241,7 +254,7 @@ async function completeImportCollected(handle: PendingScanHandle, operation: Sca
     }
 }
 
-export async function finishScanImportCollected(handle: PendingScanHandle, report) {
+export async function finishScanImportCollected(handle: PendingScanHandle, report: ScanImportReport | null | undefined) {
     const operation = liveImportCollected.get(handle);
     return !!operation && completeImportCollected(handle, operation, true, report);
 }
@@ -266,12 +279,12 @@ async function finishCommittedScan(handle: PendingScanHandle, operation: ScanOpe
         return liveImportCollected.has(handle) || await completeImportCollected(handle, operation, false);
     }
     const roots = await readOperationBarcodeRoots(handle, operation);
-    const holders = roots.flatMap(root => Object.values(root || {}).flatMap((item: any) => barcodeEntriesOf(item?.barcodes)
+    const holders = roots.flatMap(root => Object.values(root || {}).flatMap((item) => barcodeEntriesOf(item?.barcodes)
         .filter(({ barcode }) => barcode?.code === operation.code).map(({ barcode }) => ({ item, barcode }))));
     if (holders.length !== 1) return scanHeld(handle);
     const { item, barcode } = holders[0];
-    if (rowOperationActive(item) || ['clearClaim', 'restoreClaim', 'restoreClaimId', 'restoreClaimToken'].some(key => item[key] !== undefined && item[key] !== null)
-        || ['trashClaim', 'trashClaimAt'].some(key => barcode[key] !== undefined && barcode[key] !== null)
+    if (rowOperationActive(item) || (['clearClaim', 'restoreClaim', 'restoreClaimId', 'restoreClaimToken'] as const).some(key => item[key] !== undefined && item[key] !== null)
+        || (['trashClaim', 'trashClaimAt'] as const).some(key => barcode[key] !== undefined && barcode[key] !== null)
         || barcode.isClosed !== true || barcode.scanIntent !== operation.id || barcode.createdAt !== operation.birth
         || barcodeSignIdentity(item, barcode) !== proof.identity) return scanHeld(handle);
     const binding = { v: 1, provider: proof.provider, scope: operation.scope, actorUid: operation.actorUid,
@@ -294,9 +307,9 @@ function finishCancelledScan(handle: PendingScanHandle) {
     return done;
 }
 
-function validLedgerBucket(value) {
-    return !!value && typeof value === 'object' && ['codDollar', 'dodDollar'].every(key => scanStoredMoney(value[key]) && value[key] <= SCAN_LEDGER_MAX_MONEY)
-        && Number.isSafeInteger(value.totalCount) && value.totalCount >= 0 && value.totalCount < 9007199254740990;
+function validLedgerBucket(value: unknown): value is LedgerBucketView & LedgerTotals {
+    return !!value && typeof value === 'object' && (['codDollar', 'dodDollar'] as const).every(key => scanStoredMoney((value as LedgerTotals)[key]) && (value as LedgerTotals)[key] <= SCAN_LEDGER_MAX_MONEY)
+        && Number.isSafeInteger((value as LedgerTotals).totalCount) && (value as LedgerTotals).totalCount >= 0 && (value as LedgerTotals).totalCount < 9007199254740990;
 }
 
 async function admittedOperation(handle: PendingScanHandle, operation: ScanOperation, admission: { untouched: boolean; unsure?: boolean }) {
@@ -325,7 +338,7 @@ export async function claimScanOperation(handle: PendingScanHandle, code: string
         if (operation.phase === 'committed') return 'claimed';
         if (!scanMayStartEffect(handle, operation)) return 'unknown';
         const ref = handle.sdk.ref(handle.db, 'zoew_barcode_registry/' + operation.registryKey);
-        const updater: any = (value) => {
+        const updater: BackendUpdater = (value) => {
             if (!scanMayStartEffect(handle, operation)) return;
             return value === null || scanRegistryOwned(value, operation) ? scanRegistryOwner(operation) : undefined;
         };
@@ -365,12 +378,12 @@ export async function cancelScanOperation(handle: PendingScanHandle) {
         if (operation.phase === 'committed') return await finishCommittedScan(handle, operation);
         if (operation.phase === 'cancelled') return finishCancelledScan(handle);
         if (operation.targetId) {
-            const row = await readOperationNode(handle, operation, 'zoew_scan_history_cod_dod/' + operation.targetId);
+            const row = await readOperationNode<ParcelRow>(handle, operation, 'zoew_scan_history_cod_dod/' + operation.targetId);
             if (row?.scanPending?.intent === operation.id) return scanHeld(handle);
         }
         const registryPath = 'zoew_barcode_registry/' + operation.registryKey;
         const registry = await readOperationNode(handle, operation, registryPath);
-        const updates: any = {
+        const updates: Record<string, unknown> = {
             [SCAN_OPERATIONS_ROOT + '/' + operation.id]: { ...operation, phase: 'cancelled' },
             [SCAN_PENDING_ROOT + '/' + operation.id]: null
         };
@@ -386,16 +399,16 @@ export async function cancelScanOperation(handle: PendingScanHandle) {
 }
 
 async function prepareScanMonth(handle: PendingScanHandle, operation: ScanOperation) {
-    const update: any = (current) => {
+    const update: ScanMonthUpdater = (current) => {
         if (!scanMayStartEffect(handle, operation)) return;
-        const months = current && typeof current === 'object' ? { ...current } : {};
+        const months: LedgerMap = current && typeof current === 'object' ? { ...current } : {};
         const prior = months[operation.month];
         if (prior !== undefined && prior !== null && !validLedgerBucket(prior)) return;
         months[operation.month] = prior || { codDollar: 0, dodDollar: 0, totalCount: 0 };
         const kept = ledgerLatestMonths(months);
         if (!Object.prototype.hasOwnProperty.call(kept, operation.month)) return;
         if (ledgerTokenSeen(kept[operation.month], operation.monthToken)) return current;
-        kept[operation.month] = { ...kept[operation.month], op: operation.monthToken, ops: ledgerOpRing(kept[operation.month], operation.monthToken) };
+        kept[operation.month] = { ...kept[operation.month], op: operation.monthToken, ops: ledgerOpRing(kept[operation.month] as LedgerBucketView, operation.monthToken) };
         return kept;
     };
     update.txOutcomeWitness = (value) => ledgerTokenSeen(value?.[operation.month], operation.monthToken) ? 'applied' : null;
@@ -407,18 +420,18 @@ async function prepareScanMonth(handle: PendingScanHandle, operation: ScanOperat
     return validLedgerBucket(bucket) && ledgerTokenSeen(bucket, operation.monthToken);
 }
 
-function scanRowJoinable(row, scanDate, phone, closedAt) {
+function scanRowJoinable(row: ParcelRow | null | undefined, scanDate: string | undefined, phone: string, closedAt: number) {
     return !!row && typeof row === 'object' && !row.clearClaim && !itemHasRestoreMarkers(row) && row.scanDate === scanDate && row.phone === phone
         && (row.isClosed === true) === (closedAt > 0)
         && !barcodeEntriesOf(row.barcodes).some(({ barcode }) => barcode?.trashClaim || barcode?.trashClaimAt);
 }
 
-export function stagedScanRow(current, operation: ScanOperation, phone, locker, closedAt, src?) {
+export function stagedScanRow(current: ParcelRow | null | undefined, operation: ScanOperation, phone: string, locker: string, closedAt: number, src?: string): ParcelRow | null {
     if (current && (rowOperationActive(current) || current.clearClaim || itemHasRestoreMarkers(current)
         || barcodeEntriesOf(current.barcodes).some(({ barcode }) => barcode?.trashClaim || barcode?.trashClaimAt))) return null;
     if (current && (current.scanDate !== operation.scanDate || current.phone !== phone || (current.isClosed === true) !== (closedAt > 0))) return null;
     const time = getFormattedClockTime(operation.birth) + ' (' + operation.scanDate + ')';
-    const row = current ? JSON.parse(JSON.stringify(current)) : { id: operation.targetId, createdAt: operation.birth, phone, barcodes: [] };
+    const row: StagedRow = current ? JSON.parse(JSON.stringify(current)) : { id: operation.targetId, createdAt: operation.birth, phone, barcodes: [] };
     normalizeBarcodesOf(row);
     if (!Array.isArray(row.barcodes) || row.barcodes.some(barcode => barcode?.code === operation.code)) return null;
     const slot = String(row.barcodes.length);
@@ -435,13 +448,13 @@ export function stagedScanRow(current, operation: ScanOperation, phone, locker, 
     return row;
 }
 
-export async function finalizeScanOperation(handle: PendingScanHandle, operation: ScanOperation, stagedRow?: any) {
+export async function finalizeScanOperation(handle: PendingScanHandle, operation: ScanOperation, stagedRow?: ParcelRow | null) {
     if (!scanOperationValid(operation) || operation.phase !== 'prepared' || !operation.targetId) return scanHeld(handle);
     try {
-        const settle = (read: Promise<any>): Promise<{ value?: any, error?: any }> => read.then(value => ({ value }), error => ({ error }));
+        const settle = (read: Promise<unknown>): Promise<Settled> => read.then(value => ({ value }), error => ({ error }));
         const [saved, ...nodes] = await Promise.all([
             readOperationNode(handle, operation, SCAN_OPERATIONS_ROOT + '/' + operation.id),
-            stagedRow === undefined ? settle(readOperationNode(handle, operation, 'zoew_scan_history_cod_dod/' + operation.targetId)) : Promise.resolve<{ value?: any, error?: any }>({ value: stagedRow }),
+            stagedRow === undefined ? settle(readOperationNode(handle, operation, 'zoew_scan_history_cod_dod/' + operation.targetId)) : Promise.resolve<Settled>({ value: stagedRow }),
             settle(readOperationNode(handle, operation, 'zoew_barcode_registry/' + operation.registryKey)),
             settle(readOperationNode(handle, operation, 'zoew_monthly_revenue_cod_dod/' + operation.month)),
             settle(readOperationNode(handle, operation, 'zoew_daily_revenue_cod_dod/' + operation.scanDate))
@@ -452,16 +465,16 @@ export async function finalizeScanOperation(handle: PendingScanHandle, operation
         const failed = nodes.find(node => 'error' in node);
         if (failed) throw failed.error;
         const [row, registry, seen, daily] = nodes.map(node => node.value);
-        if (!scanPendingMatches(row, operation) || !scanRegistryOwned(registry, operation) || daily !== null && !validLedgerBucket(daily)) return scanHeld(handle);
+        if (!scanPendingMatches(row as ParcelRow | null, operation) || !scanRegistryOwned(registry, operation) || daily !== null && !validLedgerBucket(daily)) return scanHeld(handle);
         let month = seen;
         if (!validLedgerBucket(month) || !ledgerTokenSeen(month, operation.monthToken)) {
             if (!await prepareScanMonth(handle, operation)) return scanHeld(handle, false);
             month = await readOperationNode(handle, operation, 'zoew_monthly_revenue_cod_dod/' + operation.month);
         }
         if (!validLedgerBucket(month) || !ledgerTokenSeen(month, operation.monthToken)) return scanHeld(handle);
-        if (![daily, month].every(bucket => scanLedgerIncrementSafe(bucket?.codDollar || 0, operation.cod)
+        if (!([daily, month] as Array<LedgerTotals | null>).every(bucket => scanLedgerIncrementSafe(bucket?.codDollar || 0, operation.cod)
             && scanLedgerIncrementSafe(bucket?.dodDollar || 0, operation.dod))) return scanHeld(handle);
-        const updates: any = {
+        const updates: Record<string, unknown> = {
             [SCAN_OPERATIONS_ROOT + '/' + operation.id]: { ...operation, phase: 'committed' },
             [SCAN_PENDING_ROOT + '/' + operation.id]: null,
             ['zoew_scan_history_cod_dod/' + operation.targetId + '/scanPending']: null,
@@ -484,14 +497,14 @@ export async function finalizeScanOperation(handle: PendingScanHandle, operation
     }
 }
 
-export async function scanPayloadHash(phone, locker, closedAt) {
+export async function scanPayloadHash(phone: string, locker: string, closedAt: number) {
     const encoded = new TextEncoder().encode(JSON.stringify({ phone, locker, closedAt }));
     const digest = await crypto.subtle.digest('SHA-256', encoded);
     return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
 }
 
-export async function scanCommitItem(handle: PendingScanHandle, phone, locker, closedAt, newTargetId: string): Promise<BackendScanCommitItem> {
-    const record = handle.record;
+export async function scanCommitItem(handle: PendingScanHandle, phone: string, locker: string, closedAt: number | string | null | undefined, newTargetId: string): Promise<BackendScanCommitItem> {
+    const record = handle.record as ScanEvidenceRecord & ScanEvidencePayload & { scanDate: string };
     const closedStamp = Number(closedAt) > 0 ? Number(closedAt) : 0;
     return {
         opId: record.id, scope: liveShopScope(), code: record.barcode, registryKey: barcodeRegistryKey(record.barcode), birth: record.createdAt,
@@ -511,14 +524,14 @@ function resumeScansSoon() {
     }, SCAN_RECOVERY_AFTER_FAILURE_MS);
 }
 
-export async function commitScanBatchOnServer(db, items: BackendScanCommitItem[], current?: () => boolean): Promise<BackendScanCommitResult | null> {
+export async function commitScanBatchOnServer(db: BackendDatabase, items: BackendScanCommitItem[], current?: () => boolean): Promise<BackendScanCommitResult | null> {
     const sdk = firebaseState.fb;
     if (!sdk || typeof sdk.commitScanOperations !== 'function') return null;
     try { return await sdk.commitScanOperations(db, items, current) || null; }
     catch (error) { resumeScansSoon(); throw error; }
 }
 
-export async function saveScanOperation(handle: PendingScanHandle, phone, locker, closedAt = 0) {
+export async function saveScanOperation(handle: PendingScanHandle, phone: string, locker: string, closedAt = 0) {
     const original = operationOf(handle);
     if (!original) return 'unknown';
     const admittedHere = freshScanAdmissions.delete(handle);
@@ -535,7 +548,7 @@ export async function saveScanOperation(handle: PendingScanHandle, phone, locker
         const freshTarget = generateUniqueId();
         const reading = readOperationNode(handle, original, SCAN_OPERATIONS_ROOT + '/' + original.id);
         const claiming = admittedHere && !localRow() ? takeScanRowClaim(handle.sdk, handle.db, scanRowClaimKey(original.scanDate, phone, closedAt > 0), freshTarget, claimCurrent) : null;
-        let operation;
+        let operation: unknown;
         try { operation = await reading; }
         catch (error) {
             if (claiming) void claiming.then(claim => releaseScanRowClaim(handle.sdk, handle.db, claim, releaseCurrent), () => {});
@@ -551,7 +564,7 @@ export async function saveScanOperation(handle: PendingScanHandle, phone, locker
             const existing = localRow();
             let targetId = existing?.id;
             if (rowOperationActive(existing)) {
-                const settled = await settledScanRow(handle.sdk, handle.db, targetId, patience, claimCurrent);
+                const settled = await settledScanRow(handle.sdk, handle.db, targetId as string, patience, claimCurrent);
                 if (!settled) { await cancelScanOperation(handle); return 'unknown'; }
                 if (!scanRowJoinable(settled.row, original.scanDate, phone, closedAt)) targetId = undefined;
             }
@@ -564,7 +577,7 @@ export async function saveScanOperation(handle: PendingScanHandle, phone, locker
                 if (!scanMayStartEffect(handle, operation)) throw new Error('Scan operation owner changed');
             }
             const prepared = { ...operation, phase: 'prepared', targetId, payloadHash, phone, locker, closedAt };
-            const update: any = value => scanMayStartEffect(handle, original) && (value === null
+            const update: BackendUpdater = value => scanMayStartEffect(handle, original) && (value === null
                 || scanOperationSame(value, original, false) && value.phase === 'admitted') ? prepared : undefined;
             update.txOutcomeWitness = value => scanOperationSame(value, prepared) && value.phase === 'prepared' ? 'applied' : null;
             const bound = await handle.sdk.runTransaction(handle.sdk.ref(handle.db, SCAN_OPERATIONS_ROOT + '/' + original.id), update, { applyLocally: false });
@@ -577,37 +590,37 @@ export async function saveScanOperation(handle: PendingScanHandle, phone, locker
         const monthReady = preparedHere ? await prepareScanMonth(handle, operation)
             : ledgerTokenSeen(await readOperationNode(handle, operation, 'zoew_monthly_revenue_cod_dod/' + operation.month), operation.monthToken);
         if (!monthReady) { scanHeld(handle, false); return 'unknown'; }
-        const stage: any = value => {
+        const stage: BackendUpdater = value => {
             if (!scanMayStartEffect(handle, operation)) return;
-            if (scanPendingMatches(value, operation)) return value;
-            return stagedScanRow(value, operation, phone, locker, closedAt, handle.record.src) || undefined;
+            if (scanPendingMatches(value as ParcelRow | null, operation)) return value;
+            return stagedScanRow(value as ParcelRow | null, operation, phone, locker, closedAt, handle.record.src) || undefined;
         };
-        stage.txOutcomeWitness = value => scanPendingMatches(value, operation) ? 'applied' : null;
+        stage.txOutcomeWitness = value => scanPendingMatches(value as ParcelRow | null, operation) ? 'applied' : null;
         const stageRow = () => handle.sdk.runTransaction(handle.sdk.ref(handle.db, 'zoew_scan_history_cod_dod/' + operation.targetId), stage, { applyLocally: false });
-        let result;
+        let result: Awaited<ReturnType<typeof stageRow>> | undefined;
         try {
             result = await stageRow();
             while (result?.committed === false && patience.looks++ < SCAN_ROW_LOOKS_MAX) {
-                const settled = await settledScanRow(handle.sdk, handle.db, operation.targetId, patience, claimCurrent);
+                const settled = await settledScanRow(handle.sdk, handle.db, (operation as ScanOperation).targetId as string, patience, claimCurrent);
                 if (!settled?.row || !stagedScanRow(settled.row, operation, phone, locker, closedAt, handle.record.src)) break;
                 result = await stageRow();
             }
         } catch (e) {
-            const row = await readOperationNode(handle, operation, 'zoew_scan_history_cod_dod/' + operation.targetId);
+            const row = await readOperationNode<ParcelRow>(handle, operation, 'zoew_scan_history_cod_dod/' + operation.targetId);
             if (!scanPendingMatches(row, operation)) {
-                if (e?.txOutcome === 'not-applied' || scanRefused(e)) await cancelScanOperation(handle);
+                if ((e as CaughtFailure)?.txOutcome === 'not-applied' || scanRefused(e)) await cancelScanOperation(handle);
                 scanHeld(handle); return 'unknown';
             }
         }
-        const row = await readOperationNode(handle, operation, 'zoew_scan_history_cod_dod/' + operation.targetId);
+        const row = await readOperationNode<ParcelRow>(handle, operation, 'zoew_scan_history_cod_dod/' + operation.targetId);
         if (!scanPendingMatches(row, operation)) {
             if (result?.committed === false) await cancelScanOperation(handle);
             return 'unknown';
         }
         const staged = JSON.parse(JSON.stringify(row));
         const at = dataState.scanHistory.findIndex(item => item.id === operation.targetId);
-        if (at >= 0) dataState.scanHistory[at] = row;
-        else dataState.scanHistory.push(row);
+        if (at >= 0) dataState.scanHistory[at] = row as ParcelRow;
+        else dataState.scanHistory.push(row as ParcelRow);
         refreshCurrentHistoryView();
         return await finalizeScanOperation(handle, operation, staged) || 'unknown';
     } catch (e) {
@@ -652,7 +665,7 @@ async function recoverScanRecord(handle: PendingScanHandle, base: ScanOperation)
         if (operation.phase === 'committed') await finishCommittedScan(handle, operation);
         else if (operation.phase === 'cancelled') finishCancelledScan(handle);
         else if (operation.phase === 'prepared') {
-            const row = await readOperationNode(handle, operation, 'zoew_scan_history_cod_dod/' + operation.targetId);
+            const row = await readOperationNode<ParcelRow>(handle, operation, 'zoew_scan_history_cod_dod/' + operation.targetId);
             if (scanPendingMatches(row, operation)) await finalizeScanOperation(handle, operation, row);
             else if (row?.scanPending && barcodeEntriesOf(row.barcodes).some(({ barcode }) => barcode?.scanIntent === operation.id)) scanHeld(handle);
             else await cancelScanOperation(handle);
@@ -666,7 +679,7 @@ export async function resumePendingScanOperations() {
     }
     const scope = pendingScanScope();
     if (!scope || !firebaseState.db || !firebaseState.fb || shopScopePending()) return;
-    const sameContext = owner => !!owner && owner.db === firebaseState.db && owner.sdk === firebaseState.fb
+    const sameContext = (owner: RecoveryOwner | null): owner is RecoveryOwner => !!owner && owner.db === firebaseState.db && owner.sdk === firebaseState.fb
         && owner.auth === firebaseState.authGeneration && owner.scope === pendingScanScope() && !shopScopePending();
     if (sameContext(recoveryOwner)) { recoveryOwner.again = true; return; }
     const owner = { db: firebaseState.db, sdk: firebaseState.fb, auth: firebaseState.authGeneration, scope, active: true, again: false };
@@ -674,7 +687,7 @@ export async function resumePendingScanOperations() {
     if (!sameContext(recoveryCursor)) recoveryCursor = { ...owner, id: null };
     const cursor = recoveryCursor;
     const current = () => owner.active && recoveryOwner === owner && sameContext(owner);
-    const handled = (record) => record.corrupt || pendingScanIsCurrent(activeScans.get(record.id)) || pendingScanIsLive(record.id)
+    const handled = (record: ScanEvidenceRecord) => record.corrupt || pendingScanIsCurrent(activeScans.get(record.id)) || pendingScanIsLive(record.id)
         || pendingScanIsCurrent(recoveryAttempts.get(record.id)?.handle);
     const run = async () => {
         const journal = createScanEvidenceJournal(appLocalStore, 2);
@@ -688,7 +701,7 @@ export async function resumePendingScanOperations() {
             const base = operationOf(handle);
             if (!base) continue;
             cursor.id = record.id;
-            const attempt = { handle, promise: null as Promise<void> };
+            const attempt = { handle, promise: null as unknown as Promise<void> };
             recoveryAttempts.set(record.id, attempt);
             attempt.promise = (async () => {
                 try { await withIdleScanEvidence(record.id, () => recoverScanRecord(handle, base)); }
@@ -723,10 +736,10 @@ export async function resolveRetainedScanEvidence() {
     const busy = (id: string) => pendingScanIsCurrent(activeScans.get(id)) || pendingScanIsLive(id) || pendingScanIsCurrent(recoveryAttempts.get(id)?.handle);
     const owner = { db, sdk, auth, scope, active: true };
     recoveryOwner = owner;
-    const dropped: any[] = [], kept: any[] = [];
+    const dropped: Array<RetainedScan & { server: string }> = [], kept: RetainedScan[] = [];
     let finished = 0;
     try {
-        let entries: any[];
+        let entries: RetainedScan[];
         try { entries = retainedPendingScans(scope); } catch (e) { return { ...result, status: 'unreadable' }; }
         const locks = typeof navigator !== 'undefined' && navigator.locks;
         for (const entry of entries) {
@@ -742,7 +755,7 @@ export async function resolveRetainedScanEvidence() {
                     || !retainedPendingScans(scope).some(row => row.id === entry.id))) break;
                 attemptOutcomes.delete(entry.id);
                 completed = false;
-                const attempt = { handle, promise: null as Promise<void> };
+                const attempt = { handle, promise: null as unknown as Promise<void> };
                 recoveryAttempts.set(entry.id, attempt);
                 attempt.promise = withIdleScanEvidence(entry.id, () => recoverScanRecord(handle, base)).then(() => {}).finally(() => {
                     if (recoveryAttempts.get(entry.id) === attempt) recoveryAttempts.delete(entry.id);
@@ -753,7 +766,7 @@ export async function resolveRetainedScanEvidence() {
             if (!same()) { kept.push(entry); continue; }
             if (!retainedPendingScans(scope).some(row => row.id === entry.id)) { finished++; continue; }
             if (base && (!completed || attemptOutcomes.get(entry.id) !== 'held')) { kept.push(entry); continue; }
-            let receipt;
+            let receipt: unknown;
             try {
                 receipt = await readRestoreServerNode(sdk, db, SCAN_OPERATIONS_ROOT + '/' + (/^scan_[a-f0-9]{32}$/.test(entry.id) ? entry.id : 'scan_' + '0'.repeat(32)));
             } catch (e) { kept.push(entry); continue; }

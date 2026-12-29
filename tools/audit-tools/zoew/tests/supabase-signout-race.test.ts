@@ -58,9 +58,9 @@ function fakeServer() {
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 function open(server: ReturnType<typeof fakeServer>) {
-    const db = createSupabaseDatabase(server.transport, {
+    const db = createSupabaseDatabase(server.transport as any, {
         onListenerError: () => {}, onSynced: () => {}, onForbidden: () => {}, onTxOutcomeUnknown: () => {}
-    }, { retryStepsMs: [5, 10, 20], pollFallbackMs: 600000, rpcTimeoutMs: 1000 });
+    } as any, { retryStepsMs: [5, 10, 20], pollFallbackMs: 600000, rpcTimeoutMs: 1000 });
     return db;
 }
 
@@ -145,9 +145,9 @@ describe('Supabase ៖ ចាកចេញខណៈការទាញកំពុ
             ping: async () => true,
             subscribe: () => () => {}
         };
-        const db = createSupabaseDatabase(transport, {
+        const db = createSupabaseDatabase(transport as any, {
             onListenerError: () => {}, onSynced: () => {}, onForbidden: () => {}, onTxOutcomeUnknown: () => {}
-        }, { retryStepsMs: [5, 10, 20], pollFallbackMs: 600000, rpcTimeoutMs: 1000 });
+        } as any, { retryStepsMs: [5, 10, 20], pollFallbackMs: 600000, rpcTimeoutMs: 1000 });
         db.setAuthed(true, 'scope-a');
         const first = watch(db);
         expect(await until(() => count(first.seen.value) === N)).toBe(true);
@@ -218,9 +218,9 @@ function twoShops() {
         ping: async () => { if (down) throw new SbNetworkError('network'); return true; },
         subscribe: () => () => {}
     };
-    const db: any = createSupabaseDatabase(transport, {
+    const db: any = createSupabaseDatabase(transport as any, {
         onListenerError: () => {}, onSynced: () => {}, onForbidden: () => {}, onTxOutcomeUnknown: () => {}
-    }, { retryStepsMs: [40, 40, 40], pollFallbackMs: 600000, rpcTimeoutMs: 1000 });
+    } as any, { retryStepsMs: [40, 40, 40], pollFallbackMs: 600000, rpcTimeoutMs: 1000 });
     return { db, sent, docs, setDown: (v: boolean) => { down = v; }, setShop: (v: string) => { shop = v; } };
 }
 

@@ -2,7 +2,9 @@ import { firebaseState } from './state';
 
 export const PICKUP_DATE_KEY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
-export const pendingHistoryPatches = new Map();
+export type PendingHistoryPatch = { fields: Record<string, unknown>; previousFields: Record<string, unknown> | null; successToast: string; attempts: number };
+
+export const pendingHistoryPatches = new Map<string, PendingHistoryPatch>();
 
 export const HISTORY_PATCH_RETRY_MAX = 5;
 
@@ -20,19 +22,25 @@ export const SERVER_CLOCK_REFRESH_GAP_MS = 30000;
 
 export const SERVER_CLOCK_SUSPENSION_PROBE_MS = 1500;
 
-let serverClockSample = null;
+type ServerClockReading = { epochMs: number; uncertaintyMs: number; monotonicMs: number; wallMs: number };
+type ServerClockSample = ServerClockReading & {
+    database: typeof firebaseState.db; estimateEpochMs: number; providerGeneration: number | null;
+    source: ZoeServerTimeSample | null | undefined; sleepMs: number | null; sleepRead: boolean;
+};
+
+let serverClockSample: ServerClockSample | null = null;
 let serverClockGeneration = 0;
-let serverClockRefresh = null;
+let serverClockRefresh: (() => unknown) | null = null;
 let serverClockRefreshAt = -Infinity;
 let serverClockSuspension: (() => unknown) | null = null;
-let serverClockBridge = null;
-let serverClockBridgeDone = null;
+let serverClockBridge: ServerClockSample | null = null;
+let serverClockBridgeDone: Promise<void> | null = null;
 
-export function setServerClockRefresh(refresh) {
+export function setServerClockRefresh(refresh: (() => unknown) | null | undefined) {
     serverClockRefresh = typeof refresh === 'function' ? refresh : null;
 }
 
-export function setServerClockSuspensionProbe(probe) {
+export function setServerClockSuspensionProbe(probe: (() => unknown) | null | undefined) {
     serverClockSuspension = typeof probe === 'function' ? probe : null;
 }
 
@@ -41,14 +49,14 @@ export function requestServerClockRefresh() {
     return serverClockIsTrustworthy();
 }
 
-function readServerClockSuspension(probe) {
-    let timer;
-    const ceiling = new Promise((resolve) => { timer = setTimeout(resolve, SERVER_CLOCK_SUSPENSION_PROBE_MS, null); });
+function readServerClockSuspension(probe: () => unknown) {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const ceiling = new Promise<null>((resolve) => { timer = setTimeout(resolve, SERVER_CLOCK_SUSPENSION_PROBE_MS, null); });
     const read = Promise.resolve().then(probe).then((value) => typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null, () => null);
     return Promise.race([read, ceiling]).finally(() => clearTimeout(timer));
 }
 
-function noteServerClockSuspensionBase(sample) {
+function noteServerClockSuspensionBase(sample: ServerClockSample) {
     const probe = serverClockSuspension;
     if (!probe || sample.sleepRead) return;
     sample.sleepRead = true;
@@ -58,7 +66,7 @@ function noteServerClockSuspensionBase(sample) {
     });
 }
 
-function bridgeServerClockSuspension(sample) {
+function bridgeServerClockSuspension(sample: ServerClockSample) {
     const probe = serverClockSuspension;
     if (!probe || !firebaseState.serverClockTrusted || !Number.isFinite(sample.sleepMs)) return false;
     serverClockBridge = sample;
@@ -67,9 +75,9 @@ function bridgeServerClockSuspension(sample) {
         if (serverClockBridge !== sample) return;
         serverClockBridge = null;
         if (sample !== serverClockSample || probe !== serverClockSuspension || sample.database !== firebaseState.db || !firebaseState.serverClockTrusted) return;
-        const slept = sleepMs === null ? NaN : sleepMs - sample.sleepMs;
+        const slept = sleepMs === null ? NaN : sleepMs - (sample.sleepMs as number);
         const bridged = Number.isFinite(slept) && slept >= 0
-            ? { ...sample, monotonicMs: sample.monotonicMs - slept, sleepMs: sample.sleepMs + slept, sleepRead: true } : null;
+            ? { ...sample, monotonicMs: sample.monotonicMs - slept, sleepMs: (sample.sleepMs as number) + slept, sleepRead: true } : null;
         if (bridged && serverClockInterval(bridged, performance.now(), Date.now())) serverClockSample = bridged;
         else invalidateServerClock();
         serverClockIsTrustworthy();
@@ -82,7 +90,7 @@ export function serverClockSettled() {
     return serverClockBridge && serverClockBridge === serverClockSample ? serverClockBridgeDone : null;
 }
 
-function serverClockInterval(sample, monotonicMs, wallMs) {
+function serverClockInterval(sample: ServerClockReading, monotonicMs: number, wallMs: number) {
     const monotonic = monotonicMs - sample.monotonicMs;
     const wall = wallMs - sample.wallMs;
     if (!Number.isFinite(monotonic) || monotonic < 0 || !Number.isFinite(wall) || wall < 0
@@ -135,7 +143,7 @@ export function resetServerClock() {
     firebaseState.serverTimeOffsetMs = 0;
 }
 
-export function acceptServerClockOffset(offsetMs, sample, initial) {
+export function acceptServerClockOffset(offsetMs: number, sample: ZoeServerTimeSample | null | undefined, initial?: boolean) {
     if (!Number.isFinite(offsetMs) || (!(sample && Object.isFrozen(sample)) && !serverClockOffsetIsFromServer(offsetMs))) return false;
     if (sample !== null && sample !== undefined && (typeof sample !== 'object' || Array.isArray(sample))) return false;
     const uncertaintyMs = sample?.uncertaintyMs === undefined ? 0 : sample.uncertaintyMs;
@@ -189,7 +197,7 @@ export function getServerNow() {
     return sample.estimateEpochMs + Math.floor(elapsed);
 }
 
-export function serverClockOffsetIsFromServer(offsetMs) {
+export function serverClockOffsetIsFromServer(offsetMs: unknown) {
     return offsetMs !== 0 || firebaseState.isDatabaseConnected || firebaseState.hasEverConnectedToDatabase;
 }
 

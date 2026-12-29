@@ -17,6 +17,7 @@
     "../../../ZoeW/src/domain/scan-protocol.ts",
     "../../../ZoeW/src/domain/scan-transport-proof.ts",
     "../../../ZoeW/src/services/backend-types.ts",
+    "../../../ZoeW/src/types",
     "tests/backend-contracts-strict.typecheck.ts",
     "tests/parcel-domain-strict.typecheck.ts",
     "tests/pickup-reset-proof-strict.typecheck.ts",

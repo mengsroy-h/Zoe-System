@@ -1442,7 +1442,7 @@ it('A993 restore from the bin ៖ the page died at the last write, restored agai
 });
 it.each([
     ['the pick-up count cannot be read', () => { const sdk: any = firebaseState.fb, get = sdk.get; sdk.get = (ref: any) => ref.path === PICKUP + '/' + DAY ? Promise.reject(new Error('offline')) : get(ref); }],
-    ['the journal takes no more', () => { vi.spyOn(storageAdapter, 'safeStoreSet').mockImplementation((store: any, name: string, value: string) => { if (String(name).startsWith(pickup.PICKUP_JOURNAL_V2_PREFIX)) return false; store.setItem(name, value); return true; }); }],
+    ['the journal takes no more', () => { vi.spyOn(storageAdapter, 'safeStoreSet').mockImplementation(((store: any, name: string, value: string) => { if (String(name).startsWith(pickup.PICKUP_JOURNAL_V2_PREFIX)) return false; store.setItem(name, value); return true; }) as any); }],
     ['the barcode has no birth (an old row)', () => { const row = getAt(TRASH + '/rc'); row.barcodes.forEach((b: any) => { delete b.createdAt; }); setAt(TRASH + '/rc', row); }]
 ] as const)('⛔ A993 restore from the bin ៖ %s ➜ the parcel still comes back, as before the journal', async (_what, spoil) => {
     seedItem('rc', [RC, 'M5RC002'], [RC]);
@@ -1682,7 +1682,7 @@ it('⛔ A1005 the page dies after the last write of the restore ➜ the restart 
 it('⛔ A1005 the storage of the phone is full (no journal) ➜ the parcel still comes back, under the phone of the row', async () => {
     await halfRestored();
     expect(await editPhone('rc', OTHER)).toBeTruthy();
-    vi.spyOn(storageAdapter, 'safeStoreSet').mockImplementation((store: any, name: string, value: string) => { if (String(name).startsWith(pickup.PICKUP_JOURNAL_V2_PREFIX)) return false; store.setItem(name, value); return true; });
+    vi.spyOn(storageAdapter, 'safeStoreSet').mockImplementation(((store: any, name: string, value: string) => { if (String(name).startsWith(pickup.PICKUP_JOURNAL_V2_PREFIX)) return false; store.setItem(name, value); return true; }) as any);
     await restore('rc');
     vi.restoreAllMocks();
     await waitForState(() => expect(phonesCounted()).toEqual([{ [key(RC)]: OTHER }, { [OTHER]: 1 }, 1]));

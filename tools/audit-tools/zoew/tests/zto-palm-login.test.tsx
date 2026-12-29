@@ -183,7 +183,7 @@ describe('Palm login UI and existing lookup flow', () => {
         expect(await decryptLookupSecret(cfg.palmTokenEnc)).toBe(SESSION);
         expect(await decryptLookupSecret(cfg.headerValueEnc)).toBe(PROXY_KEY);
         expect(cfg).toMatchObject({ enabled: true, fastMode: true, phoneField: 'phone', codField: 'cod', dodField: 'dod' });
-        expect(cfg.provider).toBeUndefined();
+        expect((cfg as any).provider).toBeUndefined();
         expect(cfg.palmAccount).toEqual({ siteCode: 'KH001', siteName: 'Test branch' });
         act(() => openLookupApiConfigModal());
         expect(fieldValue('ztoPalmUsernameInput')).toBe('');
@@ -472,7 +472,7 @@ describe('🩺 ZTO response time text (owner report: Palm lookup slower than Coo
         expect(ztoUpstreamTimingText({}, true)).toBe('');
         expect(ztoUpstreamTimingText(null, false)).toBe('');
         expect(ztoUpstreamTimingText({ upstreamTiming: { detail: { count: 2, avgMs: 'x', lastMs: -1 } } }, false)).toContain('ស្កេនកញ្ចប់ ១ រួចពិនិត្យម្តងទៀតដើម្បីឃើញ');
-        expect(ztoUpstreamTimingText({ upstreamTiming: { palm: null, connections: 'x' } }, true)).toContain('ស្កេនកញ្ចប់ ១ រួចពិនិត្យម្តងទៀតដើម្បីឃើញ');
+        expect(ztoUpstreamTimingText({ upstreamTiming: { palm: null, connections: 'x' } } as any, true)).toContain('ស្កេនកញ្ចប់ ១ រួចពិនិត្យម្តងទៀតដើម្បីឃើញ');
         expect(ztoUpstreamTimingText({ upstreamTiming: { detail: { count: 1, avgMs: 500, lastMs: 500 }, connections: { argus: { count: 'x' } } } }, false))
             .not.toContain('ភ្ជាប់ថ្មី');
     });

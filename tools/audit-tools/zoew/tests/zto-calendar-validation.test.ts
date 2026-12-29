@@ -27,7 +27,7 @@ describe('ZTO៖ ថ្ងៃមិនមានក្នុងប្រតិទ
             const now = Date.UTC(year, month - 1, day, 3);
             vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(now);
             vi.spyOn(performance, 'now').mockReturnValue(1000); resetServerClock();
-            expect(acceptServerClockOffset(0, Object.freeze({ epochMs: now, wallMs: now, monotonicMs: 1000 }), false)).toBe(true);
+            expect(acceptServerClockOffset(0, Object.freeze({ epochMs: now, wallMs: now, monotonicMs: 1000 }) as any, false)).toBe(true);
             const range = { from: stamp.slice(0, 7) + '-01', to: year + '-12-31' };
             const groups = classifyZtoListRows([], [], [], [raw(stamp)], range);
             expect(groups.fresh).toHaveLength(0);

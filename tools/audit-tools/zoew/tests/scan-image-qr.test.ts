@@ -26,7 +26,7 @@ beforeEach(() => {
     uiState.toasts = [];
     image.urls = [];
     image.broken = false;
-    scanState.codeReader = { formats: ['Code128'] };
+    scanState.codeReader = { formats: ['Code128'] } as any;
 });
 
 it('QR លេខកញ្ចប់ក្នុងរូប (Code128 ខូច) ➜ triggerScanAction ជាមួយលេខនោះ · reader រូបអាន QR', async () => {
@@ -69,6 +69,6 @@ it('«📁 យក Barcode ពីរូបភាព» ៖ រើសឯកសា�
     decodeImageFile({ target: { files: null } });
     await new Promise((r) => setTimeout(r, 20));
     expect(image.urls).toEqual([]);
-    decodeImageFile({ target: { files: [new Blob(['x'], { type: 'image/png' })] } });
+    decodeImageFile({ target: { files: [new Blob(['x'], { type: 'image/png' })] } } as any);
     await vi.waitFor(() => expect(triggerScanAction).toHaveBeenCalledWith('77130500000036'));
 });

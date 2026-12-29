@@ -1,11 +1,12 @@
 import { firebaseState } from '../core/state';
 import { appLocalStore, safeStoreGet, safeStoreRemove, safeStoreSet } from '../core/storage';
+import type { BackendConfig } from '../services/backend-types';
 
 export const REMEMBERED_LOGIN_KEY = 'remembered_email';
 
 export const REMEMBERED_LOGIN_SCOPE_KEY = 'remembered_email_scope';
 
-export function loginBackendScope(cfg?) {
+export function loginBackendScope(cfg?: Partial<BackendConfig> | null) {
     const config = cfg === undefined ? firebaseState.firebaseConfig : cfg;
     if (!config || typeof config !== 'object') return '';
     if (typeof config.supabaseUrl === 'string' && config.supabaseUrl) return 'sb:' + config.supabaseUrl.trim().replace(/\/+$/, '').toLowerCase();
@@ -13,13 +14,13 @@ export function loginBackendScope(cfg?) {
     return where ? 'fb:' + where.trim().replace(/\/+$/, '').toLowerCase() : '';
 }
 
-export function rememberedLoginKind(value) {
+export function rememberedLoginKind(value: unknown) {
     const text = String(value || '').trim().toLowerCase();
     if (!text) return '';
     return text.indexOf('@') !== -1 && !/\.invalid$/.test(text) ? 'fb' : 'sb';
 }
 
-export function rememberedLoginFor(scope?) {
+export function rememberedLoginFor(scope?: string) {
     const where = scope === undefined ? loginBackendScope() : scope;
     if (!where) return '';
     const value = safeStoreGet(appLocalStore, REMEMBERED_LOGIN_KEY);
@@ -29,7 +30,7 @@ export function rememberedLoginFor(scope?) {
     return rememberedLoginKind(value) === where.slice(0, 2) ? value : '';
 }
 
-export function rememberLogin(value, scope?) {
+export function rememberLogin(value: unknown, scope?: string) {
     const where = scope === undefined ? loginBackendScope() : scope;
     const text = String(value || '').trim();
     if (!text || !where) {

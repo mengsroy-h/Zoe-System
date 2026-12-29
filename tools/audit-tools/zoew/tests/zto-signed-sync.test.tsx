@@ -120,7 +120,7 @@ beforeEach(() => {
     firebaseState.firebaseConfig = options as any;
     acceptFixtureSession();
     firebaseState.fb = createScanMemorySdk('audit-token').sdk as any;
-    resetServerClock(); acceptServerClockOffset(1, { epochMs: NOW, wallMs: Date.now(), monotonicMs: performance.now() }, false);
+    resetServerClock(); acceptServerClockOffset(1, { epochMs: NOW, wallMs: Date.now(), monotonicMs: performance.now() } as any, false);
     firebaseState.sessionExpiryCheck = 'live';
     h.saves.length = 0;
     h.confirms.length = 0;
@@ -585,7 +585,7 @@ describe('⛔ ទ្វារបញ្ចូល = ទ្វារបិទស្
     it('5. ទ្វារទាំង ២ សម្រេចដូចគ្នាលើ server ដដែល (មានភស្តុតាង ➜ បិទ · គ្មាន ➜ បើក)', async () => {
         const outcome = async (signed: string[]) => {
             firebaseState.fb = createScanMemorySdk('audit-token').sdk as any;
-    resetServerClock(); acceptServerClockOffset(1, { epochMs: NOW, wallMs: Date.now(), monotonicMs: performance.now() }, false);
+    resetServerClock(); acceptServerClockOffset(1, { epochMs: NOW, wallMs: Date.now(), monotonicMs: performance.now() } as any, false);
     firebaseState.sessionExpiryCheck = 'live';
             h.calls.length = 0;
             h.saves.length = 0;

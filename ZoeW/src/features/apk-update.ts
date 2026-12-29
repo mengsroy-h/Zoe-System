@@ -4,6 +4,15 @@ import { documentIsHidden } from '../platform/document-io';
 import { isNativeAndroid } from '../platform/native';
 import { withTimeout } from '../services/network';
 import { noteAppLockExcuse } from './app-lock';
+type ListenerHandle = { remove?: unknown } | null | undefined;
+type ApkProgress = { version?: unknown; received?: unknown; total?: unknown } | null | undefined;
+interface ApkPlugin {
+    probe(options: { version: string }): Promise<{ available?: unknown } | null | undefined>;
+    addListener(event: 'progress', listener: (progress: ApkProgress) => void): Promise<ListenerHandle>;
+    download(options: { version: string }): Promise<unknown>;
+    cancel(): Promise<unknown>;
+    install(options: { version: string }): Promise<{ status?: unknown } | null | undefined>;
+}
 
 export const APK_PLUGIN_NAME = 'ZoeApkUpdate';
 export const APK_PROBE_TIMEOUT_MS = 20000;
@@ -31,13 +40,13 @@ export const APK_ERROR_TEXT: Record<string, string> = {
     failed: '⚠️ ទាញយក ឬដំឡើង APK មិនបាន — សូមចុចម្តងទៀត'
 };
 
-let pluginLoad: Promise<{ AU: any }> | null = null;
+let pluginLoad: Promise<{ AU: ApkPlugin }> | null = null;
 let updateSeq = 0;
-let nativeDownload: Promise<any> | null = null;
+let nativeDownload: Promise<unknown> | null = null;
 
-function loadApkPlugin(): Promise<{ AU: any }> {
+function loadApkPlugin(): Promise<{ AU: ApkPlugin }> {
     if (!pluginLoad) {
-        pluginLoad = import('@capacitor/core').then((m) => ({ AU: m.registerPlugin(APK_PLUGIN_NAME) }));
+        pluginLoad = import('@capacitor/core').then((m) => ({ AU: m.registerPlugin<ApkPlugin>(APK_PLUGIN_NAME) }));
         pluginLoad.catch(() => { pluginLoad = null; });
     }
     return pluginLoad;
@@ -47,12 +56,12 @@ function setApkUpdate(patch: Partial<ApkUpdateState>) {
     uiState.apkUpdate = { ...uiState.apkUpdate, ...patch };
 }
 
-function errorCodeOf(e: any): string {
-    const code = e && typeof e.code === 'string' ? e.code : '';
+function errorCodeOf(e: unknown): string {
+    const code = e && typeof (e as { code?: unknown }).code === 'string' ? (e as { code: string }).code : '';
     return code || 'failed';
 }
 
-function finiteBytes(n: any): number {
+function finiteBytes(n: unknown): number {
     const v = Number(n);
     return Number.isFinite(v) && v > 0 ? Math.floor(v) : 0;
 }
@@ -72,7 +81,7 @@ export function checkApkRelease(version: string, force?: boolean): Promise<void>
 function probeApkRelease(version: string): Promise<void> {
     uiState.apkRelease = { version: version, state: 'checking', checkedAt: Date.now() };
     return withTimeout(loadApkPlugin().then(({ AU }) => AU.probe({ version: version })), APK_PROBE_TIMEOUT_MS, 'APK release probe timed out')
-        .then((res: any) => (res && res.available === true ? 'ready' : res && res.available === false ? 'absent' : 'failed'), () => 'failed')
+        .then((res) => (res && res.available === true ? 'ready' : res && res.available === false ? 'absent' : 'failed'), () => 'failed')
         .then((state) => {
             if (uiState.apkRelease.version !== version) return;
             uiState.apkRelease = { version: version, state: state as ApkReleaseState['state'], checkedAt: Date.now() };
@@ -83,14 +92,14 @@ function markReleaseAbsent(version: string) {
     if (uiState.apkRelease.version === version) uiState.apkRelease = { version: version, state: 'absent', checkedAt: Date.now() };
 }
 
-async function downloadWithStallGuard(AU: any, version: string, seq: number): Promise<any> {
+async function downloadWithStallGuard(AU: ApkPlugin, version: string, seq: number): Promise<unknown> {
     let lastProgressAt = Date.now();
-    let handle: any = null;
+    let handle: ListenerHandle = null;
     let listenerClosed = false;
-    const removeListener = (value: any) => {
-        if (value && typeof value.remove === 'function') Promise.resolve().then(() => value.remove()).catch(() => {});
+    const removeListener = (value: ListenerHandle) => {
+        if (value && typeof value.remove === 'function') Promise.resolve().then(() => (value as { remove: () => unknown }).remove()).catch(() => {});
     };
-    const onProgress = (e: any) => {
+    const onProgress = (e: ApkProgress) => {
         if (seq !== updateSeq || !e || e.version !== version) return;
         lastProgressAt = Date.now();
         setApkUpdate({ received: finiteBytes(e.received), total: finiteBytes(e.total) });
@@ -110,7 +119,7 @@ async function downloadWithStallGuard(AU: any, version: string, seq: number): Pr
         removeListener(handle);
         throw Object.assign(new Error('APK download cancelled'), { code: 'cancelled' });
     }
-    let timer: any = 0;
+    let timer: ReturnType<typeof setTimeout> | number = 0;
     let settled = false;
     const stalled = new Promise((_, reject) => {
         const tick = () => {
@@ -146,10 +155,10 @@ async function downloadWithStallGuard(AU: any, version: string, seq: number): Pr
     }
 }
 
-async function openInstaller(AU: any, version: string): Promise<'opened' | 'denied'> {
+async function openInstaller(AU: ApkPlugin, version: string): Promise<'opened' | 'denied'> {
     for (let round = 0; round < 2; round++) {
         if (round || !documentIsHidden()) noteAppLockExcuse();
-        const res: any = await withTimeout(Promise.resolve().then(() => AU.install({ version: version })), APK_INSTALL_TIMEOUT_MS, 'APK install timed out');
+        const res = await withTimeout(Promise.resolve().then(() => AU.install({ version: version })), APK_INSTALL_TIMEOUT_MS, 'APK install timed out');
         const status = res && res.status;
         if (status === 'opened') return 'opened';
         if (status !== 'permission-granted') return 'denied';

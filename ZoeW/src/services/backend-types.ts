@@ -42,6 +42,7 @@ export interface BackendAccount {
     tenant_name?: string;
     branch_code?: string;
     username?: string;
+    role?: string;
     status?: 'active' | 'expired' | 'revoked';
     expires_at?: string;
 }
@@ -65,9 +66,37 @@ export interface BackendEvidenceAuth {
     _transport: BackendTransport;
 }
 
+export type CaughtFailure = {
+    name?: unknown;
+    code?: unknown;
+    message?: unknown;
+    status?: unknown;
+    txOutcome?: unknown;
+    txServerUnread?: unknown;
+    noRetry?: unknown;
+    blockedOpId?: unknown;
+} | null | undefined;
+
+export type BackendUpdater = ((current: unknown) => unknown) & {
+    txAdvisory?: boolean;
+    connectionIntent?: unknown;
+    txOutcomeWitness?: (server: unknown, prior: unknown) => unknown;
+};
+
+export type BackendUpdateProof = { token: string; before: Array<{ path: string; ops: Record<string, number> }> };
+
+export interface BackendResetOwner {
+    tenant?: string | null;
+    actorUid?: string;
+    sessionCurrent?: () => boolean;
+    tokenRealm?: () => Promise<string | null>;
+}
+
+export type LiveBackend = { fb: BackendSdk; db: BackendDatabase; auth: BackendAuth };
+
 export interface BackendRecoveryNote {
     blocked: number;
-    retired?: Array<{ owner: string; ops: any[] }>;
+    retired?: Array<{ owner: string; ops: unknown[] }>;
 }
 
 export interface BackendRecoveryState {
@@ -109,7 +138,7 @@ export interface BackendQuery<T = unknown> {
 export interface BackendSnapshot<T = unknown> {
     readonly key: string | null;
     readonly ref: BackendReference<T> | null;
-    readonly serverClockSample?: unknown;
+    readonly serverClockSample?: ZoeServerTimeSample | null;
     val(): T | null;
     exists(): boolean;
     child(path: string): BackendSnapshot;
@@ -303,11 +332,13 @@ export interface BackendSdk {
     orderByKey?(): BackendQueryConstraint;
     startAt?(value: string): BackendQueryConstraint;
     endBefore?(value: string): BackendQueryConstraint;
-    get<T>(reference: BackendReference<T>): Promise<BackendSnapshot<T>>;
+    orderByChild?(path: string): BackendQueryConstraint;
+    equalTo?(value: string): BackendQueryConstraint;
+    get<T>(reference: BackendReference<T> | BackendQuery<T>): Promise<BackendSnapshot<T>>;
     getForHealth?<T>(reference: BackendReference<T>, timeoutMs: number, current: () => boolean, signal?: AbortSignal): Promise<BackendSnapshot<T>>;
     findBarcodeHolders?(database: BackendDatabase, code: string): Promise<[Record<string, unknown> | null, Record<string, unknown> | null] | null>;
     set<T>(reference: BackendReference<T>, value: NoInfer<T> | null): Promise<void>;
-    update(reference: BackendReference, values: Record<string, unknown>): Promise<void>;
+    update(reference: BackendReference, values: Record<string, unknown>, proof?: BackendUpdateProof): Promise<void>;
     runTransaction<T>(reference: BackendReference<T>, update: (current: NoInfer<T> | null) => NoInfer<T> | null | undefined,
         options?: { applyLocally?: boolean }): Promise<BackendTransactionResult<T>>;
     increment(delta: number): object;
@@ -327,8 +358,8 @@ export interface BackendSdk {
     recoveryState?(database: BackendDatabase): BackendRecoveryState;
     retryWriteRecovery?(database: BackendDatabase): Promise<unknown>;
     discardPendingWrites?(database: BackendDatabase): Promise<{ count: number; paths: string[]; failed?: number }> | { count: number; paths: string[]; failed?: number };
-    executePickupReset?(reference: BackendReference, request: BackendPickupResetRequest, current?: () => boolean): Promise<BackendPickupResetResult>;
-    pickupResetStatus?(reference: BackendReference, request: BackendPickupResetRequest, current?: () => boolean): Promise<{ outcome: 'applied' | 'not-applied' | 'unknown'; pickupReset: PickupResetAppliedReceipt | null }>;
+    executePickupReset?(reference: BackendReference, request: BackendPickupResetRequest, current?: () => boolean, owner?: BackendResetOwner): Promise<BackendPickupResetResult>;
+    pickupResetStatus?(reference: BackendReference, request: BackendPickupResetRequest, current?: () => boolean, owner?: BackendResetOwner): Promise<{ outcome: 'applied' | 'not-applied' | 'unknown'; pickupReset: PickupResetAppliedReceipt | null }>;
     commitScanOperations?(database: BackendDatabase, items: BackendScanCommitItem[], current?: () => boolean): Promise<BackendScanCommitResult | null>;
     cleanupPickupBatch?(database: BackendDatabase, items: BackendPickupCleanupItem[], current?: () => boolean): Promise<BackendPickupCleanupResult | null>;
 }

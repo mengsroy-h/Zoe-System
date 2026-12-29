@@ -1,16 +1,43 @@
+import type { SbOp } from './supabase-types';
+
+export interface WriteJournalBase {
+    v: number;
+    scope: string;
+    topic: string;
+    opId: string;
+    ops: unknown[];
+    sentAfter: number;
+    queuedAt?: number;
+}
+
+export type WriteJournalIntent = { token?: unknown; follows?: string; kind?: unknown; companion?: unknown };
+
+export interface WriteJournalRow extends WriteJournalBase {
+    ops: SbOp[];
+    stage?: string;
+    writeProtocol?: number;
+    uncertain?: boolean;
+    discarded?: boolean;
+    awaitingRecovery?: boolean;
+    intent?: WriteJournalIntent;
+    purgeHash?: string;
+}
+
+type JournalStorage = Pick<Storage, 'length' | 'key' | 'getItem' | 'setItem' | 'removeItem'>;
+
 export const WRITE_JOURNAL_PREFIX = 'zoew_connection_writes_v1:';
 export const WRITE_JOURNAL_MAX_BYTES = 4 * 1024 * 1024;
 
-export function createLocalWriteJournal(storage?) {
+export function createLocalWriteJournal<Row extends WriteJournalBase = WriteJournalRow>(storage?: JournalStorage | null) {
     const store = () => { try { return storage === undefined ? window.localStorage : storage; } catch (e) { return null; } };
-    const key = (scope, topic, id) => WRITE_JOURNAL_PREFIX + encodeURIComponent(scope) + ':' + encodeURIComponent(topic) + ':' + id;
+    const key = (scope: string, topic: string, id: string) => WRITE_JOURNAL_PREFIX + encodeURIComponent(scope) + ':' + encodeURIComponent(topic) + ':' + id;
     return {
         available() { return !!store(); },
-        list(scope, topic) {
+        list(scope: string, topic: string) {
             const target = store();
             if (!target) throw new Error('Write journal unavailable');
             const prefix = key(scope, topic, '');
-            const rows = [];
+            const rows: Row[] = [];
             for (let i = 0; i < target.length; i++) {
                 const name = target.key(i);
                 if (!name || !name.startsWith(prefix)) continue;
@@ -22,7 +49,7 @@ export function createLocalWriteJournal(storage?) {
             }
             return rows.sort((a, b) => (a.queuedAt || 0) - (b.queuedAt || 0) || a.opId.localeCompare(b.opId));
         },
-        put(row) {
+        put(row: Row) {
             try {
                 const target = store(); const text = JSON.stringify(row);
                 if (!target || text.length > WRITE_JOURNAL_MAX_BYTES) return false;
@@ -30,7 +57,7 @@ export function createLocalWriteJournal(storage?) {
                 return true;
             } catch (e) { return false; }
         },
-        remove(scope, topic, id) {
+        remove(scope: string, topic: string, id: string) {
             try { const target = store(); if (!target) return false; target.removeItem(key(scope, topic, id)); return true; } catch (e) { return false; }
         }
     };

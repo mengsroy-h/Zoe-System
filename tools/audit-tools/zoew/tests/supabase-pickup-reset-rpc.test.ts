@@ -68,8 +68,8 @@ async function boot(options: { hold?: ReturnType<typeof gate>; holdWrite?: Retur
             }
             return { seq: 5, more: false, reset: args.p_since === 0, head: 5, tenant: 'A', now: Date.now(), rows: args.p_since ? [] : [{ r: ROOT, k: DAY, v: before, s: 5 }] };
         }
-    }, { onListenerError: vi.fn(), onSynced: vi.fn(), onForbidden: vi.fn(), onTxOutcomeUnknown, onWriteRecovery: vi.fn(), writeSessionWitness: options.witness },
-    { pickupReset: rules, writeJournal: options.stuck ? { list: () => [structuredClone(options.stuck)], put: () => true, remove: () => true } : null, pollFallbackMs: 600000, rpcTimeoutMs: 600000, retryStepsMs: [600000] });
+    } as any, { onListenerError: vi.fn(), onSynced: vi.fn(), onForbidden: vi.fn(), onTxOutcomeUnknown, onWriteRecovery: vi.fn(), writeSessionWitness: options.witness } as any,
+    { pickupReset: rules, writeJournal: options.stuck ? { list: () => [structuredClone(options.stuck)], put: () => true, remove: () => true } : null, pollFallbackMs: 600000, rpcTimeoutMs: 600000, retryStepsMs: [600000] } as any);
     databases.push(db);
     const views: any[] = [];
     const offsets: number[] = [];
@@ -305,8 +305,8 @@ describe('Reset ៖ session អានថ្មីក្រោយការរង�
     it('database គ្មានច្បាប់ Reset ➜ បដិសេធ គ្មាន RPC', async () => {
         const t = await boot();
         const calls: string[] = [];
-        const bare: any = createSupabaseDatabase({ ping: async () => true, subscribe: () => () => {}, rpc: async (fn: string) => { calls.push(fn); return { seq: 1, more: false, reset: true, head: 1, tenant: 'A', now: Date.now(), rows: [] }; } },
-            { onListenerError: vi.fn(), onSynced: vi.fn(), onForbidden: vi.fn(), onTxOutcomeUnknown: vi.fn() }, { pollFallbackMs: 600000 });
+        const bare: any = createSupabaseDatabase({ ping: async () => true, subscribe: () => () => {}, rpc: async (fn: string) => { calls.push(fn); return { seq: 1, more: false, reset: true, head: 1, tenant: 'A', now: Date.now(), rows: [] }; } } as any,
+            { onListenerError: vi.fn(), onSynced: vi.fn(), onForbidden: vi.fn(), onTxOutcomeUnknown: vi.fn() } as any, { pollFallbackMs: 600000 });
         databases.push(bare);
         bare.setTenantTopic('zoe:A');
         bare.setAuthed(true, SCOPE);

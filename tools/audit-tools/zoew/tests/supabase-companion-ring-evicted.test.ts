@@ -67,9 +67,9 @@ async function recoverWith(ledgerOnServer: any, base: any = before, rowStage: an
     server.set(ITEM, { id: 'item1', phone: '012000111', scanDate: DAY, barcodes: [{ code: 'B1', cod: 5, dod: 0, isClosed: false, createdAt: CREATED_AT }] });
     journal.put({ v: 1, writeProtocol: 2, scope: 'scope', topic: 'zoe:t1', opId: 'operation_abcdefghijkl', ...rowStage,
         sentAfter: Date.now() - 1000, queuedAt: Date.now() - 1000, ops: [{ k: 'cas', p: LEDGER.split('/'), x: base, v: ledgerJournalUpdate(base, intent) }], intent });
-    const db = createSupabaseDatabase(server.transport, { onListenerError: () => {}, onSynced: () => {}, onForbidden: () => {}, onTxOutcomeUnknown: () => {} },
+    const db = createSupabaseDatabase(server.transport as any, { onListenerError: () => {}, onSynced: () => {}, onForbidden: () => {}, onTxOutcomeUnknown: () => {} } as any,
         { retryStepsMs: [5, 10, 600000], pollFallbackMs: 600000, rpcTimeoutMs: 1000, writeJournal: journal,
-            ledgerCompanion: LEDGER_COMPANION_RULES });
+            ledgerCompanion: LEDGER_COMPANION_RULES } as any);
     db.setTenantTopic('zoe:t1');
     db.setAuthed(true, 'scope');
     db.onValue(db.ref(LEDGER), () => {});

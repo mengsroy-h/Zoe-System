@@ -197,7 +197,7 @@ async function metadataSdk(readToken:()=>Promise<string|null>,cached=metadataJwt
  const transport={url:BASE,restoreSession:async()=>session,accessToken:vi.fn(readToken),onSession:(callback:any)=>{emit=callback;return()=>{};},onForeignSession:()=>()=>{},
   signOut:async()=>{emit('SIGNED_OUT',null);},signIn:async()=>{session={accessToken:metadataJwt(1,{sub:'metadata-b'}).token,user:{id:'metadata-b',email:'b@users.zoew.invalid'}};return session;},
   setPersistence:()=>{},rpc:async()=>[row],readAccount:()=>({uid:session.user.id,row}),writeAccount:()=>{},close:vi.fn()};
- const sdk=createSupabaseSdk(()=>transport,{onListenerError:()=>{},onAccountBlocked:()=>{},onSessionEnded:()=>{},onTxOutcomeUnknown:()=>{},docsCache:null});
+ const sdk=createSupabaseSdk((()=>transport) as any,{onListenerError:()=>{},onAccountBlocked:()=>{},onSessionEnded:()=>{},onTxOutcomeUnknown:()=>{},docsCache:null});
  const app=sdk.initializeApp({supabaseUrl:BASE,supabaseKey:'sb_publishable_metadata_synthetic'}),auth=sdk.getAuth(app);
  await vi.waitFor(()=>expect(auth.currentUser?.uid).toBe('metadata-a'));
  return {sdk,app,auth,transport,ended:SB_SESSION_ENDED_TEXT};
@@ -213,7 +213,7 @@ it.each([1,5])('F06 metadata៖ offline %sh អាន authTime ដោយគ្�
   const {getFirebaseSessionVerdict}=await import('../../../../ZoeW/src/features/session');
   expect(await getFirebaseSessionVerdict(f.auth.currentUser)).toBe('unverified');
   firebaseState.isDatabaseConnected=true;
-  expect(acceptServerClockOffset(0,{epochMs:Date.now(),wallMs:Date.now(),monotonicMs:performance.now()},false)).toBe(true);
+  expect(acceptServerClockOffset(0,{epochMs:Date.now(),wallMs:Date.now(),monotonicMs:performance.now()} as any,false)).toBe(true);
   firebaseState.isDatabaseConnected=false;
   expect(await getFirebaseSessionVerdict(f.auth.currentUser)).toBe(hours>4?'expired':'live');
   resetServerClock();
@@ -230,7 +230,7 @@ it.each(['generation','user','auth','sdk','db','backend'])('F06 metadata៖ ម�
   firebaseState.firebaseConfig={supabaseUrl:BASE};
   acceptFixtureSession();
   firebaseState.isDatabaseConnected=true;
-  expect(acceptServerClockOffset(0,{epochMs:Date.now(),wallMs:Date.now(),monotonicMs:performance.now()},false)).toBe(true);
+  expect(acceptServerClockOffset(0,{epochMs:Date.now(),wallMs:Date.now(),monotonicMs:performance.now()} as any,false)).toBe(true);
   const {getFirebaseSessionVerdict}=await import('../../../../ZoeW/src/features/session');
   const work=getFirebaseSessionVerdict(user);
   await vi.waitFor(()=>expect(f.transport.accessToken).toHaveBeenCalledOnce());

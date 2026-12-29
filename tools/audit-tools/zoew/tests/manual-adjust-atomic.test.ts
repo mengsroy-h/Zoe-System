@@ -93,7 +93,7 @@ function phone(state: State, { rtt = 6, faults = [] as Fault[], record = null as
             snap('ចម្លើយដល់'); if (!landed) throw denied();
         }
     };
-    const sdk = withTransactionOutcomeResolution(raw); sdk.setConnectionFlowReporter(noteWriteRecovery); sdk.getAuth(app); sdk.getDatabase(app);
+    const sdk = withTransactionOutcomeResolution(raw as any); sdk.setConnectionFlowReporter(noteWriteRecovery); sdk.getAuth(app as any); sdk.getDatabase(app as any);
     firebaseState.authGeneration++;
     Object.assign(firebaseState, { firebaseConfig: app.options, fb: sdk, auth, db, isDatabaseInitialized: true, isInitializingFirebase: false, firebaseSdkUnavailable: false,
         isDatabaseConnected: true, serverClockTrusted: true, sessionExpiryCheck: 'live', authLoginOperation: null });
@@ -140,8 +140,8 @@ async function reopened(cut: State, day: number, month: number, age: number) {
         for (const [key, value] of Object.entries(state.rows)) { const row = JSON.parse(value); row.queuedAt -= age; state.rows[key] = JSON.stringify(row); }
     }
     const lab = phone(state);
-    const next = await Promise.race([lab.sdk.set(lab.sdk.ref(lab.db, 'zoew_settings/exchange_rate'), 4300).then(() => 'សរសេរបន្តបាន', (error: any) => error.code || error.message), wait(1500).then(() => 'ព្យួរ')]);
-    return { totals: totals(state.tree), rows: Object.keys(lab.rows()).length, blocked: nativeWriteRecoveryState(lab.db).blocked, next };
+    const next = await Promise.race([lab.sdk.set(lab.sdk.ref(lab.db as any, 'zoew_settings/exchange_rate'), 4300).then(() => 'សរសេរបន្តបាន', (error: any) => error.code || error.message), wait(1500).then(() => 'ព្យួរ')]);
+    return { totals: totals(state.tree), rows: Object.keys(lab.rows()).length, blocked: nativeWriteRecoveryState(lab.db as any).blocked, next };
 }
 
 describe('បិទទូរស័ព្ទនៅគ្រប់ជំហាន ➜ ថ្ងៃ និងខែស្មើគ្នា ម្តងគត់', () => {
@@ -184,11 +184,11 @@ describe('បិទទូរស័ព្ទនៅគ្រប់ជំហាន 
         first.rows[mine] = JSON.stringify({ ...row, queuedAt: row.queuedAt - DAYS_3 });
         const full = phone({ tree: copy(first.tree), rows: { ...first.rows } }), save = appLocalStore.setItem.bind(appLocalStore);
         const noRoom = vi.spyOn(appLocalStore, 'setItem').mockImplementation((key: string, value: string) => { if (key === mine) throw new Error('QuotaExceededError'); save(key, value); });
-        full.sdk.set(full.sdk.ref(full.db, 'zoew_settings/exchange_rate'), 4300).catch(() => {}); await wait(400);
+        full.sdk.set(full.sdk.ref(full.db as any, 'zoew_settings/exchange_rate'), 4300).catch(() => {}); await wait(400);
         noRoom.mockRestore();
         expect(full.sent, 'គ្មានកន្លែងកត់ម៉ោងថ្មី ➜ មិនទាន់ផ្ញើ').toEqual([]);
         const again: { step: string; state: State }[] = [], lab = phone(first, { record: again });
-        await lab.sdk.set(lab.sdk.ref(lab.db, 'zoew_settings/exchange_rate'), 4300); lab.look();
+        await lab.sdk.set(lab.sdk.ref(lab.db as any, 'zoew_settings/exchange_rate'), 4300); lab.look();
         expect(totals(first.tree)).toEqual(AFTER);
         const from = again.findIndex((x) => mine in x.state.rows && JSON.parse(x.state.rows[mine]).queuedAt > Date.now() - 60000);
         expect(from, 'មុនផ្ញើវិញ ជួរត្រូវចាប់ម៉ោងថ្មី ➜ បង្កាន់ដៃថ្មីសម្រេច ទោះអ្នកដទៃរុញឈ្មោះចេញ').toBeGreaterThan(-1);
@@ -368,8 +368,8 @@ describe('គម្រោងសរសេរ', () => {
 describe('ការកែដែលនៅលើទូរស័ព្ទ ហើយ Server បដិសេធពេលបើកវិញ ➜ ប្រាប់អ្នកប្រើ (A1019)', () => {
     const settled = async (state: State, before = (_lab: any) => {}) => {
         const lab = phone(state); before(lab);
-        await lab.sdk.set(lab.sdk.ref(lab.db, 'zoew_settings/exchange_rate'), 4300); await wait(60);
-        return { said: lab.said(), sent: lab.sent.filter((x: any) => Object.keys(x).some((path) => path.startsWith(DAILY_ROOT))).length, rows: Object.keys(lab.rows()).length, blocked: nativeWriteRecoveryState(lab.db).blocked };
+        await lab.sdk.set(lab.sdk.ref(lab.db as any, 'zoew_settings/exchange_rate'), 4300); await wait(60);
+        return { said: lab.said(), sent: lab.sent.filter((x: any) => Object.keys(x).some((path) => path.startsWith(DAILY_ROOT))).length, rows: Object.keys(lab.rows()).length, blocked: nativeWriteRecoveryState(lab.db as any).blocked };
     };
     it.each([0, DAYS_3])('ដក 30 ដុល្លារ · ឧបករណ៍ផ្សេងដកមុន (នៅសល់ 10) · បើកវិញក្រោយ %i ms ➜ លេខមិនប្រែទាំងពីរ · ប្រាប់ថ្ងៃ និងចំនួន', async (age) => {
         type('-30', '1.25', '-1');

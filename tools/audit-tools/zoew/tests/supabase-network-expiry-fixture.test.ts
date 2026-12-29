@@ -70,7 +70,7 @@ it.each(['valid', 'missing'])('fixture ផុតកំណត់ទាមទា�
     });
     const transport = { rpc: (fn: string, body: any) => window.fetch(config.supabaseUrl + '/rest/v1/rpc/' + fn,
         { method: 'POST', body: JSON.stringify(body) }).then(response => response.json()), ping: async () => true, subscribe: () => () => {} };
-    database = createSupabaseDatabase(transport, { onListenerError: (error: any) => { throw error; }, onSynced() {}, onForbidden() {}, onTxOutcomeUnknown() {} },
+    database = createSupabaseDatabase(transport as any, { onListenerError: (error: any) => { throw error; }, onSynced() {}, onForbidden() {}, onTxOutcomeUnknown() {} } as any,
         { deltaPull: true, pollFallbackMs: 600000, docsCache: { load: async (scope: string) => ({ v: 1, scope, tenant: 't1', cursor: 5, docs: [] }), save: async () => {}, clear: async () => {} } });
     const user = { uid: 'fixture' };
     const sdk = { __supabase: true, ref: (_db: any, name: string) => database.ref(name), get: (ref: any) => database.get(ref),
@@ -101,7 +101,7 @@ it.each(['valid', 'missing'])('fixture ផុតកំណត់ទាមទា�
     attachInfoListeners(); database.setTenantTopic('zoe:t1'); database.setAuthed(true, 'scope');
     await vi.advanceTimersByTimeAsync(10); await turn();
     expect(race.pullHeld).toBe(true);
-    armSessionExpiryCheck(user, firebaseState.authGeneration);
+    armSessionExpiryCheck(user as any, firebaseState.authGeneration);
     await vi.advanceTimersByTimeAsync(1000); await turn();
     const beforeCeiling = { verdict: firebaseState.sessionExpiryCheck, trusted: serverClockIsTrustworthy(), released: race.pullReleasedAfterLogout };
     await vi.advanceTimersByTimeAsync(15000); await turn();

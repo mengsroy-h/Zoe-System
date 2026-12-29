@@ -13,8 +13,8 @@ it('delta pickup រក្សា barcode ចាស់ · កែ metadata · ល�
         { seq: 3, reset: false, rows: [{ r: ROOT, k: '2026-11-05', s: 3, d: [{ p: ['packagesPickedUp'], v: 1 }, { p: ['pickedUpBarcodes', 'A'], v: null }] }] },
         { seq: 4, reset: true, rows: [{ r: ROOT, k: '2026-11-05', s: 4, v: { packagesPickedUp: 0 } }] }
     ];
-    const db = createSupabaseDatabase({ rpc: async (fn: string) => { calls.push(fn); return { ...replies[round], more: false, now: Date.now() }; }, subscribe: () => () => {} },
-        { onListenerError: vi.fn(), onSynced: vi.fn(), onForbidden: vi.fn(), onTxOutcomeUnknown: vi.fn() }, { deltaPull: true, pollFallbackMs: 600000 });
+    const db = createSupabaseDatabase({ rpc: async (fn: string) => { calls.push(fn); return { ...replies[round], more: false, now: Date.now() }; }, subscribe: () => () => {} } as any,
+        { onListenerError: vi.fn(), onSynced: vi.fn(), onForbidden: vi.fn(), onTxOutcomeUnknown: vi.fn() } as any, { deltaPull: true, pollFallbackMs: 600000 });
     let view: any;
     db.setAuthed(true, 'scope');
     db.onValue(db.ref(ROOT), (s: any) => { view = s.val(); });
@@ -36,7 +36,7 @@ it('server ចាស់គ្មាន delta RPC ➜ អានពេញដោយ
         calls.push(fn);
         if (fn === 'zoe_pull_delta') throw new SbRpcError('function missing', 'PGRST202', 404, '');
         return { seq: 1, reset: true, more: false, rows: [], now: Date.now() };
-    }, subscribe: () => () => {} }, { onListenerError: vi.fn(), onSynced: vi.fn(), onForbidden: vi.fn(), onTxOutcomeUnknown: vi.fn() }, { deltaPull: true });
+    }, subscribe: () => () => {} } as any, { onListenerError: vi.fn(), onSynced: vi.fn(), onForbidden: vi.fn(), onTxOutcomeUnknown: vi.fn() } as any, { deltaPull: true });
     try { db.setAuthed(true, 'scope'); await turn(); expect(calls).toEqual(['zoe_pull_delta', 'zoe_pull']); }
     finally { db.close('test'); }
 });
@@ -55,7 +55,7 @@ it('delta គ្មាន basis មិនបោះបង់ snapshot ចាស�
         if (index >= 2) await fullReady;
         const reply = replies[Math.min(index, 2)];
         return { ...reply, more: false, now: Date.now() };
-    }, subscribe: () => () => {} }, { onListenerError: vi.fn(), onSynced: vi.fn(), onForbidden: vi.fn(), onTxOutcomeUnknown: vi.fn() },
+    }, subscribe: () => () => {} } as any, { onListenerError: vi.fn(), onSynced: vi.fn(), onForbidden: vi.fn(), onTxOutcomeUnknown: vi.fn() } as any,
     { deltaPull: true, pollFallbackMs: 600000, retryStepsMs: [600000] });
     let view: any;
     try {
@@ -73,7 +73,7 @@ it('delta RPC 401 មិន fallback ទៅ API ចាស់', async () => {
     const forbidden = vi.fn(), calls: string[] = [];
     const db = createSupabaseDatabase({ rpc: async (fn) => {
         calls.push(fn); throw new SbRpcError('revoked', '401', 401, '');
-    }, subscribe: () => () => {} }, { onListenerError: vi.fn(), onSynced: vi.fn(), onForbidden: forbidden, onTxOutcomeUnknown: vi.fn() }, { deltaPull: true });
+    }, subscribe: () => () => {} } as any, { onListenerError: vi.fn(), onSynced: vi.fn(), onForbidden: forbidden, onTxOutcomeUnknown: vi.fn() } as any, { deltaPull: true });
     try { db.setAuthed(true, 'scope'); await turn(); expect(calls).toEqual(['zoe_pull_delta']); expect(forbidden).toHaveBeenCalledOnce(); }
     finally { db.close('test'); }
 });

@@ -1,3 +1,4 @@
+import type { ParcelRow } from '../../../domain/parcel';
 import { rowOperationActive } from '../../../services/row-operation-lock';
 import { dataState } from '../../../core/state';
 import { formatScanStamp } from '../../../core/timezone';
@@ -29,7 +30,7 @@ export interface HistoryRowModel {
     id: string;
 }
 
-export function buildHistoryRowModel(item: any, rowNum: number, isOld: boolean, needsRecall: boolean): HistoryRowModel {
+export function buildHistoryRowModel(item: ParcelRow, rowNum: number, isOld: boolean, needsRecall: boolean): HistoryRowModel {
     let rowNumClass = '';
     let rowNumLabel = '';
     if (item.callMark === 'no-answer') { rowNumClass = 'row-num-no-answer'; rowNumLabel = 'ខល អត់លើក'; }
@@ -37,8 +38,8 @@ export function buildHistoryRowModel(item: any, rowNum: number, isOld: boolean, 
     else if (item.callMark === 'wrong-number') { rowNumClass = 'row-num-wrong-number'; rowNumLabel = 'ខុសលេខ'; }
 
     const barcodes = Array.isArray(item.barcodes) ? item.barcodes : [];
-    const uniqueLockers = [...new Set(barcodes.map((b: any) => b.locker || 'N/A').filter((l: any) => l && l !== 'N/A'))];
-    let lockerLoc: any;
+    const uniqueLockers = [...new Set(barcodes.map((b) => b.locker || 'N/A').filter((l) => l && l !== 'N/A'))];
+    let lockerLoc: string;
     if (uniqueLockers.length > 1) lockerLoc = `${uniqueLockers.join(', ')} (${uniqueLockers.length} កន្លែង)`;
     else if (uniqueLockers.length === 1) lockerLoc = uniqueLockers[0];
     else lockerLoc = item.locker || 'N/A';
@@ -52,9 +53,9 @@ export function buildHistoryRowModel(item: any, rowNum: number, isOld: boolean, 
     }
 
 
-    const openBarcodes = barcodes.filter((b: any) => !b.isClosed);
-    const activeCod = Math.round(openBarcodes.reduce((sum: number, b: any) => sum + (parseFloat(b.cod) || 0), 0) * 100) / 100;
-    const activeDod = Math.round(openBarcodes.reduce((sum: number, b: any) => sum + (parseFloat(b.dod) || 0), 0) * 100) / 100;
+    const openBarcodes = barcodes.filter((b) => !b.isClosed);
+    const activeCod = Math.round(openBarcodes.reduce((sum: number, b) => sum + (parseFloat(b.cod) || 0), 0) * 100) / 100;
+    const activeDod = Math.round(openBarcodes.reduce((sum: number, b) => sum + (parseFloat(b.dod) || 0), 0) * 100) / 100;
     const activeCount = openBarcodes.length;
 
     const origin = itemOriginSummary(item);
@@ -63,14 +64,14 @@ export function buildHistoryRowModel(item: any, rowNum: number, isOld: boolean, 
     const sum = Math.round((activeCod + activeDod) * 100) / 100;
 
     return {
-        id: item.id,
+        id: item.id as string,
         operationBusy: rowOperationActive(item),
         isClosedRow: !!item.isClosed,
         rowNum,
         rowNumClass,
         rowNumLabel,
         hasPhone,
-        phone: item.phone,
+        phone: item.phone as string,
         calledBadge: !!item.isCalled,
         statusBadge: item.isClosed ? 'closed' : (isOld ? 'old' : 'new'),
         scanTime: item.time ? formatScanStamp(item.time) : null,

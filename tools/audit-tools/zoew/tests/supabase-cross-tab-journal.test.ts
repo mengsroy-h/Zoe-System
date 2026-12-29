@@ -92,7 +92,7 @@ beforeEach(() => {
 afterEach(() => { vi.unstubAllGlobals(); });
 
 async function openTab(server: any, name: string) {
-  const db: any = createSupabaseDatabase(server.transport(name), { onListenerError: () => {}, onSynced: () => {}, onForbidden: () => {}, onTxOutcomeUnknown: () => {}, onWriteRecovery: () => {} },
+  const db: any = createSupabaseDatabase(server.transport(name), { onListenerError: () => {}, onSynced: () => {}, onForbidden: () => {}, onTxOutcomeUnknown: () => {}, onWriteRecovery: () => {} } as any,
     { retryStepsMs: [5, 10, 20], pollFallbackMs: 600000, rpcTimeoutMs: 1000, writeJournal: createLocalWriteJournal(lab.storage),
       ledgerCompanion: LEDGER_COMPANION_RULES });
   db.setTenantTopic('zoe:t1'); db.setAuthed(true, 'scope');
@@ -131,7 +131,7 @@ it('S4: a write the first tab still holds is never sent by the second tab\'s rec
   const pullHeld = new Promise<void>((r) => { releasePull = r; });
   const transportA = server.transport('A');
   const slowA = { ...transportA, rpc: async (fn: string, args: any) => { if (fn === 'zoe_pull') await pullHeld; return transportA.rpc(fn, args); } };
-  const A: any = createSupabaseDatabase(slowA, { onListenerError: () => {}, onSynced: () => {}, onForbidden: () => {}, onTxOutcomeUnknown: () => {}, onWriteRecovery: () => {} },
+  const A: any = createSupabaseDatabase(slowA as any, { onListenerError: () => {}, onSynced: () => {}, onForbidden: () => {}, onTxOutcomeUnknown: () => {}, onWriteRecovery: () => {} } as any,
     { retryStepsMs: [5, 10, 20], pollFallbackMs: 600000, writeJournal: createLocalWriteJournal(lab.storage) });
   A.setTenantTopic('zoe:t1'); A.setAuthed(true, 'scope');
   let verdict = 'pending';

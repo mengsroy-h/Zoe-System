@@ -63,7 +63,7 @@ async function open(transport: any) {
     const unknown: string[] = [];
     const db = createSupabaseDatabase(transport, {
         onListenerError: () => {}, onSynced: () => {}, onForbidden: () => {}, onTxOutcomeUnknown: (p: string[]) => { unknown.push(p.join('/')); }
-    }, { retryStepsMs: [5, 10, 20], pollFallbackMs: 600000, rpcTimeoutMs: 1000 });
+    } as any, { retryStepsMs: [5, 10, 20], pollFallbackMs: 600000, rpcTimeoutMs: 1000 });
     db.setTenantTopic('zoe:t1');
     db.setAuthed(true, 'scope');
     let fired = false;
@@ -173,7 +173,7 @@ describe('G3 ៖ transport ដាក់ unsent តែលើកំហុសមុ
         };
         const local = memStore();
         local.setItem(SB_AUTH_STORAGE_KEY, JSON.stringify(sessionAt(Math.floor(Date.now() / 1000) - 3600)));
-        const t = createSupabaseTransport({ supabaseUrl: 'https://abcdefghijklmnopqrst.supabase.co', supabaseKey: 'sb_publishable_test' }, { fetch, localStorage: local, sessionStorage: memStore(), fetchTimeoutMs: 20000 });
+        const t = createSupabaseTransport({ supabaseUrl: 'https://abcdefghijklmnopqrst.supabase.co', supabaseKey: 'sb_publishable_test' }, { fetch, localStorage: local, sessionStorage: memStore(), fetchTimeoutMs: 20000 } as any);
         let out: any = 'pending';
         t.rpc('zoe_write_v2', { p_expected_tenant: 't1', p_op_id: 'x', p_ops: [{ k: 'set', p: ['zoew_settings', 'exchange_rate'], v: 4100 }] }, 1500).then((v: any) => { out = v; }, (e: any) => { out = e; });
         for (let i = 0; i < 20 && out === 'pending'; i++) await vi.advanceTimersByTimeAsync(250);
@@ -213,7 +213,7 @@ describe('G3 ៖ transport ដាក់ unsent តែលើកំហុសមុ
         };
         const local = memStore();
         local.setItem(SB_AUTH_STORAGE_KEY, JSON.stringify(sessionAt(Math.floor(Date.now() / 1000) + 3600)));
-        const t = createSupabaseTransport({ supabaseUrl: 'https://abcdefghijklmnopqrst.supabase.co', supabaseKey: 'sb_publishable_test' }, { fetch, localStorage: local, sessionStorage: memStore(), fetchTimeoutMs: 2000 });
+        const t = createSupabaseTransport({ supabaseUrl: 'https://abcdefghijklmnopqrst.supabase.co', supabaseKey: 'sb_publishable_test' }, { fetch, localStorage: local, sessionStorage: memStore(), fetchTimeoutMs: 2000 } as any);
         let out: any = 'pending';
         t.rpc('zoe_write_v2', { p_expected_tenant: 't1', p_op_id: 'x', p_ops: [{ k: 'set', p: ['zoew_settings', 'exchange_rate'], v: 4100 }] }, 3000).then((v: any) => { out = v; }, (e: any) => { out = e; });
         for (let i = 0; i < 40 && out === 'pending'; i++) await vi.advanceTimersByTimeAsync(250);
@@ -245,9 +245,9 @@ describe('SBD-6 ៖ channel realtime CLOSED ➜ subscribe ម្តងទៀត'
     it('⛔ CLOSED ក្រោយ SUBSCRIBED ➜ subscribe ម្តងទៀត ➜ ការទាញត្រឡប់ទៅចន្លោះ realtime (មិនមែន ៣០ វិ. ជារៀងរហូត)', async () => {
         vi.useFakeTimers();
         const s = realtimeServer();
-        const db = createSupabaseDatabase(s.transport, {
+        const db = createSupabaseDatabase(s.transport as any, {
             onListenerError: () => {}, onSynced: () => {}, onForbidden: () => {}, onTxOutcomeUnknown: () => {}
-        }, {});
+        } as any, {});
         db.setAuthed(true, 'scope');
         db.setTenantTopic('zoe:t1');
         db.onValue(db.ref('tx'), () => {});
@@ -271,9 +271,9 @@ describe('SBD-6 ៖ channel realtime CLOSED ➜ subscribe ម្តងទៀត'
             Promise.resolve().then(() => onStatus('CHANNEL_ERROR'));
             return () => { s.state.unsubscribed++; };
         };
-        const db = createSupabaseDatabase(s.transport, {
+        const db = createSupabaseDatabase(s.transport as any, {
             onListenerError: () => {}, onSynced: () => {}, onForbidden: () => {}, onTxOutcomeUnknown: () => {}
-        }, {});
+        } as any, {});
         db.setAuthed(true, 'scope');
         db.setTenantTopic('zoe:t1');
         db.onValue(db.ref('tx'), () => {});
@@ -286,7 +286,7 @@ describe('SBD-6 ៖ channel realtime CLOSED ➜ subscribe ម្តងទៀត'
     const openRealtime = (s: any) => {
         const db = createSupabaseDatabase(s.transport, {
             onListenerError: () => {}, onSynced: () => {}, onForbidden: () => {}, onTxOutcomeUnknown: () => {}
-        }, {});
+        } as any, {});
         db.setAuthed(true, 'scope');
         db.setTenantTopic('zoe:t1');
         db.onValue(db.ref('tx'), () => {});
@@ -378,9 +378,9 @@ describe('SBD-6 ៖ channel realtime CLOSED ➜ subscribe ម្តងទៀត'
     it('ទិសផ្ទុយ ៖ SUBSCRIBED នៅរស់ ➜ មិន subscribe ម្តងទៀត · stopRealtime ខ្លួនឯង (goOffline) មិនបង្កើតឡើងវិញ', async () => {
         vi.useFakeTimers();
         const s = realtimeServer();
-        const db = createSupabaseDatabase(s.transport, {
+        const db = createSupabaseDatabase(s.transport as any, {
             onListenerError: () => {}, onSynced: () => {}, onForbidden: () => {}, onTxOutcomeUnknown: () => {}
-        }, {});
+        } as any, {});
         db.setAuthed(true, 'scope');
         db.setTenantTopic('zoe:t1');
         db.onValue(db.ref('tx'), () => {});

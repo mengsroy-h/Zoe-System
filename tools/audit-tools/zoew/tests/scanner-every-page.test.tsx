@@ -115,7 +115,7 @@ beforeEach(() => {
     scanned = [];
     toasts = [];
     extra = [];
-    vi.spyOn(scanAction, 'triggerScanAction').mockImplementation((code: string) => { scanned.push(code); });
+    vi.spyOn(scanAction, 'triggerScanAction').mockImplementation(((code: string) => { scanned.push(code); }) as any);
     vi.spyOn(toast, 'showToast').mockImplementation((message: any) => { toasts.push(String(message)); return 0; });
     step(() => {
         uiState.modalDisplay = {};
@@ -255,7 +255,7 @@ describe('ខ. ☰ · 🔔 បើក ៖ ការស្កេនមិនបា
         box().focus();
         step(() => { uiState.drawerOpen = true; });
         let drawerAtScan: boolean | null = null;
-        vi.mocked(scanAction.triggerScanAction).mockImplementation((code: string) => { drawerAtScan = uiState.drawerOpen; scanned.push(code); });
+        vi.mocked(scanAction.triggerScanAction).mockImplementation(((code: string) => { drawerAtScan = uiState.drawerOpen; scanned.push(code); }) as any);
         scan(CODE);
         expect(scanned).toEqual([CODE]);
         expect(drawerAtScan).toBe(false);

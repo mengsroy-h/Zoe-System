@@ -25,7 +25,7 @@ export function currentScanSource(cfg = getLookupApiConfig()): DataSource {
     return ztoLookupConnected(cfg) ? 'zto' : 'sheet';
 }
 
-export function moneyEditBlockText(barcode?, cfg = getLookupApiConfig()) {
+export function moneyEditBlockText(barcode?: { src?: unknown } | null, cfg = getLookupApiConfig()) {
     if (ztoLookupConnected(cfg)) return ZTO_MONEY_LOCK_TEXT;
     if (!sheetLookupConnected(cfg)) return SHEET_ONLY_EDIT_TEXT;
     if (barcode !== undefined && barcode?.src === 'zto') return ZTO_BARCODE_LOCK_TEXT;

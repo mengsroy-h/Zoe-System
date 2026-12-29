@@ -11,9 +11,9 @@ import { refreshScannedRemovalPreview } from './scan-remove';
 export function refreshOpenParcelWindows() {
     refreshScannedRemovalPreview();
     const itemId = uiState.activeParentItemId;
-    if (!viewListModalShowing(itemId)) return;
-    if (dataState.scanHistory.some(i => i.id === itemId)) { openViewListModal(itemId); return; }
+    if (!viewListModalShowing(itemId as string)) return;
+    if (dataState.scanHistory.some(i => i.id === itemId)) { openViewListModal(itemId as string); return; }
     if (dbListenerViewIsStale(DB_LISTENER_KEY_HISTORY)) return;
     closeModal('viewListModal');
-    if (!cleanupInFlight.has(itemId)) showToast('⚠️ កញ្ចប់នេះលែងមានក្នុងបញ្ជីទៀតហើយ (ប្រហែលត្រូវបានលុប ឬដកពីឧបករណ៍ផ្សេង)។');
+    if (!cleanupInFlight.has(itemId as string)) showToast('⚠️ កញ្ចប់នេះលែងមានក្នុងបញ្ជីទៀតហើយ (ប្រហែលត្រូវបានលុប ឬដកពីឧបករណ៍ផ្សេង)។');
 }

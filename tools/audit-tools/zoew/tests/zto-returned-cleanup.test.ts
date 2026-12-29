@@ -671,7 +671,7 @@ describe('↩️ ធុងសំរាម «ត្រឡប់» ៖ ច្ប�
         const proof = { at: item.deletedAt, cod: 10, dod: 0, count: 1 };
         setAt(DAILY + '/' + DAY + '/ded/id_r', proof);
         setAt(MONTHLY + '/' + MONTH + '/ded/id_r', proof);
-        expect(await restoreLedgerKeyFor({ ...item, modern: true }, 'id_r', deltas)).toEqual([
+        expect(await restoreLedgerKeyFor({ ...item, modern: true } as any, 'id_r', deltas)).toEqual([
             { path: DAILY + '/' + DAY + '/ded/id_r', value: { ...proof, back: true } },
             { path: MONTHLY + '/' + MONTH + '/ded/id_r', value: { ...proof, back: true } }
         ]);
@@ -688,7 +688,7 @@ describe('↩️ ធុងសំរាម «ត្រឡប់» ៖ ច្ប�
         if (missing !== 'monthly') setAt(MONTHLY + '/' + MONTH + '/ded/id_r', proof);
         const before = clone(lab.store);
         const deltas: any[] = [];
-        await expect(restoreLedgerKeyFor({ ...item, modern: true }, 'id_r', deltas)).rejects.toThrow('RESTORE_LEDGER_PROOF_REQUIRED');
+        await expect(restoreLedgerKeyFor({ ...item, modern: true } as any, 'id_r', deltas)).rejects.toThrow('RESTORE_LEDGER_PROOF_REQUIRED');
         expect(deltas).toEqual([]);
         expect(lab.store).toEqual(before);
         expect(lab.tx).toEqual([]);

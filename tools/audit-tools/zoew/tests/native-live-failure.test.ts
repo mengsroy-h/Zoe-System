@@ -25,7 +25,7 @@ function lab(transaction: any, update?: any) {
   const write = update || (async (_ref: any, v: any) => { sets.push(v); });
   const raw = { getAuth: () => auth, getDatabase: () => db, ref: (_db: any, path = '') => ({ toString: () => host + '/' + path }),
     update: write, set: write, runTransaction: transaction, deleteApp: async () => {} };
-  const sdk = withTransactionOutcomeResolution(raw); sdk.getAuth(app); sdk.getDatabase(app);
+  const sdk = withTransactionOutcomeResolution(raw as any); sdk.getAuth(app as any); sdk.getDatabase(app as any);
   Object.assign(firebaseState, { firebaseConfig: app.options, fb: sdk, auth, db, isDatabaseInitialized: true,
     isInitializingFirebase: false, firebaseSdkUnavailable: false, isDatabaseConnected: true, sessionExpiryCheck: 'live', authLoginOperation: null });
   localStorage.setItem('zoew_firebase_config', JSON.stringify(app.options));
@@ -40,20 +40,20 @@ const verdictOf = (p: Promise<any>) => p.then(() => 'sent', (e: any) => e.code |
 it.each(['maxretry', 'set'])('the SDK aborts a ledger transaction (%s) ➜ its row is dropped and the next write of the shop goes through', async (reason) => {
   const l = lab(async (_ref: any, update: any) => { update({ codDollar: 10 }); throw new Error(reason); });
   vi.stubGlobal('fetch', async () => Response.json({ codDollar: 10 }));
-  const failed = await verdictOf(l.sdk.runTransaction(l.sdk.ref(l.db, DAY), ledgerUpdater()));
-  await vi.waitFor(() => expect(nativeWriteRecoveryState(l.db).recovering).toBe(false));
-  const later = await verdictOf(l.sdk.set(l.sdk.ref(l.db, 'zoew_settings/exchange_rate'), 4300));
-  expect({ failed: failed !== 'sent', rows: records().length, blocked: nativeWriteRecoveryState(l.db).blocked, later, sets: l.sets.length })
+  const failed = await verdictOf(l.sdk.runTransaction(l.sdk.ref(l.db as any, DAY), ledgerUpdater()));
+  await vi.waitFor(() => expect(nativeWriteRecoveryState(l.db as any).recovering).toBe(false));
+  const later = await verdictOf(l.sdk.set(l.sdk.ref(l.db as any, 'zoew_settings/exchange_rate'), 4300));
+  expect({ failed: failed !== 'sent', rows: records().length, blocked: nativeWriteRecoveryState(l.db as any).blocked, later, sets: l.sets.length })
     .toEqual({ failed: true, rows: 0, blocked: 0, later: 'sent', sets: 1 });
 });
 
 it('a ledger transaction loses its reply (disconnect) but landed ➜ decided from the server at once · never blocks the shop', async () => {
   const l = lab(async (_ref: any, update: any) => { update({ codDollar: 10 }); throw new Error('disconnect'); });
   vi.stubGlobal('fetch', async () => Response.json({ codDollar: 15, op: TOKEN, ops: { [TOKEN]: 1 } }));
-  const outcome = await l.sdk.runTransaction(l.sdk.ref(l.db, DAY), ledgerUpdater()).then((r: any) => r.txOutcome || 'committed', (e: any) => e.txOutcome || e.message);
+  const outcome = await l.sdk.runTransaction(l.sdk.ref(l.db as any, DAY), ledgerUpdater()).then((r: any) => r.txOutcome || 'committed', (e: any) => e.txOutcome || e.message);
   await vi.waitFor(() => expect(records()).toEqual([]));
-  const later = await verdictOf(l.sdk.set(l.sdk.ref(l.db, 'zoew_settings/exchange_rate'), 4300));
-  expect({ outcome, blocked: nativeWriteRecoveryState(l.db).blocked, later }).toEqual({ outcome: 'applied', blocked: 0, later: 'sent' });
+  const later = await verdictOf(l.sdk.set(l.sdk.ref(l.db as any, 'zoew_settings/exchange_rate'), 4300));
+  expect({ outcome, blocked: nativeWriteRecoveryState(l.db as any).blocked, later }).toEqual({ outcome: 'applied', blocked: 0, later: 'sent' });
 });
 
 it('a lost reply whose receipt cannot be read yet ➜ kept as unknown, then decided by itself (no other write, no reload) · nothing stays pending · the connection status hears the end', async () => {
@@ -69,36 +69,36 @@ it('a lost reply whose receipt cannot be read yet ➜ kept as unknown, then deci
       throw new Error('disconnect');
     });
     vi.stubGlobal('fetch', async () => { if (!readable) throw new TypeError('Failed to fetch'); return Response.json({ ...receipt, at: Date.now() }); });
-    const write = l.sdk.set(l.sdk.ref(l.db, 'zoew_settings/exchange_rate'), 4300).then(() => 'sent', (e: any) => e.txOutcome || e.code || e.message);
+    const write = l.sdk.set(l.sdk.ref(l.db as any, 'zoew_settings/exchange_rate'), 4300).then(() => 'sent', (e: any) => e.txOutcome || e.code || e.message);
     let outcome: any = null; void write.then((value: any) => { outcome = value; });
     for (const end = performance.now() + 4000; !receipt && performance.now() < end;) await new Promise((resolve) => setImmediate(resolve));
     expect(receipt).toMatchObject({ uid: 'A' });
     for (let i = 0; i < 60 && outcome === null; i++) await second();
     expect(outcome).not.toBe('sent');
-    expect([records().length, nativeWriteRecoveryState(l.db).pending]).toEqual([1, 0]);
+    expect([records().length, nativeWriteRecoveryState(l.db as any).pending]).toEqual([1, 0]);
     const phases: boolean[] = [];
-    l.sdk.setConnectionFlowReporter(() => phases.push(nativeWriteRecoveryState(l.db).recovering));
+    l.sdk.setConnectionFlowReporter(() => phases.push(nativeWriteRecoveryState(l.db as any).recovering));
     readable = true;
     for (let i = 0; i < 90 && records().length; i++) await second();
     expect(records()).toEqual([]);
     for (let i = 0; i < 5 && phases.at(-1) !== false; i++) await second();
     expect(phases.at(-1)).toBe(false);
-    expect(nativeWriteRecoveryState(l.db)).toMatchObject({ blocked: 0, pending: 0, recovering: false, deferred: false });
+    expect(nativeWriteRecoveryState(l.db as any)).toMatchObject({ blocked: 0, pending: 0, recovering: false, deferred: false });
   } finally { vi.useRealTimers(); }
 });
 
 it('a write refused while recovery is blocked says so (`write_recovery_pending`) — never the session-switch code', async () => {
   let resolve!: (v: any) => void;
   const first = lab(vi.fn(), () => new Promise((r) => { resolve = r; }));
-  const write = first.sdk.set(first.sdk.ref(first.db, 'zoew_settings/exchange_rate'), 4200);
+  const write = first.sdk.set(first.sdk.ref(first.db as any, 'zoew_settings/exchange_rate'), 4200);
   await vi.waitFor(() => expect(resolve).toBeTypeOf('function'));
-  await first.sdk.deleteApp(first.app);
+  await first.sdk.deleteApp(first.app as any);
   vi.stubGlobal('fetch', async () => Response.json({ uid: 'A', hash: 'f'.repeat(64), at: Date.now() }));
   const second = lab(vi.fn());
-  const verdict = await verdictOf(second.sdk.set(second.sdk.ref(second.db, 'zoew_settings/exchange_rate'), 4300));
-  const gated = await verdictOf(second.sdk.set(second.sdk.ref(second.db, 'zoew_settings/exchange_rate'), 4400));
+  const verdict = await verdictOf(second.sdk.set(second.sdk.ref(second.db as any, 'zoew_settings/exchange_rate'), 4300));
+  const gated = await verdictOf(second.sdk.set(second.sdk.ref(second.db as any, 'zoew_settings/exchange_rate'), 4400));
   resolve(undefined); await write.catch(() => {});
-  expect({ verdict, gated, blocked: nativeWriteRecoveryState(second.db).blocked > 0, sets: second.sets.length })
+  expect({ verdict, gated, blocked: nativeWriteRecoveryState(second.db as any).blocked > 0, sets: second.sets.length })
     .toEqual({ verdict: 'write_recovery_pending', gated: 'write_recovery_pending', blocked: true, sets: 0 });
 });
 
@@ -118,7 +118,7 @@ it('A968 ៖ ការសរសេរចាស់ដែលបាត់ចម្�
     if (holdHash) { holdHash = false; await new Promise<void>((free) => { freeHash = free; }); }
     return (digest as any)(...args);
   });
-  const save = (rate: number) => verdictOf(l.sdk.set(l.sdk.ref(l.db, RATE), rate));
+  const save = (rate: number) => verdictOf(l.sdk.set(l.sdk.ref(l.db as any, RATE), rate));
 
   const first = save(4100);
   const lost = await reply(0);
@@ -139,6 +139,6 @@ it('A968 ៖ ការសរសេរចាស់ដែលបាត់ចម្�
   endSecondRound();
   for (let at = 3; at < 5; at++) (await reply(at)).resolve();
   expect(await third).toBe('sent');
-  await vi.waitFor(() => expect(nativeWriteRecoveryState(l.db).recovering).toBe(false));
-  expect({ sent, rows: records().length, blocked: nativeWriteRecoveryState(l.db).blocked }).toEqual({ sent: [4100, 4150, 4100, 4150, 4200], rows: 0, blocked: 0 });
+  await vi.waitFor(() => expect(nativeWriteRecoveryState(l.db as any).recovering).toBe(false));
+  expect({ sent, rows: records().length, blocked: nativeWriteRecoveryState(l.db as any).blocked }).toEqual({ sent: [4100, 4150, 4100, 4150, 4200], rows: 0, blocked: 0 });
 });

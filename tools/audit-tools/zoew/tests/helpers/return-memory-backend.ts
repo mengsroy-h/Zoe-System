@@ -64,7 +64,7 @@ export async function returnMemoryBackend(backend: 'firebase' | 'supabase', init
                 return { ok: true, seq, now: Date.now(), docs: [...touched].map(key => { const [r, k] = key.split('/'); return doc(r, k); }) };
             }
         };
-        db = createSupabaseDatabase(transport, { onListenerError: (e: any) => errors.push(e), onSynced: () => {}, onForbidden: (e: any) => errors.push(e) },
+        db = createSupabaseDatabase(transport as any, { onListenerError: (e: any) => errors.push(e), onSynced: () => {}, onForbidden: (e: any) => errors.push(e) } as any,
             { docsCache: null, writeJournal: null, pollFallbackMs: 600000 });
         db.setTenantTopic('zoe:t-881859'); db.setAuthed(true, 'matrix-supabase');
         sdk = { ...previous, ref: (_db: any, path?: string) => db.ref(path), get: (r: any) => db.get(r),

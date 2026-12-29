@@ -44,8 +44,8 @@ export function modalBackdropTarget(target: EventTarget | null): string | null {
     return null;
 }
 
-export function dismissGlobalMoreMenuOutside(e) {
-    const target = e.target;
+export function dismissGlobalMoreMenuOutside(e: Event) {
+    const target = e.target as Element | null;
     if (target && target.closest) {
         const menu = elementOf('globalMoreMenu');
         if (menu && menu.contains(target)) return;

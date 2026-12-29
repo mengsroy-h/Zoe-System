@@ -47,19 +47,19 @@ export function searchText(text: string): string {
     return latinDigits(text).trim().toLowerCase();
 }
 
-export function sanitizePhoneNumber(phoneStr) {
+export function sanitizePhoneNumber(phoneStr: string | null | undefined) {
     if (!phoneStr) return '';
     let trimmed = latinDigits(phoneStr).trim();
     trimmed = trimmed.replace(/^(\+?855-?)/, '0');
     return trimmed;
 }
 
-export function normalizeStoredPhone(phoneStr) {
+export function normalizeStoredPhone(phoneStr: unknown) {
     if (!phoneStr) return '';
     return String(phoneStr).split(/[\/,]/).map(normalizeOneStoredPhone).filter(Boolean).join('/');
 }
 
-export function normalizeOneStoredPhone(part) {
+export function normalizeOneStoredPhone(part: string) {
     let trimmed = latinDigits(part).trim();
     trimmed = trimmed.replace(/^[='"\s-]+/, '').replace(/["'\s]+$/, '');
     if (/^\+?855/.test(trimmed)) {

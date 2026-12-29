@@ -45,8 +45,8 @@ afterEach(async () => { if (cleanup) await cleanup(); vi.unstubAllGlobals(); vi.
 it('signOut ៖ SDK ប្តូរទៅគណនីផ្សេងរួច ➜ គណនីថ្មីនៅដដែល ហើយបន្តសុំ token', async () => {
     const first = { uid: 'synthetic-first', _stopProactiveRefresh: vi.fn() }, second = { uid: 'synthetic-second', _stopProactiveRefresh: vi.fn() };
     const auth = { currentUser: first };
-    const sdk = withFirebaseAuthOwnership({ beforeAuthStateChanged: () => () => {}, signOut: async (owner: any) => { owner.currentUser = second; } });
-    await sdk.signOut(auth);
+    const sdk = withFirebaseAuthOwnership({ beforeAuthStateChanged: () => () => {}, signOut: async (owner: any) => { owner.currentUser = second; } } as any);
+    await sdk.signOut(auth as any);
     expect(auth.currentUser).toBe(second);
     expect(second._stopProactiveRefresh).not.toHaveBeenCalled();
 });
@@ -79,11 +79,11 @@ it('Firebase Auth ពិត៖ persistence បរាជ័យរក្សា loc
     const state = (await import('../../../../ZoeW/src/core/state')).firebaseState;
     const firstAuth = await import('../../../../ZoeW/src/features/auth');
     const { logoutApp } = firstAuth;
-    Object.assign(state, { auth, fb: withFirebaseAuthOwnership(native), db: {}, firebaseConfig: config,
+    Object.assign(state, { auth, fb: withFirebaseAuthOwnership(native as any), db: {}, firebaseConfig: config,
         isInitializingFirebase: false, authLoginOperation: null, isDatabaseConnected: true, isDatabaseInitialized: true, dbListenersFailed: false });
     const firstClock = await import('../../../../ZoeW/src/core/clock');
     expect(firstClock.acceptServerClockOffset(0, Object.freeze({ source: 'nonce', generation: 1, monotonicMs: performance.now(),
-        wallMs: Date.now(), epochMs: Date.now(), uncertaintyMs: 0 }), true)).toBe(true);
+        wallMs: Date.now(), epochMs: Date.now(), uncertaintyMs: 0 }) as any, true)).toBe(true);
     firstAuth.setupAuthListener(); await turn();
     expect(state.sessionExpiryCheck).toBe('live');
     const firstLicense = await import('../../../../ZoeW/src/features/license');
@@ -117,10 +117,10 @@ it('Firebase Auth ពិត៖ persistence បរាជ័យរក្សា loc
     const { acceptServerClockOffset } = await import('../../../../ZoeW/src/core/clock');
     const { proceedAfterLogin } = await import('../../../../ZoeW/src/features/license');
     const defaultState = reloaded.sessionExpiryCheck;
-    Object.assign(reloaded, { auth, fb: withFirebaseAuthOwnership(native), db: {}, firebaseConfig: config, isInitializingFirebase: false,
+    Object.assign(reloaded, { auth, fb: withFirebaseAuthOwnership(native as any), db: {}, firebaseConfig: config, isInitializingFirebase: false,
         isDatabaseConnected: true, isDatabaseInitialized: true, dbListenersFailed: false });
     expect(acceptServerClockOffset(0, Object.freeze({ source: 'nonce', generation: 1, monotonicMs: performance.now(),
-        wallMs: Date.now(), epochMs: Date.now(), uncertaintyMs: 0 }), true)).toBe(true);
+        wallMs: Date.now(), epochMs: Date.now(), uncertaintyMs: 0 }) as any, true)).toBe(true);
     setupAuthListener(); await turn();
     const evidence = { sdk: 'Firebase Auth 13.5.1', samePageState, persistedAfterFailure, sdkUserAfterFailedLogout: null,
         restoredUid: auth.currentUser?.uid ?? null, defaultState, stateAfterAuthListener: reloaded.sessionExpiryCheck,

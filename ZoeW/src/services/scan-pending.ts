@@ -4,12 +4,13 @@ import { liveShopScope } from '../core/shop-scope';
 import { getFormattedDate } from '../core/timezone';
 import { captureClockOperation, getServerNow } from '../core/clock';
 import { type ScanImportProof } from './scan-import-proof';
-import { createScanEvidenceJournal, type ScanEvidenceRecord } from './scan-evidence';
+import { createScanEvidenceJournal, type ScanEvidencePhase, type ScanEvidenceProof, type ScanEvidenceRecord } from './scan-evidence';
 
 import { showToast } from '../ui/toast';
 import { viewState } from '../core/view-state';
+import type { BackendDatabase, BackendSdk } from '../services/backend-types';
 
-export type PendingScanHandle = { record: ScanEvidenceRecord; clock?: ReturnType<typeof captureClockOperation>; db: typeof firebaseState.db; auth: number; sdk?: typeof firebaseState.fb; claimed?: boolean; unsaved?: boolean; settlement?: Promise<boolean> };
+export type PendingScanHandle = { record: ScanEvidenceRecord; clock?: ReturnType<typeof captureClockOperation>; db: BackendDatabase; auth: number; sdk: BackendSdk; claimed?: boolean; unsaved?: boolean; settlement?: Promise<boolean> };
 
 const scanEvidenceLive = new Map<string, PendingScanHandle>();
 const scanEvidenceLocks = new Map<string, () => void>();
@@ -42,13 +43,13 @@ export function withIdleScanEvidence<T>(id: string, run: () => Promise<T>): Prom
     } catch (e) { return Promise.resolve(undefined); }
 }
 
-export function preparePendingScan(barcode, cod, dod, stampMs = 0, mode = 'direct', version: 1 | 2 = 1, importProof?: ScanImportProof, pickupEpoch?: number, clock = captureClockOperation(), source?: 'zto' | 'sheet'): PendingScanHandle {
+export function preparePendingScan(barcode: string, cod: number, dod: number, stampMs: number | string | null | undefined = 0, mode = 'direct', version: 1 | 2 = 1, importProof?: ScanImportProof, pickupEpoch?: number, clock = captureClockOperation(), source?: 'zto' | 'sheet'): PendingScanHandle {
     const scope = pendingScanScope();
     if (!scope || !firebaseState.db || !firebaseState.fb) throw Object.assign(new Error('Scan evidence scope unavailable'), { code: 'scan_evidence_unavailable', reason: 'account' });
     if (!clock.current()) throw Object.assign(new Error('Scan clock uncertain'), { code: 'clock_uncertain', noRetry: true });
     const createdAt = Number(stampMs) > 0 ? Number(stampMs) : getServerNow();
     const record = createScanEvidenceJournal(appLocalStore, version).prepare(scope, {
-        barcode, createdAt, cod, dod, scanDate: getFormattedDate(createdAt as any), mode, ...(importProof === undefined ? {} : { importProof }),
+        barcode, createdAt, cod, dod, scanDate: getFormattedDate(createdAt), mode, ...(importProof === undefined ? {} : { importProof }),
         ...(pickupEpoch === undefined ? {} : { pickupEpoch }),
         ...(mode === 'zto-import' ? { src: 'zto' as const } : source === 'zto' || source === 'sheet' ? { src: source } : {})
     });
@@ -67,18 +68,18 @@ export function sameScanIsLive({ barcode, mode }: { barcode?: string; mode?: str
     return Array.from(scanEvidenceLive.values()).some((handle) => handle.record.barcode === barcode && handle.record.mode === mode && pendingScanIsCurrent(handle));
 }
 
-export function pendingScanIsCurrent(handle) {
+export function pendingScanIsCurrent(handle: PendingScanHandle | null | undefined): handle is PendingScanHandle {
     return !!handle && handle.db === firebaseState.db && handle.auth === firebaseState.authGeneration && handle.record.scope === pendingScanScope()
         && (handle.record.v !== 2 || handle.sdk === firebaseState.fb);
 }
 
-export function notePendingScan(handle, phase, itemId?) {
+export function notePendingScan(handle: PendingScanHandle | null | undefined, phase: Exclude<ScanEvidencePhase, 'prepared'>, itemId?: string) {
     if (!pendingScanIsCurrent(handle)) throw new Error('Scan evidence session changed');
     createScanEvidenceJournal(appLocalStore, handle.record.v === 2 ? 2 : 1).appendPhase(handle.record, { phase, ...(itemId ? { itemId } : {}) });
     if (phase === 'claimed') handle.claimed = true;
 }
 
-export function releasePendingScan(handle) {
+export function releasePendingScan(handle: PendingScanHandle | null | undefined) {
     if (!handle || !handle.record) return;
     scanEvidenceLive.delete(handle.record.id);
     const unlock = scanEvidenceLocks.get(handle.record.id);
@@ -86,12 +87,12 @@ export function releasePendingScan(handle) {
     if (unlock) unlock();
 }
 
-export function releasePendingScanAfter(handle, pending?) {
+export function releasePendingScanAfter(handle: PendingScanHandle | null | undefined, pending?: Promise<unknown> | null) {
     if (!pending) { releasePendingScan(handle); return; }
     Promise.resolve(pending).catch(() => {}).finally(() => releasePendingScan(handle));
 }
 
-export function finishPendingScan(handle, proof) {
+export function finishPendingScan(handle: PendingScanHandle | null | undefined, proof: ScanEvidenceProof) {
     if (!pendingScanIsCurrent(handle)) return false;
     try {
         const finished = createScanEvidenceJournal(appLocalStore, handle.record.v === 2 ? 2 : 1).finish(handle.record, proof);
@@ -104,7 +105,7 @@ export function finishPendingScan(handle, proof) {
     }
 }
 
-export function settlePendingScanRelease(handle, compensation, releaseRegistry) {
+export function settlePendingScanRelease(handle: PendingScanHandle | null | undefined, compensation: unknown, releaseRegistry?: (() => unknown) | null): Promise<boolean> {
     if (handle?.settlement) return handle.settlement;
     if (pendingScanIsCurrent(handle)) showToast(`⏳ (${handle.record.barcode}) មិនបានរក្សាទុក។ កំពុងផ្ទៀងការសងប្រាក់ និងដោះសោ Barcode — សូមកុំស្កេនម្ដងទៀត។`);
     const settlement = Promise.resolve(compensation).then(async (money) => {
@@ -121,13 +122,13 @@ export function settlePendingScanRelease(handle, compensation, releaseRegistry) 
 }
 
 
-export function settlePendingScanClaim(handle, claim, releaseRegistry) {
+export function settlePendingScanClaim(handle: PendingScanHandle, claim: unknown, releaseRegistry: () => unknown): Promise<boolean> {
     const unchanged = () => {
         if (!pendingScanIsCurrent(handle) || handle.claimed) return false;
         try {
             const saved = createScanEvidenceJournal(appLocalStore, handle.record.v === 2 ? 2 : 1).list(handle.record.scope).find((entry) => entry.id === handle.record.id);
             return saved && !saved.corrupt && saved.phase === 'claim-pending'
-                && ['barcode', 'createdAt', 'cod', 'dod', 'scanDate', 'itemId', 'mode'].every((key) => saved[key] === handle.record[key]);
+                && (['barcode', 'createdAt', 'cod', 'dod', 'scanDate', 'itemId', 'mode'] as const).every((key) => saved[key] === handle.record[key]);
         } catch (e) { return false; }
     };
     if (!unchanged()) return Promise.resolve(false);
@@ -150,7 +151,7 @@ export function retainedPendingScans(scope = pendingScanScope()) {
 export const SCAN_EVIDENCE_EXIT_LABEL = 'បញ្ចប់ភស្តុតាងស្កេនរង់ចាំ';
 export const SCAN_EVIDENCE_EXIT_HINT = 'បើនៅជាប់ សូមឲ្យម្ចាស់ហាងប្រើ ☰ ឧបករណ៍ ➜ «បញ្ចប់ភស្តុតាងស្កេនរង់ចាំ» (PIN)។';
 
-export function scanEvidenceRefusalText(error, importing = false) {
+export function scanEvidenceRefusalText(error: { code?: unknown; reason?: unknown } | null | undefined, importing = false) {
     const after = importing ? ' ការបញ្ចូលត្រូវបានផ្អាក មុនប៉ះប្រាក់។' : '';
     if (error?.code === 'clock_uncertain') return '⏳ នាឡិកាមិនទាន់ផ្ទៀងផ្ទាត់បាន។ សូមភ្ជាប់បណ្តាញ ហើយសាកម្ដងទៀត។' + after;
     if (error?.code === 'pickup_epoch_unavailable') return '⏳ មិនអាចផ្ទៀងផ្ទាត់ស្ថិតិយកពី server បាន —' + (after || ' មិនទាន់រក្សាទុក។') + ' សូមភ្ជាប់បណ្តាញ រួចសាកម្តងទៀត។';
@@ -163,7 +164,7 @@ export function scanEvidenceRefusalText(error, importing = false) {
 export function warnPendingScans() {
     const scope = pendingScanScope();
     if (!scope) { viewState.scanEvidenceRetained = 0; return; }
-    let pending;
+    let pending: Array<{ id: string; phase?: ScanEvidencePhase; barcode?: string }>;
     try { pending = retainedPendingScans(scope); }
     catch (e) { pending = [{ id: 'unreadable' }]; }
     viewState.scanEvidenceRetained = pending.length;

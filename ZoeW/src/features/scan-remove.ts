@@ -15,25 +15,28 @@ import { LOCK_STALL_RELEASE_MS, settleLockWithin } from '../services/network';
 import { renderEntryList, renderLockerList } from '../ui/entry-list';
 import { closeModal, openModalHelper } from '../ui/modal';
 import { showToast } from '../ui/toast';
+import type { ParcelBarcode, ParcelRow } from '../domain/parcel';
 
-export function findScannedRemovalTarget(code) {
+type RemovalTarget = { itemId: string; barcodeCode: string; item: ParcelRow; barcode: ParcelBarcode };
+
+export function findScannedRemovalTarget(code: unknown): RemovalTarget | null {
     const key = lockerCodeKey(code);
     if (!key) return null;
     for (const item of dataState.scanHistory) {
         if (!item || !item.id) continue;
         const barcode = ensureBarcodeArrayForItem(item).find((entry) => entry && lockerCodeKey(entry.code) === key);
-        if (barcode) return { itemId: item.id, barcodeCode: barcode.code, item, barcode };
+        if (barcode) return { itemId: item.id, barcodeCode: barcode.code as string, item, barcode };
     }
     return null;
 }
 
-export function findScannedRemovalTrash(code) {
+export function findScannedRemovalTrash(code: unknown) {
     const key = lockerCodeKey(code);
     if (!key) return null;
     return dataState.deletedItems.find((item) => collectItemBarcodes(item).some((entry) => lockerCodeKey(entry) === key)) || null;
 }
 
-export function setScannedRemovalText(id: ScanRemoveTextId, value) {
+export function setScannedRemovalText(id: ScanRemoveTextId, value: unknown) {
     viewState.scanRemoveTexts = Object.assign({}, viewState.scanRemoveTexts, {
         [id]: String(value === null || value === undefined || value === '' ? '—' : value)
     });
@@ -45,7 +48,7 @@ export function refreshRemoveScanBanner() {
         : 'ស្កេន Barcode ហើយផ្ទៀងផ្ទាត់ព័ត៌មានមុនដក។';
 }
 
-export function clearScannedRemovalInFlight(itemId, barcodeCode, operationToken) {
+export function clearScannedRemovalInFlight(itemId: string, barcodeCode: string, operationToken: object) {
     if (!uiState.scanRemoveInFlight) return;
     if (operationToken && uiState.scanRemoveInFlight.operationToken !== operationToken) return;
     if (itemId && uiState.scanRemoveInFlight.itemId !== itemId) return;
@@ -55,9 +58,9 @@ export function clearScannedRemovalInFlight(itemId, barcodeCode, operationToken)
     safeFocusScanner();
 }
 
-export function fillScannedRemovalPreview(target) {
-    const barcode = target.barcode || {};
-    const item = target.item || {};
+export function fillScannedRemovalPreview(target: RemovalTarget) {
+    const barcode: ParcelBarcode = target.barcode || {};
+    const item: ParcelRow = target.item || {};
     const cod = parseFloat(barcode.cod) || 0;
     const dod = parseFloat(barcode.dod) || 0;
     setScannedRemovalText('scanRemoveBarcodeText', target.barcodeCode);
@@ -75,7 +78,7 @@ export function refreshScannedRemovalPreview() {
     if (target && target.itemId === job.itemId) fillScannedRemovalPreview(target);
 }
 
-export function showScannedRemovalPreview(target) {
+export function showScannedRemovalPreview(target: RemovalTarget) {
     uiState.pendingScannedRemoval = { itemId: target.itemId, barcodeCode: target.barcodeCode };
     fillScannedRemovalPreview(target);
     playBeep();
@@ -83,7 +86,7 @@ export function showScannedRemovalPreview(target) {
     openModalHelper('scanRemoveModal');
 }
 
-export function handleRemoveScan(code) {
+export function handleRemoveScan(code: unknown) {
     const key = lockerCodeKey(code);
     if (!key) return;
     if (uiState.scanRemoveInFlight) {
@@ -145,7 +148,7 @@ export async function confirmScannedRemoval() {
     }
 }
 
-export function setEntryScanMode(mode?) {
+export function setEntryScanMode(mode?: unknown) {
     uiState.entryScanMode = mode === 'locker' || mode === 'remove' || mode === 'phone' ? mode : 'parcel';
     safeStoreSet(appLocalStore, ENTRY_SCAN_MODE_KEY, uiState.entryScanMode === 'remove' ? 'parcel' : uiState.entryScanMode);
     viewState.entryModeShown = uiState.entryScanMode;

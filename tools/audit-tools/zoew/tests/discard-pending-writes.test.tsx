@@ -23,7 +23,7 @@ function lab(update: any) {
   const app = { options: { databaseURL: host } }; const auth = { app, currentUser: { uid: 'A', getIdToken: async () => 'fake-token' } }; const db = { app };
   const raw = { getAuth: () => auth, getDatabase: () => db, ref: (_db: any, path = '') => ({ toString: () => host + '/' + path }),
     update, set: update, runTransaction: vi.fn(), deleteApp: async () => {}, get: async () => ({ val: () => null }) };
-  const sdk = withTransactionOutcomeResolution(raw); sdk.getAuth(app); sdk.getDatabase(app);
+  const sdk = withTransactionOutcomeResolution(raw as any); sdk.getAuth(app as any); sdk.getDatabase(app as any);
   Object.assign(firebaseState, { firebaseConfig: app.options, fb: sdk, auth, db, isDatabaseInitialized: true, isInitializingFirebase: false,
     firebaseSdkUnavailable: false, isDatabaseConnected: true, sessionExpiryCheck: 'live', authLoginOperation: null });
   appLocalStore.setItem('zoew_firebase_config', JSON.stringify(app.options));
@@ -34,11 +34,11 @@ const verdictOf = (p: Promise<any>) => p.then(() => 'sent', (e: any) => e.code |
 
 async function blockedFirebaseLab() {
   let resolve!: (v: any) => void; const first = lab(() => new Promise(r => { resolve = r; }));
-  const write = first.sdk.set(first.sdk.ref(first.db, 'zoew_settings/exchange_rate'), 4200);
-  await vi.waitFor(() => expect(resolve).toBeTypeOf('function')); await first.sdk.deleteApp(first.app);
+  const write = first.sdk.set(first.sdk.ref(first.db as any, 'zoew_settings/exchange_rate'), 4200);
+  await vi.waitFor(() => expect(resolve).toBeTypeOf('function')); await first.sdk.deleteApp(first.app as any);
   vi.stubGlobal('fetch', async () => Response.json({ uid: 'A', hash: 'f'.repeat(64), at: Date.now() }));
   const dispatched = vi.fn(async () => {}); const second = lab(dispatched);
-  const before = await verdictOf(second.sdk.set(second.sdk.ref(second.db, 'zoew_settings/exchange_rate'), 4300));
+  const before = await verdictOf(second.sdk.set(second.sdk.ref(second.db as any, 'zoew_settings/exchange_rate'), 4300));
   write.catch(() => {});
   return { ...second, dispatched, before };
 }
@@ -49,8 +49,8 @@ it('Firebase ៖ the owner discard drops every journal row of the shop, records 
   vi.stubGlobal('confirm', () => true);
   viewState.connectionPhase = 'blocked';
   const done = await discardPendingWrites();
-  const after = await verdictOf(l.sdk.set(l.sdk.ref(l.db, 'zoew_settings/exchange_rate'), 4400));
-  expect({ before: l.before, done, after, rows: records().length, blocked: nativeWriteRecoveryState(l.db).blocked, dispatched: l.dispatched.mock.calls.length })
+  const after = await verdictOf(l.sdk.set(l.sdk.ref(l.db as any, 'zoew_settings/exchange_rate'), 4400));
+  expect({ before: l.before, done, after, rows: records().length, blocked: nativeWriteRecoveryState(l.db as any).blocked, dispatched: l.dispatched.mock.calls.length })
     .toEqual({ before: 'write_recovery_pending', done: true, after: 'sent', rows: 0, blocked: 0, dispatched: 1 });
   expect(capture).toHaveBeenCalledTimes(1);
   expect(capture.mock.calls[0][1]).toMatchObject({ zone: 'money', context: 'discardPendingWrites', count: 1, paths: 'zoew_settings/exchange_rate' });
@@ -85,7 +85,7 @@ it('a cancelled confirm discards nothing and the device stays blocked', async ()
   const capture = vi.fn(); (window as any).ZoeErrors = { capture };
   vi.stubGlobal('confirm', () => false);
   const done = await discardPendingWrites();
-  const after = await verdictOf(l.sdk.set(l.sdk.ref(l.db, 'zoew_settings/exchange_rate'), 4400));
+  const after = await verdictOf(l.sdk.set(l.sdk.ref(l.db as any, 'zoew_settings/exchange_rate'), 4400));
   expect({ done, refused: after !== 'sent', rows: records().length, captures: capture.mock.calls.length }).toEqual({ done: false, refused: true, rows: 1, captures: 0 });
 });
 
@@ -104,7 +104,7 @@ it.each([
   const db = createSupabaseDatabase({ subscribe: () => () => {}, rpc: async (fn: string, args: any) => {
     if (fn === 'zoe_write_v2') { expect.soft(args.p_expected_tenant).toBe('A'); writes.push(args); return { ok: true, docs: [], now: Date.now() }; }
     return { seq: 1, more: false, reset: true, tenant: 'A', now: Date.now(), rows: [] };
-  } }, { onListenerError: vi.fn(), onSynced: vi.fn(), onForbidden: vi.fn(), onTxOutcomeUnknown: vi.fn() }, { writeJournal: journal });
+  } } as any, { onListenerError: vi.fn(), onSynced: vi.fn(), onForbidden: vi.fn(), onTxOutcomeUnknown: vi.fn() } as any, { writeJournal: journal } as any);
   db.setTenantTopic('zoe:A'); db.setAuthed(true, 'project|user'); await turn();
   const before = await verdictOf(db.set(db.ref('zoew_settings/exchange_rate'), 4200));
   expect(writes).toEqual([]);

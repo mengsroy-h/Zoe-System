@@ -75,7 +75,7 @@ function shop(cache: any, options: Record<string, unknown> = {}) {
             return net.reply ? net.reply(args, normal) : normal;
         }
     };
-    const db: any = createSupabaseDatabase(transport, { onListenerError: vi.fn(), onSynced: vi.fn(), onForbidden: vi.fn(), onTxOutcomeUnknown: vi.fn() },
+    const db: any = createSupabaseDatabase(transport as any, { onListenerError: vi.fn(), onSynced: vi.fn(), onForbidden: vi.fn(), onTxOutcomeUnknown: vi.fn() } as any,
         { docsCache: cache, deltaPull: false, pollFallbackMs: 600000, rpcTimeoutMs: 600000, retryStepsMs: [5, 10], docsCacheFirstSaveMs: 10, docsCacheMinIntervalMs: 10, ...options });
     databases.push(db);
     let view: any = 'unset';

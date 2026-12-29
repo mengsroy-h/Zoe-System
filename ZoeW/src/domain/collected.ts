@@ -524,7 +524,7 @@ function applyPickupResetSnapshot(dateKey: string, result: Pick<BackendPickupRes
     dataState.dailyPickupData[dateKey] = { ...saved, pickedUpPhones: saved.pickedUpPhones || {}, pickedUpBarcodes: saved.pickedUpBarcodes || {} };
 }
 
-async function recheckPickupReset(scope: string, uid: string | undefined) {
+async function recheckPickupReset(scope: string, uid: string) {
     const check = { generation: firebaseState.authGeneration };
     pickupResetCheck = check;
     const job = startJobToast('⏳ កំពុងពិនិត្យ Reset មុនជាមួយ Server...');
@@ -543,7 +543,7 @@ export async function resetPickupStats() {
     const resetScope = liveShopScope();
     const resetUid = firebaseState.auth?.currentUser?.uid;
     const pendingState = resetScope && resetUid ? pickupResetPendingState(resetScope, resetUid) : '';
-    if (pendingState === 'pending') return recheckPickupReset(resetScope, resetUid);
+    if (pendingState === 'pending') return recheckPickupReset(resetScope, resetUid as string);
     if (pendingState) {
         showToast(PICKUP_RESET_UNAVAILABLE_TEXT);
         return;

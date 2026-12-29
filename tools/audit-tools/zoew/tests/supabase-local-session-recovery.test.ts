@@ -108,7 +108,7 @@ function fixture() {
                 throw new Error('Unexpected fixture RPC: ' + fn);
             }
         };
-        const sdk = withConnectionOwnership(createSupabaseSdk(() => transport, {
+        const sdk = withConnectionOwnership(createSupabaseSdk((() => transport) as any, {
             onListenerError: (e: any) => errors.push(String(e.message || e)), onTenantChanged() {},
             onAccountBlocked() {}, docsCache: null, writeJournal: journal,
             ledgerCompanion: LEDGER_COMPANION_RULES,
@@ -363,7 +363,7 @@ it('pickup reset hashing cannot revive an old mutation after logout and a new ac
     const request = { tenant: TENANT, actorUid: UID, context, attemptId: await pickupResetAttemptId(TENANT, UID, context, casText), casText };
     const hash = latch(); let hashing = false;
     f.setBeforeHash(() => { hashing = true; return hash.promise; });
-    const pending = first.sdk.executePickupReset(first.sdk.ref(first.db, path), request).catch((error: any) => error);
+    const pending = first.sdk.executePickupReset(first.sdk.ref(first.db, path), request as any).catch((error: any) => error);
     try {
         await until(() => hashing);
         expect(localLogoutIntent.note(loginBackendScope(), UID)).toBe(true);

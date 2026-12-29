@@ -62,7 +62,7 @@ it('(ក) ចុះរួច ចម្លើយបាត់ · ការសម�
     const intent = { ...ledgerDeltaIntent('daily', DAY, 5, 0, 1, ledgerDeltaCompanion('item1', 'B1', 5, 0, undefined, undefined, CREATED_AT)), token: 'op_mine_token_1' };
     const hooks = { onListenerError: () => {}, onSynced: () => {}, onForbidden: () => {}, onTxOutcomeUnknown: () => {} };
     const opts = { retryStepsMs: [5, 10, 20], pollFallbackMs: 600000, rpcTimeoutMs: 1000, writeJournal: journal, ledgerCompanion: LEDGER_COMPANION_RULES };
-    const db1 = createSupabaseDatabase(server.transport, hooks, opts);
+    const db1 = createSupabaseDatabase(server.transport as any, hooks as any, opts as any);
     db1.setTenantTopic('zoe:t1'); db1.setAuthed(true, 'scope'); db1.onValue(db1.ref(LEDGER), () => {});
     for (let i = 0; i < 40; i++) await wait(5);
     server.setMode('lose-then-offline');
@@ -82,7 +82,7 @@ it('(ក) ចុះរួច ចម្លើយបាត់ · ការសម�
     for (let i = 0; i < LEDGER_OP_RING_MAX; i++) rec = ledgerJournalUpdate(rec, { kind: 'revenue-delta', bucket: 'daily', key: DAY, cod: 1, dod: 0, count: 1, token: 'op_other_dev_' + String(i).padStart(2, '0') });
     server.set(LEDGER, rec);
     server.setMode('normal');
-    const db2 = createSupabaseDatabase(server.transport, hooks, opts);
+    const db2 = createSupabaseDatabase(server.transport as any, hooks as any, opts as any);
     db2.setTenantTopic('zoe:t1'); db2.setAuthed(true, 'scope'); db2.onValue(db2.ref(LEDGER), () => {});
     for (let i = 0; i < 200 && rows.size; i++) await wait(5);
     for (let i = 0; i < 40; i++) await wait(5);
@@ -118,7 +118,7 @@ it('(ខ) row `queued` · ការសរសេរមុនផ្ញើធ្ល
     const hooks = { onListenerError: () => {}, onSynced: () => {}, onForbidden: () => {}, onTxOutcomeUnknown: () => {} };
     const opts = { retryStepsMs: [5, 10, 20], pollFallbackMs: 600000, rpcTimeoutMs: 1000, writeJournal: journal, ledgerCompanion: LEDGER_COMPANION_RULES };
     const mk = () => { const u: any = (cur) => ledgerJournalUpdate(cur, intent); u.connectionIntent = intent; u.txOutcomeWitness = (s, p) => ledgerJournalWitness(s, p, intent); return u; };
-    const db1 = createSupabaseDatabase(transport, hooks, opts);
+    const db1 = createSupabaseDatabase(transport as any, hooks as any, opts as any);
     db1.setTenantTopic('zoe:t1'); db1.setAuthed(true, 'scope'); db1.onValue(db1.ref(LEDGER), () => {});
     for (let i = 0; i < 40; i++) await wait(5);
     mode = 'offline'; failSentOverQueued = true;
@@ -132,7 +132,7 @@ it('(ខ) row `queued` · ការសរសេរមុនផ្ញើធ្ល
     let rec = docOf(LEDGER);
     for (let i = 0; i < LEDGER_OP_RING_MAX; i++) rec = ledgerJournalUpdate(rec, { kind: 'revenue-delta', bucket: 'daily', key: DAY, cod: 1, dod: 0, count: 1, token: 'op_other_dev_' + String(i).padStart(2, '0') });
     seq++; docs.set(LEDGER, rec);
-    const db2 = createSupabaseDatabase(transport, hooks, opts);
+    const db2 = createSupabaseDatabase(transport as any, hooks as any, opts as any);
     db2.setTenantTopic('zoe:t1'); db2.setAuthed(true, 'scope'); db2.onValue(db2.ref(LEDGER), () => {});
     for (let i = 0; i < 200 && rows.size; i++) await wait(5);
     for (let i = 0; i < 40; i++) await wait(5);
@@ -166,7 +166,7 @@ it('(គ) recovery ពេលបើក App ៖ row `queued` (មិនដែល�
     const hooks = { onListenerError: () => {}, onSynced: () => {}, onForbidden: () => {}, onTxOutcomeUnknown: () => {} };
     const opts = { retryStepsMs: [5, 10, 20], pollFallbackMs: 600000, rpcTimeoutMs: 1000, writeJournal: journal, ledgerCompanion: LEDGER_COMPANION_RULES };
     const u: any = (cur) => ledgerJournalUpdate(cur, intent); u.connectionIntent = intent; u.txOutcomeWitness = (s, p) => ledgerJournalWitness(s, p, intent);
-    const db1 = createSupabaseDatabase(transport, hooks, opts);
+    const db1 = createSupabaseDatabase(transport as any, hooks as any, opts as any);
     db1.setTenantTopic('zoe:t1'); db1.setAuthed(true, 'scope'); db1.onValue(db1.ref(LEDGER), () => {});
     for (let i = 0; i < 40; i++) await wait(5);
     mode = 'offline';
@@ -176,12 +176,12 @@ it('(គ) recovery ពេលបើក App ៖ row `queued` (មិនដែល�
     expect([...rows.values()].map((r) => r.stage)).toEqual(['queued']);
     expect(docOf(LEDGER).codDollar).toBe(40);
     mode = 'normal'; failSentOverQueued = true;
-    const db2 = createSupabaseDatabase(transport, hooks, opts);
+    const db2 = createSupabaseDatabase(transport as any, hooks as any, opts as any);
     db2.setTenantTopic('zoe:t1'); db2.setAuthed(true, 'scope'); db2.onValue(db2.ref(LEDGER), () => {});
     for (let i = 0; i < 80; i++) await wait(5);
     const after2 = { rows: rows.size, blocked: db2.recoveryState().blocked, cod: docOf(LEDGER).codDollar };
     db2.close('reload');
-    const db3 = createSupabaseDatabase(transport, hooks, opts);
+    const db3 = createSupabaseDatabase(transport as any, hooks as any, opts as any);
     db3.setTenantTopic('zoe:t1'); db3.setAuthed(true, 'scope'); db3.onValue(db3.ref(LEDGER), () => {});
     for (let i = 0; i < 80; i++) await wait(5);
     const after3 = { rows: rows.size, blocked: db3.recoveryState().blocked, cod: docOf(LEDGER).codDollar };

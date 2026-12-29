@@ -10,6 +10,16 @@ import { pickupBarcodeKey } from '../domain/pickup';
 import { dbOp, dbOpStalled } from '../services/network';
 import { showToast } from '../ui/toast';
 import { captureZtoSession, loadZtoPickupStatusOnce, getZtoPickupVerdict, ztoVerdictCandidate } from './zto-status';
+import type { DeletedParcelRow, ParcelBarcode, ParcelRow } from '../domain/parcel';
+
+export type ZtoReturnedMark = { at: number; noted: number; notedPending?: boolean; kind: string };
+type ZtoFinalWish = { signed?: number; signedExact?: boolean; returned?: number; misplaced?: boolean; sentOut?: number };
+type ZtoFinalWishes = Record<string, ZtoFinalWish>;
+type ZtoFinalTarget = { path: `zoew_recently_deleted_cod_dod/${string}` | `zoew_scan_history_cod_dod/${string}`; wanted: ZtoFinalWishes; trash: boolean };
+type MarkedRow = DeletedParcelRow | null | undefined;
+type MarkedBarcode = ParcelBarcode | null | undefined;
+type RowBirth = Pick<ParcelRow, 'createdAt'> | null | undefined;
+type MarkFailure = { code?: unknown; message?: unknown };
 
 export const ZTO_FINAL_SCHEDULE_MS = 2000;
 
@@ -32,61 +42,61 @@ export const ZTO_RESTORE_BLOCK_TEXT = {
     signed: '🔒 កញ្ចប់នេះ Sign ក្នុង ZTO រួច — មិនអាចស្តារបានទេ។'
 };
 
-export const ztoReturnedEvidence = new Map();
+export const ztoReturnedEvidence = new Map<string, ZtoReturnedMark>();
 
-export const ztoFinalFailedAt = new Map();
+export const ztoFinalFailedAt = new Map<string, number>();
 
 let ztoFinalRun: object | null = null;
 
-function permissionRefused(e) {
-    return /permission/i.test(String((e && (e.code || e.message)) || e));
+function permissionRefused(e: unknown) {
+    return /permission/i.test(String((e && ((e as MarkFailure).code || (e as MarkFailure).message)) || e));
 }
 
-export function barcodeVerdictSigned(barcode, item?) {
+export function barcodeVerdictSigned(barcode: MarkedBarcode, item?: MarkedRow) {
     if (!barcode || !barcode.code) return false;
     loadZtoPickupStatusOnce();
     const verdict = getZtoPickupVerdict(barcode.code, ztoVerdictCandidate(item, barcode));
     return !!verdict && verdict.closed === true;
 }
 
-export function barcodeSignedInZto(barcode, item?) {
+export function barcodeSignedInZto(barcode: MarkedBarcode, item?: MarkedRow) {
     return barcodeZtoSigned(barcode) || (!!barcode && barcode.isClosed === true && barcodeVerdictSigned(barcode, item));
 }
 
-export function itemReopenLockedByZto(item) {
+export function itemReopenLockedByZto(item: MarkedRow) {
     return !!item && item.isClosed === true && Array.isArray(item.barcodes) && item.barcodes.some((b) => barcodeSignedInZto(b, item));
 }
 
-export function explainZtoReopenLock(itemId?) {
+export function explainZtoReopenLock(itemId?: string) {
     const item = dataState.scanHistory.find((i) => i.id === itemId);
     const open = item && Array.isArray(item.barcodes) && item.barcodes.some((b) => b && b.isClosed && !barcodeSignedInZto(b, item));
     showToast(ZTO_SIGNED_REOPEN_TEXT + (open ? ZTO_SIGNED_REOPEN_PART_TEXT : ''));
 }
 
-export function trashZtoTerminalDecision(item): 'signed' | 'returned' | '' {
+export function trashZtoTerminalDecision(item: MarkedRow): 'signed' | 'returned' | '' {
     const decision = item?.ztoTerminalDecision;
     if (decision !== 'signed' && decision !== 'returned') return '';
-    return decision === 'signed' || item.restoreBlocked === true || barcodeEntriesOf(item.barcodes).some(({ barcode }) => barcodeZtoSigned(barcode))
+    return decision === 'signed' || (item as DeletedParcelRow).restoreBlocked === true || barcodeEntriesOf((item as DeletedParcelRow).barcodes).some(({ barcode }) => barcodeZtoSigned(barcode))
         ? 'signed' : 'returned';
 }
 
-export function trashZtoStatusEnrichment(item) {
-    if (!item || !['palm', 'cookie'].includes(item.trashMode) || !serverClockIsTrustworthy()
+export function trashZtoStatusEnrichment(item: MarkedRow) {
+    if (!item || !['palm', 'cookie'].includes(item.trashMode as string) || !serverClockIsTrustworthy()
         || typeof navigator !== 'undefined' && navigator.onLine === false || shopScopePending()
         || item.restoreClaim || item.clearClaim || itemHasRestoreMarkers(item) || rowOperationActive(item)) return false;
     const deletedAt = Number(item.deletedAt), now = getServerNow();
     return Number.isSafeInteger(deletedAt) && deletedAt > 0 && deletedAt <= now && now - deletedAt <= trashRetentionMs(item);
 }
 
-export function trashRestoreBlockOf(item, evidenceOnly?) {
+export function trashRestoreBlockOf(item: MarkedRow, evidenceOnly?: boolean) {
     const stamped = trashZtoFinalBlock(item);
-    if (stamped && (stamped !== 'returned' || item.restoreBlocked === true)) return stamped;
+    if (stamped && (stamped !== 'returned' || (item as DeletedParcelRow).restoreBlocked === true)) return stamped;
     const barcodes = barcodeEntriesOf(item?.barcodes).map(({ barcode }) => barcode).filter(Boolean);
     if (barcodes.some((b) => barcodeVerdictSigned(b, item))) return 'signed';
     const decision = trashZtoTerminalDecision(item);
     if (decision) return decision;
     if (trashItemLeftBranch(item)) return '';
-    if (['palm', 'cookie'].includes(item?.trashMode) && barcodes.some((b) => Number.isSafeInteger(b.ztoReturnedAt) && b.ztoReturnedAt > 0
+    if (['palm', 'cookie'].includes(item?.trashMode as string) && barcodes.some((b) => Number.isSafeInteger(b.ztoReturnedAt) && b.ztoReturnedAt > 0
         && b.ztoReturnedAt >= barcodeReturnBasis(b, item?.createdAt)
         && b.ztoReturnedAt > Math.max(Number(b.ztoSentOutAt) || 0, Number(b.ztoMisplacedAt) || 0))) return 'returned';
     if (stamped) return stamped;
@@ -98,12 +108,12 @@ export function trashRestoreBlockOf(item, evidenceOnly?) {
     return '';
 }
 
-function barcodeReturnedEvidence(barcode, item?) {
+function barcodeReturnedEvidence(barcode: MarkedBarcode, item?: RowBirth) {
     const evidence = barcode?.code ? ztoReturnedEvidence.get(pickupBarcodeKey(barcode.code)) : null;
     return evidence && evidence.at >= barcodeReturnBasis(barcode, item?.createdAt) ? evidence : null;
 }
 
-export function barcodeZtoLeftKind(barcode, item?) {
+export function barcodeZtoLeftKind(barcode: MarkedBarcode, item?: RowBirth) {
     if (!barcode) return '';
     const evidence = barcodeReturnedEvidence(barcode, item);
     if (evidence && evidence.kind !== 'returned') return evidence.kind;
@@ -115,33 +125,33 @@ export function barcodeZtoLeftKind(barcode, item?) {
     return barcodeZtoMisplaced(barcode) ? 'misplaced' : '';
 }
 
-export function barcodeMisplacedInZto(barcode, item?) {
+export function barcodeMisplacedInZto(barcode: MarkedBarcode, item?: RowBirth) {
     return barcodeZtoLeftKind(barcode, item) === 'misplaced';
 }
 
-export function barcodeSentOutInZto(barcode, item?) {
+export function barcodeSentOutInZto(barcode: MarkedBarcode, item?: RowBirth) {
     return barcodeZtoLeftKind(barcode, item) === 'sent';
 }
 
-function trashReturnedEvery(item, test) {
+function trashReturnedEvery(item: MarkedRow, test: (barcode: ParcelBarcode, item?: RowBirth) => boolean) {
     const barcodes = item && item.trashReason === 'returned' ? barcodeEntriesOf(item.barcodes).map(({ barcode }) => barcode).filter(Boolean) : [];
     return barcodes.length > 0 && barcodes.every((barcode) => test(barcode, item));
 }
 
-export function trashItemMisplaced(item) {
+export function trashItemMisplaced(item: MarkedRow) {
     return trashReturnedEvery(item, barcodeMisplacedInZto);
 }
 
-export function trashItemSentOut(item) {
+export function trashItemSentOut(item: MarkedRow) {
     return trashReturnedEvery(item, barcodeSentOutInZto);
 }
 
-export function trashItemLeftBranch(item) {
+export function trashItemLeftBranch(item: MarkedRow) {
     return trashReturnedEvery(item, (b, parent) => !!barcodeZtoLeftKind(b, parent));
 }
 
-export function explainZtoRestoreBlock(reason) {
-    showToast(ZTO_RESTORE_BLOCK_TEXT[reason] || ZTO_RESTORE_BLOCK_TEXT.signed);
+export function explainZtoRestoreBlock(reason: string) {
+    showToast(ZTO_RESTORE_BLOCK_TEXT[reason as keyof typeof ZTO_RESTORE_BLOCK_TEXT] || ZTO_RESTORE_BLOCK_TEXT.signed);
 }
 
 export function pruneZtoReturnedEvidence() {
@@ -163,7 +173,7 @@ export function pruneZtoReturnedEvidence() {
     }
 }
 
-export function noteZtoReturnedEvidence(code, at, kind = 'returned') {
+export function noteZtoReturnedEvidence(code: unknown, at: unknown, kind = 'returned') {
     const key = pickupBarcodeKey(code);
     if (!key || typeof at !== 'number' || !isFinite(at) || at <= 0) return;
     const prior = ztoReturnedEvidence.get(key);
@@ -174,12 +184,12 @@ export function noteZtoReturnedEvidence(code, at, kind = 'returned') {
     pruneZtoReturnedEvidence();
 }
 
-export function applyZtoFinalMarks(current, wanted, trash) {
+export function applyZtoFinalMarks<T extends DeletedParcelRow>(current: T | null | undefined, wanted: ZtoFinalWishes, trash: boolean): T | undefined {
     if (!current || typeof current !== 'object') return undefined;
     if (!trash && rowOperationActive(current)) return undefined;
     if (trash ? !!current.restoreClaim : (itemHasRestoreMarkers(current) || !!current.clearClaim)) return undefined;
     const terminalDecision = trash && !!trashZtoTerminalDecision(current);
-    const statusSource = trash && (terminalDecision || ['palm', 'cookie'].includes(current.trashMode));
+    const statusSource = trash && (terminalDecision || ['palm', 'cookie'].includes(current.trashMode as string));
     if (!statusSource) normalizeBarcodesOf(current);
     const barcodes = statusSource ? barcodeEntriesOf(current.barcodes).map(({ barcode }) => barcode)
         .filter((barcode) => barcode && typeof barcode === 'object') : current.barcodes;
@@ -199,7 +209,7 @@ export function applyZtoFinalMarks(current, wanted, trash) {
         }
         const priorNonReturn = Math.max(barcodeZtoMisplaced(b) ? Number(b.ztoMisplacedAt) : 0, barcodeZtoSentOut(b) ? Number(b.ztoSentOutAt) : 0);
         const canUpdateReturned = !barcodeZtoReturned(b)
-            || !want.misplaced && priorNonReturn > 0 && Number(b.ztoReturnedAt) <= priorNonReturn && want.returned > priorNonReturn;
+            || !want.misplaced && priorNonReturn > 0 && Number(b.ztoReturnedAt) <= priorNonReturn && (want.returned as number) > priorNonReturn;
         if (want.returned && returnMarks && (!statusSource || Number.isSafeInteger(want.returned) && want.returned <= getServerNow() && want.returned <= 9007199254740990) && canUpdateReturned
             && want.returned >= barcodeReturnBasis(b, current.createdAt)) {
             b.ztoReturnedAt = want.returned;
@@ -229,20 +239,20 @@ export function collectZtoFinalTargets() {
     loadZtoPickupStatusOnce();
     pruneZtoReturnedEvidence();
     const signedAt = getServerNow();
-    const out = [];
-    const scan = (list, trash) => {
+    const out: ZtoFinalTarget[] = [];
+    const scan = (list: DeletedParcelRow[], trash: boolean) => {
         (Array.isArray(list) ? list : []).forEach((item) => {
             if (!item || typeof item.id !== 'string' || !/^[a-zA-Z0-9_-]+$/.test(item.id) || !Array.isArray(item.barcodes)) return;
             if (trash ? item.restoreClaim : (item.clearClaim || itemHasRestoreMarkers(item))) return;
-            const path = (trash ? 'zoew_recently_deleted_cod_dod/' : 'zoew_scan_history_cod_dod/') + item.id;
-            if (elapsedSince(ztoFinalFailedAt.get(path)) < ZTO_FINAL_FAIL_RETRY_MS) return;
-            const wanted = {};
+            const path = (trash ? 'zoew_recently_deleted_cod_dod/' : 'zoew_scan_history_cod_dod/') + item.id as ZtoFinalTarget['path'];
+            if (elapsedSince(ztoFinalFailedAt.get(path) as number) < ZTO_FINAL_FAIL_RETRY_MS) return;
+            const wanted: ZtoFinalWishes = {};
             const terminalDecision = trash && !!trashZtoTerminalDecision(item);
             let any = trash && item.restoreBlocked !== true && (item.trashMode === 'palm' && item.trashReason === 'pickup' || item.barcodes.some(barcodeZtoSigned));
             item.barcodes.forEach((b) => {
                 const key = b && b.code ? pickupBarcodeKey(b.code) : '';
                 if (!key) return;
-                const want: { signed?: number; signedExact?: boolean; returned?: number; misplaced?: boolean; sentOut?: number } = {};
+                const want: ZtoFinalWish = {};
                 const verdict = getZtoPickupVerdict(b.code, ztoVerdictCandidate(item, b));
                 const needsSignTime = !barcodeZtoSigned(b) || verdict?.signedAtExact === true && b.ztoSignedExact !== true;
                 if ((trash || b.isClosed === true) && needsSignTime && barcodeVerdictSigned(b, item)
@@ -252,7 +262,7 @@ export function collectZtoFinalTargets() {
                     want.signed = Number.isFinite(actual) && actual > 0 && actual <= signedAt ? actual : signedAt;
                     if (verdict?.signedAtExact === true && want.signed === actual) want.signedExact = true;
                 }
-                const statusSource = trash && (terminalDecision || ['palm', 'cookie'].includes(item.trashMode));
+                const statusSource = trash && (terminalDecision || ['palm', 'cookie'].includes(item.trashMode as string));
                 const observed = trash && (item.trashReason === 'returned' || terminalDecision || trashZtoStatusEnrichment(item)) ? barcodeReturnedEvidence(b, item) : null;
                 const evidence = observed && (!statusSource || Number.isSafeInteger(observed.at) && observed.at <= signedAt && observed.at <= 9007199254740990) ? observed : null;
                 if (evidence && evidence.kind === 'sent') {
@@ -302,7 +312,7 @@ export async function syncZtoFinalMarks() {
             if (!current()) return written;
             tried++;
             let result = null;
-            const write = (wish) => dbOp(api.runTransaction(api.ref(targetDb, target.path),
+            const write = (wish: ZtoFinalWishes) => dbOp(api.runTransaction(api.ref(targetDb, target.path),
                 (snapshotItem) => current() ? applyZtoFinalMarks(snapshotItem, wish, target.trash) : undefined), 'ZTO final mark write stalled');
             try {
                 result = await write(target.wanted);
@@ -341,7 +351,7 @@ export function scheduleZtoFinalMarks() {
 export function resetZtoFinalMarks() {
     ztoFinalRun = null;
     ztoState.ztoFinalInFlight = false;
-    clearTimeout(ztoState.ztoFinalTimer);
+    clearTimeout(ztoState.ztoFinalTimer as ReturnType<typeof setTimeout>);
     ztoState.ztoFinalTimer = null;
     ztoState.ztoFinalRefusedDb = null;
     ztoState.ztoFinalRefusedAt = 0;

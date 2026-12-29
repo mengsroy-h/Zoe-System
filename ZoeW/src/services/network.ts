@@ -20,8 +20,15 @@ import { captureConnectionOperation } from './connection-flow';
 import { warnPendingScans } from './scan-pending';
 import { resumePendingScanOperations } from './scan-operation';
 import { resumePriceOperations } from './price-operation';
+import type { BackendConfig, BackendSdk, CaughtFailure } from './backend-types';
 
-export function preconnectToOrigin(rawUrl) {
+type Timer = ReturnType<typeof setTimeout> | null;
+type LookupBody = { code?: unknown; reason?: unknown; scriptVersion?: unknown } | null | undefined;
+type LookupReply = { res?: { status?: unknown } | null; body?: unknown } | null | undefined;
+export type LookupFailure = Error & { lookupCode?: string; lookupReason?: string; noRetry?: boolean };
+export type FetchOptions = Omit<RequestInit, 'headers'> & { headers?: Record<string, string>; scope?: 'page' };
+
+export function preconnectToOrigin(rawUrl: string | null | undefined) {
     try {
         if (!rawUrl) return;
         const parsed = new URL(rawUrl);
@@ -36,27 +43,27 @@ export function preconnectToLookupHost() {
     preconnectToOrigin(cfg.url);
 }
 
-export function preconnectToDatabaseHost(cfg) {
+export function preconnectToDatabaseHost(cfg: BackendConfig | null | undefined) {
     try {
         if (!cfg || !cfg.databaseURL) return;
         addPreconnectHint(new URL(cfg.databaseURL).origin);
     } catch (e) {}
 }
 
-export function waitForFirebaseSDK(timeoutMs = 15000) {
+export function waitForFirebaseSDK(timeoutMs = 15000): Promise<BackendSdk> {
     if (window.firebaseSDK) return Promise.resolve(window.firebaseSDK);
     if (typeof window.loadFirebaseSDK === 'function') {
         try { window.loadFirebaseSDK(); } catch (e) {}
     }
-    return new Promise((resolve, reject) => {
-        const notReadyErr: any = new Error('Firebase SDK failed to load (network/CDN issue)');
+    return new Promise<BackendSdk>((resolve, reject) => {
+        const notReadyErr: Error & { code?: string } = new Error('Firebase SDK failed to load (network/CDN issue)');
         notReadyErr.code = 'SDK_UNAVAILABLE';
-        let timer = null;
+        let timer: Timer = null;
         const onFailed = () => { firebaseState.firebaseSdkUnavailable = true; };
         const onReady = () => {
-            clearTimeout(timer);
+            clearTimeout(timer as NonNullable<Timer>);
             window.removeEventListener('firebasesdkfailed', onFailed);
-            resolve(window.firebaseSDK);
+            resolve(window.firebaseSDK as BackendSdk);
         };
         if (window.firebaseSDKFailed) onFailed();
         window.addEventListener('firebasesdkfailed', onFailed, { once: true });
@@ -70,10 +77,10 @@ export function waitForFirebaseSDK(timeoutMs = 15000) {
     });
 }
 
-export function debounce(fn, ms) {
-    let timer = null;
-    return function (this: any, ...args: any[]) {
-        clearTimeout(timer);
+export function debounce<Args extends unknown[]>(fn: (...args: Args) => unknown, ms: number) {
+    let timer: Timer = null;
+    return function (this: unknown, ...args: Args) {
+        clearTimeout(timer as NonNullable<Timer>);
         timer = setTimeout(() => fn.apply(this, args), ms);
     };
 }
@@ -98,31 +105,32 @@ export const RECONNECT_REMINDER_DELAY_MS = 1000;
 
 export const remindUnfinishedRestoresSoon = debounce(() => warnUnfinishedRestores(), RECONNECT_REMINDER_DELAY_MS);
 
-export function withTimeout(promise, ms, timeoutMsg) {
+export function withTimeout<T>(promise: Promise<T>, ms: number, timeoutMsg?: string): Promise<T> {
     const timeoutErr = new Error(timeoutMsg || 'Timed out');
-    let timer;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     return Promise.race([
         promise.finally(() => clearTimeout(timer)),
-        new Promise((_, reject) => { timer = setTimeout(() => reject(timeoutErr), ms); })
+        new Promise<never>((_, reject) => { timer = setTimeout(() => reject(timeoutErr), ms); })
     ]);
 }
 
 export const DB_OP_TIMEOUT_MS = 15000;
 
-export function dbOp(promise, timeoutMsg?) {
+export function dbOp<T>(promise: Promise<T>, timeoutMsg?: string): Promise<T> {
     const message = timeoutMsg || 'Database operation stalled';
     const guarded = withTimeout(promise, DB_OP_TIMEOUT_MS, message);
-    guarded.catch((error) => {
+    guarded.catch((error: CaughtFailure) => {
         if (error && error.message === message) probeDatabaseLiveness('stall');
     });
     return guarded;
 }
 
-export function dbOpStalled(error) {
-    return !!(error && /stalled/i.test(String(error.message || error)));
+export function dbOpStalled(error: unknown) {
+    return !!(error && /stalled/i.test(String((error as { message?: unknown }).message || error)));
 }
 
-export function armLateCommit(promise, onCommitted, onFailed, label) {
+export function armLateCommit<R extends { committed: boolean }>(promise: Promise<R> | null | undefined, onCommitted: (result: R) => unknown,
+    onFailed: ((error: CaughtFailure, result: R | null) => unknown) | null | undefined, label?: string) {
     if (!promise || typeof promise.then !== 'function') return false;
     promise.then((result) => {
         if (result && result.committed) return onCommitted(result);
@@ -134,7 +142,8 @@ export function armLateCommit(promise, onCommitted, onFailed, label) {
     return true;
 }
 
-export function armLateWrite(promise, onDone, onFailed, label) {
+export function armLateWrite(promise: Promise<unknown> | null | undefined, onDone: (() => unknown) | null | undefined,
+    onFailed: ((error: CaughtFailure) => unknown) | null | undefined, label?: string) {
     if (!promise || typeof promise.then !== 'function') return false;
     promise.then(() => (onDone ? onDone() : undefined), (error) => (onFailed ? onFailed(error) : undefined))
         .catch((error) => {
@@ -146,9 +155,9 @@ export function armLateWrite(promise, onDone, onFailed, label) {
 
 export const LOCK_STALL_RELEASE_MS = DB_OP_TIMEOUT_MS;
 
-export function settleLockWithin(promise, ms, label) {
-    if (!promise || typeof promise.then !== 'function') return Promise.resolve(promise);
-    let timer = null;
+export function settleLockWithin<T>(promise: Promise<T> | null | undefined, ms: number, label?: string): Promise<T | undefined> {
+    if (!promise || typeof promise.then !== 'function') return Promise.resolve(promise as T | undefined);
+    let timer: Timer = null;
     return new Promise((resolve) => {
         timer = setTimeout(() => { timer = null; resolve(undefined); }, ms);
         promise.then((value) => {
@@ -162,12 +171,12 @@ export function settleLockWithin(promise, ms, label) {
     });
 }
 
-export function notifyIfSlow(promise, ms, message, gapMs = 0) {
+export function notifyIfSlow<T>(promise: Promise<T>, ms: number, message: string, gapMs = 0): Promise<T> {
     if (!promise || typeof promise.then !== 'function') return promise;
-    let timer = setTimeout(() => {
+    let timer: Timer = setTimeout(() => {
         timer = null;
         if (gapMs > 0) {
-            const memo: any = notifyIfSlow;
+            const memo: { shownAt?: Map<string, number> } = notifyIfSlow as { shownAt?: Map<string, number> };
             if (!(memo.shownAt instanceof Map)) memo.shownAt = new Map();
             if (elapsedSince(memo.shownAt.get(message)) < gapMs) return;
             memo.shownAt.set(message, Date.now());
@@ -183,14 +192,15 @@ export function notifyIfSlow(promise, ms, message, gapMs = 0) {
     return promise;
 }
 
-export function viewListModalShowing(itemId) {
+export function viewListModalShowing(itemId: string | null | undefined) {
     return modalIsOpen('viewListModal') && uiState.activeParentItemId === itemId;
 }
 
-const PAGE_LEASE = { current: () => true, watch: () => () => {} };
+const PAGE_LEASE: Pick<ReturnType<typeof captureConnectionOperation>, 'current' | 'watch'> = { current: () => true, watch: () => () => {} };
 
-export function fetchWithTimeout(url, options, ms, timeoutMsg, readBody?): Promise<any> {
-    const opts = Object.assign({}, options || {});
+export function fetchWithTimeout<Body = undefined>(url: string, options: FetchOptions | null | undefined, ms: number, timeoutMsg?: string,
+    readBody?: (res: Response) => Body | PromiseLike<Body>): Promise<{ res: Response; body: Body }> {
+    const opts: FetchOptions = Object.assign({}, options || {});
     const lease = opts.scope === 'page' ? PAGE_LEASE : captureConnectionOperation();
     delete opts.scope;
     const controller = typeof AbortController === 'function' ? new AbortController() : null;
@@ -198,8 +208,8 @@ export function fetchWithTimeout(url, options, ms, timeoutMsg, readBody?): Promi
     if (controller) opts.signal = controller.signal;
     const timeoutErr = new Error(timeoutMsg || 'Timed out');
     let settled = false;
-    let timer = null;
-    let stopWatching = null;
+    let timer: Timer = null;
+    let stopWatching: (() => void) | null = null;
     return new Promise((resolve, reject) => {
         const cleanup = () => {
             if (stopWatching) { stopWatching(); stopWatching = null; }
@@ -256,7 +266,7 @@ export function fetchWithTimeout(url, options, ms, timeoutMsg, readBody?): Promi
         pending.then((res) => {
             if (settled) return null;
             if (!lease.current()) { abortFromScope(); return null; }
-            if (!readBody) return { res: res, body: undefined };
+            if (!readBody) return { res: res, body: undefined as Body };
             return Promise.resolve(readBody(res)).then((body) => ({ res: res, body: body }));
         }, (err) => {
             if (settled) return null;
@@ -279,15 +289,15 @@ export function fetchWithTimeout(url, options, ms, timeoutMsg, readBody?): Promi
     });
 }
 
-export function fetchFailureText(error) {
-    if (error && error.name === 'TypeError') return 'ភ្ជាប់មិនបាន — សូមពិនិត្យអ៊ីនធឺណិត ហើយសាកម្តងទៀត (បើអ៊ីនធឺណិតល្អ សូមពិនិត្យ URL)';
-    return String((error && error.message) || error || '');
+export function fetchFailureText(error: unknown) {
+    if (error && (error as { name?: unknown }).name === 'TypeError') return 'ភ្ជាប់មិនបាន — សូមពិនិត្យអ៊ីនធឺណិត ហើយសាកម្តងទៀត (បើអ៊ីនធឺណិតល្អ សូមពិនិត្យ URL)';
+    return String((error && (error as { message?: unknown }).message) || error || '');
 }
 
-export function retryAsync(fn, attempts, delayMs, lease = null) {
-    const run = (remaining, delay) => {
+export function retryAsync<T>(fn: () => Promise<T>, attempts: number, delayMs: number, lease: { current(): boolean } | null = null) {
+    const run = (remaining: number, delay: number): Promise<T> => {
         if (lease && !lease.current()) return Promise.reject(Object.assign(new Error('Connection session changed'), { code: 'CONNECTION_SCOPE_CHANGED', noRetry: true }));
-        return fn().catch((err) => {
+        return fn().catch((err: CaughtFailure) => {
             if (remaining <= 1 || (err && err.noRetry)) throw err;
             return new Promise((resolve) => setTimeout(resolve, delay)).then(() => run(remaining - 1, delay * 2));
         });
@@ -295,48 +305,48 @@ export function retryAsync(fn, attempts, delayMs, lease = null) {
     return run(attempts, delayMs);
 }
 
-export function lookupResponseError(status, body, retryable) {
-    const error: any = new Error('HTTP ' + status);
+export function lookupResponseError(status: number, body: LookupBody, retryable?: boolean) {
+    const error: LookupFailure = new Error('HTTP ' + status);
     error.lookupCode = body && body.code ? String(body.code) : '';
     error.lookupReason = safeLookupReason(body && body.reason);
     if (!retryable) error.noRetry = true;
     return error;
 }
 
-export function markLookupTimeoutNoRetry(error) {
+export function markLookupTimeoutNoRetry(error: CaughtFailure): never {
     if (error && error.message === 'Auto lookup timed out') error.noRetry = true;
     throw error;
 }
 
-export function lookupFailureCooldownMs(kind) {
+export function lookupFailureCooldownMs(kind: string) {
     return kind === 'transient' ? AUTO_LOOKUP_TRANSIENT_COOLDOWN_MS : AUTO_LOOKUP_FAIL_COOLDOWN_MS;
 }
 
-export function lookupFailureIsDefinitive(error) {
-    const code = String(error && error.lookupCode || '');
+export function lookupFailureIsDefinitive(error: unknown) {
+    const code = String(error && (error as LookupFailure).lookupCode || '');
     if (code === 'ZTO_AUTH_EXPIRED' || code === 'ZTO_AUTH_NOT_CONFIGURED'
         || code === 'ZTO_CONFIG_INVALID' || code === 'ZTO_PROXY_NOT_CONFIGURED' || code === 'ZTO_BARCODE_INVALID') return true;
-    return /^HTTP (401|403)$/.test(error && error.message || '');
+    return /^HTTP (401|403)$/.test((error as LookupFailure | null | undefined) && (error as LookupFailure).message || '');
 }
 
-export function noteSheetScriptVersion(body) {
+export function noteSheetScriptVersion(body: LookupBody) {
     const raw = body && body.scriptVersion;
     const seen = typeof raw === 'number' ? raw : parseInt(String(raw === undefined ? '' : raw), 10);
     if (!Number.isFinite(seen) || seen < 0) return;
     lookupState.sheetScriptVersionSeen = seen;
 }
 
-export function retryTransientLookupResponse(out) {
-    noteSheetScriptVersion(out && out.body);
+export function retryTransientLookupResponse<Reply extends LookupReply>(out: Reply): Reply {
+    noteSheetScriptVersion(out && out.body as LookupBody);
     const status = Number(out && out.res && out.res.status);
-    const code = String(out && out.body && out.body.code || '');
+    const code = String(out && out.body && (out.body as NonNullable<LookupBody>).code || '');
     if (code === 'ZTO_AUTH_NOT_CONFIGURED' || code === 'ZTO_CONFIG_INVALID'
         || code === 'ZTO_PROXY_NOT_CONFIGURED') return out;
     if (code === 'ZTO_TIMEOUT') {
-        throw lookupResponseError(status, out && out.body, false);
+        throw lookupResponseError(status, out && out.body as LookupBody, false);
     }
     if (status === 408 || status === 425 || status === 429 || (status >= 500 && status <= 599)) {
-        throw lookupResponseError(status, out && out.body, true);
+        throw lookupResponseError(status, out && out.body as LookupBody, true);
     }
     return out;
 }

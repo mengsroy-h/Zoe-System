@@ -4,10 +4,15 @@ import { dataState } from '../core/state';
 import { safeFocusScanner } from '../core/timezone';
 import { barcodeEntriesOf } from '../domain/barcode';
 import { collectedMoneyText, collectedRielText } from '../features/export';
+import type { DeletedParcelRow } from '../domain/parcel';
 import { closeModal } from './modal';
 import { showToast } from './toast';
 
-export function dismissModal(modalId) {
+type CollectedMoney = { cod: number; dod: number; total: number };
+type CollectedCloserRow = { closer: string; name: string; detail: string; count: number; total: number; known?: boolean; editable?: boolean };
+type SnapshotRecord = DeletedParcelRow & { id: string };
+
+export function dismissModal(modalId: string | null | undefined) {
     const meta = modalId ? modalMeta(modalId) : null;
     if (!meta || meta.noDismiss) return;
     const closer = meta.close ? lookupAction(meta.close) : null;
@@ -18,7 +23,7 @@ export function dismissModal(modalId) {
     }
 }
 
-export function buildStatCardItem(label, key, cod, dod, count, collectedValue, measurable) {
+export function buildStatCardItem(label: string, key: string, cod: number, dod: number, count: number, collectedValue: CollectedMoney | null | undefined, measurable: boolean) {
     const totalD = Math.round((cod + dod) * 100) / 100;
     const collected = (collectedValue && typeof collectedValue === 'object')
         ? collectedValue : { cod: 0, dod: 0, total: 0 };
@@ -36,7 +41,7 @@ export function buildStatCardItem(label, key, cod, dod, count, collectedValue, m
     };
 }
 
-export function buildCollectedCardItem(day, totals, closers?) {
+export function buildCollectedCardItem(day: string, totals: (CollectedMoney & { count: number }) | null | undefined, closers?: CollectedCloserRow[]) {
     const sums = (totals && typeof totals === 'object')
         ? totals : { cod: 0, dod: 0, total: 0, count: 0 };
     const devices = (Array.isArray(closers) ? closers : []).filter((row) => row && row.count > 0).map((row) => ({
@@ -61,19 +66,19 @@ export function buildCollectedCardItem(day, totals, closers?) {
     };
 }
 
-export function rejectScanAndRefocus(message) {
+export function rejectScanAndRefocus(message: string) {
     closeModal('phoneModal');
     showToast(message);
     if (navigator.vibrate) navigator.vibrate([100, 60, 100]);
     safeFocusScanner();
 }
 
-export function rawSnapshotToItemList(data, label?) {
+export function rawSnapshotToItemList(data: unknown, label?: string): SnapshotRecord[] {
     if (!data || typeof data !== 'object') return [];
-    const isRecord = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+    const isRecord = (v: unknown): v is SnapshotRecord => !!v && typeof v === 'object' && !Array.isArray(v);
     const records = Array.isArray(data)
         ? data.filter(isRecord)
-        : Object.keys(data).filter((key) => isRecord(data[key])).map((key) => { const v = data[key]; if (!v.id) v.id = key; return v; });
+        : Object.keys(data).filter((key) => isRecord((data as Record<string, unknown>)[key])).map((key) => { const v = (data as Record<string, SnapshotRecord>)[key]; if (!v.id) v.id = key; return v; });
     const total = Array.isArray(data) ? data.filter((item) => item !== null && item !== undefined).length : Object.keys(data).length;
     if (records.length !== total && window.ZoeErrors) {
         ZoeErrors.capture(new Error('Skipped non-object records in snapshot'), { zone: 'data', context: 'rawSnapshotToItemList ' + (label || ''), skipped: total - records.length });

@@ -1,5 +1,6 @@
 import { elapsedSince } from '../core/elapsed';
-import type { SupabaseRpc, SupabaseSessionView } from './supabase-types';
+import type { PendingWrite, SbFailure, SbNode, SbOp, SupabaseDatabase, SupabaseReference, SupabaseRpc, SupabaseSessionView, SupabaseWriteReply } from './supabase-types';
+import type { WriteJournalIntent } from './write-journal';
 import { txDisconnectResolving } from './tx-disconnect';
 import {
     SB_OP_REPLAY_SAFE_MS, SB_TX_MAX_RETRIES, SbNetworkError, SbSnapshot, cloneCanonical, delay, describe, disconnectError, exportVal,
@@ -7,9 +8,11 @@ import {
 } from './supabase-rtdb';
 
 type JournalRow = { opId: string; stage?: string; uncertain?: boolean };
-type LedgerIntent = { token?: unknown; follows?: string };
+type LedgerIntent = WriteJournalIntent;
 type TransactionReference = { _path: string[] };
-type CasOp = { k: string; p: string[]; x: unknown; v: unknown };
+type CasOp = Extract<SbOp, { k: 'cas' }>;
+type TransactionGate = { seq: number; since: number; keys: ReturnType<typeof opDocKeys>; ops: SbOp[]; overlay: boolean; scope: string | null; topic: string | null; opId?: string; done?: Promise<void> };
+type CommittedReply = { committed: boolean; snapshot: SbSnapshot; txOutcome?: string; txProven?: boolean };
 
 export type TransactionUpdater = {
     (value: unknown): unknown;
@@ -24,12 +27,12 @@ export interface TransactionView extends SupabaseSessionView {
 }
 
 export type TransactionTools = {
-    db: { get: (ref: TransactionReference) => Promise<{ _node: unknown }> };
+    db: Pick<SupabaseDatabase, 'get'>;
     hooks: { onListenerError: (error: unknown) => void; onTxOutcomeUnknown: (path: string[], topic: string | null) => void };
     writeJournal: { list: (scope: string, topic: string) => JournalRow[]; remove: (scope: string, topic: string, opId: string) => boolean } | null;
-    ledgerRules: { update: (value: unknown, intent: LedgerIntent) => unknown } | null;
+    ledgerRules: { update(value: unknown, intent: LedgerIntent): unknown } | null;
     retrySteps: number[];
-    pending: unknown[];
+    pending: PendingWrite[];
     rpc: SupabaseRpc;
     assertWritable: (name: string, path: string[]) => void;
     writeSessionWitness: () => () => boolean;
@@ -41,18 +44,18 @@ export type TransactionTools = {
     requireCompanionRetry: () => void;
     holdWrite: (opId: string) => Promise<void> | undefined;
     dropWrite: (opId: string) => void | Promise<void>;
-    waitDeps: (write: unknown) => Promise<void>;
+    waitDeps: (write: PendingWrite) => Promise<void>;
     waitForWriteRecovery: () => Promise<void>;
     waitForLink: () => Promise<void>;
     syncFresh: () => Promise<unknown>;
     requestSync: () => void;
     scheduleRetry: () => void;
     setConnected: (value: boolean) => void;
-    serverValueAt: (path: string[]) => unknown;
+    serverValueAt: (path: string[]) => SbNode;
     serverNowSeen: () => number;
     serverNowIsOld: () => boolean;
-    applyWriteResult: (res: unknown) => void;
-    putDocFromConflict: (path: string[], value: unknown) => void;
+    applyWriteResult: (res: SupabaseWriteReply) => void;
+    putDocFromConflict: (path: string[], value: SbNode) => void;
     notify: () => void;
     rpcFailureToError: (error: unknown, path: string[]) => Error;
 };
@@ -64,65 +67,65 @@ export function runTransaction(view: TransactionView, tools: TransactionTools, r
         putDocFromConflict, notify, rpcFailureToError } = tools;
     const path = ref._path;
     assertWritable('runTransaction', path);
-    let outer;
+    let outer: Promise<CommittedReply> | undefined;
     const advisory = updateFn.txAdvisory === true;
     const queued = !!writeJournal && !advisory && standaloneDelta(updateFn.connectionIntent);
-    const run = async () => {
+    const run = async (): Promise<CommittedReply> => {
         const txScope = view.authScope;
         const txTopic = view.tenantTopic;
         const txEpoch = view.sessionEpoch;
         const admitted = writeSessionWitness();
         const endedWrite = () => Object.assign(firebaseLikeError('permission_denied', path), { txOutcome: 'not-applied', noRetry: true });
         const ownRows = () => {
-            try { return deltaRows(txScope, txTopic, updateFn.connectionIntent); } catch (e) { hooks.onListenerError(e); return []; }
+            try { return deltaRows(txScope as string, txTopic as string, updateFn.connectionIntent as LedgerIntent); } catch (e) { hooks.onListenerError(e); return []; }
         };
         const decidesHere = () => admitted() && !view.closed && view.authScope === txScope && view.tenantTopic === txTopic;
-        const gate: any = { seq: nextWriteSeq(), since: performance.now(), keys: opDocKeys({ p: path }), ops: [], overlay: false, scope: txScope, topic: txTopic };
-        let release;
+        const gate: TransactionGate = { seq: nextWriteSeq(), since: performance.now(), keys: opDocKeys({ p: path }), ops: [], overlay: false, scope: txScope, topic: txTopic };
+        let release: (() => void) | undefined;
         gate.done = new Promise<void>((res) => { release = res; });
         pending.push(gate);
         try {
-            let early = null;
-            if (queued && !updateFn.connectionIntent.follows && txScope && txTopic && admitted()) {
+            let early: Promise<void> | null = null;
+            if (queued && !(updateFn.connectionIntent as LedgerIntent).follows && txScope && txTopic && admitted()) {
                 const held = cloneCanonical(serverValueAt(path));
-                const planned = toCanonical(ledgerRules.update(exportVal(cloneCanonical(held)), updateFn.connectionIntent), describe(path));
+                const planned = toCanonical((ledgerRules as NonNullable<TransactionTools['ledgerRules']>).update(exportVal(cloneCanonical(held)), updateFn.connectionIntent as LedgerIntent), describe(path));
                 gate.opId = newOpId();
                 early = Promise.resolve(holdWrite(gate.opId));
                 early.catch(() => {});
-                queueDelta(txScope, txTopic, gate.opId, { k: 'cas', p: path, x: held, v: planned }, updateFn.connectionIntent);
+                queueDelta(txScope, txTopic, gate.opId, { k: 'cas', p: path, x: held, v: planned }, updateFn.connectionIntent as LedgerIntent);
             }
             await waitDeps(gate);
             await waitForWriteRecovery();
-            let base;
+            let base: SbNode;
             if (view.ready && !view.forbidden) {
                 base = cloneCanonical(serverValueAt(path));
             } else {
                 await waitForLink();
-                const snap = await db.get(ref);
+                const snap = await db.get(ref as unknown as SupabaseReference) as unknown as SbSnapshot;
                 base = cloneCanonical(snap._node);
             }
             for (let attempt = 0; attempt < SB_TX_MAX_RETRIES; attempt++) {
                 const proposed = updateFn(exportVal(cloneCanonical(base)));
                 if (proposed === undefined) return { committed: false, snapshot: new SbSnapshot(ref, cloneCanonical(base)) };
                 const next = toCanonical(proposed, describe(path));
-                const op = { k: 'cas', p: path, x: base, v: next };
-                const opId = early ? gate.opId : newOpId();
+                const op: CasOp = { k: 'cas', p: path, x: base, v: next };
+                const opId = early ? gate.opId as string : newOpId();
                 gate.opId = opId;
                 await (early || holdWrite(opId));
                 early = null;
                 if (view.closed || view.authScope !== txScope || view.tenantTopic !== txTopic || view.sessionEpoch !== txEpoch) {
                     throw Object.assign(firebaseLikeError(view.closed ? 'disconnect' : 'permission_denied', path), { txOutcome: 'not-applied', noRetry: true });
                 }
-                if (queued && admitted()) queueDelta(txScope, txTopic, opId, op, updateFn.connectionIntent);
+                if (queued && admitted()) queueDelta(txScope as string, txTopic as string, opId, op, updateFn.connectionIntent as LedgerIntent);
                 await waitForLink();
-                let res;
-                let lost = null;
+                let res: SupabaseWriteReply;
+                let lost: SbFailure | null = null;
                 let sentAfter = serverNowSeen();
                 let sentAt = Date.now();
                 let lostAttempts = 0;
                 const giveUp = () => {
-                    lost.txOutcome = 'unknown';
-                    lost.txServerUnread = true;
+                    (lost as SbFailure).txOutcome = 'unknown';
+                    (lost as SbFailure).txServerUnread = true;
                     if (!advisory) hooks.onTxOutcomeUnknown(path, txTopic);
                     return lost;
                 };
@@ -134,8 +137,8 @@ export function runTransaction(view: TransactionView, tools: TransactionTools, r
                     if (view.authScope !== txScope || view.tenantTopic !== txTopic) {
                         if (view.authed && !lost && writeJournal && !advisory) {
                             try {
-                                const unsentRow = writeJournal.list(txScope, txTopic).find((row) => row.opId === opId);
-                                if (unsentRow && unsentRow.uncertain !== true) writeJournal.remove(txScope, txTopic, opId);
+                                const unsentRow = writeJournal.list(txScope as string, txTopic as string).find((row) => row.opId === opId);
+                                if (unsentRow && unsentRow.uncertain !== true) writeJournal.remove(txScope as string, txTopic as string, opId);
                             } catch (e) { hooks.onListenerError(e); }
                         }
                         if (view.authed) throw lost ? giveUp() : firebaseLikeError('permission_denied', path);
@@ -171,13 +174,13 @@ export function runTransaction(view: TransactionView, tools: TransactionTools, r
                             sentAt = Date.now();
                         }
                         wrote = true;
-                        res = await rpc('zoe_write', { p_op_id: opId, p_ops: [op] }, updateFn.connectionIntent, advisory, txTopic, admitted);
+                        res = await rpc('zoe_write', { p_op_id: opId, p_ops: [op] }, updateFn.connectionIntent, advisory, txTopic as string, admitted);
                         break;
                     } catch (e) {
                         if (!(e instanceof SbNetworkError)) {
                             if (wrote && lost && !advisory && sbReplayRefusalProvesUnsent(e)) {
                                 if (writeJournal && !queued) {
-                                    try { writeJournal.remove(txScope, txTopic, opId); } catch (error) { hooks.onListenerError(error); }
+                                    try { writeJournal.remove(txScope as string, txTopic as string, opId); } catch (error) { hooks.onListenerError(error); }
                                 }
                                 dropWrite(opId);
                                 throw Object.assign(rpcFailureToError(e, path), { txOutcome: 'not-applied', noRetry: true });
@@ -188,7 +191,7 @@ export function runTransaction(view: TransactionView, tools: TransactionTools, r
                         if (sendEpoch === view.sessionEpoch && view.authScope === txScope && view.tenantTopic === txTopic) { setConnected(false); scheduleRetry(); }
                         if (!lost && !e.unsent) {
                             lost = disconnectError();
-                            txDisconnectResolving.set(outer, lost);
+                            txDisconnectResolving.set(outer as Promise<CommittedReply>, lost);
                         }
                         if (!view.closed) {
                             await delay(retrySteps[Math.min(lostAttempts++, retrySteps.length - 1)]);
@@ -203,10 +206,10 @@ export function runTransaction(view: TransactionView, tools: TransactionTools, r
                     const current = sendEpoch === view.sessionEpoch && view.authScope === txScope && view.tenantTopic === txTopic;
                     if (current) applyWriteResult(res);
                     notify();
-                    const committed = { committed: true, snapshot: new SbSnapshot(ref, cloneCanonical(next)) };
+                    const committed: CommittedReply = { committed: true, snapshot: new SbSnapshot(ref, cloneCanonical(next)) };
                     if (lost) {
-                        (committed as any).txOutcome = 'applied';
-                        (committed as any).txProven = true;
+                        committed.txOutcome = 'applied';
+                        committed.txProven = true;
                     }
                     return committed;
                 }
@@ -227,7 +230,7 @@ export function runTransaction(view: TransactionView, tools: TransactionTools, r
                             witnessed = null;
                         }
                         if ((witnessed === 'applied' || witnessed === 'not-applied') && writeJournal && !advisory) {
-                            try { writeJournal.remove(txScope, txTopic, opId); } catch (e) { hooks.onListenerError(e); }
+                            try { writeJournal.remove(txScope as string, txTopic as string, opId); } catch (e) { hooks.onListenerError(e); }
                         }
                         if (witnessed === 'applied') {
                             notify();
@@ -245,16 +248,16 @@ export function runTransaction(view: TransactionView, tools: TransactionTools, r
             }
             throw firebaseLikeError('maxretry', path, 'Transaction had too many retries');
         } catch (error) {
-            if (queued && !decidesHere() && ownRows().length) Object.assign(error, { txOutcome: 'unknown', txServerUnread: true, noRetry: true });
+            if (queued && !decidesHere() && ownRows().length) Object.assign(error as object, { txOutcome: 'unknown', txServerUnread: true, noRetry: true });
             throw error;
         } finally {
             if (queued && decidesHere()) {
-                for (const row of ownRows()) if (neverSentRow(row)) writeJournal.remove(txScope, txTopic, row.opId);
+                for (const row of ownRows()) if (neverSentRow(row)) writeJournal.remove(txScope as string, txTopic as string, row.opId);
             }
             if (gate.opId) dropWrite(gate.opId);
             const i = pending.indexOf(gate);
             if (i !== -1) pending.splice(i, 1);
-            release();
+            (release as () => void)();
             if (outer) txDisconnectResolving.delete(outer);
             if (queued && !view.closed && view.authed && view.authScope === txScope && view.tenantTopic === txTopic && (view.sessionEpoch !== txEpoch || !admitted())) {
                 requireCompanionRetry();

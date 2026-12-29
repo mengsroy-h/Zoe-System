@@ -12,7 +12,7 @@ import { markZtoShopSweep, noteZtoShopSweep, ztoShopSweepHolds, ZTO_SHOP_SWEEP_A
 const NOW = Date.UTC(2026, 9, 20, 5);
 const DAY = 86400000;
 function sample(lower = NOW - 100, upper = NOW + 100) {
-    acceptServerClockOffset(1, { epochMs: lower, estimateEpochMs: NOW, uncertaintyMs: upper - lower, wallMs: Date.now(), monotonicMs: performance.now() }, false);
+    acceptServerClockOffset(1, { epochMs: lower, estimateEpochMs: NOW, uncertaintyMs: upper - lower, wallMs: Date.now(), monotonicMs: performance.now() } as any, false);
 }
 beforeEach(() => {
     vi.useFakeTimers(); vi.setSystemTime(NOW);
@@ -32,7 +32,7 @@ it.each([7, 30])('មិនបដិសេធកញ្ចប់នៅព្រ�
     const raw = { ...row(days), ztoClosed: days === 30 ? true : null };
     const stamp = ztoScanStampMillis(raw.at);
     vi.setSystemTime(stamp + days * DAY + 50); resetServerClock();
-    acceptServerClockOffset(1, { epochMs: stamp + days * DAY - 50, estimateEpochMs: stamp + days * DAY + 50, uncertaintyMs: 200, wallMs: Date.now(), monotonicMs: performance.now() }, false);
+    acceptServerClockOffset(1, { epochMs: stamp + days * DAY - 50, estimateEpochMs: stamp + days * DAY + 50, uncertaintyMs: 200, wallMs: Date.now(), monotonicMs: performance.now() } as any, false);
     const groups = classifyZtoListRows([raw], [], []);
     expect(groups.skipped).toHaveLength(0);
     expect(groups.fresh[0].stampMs).toBe(stamp);
@@ -41,7 +41,7 @@ it.each([7, 30])('មិនបដិសេធកញ្ចប់នៅព្រ�
 it('រក្សាម៉ោង Sign នៅព្រំ ៣០ ថ្ងៃ', () => {
     const raw = row(30); const stamp = ztoScanStampMillis(raw.at);
     vi.setSystemTime(stamp + 30 * DAY + 50); resetServerClock();
-    acceptServerClockOffset(1, { epochMs: stamp + 30 * DAY - 50, estimateEpochMs: stamp + 30 * DAY + 50, uncertaintyMs: 200, wallMs: Date.now(), monotonicMs: performance.now() }, false);
+    acceptServerClockOffset(1, { epochMs: stamp + 30 * DAY - 50, estimateEpochMs: stamp + 30 * DAY + 50, uncertaintyMs: 200, wallMs: Date.now(), monotonicMs: performance.now() } as any, false);
     const groups = classifyZtoListRows([], [], [], [raw], { from: raw.at.slice(0,10), to: raw.at.slice(0,10) });
     expect(groups.skipped).toHaveLength(0); expect(groups.fresh[0].signedAt).toBe(raw.at);
 });
@@ -90,7 +90,7 @@ it('ត្រារួមដែលកើនជាបន្តបន្ទាប�
     for (let elapsed = 60000; elapsed <= ZTO_ABANDON_HOLD_MAX_MS + 60000; elapsed += 60000) {
         vi.setSystemTime(NOW + elapsed);
         resetServerClock();
-        acceptServerClockOffset(1, { epochMs: Date.now(), uncertaintyMs: 0, wallMs: Date.now(), monotonicMs: performance.now() }, false);
+        acceptServerClockOffset(1, { epochMs: Date.now(), uncertaintyMs: 0, wallMs: Date.now(), monotonicMs: performance.now() } as any, false);
         noteZtoShopSweep({ activeAt: Date.now(), completeAt: Date.now() - 1 });
         expect(ztoAbandonCleanupIsHeld(NOW)).toBe(elapsed <= ZTO_ABANDON_HOLD_MAX_MS);
     }

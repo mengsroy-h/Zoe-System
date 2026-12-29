@@ -30,7 +30,7 @@ it('S1: a definitive first-send CAS conflict with a >24h-old serverNowSeen leave
     if (fn === 'zoe_now') return serverNow;
     return { seq: 1, more: false, reset: true, tenant: 'A', head: 1, now: serverNow, rows: [{ r: 'zoew_scan_history_cod_dod', k: 'item1', v: { n: 1 }, s: 1 }] };
   } };
-  const db: any = createSupabaseDatabase(transport, hooks(), { writeJournal: journal, retryStepsMs: [5], pollFallbackMs: 10 * 24 * H });
+  const db: any = createSupabaseDatabase(transport as any, hooks() as any, { writeJournal: journal, retryStepsMs: [5], pollFallbackMs: 10 * 24 * H } as any);
   db.setTenantTopic('zoe:A'); db.setAuthed(true, 'project|user'); await turn();
   expect(db.isReady()).toBe(true);
   // device suspended / offline for 30 hours: no server reply seen meanwhile
@@ -44,7 +44,7 @@ it('S1: a definitive first-send CAS conflict with a >24h-old serverNowSeen leave
     if (fn === 'zoe_write_v2') { expect.soft(args.p_expected_tenant).toBe('A'); writes2.push(args); return { ok: true, seq: 9, now: serverNow, docs: [] }; }
     if (fn === 'zoe_now') return serverNow;
     return { seq: 3, more: false, reset: true, tenant: 'A', head: 3, now: serverNow, rows: [] };
-  } }, hooks(), { writeJournal: journal });
+  } } as any, hooks() as any, { writeJournal: journal } as any);
   db2.setTenantTopic('zoe:A'); db2.setAuthed(true, 'project|user'); await turn();
   const later = await db2.set(db2.ref('zoew_settings/exchange_rate'), 4200).then(() => 'sent', (e: any) => e.code || e.message);
   const blocked = db2.recoveryState().blocked; db2.close('test');
@@ -69,7 +69,7 @@ it('S1b: a set() sent with a >24h-old serverNowSeen whose reply is lost is held 
     if (fn === 'zoe_now') return serverNow;
     return { seq: 1, more: false, reset: true, tenant: 'A', head: 1, now: serverNow, rows: [] };
   } };
-  const db: any = createSupabaseDatabase(transport, hook, { writeJournal: journal, retryStepsMs: [5], pollFallbackMs: 10 * 24 * H });
+  const db: any = createSupabaseDatabase(transport as any, hook as any, { writeJournal: journal, retryStepsMs: [5], pollFallbackMs: 10 * 24 * H } as any);
   try {
     db.setTenantTopic('zoe:A'); db.setAuthed(true, 'project|user'); await turn();
     serverNow = T0 + 30 * H; // app resumed after 30h in background, no offline event

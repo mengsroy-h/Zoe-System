@@ -314,7 +314,7 @@ it('auth changes during release ACK ➜ old journal remains and completion is no
 
 it('already-started registry Promise is not accepted as the lazy release contract', async () => {
     const handle = prepare(); notePendingScan(handle, 'claimed');
-    expect(await settlePendingScanRelease(handle, Promise.resolve(true), Promise.resolve(true))).toBe(false);
+    expect(await settlePendingScanRelease(handle, Promise.resolve(true), Promise.resolve(true) as any)).toBe(false);
     expect(rows()).toHaveLength(1);
     expect(messages().some((text) => text.includes('បានដោះរួច'))).toBe(false);
 });

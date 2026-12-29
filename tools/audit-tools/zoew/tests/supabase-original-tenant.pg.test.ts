@@ -291,7 +291,7 @@ it('C04 control៖ គណនីទទួល B ច្បាស់ហើយ ចេ
 
 it('C04៖ journal queued ដែលមិនធ្លាប់ផ្ញើ ចង A ពេលសង្គ្រោះ', async () => {
     const f = await fixture(), store = memory(), opId = 'queued_original_tenant_001';
-    createLocalWriteJournal(store).put({ v: 1, scope: URL + '|' + f.uid, topic: 'zoe:' + f.A, opId, ops: settingsOp(4111), stage: 'queued', sentAfter: 0, queuedAt: Date.now() });
+    createLocalWriteJournal(store).put({ v: 1, scope: URL + '|' + f.uid, topic: 'zoe:' + f.A, opId, ops: settingsOp(4111), stage: 'queued', sentAfter: 0, queuedAt: Date.now() } as any);
     const c = await openClient(f, { store });
     try {
         await waitForFirstWriteCommit(c);
@@ -306,7 +306,7 @@ it.each(['queued', 'sent'])('C04៖ recovery %s ផ្ញើ tenant A ដើម 
     if (stage === 'sent') expect((await f.write(f.A, opId, ops)).error).toBeUndefined();
     journal.put({ v: 1, scope: URL + '|' + f.uid, topic: 'zoe:' + f.A, opId, ops,
         ...(stage === 'sent' ? { writeProtocol: 2, uncertain: true } : {}), stage,
-        sentAfter: stage === 'sent' ? Date.now() : 0, queuedAt: Date.now() });
+        sentAfter: stage === 'sent' ? Date.now() : 0, queuedAt: Date.now() } as any);
     const c = await openClient(f, { store, moveAfterFirstPull: true });
     try {
         await until(() => c.writeCalls().length === 1);
@@ -328,7 +328,7 @@ it('C04៖ journal v2 បាត់ ACK សង្គ្រោះ receipt ដើ�
     const ops = [{ k: 'inc', p: ['zoew_settings', 'exchange_rate'], d: 1 }];
     expect((await f.write(f.A, opId, ops)).error).toBeUndefined();
     createLocalWriteJournal(store).put({ v: 1, scope: URL + '|' + f.uid, topic: 'zoe:' + f.A, opId,
-        ops, writeProtocol: 2, stage: 'sent', uncertain: true, sentAfter: Date.now(), queuedAt: Date.now() });
+        ops, writeProtocol: 2, stage: 'sent', uncertain: true, sentAfter: Date.now(), queuedAt: Date.now() } as any);
     const originalReceipt = (await admin.query('select op_id,result from public.zoe_ops where tenant_id=$1 and op_id=$2', [f.A, opId])).rows;
     const originalState = (await admin.query('select seq::text from public.zoe_tenant_state where tenant_id=$1', [f.A])).rows;
     const created = deferred(), attachedPullEntered = deferred(), releaseAttachedPull = deferred();
@@ -428,7 +428,7 @@ it('C04៖ journal A រក្សាបៃដដែលពេលចូល B ហ�
     const f = await fixture(), store = memory(), journal = createLocalWriteJournal(store);
     const row = { v: 1, scope: URL + '|' + f.uid, topic: 'zoe:' + f.A, opId: 'stale_other_tenant_001', ops: settingsOp(4111),
         writeProtocol: 2, stage: 'sent', uncertain: true, sentAfter: Date.now(), queuedAt: Date.now() };
-    journal.put(row); await f.move();
+    journal.put(row as any); await f.move();
     const c = await openClient(f, { store, expectedTenant: f.B });
     try {
         await c.db.set(c.db.ref('zoew_settings/exchange_rate'), 4222);
@@ -448,7 +448,7 @@ it.each([
 ])('C04៖ journal ចាស់ដែលបានផ្ញើ រក្សា HOLD $stage $uncertain', async state => {
     const f = await fixture(), store = memory(), opId = 'legacy_uncertain_tenant_001';
     const row = { v: 1, scope: URL + '|' + f.uid, topic: 'zoe:' + f.A, opId, ops: settingsOp(4111), queuedAt: Date.now(), ...state, sentAfter: Date.now() };
-    createLocalWriteJournal(store).put(row);
+    createLocalWriteJournal(store).put(row as any);
     const c = await openClient(f, { store });
     try {
         await until(() => c.db.recoveryState().blocked === 1);
@@ -563,7 +563,7 @@ it.each(['plain', 'ledger', 'monthly', 'scan-month'])('C04៖ journal v2 ផុ�
     const row = { v: 1, scope: URL + '|' + f.uid, topic: 'zoe:' + f.A, opId: 'expired_unknown_cas_001',
         ops: kind === 'plain' ? [{ k: 'cas', p: ['zoew_settings', 'exchange_rate'], x: 4100, v: 4101 }] : ledgerCas(kind),
         writeProtocol: 2, stage: 'sent', uncertain: true, sentAfter: Date.now() - 25 * 60 * 60 * 1000, queuedAt: Date.now() };
-    journal.put(row);
+    journal.put(row as any);
     const dropped = kind === 'plain' || kind === 'scan-month';
     const c = await openClient(f, { store });
     try {
@@ -583,7 +583,7 @@ it.each(['plain', 'ledger', 'monthly', 'scan-month'])('C04៖ journal កំណ�
     const row = { v: 1, scope: URL + '|' + f.uid, topic: 'zoe:' + f.A, opId: 'legacy_unknown_cas_001',
         ops: kind === 'plain' ? [{ k: 'cas', p: ['zoew_settings', 'exchange_rate'], x: 4100, v: 4101 }] : ledgerCas(kind),
         stage: 'sent', uncertain: true, sentAfter: Date.now() - 1000, queuedAt: Date.now() };
-    journal.put(row);
+    journal.put(row as any);
     const dropped = kind === 'plain' || kind === 'scan-month';
     const c = await openClient(f, { store });
     try {
@@ -879,7 +879,7 @@ async function holdOriginalRecoveryCommit() {
     expect(client.db.isReady()).toBe(true);
     expect(client.sdk.tenantScope(client.auth)).toBe(f.A);
     expect(client.journal.put({ v: 1, scope: URL + '|' + f.uid, topic: 'zoe:' + f.A, opId,
-        ops: settingsOp(4111), stage: 'queued', sentAfter: 0, queuedAt: Date.now() })).toBe(true);
+        ops: settingsOp(4111), stage: 'queued', sentAfter: 0, queuedAt: Date.now() } as any)).toBe(true);
     const recovery = client.db.retryWriteRecovery().then(() => ({ ok: true }), error => ({ error: String(error) }));
     return { f, client, commitEntered, releaseCommit, recovery, observation, inside: () => insideBeforeCommit };
 }

@@ -16,8 +16,14 @@ import { sheetImportCellToText, sheetImportToMoney } from './sheet-import';
 import { captureLookupOperation } from '../services/lookup-operation';
 import { decryptLookupSecret } from '../services/crypto';
 import { fetchFailureText, fetchWithTimeout, preconnectToLookupHost, retryAsync, retryTransientLookupResponse } from '../services/network';
+import type { LookupConfig } from '../services/lookup-types';
+export type LookupScalar = string | number | null | undefined;
 
-export const lookupsSupersededByImport = new Map();
+export type CustomerRow = { barcode?: unknown; phone?: unknown; cod?: unknown; dod?: unknown };
+type ImportedCustomer = { barcode: string; dod: number; cod: number; phone: string };
+type ImportProof = { added?: number | null; keep?: { dod: boolean; cod: boolean; phone: boolean } | null } | null;
+
+export const lookupsSupersededByImport = new Map<string, unknown>();
 
 const SCRIPT_REFUSAL_TEXT = {
     'unauthorized': 'API_KEY មិនត្រឹមត្រូវ — សូមវាយវាម្តងទៀតក្នុង «🔌 API ស្វែងរកអតិថិជន»',
@@ -26,18 +32,18 @@ const SCRIPT_REFUSAL_TEXT = {
     'API_KEY script property': 'Apps Script មិនទាន់កំណត់ API_KEY — សូមមើលជំហាន 2.3 ក្នុង README'
 };
 
-export function customerTableFailureText(error) {
-    if (error && error.message === 'Customer table fetch timed out') return 'អស់ពេល (Timeout)';
-    if (error && error.name === 'SyntaxError') return 'ចម្លើយមិនមែនជាទិន្នន័យ — សូមពិនិត្យ URL (Google Sheet ៖ Deploy ជា Web app ហើយ «Who has access» ជា Anyone)';
+export function customerTableFailureText(error: unknown) {
+    if (error && (error as Error).message === 'Customer table fetch timed out') return 'អស់ពេល (Timeout)';
+    if (error && (error as Error).name === 'SyntaxError') return 'ចម្លើយមិនមែនជាទិន្នន័យ — សូមពិនិត្យ URL (Google Sheet ៖ Deploy ជា Web app ហើយ «Who has access» ជា Anyone)';
     const said = fetchFailureText(error);
     const known = Object.keys(SCRIPT_REFUSAL_TEXT).find((code) => said.indexOf(code) === 0);
-    return known ? SCRIPT_REFUSAL_TEXT[known] : said;
+    return known ? SCRIPT_REFUSAL_TEXT[known as keyof typeof SCRIPT_REFUSAL_TEXT] : said;
 }
 
-export async function fetchCustomerDataTableRows(force?, wantFresh?) {
+export async function fetchCustomerDataTableRows(force?: boolean, wantFresh?: boolean) {
     getLookupApiConfig();
     const operation = captureLookupOperation();
-    const cfg = getLookupApiConfig();
+    const cfg = getLookupApiConfig() as LookupConfig;
     if (!lookupApiSupportsList(cfg)) return;
     if (lookupSecretLocked(cfg)) {
         viewState.customerTableStatus = "🔒 សូមវាយ PIN ម្តង ដើម្បីដោះសោការទាញតារាងអតិថិជន";
@@ -46,7 +52,7 @@ export async function fetchCustomerDataTableRows(force?, wantFresh?) {
 
     const isFresh = lookupState.customerDataTableRows && (elapsedSince(lookupState.customerDataTableFetchedAt) < CUSTOMER_TABLE_CACHE_MS - CUSTOMER_TABLE_TICK_SLACK_MS);
     if (!force && isFresh) {
-        renderCustomerDataTableStatus(lookupState.customerDataTableRows);
+        renderCustomerDataTableStatus(lookupState.customerDataTableRows as CustomerRow[]);
         filterCustomerDataTable();
         return;
     }
@@ -70,10 +76,10 @@ export async function fetchCustomerDataTableRows(force?, wantFresh?) {
     const startedAt = Date.now();
     const running = Promise.resolve().then(async () => {
         try {
-            const headers = {};
+            const headers: Record<string, string> = {};
             if (lookupApiSendsHeader(cfg) && cfg.headerValueEnc) {
                 const decrypted = await decryptLookupSecret(cfg.headerValueEnc);
-                if (decrypted) headers[cfg.headerName] = decrypted;
+                if (decrypted) headers[cfg.headerName as string] = decrypted;
             }
             const keyedUrl = cfg.urlKeyEnc ? await lookupKeyedUrl(cfg, listUrl) : listUrl;
             const out = await retryAsync(
@@ -127,13 +133,13 @@ export async function fetchCustomerDataTableRows(force?, wantFresh?) {
     return running;
 }
 
-export function renderCustomerDataTableStatus(rows) {
+export function renderCustomerDataTableStatus(rows: readonly unknown[]) {
     const ts = lookupState.customerDataTableFetchedAt ? getFormattedClockTime(lookupState.customerDataTableFetchedAt) : '';
     viewState.customerTableStatus = rows.length + ' ជួរដេក' + (ts ? (' — ទាញយកចុងក្រោយ ' + ts) : '');
 }
 
 export function filterCustomerDataTable() {
-    const rows = lookupState.customerDataTableRows || [];
+    const rows: CustomerRow[] = lookupState.customerDataTableRows || [];
     const q = latinDigits(fieldValue('customerDataTableSearchInput')).trim().toLowerCase();
     const phoneDigits = PHONE_QUERY_PATTERN.test(q) && !/^\d+\.\d*$/.test(q) ? phoneQueryDigits(q) : [];
 
@@ -192,7 +198,7 @@ export function customerTableIsTrusted() {
     return elapsedSince(lookupState.customerDataTableFetchedAt) < CUSTOMER_TABLE_TRUST_MS;
 }
 
-export function findCustomerDataTableRow(barcode) {
+export function findCustomerDataTableRow(barcode: unknown): CustomerRow | null {
     if (!lookupState.customerDataTableRows || !barcode) return null;
     if (!customerTableIsTrusted()) return null;
     const target = String(barcode).trim().toUpperCase();
@@ -203,8 +209,8 @@ export function findCustomerDataTableRow(barcode) {
     return null;
 }
 
-export function normalizeImportedCustomerRows(rows) {
-    const out = [];
+export function normalizeImportedCustomerRows(rows: unknown) {
+    const out: ImportedCustomer[] = [];
     const seen = Object.create(null);
     const list = Array.isArray(rows) ? rows : [];
     for (let i = 0; i < list.length; i++) {
@@ -228,7 +234,7 @@ export function normalizeImportedCustomerRows(rows) {
     return out;
 }
 
-export function seedCustomerTableFromImport(rows, mode, rowsAfter, proof?) {
+export function seedCustomerTableFromImport(rows: unknown, mode: string, rowsAfter: unknown, proof?: ImportProof) {
     const records = normalizeImportedCustomerRows(rows);
     if (!lookupApiSupportsList(getLookupApiConfig())) return true;
     if (mode === 'replace') lookupFastCache.clear();
@@ -238,11 +244,11 @@ export function seedCustomerTableFromImport(rows, mode, rowsAfter, proof?) {
     autoLookupInFlight.forEach((run, key) => { if (mode === 'replace' || importedKeys.has(key)) lookupsSupersededByImport.set(key, run); });
     if (!records.length) return false;
     const keep = proof && proof.keep ? proof.keep : null;
-    const writerAdded = proof && Number.isFinite(proof.added) ? proof.added : null;
+    const writerAdded = proof && Number.isFinite(proof.added) ? proof.added as number : null;
     const hadTable = mode !== 'replace' && Array.isArray(lookupState.customerDataTableRows);
-    const base = hadTable ? lookupState.customerDataTableRows : [];
+    const base: CustomerRow[] = hadTable ? lookupState.customerDataTableRows as CustomerRow[] : [];
     const baseComplete = hadTable && !lookupState.customerTableIsPartial;
-    const merged = [];
+    const merged: CustomerRow[] = [];
     const index = Object.create(null);
     for (let i = 0; i < base.length; i++) {
         const row = base[i];
@@ -258,7 +264,7 @@ export function seedCustomerTableFromImport(rows, mode, rowsAfter, proof?) {
         const key = record.barcode.toUpperCase();
         if (index[key] !== undefined) {
             if (mode === 'newOnly') continue;
-            const current = merged[index[key]];
+            const current: CustomerRow = merged[index[key]];
             merged[index[key]] = keep ? {
                 barcode: current.barcode,
                 dod: keep.dod ? current.dod : record.dod,
@@ -292,7 +298,7 @@ export function seedCustomerTableFromImport(rows, mode, rowsAfter, proof?) {
     return true;
 }
 
-export function rememberCustomerTableRow(barcode, phone, cod, dod) {
+export function rememberCustomerTableRow(barcode: unknown, phone: unknown, cod: LookupScalar, dod: LookupScalar) {
     const key = String(barcode || '').trim().toUpperCase();
     const supersededRun = lookupsSupersededByImport.get(key);
     if (supersededRun !== undefined) {
@@ -363,7 +369,7 @@ export function prefetchCustomerDataTableRowsIfConfigured() {
     fetchCustomerDataTableRows(false);
 }
 
-export function getNestedField(obj, path) {
+export function getNestedField(obj: unknown, path: string | null | undefined): LookupScalar {
     if (!obj || !path) return null;
-    return path.split('.').reduce((acc, key) => (acc !== null && acc !== undefined && acc[key] !== undefined) ? acc[key] : null, obj);
+    return path.split('.').reduce((acc: unknown, key) => (acc !== null && acc !== undefined && (acc as Record<string, unknown>)[key] !== undefined) ? (acc as Record<string, unknown>)[key] : null, obj) as LookupScalar;
 }

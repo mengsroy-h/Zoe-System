@@ -79,7 +79,7 @@ it('actual Firebase Auth reload holds the production native journal until owned 
                 Object.assign(server, structuredClone(values));
             }), runTransaction: vi.fn(), deleteApp: apps.deleteApp };
         const { withTransactionOutcomeResolution } = await import('../../../../ZoeW/src/services/tx-outcome');
-        const sdk = withTransactionOutcomeResolution(raw);
+        const sdk = withTransactionOutcomeResolution(raw as any);
         sdk.getAuth(app); sdk.getDatabase(app);
         const { firebaseState } = await import('../../../../ZoeW/src/core/state');
         const { appLocalStore } = await import('../../../../ZoeW/src/core/storage');
@@ -89,7 +89,7 @@ it('actual Firebase Auth reload holds the production native journal until owned 
             isDatabaseConnected: true, isDatabaseInitialized: true, dbListenersFailed: false });
         const { acceptServerClockOffset, resetServerClock } = await import('../../../../ZoeW/src/core/clock');
         resetServerClock();
-        expect(acceptServerClockOffset(0, { epochMs: Date.now(), wallMs: Date.now(), monotonicMs: performance.now() }, false)).toBe(true);
+        expect(acceptServerClockOffset(0, { epochMs: Date.now(), wallMs: Date.now(), monotonicMs: performance.now() } as any, false)).toBe(true);
         return { sdk, raw, db, writes, state: firebaseState };
     }
     const first = await bindSdk(true);

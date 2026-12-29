@@ -26,7 +26,7 @@ function lab(update: any, transaction?: any, databaseURL = host, rootHost = fixt
   const app = { options: { databaseURL } }; const auth = { app, currentUser: { uid: 'A', getIdToken: async () => 'fake-token' } }; const db = { app };
   const raw = { getAuth: () => auth, getDatabase: () => db, ref: (_db: any, path = '') => ({ toString: () => rootHost + '/' + path }),
     update, set: update, runTransaction: transaction || vi.fn(), deleteApp: async () => {} };
-  const sdk = withTransactionOutcomeResolution(raw); sdk.getAuth(app); sdk.getDatabase(app);
+  const sdk = withTransactionOutcomeResolution(raw as any); sdk.getAuth(app as any); sdk.getDatabase(app as any);
   Object.assign(firebaseState, { firebaseConfig: app.options, fb: sdk, auth, db, isDatabaseInitialized: true,
     isInitializingFirebase: false, firebaseSdkUnavailable: false, isDatabaseConnected: true, sessionExpiryCheck: 'live', authLoginOperation: null });
   appLocalStore.setItem('zoew_firebase_config', JSON.stringify(app.options));
@@ -37,28 +37,28 @@ function lab(update: any, transaction?: any, databaseURL = host, rootHost = fixt
 it('an acknowledged server value with a lost client completion is journaled and verified after recreation', async () => {
   let resolve!: (v: any) => void;
   const first = lab(() => new Promise(r => { resolve = r; }));
-  const write = first.sdk.set(first.sdk.ref(first.db, 'zoew_settings/exchange_rate'), 4200);
+  const write = first.sdk.set(first.sdk.ref(first.db as any, 'zoew_settings/exchange_rate'), 4200);
   await vi.waitFor(() => expect(resolve).toBeTypeOf('function')); const saved = records();
-  await first.sdk.deleteApp(first.app);
+  await first.sdk.deleteApp(first.app as any);
   const fetches = vi.fn(async () => Response.json({ uid: 'A', hash: saved[0]?.hash, at: Date.now() })); vi.stubGlobal('fetch', fetches);
   const dispatched = vi.fn(async () => {}); const second = lab(dispatched);
-  await second.sdk.set(second.sdk.ref(second.db, 'zoew_settings/exchange_rate'), 4300);
+  await second.sdk.set(second.sdk.ref(second.db as any, 'zoew_settings/exchange_rate'), 4300);
   const remaining = records(); resolve(undefined); await write;
   expect(saved).toHaveLength(1); expect(fetches).toHaveBeenCalledTimes(1); expect(dispatched).toHaveBeenCalledTimes(1); expect(remaining).toEqual([]);
 });
 it('a mismatched Firebase receipt blocks new mutations instead of guessing its outcome', async () => {
   let resolve!: (v: any) => void; const first = lab(() => new Promise(r => { resolve = r; }));
-  const write = first.sdk.set(first.sdk.ref(first.db, 'zoew_settings/exchange_rate'), 4200); await vi.waitFor(() => expect(resolve).toBeTypeOf('function')); await first.sdk.deleteApp(first.app);
+  const write = first.sdk.set(first.sdk.ref(first.db as any, 'zoew_settings/exchange_rate'), 4200); await vi.waitFor(() => expect(resolve).toBeTypeOf('function')); await first.sdk.deleteApp(first.app as any);
   vi.stubGlobal('fetch', async () => Response.json({ uid: 'A', hash: 'f'.repeat(64), at: Date.now() }));
   const dispatched = vi.fn(async () => {}); const second = lab(dispatched);
-  const verdict = await second.sdk.set(second.sdk.ref(second.db, 'zoew_settings/exchange_rate'), 4300).then(() => 'sent', () => 'needs-verification');
+  const verdict = await second.sdk.set(second.sdk.ref(second.db as any, 'zoew_settings/exchange_rate'), 4300).then(() => 'sent', () => 'needs-verification');
   const saved = records(); resolve(undefined); await write;
   expect(verdict).toBe('needs-verification'); expect(dispatched).not.toHaveBeenCalled(); expect(saved).toHaveLength(1);
 });
 it('a row another tab still holds is recovered here as soon as that tab lets go without finishing it', async () => {
   let resolve!: (v: any) => void; const first = lab(() => new Promise(r => { resolve = r; }));
-  const write = first.sdk.set(first.sdk.ref(first.db, 'zoew_settings/exchange_rate'), 4200); await vi.waitFor(() => expect(resolve).toBeTypeOf('function'));
-  const saved = records(); await first.sdk.deleteApp(first.app);
+  const write = first.sdk.set(first.sdk.ref(first.db as any, 'zoew_settings/exchange_rate'), 4200); await vi.waitFor(() => expect(resolve).toBeTypeOf('function'));
+  const saved = records(); await first.sdk.deleteApp(first.app as any);
   expect(saved).toHaveLength(1);
   let release!: () => void; const held = new Promise<void>(r => { release = r; }); let busy = true;
   vi.stubGlobal('navigator', { onLine: true, locks: { request: async (name: string, options: any, callback: any) => {
@@ -67,8 +67,8 @@ it('a row another tab still holds is recovered here as soon as that tab lets go 
   } } });
   const fetches = vi.fn(async () => Response.json({ uid: 'A', hash: saved[0].hash, at: Date.now() })); vi.stubGlobal('fetch', fetches);
   const second = lab(vi.fn(async () => {}));
-  const recovered = second.sdk.retryWriteRecovery(second.db);
-  await vi.waitFor(async () => expect((await recoveryState(second.db)).external).toBe(1));
+  const recovered = second.sdk.retryWriteRecovery(second.db as any);
+  await vi.waitFor(async () => expect((await recoveryState(second.db) as any).external).toBe(1));
   await turn();
   expect(records(), 'the other tab may still be writing it').toHaveLength(1); expect(fetches).not.toHaveBeenCalled();
   busy = false; release(); await recovered;
@@ -79,7 +79,7 @@ it('a row another tab still holds is recovered here as soon as that tab lets go 
 it('transaction journaling preserves the server basis when the updater mutates its argument', async () => {
   let resolve!: (v: any) => void;
   const native = lab(vi.fn(), (_ref: any, updater: any) => { updater({ codDollar: 10, op: 'op_prior_token' }); return new Promise(r => { resolve = r; }); });
-  const write = native.sdk.runTransaction(native.sdk.ref(native.db, 'zoew_daily_revenue_cod_dod/day'), (value: any) => { value.codDollar += 5; value.op = 'op_current_token'; return value; });
+  const write = native.sdk.runTransaction(native.sdk.ref(native.db as any, 'zoew_daily_revenue_cod_dod/day'), (value: any) => { value.codDollar += 5; value.op = 'op_current_token'; return value; });
   await turn(); const saved = records(); resolve({ committed: true, snapshot: { val: () => ({ codDollar: 15, op: 'op_current_token' }) } }); await write;
   expect(saved).toHaveLength(1); expect(saved[0].ops[0].x.codDollar).toBe(10); expect(saved[0].ops[0].v.codDollar).toBe(15); expect(records()).toEqual([]);
 });
@@ -90,7 +90,7 @@ it('an advisory transaction in flight is never journaled, so a page that dies mi
     let resolve!: (v: any) => void;
     const native = lab(vi.fn(), (_ref: any, updater: any) => { updater({ palmAt: 1 }); return new Promise(r => { resolve = r; }); });
     const updater = Object.assign((v: any) => ({ ...(v || {}), palmAt: 2 }), advisory ? { txAdvisory: true } : {});
-    const write = native.sdk.runTransaction(native.sdk.ref(native.db, 'zoew_settings/zto_trash_mode'), updater);
+    const write = native.sdk.runTransaction(native.sdk.ref(native.db as any, 'zoew_settings/zto_trash_mode'), updater);
     await turn(); const saved = records();
     resolve({ committed: true, snapshot: { val: () => ({ palmAt: 2 }) } }); await write;
     if (advisory) expect(saved, 'advisory ➜ no journal row while in flight').toEqual([]);
@@ -107,7 +107,7 @@ it('a legacy ledger receives an identity anchor without changing money before it
     writes.push(structuredClone(next)); value = next;
     return { committed: true, snapshot: { val: () => value } };
   });
-  firebaseState.dbRefDailyRevenue = native.sdk.ref(native.db, 'zoew_daily_revenue_cod_dod');
+  firebaseState.dbRefDailyRevenue = native.sdk.ref(native.db as any, 'zoew_daily_revenue_cod_dod');
   const delta = await commitDailyRevenueDelta('day', -10, 0, 0, null, true);
   expect(writes.some(v => v.codDollar === 24 && typeof v.op === 'string' && v.ops?.[v.op] > 0)).toBe(true);
   expect(value.codDollar).toBe(14); expect(delta.cod).toBe(-10); expect(records()).toEqual([]);
@@ -125,9 +125,9 @@ for (const aborts of [2, Infinity]) it('identity anchor aborted ' + aborts + ' t
     value = next; return { committed: true, snapshot: { val: () => value } };
   });
   vi.stubGlobal('fetch', async () => Response.json(value));
-  firebaseState.dbRefDailyRevenue = native.sdk.ref(native.db, 'zoew_daily_revenue_cod_dod');
+  firebaseState.dbRefDailyRevenue = native.sdk.ref(native.db as any, 'zoew_daily_revenue_cod_dod');
   const delta = await commitDailyRevenueDelta('day', -10, 0, 0, null, true);
-  await native.sdk.retryWriteRecovery(native.db); await turn();
+  await native.sdk.retryWriteRecovery(native.db as any); await turn();
   expect(anchors, 'the anchor path really ran and was aborted').toBeGreaterThanOrEqual(2);
   expect(value.codDollar, 'money equals what the caller was told').toBe(24 + (delta ? delta.cod : 0));
   if (aborts === 2) { expect(delta?.cod, 'a later attempt lands the deduction once').toBe(-10); expect(value.codDollar).toBe(14); }
@@ -147,7 +147,7 @@ it('a lost deduction on a legacy ledger resolves against a foreign writer and de
     value = next; return { committed: true, snapshot: { val: () => value } };
   });
   vi.stubGlobal('fetch', async () => Response.json(value));
-  firebaseState.dbRefDailyRevenue = native.sdk.ref(native.db, 'zoew_daily_revenue_cod_dod');
+  firebaseState.dbRefDailyRevenue = native.sdk.ref(native.db as any, 'zoew_daily_revenue_cod_dod');
   const delta = await commitDailyRevenueDelta('day', -10, 0, 0, null, true);
   expect(value.codDollar).toBe(20); expect(delta.cod).toBe(-10);
   expect((await recoveryState(native.db)).blocked).toBe(0); expect(records()).toEqual([]);
@@ -157,21 +157,21 @@ it('a fresh atomic write denied while holding its operation lock preserves the d
   vi.stubGlobal('navigator', { onLine: true, locks: { request: async (_name: any, _options: any, callback: any) => callback({}) } });
   const reads = vi.fn(async () => Response.json(null)); vi.stubGlobal('fetch', reads);
   const native = lab(async () => { throw Object.assign(new Error('permission_denied'), { code: 'PERMISSION_DENIED' }); });
-  const error = await native.sdk.set(native.sdk.ref(native.db, 'zoew_settings/exchange_rate'), 4200).catch((e: any) => e);
+  const error = await native.sdk.set(native.sdk.ref(native.db as any, 'zoew_settings/exchange_rate'), 4200).catch((e: any) => e);
   expect(error.code).toBe('PERMISSION_DENIED'); expect(reads).toHaveBeenCalledTimes(1);
   expect((await recoveryState(native.db)).blocked).toBe(0); expect(records()).toEqual([]);
 });
 
 it('a persisted payload that no longer matches its receipt hash is retained without replay', async () => {
   let resolve!: (v: any) => void; const first = lab(() => new Promise(r => { resolve = r; }));
-  const write = first.sdk.set(first.sdk.ref(first.db, 'zoew_settings/exchange_rate'), 4200);
+  const write = first.sdk.set(first.sdk.ref(first.db as any, 'zoew_settings/exchange_rate'), 4200);
   await vi.waitFor(() => expect(resolve).toBeTypeOf('function'));
   expect(records()).toHaveLength(1);
   const key = Object.keys(localStorage).find(k => k.startsWith('zoew_connection_writes_v1:'))!;
   const row = JSON.parse(localStorage.getItem(key)!); row.ops[0].v = 9900; localStorage.setItem(key, JSON.stringify(row));
-  await first.sdk.deleteApp(first.app); vi.stubGlobal('fetch', async () => Response.json(null));
+  await first.sdk.deleteApp(first.app as any); vi.stubGlobal('fetch', async () => Response.json(null));
   const dispatched = vi.fn(async () => {}); const second = lab(dispatched);
-  const verdict = await second.sdk.set(second.sdk.ref(second.db, 'zoew_settings/exchange_rate'), 4300).then(() => 'sent', () => 'blocked');
+  const verdict = await second.sdk.set(second.sdk.ref(second.db as any, 'zoew_settings/exchange_rate'), 4300).then(() => 'sent', () => 'blocked');
   expect(verdict).toBe('blocked'); expect(dispatched).not.toHaveBeenCalled(); expect(records()).toHaveLength(1);
   resolve(undefined); await write;
 });
@@ -189,13 +189,13 @@ it('a money intent survives recreation while its harmless legacy identity prepar
     if (result.committed && value.codDollar === before) return new Promise(r => { resolveAnchor = r; });
     return result;
   });
-  firebaseState.dbRefDailyRevenue = first.sdk.ref(first.db, 'zoew_daily_revenue_cod_dod');
+  firebaseState.dbRefDailyRevenue = first.sdk.ref(first.db as any, 'zoew_daily_revenue_cod_dod');
   const pending = commitDailyRevenueDelta('day', -10, 0, 0, null, true);
   await vi.waitFor(() => expect(resolveAnchor).toBeTypeOf('function'));
   expect(records()).toHaveLength(1); expect(records()[0].stage).toBe('prepared');
-  await first.sdk.deleteApp(first.app); vi.stubGlobal('fetch', async () => Response.json(value));
+  await first.sdk.deleteApp(first.app as any); vi.stubGlobal('fetch', async () => Response.json(value));
   const second = lab(vi.fn(async () => {}), apply);
-  await second.sdk.set(second.sdk.ref(second.db, 'zoew_settings/exchange_rate'), 4300);
+  await second.sdk.set(second.sdk.ref(second.db as any, 'zoew_settings/exchange_rate'), 4300);
   expect(value.codDollar).toBe(14); expect(records()).toEqual([]);
   resolveAnchor({ committed: true, snapshot: { val: () => value } }); await pending;
   expect(value.codDollar).toBe(14);
@@ -213,24 +213,24 @@ for (const [a, b, rootHost] of [
 ]) it('journal A មិន replay ចូល B ទោះ UID ដូចគ្នា ៖ ' + a, async () => {
   let completeA!: (v: any) => void;
   const first = lab(() => new Promise(resolve => { completeA = resolve; }), undefined, a, rootHost);
-  const pending = first.sdk.set(first.sdk.ref(first.db, 'zoew_settings/exchange_rate'), 4201);
+  const pending = first.sdk.set(first.sdk.ref(first.db as any, 'zoew_settings/exchange_rate'), 4201);
   await vi.waitFor(() => expect(completeA).toBeTypeOf('function'));
   const saved = records(); expect(saved).toHaveLength(1);
   if (!rootHost && !fixtureEndpoint(a).searchParams.has('ns')) expect(saved[0].scope).toBe(fixtureEndpoint(a).origin + '/|A');
   expect(saved[0].ops).toEqual([{ k: 'set', p: ['zoew_settings', 'exchange_rate'], v: 4201 }]);
-  await first.sdk.deleteApp(first.app);
+  await first.sdk.deleteApp(first.app as any);
   const receiptReads = vi.fn(async () => Response.json(null)); vi.stubGlobal('fetch', receiptReads);
   const writesB = vi.fn(async () => {}); const second = lab(writesB, undefined, b, rootHost);
-  await second.sdk.set(second.sdk.ref(second.db, 'zoew_settings/exchange_rate'), 4301);
+  await second.sdk.set(second.sdk.ref(second.db as any, 'zoew_settings/exchange_rate'), 4301);
   expect(writesB.mock.calls.map(call => (call as any[])[1]['zoew_settings/exchange_rate'])).toEqual([4301]);
   expect(receiptReads).not.toHaveBeenCalled();
   expect(records()).toEqual(saved);
-  await second.sdk.deleteApp(second.app);
+  await second.sdk.deleteApp(second.app as any);
   const sameEndpoint = !rootHost || rootHost === fixtureEndpoint(a).origin;
   if (sameEndpoint) {
     vi.stubGlobal('fetch', async () => Response.json(null));
     const writesA = vi.fn(async () => {}); const returned = lab(writesA, undefined, a, rootHost);
-    await returned.sdk.set(returned.sdk.ref(returned.db, 'zoew_settings/exchange_rate'), 4401);
+    await returned.sdk.set(returned.sdk.ref(returned.db as any, 'zoew_settings/exchange_rate'), 4401);
     expect(writesA.mock.calls.map(call => (call as any[])[1]['zoew_settings/exchange_rate'])).toEqual([4201, 4401]);
     expect(records()).toEqual([]);
   }
@@ -242,14 +242,14 @@ for (const [a, b, rootHost] of [
 it('journal shared-host ចាស់ដែលបាត់ namespace ត្រូវរក្សាទុក ដោយមិន adopt ចូល namespace បច្ចុប្បន្ន', async () => {
   let completeA!: (value: any) => void;
   const first = lab(() => new Promise(resolve => { completeA = resolve; }), undefined, 'http://127.0.0.1:9000?ns=branch-a');
-  const pending = first.sdk.set(first.sdk.ref(first.db, 'zoew_settings/exchange_rate'), 4201);
+  const pending = first.sdk.set(first.sdk.ref(first.db as any, 'zoew_settings/exchange_rate'), 4201);
   await vi.waitFor(() => expect(completeA).toBeTypeOf('function'));
   const legacy = { ...records()[0], scope: 'http://127.0.0.1:9000/|A' };
   localStorage.clear(); expect(createLocalWriteJournal().put(legacy)).toBe(true);
-  await first.sdk.deleteApp(first.app);
+  await first.sdk.deleteApp(first.app as any);
   const reads = vi.fn(async () => Response.json(null)); vi.stubGlobal('fetch', reads);
   const writes = vi.fn(async () => {}); const second = lab(writes, undefined, 'http://127.0.0.1:9000?ns=branch-b');
-  await second.sdk.set(second.sdk.ref(second.db, 'zoew_settings/exchange_rate'), 4301);
+  await second.sdk.set(second.sdk.ref(second.db as any, 'zoew_settings/exchange_rate'), 4301);
   expect(writes.mock.calls.map(call => (call as any[])[1]['zoew_settings/exchange_rate'])).toEqual([4301]);
   expect(reads).not.toHaveBeenCalled(); expect(records()).toEqual([legacy]);
   completeA(undefined); await pending; expect(records()).toEqual([legacy]);
@@ -263,7 +263,7 @@ for (const [configured, rootHost, namespace] of [
   ['http://127.0.0.1:9000?ns=branch-a&ns=ignored=tail', 'http://127.0.0.1:9000', 'branch-a']
 ]) it('receipt REST namespace ត្រូវដូច SDK ៖ ' + configured, () => {
   const native = lab(vi.fn(), undefined, configured, rootHost);
-  const endpoint = txRestUrl(native.sdk.ref(native.db, 'zoew_write_receipts/synthetic'));
+  const endpoint = txRestUrl(native.sdk.ref(native.db as any, 'zoew_write_receipts/synthetic'));
   expect(endpoint).not.toBe('');
   const url = new URL(endpoint);
   expect(url.origin).toBe(rootHost);
@@ -278,7 +278,7 @@ it('receipt REST នៅតែបដិសេធ host ខុស និង host �
     ['http://branch-a.firebaseio.com', 'http://branch-a.firebaseio.com']
   ]) {
     const native = lab(vi.fn(), undefined, configured, rootHost);
-    expect(txRestUrl(native.sdk.ref(native.db, 'zoew_write_receipts/synthetic'))).toBe('');
+    expect(txRestUrl(native.sdk.ref(native.db as any, 'zoew_write_receipts/synthetic'))).toBe('');
   }
 });
 
@@ -286,7 +286,7 @@ it('receipt REST នៅតែបដិសេធ host ខុស និង host �
 it('config មិនអាចបកស្រាយបាន មិនត្រឡប់ទៅ journal scope ទូលាយ', async () => {
   const writes = vi.fn(async () => {});
   const native = lab(writes, undefined, 'http://%?ns=branch-a', 'http://127.0.0.1:9000');
-  await expect(Promise.resolve().then(() => native.sdk.set(native.sdk.ref(native.db, 'zoew_settings/exchange_rate'), 4201)))
+  await expect(Promise.resolve().then(() => native.sdk.set(native.sdk.ref(native.db as any, 'zoew_settings/exchange_rate'), 4201)))
     .rejects.toThrow('Database recovery scope unavailable');
   expect(writes).not.toHaveBeenCalled(); expect(records()).toEqual([]);
 });
@@ -295,11 +295,11 @@ it('storage ដែលមិនអាចប្រើពេលបង្កើត�
   Object.defineProperty(window, 'localStorage', { configurable: true, get: () => { throw new Error('storage blocked'); } });
   try {
     const dispatched = vi.fn(async () => {}); const native = lab(dispatched);
-    const verdict = await native.sdk.set(native.sdk.ref(native.db, 'zoew_settings/exchange_rate'), 4300).then(() => 'sent', (error: any) => error?.code || 'refused');
+    const verdict = await native.sdk.set(native.sdk.ref(native.db as any, 'zoew_settings/exchange_rate'), 4300).then(() => 'sent', (error: any) => error?.code || 'refused');
     await turn();
     const state = await recoveryState(native.db);
     expect(verdict).toBeTypeOf('string');
-    expect(state.recovering).toBe(false);
+    expect((state as any).recovering).toBe(false);
     expect(state.blocked).toBe(0);
   } finally {
     if (original) Object.defineProperty(window, 'localStorage', original); else delete (window as any).localStorage;

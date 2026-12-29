@@ -176,7 +176,7 @@ describe('↩️ Cookie ៖ កញ្ចប់ដែលសាខាស្កេ�
                 { barcode: 'ZTKEEP000001', phone: '0977000111', cod: 2, dod: 0, at: dk(2) + ' 08:00:00', skip: '' }],
             signedRows: [], from: dk(3), to: dk(1), total: 2, returnedState: 'ok', signedState: 'ok',
             returned: [{ barcode: 'ZTHAVE000001', at: dk(1) + ' 09:00:00' }]
-        };
+        } as any;
         renderZtoListSyncPreview();
         const groups = (ztoState.ztoListPreview as any).groups;
         const ret = groups.find((g: any) => g.tone === 'zto-list-returned');
@@ -343,6 +343,6 @@ describe('📍 Cookie ៖ រាងជួរ Argus ពិត (ម្ចាស់
 
 beforeEach(() => {
     resetServerClock();
-    acceptServerClockOffset(1, { epochMs: Date.now(), wallMs: Date.now(), monotonicMs: performance.now() }, false);
+    acceptServerClockOffset(1, { epochMs: Date.now(), wallMs: Date.now(), monotonicMs: performance.now() } as any, false);
 });
 afterEach(() => resetServerClock());

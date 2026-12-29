@@ -30,6 +30,25 @@ import { isNativeApp } from '../platform/native';
 import { HEALTH_ADVICE_LABELS, HEALTH_NO_BACKEND_TEXT, buildHealthAdvice } from './health-advice';
 import { isSupabaseConfig } from '../services/supabase-config';
 import { firebaseWebsocketIsBlocked, FIREBASE_WEBSOCKET_BLOCKED_TEXT } from '../services/firebase-websocket-observation';
+import type { BackendAccount, BackendAuth } from '../services/backend-types';
+import type { LookupConfig } from '../services/lookup-types';
+type UpstreamAnswers = NonNullable<UpstreamScan>;
+type UpstreamScan = { count?: unknown; avgMs?: unknown; lastMs?: unknown; timeouts?: unknown } | null | undefined;
+type UpstreamSides<Side> = { palm?: Side; argus?: Side } | null;
+type UpstreamScanSide = { fresh?: UpstreamScan; reused?: UpstreamScan; closes?: unknown; keepAliveSec?: unknown } | null | undefined;
+type UpstreamTiming = { detail?: UpstreamScan; palm?: { detail?: UpstreamScan } | null; connections?: UpstreamSides<UpstreamScan>; scans?: UpstreamSides<UpstreamScanSide> } | null;
+type HealthCookie = { source?: unknown; blobSyncAgeMs?: unknown; blobRenewAgeMs?: unknown; life?: unknown; renewals?: unknown } | null;
+type SignedMismatch = { observed?: unknown; count?: unknown; ageMs?: unknown; texts?: unknown; expected?: unknown };
+type HealthDiagnostics = {
+    cookie?: HealthCookie;
+    upstreamTiming?: UpstreamTiming;
+    runtime?: { region?: unknown } | null;
+    access?: { keyLabel?: unknown; identity?: unknown } | null;
+    sessionRenewal?: { observed?: unknown; setCookie?: unknown } | null;
+    list?: { signedMismatch?: SignedMismatch | null } | null;
+} | null | undefined;
+type KeyValidity = { exp?: unknown; daysLeft?: unknown };
+
 
 export const SHEET_SCRIPT_VERSION_EXPECTED = 3;
 
@@ -47,7 +66,7 @@ export function databaseHealthLabel() {
     return kind === 'none' ? HEALTH_ADVICE_LABELS.backend : kind === 'supabase' ? 'Supabase' : 'Firebase';
 }
 
-export function healthAgeText(mark) {
+export function healthAgeText(mark: number) {
     const ms = elapsedSince(mark);
     if (!isFinite(ms)) return 'មិនស្គាល់';
     const sec = Math.round(ms / 1000);
@@ -101,7 +120,7 @@ export const HEALTH_WRITE_SLOW_MS = 5000;
 export function healthDatabaseWriteRow() {
     const flow = connectionFlowSnapshot(); const phase = flow.phase;
     if (phase === 'blocked') return healthRow('warn', databaseHealthLabel(), 'មានការសរសេរមិនទាន់ផ្ទៀងផ្ទាត់ — មិនទាន់អនុវត្តឡើងវិញ ដើម្បីការពារប្រាក់ស្ទួន។ សូមទាញចុះ Refresh ដើម្បីឲ្យ App ផ្ទៀងផ្ទាត់ម្តងទៀត · នៅតែជាប់ ➜ ពិនិត្យទិន្នន័យ រួចលុបវាតាម ☰ ឧបករណ៍ ➜ «លុបការសរសេររង់ចាំ» (PIN)។');
-    if (flow.pendingWrites && firebaseState.isDatabaseConnected && performance.now() - flow.pendingSince >= HEALTH_WRITE_SLOW_MS) return healthRow('warn', databaseHealthLabel(), 'មានការសរសេរ ' + flow.pendingWrites + ' កំពុងដំណើរការ — សូមរង់ចាំលទ្ធផល។');
+    if (flow.pendingWrites && firebaseState.isDatabaseConnected && performance.now() - (flow.pendingSince as number) >= HEALTH_WRITE_SLOW_MS) return healthRow('warn', databaseHealthLabel(), 'មានការសរសេរ ' + flow.pendingWrites + ' កំពុងដំណើរការ — សូមរង់ចាំលទ្ធផល។');
     return null;
 }
 
@@ -146,7 +165,7 @@ export function healthClockRow() {
         + (cleanupReady ? '' : ' · ការសម្អាតផ្អាកព្រោះការតភ្ជាប់មិនរស់'));
 }
 
-export function healthTenantRow(account?, verified = false) {
+export function healthTenantRow(account?: Partial<BackendAccount> | null, verified = false) {
     if (!account || !account.tenant_id) return healthRow('warn', 'ហាង (Supabase)', 'មិនទាន់ដឹងស្ថានភាពហាង — សូមចូលប្រព័ន្ធ ហើយភ្ជាប់អ៊ីនធឺណិត');
     const until = Date.parse(String(account.expires_at || ''));
     const untilText = Number.isFinite(until) ? getZoneDateKey(until, 0) : '—';
@@ -162,7 +181,7 @@ export function healthTenantRow(account?, verified = false) {
 
 export async function healthTenantLiveRow(signal?: AbortSignal) {
     const owner = captureConnectionOperation();
-    const account = firebaseState.fb && typeof firebaseState.fb.accountOf === 'function' ? firebaseState.fb.accountOf(firebaseState.auth) : null;
+    const account = firebaseState.fb && typeof firebaseState.fb.accountOf === 'function' ? firebaseState.fb.accountOf(firebaseState.auth as BackendAuth) : null;
     const transport = firebaseState.auth?._transport;
     if (!firebaseState.auth?.currentUser || !transport || typeof transport.rpc !== 'function' || (navigator.onLine as boolean) === false) return healthTenantRow(account);
     try {
@@ -178,10 +197,10 @@ export const LICENSE_NEAR_EXPIRY_DAYS = 7;
 
 export const LICENSE_DEFINITIVE_REASONS = ['expired', 'expired-server', 'revoked', 'not-found', 'signature', 'app-mismatch', 'seat-taken', 'format'];
 
-export function healthKeyValidityText(status) {
+export function healthKeyValidityText(status: KeyValidity | null | undefined) {
     const exp = Number(status && status.exp);
     if (!Number.isFinite(exp) || exp <= 0) return '';
-    const days = Number(status.daysLeft);
+    const days = Number((status as KeyValidity).daysLeft);
     return 'ផុត ' + getZoneDateKey(exp, 0) + (Number.isFinite(days) && days >= 0 ? ' (នៅសល់ ' + days + ' ថ្ងៃ)' : '');
 }
 
@@ -253,7 +272,7 @@ export function healthCustomerTableRow() {
         + (lookupState.customerTableIsPartial ? ' · មិនពេញលេញ' : ''));
 }
 
-export function healthStorageWritable(store) {
+export function healthStorageWritable(store: Storage | null) {
     if (!store) return false;
     const key = '__zoew_health_' + Math.random().toString(36).slice(2);
     let started = false;
@@ -320,20 +339,20 @@ export async function healthServiceWorkerLiveRow(signal?: AbortSignal) {
                     ? healthRow('ok', 'របៀបក្រៅបណ្ដាញ', 'បានផ្ទៀងផ្ទាត់សំបក App ក្នុង cache — ការទាញ និងផ្ញើទិន្នន័យទៅ Server នៅត្រូវការបណ្ដាញ')
                     : healthRow('warn', 'របៀបក្រៅបណ្ដាញ', 'សំបក App ក្នុង cache មិនទាន់ពេញលេញ — សូមបើក App ខណៈមានបណ្ដាញ រួចពិនិត្យម្តងទៀត'));
             };
-            try { controller.postMessage({ type: 'ZOEW_HEALTH_SHELL' }, [channel.port2]); }
+            try { (controller as ServiceWorker).postMessage({ type: 'ZOEW_HEALTH_SHELL' }, [channel.port2]); }
             catch (e) { finish(base); }
         });
     } catch (e) { return base; }
 }
 
-export function ztoDiagnosticsUrl(cfg) {
+export function ztoDiagnosticsUrl(cfg: LookupConfig) {
     const raw = String(cfg.url).trim();
     const marker = '/.netlify/functions/zto-order-detail';
     const markerAt = raw.toLowerCase().indexOf(marker);
     return (markerAt === -1 ? marker : raw.slice(0, markerAt) + marker) + (lookupApiIsPalm(cfg) ? '?palm=1&diag=1' : '?diag=1');
 }
 
-export function durationText(ms) {
+export function durationText(ms: unknown) {
     if (typeof ms !== 'number' || !Number.isFinite(ms) || ms < 0) return '';
     const min = Math.floor(ms / 60000);
     if (min < 1) return 'មិនដល់ ១ នាទី';
@@ -343,7 +362,7 @@ export function durationText(ms) {
     return Math.floor(hours / 24) + ' ថ្ងៃ';
 }
 
-export function ztoBlobAgeText(cookie) {
+export function ztoBlobAgeText(cookie: HealthCookie | undefined) {
     if (!cookie || cookie.source !== 'blob') return '';
     const synced = durationText(cookie.blobSyncAgeMs);
     const renewed = durationText(cookie.blobRenewAgeMs);
@@ -351,7 +370,7 @@ export function ztoBlobAgeText(cookie) {
     return (synced ? ' · Sync ចូល Blob ' + synced + 'មុន' : '') + (renewed ? ' · បន្តអាយុចុងក្រោយ ' + renewed + 'មុន' : '');
 }
 
-function lifeDurationText(ms) {
+function lifeDurationText(ms: unknown) {
     if (typeof ms !== 'number' || !Number.isFinite(ms) || ms < 0) return '';
     const min = Math.floor(ms / 60000);
     if (min < 60) return durationText(ms);
@@ -359,7 +378,7 @@ function lifeDurationText(ms) {
     return Math.floor(min / 60) + ' ម៉ោង' + (rest ? ' ' + rest + ' នាទី' : '');
 }
 
-export function ztoCookieLifeText(body) {
+export function ztoCookieLifeText(body: HealthDiagnostics) {
     const life = body && body.cookie && Array.isArray(body.cookie.life) ? body.cookie.life : [];
     const parts = [];
     for (let i = 0; i < life.length && i < 8 && parts.length < 3; i++) {
@@ -375,15 +394,15 @@ export function ztoCookieLifeText(body) {
     return parts.length ? ' · អាយុ Cookie ក្រោយ Sync ៖ ' + parts.join(' / ') : '';
 }
 
-function upstreamMs(value) {
+function upstreamMs(value: unknown) {
     return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null;
 }
 
-function upstreamSeconds(ms) {
+function upstreamSeconds(ms: number) {
     return (ms / 1000).toFixed(2) + ' វិនាទី';
 }
 
-export function ztoUpstreamTimingText(body, palm) {
+export function ztoUpstreamTimingText(body: HealthDiagnostics, palm: boolean) {
     const timing = body && typeof body.upstreamTiming === 'object' ? body.upstreamTiming : null;
     if (!timing) return '';
     const scan = palm ? (timing.palm && timing.palm.detail) : timing.detail;
@@ -392,7 +411,7 @@ export function ztoUpstreamTimingText(body, palm) {
     const last = scan ? upstreamMs(scan.lastMs) : null;
     if (!count || avg === null || last === null) return ' · ពេល ZTO ឆ្លើយ ៖ ស្កេនកញ្ចប់ ១ រួចពិនិត្យម្តងទៀតដើម្បីឃើញ';
     let text = ' · ZTO ឆ្លើយពេលស្កេន ៖ មធ្យម ' + upstreamSeconds(avg) + ' · ចុងក្រោយ ' + upstreamSeconds(last) + ' (' + count + ' ដង)';
-    const timeouts = typeof scan.timeouts === 'number' && Number.isFinite(scan.timeouts) ? Math.round(scan.timeouts) : 0;
+    const timeouts = typeof (scan as UpstreamAnswers).timeouts === 'number' && Number.isFinite((scan as UpstreamAnswers).timeouts) ? Math.round((scan as UpstreamAnswers).timeouts as number) : 0;
     if (timeouts > 0) text += ' · ហួសពេល ' + timeouts + ' ដង';
     const conn = timing.connections && typeof timing.connections === 'object'
         ? (palm ? timing.connections.palm : timing.connections.argus) : null;
@@ -400,18 +419,18 @@ export function ztoUpstreamTimingText(body, palm) {
     const connAvg = conn ? upstreamMs(conn.avgMs) : null;
     if (connCount > 0) text += ' · ភ្ជាប់ថ្មីទៅ ZTO ' + connCount + ' ដង' + (connAvg === null ? '' : ' (មធ្យម ' + upstreamSeconds(connAvg) + ')');
     return text + ztoScanConnectionText(timing.scans && typeof timing.scans === 'object' ? (palm ? timing.scans.palm : timing.scans.argus) : null)
-        + ztoRuntimeText(body.runtime);
+        + ztoRuntimeText((body as NonNullable<HealthDiagnostics>).runtime);
 }
 
-function upstreamCount(value) {
+function upstreamCount(value: unknown) {
     return typeof value === 'number' && Number.isFinite(value) ? Math.max(0, Math.round(value)) : 0;
 }
 
-function ztoScanConnectionText(side) {
+function ztoScanConnectionText(side: UpstreamScanSide) {
     if (!side || typeof side !== 'object') return '';
     let text = '';
     for (const [key, label] of [['fresh', 'ស្កេនលើការភ្ជាប់ថ្មី'], ['reused', 'ស្កេនលើការភ្ជាប់ដែលបើករួច']]) {
-        const bucket = side[key];
+        const bucket = side[key as 'fresh' | 'reused'];
         const count = bucket ? upstreamCount(bucket.count) : 0;
         const avg = bucket ? upstreamMs(bucket.avgMs) : null;
         if (count && avg !== null) text += ' · ' + label + ' មធ្យម ' + upstreamSeconds(avg) + ' (' + count + ' ដង)';
@@ -422,12 +441,12 @@ function ztoScanConnectionText(side) {
     return text + (keepAlive > 0 ? ' · ZTO ទុកការភ្ជាប់ ' + keepAlive + ' វិនាទី' : ' · ZTO មិនប្រាប់រយៈទុកការភ្ជាប់');
 }
 
-function ztoRuntimeText(runtime) {
+function ztoRuntimeText(runtime: { region?: unknown } | null | undefined) {
     const region = runtime && typeof runtime.region === 'string' ? runtime.region : '';
     return /^[a-z]{2}(?:-[a-z]+)+-\d{1,2}$/.test(region) ? ' · Function នៅ ' + region : '';
 }
 
-function ztoAccessText(body) {
+function ztoAccessText(body: HealthDiagnostics) {
     const access = body && body.access;
     if (!access || typeof access !== 'object') return '';
     const label = safeLookupReason(access.keyLabel);
@@ -435,7 +454,7 @@ function ztoAccessText(body) {
     return (label ? ' · សោហាង ' + label : '') + (mode && mode !== 'off' ? ' · ផ្ទៀងគណនី ' + mode : '');
 }
 
-export function ztoRenewalText(body) {
+export function ztoRenewalText(body: HealthDiagnostics) {
     const cookie = body && typeof body.cookie === 'object' ? body.cookie : null;
     const signal = body && typeof body.sessionRenewal === 'object' && body.sessionRenewal
         && !Array.isArray(body.sessionRenewal) ? body.sessionRenewal : null;
@@ -448,13 +467,13 @@ export function ztoRenewalText(body) {
         : ' · ZTO មិនផ្ញើ Cookie ថ្មី ➜ ត្រូវ Sync ដោយដៃពេលផុត';
 }
 
-export function ztoSignedMismatchText(body) {
+export function ztoSignedMismatchText(body: HealthDiagnostics) {
     const signal = body && body.list && body.list.signedMismatch;
     const count = signal && signal.observed === true && Number.isFinite(signal.count) && signal.count > 0 ? signal.count : 0;
     if (!count) return '';
-    const age = durationText(signal.ageMs);
-    const seen = ztoMismatchTexts(signal.texts);
-    const expected = ztoExpectedTexts(signal.expected);
+    const age = durationText((signal as SignedMismatch).ageMs);
+    const seen = ztoMismatchTexts((signal as SignedMismatch).texts);
+    const expected = ztoExpectedTexts((signal as SignedMismatch).expected);
     return ' · ⚠️ បញ្ជី «ចុះហត្ថលេខា» ៖ ZTO ផ្ញើ ' + count + ' កញ្ចប់ ដែលអត្ថបទប្រភេទស្កេនខុសពី ZTO_LIST_SIGNED_SCAN_DESC'
         + (age ? ' (ចុងក្រោយ ' + age + 'មុន)' : '')
         + (seen.length ? ' — Function ទទួល ' + seen.map(ztoTextWithCodePoints).join(' / ') + (expected.length ? ' ≠ Server រំពឹង ' + expected.map(ztoTextWithCodePoints).join(' / ') : '') : '')
@@ -464,8 +483,8 @@ export function ztoSignedMismatchText(body) {
 const HEALTH_LOOKUP_PREP_TIMEOUT_MS = 4000;
 const HEALTH_LOOKUP_PREP_TIMEOUT_TEXT = 'ការរៀបចំសោ Lookup លើសពេលកំណត់ — សូមពិនិត្យម្តងទៀត';
 
-function lookupUnreachableText(error) {
-    const reason = safeLookupReason(error && error.message);
+function lookupUnreachableText(error: unknown) {
+    const reason = safeLookupReason(error && (error as Error).message);
     return 'ភ្ជាប់ទៅ Server មិនបាន' + (reason ? ' — ' + reason : '');
 }
 
@@ -494,7 +513,7 @@ export async function healthLookupRow(verifyPalm = true, signal?: AbortSignal, c
     const unverified = () => healthRow('info', 'Lookup អតិថិជន (ZTO)',
         'មិនទាន់ផ្ទៀងផ្ទាត់ជាមួយ ZTO — ចុច «ពិនិត្យម្តងទៀត» ដើម្បីផ្ទៀងផ្ទាត់');
     if (!current() || (palm && !verifyPalm)) return unverified();
-    const headers = {};
+    const headers: Record<string, string> = {};
     if (cfg.headerName) {
         let value = '';
         try {
@@ -558,7 +577,7 @@ export async function healthLookupRow(verifyPalm = true, signal?: AbortSignal, c
     }
 }
 
-async function healthPalmLookupRow(cfg, headers, signal: AbortSignal | undefined, current: () => boolean, unverified: () => ReturnType<typeof healthRow>) {
+async function healthPalmLookupRow(cfg: LookupConfig, headers: Record<string, string>, signal: AbortSignal | undefined, current: () => boolean, unverified: () => ReturnType<typeof healthRow>) {
     const title = 'Lookup អតិថិជន (ZTO)';
     try {
         const identityHeaders = {};
@@ -568,7 +587,7 @@ async function healthPalmLookupRow(cfg, headers, signal: AbortSignal | undefined
         Object.assign(headers, identityHeaders);
     } catch (e) {
         if (!current()) return unverified();
-        return healthRow('warn', title, e?.message === 'Health round timed out' ? HEALTH_LOOKUP_PREP_TIMEOUT_TEXT
+        return healthRow('warn', title, (e as Error | null | undefined)?.message === 'Health round timed out' ? HEALTH_LOOKUP_PREP_TIMEOUT_TEXT
             : 'មិនទាន់មាន session ZTO — សូម Login ZTO ក្នុង «API ស្វែងរកអតិថិជន»');
     }
     if (!current()) return unverified();

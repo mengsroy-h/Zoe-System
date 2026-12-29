@@ -20,17 +20,17 @@ afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); appLocalStore.cle
 
 describe('Supabase read lifecycle on actual adapter', () => {
   it('control: a current read reaches the snapshot and its live listener', async () => {
-    const db = createSupabaseDatabase({ rpc: async () => ({ docs: [{ r: HIST, k: 'parcel', v: { shop: 'A' }, s: 1 }] }) }, hooks);
+    const db = createSupabaseDatabase({ rpc: async () => ({ docs: [{ r: HIST, k: 'parcel', v: { shop: 'A' }, s: 1 }] }) } as any, hooks as any);
     db.setAuthed(true, 'scope-A');
     const snap = await db.get(db.ref(HIST + '/parcel'));
     expect(snap.val()).toEqual({ shop: 'A' });
-    expect(db.snapshotState().docs[HIST + '/parcel'].v).toEqual({ shop: 'A' });
+    expect((db.snapshotState().docs[HIST + '/parcel'] as any).v).toEqual({ shop: 'A' });
     db.close('test');
   });
   it('a read from A arriving after logout must leave the cleared adapter empty', async () => {
     const reply = deferred<any>();
     const transport = { rpc: (fn: string) => fn === 'zoe_read' ? reply.promise : new Promise(() => {}) };
-    const db = createSupabaseDatabase(transport, hooks);
+    const db = createSupabaseDatabase(transport as any, hooks as any);
     db.setAuthed(true, 'scope-A');
     const oldRead = db.get(db.ref(HIST + '/parcel-A'));
     await turn();
@@ -49,7 +49,7 @@ describe('Supabase read lifecycle on actual adapter', () => {
         rows: [{ r: HIST, k: 'parcel', v: { shop: tenant, cod: tenant === 'A' ? 90 : 2 }, s: 2 }] }),
       subscribe: () => () => {}, ping: async () => true
     };
-    const db = createSupabaseDatabase(transport, hooks);
+    const db = createSupabaseDatabase(transport as any, hooks as any);
     let live: any;
     db.setAuthed(true, 'scope-A');
     db.onValue(db.ref(HIST), (s: any) => { live = s.val(); });
@@ -69,7 +69,7 @@ describe('Supabase read lifecycle on actual adapter', () => {
 describe('Supabase authentication lifecycle on actual SDK', () => {
   it('control: deleting the app closes its transport', async () => {
     const close = vi.fn();
-    const sdk = createSupabaseSdk(() => ({ close }), {});
+    const sdk = createSupabaseSdk((() => ({ close })) as any, {} as any);
     await sdk.deleteApp(sdk.initializeApp({ supabaseUrl: 'https://a.supabase.co' }));
     expect(close).toHaveBeenCalledTimes(1);
     expect(sdk.getApps()).toEqual([]);
@@ -82,7 +82,7 @@ describe('Supabase authentication lifecycle on actual SDK', () => {
     const transport = { close() {}, restoreSession: async () => session, onSession: () => () => {}, onForeignSession: () => () => {},
       readAccount: () => null, writeAccount, rpc: vi.fn(() => account.promise), signOut };
     const env = { onListenerError: vi.fn(), onAccountBlocked: vi.fn(), onTenantChanged: vi.fn(), docsCache: null };
-    const sdk = createSupabaseSdk(() => transport, env);
+    const sdk = createSupabaseSdk((() => transport) as any, env);
     const app = sdk.initializeApp({ supabaseUrl: 'https://a.supabase.co' });
     sdk.getAuth(app);
     await until(() => transport.rpc.mock.calls.length === 1);
@@ -100,7 +100,7 @@ describe('Supabase authentication lifecycle on actual SDK', () => {
     const writeAccount = vi.fn();
     const transport = { close() {}, restoreSession: () => restore.promise, onSession: () => offSession,
       onForeignSession: () => offForeign, readAccount: () => ({ uid: 'A', row: { tenant_id: 'A', status: 'active' } }), writeAccount, rpc };
-    const sdk = createSupabaseSdk(() => transport, { onListenerError() {}, onTenantChanged() {}, docsCache: null });
+    const sdk = createSupabaseSdk((() => transport) as any, { onListenerError() {}, onTenantChanged() {}, docsCache: null } as any);
     const app = sdk.initializeApp({ supabaseUrl: 'https://a.supabase.co' });
     const auth = sdk.getAuth(app);
     const callback = vi.fn();

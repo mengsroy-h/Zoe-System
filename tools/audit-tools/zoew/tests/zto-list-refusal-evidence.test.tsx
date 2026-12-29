@@ -68,7 +68,7 @@ beforeEach(() => {
     appLocalStore.setItem('zoew_firebase_config', JSON.stringify(options));
     firebaseState.firebaseConfig = options as any;
     acceptFixtureSession();
-    resetServerClock(); acceptServerClockOffset(1, { epochMs: NOW, wallMs: Date.now(), monotonicMs: performance.now() }, false);
+    resetServerClock(); acceptServerClockOffset(1, { epochMs: NOW, wallMs: Date.now(), monotonicMs: performance.now() } as any, false);
     firebaseState.sessionExpiryCheck = 'live';
     for (const name of ['ztoListSyncFrom', 'ztoListSyncTo'] as const) {
         const input = document.createElement('input');

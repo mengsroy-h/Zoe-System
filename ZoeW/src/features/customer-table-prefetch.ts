@@ -6,6 +6,7 @@ import { lookupApiSupportsList } from './lookup-api';
 import { getLookupApiConfig } from './lookup-config';
 import { fetchWithTimeout, linkIsFrugal } from '../services/network';
 import { ZTO_BARCODE_RE, ztoBarcodeShapeIsValid } from '../services/scan-formats';
+import type { LookupConfig, MaybeLookupConfig } from '../services/lookup-types';
 
 export { ZTO_BARCODE_RE, ztoBarcodeShapeIsValid };
 
@@ -83,7 +84,7 @@ export function clearCustomerTableSoonRefresh() {
     lookupState.customerTableSoonArmedAt = 0;
 }
 
-export function scheduleCustomerTableSoonRefresh(force?) {
+export function scheduleCustomerTableSoonRefresh(force?: boolean) {
     const cfg = getLookupApiConfig();
     if (!lookupApiSupportsList(cfg)) {
         clearCustomerTableSoonRefresh();
@@ -111,22 +112,22 @@ export function runCustomerTableSoonRefresh() {
     if (lookupApiSupportsList(cfg)) fetchCustomerDataTableRows(true, true);
 }
 
-export function safeLookupReason(raw) {
+export function safeLookupReason(raw: unknown) {
     const text = String(raw === null || raw === undefined ? '' : raw).trim();
     return /^[A-Za-z0-9_.:@-]{1,80}$/.test(text) ? text : '';
 }
 
-export function lookupApiIsZto(cfg) {
+export function lookupApiIsZto(cfg: MaybeLookupConfig) {
     if (!cfg || !cfg.url) return false;
     return /(?:^|\/)\.netlify\/functions\/zto-order-detail\/?(?:[?#]|$)/i.test(String(cfg.url).trim());
 }
 
-export function lookupApiIsPalm(cfg) {
+export function lookupApiIsPalm(cfg: MaybeLookupConfig) {
     if (!lookupApiIsZto(cfg)) return false;
-    try { return new URL(cfg.url, window.location.href).searchParams.get('palm') === '1'; } catch (_) { return false; }
+    try { return new URL((cfg as LookupConfig).url, window.location.href).searchParams.get('palm') === '1'; } catch (_) { return false; }
 }
 
-export function warmZtoLookupProxyIfConfigured(cfg) {
+export function warmZtoLookupProxyIfConfigured(cfg: MaybeLookupConfig) {
     if (!cfg || !cfg.enabled || !lookupApiIsZto(cfg) || lookupState.ztoWarmupInFlight || elapsedSince(lookupState.ztoWarmupAt) < ZTO_WARMUP_COOLDOWN_MS) return false;
     const raw = String(cfg.url).trim();
     const marker = '/.netlify/functions/zto-order-detail';

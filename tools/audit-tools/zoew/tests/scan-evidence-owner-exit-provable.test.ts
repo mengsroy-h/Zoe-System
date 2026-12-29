@@ -150,12 +150,12 @@ it.each(['transient-exit', 'control-resume', 'interval-retention'])('⛔ ផ្�
         return Response.json(get(path));
     });
     (window as any).ZoeErrors = { capture: vi.fn() };
-    const sdk = withTransactionOutcomeResolution(raw); sdk.getAuth(app); sdk.getDatabase(app);
+    const sdk = withTransactionOutcomeResolution(raw as any); sdk.getAuth(app as any); sdk.getDatabase(app as any);
     Object.assign(firebaseState, { firebaseConfig: app.options, fb: sdk, auth, db, isDatabaseInitialized: true,
         isInitializingFirebase: false, firebaseSdkUnavailable: false, isDatabaseConnected: true, serverClockTrusted: true, hasEverConnectedToDatabase: true, serverTimeOffsetMs: 0, sessionExpiryCheck: 'live', authLoginOperation: null });
     acceptFixtureSession();
     firebaseState.authGeneration++;
-    for (const [field, path] of Object.entries({ dbRefHistory: H, dbRefDailyRevenue: D, dbRefMonthlyRevenue: M, dbRefDailyPickup: P, dbRefDailyCollected: C })) (firebaseState as any)[field] = sdk.ref(db, path);
+    for (const [field, path] of Object.entries({ dbRefHistory: H, dbRefDailyRevenue: D, dbRefMonthlyRevenue: M, dbRefDailyPickup: P, dbRefDailyCollected: C })) (firebaseState as any)[field] = sdk.ref(db as any, path);
     dataState.scanHistory = []; dataState.deletedItems = []; dataState.dailyRevenueData = {}; dataState.monthlyRevenueData = {};
     dataState.dailyPickupData = {}; dataState.dailyCollectedData = {}; uiState.toasts = [];
     ztoState.ztoListSyncInFlight = false;
@@ -325,14 +325,14 @@ it.each(['transient-exit', 'control-resume', 'interval-retention'])('⛔ ផ្�
                 const midnight = Date.UTC(2026, 10, 5, 17);
                 vi.setSystemTime(midnight + 500); vi.spyOn(performance, 'now').mockReturnValue(1000); clock.resetServerClock();
                 expect(clock.acceptServerClockOffset(0, Object.freeze({ epochMs: midnight - 500, estimateEpochMs: midnight + 500,
-                    uncertaintyMs: 2000, wallMs: Date.now(), monotonicMs: 1000 }), false)).toBe(true);
+                    uncertaintyMs: 2000, wallMs: Date.now(), monotonicMs: 1000 }) as any, false)).toBe(true);
                 firebaseState.sessionExpiryCheck = 'live';
                 await resumePendingScanOperations();
                 expect(journal()).toHaveLength(1); expect(journal()[0].phase).toBe('collected-pending');
                 expect(serverWrites).toBe(writesBefore); expect(get(C)).toBeNull();
                 expect(get(P + '/' + DAY)?.packagesPickedUp || 0).toBe(0);
                 expect(clock.acceptServerClockOffset(0, Object.freeze({ epochMs: midnight + 500, estimateEpochMs: midnight + 500,
-                    uncertaintyMs: 0, wallMs: Date.now(), monotonicMs: 1000 }), false)).toBe(true);
+                    uncertaintyMs: 0, wallMs: Date.now(), monotonicMs: 1000 }) as any, false)).toBe(true);
                 await resumePendingScanOperations();
                 expect(journal()).toEqual([]); expect(get(C)).toBeNull();
                 expect(get(P + '/' + DAY)?.pickedUpBarcodes?.[CODE]).toBe(PHONE);
@@ -373,5 +373,5 @@ it.each(['transient-exit', 'control-resume', 'interval-retention'])('⛔ ផ្�
             if (fault !== 'phase-refused') expect(uiState.toasts.some((toast: any) => toast.msg.includes('ចំណូលយករួចនៅរង់ចាំផ្ទៀង'))).toBe(true);
         }
 
-    } finally { await sdk.deleteApp(app); firebaseState.authGeneration++; }
+    } finally { await sdk.deleteApp(app as any); firebaseState.authGeneration++; }
 }, 15000);

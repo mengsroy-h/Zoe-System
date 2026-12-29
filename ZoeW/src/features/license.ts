@@ -19,12 +19,16 @@ import { closeModal, openModalHelper } from '../ui/modal';
 import { showLiveToast, showToast } from '../ui/toast';
 
 import { resumeLicenseInvitation, restoreLicenseInvitationIntent } from './license-invitations';
+import type { BackendUser } from '../services/backend-types';
+
+type PendingActivation = { isCurrent: () => boolean; user: BackendUser | null; generation: number };
+type ActivationRetry = { generation: number; attempt: number; timer: ReturnType<typeof setTimeout> | null };
 
 export const LICENSE_APP_CODE = 'ZOE';
 
 export const LICENSE_RECHECK_INTERVAL_MS = 15 * 60 * 1000;
 
-export function licenseFailureMessage(reason) {
+export function licenseFailureMessage(reason: string | undefined) {
     switch (reason) {
         case 'app-mismatch': return 'Key នេះមិនមែនសម្រាប់ ZoeW ទេ!';
         case 'expired':
@@ -46,8 +50,8 @@ export function licenseFailureMessage(reason) {
 
 const UNREACHED_REASONS = ['network', 'not-configured', 'clock-unverified', 'verify-unavailable', 'seat-unavailable', 'device-unverified'];
 
-let pendingActivation = null;
-let activationRecoveryInFlight = null;
+let pendingActivation: PendingActivation | null = null;
+let activationRecoveryInFlight: { isCurrent: () => boolean; result: Promise<boolean> } | null = null;
 
 export async function ensureAppActivated() {
     if (viewState.backendKind === 'supabase') {
@@ -94,7 +98,7 @@ export function retryPendingActivation() {
     return !pending.user || activationRetryWaits() ? Promise.resolve(false) : recoverPendingActivation(pending);
 }
 
-function recoverPendingActivation(pending) {
+function recoverPendingActivation(pending: PendingActivation): Promise<boolean> {
     if (activationRecoveryInFlight && activationRecoveryInFlight.isCurrent()) return activationRecoveryInFlight.result;
     if (activationRetry.timer) { clearTimeout(activationRetry.timer); activationRetry.timer = null; }
     const recovery = proceedAfterLogin(pending.user, pending.generation).finally(() => {
@@ -123,7 +127,7 @@ export function runShopExpiryLicenseCheck() {
     return shopExpiryWantsLicenseCheck() ? runPeriodicLicenseCheck() : Promise.resolve(false);
 }
 
-let seatEnrollmentOperation = null;
+let seatEnrollmentOperation: ReturnType<typeof captureSeatEnrollmentScope> | null = null;
 
 export function clearSeatEnrollment() {
     seatEnrollmentOperation = null;
@@ -248,7 +252,7 @@ export async function submitActivationKey() {
         const result = await withTimeout(ZoeLicense.activate(keyStr, LICENSE_APP_CODE, activationIsCurrent), 30000, 'Activation timed out');
         if (!activationIsCurrent()) return;
         if (!result.valid) {
-            if (!UNREACHED_REASONS.includes(result.reason)) setFieldValue('activationKeyInput', '');
+            if (!UNREACHED_REASONS.includes(result.reason as string)) setFieldValue('activationKeyInput', '');
             showToast('⚠️ ' + licenseFailureMessage(result.reason));
             return;
         }
@@ -271,7 +275,7 @@ export async function submitActivationKey() {
         if (!activationIsCurrent()) return;
         console.error('submitActivationKey failed:', e);
         if (window.ZoeErrors) ZoeErrors.capture(e, { context: 'submitActivationKey' });
-        showToast('❌ កំហុសមិនរំពឹងទុក: ' + (e && e.message ? e.message : String(e)));
+        showToast('❌ កំហុសមិនរំពឹងទុក: ' + (e && (e as Error).message ? (e as Error).message : String(e)));
     } finally {
         viewState.activationBusy = false;
     }
@@ -283,14 +287,14 @@ export const ACTIVATION_RETRY_TOAST = '⚠️ ផ្ទៀងផ្ទាត់�
 
 export const ACTIVATION_GIVE_UP_TOAST = '⚠️ មិនអាចផ្ទៀងផ្ទាត់សិទ្ធិប្រើប្រាស់បានទេ! សូមពិនិត្យអ៊ីនធឺណិត រួចបិទបើក App ម្តងទៀត។';
 
-let activationRetry = { generation: -1, attempt: 0, timer: null };
+let activationRetry: ActivationRetry = { generation: -1, attempt: 0, timer: null };
 
 export function cancelActivationRetry() {
     if (activationRetry.timer) clearTimeout(activationRetry.timer);
     activationRetry = { generation: -1, attempt: 0, timer: null };
 }
 
-export function scheduleActivationRetry(user, myAuthGeneration) {
+export function scheduleActivationRetry(user: BackendUser | null, myAuthGeneration: number) {
     const sessionIsCurrent = captureAuthDatabaseGuard();
     if (activationRetry.generation !== myAuthGeneration) cancelActivationRetry();
     const attempt = activationRetry.attempt;
@@ -315,7 +319,7 @@ export function scheduleActivationRetry(user, myAuthGeneration) {
     return true;
 }
 
-export async function proceedAfterLogin(user, myAuthGeneration) {
+export async function proceedAfterLogin(user: BackendUser | null, myAuthGeneration: number): Promise<boolean> {
     if (myAuthGeneration !== firebaseState.authGeneration || !firebaseState.auth || firebaseState.auth.currentUser !== user) return false;
     const sessionIsCurrent = captureAuthDatabaseGuard();
     refreshShopBoundUi();

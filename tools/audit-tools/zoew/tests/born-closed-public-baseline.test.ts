@@ -149,12 +149,12 @@ it.each(['cookie', 'palm'].flatMap(provider => ['normal', 'late-save', 'handoff'
         return Response.json(get(path));
     });
     (window as any).ZoeErrors = { capture: vi.fn() };
-    const sdk = withTransactionOutcomeResolution(raw); sdk.getAuth(app); sdk.getDatabase(app);
+    const sdk = withTransactionOutcomeResolution(raw as any); sdk.getAuth(app as any); sdk.getDatabase(app as any);
     Object.assign(firebaseState, { firebaseConfig: app.options, fb: sdk, auth, db, isDatabaseInitialized: true,
         isInitializingFirebase: false, firebaseSdkUnavailable: false, isDatabaseConnected: true, serverClockTrusted: true, hasEverConnectedToDatabase: true, serverTimeOffsetMs: 0, sessionExpiryCheck: 'live', authLoginOperation: null });
     acceptFixtureSession();
     firebaseState.authGeneration++;
-    for (const [field, path] of Object.entries({ dbRefHistory: H, dbRefDailyRevenue: D, dbRefMonthlyRevenue: M, dbRefDailyPickup: P, dbRefDailyCollected: C })) (firebaseState as any)[field] = sdk.ref(db, path);
+    for (const [field, path] of Object.entries({ dbRefHistory: H, dbRefDailyRevenue: D, dbRefMonthlyRevenue: M, dbRefDailyPickup: P, dbRefDailyCollected: C })) (firebaseState as any)[field] = sdk.ref(db as any, path);
     dataState.scanHistory = []; dataState.deletedItems = []; dataState.dailyRevenueData = {}; dataState.monthlyRevenueData = {};
     dataState.dailyPickupData = {}; dataState.dailyCollectedData = {}; uiState.toasts = [];
     ztoState.ztoListSyncInFlight = false;
@@ -363,5 +363,5 @@ it.each(['cookie', 'palm'].flatMap(provider => ['normal', 'late-save', 'handoff'
             if (fault !== 'phase-refused') expect(uiState.toasts.some((toast: any) => toast.msg.includes('ចំណូលយករួចនៅរង់ចាំផ្ទៀង'))).toBe(true);
         }
 
-    } finally { await sdk.deleteApp(app); firebaseState.authGeneration++; }
+    } finally { await sdk.deleteApp(app as any); firebaseState.authGeneration++; }
 }, 15000);

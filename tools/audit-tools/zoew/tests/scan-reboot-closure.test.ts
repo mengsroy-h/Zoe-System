@@ -136,17 +136,17 @@ function makeNative() {
         onValue: () => () => {},
         off: () => {}
     };
-    const sdk = withTransactionOutcomeResolution(raw);
-    sdk.getAuth(app); sdk.getDatabase(app);
+    const sdk = withTransactionOutcomeResolution(raw as any);
+    sdk.getAuth(app as any); sdk.getDatabase(app as any);
     Object.assign(firebaseState, { firebaseConfig: app.options, fb: sdk, auth, db, isDatabaseInitialized: true,
         isInitializingFirebase: false, firebaseSdkUnavailable: false, isDatabaseConnected: true,
         sessionExpiryCheck: 'live', authLoginOperation: null, dbLivenessProbe: Promise.resolve(null) });
     acceptFixtureSession();
-    firebaseState.dbRefHistory = sdk.ref(db, H);
-    firebaseState.dbRefDailyRevenue = sdk.ref(db, D);
-    firebaseState.dbRefMonthlyRevenue = sdk.ref(db, M);
-    firebaseState.dbRefDailyCollected = sdk.ref(db, 'zoew_daily_collected_cod_dod');
-    firebaseState.dbRefDailyPickup = sdk.ref(db, 'zoew_daily_pickup_cod_dod');
+    firebaseState.dbRefHistory = sdk.ref(db as any, H);
+    firebaseState.dbRefDailyRevenue = sdk.ref(db as any, D);
+    firebaseState.dbRefMonthlyRevenue = sdk.ref(db as any, M);
+    firebaseState.dbRefDailyCollected = sdk.ref(db as any, 'zoew_daily_collected_cod_dod');
+    firebaseState.dbRefDailyPickup = sdk.ref(db as any, 'zoew_daily_pickup_cod_dod');
     const result = { sdk, db, app };
     applications.push(result);
     return result;
@@ -217,13 +217,13 @@ for (const route of ['confirmPhone', 'importZtoListRows']) describe(route + ' BM
         expect(evidence(), 'លទ្ធផលមិនច្បាស់ត្រូវមានភស្តុតាង មុនបិទ App').toHaveLength(1);
         expect(parcels().some(barcode => barcode.code === CODE)).toBe(fault === 'lost-ack');
 
-        await first.sdk.deleteApp(first.app); firebaseState.authGeneration++;
+        await first.sdk.deleteApp(first.app as any); firebaseState.authGeneration++;
         // បិទ process បាត់តែ resolver ក្នុង RAM; journal ក្នុង storage នៅដដែល។
         txResolvingPaths.clear();
         void saving;
         blockReads = false; historyFault = '';
         const second = makeNative();
-        await second.sdk.retryWriteRecovery(second.db);
+        await second.sdk.retryWriteRecovery(second.db as any);
         dataState.scanHistory = Object.values(get(H));
         dataState.dailyRevenueData = get(D); dataState.monthlyRevenueData = get(M);
         debouncedRenderAfterHistorySync();
@@ -236,7 +236,7 @@ for (const route of ['confirmPhone', 'importZtoListRows']) describe(route + ' BM
             ? expect.objectContaining({ v: 2, actorUid: 'scan-owner', birth: NOW }) : null);
         expect(evidence(), 'receipt ដែលបានផ្ទៀងត្រូវបញ្ចប់; មិនសម្គាល់ HOLD ជា closure').toEqual([]);
         const settled = copy(server);
-        await second.sdk.retryWriteRecovery(second.db);
+        await second.sdk.retryWriteRecovery(second.db as any);
         debouncedRenderAfterHistorySync();
         await resumePendingScanOperations();
         expect(server, 'ការស្តារម្ដងទៀតមិនអាចប្តូរប្រាក់ឬជីវិត Barcode').toEqual(settled);
@@ -339,7 +339,7 @@ for (const reset of [false, true]) it('born-closed import៖ reboot រក្ស
     const first = makeNative(); await start();
     expect(money()).toEqual([[15, 0, 2], [15, 0, 2]]);
     expect(parcels().find(barcode => barcode.code === CODE)?.isClosed).toBe(true);
-    await first.sdk.deleteApp(first.app);
+    await first.sdk.deleteApp(first.app as any);
     ztoPickupStatus.clear(); ztoState.ztoStatusLoaded = false; loadZtoPickupStatusOnce();
     const normal = projection();
     expect(normal.collected?.[day()]?.[CODE]).toEqual({ c: 5, d: 0 });
@@ -350,7 +350,7 @@ for (const reset of [false, true]) it('born-closed import៖ reboot រក្ស
     dataState.dailyPickupData = {}; dataState.dailyCollectedData = {};
     const crashing = makeNative(); historyFault = 'lost-ack'; historyAttempts = 0;
     void start(); await vi.waitFor(() => expect(historyAttempts).toBeGreaterThan(0)); await flush();
-    await crashing.sdk.deleteApp(crashing.app); firebaseState.authGeneration++; txResolvingPaths.clear();
+    await crashing.sdk.deleteApp(crashing.app as any); firebaseState.authGeneration++; txResolvingPaths.clear();
     blockReads = false; historyFault = ''; makeNative();
     if (reset) { put('zoew_daily_pickup_cod_dod/' + day(), pickupResetRecord({ pickupResetEpoch: 0, pickupRevision: 1, packagesPickedUp: 1 })); dataState.dailyPickupData = get('zoew_daily_pickup_cod_dod'); }
     dataState.scanHistory = Object.values(get(H));

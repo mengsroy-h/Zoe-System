@@ -50,8 +50,8 @@ const open = async (options: any = {}) => {
         if (/zoe_write/.test(fn)) throw new Error('generic writer forbidden in fixed-attempt regression');
         return { seq: state.seq, more: false, reset: true, tenant: 'A', now: Date.now(), rows: [{ r: path[0], k: day, v: copy(state.value), s: state.seq }] };
     } };
-    const db = createSupabaseDatabase(transport, { onListenerError: (error: any) => errors.push(error), onSynced: vi.fn(), onForbidden: vi.fn(),
-        onTxOutcomeUnknown, onWriteRecovery: vi.fn() }, { pickupReset: helpers, docsCache: null, writeJournal: null,
+    const db = createSupabaseDatabase(transport as any, { onListenerError: (error: any) => errors.push(error), onSynced: vi.fn(), onForbidden: vi.fn(),
+        onTxOutcomeUnknown, onWriteRecovery: vi.fn() } as any, { pickupReset: helpers, docsCache: null, writeJournal: null,
         pollFallbackMs: 600000, ...options.dbOptions });
     db.setTenantTopic('zoe:A'); db.setAuthed(true, authScope); await turn();
     const ref = db.ref(path.join('/'));
@@ -223,7 +223,7 @@ it('late reply ក្រោយ owner ផ្លាស់ មាន actual commit 
 
 it('SDK បញ្ជូន execute/status និង owner callback ដោយរក្សា request ដដែល', async () => {
     const req = await request(), owner = () => true, execute = vi.fn().mockResolvedValue({ committed: false }), status = vi.fn().mockResolvedValue({ outcome: 'unknown', pickupReset: null });
-    const sdk = createSupabaseSdk(() => ({}), {}), ref = { _db: { executePickupReset: execute, pickupResetStatus: status } };
+    const sdk = createSupabaseSdk((() => ({})) as any, {} as any), ref = { _db: { executePickupReset: execute, pickupResetStatus: status } };
     expect(await callPartialBackendFixtureMethod(sdk, 'executePickupReset', [ref, req, owner])).toEqual({ committed: false });
     expect(await callPartialBackendFixtureMethod(sdk, 'pickupResetStatus', [ref, req, owner])).toEqual({ outcome: 'unknown', pickupReset: null });
     expect(execute).toHaveBeenCalledExactlyOnceWith(ref, req, owner); expect(status).toHaveBeenCalledExactlyOnceWith(ref, req, owner);
@@ -307,8 +307,8 @@ it('SDK getDatabase បញ្ជូន codec ពិត ដល់ fixed-attempt a
         if (fn.endsWith('status_v1')) return reply(req, { docs: [] });
         return { seq: 1, more: false, reset: true, tenant: 'A', now: Date.now(), rows: [] };
     } };
-    const sdk = createSupabaseSdk(() => transport, { pickupReset: helpers, docsCache: null, writeJournal: null,
-        onListenerError: vi.fn(), onWriteRecovery: vi.fn(), dbOptions: { pollFallbackMs: 600000 } });
+    const sdk = createSupabaseSdk((() => transport) as any, { pickupReset: helpers, docsCache: null, writeJournal: null,
+        onListenerError: vi.fn(), onWriteRecovery: vi.fn(), dbOptions: { pollFallbackMs: 600000 } } as any);
     const config = { supabaseUrl: url }, app = sdk.initializeApp(config);
     const previous = { auth: firebaseState.auth, fb: firebaseState.fb, db: firebaseState.db, firebaseConfig: firebaseState.firebaseConfig };
     setPartialBackendFixtureValue(app, "_auth", { app, currentUser: { uid: 'user' }, _account: { tenant_id: 'A' }, _close: vi.fn() }); app._tenantTopic = 'zoe:A';

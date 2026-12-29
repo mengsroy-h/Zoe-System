@@ -102,7 +102,7 @@ function armIOSKeyboardPanBlock(on: boolean): void {
     if (on === (keyboardPanScope !== null)) return;
     watchIOSKeyboardListRoom(on);
     if (!on) {
-        keyboardPanScope!.dispose();
+        (keyboardPanScope as LifecycleScope).dispose();
         keyboardPanScope = null;
         keyboardPan = null;
         return;

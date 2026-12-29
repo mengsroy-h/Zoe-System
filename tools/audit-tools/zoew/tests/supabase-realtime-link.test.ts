@@ -63,7 +63,7 @@ function shop() {
             return { seq: head(), head: head(), more: false, reset: full, tenant: TENANT, now: Date.now(), rows: rows.filter((row) => row.s > args.p_since) };
         }
     };
-    const db: any = createSupabaseDatabase(transport, { onListenerError: vi.fn(), onSynced: vi.fn(), onForbidden: vi.fn(), onTxOutcomeUnknown: vi.fn() },
+    const db: any = createSupabaseDatabase(transport as any, { onListenerError: vi.fn(), onSynced: vi.fn(), onForbidden: vi.fn(), onTxOutcomeUnknown: vi.fn() } as any,
         { pollFallbackMs: POLL, rpcTimeoutMs: 600000, retryStepsMs: [600000] });
     databases.push(db);
     db.onValue(db.ref(HIST), () => {});

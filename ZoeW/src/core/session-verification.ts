@@ -21,7 +21,7 @@ export function sessionVerificationRequired() {
         && (!localAuthSessionCurrent(firebaseState.auth, loginBackendScope(), firebaseState.auth.currentUser) || firebaseState.sessionExpiryCheck !== 'live' || !firebaseState.serverClockTrusted);
 }
 
-export function sessionUserActionAllowed(name) {
+export function sessionUserActionAllowed(name: string) {
     if (!firebaseState.auth?.currentUser) return true;
     if (locallySignedOut()) return SIGNED_OUT_ACTIONS.includes(name);
     const clockSettling = !serverClockIsTrustworthy() && firebaseState.serverClockTrusted;

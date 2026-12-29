@@ -53,7 +53,10 @@ import { cancelApkUpdate, startApkUpdate } from '../features/apk-update';
 import { showMoreHistoryRows } from '../ui/history-render';
 import { clearNotifications, togglePush } from '../features/push';
 
-export const ACTION_REGISTRY: Record<string, (...args: any[]) => any> = Object.freeze({
+type RegisteredAction = (...args: never[]) => unknown;
+type CallableAction = (...args: unknown[]) => unknown;
+
+export const ACTION_REGISTRY: Record<string, RegisteredAction> = Object.freeze({
     acceptAsk,
     retrySessionVerification,
     openZtoPalmSign,
@@ -236,8 +239,8 @@ export const ACTION_REGISTRY: Record<string, (...args: any[]) => any> = Object.f
 
 export const ACTION_NAMES: readonly string[] = Object.freeze(Object.keys(ACTION_REGISTRY));
 
-export function lookupAction(name: string): ((...args: any[]) => any) | null {
+export function lookupAction(name: string): CallableAction | null {
     if (!name || !Object.prototype.hasOwnProperty.call(ACTION_REGISTRY, name)) return null;
     const fn = ACTION_REGISTRY[name];
-    return typeof fn === 'function' ? fn : null;
+    return typeof fn === 'function' ? fn as CallableAction : null;
 }

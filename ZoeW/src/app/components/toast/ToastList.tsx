@@ -11,10 +11,10 @@ export function ToastList() {
     }), []);
     return (
         <>
-            {uiState.toasts.map((t: any) => (
+            {uiState.toasts.map((t) => (
                 <div
                     key={t.id}
-                    className={'toast ' + (TOAST_CLASSES as any)[t.kind] + (t.show ? ' show' : '')}
+                    className={'toast ' + TOAST_CLASSES[t.kind] + (t.show ? ' show' : '')}
                     data-live-toast={t.live === null ? undefined : t.live}
                 >{t.msg}</div>
             ))}

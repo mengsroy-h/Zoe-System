@@ -2,14 +2,17 @@ import { firebaseState } from '../core/state';
 import { elapsedSince } from '../core/elapsed';
 import { loadDeviceInfo } from './device-info';
 import { documentIsHidden } from '../platform/document-io';
+import type { BackendAuth, BackendSdk } from '../services/backend-types';
+
+type LabelSdk = Required<Pick<BackendSdk, 'setShopDeviceLabel'>>;
 
 export const SHOP_DEVICE_RETRY_MS = 5 * 60 * 1000;
 export const SHOP_DEVICE_HEARTBEAT_MS = 5 * 60 * 1000;
 
 const shopDeviceState = { noted: '', notedAt: 0, pending: null as null | { key: string; promise: Promise<boolean> }, failedKey: '', failedAt: 0 };
 
-function shopTenantOf(sdk, account) {
-    return sdk && typeof sdk.tenantScope === 'function' ? sdk.tenantScope(account) : '';
+function shopTenantOf(sdk: BackendSdk | null, account: BackendAuth | null) {
+    return sdk && typeof sdk.tenantScope === 'function' ? sdk.tenantScope(account as BackendAuth) : '';
 }
 
 function shopDeviceCanSend() {
@@ -32,7 +35,7 @@ export async function noteShopDevice() {
     if (shopDeviceState.failedKey === key && elapsedSince(shopDeviceState.failedAt) < SHOP_DEVICE_RETRY_MS) return false;
     if (!shopDeviceCanSend()) return false;
     const promise = Promise.resolve()
-        .then(() => sdk.noteDevice(account, { serial: info.serial, model: info.model, platform: info.platform }))
+        .then(() => (sdk.noteDevice as NonNullable<BackendSdk['noteDevice']>)(account, { serial: info.serial, model: info.model, platform: info.platform }))
         .then((ok) => {
             if (ok !== true) return false;
             shopDeviceState.noted = key;
@@ -81,7 +84,7 @@ export function refreshShopDeviceDirectory(): Promise<boolean> {
     if (!shopDeviceCanSend()) return Promise.resolve(false);
     const epoch = shopDeviceDirectory.epoch;
     const pending = Promise.resolve()
-        .then(() => sdk.listShopDevices(account))
+        .then(() => (sdk.listShopDevices as NonNullable<BackendSdk['listShopDevices']>)(account))
         .then((rows) => {
             if (!Array.isArray(rows) || firebaseState.fb !== sdk || firebaseState.auth !== account || shopTenantOf(sdk, account) !== tenant) return false;
             if (shopDeviceDirectory.epoch !== epoch) return false;
@@ -126,7 +129,7 @@ export async function setShopDeviceLabel(closer: string, value: unknown): Promis
     const tenant = shopTenantOf(sdk, account);
     let saved = false;
     try {
-        saved = await sdk.setShopDeviceLabel(account, closer, label);
+        saved = await (sdk as LabelSdk).setShopDeviceLabel(account as BackendAuth, closer, label);
     } catch {
         return firebaseState.fb !== sdk || firebaseState.auth !== account || shopTenantOf(sdk, account) !== tenant ? 'stale' : 'failed';
     }

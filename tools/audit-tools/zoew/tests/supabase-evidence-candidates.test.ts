@@ -7,7 +7,7 @@ const BEFORE = 1793836800000;
 
 function fixture() {
     const rpc = vi.fn();
-    const sdk = createSupabaseSdk(() => ({ rpc }), {});
+    const sdk = createSupabaseSdk((() => ({ rpc })) as any, {} as any);
     const auth = { currentUser: { uid: 'user-a' }, _account: { tenant_id: 'tenant-a' }, _transport: { rpc } };
     return { sdk, auth, rpc };
 }

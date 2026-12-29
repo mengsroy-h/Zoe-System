@@ -4,22 +4,86 @@
  * ដូច្នេះវាមិនមែនជា npm dependency ទេ — មើល `docs/zoew/ARCHITECTURE.md` ផ្នែក ៤។
  */
 
-interface ZoeErrorsApi {
-    capture(error: unknown, context?: Record<string, unknown>): void;
-    setUser?(user: unknown): void;
-    redactDeep?(value: unknown): unknown;
-    [key: string]: any;
-}
-
-interface ZoeLicenseApi {
-    getStatus(...args: any[]): any;
-    activate(...args: any[]): any;
-    checkOnline(...args: any[]): any;
-    syncServerTime(...args: any[]): any;
-    [key: string]: any;
-}
-
 declare global {
+    interface ZoeErrorsApi {
+        init(appName: string, release: string): Promise<unknown>;
+        capture(error: unknown, context?: Record<string, unknown>): void;
+        redactUrl?(value: string): string;
+        redactEvent?(value: unknown): unknown;
+    }
+
+    interface ZoeLicensePayload {
+        a?: string;
+        id?: string;
+        iat?: number;
+        exp?: number;
+    }
+
+    /** ចម្លើយពិនិត្យ Key ៖ `valid: false` មាន `reason` ជានិច្ច · `unverified` = ពិនិត្យមិនបាន (មិនមែន Key ខុស)។ */
+    interface ZoeLicenseVerdict {
+        valid: boolean;
+        reason?: string;
+        unverified?: boolean;
+        payload?: ZoeLicensePayload | null;
+    }
+
+    interface ZoeLicenseOnline {
+        ok: boolean | null;
+        reason?: string;
+        protocol?: number;
+        seat?: string;
+        expiresAt?: number;
+        releaseEpoch?: number;
+        receipt?: unknown;
+    }
+
+    interface ZoeLicenseStatus {
+        state: 'active' | 'required' | 'offline-grace-exceeded';
+        reason?: string;
+        exp?: number;
+        daysLeft?: number;
+        checkedOnline?: boolean;
+    }
+
+    interface ZoeSeatEnrollment {
+        payload?: unknown;
+        signature?: unknown;
+        fingerprint: string;
+    }
+
+    interface ZoeServerTimeSample {
+        source: string;
+        generation: number;
+        observation: number;
+        epochMs: number;
+        wallMs: number;
+        monotonicMs: number;
+        uncertaintyMs: number;
+        estimateEpochMs?: number;
+    }
+
+    interface ZoeLicenseApi {
+        getStatus(appCode: string): Promise<ZoeLicenseStatus>;
+        activate(keyString: string, appCode: string, isOwnerCurrent?: () => boolean, requiredSeatProtocol?: number): Promise<ZoeLicenseVerdict>;
+        verifyKeyString(keyString: string, appCode: string): Promise<ZoeLicenseVerdict>;
+        checkOnline(appCode: string, keyId: string, options?: { priority?: boolean; claimSeat?: boolean }): Promise<ZoeLicenseOnline>;
+        createSeatEnrollment(keyString: string, appCode: string): Promise<{ valid: boolean; reason?: string; enrollment?: ZoeSeatEnrollment | null }>;
+        inspectSeatIdentity(keyString: string, appCode: string): Promise<{ valid: boolean; reason?: string; repairToken?: unknown; keyId?: unknown }>;
+        repairSeatIdentity(token: unknown, isCurrent: () => boolean): Promise<{ valid: boolean; reason?: string }>;
+        activationKeyString(appCode: string): string;
+        announcementsUrl(appCode: string, limit?: number): string;
+        getDeviceId(): string | null;
+        setDeviceMeta(meta: { model?: string; platform?: string; serial?: string }): unknown;
+        syncServerTime(options?: { priority?: boolean }): Promise<boolean>;
+        setServerTimeSample(sample: unknown): boolean;
+        setServerTimeOffset(offsetMs: number): void;
+        getServerTimeOffset(): number | null;
+        getServerNow(): number;
+        getServerTimeGeneration(): number;
+        getServerTimeSample(): ZoeServerTimeSample | null;
+        getTrustedServerNow(): number | null;
+    }
+
     interface Window {
         ZoeErrors?: ZoeErrorsApi;
         ZoeLicense?: ZoeLicenseApi;
@@ -44,9 +108,21 @@ declare global {
 
     /** ចំនួនប្រាក់ និងត្រាពេលពី Server អាចជាលេខ អត្ថបទ ឬគ្មាន ➜ JavaScript បំប្លែងវាជាអត្ថបទដោយខ្លួនឯង (គ្មាន = NaN)។ */
     function parseFloat(value: number | string | null | undefined): number;
+    function parseInt(value: number | string | null | undefined, radix?: number): number;
 
-    const ZoeErrors: ZoeErrorsApi | undefined;
-    const ZoeLicense: ZoeLicenseApi | undefined;
+    /** `Number.isFinite`/`isInteger`/`isSafeInteger` ឆ្លើយ true តែលើលេខ ➜ ក្រោយពិនិត្យ TypeScript ដឹងថាតម្លៃជាលេខ។ */
+    interface NumberConstructor {
+        isFinite(value: number): boolean;
+        isFinite(value: unknown): value is number;
+        isInteger(value: number): boolean;
+        isInteger(value: unknown): value is number;
+        isSafeInteger(value: number): boolean;
+        isSafeInteger(value: unknown): value is number;
+    }
+
+    /** ⛔ ឈ្មោះទទេ (មិនមែន `window.X`) ៖ script មិនទាន់ផ្ទុក ➜ ReferenceError មិនមែន undefined ➜ ពិនិត្យ `window.ZoeErrors` · `window.ZoeLicense` មុនហៅជានិច្ច។ */
+    const ZoeErrors: ZoeErrorsApi;
+    const ZoeLicense: ZoeLicenseApi;
     const XLSX: any;
     const ZXingWASM: any;
     const Sentry: any;
@@ -60,8 +136,3 @@ declare global {
 }
 
 export {};
-
-/** `retryAsync` ដូចគ្នាគ្រប់តួអក្សរក្នុង App ទាំងពីរ ➜ type របស់ `lease` នៅទីនេះ មិនមែនក្នុងកូដទេ។ */
-declare module '../services/network' {
-    export function retryAsync<T>(fn: () => Promise<T>, attempts: number, delayMs: number, lease: { current(): boolean } | null): Promise<T>;
-}

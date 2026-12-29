@@ -215,7 +215,7 @@ function setPrinter(patch: Partial<typeof labelPrinterState>) {
 }
 
 function errorText(e: unknown): string {
-    const msg = String((e && (e as any).message) || e || '');
+    const msg = String((e && (e as { message?: unknown }).message) || e || '');
     if (/cancel/i.test(msg)) return 'បោះបង់ការជ្រើសម៉ាស៊ីន';
     if (/permission|denied|not allowed/i.test(msg)) return '⚠️ App មិនទាន់មានសិទ្ធិ Bluetooth — សូមអនុញ្ញាតក្នុងការកំណត់ទូរស័ព្ទ';
     if (/disabled|not enabled|bluetooth.*off|(adapter|BLE is) not available/i.test(msg)) return '⚠️ Bluetooth បិទ — សូមបើក Bluetooth ហើយភ្ជាប់ម្តងទៀត';
@@ -238,9 +238,9 @@ const PRINTER_FAULT_TEXT: Readonly<Record<number, string>> = {
 const PRINTER_PHYSICAL_FAULTS: readonly number[] = [1, 2, 3, 4, 7, 8, 16, 27];
 
 function printFaultText(e: unknown): string {
-    const code = Number((e as any)?.reasonId);
+    const code = Number((e as { reasonId?: unknown } | null | undefined)?.reasonId);
     if (code > 0) return PRINTER_FAULT_TEXT[code] || 'ម៉ាស៊ីនប្រាប់កំហុស ' + code;
-    const msg = String((e as any)?.message || e || '');
+    const msg = String((e as { message?: unknown } | null | undefined)?.message || e || '');
     if (/channel is closed|timeout|timed out|gatt|not connected|disconnected/i.test(msg)) return 'Bluetooth មិនឆ្លើយ — សូមដាក់ទូរស័ព្ទឱ្យជិតម៉ាស៊ីន';
     return msg;
 }
@@ -314,7 +314,7 @@ export async function connectLabelPrinter(): Promise<void> {
             if (!printerRuntime.client) setPrinter({ status: 'off' });
             return;
         }
-        setPrinter({ status: /cancel/i.test(String((e as any)?.message || e)) ? 'off' : 'error', note: errorText(e) });
+        setPrinter({ status: /cancel/i.test(String((e as { message?: unknown } | null | undefined)?.message || e)) ? 'off' : 'error', note: errorText(e) });
     }
 }
 
@@ -505,7 +505,7 @@ async function runQueue(): Promise<void> {
             } catch (e) {
                 const left = batch.slice(progress.done);
                 if (printerRuntime.session === session) for (const job of left) if (job.autoKey) printerRuntime.printed.delete(job.autoKey);
-                const physical = PRINTER_PHYSICAL_FAULTS.includes(Number((e as any)?.reasonId));
+                const physical = PRINTER_PHYSICAL_FAULTS.includes(Number((e as { reasonId?: unknown } | null | undefined)?.reasonId));
                 const slow = packed && progress.sent && !physical && printerRuntime.client === client && client.isConnected();
                 if (slow && link) {
                     printerRuntime.packFailed = client;

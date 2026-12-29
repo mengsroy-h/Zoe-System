@@ -191,7 +191,7 @@ describe('ចូលប្រព័ន្ធ / ស្តារ (`proceedAfterLogi
         firebaseState.auth = { currentUser: user, _account: { tenant_id: 'tenant-a' } } as any;
         firebaseState.isDatabaseInitialized = true;
         firebaseState.authGeneration++;
-        await proceedAfterLogin(user, firebaseState.authGeneration);
+        await proceedAfterLogin(user as any, firebaseState.authGeneration);
         expect(viewState.ztoListSyncBtnVisible).toBe(true);
     });
 
@@ -207,7 +207,7 @@ describe('ចូលប្រព័ន្ធ / ស្តារ (`proceedAfterLogi
         firebaseState.auth = { currentUser: user } as any;
         firebaseState.isDatabaseInitialized = true;
         firebaseState.authGeneration++;
-        await proceedAfterLogin(user, firebaseState.authGeneration);
+        await proceedAfterLogin(user as any, firebaseState.authGeneration);
         expect(viewState.ztoListSyncBtnVisible, 'ហាង B ៖ API ZTO របស់ហាង A មិនប្រើ').toBe(false);
     });
 });

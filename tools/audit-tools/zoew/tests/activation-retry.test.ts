@@ -45,7 +45,7 @@ describe('ការផ្ទៀងផ្ទាត់ License ធ្លាក់�
     it('ធ្លាក់ ➜ សាកម្តងទៀតដោយស្វ័យប្រវត្តិ (toast តែម្តង) ➜ ជោគជ័យ ➜ ឈប់សាក', async () => {
         const getStatus = vi.fn(async (): Promise<any> => { throw new Error('network stalled'); });
         (window as any).ZoeLicense = { getStatus };
-        await proceedAfterLogin(user, 7);
+        await proceedAfterLogin(user as any, 7);
         await flush();
         expect(getStatus).toHaveBeenCalledTimes(1);
         expect(texts()).toEqual([ACTIVATION_RETRY_TOAST]);
@@ -66,7 +66,7 @@ describe('ការផ្ទៀងផ្ទាត់ License ធ្លាក់�
     it('⛔ ចាកចេញ/ប្តូរវគ្គខណៈរង់ចាំ ➜ មិនសាកលើវគ្គចាស់', async () => {
         const getStatus = vi.fn(async () => { throw new Error('down'); });
         (window as any).ZoeLicense = { getStatus };
-        await proceedAfterLogin(user, 7);
+        await proceedAfterLogin(user as any, 7);
         await flush();
         firebaseState.authGeneration = 8;
         vi.advanceTimersByTime(ACTIVATION_RETRY_STEPS_MS[0] + 10);
@@ -77,7 +77,7 @@ describe('ការផ្ទៀងផ្ទាត់ License ធ្លាក់�
     it('ជណ្តើរអស់ ➜ សារណែនាំបិទបើក App (មិនសាកជារៀងរហូត)', async () => {
         const getStatus = vi.fn(async () => { throw new Error('down'); });
         (window as any).ZoeLicense = { getStatus };
-        await proceedAfterLogin(user, 7);
+        await proceedAfterLogin(user as any, 7);
         for (const step of ACTIVATION_RETRY_STEPS_MS) {
             await flush();
             vi.advanceTimersByTime(step);

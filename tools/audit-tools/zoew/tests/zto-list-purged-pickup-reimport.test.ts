@@ -17,7 +17,7 @@ import { appLocalStore } from '../../../../ZoeW/src/core/storage';
 const NOW = Date.UTC(2026, 9, 6, 3, 0, 0);
 beforeEach(() => {
     resetServerClock();
-    acceptServerClockOffset(NOW - Date.now(), { epochMs: NOW, wallMs: Date.now(), monotonicMs: performance.now() }, false);
+    acceptServerClockOffset(NOW - Date.now(), { epochMs: NOW, wallMs: Date.now(), monotonicMs: performance.now() } as any, false);
     ztoListSignedEvidence.clear();
 });
 afterEach(() => { resetServerClock(); ztoListSignedEvidence.clear(); });

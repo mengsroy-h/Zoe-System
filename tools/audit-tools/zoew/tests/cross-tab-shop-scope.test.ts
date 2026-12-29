@@ -177,7 +177,7 @@ describe('shop identity across tabs that share one stored Config', () => {
         store(URL_A);
         connectTabTo(DB_A);
         store(URL_B);
-        saveRestoreClaim(ID, { token: 'tok-a', targetId: ID, claimedAt: getServerNow() });
+        saveRestoreClaim(ID, { token: 'tok-a', targetId: ID, claimedAt: getServerNow() } as any);
         expect(storedRestoreClaims()[ID].scope).toBe(URL_A);
     });
 

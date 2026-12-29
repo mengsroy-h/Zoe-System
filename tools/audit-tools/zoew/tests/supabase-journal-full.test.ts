@@ -21,8 +21,8 @@ function openWithFullJournal() {
         }
     };
     const journal = { list: () => [], put: () => false, remove: () => true, removeMany: () => true };
-    const db: any = createSupabaseDatabase(transport, { onListenerError: vi.fn(), onSynced: vi.fn(), onForbidden: vi.fn(), onTxOutcomeUnknown: vi.fn(), onWriteRecovery: vi.fn() },
-        { pollFallbackMs: 10 ** 9, writeJournal: journal });
+    const db: any = createSupabaseDatabase(transport as any, { onListenerError: vi.fn(), onSynced: vi.fn(), onForbidden: vi.fn(), onTxOutcomeUnknown: vi.fn(), onWriteRecovery: vi.fn() } as any,
+        { pollFallbackMs: 10 ** 9, writeJournal: journal } as any);
     db.setTenantTopic('zoe:A');
     db.setAuthed(true, 'project|user');
     return { db, writes };

@@ -45,12 +45,12 @@ beforeEach(() => {
     vi.spyOn(toastModule, 'showToast').mockImplementation((t: any) => { toasts.push(String(t)); return 0; });
     opensModal = new Set();
     reportCurrent = undefined;
-    trigger = vi.spyOn(scanAction, 'triggerScanAction').mockImplementation((code: string, report) => {
+    trigger = vi.spyOn(scanAction, 'triggerScanAction').mockImplementation(((code: string, report) => {
         reportCurrent = report;
         if (!opensModal.has(code)) return;
         scanState.pendingBarcode = code;
         openModalHelper('phoneModal');
-    });
+    }) as any);
     dataState.scanHistory = [];
     dataState.deletedItems = [];
     uiState.entryScanMode = 'parcel';

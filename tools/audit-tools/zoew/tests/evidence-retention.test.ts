@@ -186,7 +186,7 @@ it.each([false, true])('ព្រំអាយុអប្បបរមារក�
     firebaseState.fb = sdk(supabase) as any;
     vi.spyOn(performance, 'now').mockReturnValue(1000); resetServerClock();
     expect(acceptServerClockOffset(0, Object.freeze({ epochMs: NOW - 1000, estimateEpochMs: NOW,
-        uncertaintyMs: 2000, wallMs: NOW, monotonicMs: 1000 }), false)).toBe(true);
+        uncertaintyMs: 2000, wallMs: NOW, monotonicMs: 1000 }) as any, false)).toBe(true);
     firebaseState.sessionExpiryCheck = 'live';
     const uncertain = scanId('a'), old = scanId('b');
     const cutoff = NOW - EVIDENCE_RETENTION_MS - evidenceRetention.EVIDENCE_RETENTION_MARGIN_MS;
@@ -740,14 +740,14 @@ it('ឯករាជ្យ៖ ពិនិត្យព្រំពេលអប្
     firebaseState.fb = sdk(true) as any;
     vi.spyOn(performance, 'now').mockReturnValue(1000);
     resetServerClock();
-    expect(acceptServerClockOffset(0, Object.freeze({ epochMs: NOW, uncertaintyMs: 0, wallMs: Date.now(), monotonicMs: 1000 }), true)).toBe(true);
+    expect(acceptServerClockOffset(0, Object.freeze({ epochMs: NOW, uncertaintyMs: 0, wallMs: Date.now(), monotonicMs: 1000 }) as any, true)).toBe(true);
     firebaseState.sessionExpiryCheck = 'live';
     const id = scanId('a');
     lab.store = { zoew_scan_operations: { [id]: op(id, 'committed', NOW - EVIDENCE_RETENTION_MS - 3600000 - 500) } };
     dataState.scanHistory = []; dataState.deletedItems = [];
     lab.afterRead = p => {
         if (p === 'zoew_scan_pending/' + id) {
-            expect(acceptServerClockOffset(0, Object.freeze({ epochMs: NOW - 1500, uncertaintyMs: 0, wallMs: Date.now(), monotonicMs: 1000 }), false)).toBe(true);
+            expect(acceptServerClockOffset(0, Object.freeze({ epochMs: NOW - 1500, uncertaintyMs: 0, wallMs: Date.now(), monotonicMs: 1000 }) as any, false)).toBe(true);
         }
     };
     await runEvidenceRetentionSweep();
@@ -758,7 +758,7 @@ it.each(['fallback', 'reset-resample', 'older-control'])('ឯករាជ្យ�
     firebaseState.fb = sdk(true) as any;
     vi.spyOn(performance, 'now').mockReturnValue(1000);
     resetServerClock();
-    const sample = (at: number) => acceptServerClockOffset(0, Object.freeze({ epochMs: at, uncertaintyMs: 0, wallMs: Date.now(), monotonicMs: 1000 }), false);
+    const sample = (at: number) => acceptServerClockOffset(0, Object.freeze({ epochMs: at, uncertaintyMs: 0, wallMs: Date.now(), monotonicMs: 1000 }) as any, false);
     expect(sample(NOW)).toBe(true); firebaseState.sessionExpiryCheck = 'live';
     const id = scanId('a');
     lab.store = { zoew_scan_operations: { [id]: op(id, 'committed', NOW - EVIDENCE_RETENTION_MS - 3600000 - (mode === 'older-control' ? 5000 : 500)) } };

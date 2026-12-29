@@ -20,9 +20,9 @@ function harness() {
         ping: async () => true,
         subscribe: (_topic: string, _onMessage: unknown, onStatus: (status: string) => void) => { statusCallbacks.push(onStatus); return () => {}; }
     };
-    const db: any = createSupabaseDatabase(transport, {
+    const db: any = createSupabaseDatabase(transport as any, {
         onListenerError: () => {}, onSynced: () => {}, onForbidden: () => {}, onTxOutcomeUnknown: () => {}
-    }, { pollFallbackMs: 30000, retryStepsMs: [20, 40] });
+    } as any, { pollFallbackMs: 30000, retryStepsMs: [20, 40] });
     db.setTenantTopic('zoe:t1');
     db.setAuthed(true, 'scope1');
     return { db, pulls: () => pulls, status: (s: string) => statusCallbacks[statusCallbacks.length - 1](s) };

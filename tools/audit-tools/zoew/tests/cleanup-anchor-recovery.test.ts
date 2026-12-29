@@ -100,7 +100,7 @@ describe('Firebase ៖ anchor ដែល App បិទកណ្តាលផ្ល
             return Promise.resolve({ committed: v !== undefined, snapshot: { val: () => (v === undefined ? w.get(p) : v) } });
         });
         const later = await verdictOf(second.sdk.set(second.sdk.ref(second.db, 'zoew_settings/exchange_rate'), 4300));
-        return { later, blocked: nativeWriteRecoveryState(second.db).blocked, journalRows: journalRows().length };
+        return { later, blocked: nativeWriteRecoveryState(second.db as any).blocked, journalRows: journalRows().length };
     }
     async function anchorThenCrash(w: any, daily: boolean, locks: boolean, meanwhile?: (run: any) => Promise<void>) {
         vi.stubGlobal('navigator', { ...globalThis.navigator, onLine: true, ...(locks ? { locks: webLocks } : {}) });
@@ -291,7 +291,7 @@ describe('Supabase ៖ anchor ដែលចម្លើយបាត់ មិន�
             if (anchor && after === 'refused') throw new SbRpcError('new row violates rules', '42501', 403, '');
             if (anchor) throw new SbNetworkError('rpc timed out');
             return first.write(args);
-        } }, hooks(), { writeJournal: journal, retryStepsMs: [5], pollFallbackMs: 600000, rpcTimeoutMs: 1000 });
+        } } as any, hooks() as any, { writeJournal: journal, retryStepsMs: [5], pollFallbackMs: 600000, rpcTimeoutMs: 1000 } as any);
         db.setTenantTopic('zoe:A'); db.setAuthed(true, 'project|user');
         await turn();
         await vi.waitFor(() => expect(db.recoveryState().recovering).toBeFalsy());
@@ -309,7 +309,7 @@ describe('Supabase ៖ anchor ដែលចម្លើយបាត់ មិន�
             if (fn === 'zoe_read') return second.read(args);
             if (fn === 'zoe_write_v2') return second.write(args);
             throw new Error('unexpected ' + fn);
-        } }, hooks(), { writeJournal: journal });
+        } } as any, hooks() as any, { writeJournal: journal } as any);
         db2.setTenantTopic('zoe:A'); db2.setAuthed(true, 'project|user');
         await turn();
         const later = await verdictOf(db2.set(db2.ref('zoew_settings/exchange_rate'), 4200));

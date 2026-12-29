@@ -13,6 +13,9 @@ import { refreshZtoPalmSession } from './zto-palm-login';
 import { deriveLookupSecretKey, hashPin, rememberLookupSecretKey, verifyStoredPin } from '../services/crypto';
 import { closeModal, openModalHelper } from '../ui/modal';
 import { showToast } from '../ui/toast';
+import type { RefName } from '../app/refs';
+
+type PinAction = (pin: string) => unknown;
 
 export const PIN_PROMPT_MESSAGES = {
     config: {
@@ -129,13 +132,13 @@ export const PIN_PROMPT_MESSAGES = {
     }
 };
 
-export function applyPinPromptText(promptKey) {
-    const texts = PIN_PROMPT_MESSAGES[promptKey] || PIN_PROMPT_MESSAGES.config;
+export function applyPinPromptText(promptKey: string) {
+    const texts = PIN_PROMPT_MESSAGES[promptKey as keyof typeof PIN_PROMPT_MESSAGES] || PIN_PROMPT_MESSAGES.config;
     viewState.pinPromptVerifyText = texts.verify;
     viewState.pinPromptSetupText = texts.setup;
 }
 
-export function requestPinBeforeConfig(targetAction, promptKey) {
+export function requestPinBeforeConfig(targetAction: PinAction | null, promptKey: string) {
     securityState.pinFlowGeneration++;
     securityState.pinTargetAction = targetAction || openConfigModal;
     applyPinPromptText(promptKey);
@@ -169,12 +172,12 @@ export function capturePinFlow(modalId = 'pinModal') {
 
 export const PIN_MIN_LENGTH = 6;
 
-function pinSetupProblem(text, field) {
+function pinSetupProblem(text: string, field: RefName) {
     viewState.pinSetupError = text;
     focusField(field);
 }
 
-export async function saveNewSecurityPin(event?) {
+export async function saveNewSecurityPin(event?: { preventDefault?(): void } | null) {
     if (event && typeof event.preventDefault === 'function') event.preventDefault();
     if (securityState.isVerifyingPin) return;
     const isCurrent = capturePinFlow('pinSetupModal');
@@ -237,7 +240,7 @@ export async function saveNewSecurityPin(event?) {
     (securityState.pinTargetAction || openConfigModal)(pinVal);
 }
 
-export function submitSecurityPinForm(event?) {
+export function submitSecurityPinForm(event?: { preventDefault(): void }) {
     if (event) event.preventDefault();
     verifySecurityPin();
 }
@@ -283,18 +286,18 @@ export async function verifySecurityPin() {
     }
 }
 
-async function keepLookupKeyInUse(key) {
+async function keepLookupKeyInUse(key: CryptoKey | null) {
     const held = securityState.lookupSecretKey;
     try {
         const iv = crypto.getRandomValues(new Uint8Array(12));
-        await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, held, iv));
+        await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key as CryptoKey, await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, held as CryptoKey, iv));
         return held;
     } catch (e) {
         return key;
     }
 }
 
-export async function unlockLookupSecretForPin(pin, savedPin, isCurrent) {
+export async function unlockLookupSecretForPin(pin: string, savedPin: string | null, isCurrent: () => boolean) {
     if (!isCurrent() || safeStoreGet(appLocalStore, 'zoew_security_pin_hash') !== savedPin) return false;
     const key = await keepLookupKeyInUse(await deriveLookupSecretKey(pin));
     if (!isCurrent() || safeStoreGet(appLocalStore, 'zoew_security_pin_hash') !== savedPin) return false;
@@ -304,7 +307,7 @@ export async function unlockLookupSecretForPin(pin, savedPin, isCurrent) {
     return true;
 }
 
-export async function completePinUnlock(pin, isCurrent = capturePinFlow(), savedPin = safeStoreGet(appLocalStore, 'zoew_security_pin_hash')) {
+export async function completePinUnlock(pin: string, isCurrent = capturePinFlow(), savedPin = safeStoreGet(appLocalStore, 'zoew_security_pin_hash')) {
     if (!await unlockLookupSecretForPin(pin, savedPin, isCurrent)) return false;
     if (!isCurrent() || safeStoreGet(appLocalStore, 'zoew_security_pin_hash') !== savedPin) return false;
     safeStoreRemove(appLocalStore, 'zoew_pin_fail_count');

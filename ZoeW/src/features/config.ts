@@ -17,6 +17,13 @@ import { canonicalServerUrl, isSupabaseConfig, looksLikeSupabaseConfig, normaliz
 import { rememberSetupInvite } from './account';
 import { closeModal, openModalHelper } from '../ui/modal';
 import { showLiveToast, showToast } from '../ui/toast';
+import type { BackendConfig } from '../services/backend-types';
+import type { LookupConfig } from '../services/lookup-types';
+
+type SetupLink = Omit<BackendConfig, 'supabaseUrl'> & { supabaseUrl?: string; dsn?: unknown; invite?: unknown; lookup?: ReturnType<typeof normalizeSetupLookup> };
+type SetupLinkResult = { parsed?: SetupLink; error?: 'not-link' | 'bad' };
+type ConfigFailure = { message?: unknown; missing?: string[] };
+type NormalizedConfig = { config: BackendConfig; extras: string[] };
 
 export function checkPinAndOpenConfig(isFirstTime = false) {
     if (isPinFlowPending()) return;
@@ -32,7 +39,7 @@ export function checkPinAndOpenConfig(isFirstTime = false) {
     }
 }
 
-export function savedConfigObject() {
+export function savedConfigObject(): BackendConfig | null {
     const savedConfig = safeStoreGet(appLocalStore, 'zoew_firebase_config');
     if (!savedConfig) return null;
     try {
@@ -43,7 +50,7 @@ export function savedConfigObject() {
     }
 }
 
-export function fillConfigFields(config) {
+export function fillConfigFields(config: BackendConfig) {
     if (isSupabaseConfig(config)) {
         viewState.configBackend = 'supabase';
         setFieldValue('sbUrlInput', String(config.supabaseUrl || ''));
@@ -72,7 +79,7 @@ export function openConfigModal() {
     openModalHelper('configModal');
 }
 
-export function selectConfigBackend(kind) {
+export function selectConfigBackend(kind: string) {
     viewState.configBackend = kind === 'supabase' ? 'supabase' : 'firebase';
 }
 
@@ -82,7 +89,7 @@ export function toggleConfigManual() {
 
 export function configInputText() {
     if (viewState.configBackend !== 'supabase') return fieldValue('firebaseConfigInput').trim();
-    const config: any = { supabaseUrl: fieldValue('sbUrlInput').trim(), supabaseKey: fieldValue('sbKeyInput').trim() };
+    const config: BackendConfig = { supabaseUrl: fieldValue('sbUrlInput').trim(), supabaseKey: fieldValue('sbKeyInput').trim() };
     const domain = fieldValue('sbDomainInput').trim();
     if (domain) config.loginDomain = domain;
     return JSON.stringify(config);
@@ -90,7 +97,7 @@ export function configInputText() {
 
 export const FIREBASE_CONFIG_KEYS = ['apiKey', 'authDomain', 'databaseURL', 'projectId', 'storageBucket', 'messagingSenderId', 'appId', 'measurementId'];
 
-export function stripJsCommentsOutsideStrings(source) {
+export function stripJsCommentsOutsideStrings(source: string) {
     let out = '';
     let quote = '';
     let i = 0;
@@ -130,7 +137,7 @@ export function stripJsCommentsOutsideStrings(source) {
     return out;
 }
 
-export function matchingBraceIndex(source, start) {
+export function matchingBraceIndex(source: unknown, start: unknown) {
     const text = typeof source === 'string' ? source : '';
     let from = Math.floor(Number(start));
     if (!Number.isFinite(from) || from < 0) from = 0;
@@ -159,7 +166,7 @@ export function matchingBraceIndex(source, start) {
     return -1;
 }
 
-export function extractFirebaseConfigObject(source) {
+export function extractFirebaseConfigObject(source: string) {
     const marker = /firebaseConfig\s*=\s*\{/.exec(source);
     if (marker) {
         const open = source.indexOf('{', marker.index);
@@ -178,7 +185,7 @@ export function extractFirebaseConfigObject(source) {
     return '';
 }
 
-export function firebaseObjectTextToJson(text) {
+export function firebaseObjectTextToJson(text: string) {
     let out = '';
     let quote = '';
     for (let i = 0; i < text.length; i++) {
@@ -213,10 +220,10 @@ export function firebaseObjectTextToJson(text) {
         .replace(/,(\s*[}\]])/g, '$1');
 }
 
-export function normalizeFirebaseConfig(raw) {
+export function normalizeFirebaseConfig(raw: unknown): NormalizedConfig {
     const text = String(raw === null || raw === undefined ? '' : raw).trim();
     if (!text) throw new Error('EMPTY');
-    let parsed = null;
+    let parsed: Record<string, unknown> | null = null;
     try {
         parsed = JSON.parse(text);
     } catch (strictErr) {
@@ -230,10 +237,10 @@ export function normalizeFirebaseConfig(raw) {
     }
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('NO_OBJECT');
     if (looksLikeSupabaseConfig(parsed)) return normalizeSupabaseConfig(parsed);
-    const config: any = {};
-    const extras = [];
+    const config: Record<string, string> = {};
+    const extras: string[] = [];
     Object.keys(parsed).forEach((key) => {
-        const value = parsed[key];
+        const value = (parsed as Record<string, unknown>)[key];
         if (FIREBASE_CONFIG_KEYS.indexOf(key) === -1) {
             extras.push(key);
             return;
@@ -245,7 +252,7 @@ export function normalizeFirebaseConfig(raw) {
     if (!config.apiKey) missing.push('apiKey');
     if (!config.databaseURL) missing.push('databaseURL');
     if (missing.length) {
-        const err: any = new Error('MISSING');
+        const err: Error & { missing?: string[] } = new Error('MISSING');
         err.missing = missing;
         throw err;
     }
@@ -253,9 +260,9 @@ export function normalizeFirebaseConfig(raw) {
     return { config: config, extras: extras };
 }
 
-export function firebaseConfigErrorMessage(err) {
-    const code = err && err.message ? err.message : '';
-    const missing = err && err.missing ? err.missing : [];
+export function firebaseConfigErrorMessage(err: unknown) {
+    const code = err && (err as ConfigFailure).message ? (err as ConfigFailure).message : '';
+    const missing = err && (err as ConfigFailure).missing ? (err as ConfigFailure).missing as string[] : [];
     if (code === 'EMPTY') return 'សូមបញ្ចូល Firebase Config!';
     const supabaseText = supabaseConfigErrorMessage(code);
     if (supabaseText) return supabaseText;
@@ -298,7 +305,7 @@ export function saveFirebaseConfig() {
     return true;
 }
 
-export function decodeSetupPayload(setupParam) {
+export function decodeSetupPayload(setupParam: unknown): SetupLink {
     if (typeof setupParam !== 'string' || setupParam.length > 32000) throw new Error('bad setup length');
     const json = decodeURIComponent(escape(atob(setupParam)));
     const parsed = JSON.parse(json);
@@ -314,7 +321,7 @@ export function decodeSetupPayload(setupParam) {
     return parsed;
 }
 
-export function applySetupPayload(parsed) {
+export function applySetupPayload(parsed: SetupLink) {
     const linkInvite = parsed.supabaseUrl && typeof parsed.invite === 'string' ? parsed.invite : '';
     const linkConfig = Object.assign({}, parsed);
     delete linkConfig.invite;
@@ -328,7 +335,7 @@ export function applySetupPayload(parsed) {
     setFieldValue('setupLinkInput', '');
 }
 
-export function setupParamFromText(text) {
+export function setupParamFromText(text: unknown) {
     const value = String(text === null || text === undefined ? '' : text).trim();
     if (!value) return '';
     try {
@@ -347,7 +354,7 @@ export function setupParamFromText(text) {
     }
 }
 
-export function parseSetupLinkText(text) {
+export function parseSetupLinkText(text: unknown): SetupLinkResult {
     const setupParam = setupParamFromText(text);
     if (!setupParam) return { error: 'not-link' };
     try {
@@ -357,8 +364,8 @@ export function parseSetupLinkText(text) {
     }
 }
 
-export function applySetupLinkText(text) {
-    const result: any = parseSetupLinkText(text);
+export function applySetupLinkText(text: string) {
+    const result = parseSetupLinkText(text);
     if (!result.parsed) {
         showToast("❌ Setup Link មិនត្រឹមត្រូវទេ!");
         return false;
@@ -369,7 +376,7 @@ export function applySetupLinkText(text) {
 export const OFFICIAL_SUPABASE_HOST = /\.supabase\.co$/i;
 export const OFFICIAL_FIREBASE_HOST = /\.(?:firebaseio\.com|firebasedatabase\.app)$/i;
 
-export function setupLinkSummary(parsed): ConfigLinkSummary {
+export function setupLinkSummary(parsed: SetupLink | null | undefined): ConfigLinkSummary {
     const supabase = !!(parsed && parsed.supabaseUrl);
     const lookupOnly = !!(parsed && parsed.lookup && !parsed.apiKey && !supabase);
     const lookupHost = parsed && parsed.lookup ? new URL(parsed.lookup.url).host : '';
@@ -396,20 +403,20 @@ export const SETUP_CODE_SHAPE_TEXT = 'កូដត្រូវមាន ១៦ �
 
 export const SETUP_CODE_WRONG_TEXT = 'កូដមិនត្រឹមត្រូវ ឬ Link ត្រូវបានកែ — សូមពិនិត្យកូដ ឬសុំ Link ថ្មីពីអ្នកលក់';
 
-export function connectPendingSetupLink(event?) {
+export function connectPendingSetupLink(event?: { preventDefault?(): void } | null) {
     if (event && typeof event.preventDefault === 'function') event.preventDefault();
     const link = viewState.configPendingLink;
     if (!link || !link.payload || !modalIsOpen('configModal')) return false;
-    return connectSetupPayload(link.payload, 'Setup Link', link.lookupHost ? fieldValue('setupLookupCodeInput') : undefined);
+    return connectSetupPayload(link.payload as SetupLink, 'Setup Link', link.lookupHost ? fieldValue('setupLookupCodeInput') : undefined);
 }
 
-function askSetupCode(parsed, codeError) {
+function askSetupCode(parsed: SetupLink, codeError: string) {
     viewState.configPendingLink = Object.assign(setupLinkSummary(parsed), { payload: parsed, codeError });
     focusField('setupLookupCodeInput');
     return false;
 }
 
-export function connectSetupPayload(parsed, source, code?) {
+export function connectSetupPayload(parsed: SetupLink, source: string, code?: string) {
     if (parsed && parsed.lookup) return connectLookupSetupPayload(parsed, source, code);
     viewState.configPendingLink = null;
     applySetupPayload(parsed);
@@ -423,12 +430,12 @@ export function connectSetupPayload(parsed, source, code?) {
     return true;
 }
 
-export async function connectLookupSetupPayload(parsed, source, typedCode?) {
+export async function connectLookupSetupPayload(parsed: SetupLink, source: string, typedCode?: string) {
     if (!modalIsOpen('configModal') || !securityState.lookupSecretKey) return false;
     const previousLink = viewState.configPendingLink;
     if (previousLink && previousLink.busy) return false;
     let lookup;
-    let backend;
+    let backend: BackendConfig | undefined;
     try {
         lookup = normalizeSetupLookup(parsed.lookup);
         if (parsed.apiKey || parsed.databaseURL || parsed.supabaseUrl || parsed.supabaseKey) {
@@ -475,7 +482,7 @@ export async function connectLookupSetupPayload(parsed, source, typedCode?) {
         const hadSecret = !!secret;
         secret = '';
         if (!current() || (hadSecret && !sealed)) return false;
-        const cfg: any = Object.assign({}, lookup, { url: lookup.url, headerValueEnc: keyInUrl ? null : sealed, autoSubmit: false });
+        const cfg: LookupConfig & { shop?: string; keyEnc?: unknown; secretParam?: unknown } = Object.assign({}, lookup, { url: lookup.url, headerValueEnc: keyInUrl ? null : sealed, autoSubmit: false });
         if (keyInUrl) cfg.urlKeyEnc = sealed;
         delete cfg.keyEnc;
         delete cfg.secretParam;
@@ -537,7 +544,7 @@ export function applySetupLinkFromInput() {
 let urlSetupLink: { payload: unknown; open: () => void } | null = null;
 
 function askPinForSetupLink() {
-    requestPinBeforeConfig(urlSetupLink.open, 'setupLink');
+    requestPinBeforeConfig((urlSetupLink as { open: () => void }).open, 'setupLink');
 }
 
 export function applySetupLinkFromUrl() {
@@ -554,7 +561,7 @@ export function applySetupLinkFromUrl() {
         return;
     }
 
-    let parsed;
+    let parsed: SetupLink;
     try {
         parsed = decodeSetupPayload(setupParam);
     } catch (e) {
@@ -582,7 +589,7 @@ export function setupLinkInUse() {
     return urlSetupLink && { pinWindow };
 }
 
-export function continueSetupLink(link) {
+export function continueSetupLink(link: { pinWindow?: string }) {
     if (link.pinWindow) openModalHelper(link.pinWindow);
     else askPinForSetupLink();
 }

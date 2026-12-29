@@ -73,7 +73,7 @@ it.each([['nobody else can decide it ➜ blocks instead', 'zoew_daily_revenue_co
   const dispatched: any[] = []; const second = lab(async (_ref: any, patch: any) => { dispatched.push(Object.fromEntries(Object.entries(patch).filter(([key]) => !key.startsWith(NATIVE_WRITE_RECEIPTS)))); });
   const verdict = await second.sdk.set(second.sdk.ref(second.db, 'zoew_settings/exchange_rate'), 4300).then(() => 'sent', (e: any) => e.code);
   const left = records(); resolve(undefined); await write;
-  expect({ verdict, dispatched, rows: left.length, blocked: nativeWriteRecoveryState(second.db).blocked })
+  expect({ verdict, dispatched, rows: left.length, blocked: nativeWriteRecoveryState(second.db as any).blocked })
     .toEqual(held ? { verdict: 'write_recovery_pending', dispatched: [], rows: 1, blocked: 1 } : { verdict: 'sent', dispatched: [{ 'zoew_settings/exchange_rate': 4300 }], rows: 0, blocked: 0 });
 });
 

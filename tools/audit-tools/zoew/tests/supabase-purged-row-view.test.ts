@@ -56,7 +56,7 @@ async function open(execute: (args: any, tries: number) => Promise<any>, status?
         return { seq: Math.max(args.p_since, ...rows.map((row) => row.s)), more: false, reset: false, tenant: 'A', now: Date.now(), rows };
     } };
     const hooks = { onListenerError: vi.fn(), onSynced: vi.fn(), onForbidden: vi.fn(), onTxOutcomeUnknown: vi.fn(), onWriteRecovery: vi.fn() };
-    const db: any = createSupabaseDatabase(transport, hooks, { writeJournal: createLocalWriteJournal(), registryPurge: helpers, retryStepsMs: [1], pollFallbackMs: 600000 });
+    const db: any = createSupabaseDatabase(transport as any, hooks as any, { writeJournal: createLocalWriteJournal(), registryPurge: helpers, retryStepsMs: [1], pollFallbackMs: 600000 });
     db.setTenantTopic(topic); db.setAuthed(true, scope);
     const bin: string[][] = [], registry: string[][] = [];
     db.onValue(db.ref(TRASH), (snap: any) => bin.push(Object.keys(snap.val() || {})));

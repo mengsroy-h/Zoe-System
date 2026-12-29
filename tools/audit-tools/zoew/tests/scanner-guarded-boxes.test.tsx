@@ -120,7 +120,7 @@ beforeEach(() => {
     scanned = [];
     h.ran.length = 0;
     localStorage.clear();
-    vi.spyOn(scanAction, 'triggerScanAction').mockImplementation((code: string) => { scanned.push(code); });
+    vi.spyOn(scanAction, 'triggerScanAction').mockImplementation(((code: string) => { scanned.push(code); }) as any);
     vi.spyOn(toast, 'showToast').mockImplementation((message: any) => { toasts.push(String(message)); return 0; });
     vi.spyOn(toast, 'reannounceOrShowToast').mockImplementation((message: any) => { toasts.push(String(message)); return 0; });
     saved = { auth: firebaseState.auth, trusted: firebaseState.serverClockTrusted, check: firebaseState.sessionExpiryCheck };

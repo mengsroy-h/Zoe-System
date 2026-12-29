@@ -11,6 +11,24 @@ import { PHONE_QUERY_PATTERN, phoneHasDigits, phoneQueryDigits } from './phone-s
 import { emptyViewMessage } from '../services/db-listeners';
 import { closeModal, openModalHelper } from '../ui/modal';
 import { explainZtoRestoreBlock, trashItemMisplaced, trashItemSentOut, trashRestoreBlockOf } from './zto-final-marks';
+import type { DeletedParcelRow, ParcelRow } from '../domain/parcel';
+import type { TrashReason } from '../domain/trash-reason';
+
+export type TrashFilter = '' | keyof typeof TRASH_FILTER_META;
+export type TrashGroup = {
+    key: string;
+    reason: TrashReason;
+    phone: string;
+    scanDate: string;
+    time: string;
+    items: DeletedParcelRow[];
+    codes: string[];
+    cod: number;
+    dod: number;
+    count: number;
+    total: number;
+    deletedAt: number;
+};
 
 export const TRASH_PAGE_ROWS = 20;
 
@@ -19,24 +37,24 @@ export const TRASH_FILTER_META = {
     kept: { note: 'បង្ហាញតែ ✅ យករួច + លុប', empty: 'គ្មានកញ្ចប់ «យករួច» ឬ «លុប» ក្នុងធុងសំរាមទេ' }
 };
 
-export function trashFilterOf(value) {
+export function trashFilterOf(value: unknown): TrashFilter {
     return value === 'deducted' || value === 'kept' ? value : '';
 }
 
-export function trashGroupInFilter(group, filter) {
+export function trashGroupInFilter(group: Pick<TrashGroup, 'reason'>, filter: string) {
     if (!filter) return true;
     const meta = TRASH_REASON_META[group && group.reason] || TRASH_REASON_META.delete;
     return (meta.deducted ? 'deducted' : 'kept') === filter;
 }
 
-export function trashDisplayReasonOf(item) {
+export function trashDisplayReasonOf(item: DeletedParcelRow): TrashReason {
     const reason = trashReasonOf(item);
     if (reason !== 'returned') return reason;
     if (trashItemMisplaced(item)) return 'misplaced';
     return trashItemSentOut(item) ? 'sent' : reason;
 }
 
-export function trashItemTotals(item) {
+export function trashItemTotals(item: ParcelRow | null | undefined) {
     const entries = barcodeEntriesOf(item && item.barcodes);
     let cod = 0;
     let dod = 0;
@@ -47,8 +65,8 @@ export function trashItemTotals(item) {
     return { cod: Math.round(cod * 100) / 100, dod: Math.round(dod * 100) / 100, count: entries.length };
 }
 
-export function trashItemCodes(item) {
-    const codes = [];
+export function trashItemCodes(item: ParcelRow | null | undefined) {
+    const codes: string[] = [];
     barcodeEntriesOf(item && item.barcodes).forEach(({ barcode }) => {
         const code = barcode && barcode.code;
         if (code && codes.indexOf(code) === -1) codes.push(code);
@@ -56,19 +74,19 @@ export function trashItemCodes(item) {
     return codes;
 }
 
-export function trashGroupKeyOf(item, reason) {
+export function trashGroupKeyOf(item: ParcelRow, reason: string) {
     return [reason, item.phone || '', item.scanDate || '', item.time || '']
         .map((part) => String(part).length + ':' + part).join('');
 }
 
-export function buildTrashGroups(items) {
-    const groups = [];
-    const byKey = new Map();
-    (Array.isArray(items) ? items : []).forEach((item) => {
+export function buildTrashGroups(items: unknown) {
+    const groups: TrashGroup[] = [];
+    const byKey = new Map<string, TrashGroup>();
+    (Array.isArray(items) ? items : []).forEach((item: DeletedParcelRow | null | undefined) => {
         if (!item || !item.id) return;
         const reason = trashDisplayReasonOf(item);
         const key = trashGroupKeyOf(item, reason);
-        let group = byKey.get(key);
+        let group = byKey.get(key) as TrashGroup;
         if (!group) {
             group = {
                 key: key, reason: reason, phone: item.phone || 'គ្មានលេខ',
@@ -96,18 +114,18 @@ export function buildTrashGroups(items) {
     return groups.sort((a, b) => b.deletedAt - a.deletedAt);
 }
 
-export function trashGroupMatchesQuery(group, query) {
+export function trashGroupMatchesQuery(group: TrashGroup, query: string) {
     if (!query) return true;
     if (String(group.phone).toLowerCase().indexOf(query) !== -1) return true;
     if (PHONE_QUERY_PATTERN.test(latinDigits(query)) && phoneHasDigits(group.phone, phoneQueryDigits(query))) return true;
     return group.codes.some((code) => trashCodeMatchesQuery(code, query));
 }
 
-function trashCodeMatchesQuery(code, query) {
+function trashCodeMatchesQuery(code: string, query: string) {
     return searchText(code).indexOf(query) !== -1;
 }
 
-function trashCodesFoundFirst(codes, query) {
+function trashCodesFoundFirst(codes: string[], query: string) {
     if (!query) return codes;
     return codes.filter((code) => trashCodeMatchesQuery(code, query)).concat(codes.filter((code) => !trashCodeMatchesQuery(code, query)));
 }
@@ -118,14 +136,14 @@ export function filterRecentlyDeleted() {
     renderRecentlyDeleted();
 }
 
-export function toggleTrashGroup(key?) {
+export function toggleTrashGroup(key?: string) {
     if (!key) return;
     if (expandedTrashGroups.has(key)) expandedTrashGroups.delete(key);
     else expandedTrashGroups.add(key);
     renderRecentlyDeleted();
 }
 
-export function toggleTrashReasonFilter(bucket?) {
+export function toggleTrashReasonFilter(bucket?: string) {
     const next = trashFilterOf(bucket);
     uiState.trashReasonFilter = trashFilterOf(uiState.trashReasonFilter) === next ? '' : next;
     uiState.trashRenderLimit = TRASH_PAGE_ROWS;
@@ -157,7 +175,7 @@ export function openRecentlyDeletedModal() {
     openModalHelper('recentlyDeletedModal');
 }
 
-export function renderTrashSummary(groups, query, filter = '') {
+export function renderTrashSummary(groups: TrashGroup[], query: string, filter = '') {
     uiState.trashSummary = buildTrashSummaryModel(groups, query, filter);
     uiState.touch();
 }
@@ -197,13 +215,13 @@ export function renderRecentlyDeleted() {
     uiState.touch();
 }
 
-export function promptRestoreDeletedItem(id?) {
+export function promptRestoreDeletedItem(id?: string) {
     const block = trashRestoreBlockOf(dataState.deletedItems.find((item) => item && item.id === id));
     if (block) {
         explainZtoRestoreBlock(block);
         return;
     }
-    uiState.pendingRestoreId = id;
+    uiState.pendingRestoreId = id as string;
     setModalDisplay('recentlyDeletedModal', 'none');
     openModalHelper('restoreWarningModal');
 }

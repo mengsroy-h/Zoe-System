@@ -60,9 +60,9 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 async function open(server: ReturnType<typeof fakeServer>, wait: (ms: number) => Promise<unknown> = sleep) {
     const unknown: string[] = [];
-    const db = createSupabaseDatabase(server.transport, {
+    const db = createSupabaseDatabase(server.transport as any, {
         onListenerError: () => {}, onSynced: () => {}, onForbidden: () => {}, onTxOutcomeUnknown: (p: string[]) => { unknown.push(p.join('/')); }
-    }, { retryStepsMs: [5, 10, 20], pollFallbackMs: 600000, rpcTimeoutMs: 1000 });
+    } as any, { retryStepsMs: [5, 10, 20], pollFallbackMs: 600000, rpcTimeoutMs: 1000 });
     db.setTenantTopic('zoe:t1');
     db.setAuthed(true, 'scope');
     let fired = false;
@@ -135,8 +135,8 @@ describe('Supabase CAS ៖ ចម្លើយបាត់ ➜ រង់ចាំ
     it('⛔ A444 ចម្លើយបាត់ រួចប្តូរហាង ➜ unknown រាយការណ៍ជាមួយ topic របស់ transaction (ហាងចាស់) ⛔ មិនមែនហាងដែលចូលពេលរាយការណ៍', async () => {
         const server = fakeServer();
         const reports: any[] = [];
-        const db = createSupabaseDatabase(server.transport, { onListenerError: () => {}, onSynced: () => {}, onForbidden: () => {},
-            onTxOutcomeUnknown: (p: string[], topic?: string) => { reports.push([p.join('/'), topic]); } }, { retryStepsMs: [5, 10, 20], pollFallbackMs: 600000, rpcTimeoutMs: 1000 });
+        const db = createSupabaseDatabase(server.transport as any, { onListenerError: () => {}, onSynced: () => {}, onForbidden: () => {},
+            onTxOutcomeUnknown: (p: string[], topic?: string) => { reports.push([p.join('/'), topic]); } } as any, { retryStepsMs: [5, 10, 20], pollFallbackMs: 600000, rpcTimeoutMs: 1000 });
         db.setAuthed(true, 'scope');
         db.setTenantTopic('zoe:t1');
         let fired = false;
@@ -190,7 +190,7 @@ describe('Supabase CAS ៖ ចម្លើយបាត់ ➜ រង់ចាំ
             const result = await transaction;
             expect(result.committed).toBe(true);
             expect(result.snapshot.val()).toEqual(proposed);
-            expect(db.snapshotState().docs['tx/a'].v).toEqual({ n: 2 });
+            expect((db.snapshotState().docs['tx/a'] as any).v).toEqual({ n: 2 });
             expect(seen.at(-1)).toEqual({ n: 2 });
         } finally {
             release(landed);

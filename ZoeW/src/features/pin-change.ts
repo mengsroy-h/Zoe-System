@@ -59,7 +59,7 @@ export function drawerChangePinFlow() {
     });
 }
 
-export function openChangePinModal(pin?) {
+export function openChangePinModal(pin?: unknown) {
     const savedHash = safeStoreGet(appLocalStore, PIN_HASH_KEY);
     if (!savedHash || typeof pin !== 'string' || !pin) return;
     changeSession = { savedHash, oldKey: deriveLookupSecretKey(pin), oldSheetKey: deriveSheetImportKey(pin), openedAt: Date.now() };
@@ -106,8 +106,8 @@ async function resealFields(raw: string | null, fields: string[], oldKey: Crypto
 }
 
 function writeRaw(key: string, value: string | null) {
-    if (value === null) appLocalStore!.removeItem(key);
-    else appLocalStore!.setItem(key, value);
+    if (value === null) (appLocalStore as Storage).removeItem(key);
+    else (appLocalStore as Storage).setItem(key, value);
 }
 
 async function revertSignJobs(pairs: SignReseal[]) {
@@ -196,7 +196,7 @@ async function catchUpSignJobs(oldKey: CryptoKey, newKey: CryptoKey) {
     } catch (e) {}
 }
 
-export async function saveChangedSecurityPin(event?) {
+export async function saveChangedSecurityPin(event?: { preventDefault?(): void } | null) {
     if (event && typeof event.preventDefault === 'function') event.preventDefault();
     const session = changeSession;
     if (!session || changeInFlight || !modalIsOpen('changePinModal')) return;

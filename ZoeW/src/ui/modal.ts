@@ -11,7 +11,7 @@ import { hidePhoneSuggestions } from '../features/phone-suggest';
 import { cancelZtoPalmLogin } from '../features/zto-palm-login';
 import { askInApp, dropAsk } from './ask';
 
-export function openModalHelper(modalId) {
+export function openModalHelper(modalId: string) {
     uiState.isModalOpen = true;
     hidePhoneSuggestions();
     setModalDisplay(modalId, 'flex');
@@ -38,7 +38,7 @@ export function onScanVideoPause() {
     }, 150);
 }
 
-export function closeModal(modalId?) {
+export function closeModal(modalId?: string | null) {
     if (modalId === 'activationModal' || !modalId) {
         cancelLicenseInvitation();
         viewState.seatEnrollmentEpoch++;

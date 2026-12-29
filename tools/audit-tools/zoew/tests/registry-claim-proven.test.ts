@@ -65,9 +65,9 @@ function fakeServer() {
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 async function openSupabase(server: ReturnType<typeof fakeServer>) {
-    const db: any = createSupabaseDatabase(server.transport, {
+    const db: any = createSupabaseDatabase(server.transport as any, {
         onListenerError: () => {}, onSynced: () => {}, onForbidden: () => {}, onTxOutcomeUnknown: () => {}
-    }, { retryStepsMs: [5, 10, 20], pollFallbackMs: 600000, rpcTimeoutMs: 1000 });
+    } as any, { retryStepsMs: [5, 10, 20], pollFallbackMs: 600000, rpcTimeoutMs: 1000 });
     db.setTenantTopic('zoe:t1');
     db.setAuthed(true, 'scope');
     let fired = false;
@@ -76,7 +76,7 @@ async function openSupabase(server: ReturnType<typeof fakeServer>) {
     expect(fired).toBe(true);
     const sdk = { ref: (d: any, path: string) => d.ref(path), runTransaction: (ref: any, fn: any) => ref._db.runTransaction(ref, fn) };
     firebaseState.db = db;
-    firebaseState.fb = withTransactionOutcomeResolution(sdk) as any;
+    firebaseState.fb = withTransactionOutcomeResolution(sdk as any) as any;
     firebaseState.authGeneration++;
     return db;
 }

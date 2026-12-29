@@ -126,8 +126,8 @@ it('ជ្រើសរូប QR ថ្មី៖ FileReader ចាស់មកយ
     });
     const newerDecode = deferred<string>();
     decode.mockReturnValueOnce(newerDecode.promise).mockResolvedValueOnce('old setup');
-    decodeConfigQrImage({ target: { files: [new Blob(['old'])] } });
-    decodeConfigQrImage({ target: { files: [new Blob(['new'])] } });
+    decodeConfigQrImage({ target: { files: [new Blob(['old'])] } } as any);
+    decodeConfigQrImage({ target: { files: [new Blob(['new'])] } } as any);
     readers[1].onload({ target: { result: 'new-image' } }); await turn();
     expect(connect).not.toHaveBeenCalled();
     readers[0].onload({ target: { result: 'old-image' } }); await turn();
@@ -142,7 +142,7 @@ it.each([[true, 1], [false, 0]])('រូប QR ដែលឧបករណ៍អា
     const readers: any[] = [];
     vi.stubGlobal('FileReader', class { onload: any; onerror: any; readAsDataURL() { readers.push(this); } });
     uiState.modalDisplay = { configModal: 'flex' };
-    decodeConfigQrImage({ target: { files: [new Blob(['broken'])] } });
+    decodeConfigQrImage({ target: { files: [new Blob(['broken'])] } } as any);
     if (!open) uiState.modalDisplay = {};
     readers[0].onerror(); await turn();
     expect(toast).toHaveBeenCalledTimes(told);
@@ -158,10 +158,10 @@ it.each(['current', 'closed', 'stale-error'] as const)('រូប QR៖ %s រ�
     const { loadScratchImage } = await import('../../../../ZoeW/src/platform/document-io');
     vi.mocked(loadScratchImage).mockImplementation((_url: any, loaded: any) => { const img = { naturalWidth: 640, naturalHeight: 480 } as HTMLImageElement; loaded(img); return img; });
     decode.mockResolvedValue('valid setup');
-    decodeConfigQrImage({ target: { files: [new Blob(['first'])] } });
+    decodeConfigQrImage({ target: { files: [new Blob(['first'])] } } as any);
     if (mode === 'closed') uiState.modalDisplay = {};
     if (mode === 'stale-error') {
-        decodeConfigQrImage({ target: { files: [new Blob(['second'])] } });
+        decodeConfigQrImage({ target: { files: [new Blob(['second'])] } } as any);
         readers[0].onerror(); await turn();
         expect(toast).not.toHaveBeenCalled();
         readers[1].onload({ target: { result: 'second-image' } });

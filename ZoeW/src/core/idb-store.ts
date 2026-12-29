@@ -1,7 +1,7 @@
-export function openIdbStore(name, storeName, getFactory, armDeadline) {
+export function openIdbStore(name: string, storeName: string, getFactory: () => IDBFactory | null | undefined, armDeadline: (done: (value: null) => void) => boolean): Promise<IDBDatabase | null> {
     return new Promise((resolve) => {
         let settled = false;
-        const done = (value) => { if (!settled) { settled = true; resolve(value); } };
+        const done = (value: IDBDatabase | null) => { if (!settled) { settled = true; resolve(value); } };
         if (!armDeadline(done)) { done(null); return; }
         try {
             const factory = getFactory();

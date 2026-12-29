@@ -22,7 +22,7 @@ import { showToast } from '../ui/toast';
 import { moneyEditBlockText } from './data-source';
 import { SCAN_MONEY_MAX } from './scan-action';
 
-export function isMonthKeyRetained(ymKey) {
+export function isMonthKeyRetained(ymKey: string) {
     const keys = new Set(Object.keys(dataState.monthlyRevenueData));
     keys.add(ymKey);
     const latestThreeKeys = Array.from(keys).sort().reverse().slice(0, 3);
@@ -98,9 +98,9 @@ export async function submitManualAdjustment(oldMonthAgreed = '') {
     if (dailyScopeLoaded(dateVal) && !dbListenerViewIsStale(DB_LISTENER_KEY_DAILY_REVENUE)) {
         const day = dataState.dailyRevenueData[dateVal] || {};
         const tooLow = ([
-            { field: 'manualCodChangeInput', change: codChange, stored: statsMoney(day.codDollar), text: (value) => 'COD $' + value.toFixed(2) },
-            { field: 'manualDodChangeInput', change: dodChange, stored: statsMoney(day.dodDollar), text: (value) => 'DOD $' + value.toFixed(2) },
-            { field: 'manualCountChangeInput', change: countChange, stored: statsCount(day.totalCount), text: (value) => value + ' កញ្ចប់' }
+            { field: 'manualCodChangeInput', change: codChange, stored: statsMoney(day.codDollar), text: (value: number) => 'COD $' + value.toFixed(2) },
+            { field: 'manualDodChangeInput', change: dodChange, stored: statsMoney(day.dodDollar), text: (value: number) => 'DOD $' + value.toFixed(2) },
+            { field: 'manualCountChangeInput', change: countChange, stored: statsCount(day.totalCount), text: (value: number) => value + ' កញ្ចប់' }
         ] as const).find(({ change, stored }) => Math.round((stored + change) * 100) < 0);
         if (tooLow) {
             showToast('⚠️ ថ្ងៃ ' + dateVal + ' មានតែ ' + tooLow.text(tooLow.stored) + ' — ដក ' + tooLow.text(-tooLow.change) + ' មិនបានទេ។ សូមពិនិត្យលេខ ហើយរក្សាទុកម្តងទៀត។');
@@ -190,7 +190,7 @@ watchDailyArchive(() => {
     if (modalIsOpen('dailyStatsModal')) renderDailyStatsView();
 });
 
-function collectedCloserLabel(closer) {
+function collectedCloserLabel(closer: string) {
     if (closer === COLLECTED_CLOSER_ZTO) return { name: 'បិទតាម ZTO ស្វ័យប្រវត្តិ', detail: 'ZTO បិទបញ្ជីរួច', known: false, editable: false };
     if (closer === COLLECTED_CLOSER_UNKNOWN) return { name: 'មិនដឹងទូរស័ព្ទ', detail: 'គ្មានព័ត៌មានទូរស័ព្ទ', known: false, editable: false };
     const tail = '••' + closer.slice(-4);
@@ -215,7 +215,7 @@ const SHOP_DEVICE_LABEL_RESULT_TEXT: Record<string, string> = {
 
 const shopDeviceLabelSaving = { closer: '' };
 
-export async function renameShopDevice(closer) {
+export async function renameShopDevice(closer: unknown) {
     const key = typeof closer === 'string' ? closer : '';
     if (!shopDeviceCanLabel(key) || shopDeviceLabelSaving.closer) return;
     const current = collectedCloserLabel(key);

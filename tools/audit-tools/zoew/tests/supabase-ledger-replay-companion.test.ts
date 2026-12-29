@@ -61,7 +61,7 @@ const makeJournal = () => {
 };
 
 async function open(server: ReturnType<typeof fakeServer>, journal: any, waitForListener = true, onTxOutcomeUnknown = () => {}) {
-    const db = createSupabaseDatabase(server.transport, { onListenerError: () => {}, onSynced: () => {}, onForbidden: () => {}, onTxOutcomeUnknown },
+    const db = createSupabaseDatabase(server.transport as any, { onListenerError: () => {}, onSynced: () => {}, onForbidden: () => {}, onTxOutcomeUnknown } as any,
         { retryStepsMs: [5, 10, 600000], pollFallbackMs: 600000, rpcTimeoutMs: 1000, writeJournal: journal,
             ledgerCompanion: LEDGER_COMPANION_RULES });
     db.setTenantTopic('zoe:t1');
@@ -165,10 +165,10 @@ it.each(['apply', 'undo'] as const)('បិទ session ក្រោយសម្�
     server.set(ITEM, item(mode === 'apply' ? 15 : 10));
     server.set(LEDGER, mode === 'apply' ? before : after);
     let stopped = false;
-    const interrupted = createSupabaseDatabase(server.transport, { onListenerError: () => {}, onSynced: () => {}, onForbidden: () => {}, onTxOutcomeUnknown: () => {},
-        onWriteRecovery: () => { stopped = true; interrupted.close('reload'); } },
+    const interrupted = createSupabaseDatabase(server.transport as any, { onListenerError: () => {}, onSynced: () => {}, onForbidden: () => {}, onTxOutcomeUnknown: () => {},
+        onWriteRecovery: () => { stopped = true; interrupted.close('reload'); } } as any,
     { retryStepsMs: [5], pollFallbackMs: 600000, writeJournal: journal,
-        ledgerCompanion: LEDGER_COMPANION_RULES });
+        ledgerCompanion: LEDGER_COMPANION_RULES } as any);
     interrupted.setTenantTopic('zoe:t1'); interrupted.setAuthed(true, 'scope');
     for (let i = 0; i < 100 && !stopped; i++) await wait(5);
     interrupted.close('test');
@@ -440,9 +440,9 @@ it.each(cases)('$name', async ({birth,price,applied,legacy,trash,expected}:any) 
     const retired=new Promise<void>(resolve=>{complete=resolve;});
     const remove=journal.remove;
     journal.remove=(s,t,id)=>{const result=remove(s,t,id);if(!journal.rows.size)complete();return result;};
-    const db=createSupabaseDatabase(server.transport,{onListenerError:()=>{},onSynced:()=>{},onForbidden:()=>{},onTxOutcomeUnknown:()=>{}},
+    const db=createSupabaseDatabase(server.transport as any,{onListenerError:()=>{},onSynced:()=>{},onForbidden:()=>{},onTxOutcomeUnknown:()=>{}} as any,
         {retryStepsMs:[5],pollFallbackMs:600000,rpcTimeoutMs:1000,writeJournal:journal,
-            ledgerCompanion:LEDGER_COMPANION_RULES});
+            ledgerCompanion:LEDGER_COMPANION_RULES} as any);
     try {
         db.setTenantTopic('zoe:t1');db.setAuthed(true,'scope');
         await retired;

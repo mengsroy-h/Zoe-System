@@ -73,7 +73,7 @@ beforeEach(() => {
     appLocalStore.setItem('zoew_firebase_config', JSON.stringify(options));
     firebaseState.firebaseConfig = options as any;
     acceptFixtureSession();
-    resetServerClock(); acceptServerClockOffset(1, { epochMs: NOW, wallMs: Date.now(), monotonicMs: performance.now() }, false);
+    resetServerClock(); acceptServerClockOffset(1, { epochMs: NOW, wallMs: Date.now(), monotonicMs: performance.now() } as any, false);
     firebaseState.sessionExpiryCheck = 'live';
     appLocalStore.setItem('zoew_lookup_api_config', JSON.stringify({ enabled: true, fastMode: true,
         url: window.location.origin + '/.netlify/functions/zto-order-detail?barcode={barcode}' }));

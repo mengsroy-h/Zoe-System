@@ -99,7 +99,7 @@ function rawSdk() {
 }
 function sdk() {
     const raw = rawSdk();
-    return { ...raw, runTransaction: (r: any, up: any, opts?: any) => runTransactionResolved(raw, r, up, opts) };
+    return { ...raw, runTransaction: (r: any, up: any, opts?: any) => runTransactionResolved(raw as any, r, up, opts) };
 }
 const SCAN_DAY = () => getFormattedDate(new Date(NOW - DAYS9));
 function item(id: string, codes: string[]) {

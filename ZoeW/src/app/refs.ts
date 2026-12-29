@@ -188,7 +188,7 @@ export function typeIntoElement(target: Element | null, text: string): boolean {
 
 function putNativeValue(el: HTMLElement, value: string): void {
     const owner = el.tagName === 'SELECT' ? HTMLSelectElement : el.tagName === 'TEXTAREA' ? HTMLTextAreaElement : HTMLInputElement;
-    Object.getOwnPropertyDescriptor(owner.prototype, 'value')!.set!.call(el, value);
+    (Object.getOwnPropertyDescriptor(owner.prototype, 'value') as { set(this: HTMLElement, value: string): void }).set.call(el, value);
 }
 
 export function untypeFromElement(target: Element | null, typedValue: string, previous: string): boolean {

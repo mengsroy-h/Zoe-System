@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import { runInNewContext } from 'node:vm';
 import { webcrypto } from 'node:crypto';
 import { parse } from 'acorn';
+import ts from 'typescript';
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { normalizeSetupLookup, decryptSetupLookup } from '../../../../ZoeW/src/services/setup-lookup';
 import { applySetupLinkFromUrl, applySetupLinkText, connectSetupPayload, decodeSetupPayload, SETUP_CODE_MISSING_TEXT, SETUP_CODE_SHAPE_TEXT, SETUP_CODE_WRONG_TEXT } from '../../../../ZoeW/src/features/config';
@@ -58,7 +59,7 @@ function producerHarness() {
     return { ctx, element, writes };
 }
 
-const zoewSetupSource = readFileSync(resolve(__dirname, '../../../../ZoeW/src/services/setup-lookup.ts'), 'utf8');
+const zoewSetupSource = ts.transpileModule(readFileSync(resolve(__dirname, '../../../../ZoeW/src/services/setup-lookup.ts'), 'utf8'), { compilerOptions: { target: ts.ScriptTarget.ESNext } }).outputText;
 function secretWordLists(text: string) {
     const start = text.indexOf('function lookupSetupSecretName(');
     const end = text.indexOf('\n}\n', start);

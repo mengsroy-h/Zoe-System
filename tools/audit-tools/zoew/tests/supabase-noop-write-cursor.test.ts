@@ -74,7 +74,7 @@ function engine(sendStartSeq: boolean) {
 
 async function scenario(sendStartSeq: boolean) {
     const fake = engine(sendStartSeq);
-    const db: any = createSupabaseDatabase(fake.transport, hooks(), { deltaPull: true, pollFallbackMs: 600000, retryStepsMs: [10], rpcTimeoutMs: 5000 });
+    const db: any = createSupabaseDatabase(fake.transport as any, hooks() as any, { deltaPull: true, pollFallbackMs: 600000, retryStepsMs: [10], rpcTimeoutMs: 5000 });
     let view: any = null;
     db.onValue(db.ref('zoew_settings'), (snap: any) => { view = snap.val(); });
     try {

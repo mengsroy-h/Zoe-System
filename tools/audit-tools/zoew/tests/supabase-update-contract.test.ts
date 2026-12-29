@@ -11,6 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import * as rtdb from '../../../../ZoeW/src/services/supabase-rtdb';
 import { SB_AUTH_STORAGE_KEY, createSupabaseTransport } from '../../../../ZoeW/src/services/supabase-transport';
+import { plainSource } from './helpers/plain-source';
 
 const URL = 'https://abcdefghijklmnopqrst.supabase.co';
 const PER_WRITE: number = (rtdb as any).SB_OPS_PER_WRITE;
@@ -48,7 +49,7 @@ async function openDb() {
     local.setItem(SB_AUTH_STORAGE_KEY, JSON.stringify({ access_token: 'live.token.x', refresh_token: 'r', token_type: 'bearer', expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, user: { id: 'u1', email: 'a@users.zoew.invalid', aud: 'authenticated' } }));
     const transport = createSupabaseTransport({ supabaseUrl: URL, supabaseKey: 'sb_publishable_test' }, { fetch: backend.fetch, localStorage: local, sessionStorage: memStore(), fetchTimeoutMs: 2000 });
     transport.subscribe = () => () => {};
-    const db = rtdb.createSupabaseDatabase(transport, { onListenerError: () => {}, onSynced: () => {}, onForbidden: () => {}, onTxOutcomeUnknown: () => {} },
+    const db = rtdb.createSupabaseDatabase(transport, { onListenerError: () => {}, onSynced: () => {}, onForbidden: () => {}, onTxOutcomeUnknown: () => {} } as any,
         { retryStepsMs: [5, 10, 20], pollFallbackMs: 600000, rpcTimeoutMs: 1000 });
     db.setTenantTopic('zoe:t1');
     db.setAuthed(true, 'scope');
@@ -129,7 +130,9 @@ function updateCallers() {
             const full = path.join(dir, e.name);
             if (e.isDirectory()) { walk(full); continue; }
             if (!/\.tsx?$/.test(e.name) || /supabase-/.test(e.name)) continue;
-            const text = fs.readFileSync(full, 'utf8');
+            const raw = fs.readFileSync(full, 'utf8');
+            if (!raw.includes('.update')) continue;
+            const text = plainSource(raw, full);
             const re = /\b(?:fb|sdk|api)\.update\(/g;
             let m;
             while ((m = re.exec(text))) {
@@ -167,7 +170,9 @@ describe('SUPABASE-6 ៖ អ្នកហៅ fb.update( គ្រប់កន្�
                 if (e.isDirectory()) { walk(full); continue; }
                 if (!/\.tsx?$/.test(e.name) || /supabase-/.test(e.name)) continue;
                 const relative = path.relative(SRC, full).replace(/\\/g, '/');
-                const text = overrides[relative] ?? fs.readFileSync(full, 'utf8');
+                const raw = overrides[relative] ?? fs.readFileSync(full, 'utf8');
+                if (!raw.includes('.increment')) continue;
+                const text = plainSource(raw, full);
                 for (const m of text.matchAll(/\b(?:fb|sdk|api)\.increment\(/g)) {
                     const fns = [...text.slice(0, m.index).matchAll(/(?:^|\n)(?:export\s+)?(?:async\s+)?function\s+([A-Za-z0-9_]+)\s*\(/g)];
                     withInc.add(relative + '#' + (fns.length ? fns[fns.length - 1][1] : '?'));
@@ -193,7 +198,7 @@ describe('SUPABASE-6 ៖ អ្នកហៅ fb.update( គ្រប់កន្�
     });
 
     it.each([
-        ['sdk', 'cleanupEventAt'], ['api', 'cleanupEventAt'],
+        ['sdk', 'cleanupEventAt'], ['api', 'cleanupEventAt'], ['(firebaseState.fb as BackendSdk)', 'cleanupEventAt'],
         ['sdk', 'cleanupScanDateOf'], ['api', 'cleanupScanDateOf']
     ])('mutation ៖ %s.increment ក្នុង %s ត្រូវបានរកឃើញ ហើយមិនទទួលជា BOUNDED', (receiver, caller) => {
         const file = 'domain/cleanup.ts', original = fs.readFileSync(path.join(SRC, file), 'utf8');

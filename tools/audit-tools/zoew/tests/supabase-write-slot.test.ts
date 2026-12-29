@@ -38,7 +38,7 @@ function shop() {
             return { ok: true, seq, startSeq: seq - 1, now: Date.now(), docs: args.p_ops.map((op: any) => ({ r: op.p[0], k: op.p[1], v: op.v, s: seq })) };
         }
     };
-    const db: any = createSupabaseDatabase(transport, hooks(), { pollFallbackMs: 600000, rpcTimeoutMs: 600000, retryStepsMs: [5, 10] });
+    const db: any = createSupabaseDatabase(transport as any, hooks() as any, { pollFallbackMs: 600000, rpcTimeoutMs: 600000, retryStepsMs: [5, 10] });
     const signIn = async () => {
         db.setTenantTopic(TOPIC);
         db.setAuthed(true, SCOPE);

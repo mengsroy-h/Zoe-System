@@ -59,7 +59,7 @@ function churnMonth() {
     for (let i = 0; i <= LEDGER_OP_RING_MAX; i++) {
         const bucket = getAt(tree, [M, month()]);
         const token = 'op_churn' + String(i).padStart(6, '0');
-        tree = setAt(tree, [M, month()], { ...bucket, op: token, ops: ledgerOpRing(bucket, token) }) || {};
+        tree = setAt(tree, [M, month()], { ...(bucket as any), op: token, ops: ledgerOpRing(bucket as any, token) }) || {};
     }
     docSeq.set(M + '/' + month(), ++seq);
 }
@@ -135,7 +135,7 @@ async function openSession() {
     const journal = { put: (row: any) => { rows.set(row.opId, copy(row)); return true; },
         list: (scope: string, topic: string) => [...rows.values()].filter((row) => row.scope === scope && row.topic === topic).map(copy),
         remove: (_scope: string, _topic: string, id: string) => { rows.delete(id); return true; } };
-    const db: any = createSupabaseDatabase(engine(), hook, { writeJournal: journal, retryStepsMs: [5], pollFallbackMs: 600000 });
+    const db: any = createSupabaseDatabase(engine() as any, hook as any, { writeJournal: journal, retryStepsMs: [5], pollFallbackMs: 600000 } as any);
     const sdk: any = { __supabase: true, tenantScope: () => 'A', ref: (d: any, path?: string) => d.ref(path), get: (ref: any) => ref._db.get(ref),
         set: (ref: any, value: any) => ref._db.set(ref, value), update: (ref: any, values: any) => ref._db.update(ref, values),
         runTransaction: (ref: any, fn: any) => ref._db.runTransaction(ref, fn), increment: (delta: number) => new SbIncrement(delta) };
@@ -201,7 +201,7 @@ async function secondSession() {
     const later = await session.db.set(session.db.ref('zoew_settings/exchange_rate'), 4200).then(() => 'sent', (e: any) => e.code || e.message);
     const operation: any = Object.values(tree[OPS] || {})[0];
     return { blocked: session.db.recoveryState().blocked, later, phase: operation?.phase, money: money(), evidence: evidence().length, rows: journalRows().length,
-        registryOwned: getAt(tree, [R, CODE])?.intent === operation?.id };
+        registryOwned: (getAt(tree, [R, CODE]) as any)?.intent === operation?.id };
 }
 
 const BEFORE = [[10, 0, 1], [10, 0, 1]];

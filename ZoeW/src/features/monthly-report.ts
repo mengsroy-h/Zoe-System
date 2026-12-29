@@ -15,6 +15,29 @@ import { closeModal, openModalHelper } from '../ui/modal';
 import { getFilteredDataByDate } from '../ui/more-menu';
 import { showToast } from '../ui/toast';
 import { SHARE_CLOSED_NOTICE, saveWorkbook } from '../platform/file-output';
+import type { LedgerBucketView, PickupDayView } from '../domain/statistics';
+
+export type MonthlyReportDay = {
+    date: string;
+    count: number;
+    cod: number;
+    dod: number;
+    total: number;
+    collectedCod: number;
+    collectedDod: number;
+    collectedTotal: number;
+    pendingTotal: number;
+    picked: number;
+    customers: number;
+};
+export type MonthlyReport = {
+    month: string;
+    days: MonthlyReportDay[];
+    totals: Omit<MonthlyReportDay, 'date'> & { activeDays: number; pickupRate: number | null; collectedMeasurable: boolean; pickupMeasurable: boolean };
+    ledger: { cod: number; dod: number; count: number } | null;
+    mismatch: boolean;
+    loaded: boolean;
+};
 
 export const MONTHLY_REPORT_MONTH_PATTERN = /^\d{4}-\d{2}$/;
 
@@ -27,18 +50,18 @@ export const MONTHLY_REPORT_TEXT_COLUMN_INDEXES = [0];
 
 export const MONTHLY_REPORT_MONEY_TOLERANCE = 0.005;
 
-export function statsMonthOf(dateKey) {
+export function statsMonthOf(dateKey: unknown) {
     const key = String(dateKey === undefined || dateKey === null ? '' : dateKey);
     return PICKUP_DATE_KEY_PATTERN.test(key) ? key.substring(0, 7) : '';
 }
 
-export function statsCount(value) {
+export function statsCount(value: unknown) {
     return Math.round(statsPositive(value));
 }
 
 export function monthlyReportAvailableMonths() {
-    const months = {};
-    const safeMap = (map) => ((map && typeof map === 'object') ? map : {});
+    const months: Record<string, boolean> = {};
+    const safeMap = (map: object | null | undefined) => ((map && typeof map === 'object') ? map : {});
     [safeMap(dataState.dailyRevenueData), safeMap(dataState.dailyPickupData)].forEach((map) => {
         Object.keys(map).forEach((key) => {
             const ym = statsMonthOf(key);
@@ -51,9 +74,9 @@ export function monthlyReportAvailableMonths() {
     return Object.keys(months).sort().reverse();
 }
 
-export function buildMonthlyReport(ym) {
+export function buildMonthlyReport(ym: unknown): MonthlyReport {
     const month = MONTHLY_REPORT_MONTH_PATTERN.test(String(ym === undefined || ym === null ? '' : ym)) ? String(ym) : '';
-    const report = {
+    const report: MonthlyReport = {
         month: month,
         days: [],
         totals: {
@@ -70,12 +93,12 @@ export function buildMonthlyReport(ym) {
         report.loaded = false;
         return report;
     }
-    const revenueMap = (dataState.dailyRevenueData && typeof dataState.dailyRevenueData === 'object') ? dataState.dailyRevenueData : {};
-    const pickupMap = (dataState.dailyPickupData && typeof dataState.dailyPickupData === 'object') ? dataState.dailyPickupData : {};
+    const revenueMap: Partial<Record<string, LedgerBucketView>> = (dataState.dailyRevenueData && typeof dataState.dailyRevenueData === 'object') ? dataState.dailyRevenueData : {};
+    const pickupMap: Partial<Record<string, PickupDayView>> = (dataState.dailyPickupData && typeof dataState.dailyPickupData === 'object') ? dataState.dailyPickupData : {};
     const uncollectedMap = uncollectedValueByDate();
     report.totals.collectedMeasurable = collectedValueIsMeasurable(month);
     report.totals.pickupMeasurable = pickupStatsAreMeasurable(month);
-    const dates = {};
+    const dates: Record<string, boolean> = {};
     [revenueMap, pickupMap].forEach((map) => {
         Object.keys(map).forEach((key) => {
             if (statsMonthOf(key) === month) dates[key] = true;
@@ -140,7 +163,7 @@ export function buildMonthlyReport(ym) {
     return report;
 }
 
-export function monthlyReportRiel(dollar) {
+export function monthlyReportRiel(dollar: unknown) {
     return Math.round((Number(dollar) || 0) * dataState.exchangeRateRiel);
 }
 
@@ -148,10 +171,10 @@ export function monthlyReportFilenameBase() {
     return ('ZoeW_report_' + (uiState.monthlyReportMonth || 'month')).replace(/[^a-zA-Z0-9_\-]/g, '');
 }
 
-export function monthlyReportRows(report) {
+export function monthlyReportRows(report: MonthlyReport) {
     const measurable = !!(report && report.totals && report.totals.collectedMeasurable);
-    const cell = (value) => (measurable ? value : MONTHLY_REPORT_UNKNOWN);
-    const pick = (value) => (report.totals.pickupMeasurable ? value : MONTHLY_REPORT_UNKNOWN);
+    const cell = (value: number) => (measurable ? value : MONTHLY_REPORT_UNKNOWN);
+    const pick = (value: number) => (report.totals.pickupMeasurable ? value : MONTHLY_REPORT_UNKNOWN);
     const rows = report.days.map((d) => [d.date, d.count, cell(d.collectedCod), cell(d.collectedDod),
         cell(d.collectedTotal), cell(d.pendingTotal), d.total, pick(d.picked), pick(d.customers)]);
     const t = report.totals;
@@ -169,7 +192,7 @@ export function buildMonthlyReportView(month = uiState.monthlyReportMonth) {
     const totals = report.totals;
     const measurable = totals.collectedMeasurable;
     const picks = totals.pickupMeasurable;
-    const pickText = (n) => (picks ? n.toLocaleString() : MONTHLY_REPORT_UNKNOWN);
+    const pickText = (n: number) => (picks ? n.toLocaleString() : MONTHLY_REPORT_UNKNOWN);
     const tiles = [
         { tone: 'money-collected', label: '💵 ចំណូលសរុប (យករួច)', value: collectedMoneyText(totals.collectedTotal, measurable), sub: collectedRielText(totals.collectedTotal, measurable) },
         { tone: 'money-collected', label: 'COD (យករួច)', value: collectedMoneyText(totals.collectedCod, measurable), sub: collectedRielText(totals.collectedCod, measurable) },
@@ -236,7 +259,7 @@ watchDailyArchive(() => {
     renderMonthlyReport();
 });
 
-function monthlyReportArchivePending(report) {
+function monthlyReportArchivePending(report: MonthlyReport) {
     if (report.loaded) return false;
     requestDailyArchive();
     showToast(dailyArchiveNote() || ('⏳ ' + MONTHLY_REPORT_UNKNOWN));
@@ -253,7 +276,7 @@ export async function exportMonthlyReportAsExcel() {
     try {
         await loadScriptOnce('xlsx');
         const rows = monthlyReportRows(report);
-        const aoa = [MONTHLY_REPORT_HEADERS].concat(rows);
+        const aoa = ([MONTHLY_REPORT_HEADERS] as Array<Array<string | number>>).concat(rows);
         const ws = XLSX.utils.aoa_to_sheet(aoa);
         forceSheetTextCells(ws, rows.length, MONTHLY_REPORT_TEXT_COLUMN_INDEXES);
         ws['!cols'] = [{ wch: 12 }, { wch: 11 }, { wch: 14 }, { wch: 14 }, { wch: 15 },
@@ -276,7 +299,7 @@ export function exportMonthlyReportAsPDF() {
     closeModal('monthlyReportModal');
     const totals = report.totals;
     const measurable = totals.collectedMeasurable;
-    const pickText = (n) => (totals.pickupMeasurable ? n.toLocaleString() : MONTHLY_REPORT_UNKNOWN);
+    const pickText = (n: number) => (totals.pickupMeasurable ? n.toLocaleString() : MONTHLY_REPORT_UNKNOWN);
     uiState.pdfExportView = {
         title: 'ZoeW — របាយការណ៍អាជីវកម្មប្រចាំខែ ' + report.month,
         headers: MONTHLY_REPORT_HEADERS,

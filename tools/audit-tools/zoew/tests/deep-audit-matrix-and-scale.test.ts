@@ -284,7 +284,7 @@ function createDualBackend(kind: BackendKind, branch = '12345', actorUid = 'matr
             onSynced: () => {},
             onForbidden: () => {},
             onTxOutcomeUnknown: () => {}
-        }, { retryStepsMs: [5, 10, 20], pollFallbackMs: 600000, rpcTimeoutMs: 2000 });
+        } as any, { retryStepsMs: [5, 10, 20], pollFallbackMs: 600000, rpcTimeoutMs: 2000 });
         sbDb.setTenantTopic('zoe:t_' + branch);
         sbDb.setAuthed(true, liveShopScope());
         const wrappedFb = Object.assign(Object.create(sbDb), sbDb, {

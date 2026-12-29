@@ -12,13 +12,16 @@ import { barcodeAbandonIsRipe, barcodeEntriesOf, barcodeZtoSigned, itemHasRestor
 import { checkApkRelease } from './apk-update';
 import { barcodeHoldMs, barcodeOrigin } from './origin-probe';
 import { originCountry } from '../domain/origin-hold';
+import type { DeletedParcelRow, ParcelBarcode, ParcelRow } from '../domain/parcel';
 import { LICENSE_APP_CODE } from './license';
-import { markShopExpirySeen, refreshShopExpiryView } from './shop-expiry';
+import { markShopExpirySeen, refreshShopExpiryView, type ShopExpiryNotice } from './shop-expiry';
 import { trashDisplayReasonOf } from './trash';
 import { trashReasonOf } from '../domain/trash-reason';
 import { isNativeApp, nativeWebOrigin } from '../platform/native';
 import { dbListenerViewIsStale, emptyViewMessage } from '../services/db-listeners';
 import { fetchWithTimeout, linkIsFrugal, withTimeout } from '../services/network';
+type RawFeed = { items?: unknown } | null | undefined;
+type RawNotice = { id?: unknown; kind?: unknown; title?: unknown; body?: unknown; points?: unknown; version?: unknown; date?: unknown; at?: unknown } | null | undefined;
 
 export interface NotifyExpiryRow {
     key: string;
@@ -98,7 +101,7 @@ export const NOTIFY_EMPTY_REMOVED_TEXT = 'គ្មានកញ្ចប់ត�
 export const NOTIFY_GROUP_EXPIRY = 'notifyGroupExpiry';
 export const NOTIFY_GROUP_REMOVED = 'notifyGroupRemoved';
 
-export function hoursUntilAbandon(barcode, parentAt, now, holdMs?) {
+export function hoursUntilAbandon(barcode: ParcelBarcode | null | undefined, parentAt: number, now: number, holdMs?: number) {
     if (!barcode || barcode.isClosed || barcodeZtoSigned(barcode)) return -1;
     if (barcodeAbandonIsRipe(barcode, parentAt, now, holdMs)) return 0;
     for (let h = 1; h <= NOTIFY_EXPIRY_HOURS_MAX; h++) {
@@ -113,7 +116,7 @@ export const NOTIFY_SCHEDULE_MAX = 2000;
 
 export const NOTIFY_SCHEDULE_SEARCH_MAX = 64;
 
-export function abandonAtOf(barcode, parentAt, now, horizonMs, holdMs?) {
+export function abandonAtOf(barcode: ParcelBarcode | null | undefined, parentAt: number, now: number, horizonMs: number, holdMs?: number) {
     if (!barcode || barcode.isClosed || barcodeZtoSigned(barcode)) return -1;
     if (!isFinite(now) || !isFinite(horizonMs) || horizonMs <= 0) return -1;
     if (barcodeAbandonIsRipe(barcode, parentAt, now, holdMs)) return -1;
@@ -128,7 +131,7 @@ export function abandonAtOf(barcode, parentAt, now, horizonMs, holdMs?) {
     return hi;
 }
 
-function eachOpenParcel(history, now, visit) {
+function eachOpenParcel(history: ParcelRow[], now: number, visit: (item: ParcelRow, parentAt: number, barcodes: ParcelBarcode[]) => void) {
     const list = Array.isArray(history) ? history : [];
     for (let i = 0; i < list.length; i++) {
         const item = list[i];
@@ -164,7 +167,7 @@ function keepEarliestExpiry(times: number[], at: number) {
     times[index] = at;
 }
 
-export function expiryScheduleTimes(history, now): number[] {
+export function expiryScheduleTimes(history: ParcelRow[], now: number): number[] {
     const times: number[] = [];
     eachOpenParcel(history, now, (item, parentAt, barcodes) => {
         for (let j = 0; j < barcodes.length; j++) {
@@ -177,7 +180,7 @@ export function expiryScheduleTimes(history, now): number[] {
     return times.sort((a, b) => a - b);
 }
 
-export function nearExpiryView(history, now, stale): NotifyView {
+export function nearExpiryView(history: ParcelRow[], now: number, stale: boolean): NotifyView {
     const rows: NotifyExpiryRow[] = [];
     const phones = new Set();
     let packages = 0;
@@ -239,7 +242,7 @@ export function refreshNotifyView() {
     refreshShopExpiryView();
 }
 
-export function removedParcelsView(deleted, now, stale, seen): NotifyRemovedView {
+export function removedParcelsView(deleted: DeletedParcelRow[], now: number, stale: boolean, seen: string[]): NotifyRemovedView {
     const list = Array.isArray(deleted) ? deleted : [];
     const seenSet = new Set(Array.isArray(seen) ? seen : []);
     const rows: (NotifyRemovedRow & { at: number })[] = [];
@@ -284,12 +287,12 @@ export function refreshNotifyRemovedView() {
     uiState.notifyRemovedView = removedParcelsView(dataState.deletedItems, getServerNow(), stale, uiState.notifyRemovedSeenIds);
 }
 
-export function parseVersion(v) {
+export function parseVersion(v: unknown) {
     const m = /^(\d{1,4})\.(\d{1,5})\.(\d{1,6})$/.exec(String(v || '').trim());
     return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
 }
 
-export function compareVersions(a, b) {
+export function compareVersions(a: unknown, b: unknown) {
     const x = parseVersion(a);
     const y = parseVersion(b);
     if (!x || !y) return 0;
@@ -299,13 +302,13 @@ export function compareVersions(a, b) {
     return 0;
 }
 
-function cleanText(value) {
+function cleanText(value: unknown) {
     if (typeof value !== 'string') return '';
     return value.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '').trim().slice(0, NOTIFY_FEED_MAX_TEXT);
 }
 
-export function sanitizeFeed(raw): NotifyFeedItem[] | null {
-    const items = raw && Array.isArray(raw.items) ? raw.items : null;
+export function sanitizeFeed(raw: unknown): NotifyFeedItem[] | null {
+    const items = raw && Array.isArray((raw as NonNullable<RawFeed>).items) ? (raw as { items: RawNotice[] }).items : null;
     if (!items) return null;
     const out: NotifyFeedItem[] = [];
     const ids = new Set();
@@ -313,7 +316,7 @@ export function sanitizeFeed(raw): NotifyFeedItem[] | null {
         const it = items[i];
         if (!it || typeof it !== 'object') continue;
         const id = cleanText(it.id).slice(0, 80);
-        const kind = NOTIFY_FEED_KINDS.indexOf(it.kind) === -1 ? '' : it.kind;
+        const kind = NOTIFY_FEED_KINDS.indexOf(it.kind as string) === -1 ? '' : it.kind as string;
         const title = cleanText(it.title);
         if (!id || !kind || !title || ids.has(id)) continue;
         ids.add(id);
@@ -325,17 +328,17 @@ export function sanitizeFeed(raw): NotifyFeedItem[] | null {
     return out;
 }
 
-export function sanitizeSellerNotices(raw): NotifyFeedItem[] | null {
+export function sanitizeSellerNotices(raw: unknown): NotifyFeedItem[] | null {
     if (raw === null) return [];
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
     const out: NotifyFeedItem[] = [];
     const keys = Object.keys(raw).sort().reverse();
     for (let i = 0; i < keys.length && out.length < NOTIFY_SELLER_MAX_ITEMS; i++) {
         const key = keys[i];
-        const it = raw[key];
+        const it = (raw as Record<string, RawNotice>)[key];
         if (!it || typeof it !== 'object') continue;
         const id = cleanText(key).slice(0, 80);
-        const kind = NOTIFY_SELLER_KINDS.indexOf(it.kind) === -1 ? '' : it.kind;
+        const kind = NOTIFY_SELLER_KINDS.indexOf(it.kind as string) === -1 ? '' : it.kind as string;
         const title = cleanText(it.title).slice(0, NOTIFY_SELLER_TITLE_MAX);
         const at = typeof it.at === 'number' && isFinite(it.at) && it.at > 0 ? it.at : 0;
         if (!id || !kind || !title) continue;
@@ -352,7 +355,7 @@ export function sanitizeSellerNotices(raw): NotifyFeedItem[] | null {
     return out;
 }
 
-export function combinedNotifyFeed(fileFeed, sellerFeed): NotifyFeedItem[] {
+export function combinedNotifyFeed(fileFeed: NotifyFeedItem[], sellerFeed: NotifyFeedItem[]): NotifyFeedItem[] {
     const all = (Array.isArray(sellerFeed) ? sellerFeed : []).concat(Array.isArray(fileFeed) ? fileFeed : []);
     return all
         .map((it, i) => ({ it: it, i: i }))
@@ -370,7 +373,7 @@ export function sellerNoticesUrl() {
     }
 }
 
-export function latestFeedVersion(items) {
+export function latestFeedVersion(items: NotifyFeedItem[]) {
     let best = '';
     (Array.isArray(items) ? items : []).forEach((it) => {
         if (it && it.version && (!best || compareVersions(it.version, best) > 0)) best = it.version;
@@ -378,12 +381,12 @@ export function latestFeedVersion(items) {
     return best;
 }
 
-export function newerAppVersion(items) {
+export function newerAppVersion(items: NotifyFeedItem[]) {
     const latest = latestFeedVersion(items);
     return latest && compareVersions(latest, APP_VERSION) > 0 ? latest : '';
 }
 
-function readJson(key) {
+function readJson(key: string): unknown {
     try {
         const raw = safeStoreGet(appLocalStore, key);
         return raw ? JSON.parse(raw) : null;
@@ -397,7 +400,7 @@ export function loadNotifyDismissed() {
     uiState.notifyDismissedIds = Array.isArray(list) ? list.filter((x) => typeof x === 'string').slice(-NOTIFY_DISMISSED_MAX) : [];
 }
 
-export function visibleNotifyFeed(fileFeed, sellerFeed, dismissed): NotifyFeedItem[] {
+export function visibleNotifyFeed(fileFeed: NotifyFeedItem[], sellerFeed: NotifyFeedItem[], dismissed: string[]): NotifyFeedItem[] {
     const hidden = new Set(Array.isArray(dismissed) ? dismissed : []);
     return combinedNotifyFeed(fileFeed, sellerFeed).filter((it) => it && !hidden.has(it.id));
 }
@@ -418,11 +421,11 @@ export function loadNotifyRemovedSeen() {
     uiState.notifyRemovedSeenIds = Array.isArray(raw) ? raw.filter((id) => typeof id === 'string').slice(0, NOTIFY_REMOVED_SEEN_MAX) : [];
 }
 
-export function notifyGroupIsOpen(group) {
+export function notifyGroupIsOpen(group: string) {
     return viewState.drawerGroupsOpen.indexOf(group) !== -1;
 }
 
-export function toggleNotifyGroup(group?) {
+export function toggleNotifyGroup(group?: string) {
     if (group === NOTIFY_GROUP_REMOVED && uiState.notifyDrawerOpen && notifyGroupIsOpen(group)) markNotifyRemovedSeen();
     toggleDrawerGroup(group);
 }
@@ -454,19 +457,19 @@ export function loadCachedNotifyFeed() {
 
 export function loadCachedSellerNotices() {
     const cached = readJson(NOTIFY_SELLER_CACHE_KEY);
-    const items = cached && Array.isArray(cached.items) ? sanitizeFeed(cached) : null;
+    const items = cached && Array.isArray((cached as NonNullable<RawFeed>).items) ? sanitizeFeed(cached) : null;
     if (items && !uiState.notifySellerFeed.length) {
         uiState.notifySellerFeed = items.filter((it) => it.id.indexOf(NOTIFY_SELLER_ID_PREFIX) === 0 && !it.version
             && NOTIFY_SELLER_KINDS.indexOf(it.kind) !== -1);
     }
 }
 
-export function unseenFeedCount(items, seen) {
+export function unseenFeedCount(items: NotifyFeedItem[], seen: string[]) {
     const seenSet = new Set(Array.isArray(seen) ? seen : []);
     return (Array.isArray(items) ? items : []).filter((it) => it && !seenSet.has(it.id)).length;
 }
 
-export function notifyBadgeCount(view, items, seen, removed?, shopNotice?) {
+export function notifyBadgeCount(view: NotifyView | null, items: NotifyFeedItem[], seen: string[], removed?: NotifyRemovedView | null, shopNotice?: ShopExpiryNotice | null) {
     const expiring = view && view.measurable ? Number(view.packages) || 0 : 0;
     const removedNew = removed && removed.measurable ? Number(removed.unseen) || 0 : 0;
     const shopDue = shopNotice ? 1 : 0;
@@ -489,7 +492,7 @@ export function notifyFeedUrl() {
     return origin ? origin + NOTIFY_FEED_PATH : '';
 }
 
-function fetchFileFeed(url) {
+function fetchFileFeed(url: string) {
     if (!url) return Promise.resolve(false);
     return fetchWithTimeout(url, { cache: 'no-store', scope: 'page' }, NOTIFY_FEED_TIMEOUT_MS, 'Notify feed timed out',
         (res) => (res && res.ok ? res.json() : null))
@@ -503,7 +506,7 @@ function fetchFileFeed(url) {
         }, () => false);
 }
 
-function fetchSellerNotices(url) {
+function fetchSellerNotices(url: string) {
     if (!url) return Promise.resolve(false);
     return fetchWithTimeout(url, { cache: 'no-store', scope: 'page' }, NOTIFY_FEED_TIMEOUT_MS, 'Seller notices timed out',
         (res) => (res && res.ok ? res.json().then((data) => ({ data: data })) : null))
@@ -516,7 +519,7 @@ function fetchSellerNotices(url) {
         }, () => false);
 }
 
-export function fetchNotifyFeed(userAsked?, versionFeedOnly?) {
+export function fetchNotifyFeed(userAsked?: boolean, versionFeedOnly?: boolean) {
     if (uiState.notifyFeedInFlight) return Promise.resolve(false);
     if (!userAsked) {
         if ((navigator.onLine as boolean) === false || linkIsFrugal()) return Promise.resolve(false);
@@ -537,7 +540,7 @@ export function fetchNotifyFeed(userAsked?, versionFeedOnly?) {
 
 export function clearAppBadge() {
     try {
-        const nav: any = navigator;
+        const nav = navigator;
         if (nav && typeof nav.clearAppBadge === 'function') Promise.resolve(nav.clearAppBadge()).catch(() => {});
     } catch (e) {}
 }
@@ -560,10 +563,10 @@ export const APP_UPDATE_CHECK_WAIT_MAX = Math.ceil(NOTIFY_FEED_TIMEOUT_MS / APP_
 export function requestServiceWorkerUpdate(): Promise<boolean> {
     if (isNativeApp()) return Promise.resolve(false);
     try {
-        const sw: any = typeof navigator !== 'undefined' ? navigator.serviceWorker : null;
+        const sw = typeof navigator !== 'undefined' ? navigator.serviceWorker : null;
         if (!sw || typeof sw.getRegistration !== 'function') return Promise.resolve(false);
         return Promise.resolve(sw.getRegistration('./'))
-            .then((reg: any) => (reg && typeof reg.update === 'function' ? Promise.resolve(reg.update()).then(() => true) : false))
+            .then((reg) => (reg && typeof reg.update === 'function' ? Promise.resolve(reg.update()).then(() => true) : false))
             .catch(() => false);
     } catch (e) {
         return Promise.resolve(false);

@@ -104,9 +104,24 @@
 - **2.50.275 លើសេវាពិត**៖ Firebase hosted ៖ បើក App ➜ DevTools Network ឃើញ listener ចំណូល/«យករួច» ប្រចាំថ្ងៃទាញតែ ៣ ខែ · បើកស្ថិតិប្រចាំថ្ងៃ ឬរបាយការណ៍ខែចាស់ ➜ «⏳» រួចលេខពេញ · Supabase ៖ អេក្រង់ដដែល («⏳» រួចលេខពេញ · adapter នៅទាញឯកសារហាងទាំងអស់ដូចមុន ➜ មិនមែនការសន្សំការទាញ) · Netlify ពិត ៖ គណនី ZoeW គ្មានលេខសាខា + ZTO Login (Palm) ➜ សារ «សូមប្រាប់អ្នកលក់ឲ្យកំណត់លេខសាខា» ហើយ Login នៅរក្សាទុក។
 - **📜 លក្ខខណ្ឌប្រើប្រាស់ (2.50.282 · 2.50.301)**៖ iPhone និង Android ពិត ៖ ឧបករណ៍ថ្មី ឬ update ➜ ផ្ទាំងលក្ខខណ្ឌមុន Login · រមូរដល់ចប់ ➜ «យល់ព្រម» ➜ App boot · «មិនយល់ព្រម» ➜ «ចាកចេញ» (APK បង្រួម) · APK ៖ Back ➜ បិទសំណួរ ឬបង្រួម · បើកម្តងទៀត ➜ ផ្ទាំងបង្ហាញម្តងទៀត · ក្រោយយល់ព្រម បើក App លែងឃើញ · Dark mode អានបាន ទាំងម៉ោង និងថ្ម។
 - **ការផ្ទេរ backend តាមជម្រើស**៖ `tools/supabase-migrate/` ប្រើតែពេលអតិថិជន Firebase ចង់ប្ដូរ ហើយត្រូវ dry-run មុន។
-- **Strict mode សកល**៖ private RTDB/transport/env, hardware audio/scanner handles និង producer/raw parameters នៅត្រូវធ្វើតាម module មុនបើក global flags។ តំបន់ LOCK គោរពលក្ខខណ្ឌឧបករណ៍ពិតតាម [CLAUDE](../CLAUDE.md); មើល [ផែនការ TypeScript](zoew/TYPESCRIPT.md#២-ផ្លូវតឹងបន្តិចម្តងៗ)។
+- **Strict mode សកល**៖ ឯកសារជាប់សោ ១២ (ZTO ៧ · កាយវិការ និងរមូរ ៥) និង `src/sw` នៅមិនទាន់ឆ្លង type តឹង ➜ ការដាក់ type លើឯកសារជាប់សោត្រូវការសំណើម្ចាស់គម្រោង មុនបើក global flags។ តំបន់ LOCK គោរពលក្ខខណ្ឌឧបករណ៍ពិតតាម [CLAUDE](../CLAUDE.md); មើល [ផែនការ TypeScript](zoew/TYPESCRIPT.md#២-ផ្លូវតឹងបន្តិចម្តងៗ)។
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
+
+### ZoeW [2.50.327] — 2026-12-29 · 🧹 Type តឹងសម្រាប់កូដ App ទាំងមូល (ឥរិយាបថ App មិនប្តូរ)
+
+**ZoeW** (`zoew-v590` ➜ `zoew-v591`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ លុយ barcode «យករួច» និងលំដាប់សរសេរទៅ Server នៅដដែល ព្រោះ JavaScript ដែល build ចេញដូចដើម លើកលែងលេខកំណែ។
+
+- **`src/services`** និង **`src/features`** ៖ ១២០ ឯកសារឆ្លង `strictNullChecks` · `noImplicitAny` · `useUnknownInCatchVariables`។ ទិន្នន័យឆៅចូលជា `unknown`។
+- **`src/core`** · **`src/ui`** · **`src/platform`** · **`src/app`** ៖ គ្រប់ឯកសារក្រៅពីឯកសារជាប់សោ ឆ្លងជម្រើសតឹងទាំង ៣ ដែរ។ State របស់ App លែងមាន `any`។
+- **`src/services/lookup-types.ts`** (ថ្មី) ៖ type របស់ចម្លើយ ZTO Lookup ដែលឯកសារច្រើនប្រើរួម។ វាគ្មាន JavaScript។
+- **ឯកសារជាប់សោ ១២** (ZTO ៧ · កាយវិការ និងរមូរ ៥) ៖ មិនប៉ះ។ វានៅក្នុង `PENDING` ជាមួយហេតុផល។
+
+#### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
+
+- អ្នកប្រើមិនឃើញអ្វីប្តូរទេ។
+- អ្នកយាម ៖ `domain-strict-check.mjs` ពិនិត្យថតទាំង ៧ រួមថតរង និង `.tsx` · `domain-strict-check.test.ts` ក្រហមពេល `PENDING` មានឈ្មោះក្រៅពីឯកសារជាប់សោ។
+- **ធ្វើដោយដៃ** ៖ គ្មាន។
 
 ### ZoeW [2.50.326] — 2026-12-29 · 🔄 អ៊ីនធឺណិតដាច់កណ្តាលការងារ ➜ សារ ចំនួន «យក» និងបញ្ជីត្រូវ
 
@@ -1137,6 +1152,19 @@ iPhone ៖ ផ្ទាំង Sign លេចមកដោយរលាយ (មិ�
 App បិទ ឬបណ្តាញដាច់ពេលការសម្អាតស្វ័យប្រវត្តិទើបចាប់ផ្តើមលើថ្ងៃ ឬខែដែលគ្មាន ring ➜ បើកវិញ ការស្កេន និងការរក្សាទុកដំណើរការធម្មតា (មុននេះ ៖ ហាង Firebase ពេលឧបករណ៍ផ្សេងស្កេនថ្ងៃនោះមុនបើកវិញ ឬឧបករណ៍គ្មាន Web Locks ➜ រាល់ការសរសេរ «រង់ចាំផ្ទៀងផ្ទាត់» រហូតម្ចាស់ចុច ☰ ឧបករណ៍ ➜ «លុបការសរសេររង់ចាំ» · ហាង Supabase ៖ ការផ្ញើម្តងទៀតត្រូវបដិសេធ ឬបើកវិញក្រោយ ២៤ ម៉ោងហើយថ្ងៃនោះប្រែ ➜ ដូចគ្នា)។ អ្នកយាម ៖ `tools/audit-tools/zoew/tests/cleanup-anchor-recovery.test.ts` (ថ្មី ១៣ ករណី · `cleanupLedgerPrior()` · `commitDailyRevenueDelta()` ពិត · Firebase `withTransactionOutcomeResolution` + native write recovery · Supabase adapter ពិត) ៖ `main` `d91ae18` FAIL ៦ · វិធី `txAdvisory` (`ad6b0cb`) FAIL ៧ លើ ១១ ករណីដំបូង · ក្រោយកែ 13/13។ សកម្មភាពដោយដៃ ៖ គ្មាន។ ជួរ anchor ដែល 2.50.264 កត់រួចលើឧបករណ៍សាកល្បង មានរាងដូចគ្នា ➜ បើក 2.50.265 ម្តង ➜ recovery ដោះស្រាយដោយខ្លួនឯង។ ករណីដែលនៅសល់ (ការសរសេរ ledger ផ្សេងគណនាលើ anchor ហើយ anchor មិនដែលចុះ ហើយឧបករណ៍ផ្សេងប្តូរថ្ងៃនោះមុនបើកវិញ) នៅ HOLD ដូចមុន ➜ «លុបការសរសេររង់ចាំ»។
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
+
+### 2026-12-29 · សំណើម្ចាស់គម្រោង ៖ កូដ App ទាំងមូលឆ្លង type តឹង (ZoeW 2.50.327)
+
+- **លេខវាស់ `services` និង `features`** ៖ ៣១៥៧ កំហុស type · ២៣៧ `any` · ៣៦ សញ្ញា `!` ➜ ០ ក្នុង ១២០ ឯកសារ។ នៅសល់តែ ZTO ជាប់សោ ៧។
+- **លេខវាស់ `core` · `ui` · `platform` · `app`** ៖ ២៦៤ កំហុស type · ១០៣ `any` · ១០ សញ្ញា `!` ➜ ០ ក្នុង ១៧៩ ឯកសារ។ ឯកសារកាយវិការជាប់សោ ៥ នៅមាន ១១០ កំហុស ហើយ `zto/model.ts` ជាប់សោ នៅមាន `any` ១ (`ANY_ALLOWED`)។
+- **រកមិនឃើញកំហុស App ពិតទេ** ៖ លេខទាំងនេះជាកន្លែងខ្វះ type មិនមែនជាឥរិយាបថខុស។
+- **JavaScript ដដែល** ៖ លុប type ចេញពីឯកសារ `src` ដែលប្តូរ ១៧០ ហើយធៀបនឹង `2.50.326` ➜ ខុសតែលេខកំណែ ២ ឯកសារ · មុនប្តូរលេខកំណែ ឯកសារទាំង ២៩ ដែល Vite build មាន sha256 ដូចគ្នា។ គ្មានបន្ទាត់ពិនិត្យតម្លៃទទេថ្មី។
+- **ធៀបដោយលំដាប់ចៃដន្យ** ៖ App ចាស់ និងថ្មីទាំងមូលលើ Server ក្លែងដែលមានច្បាប់ពិត ➜ Firebase ១២០០ លំដាប់ · Supabase ១២០០ លំដាប់ · ២៦៨ ៣៦៩ ការហៅ Server · ១២ ៣០០ ការរំខាន (ដាច់បណ្តាញ បិទ App ប្តូរហាង ប្តូរគណនី) · លុយប្តូរក្នុង ១៧៨១ លំដាប់ ➜ ខុស ០ លើលំដាប់សរសេរ ទិន្នន័យ Server ទិន្នន័យទូរស័ព្ទ លុយ និងសារ។
+- **កំហុសសាក ៨** ៖ ការធៀបឃើញ ៧។ មួយដែលរួច (មិនកត់ម៉ោងបិទលើជួរ) មិនប្តូរលទ្ធផល ព្រោះ `domain/pickup.ts` គណនាម៉ោងនោះឡើងវិញពី barcode ក្នុងជួរ។
+- **⛔ `as` លាក់ការសរសេរពីអ្នកយាម** ៖ `(firebaseState.fb as BackendSdk).update(` មិនត្រូវនឹងគំរូ `fb.update(` ➜ `supabase-update-contract.test.ts` និង `unproven-write-owner.test.ts` លែងឃើញការសរសេរលុយក្នុង `restore.ts`។ ឥឡូវវាអានកូដក្រោយលុប type តាម `plainSource()` · `ask-dialog-scanner.test.tsx` ដែរ។ សាកលាក់ការសរសេរដោយ `as` ➜ ទាំង ៣ ក្រហម។
+- **តេស្តដែលអាន TypeScript ជា JavaScript** ៖ `retry-shared-contract` · `license-clock-recovery` · `keygen-logout-reload` · `setup-lookup` · `sheet-import-protocol.cjs` លុប type មុនធៀប ឬរត់ · `staff-error-language` មើលឆ្លង `as`។ តេស្តផ្សេងប្តូរតែ `as any` លើទិន្នន័យក្លែង។
+- **`android:check` ក្រហមក្នុង CI** ៖ `push.ts` មាន `import type` ពី `@capacitor/…` ហើយ checker ហាម `import … from` ពី plugin native ➜ ប្រើ type `import('@capacitor/…')` ជំនួស។ Checker មិនប្តូរ។
+- **ដែនកំណត់** ៖ `as` លើតម្លៃដែលអាចទទេ មិនការពារពេលរត់ ➜ កូដនៅបោះកំហុសត្រង់កន្លែងដដែលដូចមុន (`as unknown as` មាន ២៩ កន្លែង)។ `health-check.ts` ធៀបនឹង `'offline-grace-exceeded'` ដែលគ្មានកូដណាត្រឡប់ ➜ សាខានោះមិនដែលរត់ ហើយទុកដដែល។
 
 ### 2026-12-29 · អ៊ីនធឺណិតដាច់កណ្តាលការងារ ៖ សារខុស ចំនួន «យក» ខុស និងអ្វីដែលនៅសល់ (ZoeW 2.50.326 · A1031–A1038)
 
@@ -2343,7 +2371,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/app-lock-ownership-fixes.test.ts` | ផ្នែក ១ | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/apps-script-key-encrypted.test.tsx` | ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/apps-script-key-redaction.test.ts` | — | ផ្នែក ៨ |
-| `tools/audit-tools/zoew/tests/ask-dialog-scanner.test.tsx` | ផ្នែក ១ | — |
+| `tools/audit-tools/zoew/tests/ask-dialog-scanner.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/audit-checker-outcomes.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/audit-daily-report.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/audit-dom-cleanup-reachability.test.ts` | — | ផ្នែក ៩ |
@@ -2832,7 +2860,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/supabase-transport-hang.test.ts` | — | ផ្នែក ៧ |
 | `tools/audit-tools/zoew/tests/supabase-tx-outcome.test.ts` | — | ផ្នែក ៧ |
 | `tools/audit-tools/zoew/tests/supabase-unsent-tx.test.ts` | — | ផ្នែក ៧ |
-| `tools/audit-tools/zoew/tests/supabase-update-contract.test.ts` | — | ផ្នែក ៨ |
+| `tools/audit-tools/zoew/tests/supabase-update-contract.test.ts` | ផ្នែក ២ | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/supabase-write-bad-body.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/supabase-write-recovery.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/supabase-write-retry-backoff.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |

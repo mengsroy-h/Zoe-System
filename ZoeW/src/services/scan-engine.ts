@@ -10,6 +10,10 @@ import { NATIVE_SCAN_QR_FORMAT_NAMES, SCAN_FORMAT_NAMES, buildReaderOptions, nat
 
 export { NATIVE_SCAN_QR_FORMAT_NAMES, SCAN_FORMAT_NAMES, buildReaderOptions, nativeScanResults, pickScanCode, scanQrReader };
 import { showToast } from '../ui/toast';
+import type { ScanDetector, ScanReaderOptions } from '../core/state';
+
+type CropRect = ReturnType<typeof getCoverCropRect>;
+type ScanSymbol = { text?: unknown; isValid?: boolean; format?: unknown };
 
 export const CONFIG_QR_FORMAT_NAMES = ['QRCode'];
 
@@ -58,7 +62,7 @@ export function liveScanTargetWidth() {
     return Math.min(LIVE_SCAN_MAX_DIM, LIVE_SCAN_WIDTH_STEPS[scanState.liveScanWidthIndex]);
 }
 
-export function noteLiveScanCost(ms) {
+export function noteLiveScanCost(ms: number) {
     if (!isFinite(ms) || ms < 0) return;
     scanState.liveScanCostEma = scanState.liveScanCostEma ? (scanState.liveScanCostEma * 0.7 + ms * 0.3) : ms;
     if (scanState.liveScanCostEma > LIVE_SCAN_SLOW_MS && scanState.liveScanWidthIndex > 0) {
@@ -78,14 +82,14 @@ export function resetLiveScanQuality() {
     scanState.freshFrameGateUsable = true;
 }
 
-export function liveScanFrameSize(crop) {
+export function liveScanFrameSize(crop: Pick<CropRect, 'sWidth' | 'sHeight'>) {
     const targetWidth = Math.max(1, Math.min(crop.sWidth, liveScanTargetWidth()));
     const scale = targetWidth / (crop.sWidth || 1);
     const targetHeight = Math.max(1, Math.min(Math.round(crop.sHeight * scale), LIVE_SCAN_MAX_BAND_PX));
     return { width: Math.round(targetWidth), height: targetHeight };
 }
 
-export function takeFreshVideoFrame(videoElement) {
+export function takeFreshVideoFrame(videoElement: Pick<HTMLVideoElement, 'currentTime'> | null | undefined) {
     if (!videoElement) return false;
     if (!scanState.freshFrameGateUsable) return true;
     const stamp = videoElement.currentTime;
@@ -103,7 +107,7 @@ export function takeFreshVideoFrame(videoElement) {
     return false;
 }
 
-export function scheduleScanFrame(videoElement, fn) {
+export function scheduleScanFrame(videoElement: HTMLVideoElement | null | undefined, fn: (timestamp: number) => unknown) {
     if (videoElement && typeof videoElement.requestVideoFrameCallback === 'function') {
         try {
             videoElement.requestVideoFrameCallback((now) => fn(now));
@@ -117,9 +121,11 @@ export function scanEngineReady() {
     return typeof ZXingWASM !== 'undefined' && typeof ZXingWASM.readBarcodes === 'function';
 }
 
-export function upgradeNativeDetectorForQr() {
+type ScanDetectorClass = { new (options: { formats: readonly string[] }): ScanDetector; getSupportedFormats?: () => Promise<unknown> };
+
+export function upgradeNativeDetectorForQr(): Promise<ScanDetector | null> {
     const base = scanState.nativeDetector;
-    const Detector = (globalThis as any).BarcodeDetector;
+    const Detector = (globalThis as { BarcodeDetector?: ScanDetectorClass }).BarcodeDetector;
     if (!base || typeof Detector !== 'function' || typeof Detector.getSupportedFormats !== 'function') return Promise.resolve(base || null);
     return Promise.resolve(Detector.getSupportedFormats()).then((formats) => {
         if (scanState.nativeDetector !== base || !Array.isArray(formats) || !NATIVE_SCAN_QR_FORMAT_NAMES.every((name) => formats.includes(name))) return scanState.nativeDetector;
@@ -128,7 +134,7 @@ export function upgradeNativeDetectorForQr() {
     }).catch(() => scanState.nativeDetector);
 }
 
-export function decodeLiveQrFrame(videoElement, crop) {
+export function decodeLiveQrFrame(videoElement: HTMLVideoElement, crop: CropRect) {
     if (!scanState.ownQrCanvas) {
         scanState.ownQrCanvas = createScratchCanvas();
         scanState.ownQrCtx = scanState.ownQrCanvas.getContext('2d', { willReadFrequently: true });
@@ -138,7 +144,7 @@ export function decodeLiveQrFrame(videoElement, crop) {
     const height = Math.max(1, Math.round(crop.sHeight * scale));
     if (scanState.ownQrCanvas.width !== width) scanState.ownQrCanvas.width = width;
     if (scanState.ownQrCanvas.height !== height) scanState.ownQrCanvas.height = height;
-    scanState.ownQrCtx.drawImage(videoElement, crop.sx, crop.sy, crop.sWidth, crop.sHeight, 0, 0, width, height);
+    (scanState.ownQrCtx as CanvasRenderingContext2D).drawImage(videoElement, crop.sx, crop.sy, crop.sWidth, crop.sHeight, 0, 0, width, height);
     return readCanvasSymbols(scanQrReader(false), scanState.ownQrCanvas).then(pickScanCode);
 }
 
@@ -156,7 +162,7 @@ export function prepareScanEngineModule() {
     try {
         ready = ZXingWASM.prepareZXingModule({
             overrides: {
-                locateFile: (file, prefix) => (file.endsWith('.wasm') ? './vendor/' + file : prefix + file)
+                locateFile: (file: string, prefix: string) => (file.endsWith('.wasm') ? './vendor/' + file : prefix + file)
             },
             fireImmediately: true
         });
@@ -170,7 +176,7 @@ export function prepareScanEngineModule() {
     }, noteScanEngineLoadFailed);
 }
 
-export function noteScanEngineLoadFailed(e) {
+export function noteScanEngineLoadFailed(e: unknown) {
     scanState.scanEngineDown = true;
     try { if (typeof ZXingWASM.purgeZXingModule === 'function') ZXingWASM.purgeZXingModule(); } catch (err) {}
     scanState.scanEngineFailures++;
@@ -191,7 +197,7 @@ export function resetScanConfirm() {
     scanState.scanConfirmAt = 0;
 }
 
-export function confirmLiveScan(code) {
+export function confirmLiveScan(code: unknown) {
     const text = String(code || '').trim();
     if (!text) return '';
     const now = Date.now();
@@ -208,7 +214,7 @@ export function confirmLiveScan(code) {
     return text;
 }
 
-export function readCanvasSymbols(options, canvas) {
+export function readCanvasSymbols(options: ScanReaderOptions | null, canvas: HTMLCanvasElement): Promise<ScanSymbol[]> {
     if (!scanEngineReady() || !options || scanState.scanEngineDown) return Promise.resolve([]);
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
     if (!ctx) return Promise.resolve([]);
@@ -218,26 +224,26 @@ export function readCanvasSymbols(options, canvas) {
     } catch (e) {
         return Promise.resolve([]);
     }
-    return ZXingWASM.readBarcodes(imageData, options).then((results) => results || [], () => []);
+    return ZXingWASM.readBarcodes(imageData, options).then((results: ScanSymbol[] | null | undefined) => results || [], () => []);
 }
 
-export function decodeBarcodeFromCanvasManual(options, canvas) {
+export function decodeBarcodeFromCanvasManual(options: ScanReaderOptions | null, canvas: HTMLCanvasElement) {
     return readCanvasSymbols(options, canvas).then(readResultText);
 }
 
-export function readResultText(results) {
+export function readResultText(results: ScanSymbol[] | null | undefined) {
     if (!results || !results.length) return '';
     const first = results[0];
     if (!first || first.isValid === false) return '';
     return String(first.text || '');
 }
 
-export function decodeLiveFrame(canvas) {
+export function decodeLiveFrame(canvas: HTMLCanvasElement) {
     if (!scanState.liveScanCodeReader) return Promise.resolve('');
     return decodeBarcodeFromCanvasManual(scanState.liveScanCodeReader, canvas);
 }
 
-export function startZxingVideoScan(videoElement) {
+export function startZxingVideoScan(videoElement: HTMLVideoElement) {
     scanState.zxingLoopActive = true;
     const requestId = scanState.cameraRequestId;
     const stream = scanState.currentStream;
@@ -253,7 +259,7 @@ export function startZxingVideoScan(videoElement) {
     let lastCheck = 0;
     let nextDelay = LIVE_SCAN_MIN_INTERVAL_MS;
     let liveDecodeBusy = false;
-    function loop(timestamp) {
+    function loop(timestamp: number) {
         if (!current()) return;
         if (timestamp - lastCheck > nextDelay) {
             if (!liveDecodeBusy && !uiState.isModalOpen && videoElement && videoElement.readyState >= videoElement.HAVE_CURRENT_DATA && videoElement.videoWidth > 0 && takeFreshVideoFrame(videoElement)) {
@@ -276,10 +282,10 @@ export function startZxingVideoScan(videoElement) {
                         decoding = decodeLiveQrFrame(videoElement, crop);
                     } else {
                         const size = liveScanFrameSize(crop);
-                        if (scanState.ownCaptureCanvas.width !== size.width) scanState.ownCaptureCanvas.width = size.width;
-                        if (scanState.ownCaptureCanvas.height !== size.height) scanState.ownCaptureCanvas.height = size.height;
-                        scanState.ownCaptureCtx.drawImage(videoElement, crop.sx, crop.sy, crop.sWidth, crop.sHeight, 0, 0, size.width, size.height);
-                        decoding = decodeLiveFrame(scanState.ownCaptureCanvas);
+                        if ((scanState.ownCaptureCanvas as HTMLCanvasElement).width !== size.width) (scanState.ownCaptureCanvas as HTMLCanvasElement).width = size.width;
+                        if ((scanState.ownCaptureCanvas as HTMLCanvasElement).height !== size.height) (scanState.ownCaptureCanvas as HTMLCanvasElement).height = size.height;
+                        (scanState.ownCaptureCtx as CanvasRenderingContext2D).drawImage(videoElement, crop.sx, crop.sy, crop.sWidth, crop.sHeight, 0, 0, size.width, size.height);
+                        decoding = decodeLiveFrame(scanState.ownCaptureCanvas as HTMLCanvasElement);
                     }
 
                     liveDecodeBusy = true;
@@ -302,7 +308,7 @@ export function startZxingVideoScan(videoElement) {
     scheduleScanFrame(videoElement, loop);
 }
 
-export function processScannedCode(code) {
+export function processScannedCode(code: string) {
     if (!sessionUserActionAllowed('scan')) return;
     if (uiState.isModalOpen || uiState.drawerOpen || uiState.notifyDrawerOpen || !code) return;
     let currentTime = Date.now();

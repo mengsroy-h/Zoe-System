@@ -25,7 +25,7 @@ const card = () => document.querySelector('[data-session-verification]');
 
 function sample() {
     firebaseState.isDatabaseConnected = true;
-    expect(acceptServerClockOffset(-skew, { epochMs: START + elapsed, monotonicMs: 100 + elapsed, wallMs: START + elapsed + skew }, false)).toBe(true);
+    expect(acceptServerClockOffset(-skew, { epochMs: START + elapsed, monotonicMs: 100 + elapsed, wallMs: START + elapsed + skew } as any, false)).toBe(true);
 }
 
 beforeEach(() => {

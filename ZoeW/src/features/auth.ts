@@ -22,14 +22,19 @@ import { documentIsHidden, onDocumentVisibilityChange } from '../platform/docume
 import { AUTH_STORAGE_CEILING_MS, authStorageAnswers } from '../services/firebase-auth-owner';
 import { DB_OP_TIMEOUT_MS, withTimeout } from '../services/network';
 import { acceptLocalAuthSession, LOCAL_LOGOUT_INTENT_PREFIX, localLogoutIntent } from '../services/local-logout-intent';
+import type { BackendSdk, BackendUser } from '../services/backend-types';
+import type { LogoutIntentCapture } from '../services/local-logout-intent';
+
+type InitialLogoutIntent = { scope: string; config: string | null; captured: LogoutIntentCapture };
+type AcceptedLogoutIntent = { user: BackendUser; scope: string; current: () => boolean };
 
 const AUTH_SLOW_START_MS = 8000;
 const AUTH_SLOW_LINE_STEP_MS = 5000;
 const AUTH_SLOW_LINE_STEPS = 13;
 const AUTH_SLOW_LINE_NOTICE_EVERY = 5;
 
-const acceptedLogoutIntents = new WeakMap();
-const initialAuthLogoutIntents = new WeakMap<object, any>();
+const acceptedLogoutIntents = new WeakMap<object, AcceptedLogoutIntent>();
+const initialAuthLogoutIntents = new WeakMap<object, InitialLogoutIntent>();
 
 export async function attemptAuthStorageRecovery(isCurrent = () => true, keepSignIn = false) {
     if (!isCurrent()) return;
@@ -45,7 +50,7 @@ export async function attemptAuthStorageRecovery(isCurrent = () => true, keepSig
             await withTimeout(Promise.all(dbs
                 .filter((d) => d.name && /firebase/i.test(d.name))
                 .map((d) => new Promise<void>((resolve) => {
-                    const req = indexedDB.deleteDatabase(d.name);
+                    const req = indexedDB.deleteDatabase(d.name as string);
                     req.onsuccess = () => resolve();
                     req.onerror = () => resolve();
                     req.onblocked = () => resolve();
@@ -90,7 +95,7 @@ export function setupAuthListener() {
     }
 
     const listenerAuth = firebaseState.auth;
-    const listenerFb = firebaseState.fb;
+    const listenerFb = firebaseState.fb as BackendSdk;
     const listenerScope = loginBackendScope();
     const listenerConfig = safeStoreGet(appLocalStore, 'zoew_firebase_config');
     let initialIntent = initialAuthLogoutIntents.get(listenerAuth);
@@ -118,7 +123,7 @@ export function setupAuthListener() {
         clearRememberedSession(true);
         showLoginModalWithPrefill();
     };
-    const onLogoutStorage = (event) => {
+    const onLogoutStorage = (event: StorageEvent) => {
         if (!isCurrent() || typeof event?.key !== 'string' || !event.key.startsWith(LOCAL_LOGOUT_INTENT_PREFIX)) return;
         if (event.storageArea && event.storageArea !== appLocalStore) return;
         const user = listenerAuth.currentUser;
@@ -128,12 +133,12 @@ export function setupAuthListener() {
             && (event.oldValue !== event.newValue || localLogoutIntent.blocked(listenerScope, user.uid))) closeLocalSession();
     };
     let recoveryTimer: ReturnType<typeof setTimeout>;
-    const armRecovery = (slowSteps, delay) => {
+    const armRecovery = (slowSteps: number, delay: number) => {
         recoveryTimer = setTimeout(() => recoverStuckAuth(slowSteps), delay);
         firebaseState.authRecoveryTimeout = recoveryTimer;
     };
     const stillWaiting = () => isCurrent() && firebaseState.authRecoveryTimeout === recoveryTimer;
-    const recoverStuckAuth = async (slowSteps) => {
+    const recoverStuckAuth = async (slowSteps: number) => {
         if (!stillWaiting()) return;
         if (documentIsHidden()) {
             if (stopWaitingVisibility) return;
@@ -158,7 +163,7 @@ export function setupAuthListener() {
     const unsubscribe = listenerFb.onAuthStateChanged(listenerAuth, (user) => {
         if (!isCurrent() || user !== listenerAuth.currentUser) return;
         clearHiddenRecovery();
-        clearTimeout(firebaseState.authRecoveryTimeout);
+        clearTimeout(firebaseState.authRecoveryTimeout as ReturnType<typeof setTimeout>);
         firebaseState.authRecoveryTimeout = null;
         if (user && firebaseState.authLoginOperation) return;
         const initialCapture = initialAuthLogoutIntents.get(listenerAuth) === initialIntent
@@ -225,7 +230,7 @@ export function loginWithFirebase() {
     performLogin(email, password, rememberMe, rememberPassword);
 }
 
-export function performLogin(email, password, rememberMe, rememberPassword = !rememberPasswordPrefIsOff()) {
+export function performLogin(email: string, password: string, rememberMe: boolean, rememberPassword = !rememberPasswordPrefIsOff()) {
     if (!firebaseState.auth || viewState.loginBusy) return;
     if (!loginBackendIsReady()) {
         showToast('⚠️ ការភ្ជាប់ហាងមិនទាន់រួចរាល់ — សូមរង់ចាំ ឬ Refresh ទំព័រ។');
@@ -242,7 +247,7 @@ export function performLogin(email, password, rememberMe, rememberPassword = !re
         return;
     }
     const loginAuth = firebaseState.auth;
-    const loginFb = firebaseState.fb;
+    const loginFb = firebaseState.fb as BackendSdk;
     const operation = {};
     firebaseState.authLoginOperation = operation;
     const isCurrent = () => firebaseState.authLoginOperation === operation && firebaseState.auth === loginAuth && firebaseState.fb === loginFb && loginBackendScope() === scopeAtLogin && loginBackendIsReady();
@@ -307,7 +312,7 @@ function loginBackendIsReady() {
     }
 }
 
-export function updateAuthButton(isLoggedIn) {
+export function updateAuthButton(isLoggedIn: boolean) {
     firebaseState.authButtonIsLoggedIn = !!isLoggedIn;
 }
 
@@ -329,7 +334,7 @@ export function logoutApp() {
     hideAppLockScreen();
     if (firebaseState.auth) {
         const logoutAuth = firebaseState.auth;
-        const logoutFb = firebaseState.fb;
+        const logoutFb = firebaseState.fb as BackendSdk;
         const scope = loginBackendScope();
         const user = logoutAuth.currentUser;
         const isCurrent = () => firebaseState.auth === logoutAuth && firebaseState.fb === logoutFb && loginBackendScope() === scope && (!logoutAuth.currentUser || logoutAuth.currentUser === user) && (firebaseState.authGeneration === logoutGeneration || !logoutAuth.currentUser) && !firebaseState.authLoginOperation;

@@ -28,10 +28,14 @@ import { LEDGER_COMPANION_RULES } from '../domain/ledger';
 import { unprovenWriteOwner } from '../domain/unproven-write';
 import { boundedRegistryPurgeIntent, registryPurgeBindingHash } from '../domain/registry-purge-proof';
 import { pickupResetBoundReceipt, pickupResetReceiptMatches, pickupResetCasOf } from '../domain/pickup-reset-proof';
+import type { BackendApp, BackendConfig, BackendSdk } from './backend-types';
+import type { SupabaseEnv, SupabaseSdk } from './supabase-types';
 
-let supabaseSdkPromise = null;
+type OwnedApp = [BackendSdk, BackendApp];
 
-function supabaseEnv() {
+let supabaseSdkPromise: Promise<SupabaseSdk> | null = null;
+
+function supabaseEnv(): SupabaseEnv {
     return {
         onListenerError: (e) => {
             console.error(e);
@@ -85,7 +89,7 @@ export function loadSupabaseFb() {
     if (!supabaseSdkPromise) {
         supabaseSdkPromise = import('./supabase-backend').then((m) => m.createZoeSupabaseSdk(supabaseEnv()), (e) => {
             supabaseSdkPromise = null;
-            const err: any = new Error('Supabase SDK is not ready');
+            const err = new Error('Supabase SDK is not ready') as Error & { code: string; cause: unknown };
             err.code = 'SDK_UNAVAILABLE';
             err.cause = e;
             throw err;
@@ -94,7 +98,7 @@ export function loadSupabaseFb() {
     return supabaseSdkPromise;
 }
 
-async function tearDownBackend(existingApps) {
+async function tearDownBackend(existingApps: OwnedApp[]) {
     if (firebaseState.authUnsubscribe) {
         try { firebaseState.authUnsubscribe(); } catch (e) {}
         firebaseState.authUnsubscribe = null;
@@ -150,10 +154,10 @@ export async function initFirebase() {
         const useSupabase = isSupabaseConfig(firebaseState.firebaseConfig);
         const previousFb = firebaseState.fb;
         if (previousFb && typeof previousFb.getApps === 'function') {
-            const previousApps = previousFb.getApps().map((a) => [previousFb, a]);
+            const previousApps = previousFb.getApps().map((a): OwnedApp => [previousFb, a]);
             if (previousApps.length) await tearDownBackend(previousApps);
         }
-        let nextFb;
+        let nextFb: BackendSdk;
         if (useSupabase) {
             nextFb = withConnectionOwnership(await loadSupabaseFb());
         } else {
@@ -165,12 +169,12 @@ export async function initFirebase() {
         firebaseState.sdkUnavailableNoticeShown = false;
         resetFirebaseSdkRetryHealth();
 
-        const staleApps = nextFb.getApps().map((a) => [nextFb, a]);
+        const staleApps = nextFb.getApps().map((a): OwnedApp => [nextFb, a]);
         if (staleApps.length) await tearDownBackend(staleApps);
         firebaseState.fb = nextFb;
         if (typeof nextFb.setConnectionFlowReporter === 'function') nextFb.setConnectionFlowReporter(noteWriteRecovery);
 
-        const firebaseApp = firebaseState.fb.getApps().length ? firebaseState.fb.getApps()[0] : firebaseState.fb.initializeApp(firebaseState.firebaseConfig);
+        const firebaseApp = firebaseState.fb.getApps().length ? firebaseState.fb.getApps()[0] : firebaseState.fb.initializeApp(firebaseState.firebaseConfig as BackendConfig);
         firebaseState.auth = firebaseState.fb.getAuth(firebaseApp);
         firebaseState.db = firebaseState.fb.getDatabase(firebaseApp);
 
@@ -195,7 +199,7 @@ export async function initFirebase() {
         setupAuthListener();
         return true;
     } catch (e) {
-        if (e && e.code === 'SDK_UNAVAILABLE') {
+        if (e && (e as { code?: unknown }).code === 'SDK_UNAVAILABLE') {
             firebaseState.firebaseSdkUnavailable = true;
             armLateFirebaseSdkListener();
             renderConnectionStatus();
@@ -213,8 +217,8 @@ export async function initFirebase() {
         return false;
     } finally {
         firebaseState.isInitializingFirebase = false;
-        let currentConfig = savedConfig;
-        try { currentConfig = appLocalStore.getItem('zoew_firebase_config'); } catch (e) {}
+        let currentConfig: string | null = savedConfig;
+        try { currentConfig = (appLocalStore as Storage).getItem('zoew_firebase_config'); } catch (e) {}
         if (currentConfig !== savedConfig) initFirebase();
     }
 }

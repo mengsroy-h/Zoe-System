@@ -8,7 +8,7 @@ const NOW = 1800000000000;
 const copy = (v: any) => structuredClone(v);
 let server: any, target: any, hook: (() => void) | undefined, writes: number;
 function sync() {
-    expect(acceptServerClockOffset(1, Object.freeze({ epochMs: NOW - 100, estimateEpochMs: NOW, uncertaintyMs: 200, monotonicMs: performance.now(), wallMs: Date.now() }), true)).toBe(true);
+    expect(acceptServerClockOffset(1, Object.freeze({ epochMs: NOW - 100, estimateEpochMs: NOW, uncertaintyMs: 200, monotonicMs: performance.now(), wallMs: Date.now() }) as any, true)).toBe(true);
 }
 function restore(at: number) { server = { id: 'source', barcodes: [], restoreClaim: { token: 'foreign', targetId: 'target', claimedAt: at } }; }
 function clear(at: number) { server = { id: 'source', barcodes: [], clearClaim: { token: 'foreign', claimedAt: at, deletedAt: at, trashGeneration: 1 } }; }

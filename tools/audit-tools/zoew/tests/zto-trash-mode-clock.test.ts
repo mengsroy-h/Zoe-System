@@ -10,7 +10,7 @@ let pending: Array<{ path: string; update: (current: any) => any }>;
 let shopNumber = 0;
 function clock(lower = NOW - 100, upper = NOW + 100) {
     expect(acceptServerClockOffset(0, Object.freeze({ epochMs: lower, estimateEpochMs: NOW,
-        uncertaintyMs: upper - lower, monotonicMs: 1000, wallMs: NOW }), false)).toBe(true);
+        uncertaintyMs: upper - lower, monotonicMs: 1000, wallMs: NOW }) as any, false)).toBe(true);
 }
 function seed(palm: Record<string, number> = {}, cookie: Record<string, number> = {}) {
     mode.noteZtoTrashMode({ palm, cookie });

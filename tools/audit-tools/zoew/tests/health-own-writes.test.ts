@@ -334,17 +334,17 @@ describe('ពេលចាប់ផ្តើមនៃការសរសេរដ�
         const answers = new Map<string, () => void>(); const answer = (name: string) => answers.get('zoew_settings/' + name)!();
         const raw = { getAuth: () => auth, getDatabase: () => native, ref: (_db: any, path = '') => ({ toString: () => config.databaseURL + '/' + path }),
             update: (_ref: any, values: any) => new Promise<void>((resolve) => { answers.set(Object.keys(values).find((key) => key.startsWith('zoew_settings/'))!, resolve); }), set: async () => {}, runTransaction: async () => ({ committed: true }), deleteApp: async () => {} };
-        const sdk: any = withTransactionOutcomeResolution(raw); sdk.getAuth(app); sdk.getDatabase(app);
+        const sdk: any = withTransactionOutcomeResolution(raw as any); sdk.getAuth(app); sdk.getDatabase(app);
         localStorage.setItem('zoew_firebase_config', JSON.stringify(config));
         Object.assign(firebaseState, { firebaseConfig: config, fb: sdk, auth, db: native, sessionExpiryCheck: 'live' });
         acceptFixtureSession();
         const settled = async () => { for (let i = 0; i < 40; i++) await new Promise((resolve) => setImmediate(resolve)); };
         vi.useRealTimers();
-        const first = sdk.set(sdk.ref(native, 'zoew_settings/shop_name'), 'ក'); const started = nativeWriteRecoveryState(native).pendingSince;
-        expect([nativeWriteRecoveryState(native).pending, typeof started]).toEqual([1, 'number']);
+        const first = sdk.set(sdk.ref(native, 'zoew_settings/shop_name'), 'ក'); const started = nativeWriteRecoveryState(native as any).pendingSince;
+        expect([nativeWriteRecoveryState(native as any).pending, typeof started]).toEqual([1, 'number']);
         await new Promise((resolve) => setTimeout(resolve, 30));
         const second = sdk.set(sdk.ref(native, 'zoew_settings/exchange_rate'), 4100);
-        expect(nativeWriteRecoveryState(native)).toMatchObject({ pending: 2, pendingSince: started });
+        expect(nativeWriteRecoveryState(native as any)).toMatchObject({ pending: 2, pendingSince: started });
         expect(connectionFlowSnapshot()).toMatchObject({ pendingWrites: 2, pendingSince: started });
         (native as any).recoveryState = () => ({ pending: 1, pendingSince: started - 9000 });
         expect(connectionFlowSnapshot()).toMatchObject({ pendingWrites: 3, pendingSince: started - 9000 });
@@ -352,12 +352,12 @@ describe('ពេលចាប់ផ្តើមនៃការសរសេរដ�
         const third = sdk.set(sdk.ref(native, 'zoew_settings/exchange_rate_note'), 'ខ');
         await vi.waitFor(() => expect([...answers.keys()].sort()).toEqual(['exchange_rate', 'exchange_rate_note', 'shop_name'].map((name) => 'zoew_settings/' + name)));
         answer('exchange_rate'); await second; await settled();
-        expect(nativeWriteRecoveryState(native)).toMatchObject({ pending: 2, pendingSince: started });
+        expect(nativeWriteRecoveryState(native as any)).toMatchObject({ pending: 2, pendingSince: started });
         answer('shop_name'); await first; await settled();
-        expect(nativeWriteRecoveryState(native).pending).toBe(1);
-        expect(nativeWriteRecoveryState(native).pendingSince).toBeGreaterThanOrEqual(started + 25);
+        expect(nativeWriteRecoveryState(native as any).pending).toBe(1);
+        expect(nativeWriteRecoveryState(native as any).pendingSince).toBeGreaterThanOrEqual(started + 25);
         answer('exchange_rate_note'); await third; await settled();
-        expect(nativeWriteRecoveryState(native)).toMatchObject({ pending: 0, pendingSince: null });
+        expect(nativeWriteRecoveryState(native as any)).toMatchObject({ pending: 0, pendingSince: null });
         expect(connectionFlowSnapshot()).toMatchObject({ pendingWrites: 0, pendingSince: null });
         vi.useFakeTimers();
     });

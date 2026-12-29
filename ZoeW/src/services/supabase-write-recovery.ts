@@ -4,15 +4,13 @@ import { scanTransportIntent, scanTransportReceipt } from '../domain/scan-transp
 import {
     SB_OP_REPLAY_SAFE_MS, SB_OPS_PER_WRITE, SbNetworkError, SbRpcError, sbPlainCasRow, sbPurgeRefusalProvesUnsent, sbReplayRefusalProvesUnsent
 } from './supabase-rtdb';
-import type { SupabaseReplyDoc, SupabaseRpc, SupabaseSessionView } from './supabase-types';
+import type { SbOp, SupabaseReplyDoc, SupabaseRpc, SupabaseSessionView, SupabaseWriteReply } from './supabase-types';
+import type { LedgerJournalIntent } from '../domain/ledger';
+import type { WriteJournalIntent, WriteJournalRow } from './write-journal';
 
-type RecoveryOp = { k: string; p: string[]; v?: unknown; x?: unknown; d?: number };
-type RecoveryIntent = { token?: unknown; follows?: string };
-type RecoveryRow = {
-    opId: string; topic: string; ops: RecoveryOp[]; stage?: string; sentAfter: number; writeProtocol?: number;
-    uncertain?: boolean; discarded?: boolean; awaitingRecovery?: boolean; intent?: RecoveryIntent;
-};
-type RetiredWrite = { owner: string; ops: RecoveryOp[]; context: string };
+type RecoveryIntent = WriteJournalIntent;
+type RecoveryRow = WriteJournalRow;
+type RetiredWrite = { owner: string; ops: SbOp[]; context: string };
 type RecoveryHooks = { onWriteRecovery?: (report: { blocked: number; retired?: RetiredWrite[] }) => void; onListenerError: (error: unknown) => void };
 type ReadReply = { docs?: SupabaseReplyDoc[] } | null | undefined;
 type PurgeReply = { purge: { outcome: string } };
@@ -63,24 +61,24 @@ export interface WriteRecoveryView extends SupabaseSessionView {
 export type WriteRecoveryTools = {
     hooks: RecoveryHooks;
     writeJournal: { list: (scope: string, topic: string) => RecoveryRow[]; remove: (scope: string, topic: string, opId: string) => boolean } | null;
-    purgeRules: { intent: (ops: RecoveryOp[]) => ReturnType<typeof registryPurgeIntent> } | null;
+    purgeRules: { intent: (ops: SbOp[]) => ReturnType<typeof registryPurgeIntent> } | null;
     writeSessionWitness: () => () => boolean;
     retireUnproven: (row: RecoveryRow) => string;
     claimRow: (opId: string) => Promise<boolean>;
     dropWrite: (opId: string) => void | Promise<void>;
     purgeRpc: (row: RecoveryRow, readOnly: boolean) => Promise<PurgeReply>;
-    purgeLikeOps: (ops: RecoveryOp[]) => boolean;
+    purgeLikeOps: (ops: SbOp[]) => boolean;
     rpc: SupabaseRpc;
     requestSync: () => void;
     serverNowSeen: () => number;
     companionRow: (row: RecoveryRow) => boolean;
-    companionDecision: (row: RecoveryRow) => RecoveryIntent | 'hold' | null;
-    ledgerFollowUp: (followUp: { intent: RecoveryIntent; opId: string }, current: () => boolean) => Promise<boolean>;
+    companionDecision: (row: RecoveryRow) => LedgerJournalIntent | 'hold' | null;
+    ledgerFollowUp: (followUp: { intent: LedgerJournalIntent; opId: string }, current: () => boolean) => Promise<boolean>;
     standaloneDeltaRow: (row: RecoveryRow) => boolean;
     neverSentRow: (row: RecoveryRow) => boolean;
     unsentRow: (row: RecoveryRow) => RecoveryRow;
     deltaRows: (scope: string, topic: string, intent: RecoveryIntent | undefined) => RecoveryRow[];
-    applyWriteResult: (res: unknown) => void;
+    applyWriteResult: (res: SupabaseWriteReply) => void;
 };
 
 export function recoverWrites(view: WriteRecoveryView, state: RecoveryState, tools: WriteRecoveryTools) {
@@ -94,8 +92,8 @@ export function recoverWrites(view: WriteRecoveryView, state: RecoveryState, too
     if (active) return active;
     const scope = view.authScope; const topic = view.tenantTopic; const epoch = view.sessionEpoch;
     const current = () => !view.closed && view.authed && scope === view.authScope && topic === view.tenantTopic && epoch === view.sessionEpoch && admitted();
-    const followUps = [];
-    const holdRow = (row) => {
+    const followUps: Array<{ intent: LedgerJournalIntent; opId: string }> = [];
+    const holdRow = (row: RecoveryRow) => {
         const owner = retireUnproven(row);
         if (owner) state.retire({ owner, ops: row.ops, context });
         else state.block();
@@ -105,7 +103,7 @@ export function recoverWrites(view: WriteRecoveryView, state: RecoveryState, too
         let rows;
         try {
             const kept = writeJournal.list(scope, topic);
-            const waits = (row) => standaloneDeltaRow(row) && neverSentRow(row);
+            const waits = (row: RecoveryRow) => standaloneDeltaRow(row) && neverSentRow(row);
             rows = [...kept.filter((row) => !waits(row)), ...kept.filter(waits)];
         } catch (e) {
             if (current()) {
@@ -169,7 +167,7 @@ export function recoverWrites(view: WriteRecoveryView, state: RecoveryState, too
                             if (!writeJournal.remove(scope, topic, row.opId) && current()) state.block();
                             requestSync();
                         } else if (current()) {
-                            if (error.code === 'purge_context') state.block();
+                            if ((error as { code?: unknown }).code === 'purge_context') state.block();
                             else holdRow(row);
                             hooks.onListenerError(error);
                         }
@@ -219,7 +217,7 @@ export function recoverWrites(view: WriteRecoveryView, state: RecoveryState, too
                         else holdRow(row);
                         continue;
                     }
-                    let res;
+                    let res: SupabaseWriteReply;
                     try { res = await rpc('zoe_write', { p_op_id: row.opId, p_ops: row.ops }, undefined, false, row.topic); }
                     catch (error) {
                         if (!(error instanceof SbRpcError) || error.status === 401 || error.message === 'forbidden') throw error;

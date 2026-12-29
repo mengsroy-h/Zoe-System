@@ -26,7 +26,7 @@ async function boot() {
                 rows: args.p_since === 0 ? [{ r: H, k: 'of' + tenant, v: row('of' + tenant), s: 5 }] : [] });
             return new Promise((resolve, reject) => { hold = resolve; fail = reject; });
         }
-    }, { onListenerError: vi.fn(), onSynced: vi.fn(), onForbidden: vi.fn(), onTxOutcomeUnknown: vi.fn() }, { pollFallbackMs: 600000, rpcTimeoutMs: 5000 });
+    } as any, { onListenerError: vi.fn(), onSynced: vi.fn(), onForbidden: vi.fn(), onTxOutcomeUnknown: vi.fn() } as any, { pollFallbackMs: 600000, rpcTimeoutMs: 5000 });
     open.push(db);
     const view: { value: any } = { value: 'unset' };
     const listen = () => { view.value = 'unset'; db.onValue(db.ref(H), (snap: any) => { view.value = snap.val(); }); };

@@ -52,8 +52,8 @@ const open = async (options: any = {}) => {
         if (fn === 'zoe_read') return { docs: [], now: Date.now() };
         return { seq: 1, more: false, reset: true, tenant: 'A', now: Date.now(), rows: options.rows || [] };
     } };
-    const db = createSupabaseDatabase(transport, { onListenerError: (e: any) => errors.push(e), onSynced: vi.fn(), onForbidden: vi.fn(),
-        onTxOutcomeUnknown: vi.fn(), onWriteRecovery: vi.fn() }, { writeJournal: journal, registryPurge: helpers,
+    const db = createSupabaseDatabase(transport as any, { onListenerError: (e: any) => errors.push(e), onSynced: vi.fn(), onForbidden: vi.fn(),
+        onTxOutcomeUnknown: vi.fn(), onWriteRecovery: vi.fn() } as any, { writeJournal: journal, registryPurge: helpers,
         retryStepsMs: [1], pollFallbackMs: 600000, ...options.dbOptions });
     db.setTenantTopic(topic); db.setAuthed(true, scope); await turn();
     return { db, calls, journal, errors };
@@ -360,7 +360,7 @@ it.each(['tenant', 'missing'])('purge status %s មិនអាចបំពុ�
     const purge = await retained(2, { queuedAt: old - 1, sentAfter: old });
     const increment = { v: 1, scope, topic, opId: 'operation_old_increment_0001', writeProtocol: 2, stage: 'sent', uncertain: true,
         sentAfter: old, queuedAt: old, ops: [{ k: 'inc', p: ['zoew_settings', 'counter'], d: 1 }] };
-    const journal = createLocalWriteJournal(); journal.put(purge); journal.put(increment);
+    const journal = createLocalWriteJournal(); journal.put(purge); journal.put(increment as any);
     const { db, calls } = await open({ journal, rpc: async (fn: string, args: any) => {
         if (fn !== 'zoe_purge_status_v1') return;
         const proof = await binding(args.p_ops, args.p_op_id, 'unknown', 'none');

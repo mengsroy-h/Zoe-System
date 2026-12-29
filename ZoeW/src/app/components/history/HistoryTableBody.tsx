@@ -28,14 +28,14 @@ function placeWhileHidden(): Pick<HistoryRows['options'], 'observeElementRect' |
             let hidden = false;
             return observeElementRect(rows, (rect) => {
                 if (!(rect.height > 0)) { hidden = true; return; }
-                if (hidden) { hidden = false; tell(rows.scrollElement!.scrollTop, false); }
+                if (hidden) { hidden = false; tell((rows.scrollElement as HTMLDivElement).scrollTop, false); }
                 report(rect);
             });
         },
         observeElementOffset: (rows, report) => {
             let top = 0;
             tell = (now, moving) => {
-                if (rows.scrollElement!.clientHeight > 0) top = now;
+                if ((rows.scrollElement as HTMLDivElement).clientHeight > 0) top = now;
                 report(top, moving);
             };
             return observeElementOffset(rows, (now, moving) => tell(now, moving));

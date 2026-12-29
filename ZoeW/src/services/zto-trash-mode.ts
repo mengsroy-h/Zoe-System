@@ -4,6 +4,10 @@ import { elapsedSince } from '../core/elapsed';
 import { sameShop, shopScope } from '../core/shop-scope';
 import { appLocalStore, appSessionStore, safeStoreGet, safeStoreSet } from '../core/storage';
 import { ZTO_TRASH_MODE_DEVICE_KEY, ZTO_TRASH_MODE_WITHDRAW_KEY } from '../core/storage-keys';
+import type { BackendDatabase, BackendSdk, CaughtFailure } from './backend-types';
+
+type StoredDevices = Record<string, unknown>;
+type WithdrawIntent = { shop: string; path: string };
 
 export const ZTO_TRASH_MODE_PATH = 'zoew_settings/zto_trash_mode';
 export const ZTO_TRASH_MODE_MARK_GAP_MS = 6 * 60 * 60 * 1000;
@@ -15,22 +19,22 @@ export const ZTO_TRASH_MODE_DEVICE_SHOPS_MAX = 8;
 export const ZTO_TRASH_MODE_FUTURE_MS = 24 * 60 * 60 * 1000;
 export const ZTO_TRASH_MODE_WITHDRAW_MAX = 16;
 
-const ZTO_TRASH_MODE_KEYS = { palm: 'palmAt', cookie: 'cookieAt' };
+const ZTO_TRASH_MODE_KEYS: Partial<Record<string, 'palmAt' | 'cookieAt'>> = { palm: 'palmAt', cookie: 'cookieAt' };
 const ZTO_TRASH_MODE_DEVICE_RE = /^[a-z0-9]{8,32}$/;
 const ZTO_TRASH_MODE_PATH_RE = /^(palm|cookie)\/[a-z0-9]{8,32}$/;
 
 let ztoTrashModeSeen = { shop: '', mode: '' };
-let ztoTrashModePageDevices = {};
+let ztoTrashModePageDevices: StoredDevices = {};
 let ztoTrashModePrunedAt = 0;
 let ztoTrashModePruneTurn = 0;
-let ztoTrashModeWithdrawnAt = {};
-let ztoTrashModeWithdrawing = { db: null, generation: -1, paths: {} };
-let ztoTrashModeNotedDb = null;
-let ztoTrashModeRefused = { db: null, generation: -1 };
-let ztoTrashModeRefusal = { db: null, at: 0 };
-let ztoTrashModeIntentMemory = null;
+let ztoTrashModeWithdrawnAt: Record<string, number> = {};
+let ztoTrashModeWithdrawing: { db: BackendDatabase | null; generation: number; paths: Record<string, number> } = { db: null, generation: -1, paths: {} };
+let ztoTrashModeNotedDb: BackendDatabase | null = null;
+let ztoTrashModeRefused: { db: BackendDatabase | null; generation: number } = { db: null, generation: -1 };
+let ztoTrashModeRefusal: { db: BackendDatabase | null; at: number } = { db: null, at: 0 };
+let ztoTrashModeIntentMemory: WithdrawIntent[] | null = null;
 
-function ztoTrashModeStamp(v) {
+function ztoTrashModeStamp(v: unknown) {
     return typeof v === 'number' && isFinite(v) && v > 0 ? v : 0;
 }
 
@@ -44,7 +48,7 @@ function randomZtoTrashModeDevice() {
     return Array.from(bytes, (b) => (b % 36).toString(36)).join('');
 }
 
-function ztoTrashModeDevicesIn(store) {
+function ztoTrashModeDevicesIn(store: Storage | null): StoredDevices {
     try {
         const devices = JSON.parse(safeStoreGet(store, ZTO_TRASH_MODE_DEVICE_KEY) || 'null');
         return devices && typeof devices === 'object' && !Array.isArray(devices) ? devices : {};
@@ -53,14 +57,14 @@ function ztoTrashModeDevicesIn(store) {
     }
 }
 
-function ztoTrashModeDeviceOf(devices, shop) {
+function ztoTrashModeDeviceOf(devices: StoredDevices, shop: string) {
     const scope = Object.keys(devices).find((s) => sameShop(s, shop));
     const device = scope ? devices[scope] : '';
     return typeof device === 'string' && ZTO_TRASH_MODE_DEVICE_RE.test(device) ? device : '';
 }
 
-function ztoTrashModeDevicesWith(devices, shop, device) {
-    const next = {};
+function ztoTrashModeDevicesWith(devices: StoredDevices, shop: string, device: string) {
+    const next: StoredDevices = {};
     for (const scope of Object.keys(devices)) {
         if (!sameShop(scope, shop)) next[scope] = devices[scope];
     }
@@ -70,7 +74,7 @@ function ztoTrashModeDevicesWith(devices, shop, device) {
     return next;
 }
 
-function keepZtoTrashModeDevice(store, shop, device) {
+function keepZtoTrashModeDevice(store: Storage | null, shop: string, device: string) {
     const text = JSON.stringify(ztoTrashModeDevicesWith(ztoTrashModeDevicesIn(store), shop, device));
     return safeStoreSet(store, ZTO_TRASH_MODE_DEVICE_KEY, text) && safeStoreGet(store, ZTO_TRASH_MODE_DEVICE_KEY) === text;
 }
@@ -91,11 +95,11 @@ export function ztoTrashModeDeviceKey() {
     return device;
 }
 
-function ztoTrashModeStampsOf(val) {
-    const stamps = {};
+function ztoTrashModeStampsOf(val: unknown) {
+    const stamps: Record<string, number> = {};
     if (!val || typeof val !== 'object') return stamps;
     for (const kind of Object.keys(ZTO_TRASH_MODE_KEYS)) {
-        const devices = val[kind];
+        const devices = (val as Record<string, StoredDevices | null | undefined>)[kind];
         if (!devices || typeof devices !== 'object') continue;
         for (const device of Object.keys(devices)) {
             const at = ztoTrashModeStamp(devices[device]);
@@ -105,7 +109,7 @@ function ztoTrashModeStampsOf(val) {
     return stamps;
 }
 
-function newestZtoTrashModeStamp(stamps, kind) {
+function newestZtoTrashModeStamp(stamps: Record<string, number>, kind: string) {
     let newest = 0;
     for (const path of Object.keys(stamps)) {
         if (path.startsWith(kind + '/')) newest = Math.max(newest, stamps[path]);
@@ -125,7 +129,7 @@ export function resetZtoTrashMode() {
     ztoTrashModeNotedDb = null;
 }
 
-export function noteZtoTrashMode(val) {
+export function noteZtoTrashMode(val: unknown) {
     const stamps = ztoTrashModeStampsOf(val);
     ztoState.ztoTrashMode = {
         state: 'ok',
@@ -138,12 +142,12 @@ export function noteZtoTrashMode(val) {
     ztoTrashModeNotedDb = firebaseState.db;
 }
 
-export function noteZtoTrashModeError(err) {
+export function noteZtoTrashModeError(err: CaughtFailure) {
     const denied = /permission[_ ]denied/i.test(String((err && (err.code || err.message)) || err));
     ztoState.ztoTrashMode = { state: denied ? 'denied' : 'failed', palmAt: 0, cookieAt: 0, failedAt: Date.now(), stamps: {}, shop: '' };
 }
 
-export function attachZtoTrashModeListener(listenerGeneration, keepState?) {
+export function attachZtoTrashModeListener(listenerGeneration: number, keepState?: boolean) {
     const sdk = firebaseState.fb;
     const markRef = firebaseState.dbRefZtoTrashMode;
     if (!sdk || !markRef || typeof sdk.onValue !== 'function') return false;
@@ -190,11 +194,11 @@ export function lastSeenShopZtoTrashMode() {
     return ztoTrashModeSeen.shop && ztoTrashModeSeen.shop === shopScope() ? ztoTrashModeSeen.mode : '';
 }
 
-export function effectiveZtoTrashMode(deviceMode) {
+export function effectiveZtoTrashMode(deviceMode: string) {
     return deviceMode === 'palm' || deviceMode === 'cookie' ? deviceMode : shopZtoTrashMode();
 }
 
-function ztoTrashModeActiveShop(here) {
+function ztoTrashModeActiveShop(here: string) {
     const options = (firebaseState.auth && firebaseState.auth.app && firebaseState.auth.app.options) || {};
     const tenant = here.indexOf('#');
     return options.databaseURL || (options.supabaseUrl && tenant > 0 ? options.supabaseUrl + here.slice(tenant) : '');
@@ -209,7 +213,7 @@ function ztoTrashModeWritable() {
     return !!here && sameShop(mark.shop || here, here) && sameShop(ztoTrashModeActiveShop(here), here);
 }
 
-function ztoTrashModeRefusalOf(db) {
+function ztoTrashModeRefusalOf(db: BackendDatabase | null) {
     if (ztoTrashModeRefusal.db !== db) ztoTrashModeRefusal = { db, at: 0 };
     return ztoTrashModeRefusal;
 }
@@ -223,11 +227,11 @@ function ztoTrashModeAccount() {
     return user && user.uid ? String(user.uid) : '';
 }
 
-function ztoTrashModeGapStamp(gaps, key) {
+function ztoTrashModeGapStamp(gaps: { palmAt: number; cookieAt: number }, key: 'palmAt' | 'cookieAt') {
     return Object.assign({}, gaps, { [key]: Date.now() });
 }
 
-function noteZtoTrashModeRefused(err, markDb, generation, account, op) {
+function noteZtoTrashModeRefused(err: CaughtFailure, markDb: BackendDatabase | null, generation: number, account: string, op: string) {
     if (!/permission[_ ]denied/i.test(String((err && (err.code || err.message)) || err))) return false;
     if (markDb !== firebaseState.db || generation !== firebaseState.authGeneration || account !== ztoTrashModeAccount()) return false;
     ztoTrashModeRefusalOf(markDb).at = Date.now();
@@ -237,25 +241,25 @@ function noteZtoTrashModeRefused(err, markDb, generation, account, op) {
     return true;
 }
 
-function sendZtoTrashModeWrite(path, update, op, clockOperation = null) {
+function sendZtoTrashModeWrite(path: string, update: (current: unknown) => number | null | undefined, op: string, clockOperation: { current: () => boolean } | null = null) {
     const sdk = firebaseState.fb;
     const markDb = firebaseState.db;
     const generation = firebaseState.authGeneration;
     const account = ztoTrashModeAccount();
     const scope = shopScope();
-    const updater = Object.assign((current) => {
+    const updater = Object.assign((current: unknown) => {
         if (markDb !== firebaseState.db || generation !== firebaseState.authGeneration || account !== ztoTrashModeAccount()
             || !sameShop(scope, shopScope()) || !ztoTrashModeWritable() || clockOperation && !clockOperation.current()) return undefined;
         return update(current);
     }, { txOutcomeWitness: () => 'not-applied', txAdvisory: true });
-    return Promise.resolve().then(() => sdk.runTransaction(sdk.ref(markDb, ZTO_TRASH_MODE_PATH + '/' + path), updater))
+    return Promise.resolve().then(() => (sdk as BackendSdk).runTransaction((sdk as BackendSdk).ref(markDb as BackendDatabase, ZTO_TRASH_MODE_PATH + '/' + path), updater))
         .catch((err) => {
             noteZtoTrashModeRefused(err, markDb, generation, account, op);
             throw err;
         });
 }
 
-function ztoTrashModeIntents() {
+function ztoTrashModeIntents(): WithdrawIntent[] {
     let list = ztoTrashModeIntentMemory;
     if (!list) {
         try { list = JSON.parse(safeStoreGet(appLocalStore, ZTO_TRASH_MODE_WITHDRAW_KEY) || '[]'); } catch (e) { list = []; }
@@ -264,24 +268,24 @@ function ztoTrashModeIntents() {
         && typeof row.path === 'string' && ZTO_TRASH_MODE_PATH_RE.test(row.path));
 }
 
-function keepZtoTrashModeIntents(list) {
+function keepZtoTrashModeIntents(list: WithdrawIntent[]) {
     const next = list.slice(Math.max(0, list.length - ZTO_TRASH_MODE_WITHDRAW_MAX));
     const text = JSON.stringify(next);
     ztoTrashModeIntentMemory = safeStoreSet(appLocalStore, ZTO_TRASH_MODE_WITHDRAW_KEY, text)
         && safeStoreGet(appLocalStore, ZTO_TRASH_MODE_WITHDRAW_KEY) === text ? null : next;
 }
 
-function dropZtoTrashModeIntent(shop, path) {
+function dropZtoTrashModeIntent(shop: string, path: string) {
     const list = ztoTrashModeIntents();
     const next = list.filter((row) => !(row.path === path && sameShop(row.shop, shop)));
     if (next.length !== list.length) keepZtoTrashModeIntents(next);
 }
 
-function addZtoTrashModeIntent(shop, path) {
+function addZtoTrashModeIntent(shop: string, path: string) {
     keepZtoTrashModeIntents(ztoTrashModeIntents().filter((row) => !(row.path === path && sameShop(row.shop, shop))).concat([{ shop, path }]));
 }
 
-export function markZtoTrashMode(deviceMode) {
+export function markZtoTrashMode(deviceMode: string) {
     const key = ZTO_TRASH_MODE_KEYS[deviceMode];
     if (!key || !ztoTrashModeWritable() || ztoTrashModeRefusedHere()) return false;
     const clockOperation = captureClockOperation();
@@ -307,7 +311,7 @@ function ztoTrashModeWithdrawingHere() {
     return ztoTrashModeWithdrawing;
 }
 
-function sendZtoTrashModeWithdrawal(shop, path) {
+function sendZtoTrashModeWithdrawal(shop: string, path: string) {
     if (!ztoTrashModeWritable() || ztoTrashModeRefusedHere()) return false;
     ztoTrashModeWithdrawnAt = Object.assign({}, ztoTrashModeWithdrawnAt, { [path]: Date.now() });
     const inFlight = ztoTrashModeWithdrawingHere();
@@ -322,7 +326,7 @@ function sendZtoTrashModeWithdrawal(shop, path) {
     return true;
 }
 
-export function withdrawZtoTrashMode(deviceMode) {
+export function withdrawZtoTrashMode(deviceMode: string) {
     const key = ZTO_TRASH_MODE_KEYS[deviceMode];
     if (!key) return false;
     const device = ztoTrashModeDeviceKey();
@@ -334,7 +338,7 @@ export function withdrawZtoTrashMode(deviceMode) {
     return sendZtoTrashModeWithdrawal(shop, path);
 }
 
-export function withdrawLeftZtoTrashModes(deviceMode) {
+export function withdrawLeftZtoTrashModes(deviceMode: string) {
     const mark = ztoState.ztoTrashMode;
     if (!ztoTrashModeWritable()) return 0;
     const here = shopScope();

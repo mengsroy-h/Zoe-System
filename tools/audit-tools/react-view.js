@@ -495,7 +495,9 @@ function buildLeafRuntime(src) {
     return LEAF_MODULES.map(({ file, consts, fns, give, needs = '' }) => {
         const parts = consts.map((name) => [name, sliceConst(src, name)]).concat(fns.map((name) => [name, sliceFunction(src, name)]));
         const lost = parts.filter((part) => !part[1]).map((part) => part[0]);
-        if (lost.length === parts.length && !give.some((name) => new RegExp('\\b' + name + '\\b').test(src))) return '';
+        // គ្មាន function ណារបស់ module ក្នុង src ហើយគ្មានអ្នកហៅ ➜ checker នេះមិនប្រើវា (ថេរដែលខ្ចីពីឯកសារផ្សេងអាចនៅមាន)
+        const absent = fns.length ? fns.every((name) => lost.includes(name)) : lost.length === parts.length;
+        if (absent && !give.some((name) => new RegExp('\\b' + name + '\\b').test(src))) return '';
         if (lost.length) throw new Error('react-view ៖ រក ' + lost.join(' · ') + ' មិនឃើញ (' + file + ')');
         return '(() => {\nconst console = globalThis.console && typeof globalThis.console.debug === "function" ? globalThis.console : { debug() {} };\n' + needs + '\n'
             + parts.map((part) => part[1]).join('\n')

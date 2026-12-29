@@ -245,3 +245,54 @@ bash tools/audit-tools/emu/rules.sh
 - `.settings/rules.json` and `auth_variable_override` need `-H "Authorization: Bearer owner"`.
 - `Bearer owner` without `auth_variable_override` bypasses rules ➜ unauthenticated tests send no Authorization header.
 - Assert a known-bad write is refused before trusting results.
+
+## 🛑 Warnings for every audit round
+
+1. **`run-all.sh` green ≠ no bugs.** Green proves only that *measured* bugs didn't return. The same bug returning through
+   several doors = broken **structure**: count **identities** (sets) instead of **numbers**. Always ask "does this number
+   have an identity?"
+2. **Bugs live in gaps tools don't watch**: stubs accepting everything (fake SDK never rejects like real rules) · states
+   never entered (ledger smaller than the delta · stale local view · a `fetch` that **hangs** · a promise resolving
+   **after** the ceiling) · seams between two files (writer locked, reader locked, nobody checks they agree).
+3. **Ask "what is *not yet* measured?"**, not "which checker is red?". Methods: fake SDK in **real-rules reject mode** ·
+   dependencies in new failure modes (hang · slow success · absent) · fuzz outside the default seed range:
+   `FUZZ_RUN0=100 FUZZ_RUNS=14 FUZZ_OPS=50 node tools/audit-tools/revenue-fuzz-test.js` (deeper runs find **new** classes;
+   they don't protect old ones) · compare sibling paths (two apps · two backends) on their **failure modes**, not their
+   shape · `grep` every caller of a shared resource · surfaces added *after* a rule (re-derive its scope from code) · a
+   queue walked in the same order every round starves its tail · a test ceiling must be tighter than the backup door's
+   ceiling, or a mutation of the main door survives.
+4. **Review deleted lines in every fix**: `git diff "$BASE_REF" -- ZoeW/src ZoeW/public ZoeKeyGen | grep '^-'` — **an
+   unexplained deletion is a regression** (step 1 of 6 of the impact verification, Runbook step 3).
+5. **Don't change verified areas on suspicion** (Forbidden zone). **Measurement is evidence, reading code is not.**
+
+## Tests and the pre-fix baseline
+
+Tests extract **real** code into `vm` or run a real browser — never a copy — and must fail on the pre-fix tree:
+
+```bash
+git fetch origin main
+BASE_REF=$(git rev-parse origin/main)     # or a verified commit before your change
+BASE_DIR=$(mktemp -d "${TMPDIR:-/tmp}/zoe-baseline.XXXXXX")
+git archive "$BASE_REF" | tar -x -C "$BASE_DIR"
+RUNALL_ONLY='<checker-name>' bash tools/audit-tools/run-all.sh "$BASE_DIR"
+```
+
+Archive the **pre-fix** tree, not `HEAD`. Replace the checker placeholder with the relevant guard; a focused run is not a full-suite verdict.
+Keep the unique baseline directory until its evidence is recorded. Mutations must be real — `grep` that they landed in the real file.
+
+## Measure tree or repo
+
+`version-check` · `version-bump-scope` · `doc-scope-test` run on the measure tree, never directly on the repo (they fail
+falsely there); `doc-scope-test` also needs `ZOE_REPO_ROOT=<repo>` (the measure tree has no `tools/audit-tools/zoew/tests`). Repository-level guards are the reverse: they read the source checkout through the `*_APP_DIR` variables `run-all.sh` exports as the repo (`ZOEWSUITE_APP_DIR` · `REPOCOVER_APP_DIR` · `VERSIONSCOPE_GIT_DIR` · `DOCSCACHE_APP_DIR` · `SECURITYGUARD_APP_DIR`) ➜ by hand, run `security-guard-test` and `repository-file-coverage` from the repo root or set that variable; inside the measure tree without it they report false floor failures.
+If the audit build stops before browser prerender, its generated source view is incomplete: name that limited input and each failed or unrun stage, not a full measure-root PASS.
+
+## Local machine
+
+A Linux container whose preinstalled Playwright Chromium is another revision: link it where the checkers look, as `audit.yml`
+does (`/opt/pw-browsers/chromium-1194/chrome-linux` ➜ the installed `chrome-linux*` folder · `/opt/pw-browsers/chromium` ➜ its
+`chrome`) ⛔ otherwise browser checkers report a missing browser (SKIP).
+A container whose system Node/npm is older than the CI toolchain (`npm ci` then reports the lockfile out of sync): fetch the
+Node 24 Linux tarball and its `SHASUMS256.txt` from nodejs.org into the session scratch directory, verify the checksum and
+prepend its `bin` to `PATH` for every npm, Vitest and checker command ⛔ never regenerate the lockfile to satisfy an older npm.
+
+If the managed host makes the default npm cache read-only, pass `--cache /tmp/zoe-audit-npm-cache` to these install commands; keep the home environment unchanged.

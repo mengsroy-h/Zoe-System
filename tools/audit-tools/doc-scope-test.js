@@ -211,6 +211,13 @@ const histArchive = readDoc('docs/HISTORY-ARCHIVE.md');
 check(/កំណែ|ជុំ/.test(hist) && /កំណែ|ជុំ/.test(histArchive) && hist.length + histArchive.length > 50000,
     '⛔ ទិសផ្ទុយ ៖ ប្រវត្តិត្រូវ *ផ្លាស់ទី* ទៅ docs/HISTORY.md · docs/HISTORY-ARCHIVE.md មិនមែនត្រូវលុប',
     'ទំហំ HISTORY.md = ' + hist.length + ' · HISTORY-ARCHIVE.md = ' + histArchive.length);
+// ⛔ archive ជាលិបិក្រម ៖ អត្ថបទពេញនៅក្នុង commit ដែលឯកសារនោះដាក់ឈ្មោះ ➜ ធាតុនីមួយៗត្រូវមានលេខបន្ទាត់ ហើយឯកសារមិនរីកទៅជា 7 MB វិញ។
+const ARCHIVE_MAX_CHARS = 420000;
+const archiveEntries = histArchive.split(/^### /m).slice(1);
+const archiveLost = archiveEntries.filter((entry) => !/^[^\n]*\n(?:L|`?[0-9a-f]{7,40}:docs\/HISTORY\.md`? L)\d+(?:–\d+)?(?: ·|\n|$)/.test(entry)).map((entry) => entry.split('\n')[0].slice(0, 80));
+check(/^> ARCHIVE=[0-9a-f]{40}$/m.test(histArchive) && archiveEntries.length >= 900 && archiveLost.length === 0,
+    '⛔ docs/HISTORY-ARCHIVE.md ៖ ធាតុនីមួយៗមានចំណងជើង និងលេខបន្ទាត់ទៅអត្ថបទពេញក្នុង Git', 'ធាតុ ' + archiveEntries.length + ' · ខ្វះលេខបន្ទាត់ ៖ ' + archiveLost.slice(0, 5).join(' · '));
+check(histArchive.length <= ARCHIVE_MAX_CHARS, '⛔ docs/HISTORY-ARCHIVE.md ≤ ' + ARCHIVE_MAX_CHARS + ' តួ (ផ្លាស់តែចំណងជើង មិនមែនអត្ថបទពេញ)', 'តួ ' + histArchive.length);
 check(/\]\(HISTORY-ARCHIVE\.md\)/.test(hist),
     '⛔ docs/HISTORY.md តភ្ជាប់ទៅ docs/HISTORY-ARCHIVE.md (archive ត្រូវរកឃើញបាន)');
 // ⛔ ឯកសារប្រវត្តិទី ៣ ក្នុង `docs/` = ប្រវត្តិដែលគ្មាននរណាអាន ➜ ច្បាប់ ៩ «គ្មានឯកសារប្រវត្តិទី ៣»។
@@ -1603,7 +1610,7 @@ function emuRunnerTargets(runAll) {
 // `.claude/rules/<x>.md` តែពេលបើកឯកសារដែលត្រូវនឹង `paths` ➜ ចន្លោះថ្មីដែលត្រូវយាម ៖ (១) ស្នូលរីកធំវិញ · (២) ឯកសារ source ដែល
 // គ្មាន `paths` ណាគ្រប (ច្បាប់មិនដែលផ្ទុក) · (៣) glob ងាប់ · (៤) ឯកសារច្បាប់ដែលផែនទីមិនរាយ។
 (function areaRules() {
-    const CORE_MAX_CHARS = 48000;
+    const CORE_MAX_CHARS = 32000;
     check(claudeCore.length > 20000 && claudeCore.length <= CORE_MAX_CHARS,
         '⛔ CLAUDE.md ៖ ស្នូល ≤ ' + CORE_MAX_CHARS + ' តួ (ច្បាប់តាមផ្នែក ➜ `.claude/rules/`)', 'តួ ' + claudeCore.length);
     check(ruleFiles.length >= 10, 'ជាន់អប្បបរមា ៖ ឯកសារច្បាប់តាមផ្នែក ≥ ១០', 'រកបាន ' + ruleFiles.length);

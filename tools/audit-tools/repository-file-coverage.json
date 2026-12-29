@@ -963,6 +963,9 @@
     ".claude/rules/checkers.md": {
       "policy": "guard-12"
     },
+    ".claude/rules/docs.md": {
+      "policy": "guard-12"
+    },
     ".claude/rules/gestures-keyboard.md": {
       "policy": "guard-12"
     },

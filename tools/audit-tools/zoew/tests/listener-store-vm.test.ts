@@ -18,7 +18,7 @@ it.each(['connection-state-fuzz-test.js', 'registry-release-test.js'])('%s ៖ l
     const modules = ['src/core/store.ts', 'src/core/storage.ts', 'src/core/shop-scope.ts',
         'src/core/backend-scope.ts', 'src/core/local-logout-intent.ts', 'src/services/connection-flow.ts',
         'src/services/pickup-reset.ts', 'src/domain/barcode-key.ts', 'src/domain/registry.ts',
-        'src/services/network.ts', 'src/services/listener-health.ts', 'src/services/db-listeners.ts', 'src/features/notifications.ts', 'src/core/quiet.ts', 'src/core/check.ts'];
+        'src/services/network.ts', 'src/services/listener-health.ts', 'src/services/db-listeners.ts', 'src/features/notifications.ts', 'src/core/quiet.ts', 'src/core/check.ts', 'src/core/deferred.ts'];
     const views = Object.fromEntries(modules.map(name => [name,
         aliasStateFields(moduleView(fs.readFileSync(name, 'utf8'), name), groups).text]));
     const SRC = Object.values(views).join('\n');

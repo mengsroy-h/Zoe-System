@@ -99,3 +99,16 @@ paths:
   apps without them aren't forced.
 - Every config production reads has a checker reading it. ⛔ Bot-proposed fixes get the same scrutiny: verify the claimed
   cause with `grep` (`netlify-config-scope-test.js`).
+
+## Directories
+
+- `tools/audit-tools/` (catalog: [`tools/audit-tools/README.md`](../../tools/audit-tools/README.md) section 6 ⛔ don't copy counts) ·
+  `tools/zto-import/` (Apps Script) · `tools/zto-cookie-sync-windows/` · `tools/firebase-provision/` (new customer project ·
+  rules to all customers · [`README-KH.md`](../../tools/firebase-provision/README-KH.md)) · `tools/firebase-backup/` · `supabase/`
+  (migrations · Edge Functions · rules generator; not Netlify) · `tools/money-check-windows/` (money check on Windows) ·
+  `tools/supabase-migrate/` (optional Firebase ➜ Supabase move per customer) · `tools/actions-runners/` (self-hosted runner kit ·
+  [`docs/SELF-HOSTED-RUNNERS.md`](../../docs/SELF-HOSTED-RUNNERS.md)) · `.github/workflows/` (`audit.yml` · `backup.yml` · `android-release.yml` ·
+  `android-shell-check.yml` · `android-build-check.yml` · `f03-native-diagnostic.yml` · `opencode.yml` · `registration-auth.yml`; repo variable `ZOE_RUNNER_MODE` = `github` ➜ GitHub-hosted runners; anything else ➜ self-hosted labels
+  `wsl-zoe-audit` · `windows-zoe-android` while the repo is private; a public repo requires `github`, otherwise a `ci-config` preflight fails
+  instead of skipping silently (no false-green CI evidence) · `backup.yml`, `opencode.yml`
+  and `registration-auth.yml` always run on `ubuntu-latest`).

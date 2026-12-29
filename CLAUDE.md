@@ -14,7 +14,7 @@
 > Written for **Claude**. English by owner request; **everything else stays Khmer** (rule 7).
 > ⛔ **This file and `.claude/rules/*.md` hold only rules and prohibitions.** Bug history, measured numbers, versions and dates live in
 > [`docs/HISTORY.md`](docs/HISTORY.md) (React era · pending user verification at the top) and
-> [`docs/HISTORY-ARCHIVE.md`](docs/HISTORY-ARCHIVE.md) (older releases, including archived React rounds). Want the *why* of a rule? `rg` its tool name
+> [`docs/HISTORY-ARCHIVE.md`](docs/HISTORY-ARCHIVE.md) (index of older releases; full text in git). Want the *why* of a rule? `rg` its tool name
 > there (index at the end of `docs/HISTORY.md`). `doc-scope-test` fails on any version number or date outside the version
 > table below. A rule states a required constraint; its tool column names related guards, not proof of complete coverage.
 > Open violations and unmeasured cases belong in the pending section of `docs/HISTORY.md`; documentation alone never marks them fixed.
@@ -33,11 +33,11 @@ only this text protects them.
 
 | Rule file | Read before touching |
 |---|---|
-| [`checkers.md`](.claude/rules/checkers.md) | writing, changing, running or trusting any checker, test or workflow |
+| [`checkers.md`](.claude/rules/checkers.md) | writing, changing, running or trusting any checker, test or workflow · every audit round |
 | [`money.md`](.claude/rules/money.md) | money, parcel rows, trash, restore, prices, statistics or reports |
 | [`pickup-cleanup.md`](.claude/rules/pickup-cleanup.md) | pickup counts, Reset, the 2-hour/8-day cleanup, trash purge, the barcode registry or their journals |
 | [`writes-recovery.md`](.claude/rules/writes-recovery.md) | any database write, transaction, journal, receipt, late reply or retry |
-| [`network.md`](.claude/rules/network.md) | connection state, listeners, fetch, the Service Worker, the clock or 🩺 |
+| [`network.md`](.claude/rules/network.md) | connection state, listeners, fetch, the Service Worker, the clock or 🩺 · a Sentry error that may be expected |
 | [`backend-supabase.md`](.claude/rules/backend-supabase.md) | SQL, Edge Functions, RTDB rules, the Supabase adapter or backend tools |
 | [`security-license.md`](.claude/rules/security-license.md) | secrets, HTML sinks, CSP, error reports, License, the PIN, the app lock or ZoeKeyGen |
 | [`zto.md`](.claude/rules/zto.md) | the ZTO Function, Palm login or Cookie, lists, verdicts, auto-close, returns or parcel origin (locked zone) |
@@ -47,6 +47,7 @@ only this text protects them.
 | [`scanning.md`](.claude/rules/scanning.md) | the camera, hardware scanner, scan dialog, scan queue, customer table or label printer |
 | [`android-push.md`](.claude/rules/android-push.md) | Android, native plugins, 🔔, Push or the release workflow |
 | [`imports-tools.md`](.claude/rules/imports-tools.md) | imports, Apps Script, Setup Links, Netlify config, backup or provisioning |
+| [`docs.md`](.claude/rules/docs.md) | any `*.md`, the guides or `announcements.json` |
 | [`docs/HISTORY.md`](docs/HISTORY.md) «📌» | the user asks "what should I test?" · open findings |
 
 Each rule file starts with its **rule ➜ tool** table: **📝 = no tool** ➜ build a tool before touching that area. **3** 📝 rows remain in these tables —
@@ -58,34 +59,13 @@ are evidence about that session; resolve today's authorization from the active c
 
 ---
 
-## 🛑 Warnings for every audit round
-
-1. **`run-all.sh` green ≠ no bugs.** Green proves only that *measured* bugs didn't return. The same bug returning through
-   several doors = broken **structure**: count **identities** (sets) instead of **numbers**. Always ask "does this number
-   have an identity?"
-2. **Bugs live in gaps tools don't watch**: stubs accepting everything (fake SDK never rejects like real rules) · states
-   never entered (ledger smaller than the delta · stale local view · a `fetch` that **hangs** · a promise resolving
-   **after** the ceiling) · seams between two files (writer locked, reader locked, nobody checks they agree).
-3. **Ask "what is *not yet* measured?"**, not "which checker is red?". Methods: fake SDK in **real-rules reject mode** ·
-   dependencies in new failure modes (hang · slow success · absent) · fuzz outside the default seed range:
-   `FUZZ_RUN0=100 FUZZ_RUNS=14 FUZZ_OPS=50 node tools/audit-tools/revenue-fuzz-test.js` (deeper runs find **new** classes;
-   they don't protect old ones) · compare sibling paths (two apps · two backends) on their **failure modes**, not their
-   shape · `grep` every caller of a shared resource · surfaces added *after* a rule (re-derive its scope from code) · a
-   queue walked in the same order every round starves its tail · a test ceiling must be tighter than the backup door's
-   ceiling, or a mutation of the main door survives.
-4. **Review deleted lines in every fix**: `git diff "$BASE_REF" -- ZoeW/src ZoeW/public ZoeKeyGen | grep '^-'` — **an
-   unexplained deletion is a regression** (step 1 of 6 of the impact verification, Runbook step 3).
-5. **Don't change verified areas on suspicion** (Forbidden zone). **Measurement is evidence, reading code is not.**
-
----
-
 ## What the system is
 
 **Two PWAs**, separate Netlify sites: **ZoeW** = **React + TypeScript + Vite** (build step); **ZoeKeyGen** = vanilla JS.
 
 | App | Role | Current version | Sentry tag |
 |---|---|---|---|
-| **ZoeW** | Business app — parcels, COD/DOD, Locker positions, stats, Export, Excel import · also an **Android app** (Capacitor) · backend **Firebase or Supabase** per Config | `2.50.328` (`zoew-v592`) | `zoew` |
+| **ZoeW** | Business app — parcels, COD/DOD, Locker positions, stats, Export, Excel import · also an **Android app** (Capacitor) · backend **Firebase or Supabase** per Config | `2.50.329` (`zoew-v593`) | `zoew` |
 | **ZoeKeyGen** | Seller tool — create/Revoke/Extend Activation Keys, Setup Link/QR · tab "🏪 ហាង" (Supabase shops · invite codes · password-reset codes · devices per shop) · **separate Firebase project** | `2.25.6` (`zoekeygen-v178`) | `zoekeygen` |
 
 - ZoeW code lives in `ZoeW/src/**` (the single hand-edited source; same function names and storage keys as vanilla ZoeW)
@@ -104,16 +84,7 @@ are evidence about that session; resolve today's authorization from the active c
 - 🏪 **Two backends per device Config** (`.claude/rules/backend-supabase.md`): Firebase ➜ one project per customer · Supabase ➜ one
   project, many shops (`tenant_id` + RLS). Both stay supported customer choices; feature code never branches on the backend. ⛔ RTDB rules
   are the single source of both: edit `firebase-database.rules.json`, then run `node supabase/scripts/generate-rules-sql.mjs`.
-- Other dirs: `tools/audit-tools/` (catalog: [`tools/audit-tools/README.md`](tools/audit-tools/README.md) section 6 ⛔ don't copy counts) ·
-  `tools/zto-import/` (Apps Script) · `tools/zto-cookie-sync-windows/` · `tools/firebase-provision/` (new customer project ·
-  rules to all customers · [`README-KH.md`](tools/firebase-provision/README-KH.md)) · `tools/firebase-backup/` · `supabase/`
-  (migrations · Edge Functions · rules generator; not Netlify) · `tools/money-check-windows/` (money check on Windows) ·
-  `tools/supabase-migrate/` (optional Firebase ➜ Supabase move per customer) · `tools/actions-runners/` (self-hosted runner kit ·
-  [`docs/SELF-HOSTED-RUNNERS.md`](docs/SELF-HOSTED-RUNNERS.md)) · `.github/workflows/` (`audit.yml` · `backup.yml` · `android-release.yml` ·
-  `android-shell-check.yml` · `android-build-check.yml` · `f03-native-diagnostic.yml` · `opencode.yml` · `registration-auth.yml`; repo variable `ZOE_RUNNER_MODE` = `github` ➜ GitHub-hosted runners; anything else ➜ self-hosted labels
-  `wsl-zoe-audit` · `windows-zoe-android` while the repo is private; a public repo requires `github`, otherwise a `ci-config` preflight fails
-  instead of skipping silently (no false-green CI evidence) · `backup.yml`, `opencode.yml`
-  and `registration-auth.yml` always run on `ubuntu-latest`).
+- Other dirs: `tools/` (one README each; checker catalog [`tools/audit-tools/README.md`](tools/audit-tools/README.md)) · `supabase/` · `.github/workflows/` ➜ what each one is: `.claude/rules/imports-tools.md` «Directories».
 
 ---
 
@@ -156,46 +127,13 @@ are evidence about that session; resolve today's authorization from the active c
    and adds that release to `docs/HISTORY.md` part 1 in the same commit with the required manual actions. The core-table
    Versions row defines shipped scope, including native Android and build dependencies. Documentation, tests,
    `tools/audit-tools/` and server-only changes do not force a client release; record such work in history part 2.
-9. **README files describe **usage only**.** Every README has **5** sections in order:
-   **កំណែ · មុខងារ · របៀបប្រើប្រាស់ · ប្រព័ន្ធសុវត្ថិភាព · អាជ្ញាប័ណ្ណ**. ⛔ No bug history or per-version notes. Never copy
-   assertion counts into a README. Checked every round: root · `ZoeW/` · `ZoeKeyGen/` · `tools/audit-tools/` ·
-   `tools/zto-cookie-sync-windows/` (and `README-ANDROID-KH.md`) · `tools/firebase-provision/` · `tools/money-check-windows/` ·
-   `tools/supabase-migrate/` · `tools/firebase-backup/` · `tools/zto-import/` (and `google-sheets-api/`) · `supabase/` ·
-   plus two usage docs without the 5 sections (content rules apply): [`docs/zoew/ZTO-SETUP-KH.md`](docs/zoew/ZTO-SETUP-KH.md) ·
-   [`docs/SELF-HOSTED-RUNNERS.md`](docs/SELF-HOSTED-RUNNERS.md) (in root `docs/`; the root `docs/` exception covers only the two
-   history files) — the README list is derived from real dirs. A stale README is a wrong
-   document. ⛔⛔ **Scope is every `*.md` file in the repo**: bug history lives only in `docs/HISTORY.md` and
-   `docs/HISTORY-ARCHIVE.md` — `HISTORY.md` = React era (all new entries) · `HISTORY-ARCHIVE.md` = vanilla era + React
-   migration + history moved out of `HISTORY.md` (read; new entries never go there) · no third history file. Exceptions:
-   root `docs/` (history files), `CLAUDE.md` and `.claude/rules/`
-   (rules only — rule 12). ⛔ `docs/zoew/` is not an exception. Usage docs describe current operation, not bug-version
-   narratives or dated requests/measurements. Current-version tables and installation requirements must match their real sources.
-   File lists are derived from real dirs. Guard: `doc-scope-test.js`.
+9. **Docs have one home each**: README = usage · `docs/HISTORY.md` = history · these files = rules ➜ open [`docs.md`](.claude/rules/docs.md) before editing any `*.md`.
 10. **Firebase rules don't deploy automatically.** Every new path gets its rule in the same commit, and **tell the user to
     paste it in Firebase Console ➜ Publish**. Files: `firebase-database.rules.json` (Business source; Publish its artifact `firebase-database.rules.min.json`) ·
     `ZoeKeyGen/firebase-database.rules.json` (License). Business alternative: `tools/firebase-provision/deploy-rules.cmd`
-    (still a manual action to report). License: paste. For app writes needing new rules, prepare each affected backend
-    **before** merge: publish Business rules on its Firebase projects, or apply the newest Supabase `*_zoe_rules.sql`
-    (merging deploys the app at once). Measure the old client's whole operation: a rejected pickup write does not prove
-    that history or money writes stopped. If compatibility fails, require an owner-approved coordinated upgrade with no
-    mixed-version operations; preserve unresolved journals, drain confirmed writes, and verify every affected tab/device
-    before resuming business. Never force reload or clear storage to finish an upgrade. ⛔ Never pause shops through
-    ZoeKeyGen for a rollout: a Key Revoke stops no database write and deletes the Activation record of every device that
-    checks (staff re-enter the Key after «សង្គ្រោះ»); closing a Supabase shop signs every device out and refuses its writes
-    for good.
+    (still a manual action to report). License: paste. For a write that needs new rules, prepare each backend **before** the merge: `.claude/rules/backend-supabase.md` «Rules rollout».
 11. **⛔ Don't touch PTR · history-panel motion · scroll smoothness without an explicit request.**
-12. **`CLAUDE.md` and `.claude/rules/*.md` hold only rules and prohibitions.** `CLAUDE.md` = what every task needs (≤ the size `doc-scope-test`
-    allows); a rule about one area goes to that area's rule file, whose `paths` load it when a matching file is opened ⛔ never the same rule in
-    two files, never a source file outside every `paths` list. ⛔ No bug stories, "measured in x.y.z" numbers, versions or dates
-    there (except the version table) — they go to `docs/HISTORY.md` (part 2 for bugs and measurements); history that is no
-    longer useful moves to `docs/HISTORY-ARCHIVE.md` or is deleted. ⛔ `rg` before adding anything to the rules or
-    `docs/HISTORY.md`; extend existing rules — duplicates become contradictory rules; delete duplication when you see it.
-    ⛔ Other docs **reference** these rules, never copy them. A new core-table row only when the rule gets a **new guard**.
-    `doc-scope-test` fails on versions/dates in the rules outside the version table and on the same ```` ``` ```` block in 2
-    files (`docs/` exempt). ⛔ No duplicate writing (owner request): no 10-word phrase repeats on two lines of the rules ·
-    `docs/HISTORY.md` «📌» holds only open items (≤ 80 lines and ≤ 20000 characters; a confirmed or done item is deleted · items whose behavior a later version changed merge into one current checklist ⛔ never a chain of old
-    branches/PRs — git is the evidence) · one `### [X.Y.Z]` heading per version and one `A<n>` id per finding across both
-    history files · part 1 newest version first · part 2 newest date first · the 🔎 index is one sorted table.
+12. **This file stays short**: a rule about one area goes to that area's rule file ⛔ never a bug story, version or date here (`docs.md`).
 
 ---
 
@@ -278,12 +216,7 @@ are evidence about that session; resolve today's authorization from the active c
 Verify the checkout and remote first (`git status --short --branch`, `git remote -v`, `git fetch origin main`).
 Keep existing local changes intact; compare the fetched commit before updating and pin the revision under review.
 Read the latest pending items in `docs/HISTORY.md` before relying on a rule as implemented.
-A Linux container whose preinstalled Playwright Chromium is another revision: link it where the checkers look, as `audit.yml`
-does (`/opt/pw-browsers/chromium-1194/chrome-linux` ➜ the installed `chrome-linux*` folder · `/opt/pw-browsers/chromium` ➜ its
-`chrome`) ⛔ otherwise browser checkers report a missing browser (SKIP).
-A container whose system Node/npm is older than the CI toolchain (`npm ci` then reports the lockfile out of sync): fetch the
-Node 24 Linux tarball and its `SHASUMS256.txt` from nodejs.org into the session scratch directory, verify the checksum and
-prepend its `bin` to `PATH` for every npm, Vitest and checker command ⛔ never regenerate the lockfile to satisfy an older npm.
+A container with an older Node/npm, another Chromium revision or a read-only npm cache: `.claude/rules/checkers.md` «Local machine».
 
 ```bash
 npm ci --prefix ZoeW          # ZoeW React: vite · acorn · playwright-core · firebase (real SDK for emu/tx-disconnect · emu/app-network-e2e)
@@ -291,8 +224,6 @@ npm ci --prefix supabase      # Supabase guards: real Postgres (@embedded-postgr
 npm ci --prefix tools/firebase-provision --ignore-scripts   # real firebase-tools for firebase-provision-test
 bash tools/actions-runners/prepare-audit-cache.sh fonts     # the app's real fonts for layout checkers and every screenshot sent to the user
 ```
-
-If the managed host makes the default npm cache read-only, pass `--cache /tmp/zoe-audit-npm-cache` to these install commands; keep the home environment unchanged.
 
 - `run-all.sh` builds the measure tree itself; use that tree for guards that consume generated app text/markup. One such checker:
   `M=$(ZOE_MEASURE_ONLY=1 bash tools/audit-tools/run-all.sh | tail -1)` then `(cd "$M" && node tools/audit-tools/<x>.js)`.
@@ -317,18 +248,7 @@ newly shipped code (`git log`) · real user reports (Sentry, videos).
 
 ## Step 2 — rules for every test
 
-Tests extract **real** code into `vm` or run a real browser — never a copy — and must fail on the pre-fix tree:
-
-```bash
-git fetch origin main
-BASE_REF=$(git rev-parse origin/main)     # or a verified commit before your change
-BASE_DIR=$(mktemp -d "${TMPDIR:-/tmp}/zoe-baseline.XXXXXX")
-git archive "$BASE_REF" | tar -x -C "$BASE_DIR"
-RUNALL_ONLY='<checker-name>' bash tools/audit-tools/run-all.sh "$BASE_DIR"
-```
-
-Archive the **pre-fix** tree, not `HEAD`. Replace the checker placeholder with the relevant guard; a focused run is not a full-suite verdict.
-Keep the unique baseline directory until its evidence is recorded. Mutations must be real — `grep` that they landed in the real file.
+Tests extract real code and must fail on the **pre-fix** tree: the baseline commands and the test rules are in `.claude/rules/checkers.md`.
 
 ## Step 3 — before commit
 
@@ -343,9 +263,7 @@ git diff "$BASE_REF" -- ZoeW/src ZoeW/public ZoeKeyGen | grep '^-'   # unexplain
 ```
 
 Apply non-negotiable rules 6 and 8 for version scope and the history entry; documentation-only work never needs an app bump.
-`version-check` · `version-bump-scope` · `doc-scope-test` run on the measure tree, never directly on the repo (they fail
-falsely there); `doc-scope-test` also needs `ZOE_REPO_ROOT=<repo>` (the measure tree has no `tools/audit-tools/zoew/tests`). Repository-level guards are the reverse: they read the source checkout through the `*_APP_DIR` variables `run-all.sh` exports as the repo (`ZOEWSUITE_APP_DIR` · `REPOCOVER_APP_DIR` · `VERSIONSCOPE_GIT_DIR` · `DOCSCACHE_APP_DIR` · `SECURITYGUARD_APP_DIR`) ➜ by hand, run `security-guard-test` and `repository-file-coverage` from the repo root or set that variable; inside the measure tree without it they report false floor failures. Follow the publication and CI conditions in Step 0.
-If the audit build stops before browser prerender, its generated source view is incomplete: name that limited input and each failed or unrun stage, not a full measure-root PASS.
+Which guards need the measure tree and which need the repo: `.claude/rules/checkers.md`. Follow the publication and CI conditions in Step 0.
 
 ### ⛔ Impact verification — end of every task (user request)
 
@@ -359,24 +277,6 @@ If the audit build stops before browser prerender, its generated source view is 
 | 6 | Shared helper? | `error-reporting.js` · `license-verify.js` ship in both apps ➜ bump both |
 
 Green `run-all.sh` is not the answer — step 4 is the strongest proof.
-
----
-
-# ⚠️ Expected error patterns — don't "fix"
-
-- `"<X> timed out"` — intentional `withTimeout()`; the Error is built synchronously at the call site.
-- `permission_denied` at `repoRerunTransactionQueue` / reconnect — offline transactions replayed after auth/rules changes.
-- `"Daily/Monthly revenue underflow clamped to 0"` — safety net (frequent for one day/month ➜ suspect duplicate deduction).
-- "⚠️ ទិន្នន័យនេះលែងមានក្នុងប្រព័ន្ធ!" — item gone on the server (frequent ➜ check the device clock).
-- `ReferenceError: WebAssembly is not defined` from HeadlessChrome on deploy-preview hosts (`<hash>--zoew.netlify.app`) — a
-  crawler without WebAssembly; `noteScanEngineLoadFailed()` reports it once per page. Investigate only from a real device.
-- False positives: `ResizeObserver` (guarded) · `navigator.credentials` (`biometricPlatformAvailable()` + `try`) ·
-  `crypto.subtle` (absent only where the app can't run).
-- `waitForZXingThenInitScanEngine()` uses the raw clock on purpose.
-- All 8 ZoeW `setInterval` timers run while hidden ⛔ never add a `document.hidden` gate (exception inside a cycle:
-  `probeDatabaseLivenessIfIdle()` skips while `hidden`; `noteShopDevice()` sends no Supabase device heartbeat while `hidden`; the Sign outbox wakes and refreshes its view but starts network jobs only while visible, unlocked and online, or on native Android inside its background window (Durable Sign queue row)).
-- `revenue-fuzz` doesn't cover "7 days + mixed parcel" — `partial-pickup-cleanup-test` does.
-- ZTO ⛔ no global circuit breaker (`ZTO_AUTH_EXPIRED` is already `noRetry`).
 
 ---
 

@@ -65,10 +65,19 @@ locker, trash, reports, labels និង dialogs។ Raw setup payload នៅជ�
 ### ការបម្លែង type ដោយ `as`
 
 `as` មិនបង្កើត JavaScript ➜ វាមិនការពារពេលរត់។ ទិន្នន័យពី Server, storage ឬបណ្ដាញចូលជា `unknown` ហើយឆ្លង validator មុនប្រើ។
-`x as T` លើតម្លៃដែលអាចទទេ ប្រើតែកន្លែងដែលលំហូរកូដធានាថាមានតម្លៃ ឬដែលកូដត្រូវបោះកំហុសពេលខ្វះវា។
+ចំនួន `as` ក្នុងស្រទាប់នីមួយៗចាក់សោក្នុង `structure-ratchet.test.ts` (`CASTS`) ៖ រួញបាន តែកើនមិនបាន។ ជំនួស `as` ដោយការពិនិត្យពិត ៖
+
+| ត្រូវការ | ប្រើ |
+|---|---|
+| ចម្លើយ RPC របស់ Supabase | មុខអានក្នុង `src/services/supabase-wire.ts` ៖ រូបរាងខុស ➜ `bad_response` (លទ្ធផល «មិនស្គាល់» ដែល journal ទុកផ្ទៀង) ⛔ មិនមែន «ទទេ» |
+| អាន field ពីតម្លៃ `unknown` | `isRecord(v)` · `fieldsOf(v)` ក្នុង `src/core/check.ts` |
+| កំហុសដែលចាប់បាន | `failureOf(e)` (field) · `failureText(e)` (អក្សរ) |
+| តម្លៃដែលអាចទទេ តែត្រូវមាន | `must(v, 'ឈ្មោះ')` ៖ បោះ `TypeError` ដែលប្រាប់ឈ្មោះ ⛔ មិនប្រើពេលកូដចាស់ទទួល `null` បាន |
+| ជួរកញ្ចប់ពីឃ្លាំង | `parcelRowOf(v)` ក្នុង `src/domain/parcel-row.ts` |
+| គោលដៅនៃ event | `elementTarget` · `htmlTarget` · `nodeTarget` ក្នុង `src/ui/dom-target.ts` |
 
 តេស្ត ឬ checker ដែលស្វែងរកកូដតាមអក្សរ (`fb.update(` …) ត្រូវអានកូដក្រោយលុប type ៖ `plainSource()` ក្នុង
-`tools/audit-tools/zoew/tests/helpers/plain-source.ts` ⛔ បើមិនដូច្នោះ `(x as T).update(` លាក់ការសរសេរទិន្នន័យពីវា។
+`tools/audit-tools/zoew/tests/helpers/plain-source.ts` ⛔ បើមិនដូច្នោះ `(x as T).update(` និង `must(x, 'x').update(` លាក់ការសរសេរទិន្នន័យពីវា។
 
 ---
 

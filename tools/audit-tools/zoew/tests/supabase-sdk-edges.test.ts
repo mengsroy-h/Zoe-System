@@ -53,6 +53,13 @@ describe('«ចងចាំគណនី» ពេលចូលប្រព័ន�
     });
 });
 
+it('Leaked password protection បើក ➜ បុគ្គលិកចាស់ដែលពាក្យសម្ងាត់ធ្លាប់លេចធ្លាយនៅតែចូលបាន (Supabase ឆ្លើយ 200 + `weak_password`)', async () => {
+    const { sdk, auth, blocked } = boot({ token: () => json({ ...session(), weak_password: { reasons: ['pwned'], message: 'Password is known to be weak and easy to guess' } }) });
+    await sdk.signInWithEmailAndPassword(auth, 'a', 'pw-123456');
+    expect(auth.currentUser?.uid).toBe('u1');
+    expect(blocked).toEqual([]);
+});
+
 it('ហាងត្រូវបិទពេលកំពុងប្រើ ➜ ការទាញដែលត្រូវបដិសេធពិនិត្យគណនីម្តងទៀត ហើយចាកចេញដោយប្រាប់មូលហេតុ', async () => {
     let status = 'active';
     const { sdk, app, auth, blocked } = boot({ my_account: () => json([{ ...ROW, status }]),

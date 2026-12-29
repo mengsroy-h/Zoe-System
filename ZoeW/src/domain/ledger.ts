@@ -1,6 +1,6 @@
 import { dataState, firebaseState } from '../core/state';
 import { getFormattedDate } from '../core/timezone';
-import { refreshCurrentHistoryView, showToast } from '../core/app-calls';
+import { refreshCurrentHistoryView, tellMoneyOutcome } from '../core/app-calls';
 import type { BackendReference, BackendTransactionResult } from '../services/backend-types';
 import type { ParcelBarcode } from './parcel';
 import type { LedgerBucketView, LedgerDeduction, LedgerDeductionInput, LedgerDeductionRecord, LedgerDelta, LedgerTotals } from './statistics';
@@ -787,13 +787,13 @@ export function commitDailyRevenueDelta(scanDateStr: string, codToAdd: LedgerVal
         if (result && result.committed && result.txAppliedDelta) return result.txAppliedDelta;
         if (!result || !result.committed || !serverBefore || !serverAfter) {
             rollbackMemory();
-            if (operationIsCurrent()) showToast("⚠️ បរាជ័យក្នុងការ Save Daily Revenue!");
+            if (operationIsCurrent()) tellMoneyOutcome({ kind: 'daily-unsaved' });
             return null;
         }
         return ledgerAppliedDelta(serverBefore, serverAfter);
     }, (error) => {
         rollbackMemory();
-        if (operationIsCurrent()) showToast("⚠️ បរាជ័យក្នុងការ Save Daily Revenue!");
+        if (operationIsCurrent()) tellMoneyOutcome({ kind: 'daily-unsaved' });
         return ledgerRejectionVerdict(error);
     });
 }
@@ -829,7 +829,7 @@ export function commitMonthlyRevenueDelta(ymKey: string, codToAdd: LedgerValue, 
         if (result && result.committed && result.txAppliedDelta) return result.txAppliedDelta;
         if (!result || !result.committed || !serverBefore || !serverAfter) {
             rollbackMemory();
-            if (operationIsCurrent()) showToast("⚠️ បរាជ័យក្នុងការ Save Monthly Revenue!");
+            if (operationIsCurrent()) tellMoneyOutcome({ kind: 'monthly-unsaved' });
             return null;
         }
         const storedMonths = result.snapshot ? result.snapshot.val() : null;
@@ -838,7 +838,7 @@ export function commitMonthlyRevenueDelta(ymKey: string, codToAdd: LedgerValue, 
         return ledgerAppliedDelta(serverBefore, storedMonth);
     }, (error) => {
         rollbackMemory();
-        if (operationIsCurrent()) showToast("⚠️ បរាជ័យក្នុងការ Save Monthly Revenue!");
+        if (operationIsCurrent()) tellMoneyOutcome({ kind: 'monthly-unsaved' });
         return ledgerRejectionVerdict(error);
     });
 }

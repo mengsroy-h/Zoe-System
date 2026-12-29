@@ -40,6 +40,7 @@ import { remarkCleanupCollectedKept } from '../domain/cleanup-collected';
 import { cleanupAdmissionMatches, cleanupPartialTrashId } from '../domain/cleanup-row';
 import { quietFailure, quietly } from '../core/quiet';
 import { failureOf, must } from '../core/check';
+import { CLOSE_REVERTED_TEXT } from './money-messages';
 
 type RowFailure = { message?: string; txOutcome?: unknown; trashNotSent?: unknown } | null | undefined;
 type RowResult = BackendTransactionResult<ParcelRow> | null | undefined;
@@ -749,7 +750,9 @@ export async function applyBarcodeCloseChange(itemId: string, barcodeCode: strin
         console.error("Error toggling barcode close: ", error);
         if (window.ZoeErrors) ZoeErrors.capture(error, { zone: 'money', context: "Error toggling barcode close: " });
         revertBarcodeCloseLocally();
-        return failPickupClose(pickupJournal, error as RowFailure, healCollectedAfterFailure);
+        failPickupClose(pickupJournal, error as RowFailure, healCollectedAfterFailure);
+        showToast(CLOSE_REVERTED_TEXT);
+        return false;
     }
 }
 

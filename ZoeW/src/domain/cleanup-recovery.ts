@@ -12,8 +12,9 @@ import { captureConnectionOperation } from '../services/connection-flow';
 import { TRASH_WRITE_SLOW_NOTICE_MS } from './time-limits';
 import { shopScopePending, liveShopScope } from '../core/shop-scope';
 import { pendingTrashClaims, releaseLeftoverTrashClaims } from './trash-claim';
-import { restoreAwaitsCancellation, resumeBlockedRestoreCancellations, showToast } from '../core/app-calls';
+import { restoreAwaitsCancellation, resumeBlockedRestoreCancellations } from '../core/app-calls';
 import { cleanupBarcodesBackInHistory } from './cleanup-row';
+import type { CleanupResumeResult } from './cleanup-types';
 
 export async function resumeCleanupJournalEntry(trashId: string, expectedTrash?: DeletedParcelRow | null): Promise<string> {
     const entry = readCleanupJournal().find((e) => e.trashItem.id === trashId && e.scope === cleanupJournalScope() && e.actorUid === firebaseState.auth?.currentUser?.uid && (!expectedTrash || cleanupJournalClaimMatches(e, expectedTrash)));
@@ -128,7 +129,7 @@ export async function resumeCleanupJournalEntry(trashId: string, expectedTrash?:
     return finishCleanupCollected(entry, outcome, resumeIsCurrent, resumeDb);
 }
 
-export async function resumeInterruptedCleanups() {
+export async function resumeInterruptedCleanups(): Promise<CleanupResumeResult | undefined> {
     if (dataState.cleanupResumeInFlight || !firebaseState.db || !firebaseState.fb || !firebaseState.dbRefDeleted || shopScopePending()) return;
     const resumeOwner = captureTrashGenerationOwner();
     if (!resumeOwner) return;
@@ -175,9 +176,8 @@ export async function resumeInterruptedCleanups() {
         finishResume();
     }
     if (!resumeIsCurrent()) return;
-    if (restored) showToast('✅ បញ្ចប់ការសម្អាតស្វ័យប្រវត្តិដែលត្រូវរំខានពីមុនវិញ ' + restored + ' កញ្ចប់។');
-    if (unverified) {
-        if (window.ZoeErrors) window.ZoeErrors.capture(new Error('Interrupted cleanup resumed with unverified ledger'), { zone: 'money', context: 'resumeInterruptedCleanups unverified', itemCount: unverified });
-        showToast('⚠️ កញ្ចប់ត្រូវបានស្តារចូលធុងសំរាមវិញ ប៉ុន្តែស្ថិតិប្រាក់មិនអាចផ្ទៀងផ្ទាត់បានទេ! សូមប្រាប់ Admin ពិនិត្យ។');
+    if (unverified && window.ZoeErrors) {
+        window.ZoeErrors.capture(new Error('Interrupted cleanup resumed with unverified ledger'), { zone: 'money', context: 'resumeInterruptedCleanups unverified', itemCount: unverified });
     }
+    return { restored, unverified };
 }

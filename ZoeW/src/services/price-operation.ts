@@ -9,7 +9,7 @@ import { dbOp, dbOpStalled } from './network';
 import { monthlyRootMutation } from './scan-operation';
 import { txReadServerValue, txRestUrl } from './tx-outcome';
 import { movePriceOperation, priceOperationFromRow, priceOperationOwned, priceOperationProtocol, pricedRow, type PriceOperationHandle, type PriceOperationMarker } from './row-operation-lock';
-import { showToast } from '../core/app-calls';
+import { tellMoneyOutcome } from '../core/app-calls';
 import type { CaughtFailure } from './backend-types';
 import type { ParcelRow } from '../domain/parcel';
 import { priceOperationMarkerValid } from '../domain/price-marker';
@@ -214,8 +214,8 @@ export async function resumePriceOperations() {
                 return finishPriceOperation(handle, current);
             }, true).catch(() => null);
             if (!current()) return;
-            if (verdict === 'committed') showToast('✅ បានបញ្ចប់ការកែតម្លៃដែលនៅរង់ចាំ (' + operation.marker.code + ')');
-            else if (verdict === 'cancelled' || verdict === 'underflow') showToast('⚠️ ការកែតម្លៃដែលនៅរង់ចាំ (' + operation.marker.code + ') មិនបានរក្សាទុក — តម្លៃកញ្ចប់ និងស្ថិតិប្រាក់នៅដដែល');
+            if (verdict === 'committed') tellMoneyOutcome({ kind: 'price-resumed', code: operation.marker.code });
+            else if (verdict === 'cancelled' || verdict === 'underflow') tellMoneyOutcome({ kind: 'price-not-resumed', code: operation.marker.code });
         }
     } finally {
         if (priceResumeOwner === owner) priceResumeOwner = null;

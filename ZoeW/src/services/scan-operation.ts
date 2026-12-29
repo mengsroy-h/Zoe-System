@@ -20,7 +20,7 @@ import { dbOp, DB_OP_TIMEOUT_MS, withTimeout } from './network';
 import { EVIDENCE_RETENTION_MS } from './evidence-retention';
 import { nativeRecoveryRound, nativeScanUnsent } from './native-write-recovery';
 import { readRestoreServerNode } from './server-node';
-import { refreshCurrentHistoryView, showToast, returnCancelledScan, persistZtoImportVerdict } from '../core/app-calls';
+import { refreshCurrentHistoryView, returnCancelledScan, persistZtoImportVerdict, tellMoneyOutcome } from '../core/app-calls';
 import type { BackendDatabase, BackendScanCommitItem, BackendScanCommitItemResult, BackendScanCommitResult, BackendSdk, BackendUpdater, CaughtFailure } from './backend-types';
 import type { DeletedParcelRow, ParcelBarcode, ParcelRow } from '../domain/parcel';
 import type { LedgerBucketView, LedgerTotals } from '../domain/statistics';
@@ -274,7 +274,7 @@ async function finishCommittedScan(handle: PendingScanHandle, operation: ScanOpe
     if (now > proof.observedAt + SCAN_IMPORT_CACHE_TTL_MS) {
         const first = durable.phase !== 'collected-pending';
         if (!retainCommittedImportCollected(handle, operation)) return false;
-        if (first) showToast(`⚠️ (${operation.code}) បានផ្ទៀងការរក្សាទុក និងប្រាក់រួច។ ភស្តុតាង ZTO ចាស់ហួសរយៈរក្សា — ត្រូវពិនិត្យស្ថានភាព ZTO ថ្មី។`);
+        if (first) tellMoneyOutcome({ kind: 'scan-proof-expired', code: operation.code });
         return liveImportCollected.has(handle) || await completeImportCollected(handle, operation, false);
     }
     const roots = await readOperationBarcodeRoots(handle, operation);
@@ -302,7 +302,7 @@ function finishCancelledScan(handle: PendingScanHandle) {
     const done = finishPendingScan(handle, 'compensated-and-release-confirmed');
     if (!done || heldByAnotherScan(handle.record)) return done;
     returnCancelledScan(handle.record);
-    showToast(`⚠️ (${handle.record.barcode}) មិនបានរក្សាទុក។ បានផ្ទៀងថាមិនបូកប្រាក់ និងចំនួនកញ្ចប់ — អាចពិនិត្យហើយសាកម្ដងទៀត។`);
+    tellMoneyOutcome({ kind: 'scan-cancelled', code: handle.record.barcode });
     return done;
 }
 

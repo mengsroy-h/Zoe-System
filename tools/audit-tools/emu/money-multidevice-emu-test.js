@@ -370,7 +370,7 @@ async function waitForHistoricalSettlement(devices, read, accepts, limitMs = 450
                 };
                 let stuck = await settle();
                 if (stuck) {
-                    await Promise.all(devices.map((d) => d.page.evaluate(() => { try { window.runScheduledCleanup(); window.resumeInterruptedCleanups(); } catch (e) {} }).catch(() => {})));
+                    await Promise.all(devices.map((d) => d.page.evaluate(() => { try { window.runScheduledCleanup(); window.resumeCleanups(); } catch (e) {} }).catch(() => {})));
                     stuck = await settle();
                 }
                 if (stuck) { stuckDevices++; broke = 'ឧបករណ៍មិនស្ងប់ក្នុង ៤៥ វិ. (pending · journal · blocked · cleanup journal) ក្រោយ [' + trail.join(' > ') + ']\n        ' + JSON.stringify(stuck.map((s) => ({ status: s.status, phase: s.phase, pending: s.pending, blocked: s.blocked, rows: s.rows, cleanupJournal: s.cleanupJournal, pickupJournal: s.pickupJournal, trashClaims: s.trashClaims, pickupBatch: s.pickupBatch }))); break; }

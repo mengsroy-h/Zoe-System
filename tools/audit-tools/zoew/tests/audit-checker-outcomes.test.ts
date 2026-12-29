@@ -22,7 +22,7 @@ it.each(['claimed', 'taken', 'release-failed', 'release-pending', 'stale-session
         const modules = ['src/core/storage.ts', 'src/core/shop-scope.ts', 'src/services/scan-evidence.ts', 'src/services/scan-pending.ts'];
         const viewOf = (name: string) => aliasStateFields(moduleView(readFileSync(path.join(sourceRoot, name), 'utf8'), name), groups).text;
         const views = Object.fromEntries(modules.map(name => [name, viewOf(name)]));
-        const source = Object.values(views).join('\n') + ['src/domain/registry.ts', 'src/core/quiet.ts', 'src/core/check.ts'].map(viewOf).join('\n');
+        const source = Object.values(views).join('\n') + ['src/domain/registry.ts', 'src/core/quiet.ts', 'src/core/check.ts', 'src/features/money-messages.ts'].map(viewOf).join('\n');
         const root = mkdtempSync(path.join(tmpdir(), 'zoe-scan-evidence-runtime-'));
         mkdirSync(path.join(root, 'ZoeW'));
         writeFileSync(path.join(root, 'ZoeW/audit-module-views.json'), JSON.stringify(views));

@@ -82,19 +82,29 @@ const sources = sourceFiles(SRC).map(file => ({
     name: path.relative(SRC, file).split(path.sep).join('/'),
     source: fs.readFileSync(file, 'utf8'),
 }));
-const inventory = Object.fromEntries(sources.map(({ name, source }) => [name, toastLiterals(source)]));
+// `features/money-messages.ts` ជាកន្លែងតែមួយដែលប្រែលទ្ធផលលុយជាអក្សរ ➜ រាល់ string ក្នុងវាជាសារ toast (កូដ domain ត្រឡប់តែប្រភេទលទ្ធផល)
+const MONEY_MESSAGES = 'features/money-messages.ts';
+function messageLiterals(source: string) {
+    const out: string[] = [];
+    (function visit(node: ts.Node) {
+        if ((ts.isStringLiteralLike(node) || ts.isTemplateHead(node) || ts.isTemplateMiddleOrTemplateTail(node)) && /Firebase/.test(node.text)) out.push(node.text);
+        ts.forEachChild(node, visit);
+    })(ts.createSourceFile('messages.ts', source, ts.ScriptTarget.Latest, true));
+    return out;
+}
+const inventory = Object.fromEntries(sources.map(({ name, source }) => [name, name === MONEY_MESSAGES ? messageLiterals(source) : toastLiterals(source)]));
 // រាប់សារពិតទាំងអស់ រួមទាំងសារថ្មីក្រៅបញ្ជីអប្បបរមាខាងក្រោម។
 const literals = Object.values(inventory).flat();
 // ព្រំដែនចាស់ 30 រួមមាន toast 2 ក្នុង deleteSingleDeletedItemFromFirebase ដែលគ្មានអ្នកហៅ។
 // ការដក helper នោះចេញទុកសារពិត 28៖ history-write នៅសល់ 10 និងឯកសារផ្សេងទៀត 18។
 // កំណត់តាមឯកសារ ដើម្បីកុំឱ្យសារបន្ថែមនៅទីផ្សេងបាំងការបាត់សារដែលនៅប្រើ។
 const minimumByFile: Record<string, number> = {
-    'domain/pickup.ts': 1,
     'features/clear-history.ts': 1,
     'features/config.ts': 1,
     'features/entry-ops.ts': 8,
     'features/exchange-rate.ts': 3,
     'features/locker-assign.ts': 1,
+    'features/money-messages.ts': 1,
     'features/pickup-reset-flow.ts': 1,
     'features/scan-remove.ts': 1,
     'features/stats-modals.ts': 1,

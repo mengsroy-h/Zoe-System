@@ -102,3 +102,5 @@ export interface CleanupJournalRecord {
 }
 
 export type CleanupJournalEntry = CleanupJournalRecord & { scope: string; actorUid: string };
+
+export type CleanupResumeResult = { restored: number; unverified: number };

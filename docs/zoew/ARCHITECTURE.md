@@ -53,6 +53,9 @@ ZoeW ប្រើ React + TypeScript ក្នុង `src/**` សម្រាប
 - `src/domain` និង `src/services` **មិន import ឡើងលើ** ទៅ `src/app` · `src/features` · `src/ui`។ រូបមន្ត ថេរ និង state ដែលប្រើរួម រស់នៅស្រទាប់ក្រោម។
 - អ្វីដែលស្រទាប់ក្រោមត្រូវហៅពីលើ (សារ · ការគូរ · PIN · សាលក្រម ZTO) ជាធាតុមាន type ក្នុង `src/core/app-calls.ts`។ `connectAppCalls()`
   (`src/app/lifecycle/app-calls.ts`) ចុះឈ្មោះតារាងទាំងមូលក្នុង `main.tsx` មុន render។ អ្នកហៅមើលឃើញ `showToast(…)` ធម្មតា។
+- កូដលុយ (`src/domain` និង `price-operation` · `manual-adjust` · `scan-pending` · `scan-operation` ក្នុង `src/services`) **មិនសរសេរសារ toast** ៖ វាត្រឡប់លទ្ធផល
+  ឬពេលលទ្ធផលមកដល់ក្រោយ function ចប់ (ការសរសេរនៅផ្ទៃក្រោយ) រាយ `tellMoneyOutcome({ kind: … })`។ ប្រភេទលទ្ធផលទាំងអស់នៅ `src/core/money-outcome.ts`
+  ហើយអក្សរខ្មែរដែលអ្នកប្រើឃើញនៅ `src/features/money-messages.ts` តែមួយកន្លែង។ អ្នកយាម ៖ ច្បាប់ ៦ នៃ `structure-ratchet.test.ts` · `money-messages.test.ts`។
 - មិនទាន់ចុះឈ្មោះ ➜ ការហៅ throw និងរាយការណ៍ ហើយ `initFirebase()` ឈប់មុនអាន Config ➜ គ្មាន Database ➜ គ្មានការសម្អាត ឬការសរសេរលុយ។
 - លើកលែងតែមួយ ៖ `src/services/palm-sign-transport.ts` import ៥ ឯកសារពី `src/features` ព្រោះ Sign ប្រើច្បាប់បិទ barcode និងឯកសារ ZTO ជាប់សោដោយផ្ទាល់។
   បញ្ជី និងហេតុផលម្តងមួយ ៖ `SERVICES_UPWARD` ក្នុង `structure-ratchet.test.ts` (រួញបាន តែរីកមិនបាន)។

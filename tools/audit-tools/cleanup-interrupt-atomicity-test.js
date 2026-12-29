@@ -92,7 +92,7 @@ const RECOVERY_FNS = ['noteCleanupJournalEntry', 'markCleanupJournalStage', 'cle
     'readCleanupJournal', 'writeCleanupJournal', 'shopScope', 'liveShopScope', 'shopScopePending', 'cleanupJournalScope', 'cleanupJournalScopeMismatch',
     'cleanupLockManager', 'beginCleanupOperation', 'releaseCleanupOperation', 'markCleanupJournalLive', 'releaseCleanupJournalLive', 'withCleanupEntryOwnership',
     'cleanupJournalClaimMatches', 'cleanupPartialTrashId', 'patchCleanupJournalEntry', 'noteCleanupLedgerTry', 'undoCleanupLedgerKeyed', 'undoCleanupRevenue', 'cleanupLedgerResult',
-    'resumeCleanupJournalEntry', 'resumeInterruptedCleanups', 'dropCleanupCollected', 'finishCleanupCollected', 'cleanupStoredOutcome', 'trashReasonOf', 'trashReasonDeducted', 'restorePendingCode', 'pickupCopyMarks', 'cleanupCollectedKept', 'remarkCleanupCollectedKept', 'collectedDayOfStamp', 'collectedRetentionCutoffKey', 'cleanupDropsMirror',
+    'resumeCleanupJournalEntry', 'resumeInterruptedCleanups', 'resumeCleanups', 'dropCleanupCollected', 'finishCleanupCollected', 'cleanupStoredOutcome', 'trashReasonOf', 'trashReasonDeducted', 'restorePendingCode', 'pickupCopyMarks', 'cleanupCollectedKept', 'remarkCleanupCollectedKept', 'collectedDayOfStamp', 'collectedRetentionCutoffKey', 'cleanupDropsMirror',
     'restoreAwaitsCancellation', 'resumeBlockedRestoreCancellations', 'cancelBlockedRestore', 'restoreRowWithout', 'readRestoreServerNode', 'txRestUrl', 'txReadServerValue', 'restoreAddedCodesOf', 'storedRestoreClaims', 'saveRestoreClaim', 'trashRestoreBlockOf', 'trashZtoFinalBlock', 'barcodeZtoReturned', 'barcodeZtoMisplaced', 'barcodeZtoSentOut', 'trashItemLeftBranch', 'trashReturnedEvery', 'barcodeZtoLeftKind', 'barcodeReturnedEvidence', 'barcodeReturnBasis', 'barcodeVerdictSigned', 'pickupBarcodeKey', 'barcodeRegistryKey', 'loadZtoPickupStatusOnce', 'saveZtoPickupStatus', 'ztoSignedTimeMillis', 'ztoScanStampMillis', 'appZoneWallClockToMillis'];
 const CONSTS = ['COLLECTED_SETTLE_HOLD_MS', 'RESTORE_INTENTS_KEY', 'RESTORE_CLAIM_FUTURE_MS', 'restoreCancellationInFlight', 'restoreRecoveryHolds', 'RESTORE_RECOVERY_REQUIRED_TEXT', 'ZTO_STATUS_STORE_KEY', 'ZTO_STATUS_TTL_MS', 'APP_TIME_ZONE', 'APP_TIME_ZONE_OFFSET_MINUTES', 'DB_OP_TIMEOUT_MS', 'TWO_HOURS_MS', 'DB_LISTENER_KEY_HISTORY', 'DB_LISTENER_KEY_DELETED', 'LEDGER_OP_RING_MAX',
     'ABANDON_AGE_MS', 'TRASH_WRITE_SLOW_NOTICE_MS', 'LOCK_STALL_RELEASE_MS',
@@ -464,7 +464,7 @@ function packagePlaces(server) {
             next.server.trash = run.server.trash;
             next.server.daily = run.server.daily;
             next.server.monthly = run.server.monthly;
-            try { vm.runInContext('typeof resumeInterruptedCleanups === "function" ? resumeInterruptedCleanups() : null;', next.ctx); } catch (e) {}
+            try { vm.runInContext('typeof resumeCleanups === "function" ? resumeCleanups() : null;', next.ctx); } catch (e) {}
             await settleRun(next, 500);
             next.timers.forEach(clearTimeout);
             const after = packagePlaces(next.server);
@@ -523,7 +523,7 @@ function packagePlaces(server) {
         next.server.trash = prev.server.trash;
         next.server.daily = prev.server.daily;
         next.server.monthly = prev.server.monthly;
-        try { vm.runInContext('typeof resumeInterruptedCleanups === "function" ? resumeInterruptedCleanups() : null;', next.ctx); } catch (e) {}
+        try { vm.runInContext('typeof resumeCleanups === "function" ? resumeCleanups() : null;', next.ctx); } catch (e) {}
         await settleRun(next, 500);
         next.timers.forEach(clearTimeout);
         return next;
@@ -887,7 +887,7 @@ function packagePlaces(server) {
         next.server.trash = run.server.trash;
         next.server.daily = run.server.daily;
         next.server.monthly = run.server.monthly;
-        try { vm.runInContext('typeof resumeInterruptedCleanups === "function" ? resumeInterruptedCleanups() : null;', next.ctx); } catch (e) {}
+        try { vm.runInContext('typeof resumeCleanups === "function" ? resumeCleanups() : null;', next.ctx); } catch (e) {}
         await settleRun(next, 500);
         next.timers.forEach(clearTimeout);
         ok('⛔ Project ផ្សេង ➜ ការស្តារ **មិនសរសេរ** ចូល Project ថ្មី',
@@ -976,7 +976,7 @@ function packagePlaces(server) {
         //    «elsewhere» ដោយសារ id នៅក្នុងប្រវត្តិ ➜ លាក់ផ្លូវដែលអ្នកស្តារកាន់ slot ជាមួយ `deletedAt` ដដែល ហើយដកលុយម្តងទៀត)
         run.box.scanHistory.splice(0, run.box.scanHistory.length, ...Object.values(run.server.history).map((v) => JSON.parse(JSON.stringify(v))));
         for (let i = 0; i < resumeCalls; i++) {
-            try { vm.runInContext('resumeInterruptedCleanups();', run.ctx); } catch (e) {}
+            try { vm.runInContext('resumeCleanups();', run.ctx); } catch (e) {}
             await settle(150);
         }
         // បង្កាន់ដៃអាចទប់ការដកស្ទួន តែមិនមែនអនុញ្ញាតឱ្យអ្នកស្តារជ្រៀតការងារដែលនៅរស់ទេ។
@@ -1046,12 +1046,12 @@ function packagePlaces(server) {
         ok('លក្ខខណ្ឌចាំបាច់ ៖ tab A កាន់សោរស់ ហើយ journal ចុះ',
             locks.held.size === 1 && Object.keys(storage).some((k) => k.indexOf('cleanup') !== -1),
             { held: [...locks.held.keys()], storage: Object.keys(storage) });
-        try { vm.runInContext('resumeInterruptedCleanups();', tabB.ctx); } catch (e) {}
+        try { vm.runInContext('resumeCleanups();', tabB.ctx); } catch (e) {}
         await settle(300);
         gate.open = true;
         gate.waiters.splice(0).forEach((w) => w());
         await settle(900);
-        try { vm.runInContext('resumeInterruptedCleanups();', tabB.ctx); } catch (e) {}
+        try { vm.runInContext('resumeCleanups();', tabB.ctx); } catch (e) {}
         await settle(500);
         tabA.timers.forEach(clearTimeout);
         tabB.timers.forEach(clearTimeout);
@@ -1078,7 +1078,7 @@ function packagePlaces(server) {
             { held: [...locks.held.keys()], trash: Object.keys(tabA.server.trash) });
         [...locks.held.keys()].forEach((name) => locks.kill(name));
         const tabB = makeRun({ locks, storage, server: tabA.server });
-        try { vm.runInContext('resumeInterruptedCleanups();', tabB.ctx); } catch (e) {}
+        try { vm.runInContext('resumeCleanups();', tabB.ctx); } catch (e) {}
         await settle(600);
         tabB.timers.forEach(clearTimeout);
         ok('⛔⛔ ទិសផ្ទុយ ៖ tab A ស្លាប់ (browser ដោះសោ) ➜ tab B បញ្ចប់ការសម្អាត',
@@ -1092,8 +1092,8 @@ function packagePlaces(server) {
     // ── ៦. ⛔ អ្នកស្តារត្រូវមានឈ្មោះក្នុងកូដ ship ─────────────────────────
     missingRecovery.forEach((n) => ok('⛔ ត្រូវមានអ្នកស្តារ `' + n + '()`', false, 'អវត្តមាន'));
     ok('⛔ អ្នកស្តារត្រូវត្រូវបានហៅនៅពេល boot',
-        /resumeInterruptedCleanups\s*\(/.test(SRC) && (SRC.match(/resumeInterruptedCleanups\s*\(/g) || []).length >= 2,
-        (SRC.match(/resumeInterruptedCleanups\s*\(/g) || []).length);
+        (SRC.match(/resumeInterruptedCleanups\s*\(/g) || []).length >= 2 && (SRC.match(/resumeCleanups\s*\(/g) || []).length >= 3,
+        [(SRC.match(/resumeInterruptedCleanups\s*\(/g) || []).length, (SRC.match(/resumeCleanups\s*\(/g) || []).length]);
 
     console.log('');
     if (fail) { console.log('❌ ធ្លាក់ ' + fail + ' / ok ' + pass); process.exitCode = 1; }

@@ -4,6 +4,7 @@ import type { ScanImportBinding, ScanImportProof } from '../services/scan-import
 import type { BackendUser } from '../services/backend-types';
 import type { ManualScanFill, ScanReport } from './scan-report';
 import type { ToastKind } from '../ui/view-types';
+import type { MoneyOutcome } from './money-outcome';
 
 export interface AppCalls {
     showToast: (msg: string, kind?: ToastKind | null, momentary?: boolean) => number;
@@ -30,7 +31,8 @@ export interface AppCalls {
     clearCustomerDataTableCache: () => void;
     applyCurrentFilter: () => void;
     afterHistorySync: () => void;
-    resumeInterruptedCleanups: () => Promise<void>;
+    resumeCleanups: () => Promise<void>;
+    tellMoneyOutcome: (outcome: MoneyOutcome) => void;
     probeDatabaseLiveness: (reason?: string) => Promise<boolean | null>;
     renderConnectionStatus: () => void;
     renderRecentlyDeleted: () => void;
@@ -134,7 +136,8 @@ export const clearCustomerDataTableCache: AppCalls['clearCustomerDataTableCache'
 export const afterHistorySync: AppCalls['afterHistorySync'] = (...args) => appCall('afterHistorySync')(...args);
 export const probeDatabaseLiveness: AppCalls['probeDatabaseLiveness'] = (...args) => appCall('probeDatabaseLiveness')(...args);
 export const renderConnectionStatus: AppCalls['renderConnectionStatus'] = (...args) => appCall('renderConnectionStatus')(...args);
-export const resumeInterruptedCleanups: AppCalls['resumeInterruptedCleanups'] = (...args) => appCall('resumeInterruptedCleanups')(...args);
+export const resumeCleanups: AppCalls['resumeCleanups'] = (...args) => appCall('resumeCleanups')(...args);
+export const tellMoneyOutcome: AppCalls['tellMoneyOutcome'] = (...args) => appCall('tellMoneyOutcome')(...args);
 export const applyCurrentFilter: AppCalls['applyCurrentFilter'] = (...args) => appCall('applyCurrentFilter')(...args);
 export const renderRecentlyDeleted: AppCalls['renderRecentlyDeleted'] = (...args) => appCall('renderRecentlyDeleted')(...args);
 export const refreshNotifyView: AppCalls['refreshNotifyView'] = (...args) => appCall('refreshNotifyView')(...args);

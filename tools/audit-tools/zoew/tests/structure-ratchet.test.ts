@@ -12,6 +12,8 @@
  *   ៤. វង់ជុំ import មិនធំជាង `LOOPS` ៖ វដ្តចាស់ទទួលយក (`docs/zoew/ARCHITECTURE.md` ផ្នែក ២) តែវដ្តថ្មី ឬរីក ➜ ក្រហម។
  *   ៥. ចំនួន `as` (មិនរាប់ `as const`) ក្នុងស្រទាប់នីមួយៗមិនលើស `CASTS` ៖ តម្លៃដែលមិនស្គាល់រូបរាង ➜ `src/core/check.ts`
  *      (`fieldsOf` · `isRecord` · `must`) ឬមុខអាន `src/services/supabase-wire.ts` ដែលពិនិត្យតម្លៃពិត។
+ *   ៦. កូដលុយមិនបង្ហាញសារដោយខ្លួនឯង ៖ `src/domain/**` និង `MONEY_SERVICES` ត្រឡប់លទ្ធផល ឬរាយ `MoneyOutcome`
+ *      (`src/core/money-outcome.ts`)។ អក្សរដែលអ្នកប្រើឃើញនៅ `src/features/money-messages.ts` តែមួយកន្លែង។
  *
  * ⛔ បញ្ជីទាំងនេះរួញបាន តែរីកមិនបាន (`START`)។ របស់ដែលលែងមានក្នុងកូដ ត្រូវលុបចេញពីបញ្ជីក្នុង PR ដដែល។
  *    ប្តូរឈ្មោះ ឬផ្លាស់ទី function ចាស់ ➜ ប្តូរឈ្មោះក្នុងបញ្ជី (ចំនួនដដែល)។
@@ -284,6 +286,23 @@ function castVerdict(tree: Tree, allowed = CASTS) {
     return { found, over: Object.keys(found).filter((layer) => found[layer] > (allowed[layer] ?? 0)).map((layer) => `src/${layer} = ${found[layer]} (កម្រិត ${allowed[layer] ?? 0})`) };
 }
 
+const MONEY_SERVICES = ['services/price-operation.ts', 'services/manual-adjust.ts', 'services/scan-pending.ts', 'services/scan-operation.ts'];
+const SHOWS_MESSAGE = new Set(['showToast', 'reannounceOrShowToast', 'updateToast', 'alert', 'askInApp', 'confirm']);
+
+function messageVerdict(tree: Map<string, string>) {
+    const found: string[] = [];
+    for (const [rel, text] of tree) if (rel.startsWith('domain/') || MONEY_SERVICES.includes(rel)) {
+        const file = ts.createSourceFile(rel, text, ts.ScriptTarget.Latest, true);
+        (function visit(node: ts.Node) {
+            const name = ts.isImportSpecifier(node) ? (node.propertyName || node.name).text
+                : ts.isCallExpression(node) ? (ts.isIdentifier(node.expression) ? node.expression.text : ts.isPropertyAccessExpression(node.expression) ? node.expression.name.text : '') : '';
+            if (SHOWS_MESSAGE.has(name)) found.push(`src/${rel}:${file.getLineAndCharacterOfPosition(node.getStart()).line + 1} ${name}`);
+            ts.forEachChild(node, visit);
+        })(file);
+    }
+    return found;
+}
+
 const realImports = { domain: importVerdict(REAL, 'domain'), services: importVerdict(REAL, 'services') };
 const realFunctions = functionVerdict(REAL);
 
@@ -337,6 +356,13 @@ describe('⛔ ច្បាប់ ៥ ៖ `as` មិនកើន', () => {
         const { found, over } = castVerdict(REAL);
         expect(over, '⛔ ពិនិត្យតម្លៃពិត ៖ `fieldsOf` · `isRecord` · `must` (`src/core/check.ts`) ឬប្រកាស type ត្រង់អថេរ ⛔ កុំដំឡើង `CASTS`').toEqual([]);
         expect(found.services).toBeGreaterThan(50);
+    });
+});
+
+describe('⛔ ច្បាប់ ៦ ៖ កូដលុយត្រឡប់លទ្ធផល មិនបង្ហាញសារ', () => {
+    it('`src/domain` និង `MONEY_SERVICES` គ្មានការហៅ toast', () => {
+        expect(MONEY_SERVICES.filter((rel) => !REAL.has(rel)), 'ប្តូរឈ្មោះឯកសារ ➜ ប្តូរក្នុងបញ្ជី').toEqual([]);
+        expect(messageVerdict(REAL), '⛔ ត្រឡប់លទ្ធផលទៅអ្នកហៅ ឬ `tellMoneyOutcome({ kind })` ហើយដាក់អក្សរក្នុង `src/features/money-messages.ts`').toEqual([]);
     });
 });
 
@@ -452,6 +478,16 @@ describe('ទិសផ្ទុយ ៖ បំពានច្បាប់លើ�
         expect(over("import { state as held } from '../core/state';\nexport const total = [held] as const;\n")).toEqual([]);
         expect(over('export const total = (1 as unknown) as string;\n')).toEqual(['src/domain = 2 (កម្រិត 0)']);
         expect(over('export const total = <string>probe;\n')).toEqual(['src/domain = 1 (កម្រិត 0)']);
+    });
+
+    it.each([
+        ['domain/new.ts', "import { showToast } from '../core/app-calls';\n", ['src/domain/new.ts:1 showToast']],
+        ['domain/sub/new.ts', "import { showToast as say } from '../../core/app-calls';\nsay('x');\n", ['src/domain/sub/new.ts:1 showToast']],
+        ['domain/new.ts', "import * as calls from '../core/app-calls';\ncalls.reannounceOrShowToast('x');\n", ['src/domain/new.ts:2 reannounceOrShowToast']],
+        ['services/price-operation.ts', "window.alert('x');\n", ['src/services/price-operation.ts:1 alert']],
+        ['services/history-write.ts', "import { showToast } from '../core/app-calls';\nshowToast('x');\n", []]
+    ])('ច្បាប់ ៦ ៖ %s ហៅ toast ➜ ក្រហម (សេវាទូទៅមិនជាប់)', (rel, source, found) => {
+        expect(messageVerdict(new Map([[rel, source]]))).toEqual(found);
     });
 
     it('ច្បាប់ ១ ៖ ដក import ចាស់ ➜ ធាតុចាស់ត្រូវលុប', () => {

@@ -479,6 +479,7 @@ const LEAF_MODULES = [
     { file: 'src/core/quiet.ts', consts: ['QUIET_KINDS_MAX', 'QUIET_DETAIL_MAX_CHARS', 'quietFailuresSeen'], fns: ['quietFailureKind', 'quietFailure', 'quietly'], give: ['quietFailure', 'quietly'] },
     { file: 'src/core/check.ts', consts: ['NO_FIELDS'], fns: ['isRecord', 'hasFields', 'fieldsOf', 'failureOf', 'failureText', 'must'], give: ['isRecord', 'fieldsOf', 'failureOf', 'failureText', 'must'] },
     { file: 'src/core/deferred.ts', consts: [], fns: ['deferred'], give: ['deferred'] },
+    { file: 'src/features/money-messages.ts', consts: ['STORAGE_FULL_TEXT', 'SCAN_EVIDENCE_EXIT_HINT', 'CLOSE_REVERTED_TEXT', 'PLAIN_TEXTS'], fns: ['adjustmentText', 'moneyOutcomeText', 'tellMoneyOutcome'], give: ['tellMoneyOutcome', 'CLOSE_REVERTED_TEXT'] },
     { file: 'src/domain/parcel-row.ts', consts: ['isParcelRow'], fns: ['parcelRowOf'], give: ['parcelRowOf'] },
     { file: 'src/ui/dom-target.ts', consts: [], fns: ['elementTarget', 'htmlTarget', 'nodeTarget'], give: ['elementTarget', 'htmlTarget', 'nodeTarget'],
         // sandbox គ្មាន DOM ៖ object ណាក៏ចាត់ជាធាតុ (ដូច checker បញ្ជូន object ក្លែង)
@@ -494,7 +495,7 @@ function buildLeafRuntime(src) {
     return LEAF_MODULES.map(({ file, consts, fns, give, needs = '' }) => {
         const parts = consts.map((name) => [name, sliceConst(src, name)]).concat(fns.map((name) => [name, sliceFunction(src, name)]));
         const lost = parts.filter((part) => !part[1]).map((part) => part[0]);
-        if (lost.length === parts.length && !give.some((name) => new RegExp('\\b' + name + '\\(').test(src))) return '';
+        if (lost.length === parts.length && !give.some((name) => new RegExp('\\b' + name + '\\b').test(src))) return '';
         if (lost.length) throw new Error('react-view ៖ រក ' + lost.join(' · ') + ' មិនឃើញ (' + file + ')');
         return '(() => {\nconst console = globalThis.console && typeof globalThis.console.debug === "function" ? globalThis.console : { debug() {} };\n' + needs + '\n'
             + parts.map((part) => part[1]).join('\n')

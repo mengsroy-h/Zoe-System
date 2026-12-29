@@ -11,7 +11,8 @@ import { refreshShopBoundUi } from '../../features/lookup-config';
 import { lookupFailureCooldownMs } from '../../features/lookup-cooldown';
 import { afterHistorySync } from '../../features/after-history-sync';
 import { probeDatabaseLiveness, renderConnectionStatus } from '../../services/connection';
-import { resumeInterruptedCleanups } from '../../domain/cleanup-recovery';
+import { resumeCleanups } from '../../features/cleanup-resume';
+import { tellMoneyOutcome } from '../../features/money-messages';
 import { applyCurrentFilter } from '../../features/monthly-report';
 import { refreshNotifyView, refreshNotifyRemovedView, invalidateStaleNotifyViews } from '../../features/notifications';
 import { barcodeHoldMs, originProbeAvailable, originProbeHolds } from '../../features/origin-probe';
@@ -65,7 +66,8 @@ export function connectAppCalls() {
         afterHistorySync: (...args) => afterHistorySync(...args),
         probeDatabaseLiveness: (...args) => probeDatabaseLiveness(...args),
         renderConnectionStatus: (...args) => renderConnectionStatus(...args),
-        resumeInterruptedCleanups: (...args) => resumeInterruptedCleanups(...args),
+        resumeCleanups: (...args) => resumeCleanups(...args),
+        tellMoneyOutcome: (...args) => tellMoneyOutcome(...args),
         applyCurrentFilter: (...args) => applyCurrentFilter(...args),
         renderRecentlyDeleted: (...args) => renderRecentlyDeleted(...args),
         refreshNotifyView: (...args) => refreshNotifyView(...args),

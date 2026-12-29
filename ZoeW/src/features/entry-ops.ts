@@ -35,6 +35,7 @@ import { restoreClaimedItemToScanHistory, awaitReturnedItem, prepareCleanupTrash
 import { cleanupAdmissionMatches } from '../domain/cleanup-row';
 import { quietFailure } from '../core/quiet';
 import { failureOf, must } from '../core/check';
+import { CLOSE_REVERTED_TEXT } from './money-messages';
 
 type RowFailure = { message?: string; txOutcome?: unknown; trashNotSent?: unknown } | null | undefined;
 type RowResult = BackendTransactionResult<ParcelRow> | null | undefined;
@@ -488,7 +489,9 @@ export async function toggleCloseStatus(id?: string) {
         console.error("Error toggling close status: ", error);
         if (window.ZoeErrors) ZoeErrors.capture(error, { zone: 'money', context: "Error toggling close status: " });
         revertCloseLocally();
-        return failPickupClose(pickupJournal, error as RowFailure, healCollectedAfterFailure);
+        failPickupClose(pickupJournal, error as RowFailure, healCollectedAfterFailure);
+        showToast(CLOSE_REVERTED_TEXT);
+        return false;
     }
 }
 

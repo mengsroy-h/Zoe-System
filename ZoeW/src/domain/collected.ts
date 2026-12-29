@@ -10,7 +10,7 @@ import { statsMoney } from './ledger';
 import { admitPickupKeysClosedAgain, applyPickupMarksInMemory, capturePickupContext, commitPickupMarks, markPickupBarcodes, pickupAddClockNow, pickupBarcodeKey, pickupCopyMarks, pickupKeyAddedSince, pickupTruthMarks, readPickupTruthViews } from './pickup';
 import { armLateWrite, dbOp, dbOpStalled } from '../services/network';
 import { txReadServerValue, txRestUrl } from '../services/tx-outcome';
-import { showToast } from '../core/app-calls';
+import { tellMoneyOutcome } from '../core/app-calls';
 import type { ParcelBarcode, ParcelRow } from './parcel';
 import type { CollectedAmount, CollectedAmountView, CollectedMark, CollectedMarkBatch, PickupApplied, PickupMark } from './statistics';
 import type { BackendSnapshot } from '../services/backend-types';
@@ -81,7 +81,7 @@ export function commitCollectedMarks(marks: readonly CollectedMark[] | null | un
     });
     if (!Object.keys(updates).length) return Promise.resolve(null);
     return firebaseState.fb.update(firebaseState.dbRefDailyCollected, updates).then(() => true, () => {
-        if (!quiet && collectedAuthGeneration === firebaseState.authGeneration && collectedDatabase === firebaseState.db) showToast("⚠️ បរាជ័យក្នុងការ Save ចំណូលប្រចាំថ្ងៃ!");
+        if (!quiet && collectedAuthGeneration === firebaseState.authGeneration && collectedDatabase === firebaseState.db) tellMoneyOutcome({ kind: 'collected-unsaved' });
         return null;
     });
 }
@@ -192,7 +192,6 @@ export async function reconcileCollectedHistory(itemId: string | undefined, keys
         truth.trash.forEach((item) => place(item, true));
         return state;
     };
-    const failedText = "⚠️ ស្ថានភាពបានរក្សាទុក ប៉ុន្តែចំណូលប្រចាំថ្ងៃមិនទាន់ Sync ពេញលេញទេ!";
     let latePending = false;
     try {
         let state = await readCurrentState();
@@ -259,7 +258,7 @@ export async function reconcileCollectedHistory(itemId: string | undefined, keys
                     latePending = armLateWrite(applied.server, () => {
                         if (!isCurrent()) return null;
                         return Promise.resolve(reconcileCollectedHistory(itemId, targetKeys, retriesLeft, preserveCollectedDay, quiet, undefined, operationCurrent)).then((saved) => {
-                            if (saved === true && isCurrent() && !quiet) showToast("✅ បណ្តាញត្រឡប់មកវិញ — ចំណូលប្រចាំថ្ងៃបាន Sync រួចរាល់!");
+                            if (saved === true && isCurrent() && !quiet) tellMoneyOutcome({ kind: 'collected-synced-late' });
                             return saved;
                         });
                     }, null, 'reconcileCollectedHistory');
@@ -281,10 +280,10 @@ export async function reconcileCollectedHistory(itemId: string | undefined, keys
     } catch (error) { quietFailure('collected', error); }
     if (!isCurrent()) return null;
     if (latePending) {
-        if (!quiet) showToast("⏳ ស្ថានភាពបានរក្សាទុក — ចំណូលប្រចាំថ្ងៃនឹង Sync ដោយស្វ័យប្រវត្តិពេលបណ្តាញត្រឡប់មកវិញ។");
+        if (!quiet) tellMoneyOutcome({ kind: 'collected-pending' });
         return 'pending';
     }
-    if (!quiet) showToast(failedText);
+    if (!quiet) tellMoneyOutcome({ kind: 'collected-unsynced' });
     return null;
 }
 

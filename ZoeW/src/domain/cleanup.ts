@@ -20,7 +20,7 @@ import { sweepScanRowClaims } from '../services/scan-row-claim';
 import { readRestoreServerNode } from '../services/server-node';
 import { releaseStaleClearHistoryClaim } from './clear-claim';
 import { getManualZtoTrashMode, getShopZtoTrashMode } from '../services/lookup-mode';
-import { barcodeHoldMs, originProbeAvailable, originProbeHolds, ztoAbandonCleanupIsHeld, showToast, abandonZtoSignedHolds } from '../core/app-calls';
+import { barcodeHoldMs, originProbeAvailable, originProbeHolds, ztoAbandonCleanupIsHeld, abandonZtoSignedHolds, tellMoneyOutcome } from '../core/app-calls';
 import { clearStaleRestoreMarkers } from './restore-markers';
 import type { CleanupRow, ClaimedParcel, ClaimedTrash, CleanupBarcode, CleanupHoldOf, CleanupFailure, CleanupUpdater, CleanupOptions, CleanupJournalEntry } from './cleanup-types';
 import { cleanupInFlight, beginCleanupOperation, releaseCleanupOperation, CLEANUP_JOURNAL_MAX, CLEANUP_STAGE_FLIP, CLEANUP_STAGE_SLOT, readCleanupJournal, noteCleanupJournalEntry, markCleanupJournalStage, patchCleanupJournalEntry, clearCleanupJournalEntry, markCleanupJournalLive } from './cleanup-journal';
@@ -368,7 +368,7 @@ export async function claimAndCleanupItem(id: string, reason: string, opts?: Cle
                 }
                 if (trashSend.holds(trashErr)) {
                     if (window.ZoeErrors && ZoeErrors) ZoeErrors.capture(new Error('Cleanup trash held after the history row was deleted'), { zone: 'money', context: 'claimAndCleanupItem trash held', itemId: id, reason, cause: trashErr?.message });
-                    showToast('⏳ ការសម្អាតកំពុងរង់ចាំការផ្ទៀងជំនាន់ធុងសំរាម។');
+                    tellMoneyOutcome({ kind: 'cleanup-waiting' });
                     return;
                 }
                 if (window.ZoeErrors && ZoeErrors) ZoeErrors.capture(trashErr, { zone: 'money', context: 'claimAndCleanupItem trash write failed after retries', itemId: id, reason });
@@ -380,7 +380,7 @@ export async function claimAndCleanupItem(id: string, reason: string, opts?: Cle
                     if (awaitReturnedItem(restoreErr as CleanupFailure, trashItem, cleanupIsCurrent, () => {}, 'claimAndCleanupItem')) return;
                     console.error('Failed to restore item to scan history after trash write failure for', id, restoreErr);
                     if (window.ZoeErrors && ZoeErrors) ZoeErrors.capture(restoreErr, { zone: 'money', context: 'claimAndCleanupItem restore-after-trash-failure also failed', itemId: id, reason });
-                    showToast('⚠️ បញ្ហាធ្ងន់ធ្ងរ៖ ទិន្នន័យកញ្ចប់ ' + id + ' អាចនឹងបាត់! សូមប្រាប់ Admin ត្រួតពិនិត្យភ្លាមៗ');
+                    tellMoneyOutcome({ kind: 'cleanup-at-risk', itemId: id });
                 }
             });
             if (!trashSaved) return;
@@ -411,7 +411,7 @@ export async function claimAndCleanupItem(id: string, reason: string, opts?: Cle
             } else {
                 if (deduction === 'unread') console.warn('Automatic cleanup ledger read deferred until the network returns', id);
                 else if (window.ZoeErrors && ZoeErrors) ZoeErrors.capture(new Error('Automatic cleanup revenue awaits confirmation'), { zone: 'money', context: 'claimAndCleanupItem ledger ' + deduction, itemId: id, reason });
-                showToast('⏳ ការសម្អាតបានរក្សាទុក — ស្ថិតិប្រាក់នឹង Sync ស្វ័យប្រវត្តិ។');
+                tellMoneyOutcome({ kind: 'cleanup-money-pending' });
                 return;
             }
             try { clearCleanupJournalEntry(trashItem.id, trashItem); } catch (journalErr) { quietFailure('cleanup', journalErr); }

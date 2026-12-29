@@ -20,7 +20,7 @@ import { resumeLicenseInvitation, restoreLicenseInvitationIntent } from './licen
 import type { BackendUser } from '../services/backend-types';
 import { LICENSE_APP_CODE } from '../core/text';
 import { refreshShopBoundUi } from '../core/app-calls';
-import { resumeInterruptedCleanups } from '../domain/cleanup-recovery';
+import { resumeCleanups } from './cleanup-resume';
 import { failureOf } from '../core/check';
 
 type PendingActivation = { isCurrent: () => boolean; user: BackendUser | null; generation: number };
@@ -352,7 +352,7 @@ export async function proceedAfterLogin(user: BackendUser | null, myAuthGenerati
         showToast('⚠️ មិនអាចភ្ជាប់ទិន្នន័យបានទេ! សូម Refresh ទំព័រ។');
     }
     if (!wasAlreadySignedIn) showLiveToast('signin');
-    resumeInterruptedCleanups();
+    resumeCleanups();
     prefetchCustomerDataTableRowsIfConfigured();
     safeFocusScanner();
     offerNextStepAfterLogin();

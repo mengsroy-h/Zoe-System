@@ -7000,6 +7000,18 @@
     },
     "ZoeW/src/domain/parcel-row.ts": {
       "policy": "zoew-app"
+    },
+    "ZoeW/src/core/money-outcome.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/features/money-messages.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/features/cleanup-resume.ts": {
+      "policy": "zoew-app"
+    },
+    "tools/audit-tools/zoew/tests/money-messages.test.ts": {
+      "policy": "zoew-self-verification"
     }
   }
 }

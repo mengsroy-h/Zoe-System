@@ -64,7 +64,7 @@ import { oncePerPage, type LifecycleScope } from '../../platform/lifecycle-scope
 import { listenThemeChanges } from '../../ui/theme';
 import { listenPinHashChanges } from '../../features/pin-change';
 import { setupPalmSignOutbox } from '../../features/palm-sign-outbox';
-import { resumeInterruptedCleanups } from '../../domain/cleanup-recovery';
+import { resumeCleanups } from '../../features/cleanup-resume';
 import { prefetchLaterScreens } from '../later-screens';
 import { quietly } from '../../core/quiet';
 
@@ -204,7 +204,7 @@ function startPeriodicTasks(scope: LifecycleScope): void {
         retryZtoSweepLaneListener();
         refreshZtoTrashModeMark();
         runScheduledCleanup();
-        resumeInterruptedCleanups();
+        resumeCleanups();
         resumePendingScanOperations();
         resumePriceOperations();
         warnUnfinishedRestores();
@@ -228,7 +228,7 @@ function startPeriodicTasks(scope: LifecycleScope): void {
         retryZtoSweepLaneListener();
         refreshZtoTrashModeMark();
         runScheduledCleanup();
-        resumeInterruptedCleanups();
+        resumeCleanups();
         resumePendingScanOperations();
         resumePriceOperations();
         scheduleZtoStatusSweep();

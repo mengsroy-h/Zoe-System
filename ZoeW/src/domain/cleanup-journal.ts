@@ -8,7 +8,7 @@ import { firebaseState, dataState } from '../core/state';
 import { liveShopScope } from '../core/shop-scope';
 import type { DeletedParcelRow } from './parcel';
 import { settleLockWithin, LOCK_STALL_RELEASE_MS } from '../services/network';
-import { resumeInterruptedCleanups } from '../core/app-calls';
+import { resumeCleanups } from '../core/app-calls';
 import { cleanupPartialTrashId } from './cleanup-row';
 import { quietFailure, quietly } from '../core/quiet';
 
@@ -218,7 +218,7 @@ export function releaseCleanupJournalLive(trashId: string, expectedOwner?: Clean
     void Promise.resolve(owner.settled).then(async () => {
         await cleanupResumeBarrier.settled;
         if (firebaseState.db !== owner.db || firebaseState.authGeneration !== owner.generation || cleanupJournalScopeMismatch(entry)) return;
-        await resumeInterruptedCleanups();
+        await resumeCleanups();
     }).catch((error) => {
         if (window.ZoeErrors) window.ZoeErrors.capture(error, { zone: 'money', context: 'cleanup owner recovery handoff', itemId: entry.id });
     });

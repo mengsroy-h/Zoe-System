@@ -10,7 +10,7 @@ import { trashRetentionMs } from './trash-reason';
 import { itemHasRestoreMarkers, barcodeEntriesOf, recalcItemMoneyFromBarcodes } from './barcode';
 import { rowOperationActive } from '../services/row-operation-lock';
 import { deductCleanupLedgerKeyed } from './cleanup-ledger';
-import { showToast, releaseStaleRestoreClaimForPurge } from '../core/app-calls';
+import { releaseStaleRestoreClaimForPurge, tellMoneyOutcome } from '../core/app-calls';
 import { liveShopScope } from '../core/shop-scope';
 import { sessionVerificationRequired } from '../core/session-verification';
 import { isActiveRestoreClaim, activeRestoreClaims } from './restore-claim';
@@ -99,7 +99,7 @@ function holdTrashPurge(owner: PurgeOwner, item: DeletedParcelRow) {
     const told = [...purgeHolds.values()].some(other => other.gap);
     hold.at = Date.now();
     hold.gap = Math.min(hold.gap * 2 || PURGE_DEDUCTION_RETRY_MS, PURGE_DEDUCTION_RETRY_MAX_MS);
-    if (!told) showToast('⏳ ធុងសំរាមចាស់ខ្លះមិនទាន់បានផ្ទៀងការលុប។ ទិន្នន័យនៅរង់ចាំ Sync។');
+    if (!told) tellMoneyOutcome({ kind: 'purge-waiting' });
 }
 
 function deletedCleanupCurrent(owner: PurgeOwner | null | undefined) {

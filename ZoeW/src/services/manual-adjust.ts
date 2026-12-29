@@ -1,9 +1,9 @@
 import { firebaseState } from '../core/state';
 import { ledgerAppliedDelta, ledgerDeltaWithClamp, ledgerLatestMonths, ledgerOpRing, ledgerOpRingOf, ledgerTokenSeen, ledgerTotalsOf } from '../domain/ledger';
-import { showToast } from '../ui/toast';
 import { dbOp } from './network';
 import { monthlyRootMutation } from './scan-operation';
 import { txReadServerValue, txRestUrl } from './tx-outcome';
+import { showToast } from '../core/app-calls';
 import type { LedgerMap } from '../domain/ledger';
 import type { LedgerBucketView, LedgerTotals } from '../domain/statistics';
 import type { BackendSdk, BackendUpdateProof, CaughtFailure, LiveBackend } from './backend-types';

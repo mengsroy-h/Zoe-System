@@ -4,7 +4,7 @@
  *    ហើយការចាប់ផ្តើមម្តងក្នុងមួយអាយុទំព័រ មិនត្រូវរត់ ២ ដង។
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createLifecycleScope, oncePerPage } from '../../../../../ZoeW/src/app/lifecycle/scope';
+import { createLifecycleScope, oncePerPage } from '../../../../../ZoeW/src/platform/lifecycle-scope';
 
 afterEach(() => { vi.useRealTimers(); });
 

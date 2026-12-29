@@ -23,7 +23,8 @@ import { NATIVE_RECEIPT_RETENTION_MS } from '../../../../ZoeW/src/services/nativ
 import { removeSingleBarcode } from '../../../../ZoeW/src/features/barcode-ops';
 import { deleteSingleItem, saveEditedPhone, toggleCloseStatus } from '../../../../ZoeW/src/features/entry-ops';
 import { refTo, setFieldValue } from '../../../../ZoeW/src/app/refs';
-import { activeRestoreClaims, executeRestoreItem, restoreInFlight, saveRestoreClaim, storedRestoreClaims } from '../../../../ZoeW/src/features/restore';
+import { executeRestoreItem, restoreInFlight, saveRestoreClaim, storedRestoreClaims } from '../../../../ZoeW/src/features/restore';
+import { activeRestoreClaims } from '../../../../ZoeW/src/domain/restore-claim';
 
 const HISTORY = 'zoew_scan_history_cod_dod';
 const TRASH = 'zoew_recently_deleted_cod_dod';

@@ -639,12 +639,13 @@ async function bootstrap(base) {
     const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'zoe-f03-parity-'));
     const built = path.join(scratch, 'actual-source.cjs');
     const exports = [
+        "import { connectAppCalls } from './ZoeW/src/app/lifecycle/app-calls'; connectAppCalls();",
         "export { purgeTrashWithRegistry } from './ZoeW/src/services/registry-purge';",
         "export { withTransactionOutcomeResolution } from './ZoeW/src/services/tx-outcome';",
         "export { nativeWriteRecoveryState } from './ZoeW/src/services/native-write-recovery';",
         "export { createSupabaseSdk } from './ZoeW/src/services/supabase-sdk';",
         "export { acceptLocalAuthSession } from './ZoeW/src/services/local-logout-intent';",
-        "export { loginBackendScope } from './ZoeW/src/features/login-memory';",
+        "export { loginBackendScope } from './ZoeW/src/services/backend-scope';",
         "export { createSupabaseTransport } from './ZoeW/src/services/supabase-transport';",
         "export { SB_OPS_PER_WRITE } from './ZoeW/src/services/supabase-rtdb';",
         "export { boundedRegistryPurgeIntent, registryPurgeIntent, registryPurgeBindingHash, registryPurgeReceiptMatches } from './ZoeW/src/domain/registry-purge-proof';",

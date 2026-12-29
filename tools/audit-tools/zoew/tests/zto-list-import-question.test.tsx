@@ -16,7 +16,7 @@ import { viewState } from '../../../../ZoeW/src/core/view-state';
 import { noteScannerKeyDown, setupHardwareScanner } from '../../../../ZoeW/src/app/behaviors/scanner-input';
 import { listenModalFocusTrap } from '../../../../ZoeW/src/app/behaviors/modal-focus-trap';
 import { startGlobalDismissals } from '../../../../ZoeW/src/app/lifecycle/boot';
-import { createLifecycleScope, type LifecycleScope } from '../../../../ZoeW/src/app/lifecycle/scope';
+import { createLifecycleScope, type LifecycleScope } from '../../../../ZoeW/src/platform/lifecycle-scope';
 import { AskModal } from '../../../../ZoeW/src/app/components/modals/AskModal';
 import { ZtoListSyncModal } from '../../../../ZoeW/src/app/components/modals/ZtoListSyncModal';
 import { clearCustomerDataTableCache } from '../../../../ZoeW/src/features/customer-table';

@@ -3,11 +3,10 @@ import { fieldChecked, fieldValue, setFieldChecked, setFieldValue } from '../app
 import { modalIsOpen } from '../core/modals';
 import { viewState } from '../core/view-state';
 import { firebaseState, securityState } from '../core/state';
-import { sameShop, shopOwnsSetting, shopScope } from '../core/shop-scope';
+import { sameShop, shopScope } from '../core/shop-scope';
 import { appLocalStore, safeStoreGet, safeStoreSet } from '../core/storage';
 import { LOOKUP_TEST_TIMEOUT_MS, ZTO_TEST_TIMEOUT_MS } from './auto-lookup';
 import { clearCustomerDataTableCache, prefetchCustomerDataTableRowsIfConfigured } from './customer-table';
-import { lookupApiIsPalm, lookupApiIsZto } from './customer-table-prefetch';
 import { addPalmSessionHeader, addZtoIdentityHeader, lookupApiIsAppsScript, lookupApiSendsHeader } from './lookup-api';
 import { PALM_CONFIG_FIELDS, PALM_PROXY_KEY_ASK, refreshZtoPalmLogin } from './zto-palm-login';
 import { refreshZtoListSyncUi } from './zto-list-sync';
@@ -17,11 +16,13 @@ import { decryptLookupSecret, encryptLookupSecret } from '../services/crypto';
 import { fetchFailureText, fetchWithTimeout } from '../services/network';
 import { resolveNativeApiUrl } from '../platform/native';
 import { lookupUrlSecretParams, lookupUrlSplitKey, lookupUrlWithKey } from '../services/setup-lookup';
-import { effectiveZtoTrashMode, lastSeenShopZtoTrashMode, markZtoTrashMode, pruneZtoTrashMode, withdrawLeftZtoTrashModes, withdrawZtoTrashMode } from '../services/zto-trash-mode';
+import { markZtoTrashMode, pruneZtoTrashMode, withdrawLeftZtoTrashModes, withdrawZtoTrashMode } from '../services/zto-trash-mode';
 import { closeModal, openModalHelper } from '../ui/modal';
 import { showToast } from '../ui/toast';
+import { lookupApiIsPalm, lookupApiIsZto, getLookupApiConfig, ztoTrashModeOf, getZtoTrashMode } from '../services/lookup-mode';
 import type { RefName } from '../app/refs';
 import type { LookupConfig, MaybeLookupConfig } from '../services/lookup-types';
+export { getLookupApiConfig } from '../services/lookup-mode';
 
 export const LOOKUP_URL_KEY_NOTE = '🔒 key របស់ Apps Script រក្សាទុកអ៊ិនគ្រីបក្រោម PIN — URL ខាងលើគ្មាន key · បិទភ្ជាប់ URL ពេញដែលមាន &key=… ដើម្បីប្តូរ';
 
@@ -43,25 +44,6 @@ export function refreshShopBoundUi() {
     restoreScanQueue();
 }
 
-export function getLookupApiConfig(adoptLegacy = true): LookupConfig | null {
-    try {
-        const raw = (appLocalStore as Storage).getItem('zoew_lookup_api_config');
-        const cfg = raw ? JSON.parse(raw) : null;
-        return shopOwnsSetting(cfg, 'zoew_lookup_api_config', adoptLegacy) ? cfg : null;
-    } catch (e) {
-        return null;
-    }
-}
-
-export function ztoTrashModeOf(cfg: MaybeLookupConfig) {
-    if (!cfg?.enabled || !lookupApiIsZto(cfg)) return 'local';
-    return lookupApiIsPalm(cfg) ? 'palm' : 'cookie';
-}
-
-export function getZtoTrashMode() {
-    return ztoTrashModeOf(getLookupApiConfig());
-}
-
 function storedZtoTrashModeHere() {
     try {
         const cfg = JSON.parse(safeStoreGet(appLocalStore, 'zoew_lookup_api_config') || 'null');
@@ -69,14 +51,6 @@ function storedZtoTrashModeHere() {
     } catch (e) {
         return 'local';
     }
-}
-
-export function getShopZtoTrashMode() {
-    return effectiveZtoTrashMode(getZtoTrashMode());
-}
-
-export function getManualZtoTrashMode() {
-    return getShopZtoTrashMode() || lastSeenShopZtoTrashMode() || 'local';
 }
 
 export function refreshZtoTrashModeMark() {

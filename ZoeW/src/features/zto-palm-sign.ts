@@ -11,9 +11,7 @@ import { barcodeSignIdentity, itemHasRestoreMarkers } from '../domain/barcode';
 import { itemHasLiveTrashClaim } from '../domain/trash-claim';
 import { getServerNow } from '../core/clock';
 import { isPinFlowPending } from './config';
-import { getLookupApiConfig } from './lookup-config';
 import { requestPinBeforeConfig, resumeInSameSession } from './pin';
-import { lookupApiIsPalm } from './customer-table-prefetch';
 import { noteZtoPalmSessionRejected, refreshZtoPalmSession } from './zto-palm-login';
 import { barcodeSignedInZto } from './zto-final-marks';
 import { fetchWithTimeout } from '../services/network';
@@ -22,6 +20,7 @@ import { hapticScan } from '../platform/haptics';
 import { closeModal, openModalHelper } from '../ui/modal';
 import { showToast } from '../ui/toast';
 import { reportPalmSignRefusal } from '../services/palm-sign-report';
+import { lookupApiIsPalm, getLookupApiConfig } from '../services/lookup-mode';
 import type { ParcelBarcode, ParcelRow } from '../domain/parcel';
 import type { LookupConfig, MaybeLookupConfig } from '../services/lookup-types';
 

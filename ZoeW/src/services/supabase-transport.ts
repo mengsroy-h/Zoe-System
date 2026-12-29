@@ -1,4 +1,4 @@
-import { createLifecycleScope } from '../app/lifecycle/scope';
+import { createLifecycleScope } from '../platform/lifecycle-scope';
 import { createWithWindowListenerOwner } from '../platform/sdk-listener-owner';
 import { createClient } from '@supabase/supabase-js';
 import { SbNetworkError, SbRpcError } from './supabase-rtdb';

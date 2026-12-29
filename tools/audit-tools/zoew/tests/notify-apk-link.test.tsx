@@ -65,7 +65,7 @@ vi.mock('@capacitor/core', async (orig) => ({
     }
 }));
 
-vi.mock('../../../../ZoeW/src/features/app-lock', async (orig) => ({ ...(await orig<any>()), noteAppLockExcuse: () => { h.state.order.push('excuse'); } }));
+vi.mock('../../../../ZoeW/src/services/app-lock-state', async (orig) => ({ ...(await orig<any>()), noteAppLockExcuse: () => { h.state.order.push('excuse'); } }));
 const renders = vi.hoisted(() => ({ group: 0 }));
 vi.mock('../../../../ZoeW/src/app/components/DrawerGroup', async (orig) => {
     const real = await orig<any>();

@@ -1,4 +1,3 @@
-import { setPartialBackendFixtureValue } from './helpers/backend-fixture';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 vi.mock('../../../../ZoeW/src/services/crypto', async original => ({ ...(await original<any>()),
     verifyStoredPin: async (pin) => pin === '482915', hashPin: async () => 'test-pin-hash',
@@ -8,6 +7,8 @@ vi.mock('../../../../ZoeW/src/features/biometric', async original => ({ ...(awai
 vi.mock('../../../../ZoeW/src/features/zto-status', async original => ({ ...(await original<any>()), scheduleZtoStatusSweep: vi.fn() }));
 vi.mock('../../../../ZoeW/src/features/zto-palm-login', async original => ({ ...(await original<any>()), refreshZtoPalmSession: vi.fn() }));
 vi.mock('../../../../ZoeW/src/features/auth', async original => ({ ...(await original<any>()), logoutApp: vi.fn() }));
+/** អ្នកប្រើ mock ត្រូវបើកមុនគេ ៖ ក្នុងវង់ជុំ import ឯកសារដែលបើកខណៈ `original()` កំពុងផ្ទុក នឹងចាប់ function ដើម មិនមែន mock ទេ។ */
+import '../../../../ZoeW/src/core/action-registry';
 import { refTo, setFieldValue } from '../../../../ZoeW/src/app/refs';
 import { firebaseState, securityState, uiState } from '../../../../ZoeW/src/core/state';
 import { viewState } from '../../../../ZoeW/src/core/view-state';
@@ -22,6 +23,7 @@ import { SideDrawer } from '../../../../ZoeW/src/app/components/SideDrawer';
 import { ActivationModal } from '../../../../ZoeW/src/app/components/modals/ActivationModal';
 import { LogoutConfirmModal } from '../../../../ZoeW/src/app/components/modals/LogoutConfirmModal';
 import { byId, mount, step, unmount } from './native/react-harness';
+import { setPartialBackendFixtureValue } from './helpers/backend-fixture';
 import { acceptFixtureSession, configureFixtureBackend } from './helpers/accepted-session';
 const fields = ['securityPinInput', 'newSecurityPinInput', 'confirmSecurityPinInput'] as const;
 beforeEach(() => {

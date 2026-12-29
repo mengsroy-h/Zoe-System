@@ -12,7 +12,6 @@ import { claimAndCleanupItem, cleanupInFlight, cleanupJournalLive, clearCleanupJ
 import { claimBarcodeInRegistry, releaseBarcodesInRegistry } from '../../../../ZoeW/src/domain/registry';
 import { ledgerEventToken } from '../../../../ZoeW/src/domain/ledger';
 import { trashConsumptionOf } from '../../../../ZoeW/src/domain/trash-generation';
-import { resetPickupStats } from '../../../../ZoeW/src/domain/collected';
 import { pickupResetBoundReceipt, pickupResetCasOf, pickupResetReceiptMatches } from '../../../../ZoeW/src/domain/pickup-reset-proof';
 import { applyBarcodeCloseChange, removeSingleBarcode, saveEditedBarcodePrice } from '../../../../ZoeW/src/features/barcode-ops';
 import { saveExchangeRate } from '../../../../ZoeW/src/features/exchange-rate';
@@ -20,21 +19,23 @@ import { refTo } from '../../../../ZoeW/src/app/refs';
 import { saveBarcodeOrigins } from '../../../../ZoeW/src/features/barcode-origin';
 import { resetZtoFinalMarks, syncZtoFinalMarks } from '../../../../ZoeW/src/features/zto-final-marks';
 import { setZtoPickupVerdict } from '../../../../ZoeW/src/features/zto-status';
-import { clearHistory, releaseStaleClearHistoryClaim } from '../../../../ZoeW/src/features/clear-history';
+import { clearHistory } from '../../../../ZoeW/src/features/clear-history';
 import { deleteSingleItem, saveEditedPhone, setCallMark, toggleCloseStatus } from '../../../../ZoeW/src/features/entry-ops';
 import { buildLockerBarcodeIndex } from '../../../../ZoeW/src/features/locker';
 import { assignLockerToEntry } from '../../../../ZoeW/src/features/locker-assign';
-import { activeRestoreClaims, cancelBlockedRestore, executePermanentDelete, executeRestoreItem } from '../../../../ZoeW/src/features/restore';
+import { cancelBlockedRestore, executePermanentDelete, executeRestoreItem } from '../../../../ZoeW/src/features/restore';
 import { addOrUpdateEntry } from '../../../../ZoeW/src/features/scan-action';
 import { enqueueScannedBarcodes, importScanQueue, resetScanQueue, scanQueueState } from '../../../../ZoeW/src/features/scan-queue';
 import { lookupFastCache } from '../../../../ZoeW/src/features/auto-lookup';
 import { ABANDON_AGE_MS, TWO_HOURS_MS } from '../../../../ZoeW/src/domain/time-limits';
-import { activeClearHistoryClaims } from '../../../../ZoeW/src/ui/history-render';
 import { ZTO_TRASH_MODE_ACTIVE_MS, ZTO_TRASH_MODE_PATH, markZtoTrashMode, noteZtoTrashMode, pruneZtoTrashMode, resetZtoTrashMode, withdrawLeftZtoTrashModes, withdrawZtoTrashMode, ztoTrashModeDeviceKey } from '../../../../ZoeW/src/services/zto-trash-mode';
 import { ZTO_SWEEP_LANE_PATH, claimZtoSweepLane, noteZtoSweepLane, resetZtoSweepLane, ztoSweepLaneTurn } from '../../../../ZoeW/src/services/zto-sweep-lane';
 import { acceptFixtureSession } from './helpers/accepted-session';
 import { expectedPickupCleanup } from './helpers/pickup-cleanup-expected';
 import { runServerPickupCleanup } from '../../../../ZoeW/src/domain/pickup-cleanup-batch';
+import { activeRestoreClaims } from '../../../../ZoeW/src/domain/restore-claim';
+import { activeClearHistoryClaims, releaseStaleClearHistoryClaim } from '../../../../ZoeW/src/domain/clear-claim';
+import { resetPickupStats } from '../../../../ZoeW/src/features/pickup-reset-flow';
 
 // ⛔ fuzz ប្តូរ session ៖ ប្រតិបត្តិការសរសេរពិតនីមួយៗចាប់ផ្តើមក្នុងហាង A ➜ ចម្លើយនៃការហៅ Firebase ទី k មកដល់ក្រោយ macrotask ដែលប្តូរទៅហាង B
 //    (Database ថ្មី + authGeneration ថ្មី · k = ១ … N ៖ គ្រប់ចំណុច await · ការប្តូរកើតតែពេល event loop ទំនេរ ដូចសកម្មភាពអ្នកប្រើពិត) ➜ ដំណើរការ timer រហូត retry · ពិដាន dbOp · late commit អស់ ➜ **គ្មានការសរសេរណាមួយចេញក្រោយការប្តូរ**

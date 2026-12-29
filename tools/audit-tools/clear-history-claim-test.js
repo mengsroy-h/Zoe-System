@@ -107,16 +107,17 @@ function extractFn(src, name) {
     return '';
 }
 
-// ⛔ ប្លុកមកពីម៉ូឌុល `src/features/clear-history.ts` ផ្ទាល់ (`audit-module-views.json`) + បន្ទាត់ `CLEAR_HISTORY_CLAIM_LEASE_MS`
+// ⛔ ប្លុកមកពីម៉ូឌុល `src/domain/clear-claim.ts` និង `src/features/clear-history.ts` ផ្ទាល់ (`audit-module-views.json`)
 //    ⛔ មិនកាត់ `ZoeW/src/**` ពីថេរមួយទៅអនុគមន៍មួយទៀតឡើយ ៖ លំដាប់ម៉ូឌុលក្នុង build វាស់ប្តូរពេល import ប្តូរ (ម៉ូឌុលថ្មីណាមួយ) ➜ ប្លុកនោះបាត់។
 function clearHistoryBlock(app, source) {
     const lease = (source.match(/^ {4}const CLEAR_HISTORY_CLAIM_LEASE_MS = .*$/m) || [''])[0];
     let views = null;
     try { views = JSON.parse(fs.readFileSync(path.join(APP_ROOT, app, 'audit-module-views.json'), 'utf8')); } catch (_) { views = null; }
     const view = views && typeof views['src/features/clear-history.ts'] === 'string' ? views['src/features/clear-history.ts'] : '';
+    const claims = views && typeof views['src/domain/clear-claim.ts'] === 'string' ? views['src/domain/clear-claim.ts'] : '';
     const end = view.indexOf('    async function clearHistory()');
-    if (!lease || end === -1) throw new Error('clear history helper block not found');
-    return lease + '\n' + view.slice(0, end);
+    if (!lease || !claims.includes(lease) || end === -1) throw new Error('clear history helper block not found');
+    return claims + '\n' + view.slice(0, end);
 }
 
 function makeTab(app, shared, suffix) {

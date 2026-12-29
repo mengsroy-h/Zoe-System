@@ -33,6 +33,7 @@ beforeAll(async () => {
                 import { openModalHelper } from './src/ui/modal';
                 import { dataState, uiState } from './src/core/state';
                 import { renderHistory } from './src/ui/history-render';
+                import { connectAppCalls } from './src/app/lifecycle/app-calls'; connectAppCalls();
                 const day = '2026-12-23';
                 const code = (name, cod) => ({ code: name, cod, dod: 0, locker: 'A1', isClosed: false, isDeducted: false, createdAt: Date.now(), time: '09:00:00 (' + day + ')' });
                 const marks = ['no-answer', 'no-connect', 'wrong-number'];

@@ -1,6 +1,6 @@
-import { fieldValue, setFieldValue, videoElement } from '../app/refs';
+import { fieldValue, setFieldValue } from '../app/refs';
 import { viewState } from '../core/view-state';
-import { dataState, scanState, uiState } from '../core/state';
+import { dataState, uiState } from '../core/state';
 import { DB_LISTENER_KEY_DAILY_PICKUP, DB_LISTENER_KEY_DAILY_REVENUE, DB_LISTENER_KEY_HISTORY } from '../core/text';
 import { countPickedUpCustomers, getPickupPhoneKey } from '../domain/pickup';
 import { scanConfirmedBarcodes } from '../domain/scan-protocol';
@@ -11,10 +11,10 @@ import { dailyScopeLoaded } from '../services/daily-window';
 import { requestDailyArchive, viewIsMeasurable } from '../services/db-listeners';
 import { MONTHLY_REPORT_UNKNOWN } from './monthly-report';
 import { triggerScanAction } from './scan-action';
-import { resetLiveScanQuality, resetScanConfirm } from '../services/scan-engine';
-import { onScanVideoPause } from '../ui/modal';
+import { stopCurrentStream, showCameraClosedBox } from '../services/camera-stream';
 import type { ParcelRow } from '../domain/parcel';
 import type { LedgerBucketView, PickupDayView } from '../domain/statistics';
+export { stopCurrentStream, showCameraClosedBox } from '../services/camera-stream';
 
 export function updateDailyScheduleStats(filteredList: ParcelRow[], isSearchScoped = false) {
     let projectionUnknown = false;
@@ -125,52 +125,7 @@ export function submitManualBarcode() {
     }
 }
 
-export function stopCurrentStream() {
-    scanState.cameraRequestId++;
-    scanState.isCameraStarting = false;
-    scanState.isCameraScanning = false;
-    scanState.nativeLoopActive = false;
-    scanState.zxingLoopActive = false;
-    if (scanState.pendingLoadedMetadataHandler) {
-        const pendingVideoEl = videoElement('video');
-        if (pendingVideoEl) pendingVideoEl.removeEventListener('loadedmetadata', scanState.pendingLoadedMetadataHandler);
-        scanState.pendingLoadedMetadataHandler = null;
-    }
-    if (scanState.currentStream) {
-        scanState.currentStream.getTracks().forEach(track => {
-            track.stop();
-            track.enabled = false;
-        });
-        scanState.currentStream = null;
-    }
-    scanState.currentVideoTrack = null;
-    scanState.torchOn = false;
-    viewState.cameraOverlayDisplay = 'none';
-    if (scanState.scanVideoResumeTimer) {
-        clearTimeout(scanState.scanVideoResumeTimer);
-        scanState.scanVideoResumeTimer = null;
-    }
-    resetScanConfirm();
-    resetLiveScanQuality();
-    const video = videoElement('video');
-    if (video) {
-        video.removeEventListener('pause', onScanVideoPause);
-        video.pause();
-        video.srcObject = null;
-    }
-    if (scanState.codeReader && typeof scanState.codeReader.reset === 'function') {
-        try {
-            scanState.codeReader.reset();
-        } catch(e) {}
-    }
-}
-
-export function showCameraClosedBox() {
-    viewState.cameraView = 'closed';
-}
-
 export function closeCameraManually() {
     stopCurrentStream();
     showCameraClosedBox();
 }
-

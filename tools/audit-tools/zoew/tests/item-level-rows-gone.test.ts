@@ -7,7 +7,6 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { dataState, uiState } from '../../../../ZoeW/src/core/state';
-import { rawSnapshotToItemList } from '../../../../ZoeW/src/ui/modal-stack';
 import { collectPickupMarks, pickupSetFromRecord } from '../../../../ZoeW/src/domain/pickup';
 import { collectItemBarcodes, isBarcodeAlreadyUsed } from '../../../../ZoeW/src/domain/registry';
 import { ensureBarcodeArrayForItem } from '../../../../ZoeW/src/domain/barcode';
@@ -19,6 +18,7 @@ import { viewState } from '../../../../ZoeW/src/core/view-state';
 import { buildLockerBarcodeIndex } from '../../../../ZoeW/src/features/locker';
 import { nearExpiryView } from '../../../../ZoeW/src/features/notifications';
 import { buildHistoryRowModel } from '../../../../ZoeW/src/app/components/history/rowModel';
+import { rawSnapshotToItemList } from '../../../../ZoeW/src/domain/snapshot-rows';
 
 const DAY = 86400000;
 const itemLevel = () => ({ id: 'legacy1', phone: '012000111', barcode: 'LEGACY0001', cod: 5, dod: 1, price: 6, count: 1, locker: 'A1',

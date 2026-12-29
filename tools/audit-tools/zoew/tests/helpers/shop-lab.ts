@@ -153,12 +153,13 @@ export class Shop {
     }
 }
 
-const ENTRY = `export * from './src/core/state'; export { getServerNow } from './src/core/clock'; export { liveShopScope } from './src/core/shop-scope';
+const ENTRY = `import { connectAppCalls } from './src/app/lifecycle/app-calls'; connectAppCalls();
+export * from './src/core/state'; export { getServerNow } from './src/core/clock'; export { liveShopScope } from './src/core/shop-scope';
 export { initFirebase } from './src/services/firebase-init'; export { performLogin } from './src/features/auth'; export { executeRestoreItem, restoreInFlight } from './src/features/restore';
 export { removeSingleBarcode, applyBarcodeCloseChange } from './src/features/barcode-ops'; export { deleteSingleItem, toggleCloseStatus } from './src/features/entry-ops'; export { confirmScannedRemoval } from './src/features/scan-remove'; export { clearHistory } from './src/features/clear-history';
 export { confirmPhone, triggerScanAction } from './src/features/scan-action'; export { refTo } from './src/app/refs'; export { viewState } from './src/core/view-state'; export { resumePickupIntents, readPickupJournal } from './src/domain/pickup';
 export { claimAndCleanupItem, cleanupInFlight, cleanupJournalLive, readCleanupJournal, resumeInterruptedCleanups } from './src/domain/cleanup';
-export { createSupabaseSdk, SbNetworkError, SbRpcError } from './src/services/supabase-sdk'; export { createLifecycleScope } from './src/app/lifecycle/scope'; export { bootApplication } from './src/app/lifecycle/boot'; export { setupConnectionRecovery } from './src/services/connection';`;
+export { createSupabaseSdk, SbNetworkError, SbRpcError } from './src/services/supabase-sdk'; export { createLifecycleScope } from './src/platform/lifecycle-scope'; export { bootApplication } from './src/app/lifecycle/boot'; export { setupConnectionRecovery } from './src/services/connection';`;
 
 /** ចង App ពីថតមួយ (`ZoeW/`) ➜ អ្នកប្រៀបធៀបអាចចងកូដចាស់ និងកូដថ្មីដាច់ពីគ្នា។ */
 export function bundleApp(zoew = path.join(REPO, 'ZoeW'), entry = ENTRY, edit = (code: string) => code) {
@@ -167,7 +168,7 @@ export function bundleApp(zoew = path.join(REPO, 'ZoeW'), entry = ENTRY, edit = 
         platform: 'browser', target: 'es2022', logLevel: 'silent',
         define: { __APP_VERSION__: '"lab"', __CACHE_VERSION__: '"lab"', __FCM_CONFIGURED__: 'false', 'import.meta.env.VITE_NATIVE_WEB_ORIGIN': '""' } });
     const make = 'createSupabaseSdk((cfg) => createSupabaseTransport(cfg)', code = edit(built.outputFiles[0].text);
-    const toast = /function showToast\(msg\b[^)]*\) \{/, minute = /function startPeriodicTasks\(\w+\) \{/;
+    const toast = /function showToast\d*\(msg\b[^)]*\) \{/, minute = /function startPeriodicTasks\(\w+\) \{/;
     for (const seam of [make, toast, minute]) if (code.split(seam).length !== 2) throw new Error('Lab seam moved ' + seam);
     return new vm.Script(code.replace(make, 'createSupabaseSdk((cfg) => globalThis.__labTransport(cfg)')
         .replace(toast, (head) => head + 'globalThis.__labToast(msg);')

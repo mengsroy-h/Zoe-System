@@ -16,7 +16,7 @@ import { checkZtoStatusForBarcode, clearZtoPickupStatusStore, getZtoPickupVerdic
 import { barcodeSignIdentity } from '../../../../ZoeW/src/domain/barcode';
 import { encryptLookupSecret } from '../../../../ZoeW/src/services/crypto';
 import { warmZtoLookupProxyIfConfigured } from '../../../../ZoeW/src/features/customer-table-prefetch';
-import { getLookupApiConfig } from '../../../../ZoeW/src/features/lookup-config';
+import { getLookupApiConfig } from '../../../../ZoeW/src/services/lookup-mode';
 
 const h = vi.hoisted(() => ({ calls: [] as any[] }));
 vi.mock('../../../../ZoeW/src/features/barcode-ops', () => ({

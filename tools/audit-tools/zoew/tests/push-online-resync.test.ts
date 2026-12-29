@@ -7,7 +7,7 @@ import vm from 'node:vm';
 import ts from 'typescript';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import * as boot from '../../../../ZoeW/src/app/lifecycle/boot';
-import { createLifecycleScope } from '../../../../ZoeW/src/app/lifecycle/scope';
+import { createLifecycleScope } from '../../../../ZoeW/src/platform/lifecycle-scope';
 import { uiState } from '../../../../ZoeW/src/core/state';
 import { appLocalStore } from '../../../../ZoeW/src/core/storage';
 import { PUSH_STATE_KEY, pushNativeBuild, pushRuntime } from '../../../../ZoeW/src/features/push';

@@ -11,16 +11,16 @@ import { CLEANUP_LEDGER_RETRY_MAX, cleanupJournalEntryKey, cleanupJournalStorage
 import { DAILY_COLLECTED_KEEP_DAYS, collectedDayOfStamp, collectedRetentionCutoffKey, commitCollectedMarks, reconcileCollectedHistory } from './collected';
 import { applyBarcodeCloseState, barcodeEntriesOf, barcodeSignIdentity, barcodeZtoSigned, dropStaleRestoreMarkers, generateUniqueId, itemHasRestoreMarkers, latestBarcodeCloseStamp, normalizeBarcodesOf, restorePendingCode } from './barcode';
 import { barcodeRegistryKey } from './registry';
-import { clearRestoreFinalization } from '../features/restore';
 import { trashReasonDeducted } from './trash-reason';
 import { dbListenerViewIsStale } from '../services/db-listeners';
 import { dailyScopeLoaded } from '../services/daily-window';
 import { NATIVE_RECEIPT_RETENTION_MS } from '../services/native-write-recovery';
 import { LOCK_STALL_RELEASE_MS, dbOp, settleLockWithin } from '../services/network';
 import { TX_ROOT_READ_TIMEOUT_MS, txDelay, txReadServerValue, txRestUrl, txSameValue } from '../services/tx-outcome';
-import { reannounceOrShowToast, showToast } from '../ui/toast';
 import { assertPickupResetApplied, preservePickupResetApplied } from './pickup-reset-proof';
 import { trashConsumptionSame, trashConsumptionValid } from './trash-generation';
+import { clearRestoreFinalization } from './restore-claim';
+import { reannounceOrShowToast, showToast } from '../core/app-calls';
 import type { BackendReference, BackendTransactionResult } from '../services/backend-types';
 import type { DeletedParcelRow, ParcelBarcode, ParcelRow, PickupTransition } from './parcel';
 import type { PickupApplied, PickupContext, PickupDayView, PickupFence, PickupMark, PickupOwner, PickupPreviousMark, PickupRestoreGuard } from './statistics';

@@ -47,7 +47,16 @@ ZoeW ប្រើ React + TypeScript ក្នុង `src/**` សម្រាប
 └─────────────────────────────────────────────────────────────┘
 ```
 
-⛔ **វដ្ត import ត្រូវបានទទួលយក** ៖ function នៃដែនមុខងារផ្សេងៗហៅគ្នាទៅវិញទៅមក។ ESM ដោះស្រាយវដ្តនៃ *function declaration* បានត្រឹមត្រូវ
+### ទិសនៃ import
+
+- `src/domain` និង `src/services` **មិន import ឡើងលើ** ទៅ `src/app` · `src/features` · `src/ui`។ រូបមន្ត ថេរ និង state ដែលប្រើរួម រស់នៅស្រទាប់ក្រោម។
+- អ្វីដែលស្រទាប់ក្រោមត្រូវហៅពីលើ (សារ · ការគូរ · PIN · សាលក្រម ZTO) ជាធាតុមាន type ក្នុង `src/core/app-calls.ts`។ `connectAppCalls()`
+  (`src/app/lifecycle/app-calls.ts`) ចុះឈ្មោះតារាងទាំងមូលក្នុង `main.tsx` មុន render។ អ្នកហៅមើលឃើញ `showToast(…)` ធម្មតា។
+- មិនទាន់ចុះឈ្មោះ ➜ ការហៅ throw និងរាយការណ៍ ហើយ `initFirebase()` ឈប់មុនអាន Config ➜ គ្មាន Database ➜ គ្មានការសម្អាត ឬការសរសេរលុយ។
+- លើកលែងតែមួយ ៖ `src/services/palm-sign-transport.ts` import ៦ ឯកសារពី `src/features` ព្រោះ Sign ប្រើច្បាប់បិទ barcode និងឯកសារ ZTO ជាប់សោដោយផ្ទាល់។
+  បញ្ជី និងហេតុផលម្តងមួយ ៖ `SERVICES_UPWARD` ក្នុង `structure-ratchet.test.ts` (រួញបាន តែរីកមិនបាន)។
+
+⛔ **វដ្ត import ក្នុងស្រទាប់ `src/features` ត្រូវបានទទួលយក** ៖ function នៃដែនមុខងារផ្សេងៗហៅគ្នាទៅវិញទៅមក។ ESM ដោះស្រាយវដ្តនៃ *function declaration* បានត្រឹមត្រូវ
 (hoisting) ហើយ bundler រៀបលំដាប់ឲ្យ។ ការបំបែកវដ្តដោយបង្កើតស្រទាប់សិប្បនិម្មិត
 នឹងផ្លាស់ទីកូដដោយគ្មានហេតុផលអាជីវកម្ម ➜ ហានិភ័យដោយគ្មានផលចំណេញ។
 
@@ -149,7 +158,7 @@ TypeScript ផ្ទៀង import ពេល build។ ឈ្មោះសកម្
 ⛔ **`scope.onLoad()` រត់ភ្លាមពេល `load` បាញ់រួច** ៖ React អាច mount *ក្រោយ*
 `load` ➜ អ្នកស្តាប់នឹងមិនបាញ់ជារៀងរហូត ➜ App មិនចាប់ផ្តើមសោះ ដោយស្ងាត់។
 
-⛔ **២ ប្រភេទនៃការចាប់ផ្តើម** (`src/app/lifecycle/scope.ts`) ៖ listener និង
+⛔ **២ ប្រភេទនៃការចាប់ផ្តើម** (`src/platform/lifecycle-scope.ts`) ៖ listener និង
 interval ដែលដំណាក់ boot ចាក់ផ្ទាល់ ឆ្លងកាត់ `scope.listen()`/`scope.every()`
 (ដកវិញពេល unmount); ការចាប់ផ្តើមដែលចាក់ listener ខាងក្នុងខ្លួន (Firebase ·
 កាយវិការ · PTR) ឆ្លងកាត់ `oncePerPage()` ➜ StrictMode/HMR មិនបង្កើតស្ទួន។

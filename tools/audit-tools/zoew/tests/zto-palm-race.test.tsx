@@ -6,7 +6,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { dataState, securityState, ztoState } from '../../../../ZoeW/src/core/state';
-import { getLookupApiConfig, storeLookupApiConfig } from '../../../../ZoeW/src/features/lookup-config';
+import { storeLookupApiConfig } from '../../../../ZoeW/src/features/lookup-config';
 import { clearSensitiveModalFields } from '../../../../ZoeW/src/features/session';
 import { runZtoListSyncPreview } from '../../../../ZoeW/src/features/zto-list-sync';
 import { closeZtoSignedBarcodes, ztoPickupStatus } from '../../../../ZoeW/src/features/zto-status';
@@ -16,6 +16,7 @@ import {
     palmTokenFor, ARRIVED, RANGE, deferred, identityToken, noteText, palmLogin, pulledRows, setRangeFields, setupWorld, signIn, storePalmConfig,
     teardownWorld, world, type Backend
 } from './zto-palm-harness';
+import { getLookupApiConfig } from '../../../../ZoeW/src/services/lookup-mode';
 
 vi.mock('../../../../ZoeW/src/features/barcode-ops', () => ({
     openViewListModal: () => {},

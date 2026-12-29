@@ -3,24 +3,18 @@ import { addPreconnectHint } from '../platform/document-io';
 import { firebaseState, lookupState, uiState, ztoState } from '../core/state';
 import { CLEANUP_SWEEP_BATCH, resumeInterruptedCleanups, runAutomaticCleanupRules } from '../domain/cleanup';
 import { resumePickupIntents } from '../domain/pickup';
-import { AUTO_LOOKUP_FAIL_COOLDOWN_MS, AUTO_LOOKUP_TRANSIENT_COOLDOWN_MS } from '../features/auto-lookup';
-import { safeLookupReason } from '../features/customer-table-prefetch';
-import { getLookupApiConfig } from '../features/lookup-config';
 import { updateRecentPhonesList } from './db-listeners';
-import { refreshEntryPagePanels } from '../ui/entry-list';
-import { refreshCurrentHistoryView } from '../ui/history-refresh';
-import { showToast } from '../ui/toast';
 import { elapsedSince } from '../core/elapsed';
 import { nativeFunctionRequest } from '../platform/native';
-import { refreshNotifyView } from '../features/notifications';
-import { refreshOpenParcelWindows } from '../features/parcel-windows';
-import { warnUnfinishedRestores } from '../features/restore';
 import { probeDatabaseLiveness } from './connection';
 import { captureConnectionOperation } from './connection-flow';
 import { warnPendingScans } from './scan-pending';
 import { resumePendingScanOperations } from './scan-operation';
 import { resumePriceOperations } from './price-operation';
+import { safeLookupReason, getLookupApiConfig } from './lookup-mode';
+import { refreshEntryPagePanels, refreshCurrentHistoryView, showToast, refreshNotifyView, refreshOpenParcelWindows, warnUnfinishedRestores } from '../core/app-calls';
 import type { BackendConfig, BackendSdk, CaughtFailure } from './backend-types';
+export { lookupFailureCooldownMs } from '../core/app-calls';
 
 type Timer = ReturnType<typeof setTimeout> | null;
 type LookupBody = { code?: unknown; reason?: unknown; scriptVersion?: unknown } | null | undefined;
@@ -316,10 +310,6 @@ export function lookupResponseError(status: number, body: LookupBody, retryable?
 export function markLookupTimeoutNoRetry(error: CaughtFailure): never {
     if (error && error.message === 'Auto lookup timed out') error.noRetry = true;
     throw error;
-}
-
-export function lookupFailureCooldownMs(kind: string) {
-    return kind === 'transient' ? AUTO_LOOKUP_TRANSIENT_COOLDOWN_MS : AUTO_LOOKUP_FAIL_COOLDOWN_MS;
 }
 
 export function lookupFailureIsDefinitive(error: unknown) {

@@ -11,13 +11,14 @@ import * as pickup from '../../../../ZoeW/src/domain/pickup';
 import { healPickupKeysLeftRow } from '../../../../ZoeW/src/domain/collected';
 import { removeSingleBarcode, toggleIndividualBarcodeClose } from '../../../../ZoeW/src/features/barcode-ops';
 import { deleteSingleItem } from '../../../../ZoeW/src/features/entry-ops';
-import { activeRestoreClaims, executeRestoreItem, restoreInFlight } from '../../../../ZoeW/src/features/restore';
+import { executeRestoreItem, restoreInFlight } from '../../../../ZoeW/src/features/restore';
 import { trashDisplayReasonOf } from '../../../../ZoeW/src/features/trash';
 import { applyZtoFinalMarks, collectZtoFinalTargets, noteZtoReturnedEvidence, trashRestoreBlockOf, ztoReturnedEvidence } from '../../../../ZoeW/src/features/zto-final-marks';
 import { acceptFixtureSession } from './helpers/accepted-session';
 import { capturePriceOperation } from '../../../../ZoeW/src/services/row-operation-lock';
 import { commitPriceOperation } from '../../../../ZoeW/src/services/price-operation';
 import { captureTrashGenerationOwner } from '../../../../ZoeW/src/services/trash-generation';
+import { activeRestoreClaims } from '../../../../ZoeW/src/domain/restore-claim';
 
 const HISTORY = 'zoew_scan_history_cod_dod';
 const TRASH = 'zoew_recently_deleted_cod_dod';

@@ -1,6 +1,6 @@
 import type { ConnectionInfo, NiimbotAbstractClient } from '@mmote/niimbluelib';
-import { endAppLockExcuse, noteAppLockExcuse } from '../features/app-lock';
 import { isNativeAndroid } from './native';
+import { endAppLockExcuse, noteAppLockExcuse } from '../services/app-lock-state';
 
 export type LabelPrinterSupport = 'native' | 'web' | 'none';
 

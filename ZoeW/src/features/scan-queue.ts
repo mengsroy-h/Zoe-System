@@ -14,7 +14,6 @@ import { attemptAutoLookup } from './auto-lookup';
 import { originText, saveBarcodeOrigins } from './barcode-origin';
 import { currentScanSource, sheetLookupConnected, ZTO_NOT_ANSWERED_TEXT, type DataSource } from './data-source';
 import { isPinFlowPending } from './config';
-import { getLookupApiConfig } from './lookup-config';
 import { requestPinBeforeConfig } from './pin';
 import { SCAN_COMMIT_NOT_STARTED, SCAN_MONEY_MAX, addOrUpdateEntry, triggerScanAction } from './scan-action';
 import { playBeep } from '../services/history-write';
@@ -26,6 +25,7 @@ import { refreshCurrentHistoryView } from '../ui/history-refresh';
 import { askInApp } from '../ui/ask';
 import { closeModal, openModalHelper } from '../ui/modal';
 import { showToast } from '../ui/toast';
+import { getLookupApiConfig } from '../services/lookup-mode';
 import type { BackendDatabase, BackendScanCommitItem, BackendScanCommitResult } from '../services/backend-types';
 
 type SavedQueue = { shop: string; uid: string; codes: unknown[] };

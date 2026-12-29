@@ -12,8 +12,9 @@ import { trashClaimPolicy } from '../../../../ZoeW/src/domain/trash-claim';
 import { addRevenueToDailyAndMonthlyRecord } from '../../../../ZoeW/src/domain/ledger';
 import { dbListenerFailedPaths, dbListenerPendingPaths, DB_LISTENER_KEY_HISTORY } from '../../../../ZoeW/src/core/text';
 import { beginCleanupOperation, releaseCleanupOperation, prepareCleanupClaim, cleanupJournalStorageKeys, claimAndCleanupItem, cleanupInFlight, cleanupJournalLive, cleanupResumeBarrier, noteCleanupJournalEntry, readCleanupJournal, resumeCleanupJournalEntry } from '../../../../ZoeW/src/domain/cleanup';
-import { activeRestoreClaims, executeRestoreItem } from '../../../../ZoeW/src/features/restore';
+import { executeRestoreItem } from '../../../../ZoeW/src/features/restore';
 import { ABANDON_AGE_MS } from '../../../../ZoeW/src/domain/time-limits';
+import { activeRestoreClaims } from '../../../../ZoeW/src/domain/restore-claim';
 
 const HISTORY = 'zoew_scan_history_cod_dod';
 const TRASH = 'zoew_recently_deleted_cod_dod';

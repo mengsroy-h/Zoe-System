@@ -4,7 +4,7 @@ import { SheetImportModal } from '../../../../ZoeW/src/app/components/modals/She
 import { securityState, uiState } from '../../../../ZoeW/src/core/state';
 import { closeModal, openModalHelper } from '../../../../ZoeW/src/ui/modal';
 import { listenModalFocusTrap } from '../../../../ZoeW/src/app/behaviors/modal-focus-trap';
-import { createLifecycleScope } from '../../../../ZoeW/src/app/lifecycle/scope';
+import { createLifecycleScope } from '../../../../ZoeW/src/platform/lifecycle-scope';
 import { topmostModal } from '../../../../ZoeW/src/app/lifecycle/layers';
 import { byId, mount, step, unmount } from './native/react-harness';
 

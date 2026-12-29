@@ -1,7 +1,7 @@
 import { firebaseState } from './state';
 import { serverClockIsTrustworthy } from './clock';
 import { localAuthSessionCurrent } from '../services/local-logout-intent';
-import { loginBackendScope } from '../features/login-memory';
+import { loginBackendScope } from '../services/backend-scope';
 
 const SIGNED_OUT_ACTIONS = [
     'submitLoginForm', 'toggleRememberPassword', 'openRegisterForm', 'openResetPasswordForm', 'submitRegisterForm', 'submitResetPasswordForm', 'backToLoginForm',

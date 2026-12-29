@@ -1,6 +1,6 @@
 import { STORAGE_FULL_TEXT, appLocalStore, storeHasRoom } from '../core/storage';
-import { showToast } from '../ui/toast';
 import { connectionFlowSnapshot } from './connection-flow';
+import { showToast } from '../core/app-calls';
 
 export const WRITE_ACTIONS: ReadonlySet<string> = new Set([
     'confirmLocationChange',

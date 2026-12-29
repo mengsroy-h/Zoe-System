@@ -67,12 +67,13 @@ function request(port, url, init = {}) {
         chains.set(name, next.catch(() => {})); return next;
     } } });
     const built = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'zoe-adjust-sdk-')), 'source.cjs');
-    buildSync({ absWorkingDir: ROOT, stdin: { contents: `export { commitManualAdjustment } from './ZoeW/src/services/manual-adjust';
+    buildSync({ absWorkingDir: ROOT, stdin: { contents: `import { connectAppCalls } from './ZoeW/src/app/lifecycle/app-calls'; connectAppCalls();
+export { commitManualAdjustment } from './ZoeW/src/services/manual-adjust';
 export { ledgerDeltaIntent, ledgerJournalUpdate } from './ZoeW/src/domain/ledger';
 export { nativeWriteRecoveryState } from './ZoeW/src/services/native-write-recovery';
 export { acceptServerClockOffset, resetServerClock } from './ZoeW/src/core/clock';
 export { acceptLocalAuthSession } from './ZoeW/src/services/local-logout-intent';
-export { loginBackendScope } from './ZoeW/src/features/login-memory';
+export { loginBackendScope } from './ZoeW/src/services/backend-scope';
 export { appLocalStore } from './ZoeW/src/core/storage';
 export { withTransactionOutcomeResolution } from './ZoeW/src/services/tx-outcome';
 export { firebaseState } from './ZoeW/src/core/state';`, resolveDir: ROOT },

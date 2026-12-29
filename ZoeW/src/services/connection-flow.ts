@@ -3,7 +3,7 @@ import { dbListenerPendingPaths } from '../core/text';
 import { createNativeWriteRecovery, nativeWriteRecoveryState } from './native-write-recovery';
 import { appLocalStore, safeStoreGet } from '../core/storage';
 import { localAuthSessionCurrent, localLogoutIntent } from './local-logout-intent';
-import { loginBackendScope } from '../features/login-memory';
+import { loginBackendScope } from './backend-scope';
 import type { BackendApp, BackendAuth, BackendDatabase, BackendPickupResetRequest, BackendQuery, BackendPickupCleanupItem, BackendQueryConstraint, BackendRecoveryNote, BackendRecoveryState, BackendScanCommitItem, BackendReference, BackendSdk, BackendSnapshot, BackendUpdateProof, BackendUpdater, BackendUser } from './backend-types';
 import type { NativeWriteRecovery } from './native-write-recovery';
 

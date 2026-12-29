@@ -9,10 +9,10 @@ import { withConnectionOwnership, connectionFlowSnapshot } from '../../../../Zoe
 import { setupAuthListener, logoutApp, performLogin } from '../../../../ZoeW/src/features/auth';
 import { firebaseState, dataState, uiState } from '../../../../ZoeW/src/core/state';
 import { viewState } from '../../../../ZoeW/src/core/view-state';
-import { loginBackendScope } from '../../../../ZoeW/src/features/login-memory';
 import { localAuthSessionCurrent, localLogoutIntent } from '../../../../ZoeW/src/services/local-logout-intent';
 import { detachDatabaseListeners, resetDbListenerHealthState } from '../../../../ZoeW/src/services/db-listeners';
 import { SB_AUTH_STORAGE_KEY, SB_AUTH_OWNER_KEY } from '../../../../ZoeW/src/services/supabase-transport';
+import { loginBackendScope } from '../../../../ZoeW/src/services/backend-scope';
 
 const UID = 'logout-recovery-probe-user', TENANT = 'logout-recovery-probe-tenant';
 const TOPIC = 'zoe:' + TENANT;

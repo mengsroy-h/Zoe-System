@@ -3,7 +3,7 @@ import { uiState } from '../core/state';
 import { documentIsHidden } from '../platform/document-io';
 import { isNativeAndroid } from '../platform/native';
 import { withTimeout } from '../services/network';
-import { noteAppLockExcuse } from './app-lock';
+import { noteAppLockExcuse } from '../services/app-lock-state';
 type ListenerHandle = { remove?: unknown } | null | undefined;
 type ApkProgress = { version?: unknown; received?: unknown; total?: unknown } | null | undefined;
 interface ApkPlugin {

@@ -12,7 +12,7 @@ import { setServerClockSuspensionProbe } from '../../core/clock';
 import { isSideDrawerOpen, switchAppPage } from '../../ui/page-nav';
 import { createBackHistory, screenOf, type BackHistory, type Screen } from './back-history';
 import { closeTopmostLayer, topmostModal } from './layers';
-import type { LifecycleScope } from './scope';
+import type { LifecycleScope } from '../../platform/lifecycle-scope';
 import { elementOf } from '../refs';
 import { statusBarToneFor, type StatusBarTone } from './status-bar-tone';
 

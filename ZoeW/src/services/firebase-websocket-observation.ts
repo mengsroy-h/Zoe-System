@@ -1,6 +1,6 @@
 import { firebaseState } from '../core/state';
 import { elapsedSince } from '../core/elapsed';
-import { healthDatabaseRead } from '../features/health-database-read';
+import { healthDatabaseRead } from './health-database-read';
 import { isSupabaseConfig } from './supabase-config';
 import type { BackendDatabase, BackendSdk } from './backend-types';
 

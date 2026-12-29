@@ -18,8 +18,8 @@ import { PICKUP_CLEANUP_BATCH_MAX, PICKUP_CLEANUP_RETRY_MS, pickupCleanupBatch, 
 import { canonicalBarcodeRegistryKey } from '../../../../ZoeW/src/domain/barcode-key';
 import { collectedMarkValueOf } from '../../../../ZoeW/src/domain/collected';
 import { DB_LISTENER_KEY_DELETED, DB_LISTENER_KEY_HISTORY, dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
-import { getZtoTrashMode } from '../../../../ZoeW/src/features/lookup-config';
 import { deleteSingleItem } from '../../../../ZoeW/src/features/entry-ops';
+import { getZtoTrashMode } from '../../../../ZoeW/src/services/lookup-mode';
 
 const HISTORY = 'zoew_scan_history_cod_dod';
 const TRASH = 'zoew_recently_deleted_cod_dod';

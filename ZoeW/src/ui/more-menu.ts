@@ -5,7 +5,6 @@ import { elementSize, fieldValue, rectOfElement, setFieldValue } from '../app/re
 import { dataState, uiState } from '../core/state';
 import { getServerNow } from '../core/clock';
 import { getZoneDateKey } from '../core/timezone';
-import { requestPinBeforeResetPickup } from '../domain/collected';
 import { openViewListModal } from '../features/barcode-ops';
 import { requestPinBeforeClearHistory } from '../features/clear-history';
 import { deleteSingleItem } from '../features/entry-ops';
@@ -17,6 +16,7 @@ import { openManualAdjustModal } from '../features/stats-modals';
 import { openRecentlyDeletedModal } from '../features/trash';
 import { moneyEditBlockText } from '../features/data-source';
 import { showToast } from './toast';
+import { requestPinBeforeResetPickup } from '../features/pickup-reset-flow';
 
 type MenuAnchor = Element | null | undefined;
 type MenuEvent = { stopPropagation(): void } | null | undefined;

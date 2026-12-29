@@ -13,8 +13,9 @@ import * as cleanup from '../../../../ZoeW/src/domain/cleanup';
 import * as pickup from '../../../../ZoeW/src/domain/pickup';
 import { reapplyPickupMarks, revertPickupMarks } from '../../../../ZoeW/src/domain/collected';
 import { toggleIndividualBarcodeClose } from '../../../../ZoeW/src/features/barcode-ops';
-import { activeRestoreClaims, restoreInFlight } from '../../../../ZoeW/src/features/restore';
+import { restoreInFlight } from '../../../../ZoeW/src/features/restore';
 import { dailyScopeLoaded, dailyWindowStartKey } from '../../../../ZoeW/src/services/daily-window';
+import { activeRestoreClaims } from '../../../../ZoeW/src/domain/restore-claim';
 
 const HISTORY = 'zoew_scan_history_cod_dod';
 const TRASH = 'zoew_recently_deleted_cod_dod';

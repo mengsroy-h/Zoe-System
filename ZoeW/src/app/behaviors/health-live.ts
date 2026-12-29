@@ -1,5 +1,5 @@
 import { captureConnectionOperation } from '../../services/connection-flow';
-import { createLifecycleScope } from '../lifecycle/scope';
+import { createLifecycleScope } from '../../platform/lifecycle-scope';
 import { firebaseState, lookupState, securityState, uiState } from '../../core/state';
 import { viewState } from '../../core/view-state';
 import { appLocalStore, safeStoreGet } from '../../core/storage';

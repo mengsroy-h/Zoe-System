@@ -29,7 +29,7 @@ beforeAll(async () => {
                 import { createRoot } from 'react-dom/client';
                 import { flushSync } from 'react-dom';
                 import { startGlobalDismissals } from './src/app/lifecycle/boot';
-                import { createLifecycleScope } from './src/app/lifecycle/scope';
+                import { createLifecycleScope } from './src/platform/lifecycle-scope';
                 import { AskModal } from './src/app/components/modals/AskModal';
                 import { CallMarkModal } from './src/app/components/modals/CallMarkModal';
                 import { ScanQueueModal } from './src/app/components/modals/ScanQueueModal';
@@ -39,6 +39,7 @@ beforeAll(async () => {
                 import { openViewListModal } from './src/features/barcode-ops';
                 import { enqueueScannedBarcodes, openScanQueueModal, scanQueueState } from './src/features/scan-queue';
                 import { closeModal, openModalHelper } from './src/ui/modal';
+                import { connectAppCalls } from './src/app/lifecycle/app-calls'; connectAppCalls();
                 const day = '2026-12-23';
                 window.under = [];
                 window.downs = [];

@@ -2,7 +2,7 @@ import { uiState } from '../core/state';
 import { appLocalStore, safeStoreRemove, safeStoreSet } from '../core/storage';
 import { THEME_PREF_KEY } from '../core/storage-keys';
 import { normalizeThemePref, storedThemePref, systemPrefersDark, themeIsDark, themeMediaQuery, type ThemePref } from '../core/theme-pref';
-import type { LifecycleScope } from '../app/lifecycle/scope';
+import type { LifecycleScope } from '../platform/lifecycle-scope';
 
 function applyThemePref(pref: ThemePref): void {
     uiState.themePref = pref;

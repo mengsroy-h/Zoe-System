@@ -11,7 +11,7 @@ import { checkPinAndOpenConfig } from './config';
 import { clearCustomerDataTableCache } from './customer-table';
 import { proceedAfterLogin } from './license';
 import { applyCurrentFilter } from './monthly-report';
-import { forgetRememberedLogin, loginBackendScope, rememberLogin } from './login-memory';
+import { forgetRememberedLogin, rememberLogin } from './login-memory';
 import { forgetLoginPassword, rememberLoginPassword, rememberPasswordPrefIsOff, setRememberPasswordPref } from './password-memory';
 import { LOCAL_LOGOUT_UNPERSISTED_TOAST, armSessionExpiryCheck, clearRememberedSession, clearSensitiveModalFields, closeOpenSession, showLoginModalWithPrefill } from './session';
 import { noteShopDevice } from './shop-device';
@@ -22,6 +22,7 @@ import { documentIsHidden, onDocumentVisibilityChange } from '../platform/docume
 import { AUTH_STORAGE_CEILING_MS, authStorageAnswers } from '../services/firebase-auth-owner';
 import { DB_OP_TIMEOUT_MS, withTimeout } from '../services/network';
 import { acceptLocalAuthSession, LOCAL_LOGOUT_INTENT_PREFIX, localLogoutIntent } from '../services/local-logout-intent';
+import { loginBackendScope } from '../services/backend-scope';
 import type { BackendSdk, BackendUser } from '../services/backend-types';
 import type { LogoutIntentCapture } from '../services/local-logout-intent';
 

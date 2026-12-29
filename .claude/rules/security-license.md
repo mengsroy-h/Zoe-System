@@ -5,7 +5,7 @@ paths:
   - "ZoeW/index.html"
   - "ZoeW/public/**"
   - "ZoeW/src/core/{actions,action-registry,runtime,storage,storage-keys,rtdb-key,terms}.ts"
-  - "ZoeW/src/services/{crypto,setup-lookup,palm-sign-report}.ts"
+  - "ZoeW/src/services/{app-lock-state,backend-scope,crypto,lookup-mode,setup-lookup,palm-sign-report}.ts"
   - "ZoeW/src/features/{license,license-invitations,app-lock,pin,pin-change,biometric,auth,config,config-qr,account,login-memory,password-memory,shop-expiry,next-step,lookup-config,protected-edits}.ts"
   - "ZoeW/src/platform/native-biometric.ts"
   - "ZoeW/src/types/**"

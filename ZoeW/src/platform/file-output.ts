@@ -1,6 +1,6 @@
 import { downloadObjectUrl } from './document-io';
-import { endAppLockExcuse, noteAppLockExcuse } from '../features/app-lock';
 import { isNativeApp } from './native';
+import { endAppLockExcuse, noteAppLockExcuse } from '../services/app-lock-state';
 
 export const SHARE_CLOSED_NOTICE = 'ℹ️ ផ្ទាំងចែករំលែកបានបិទ — បើឯកសារមិនទាន់បានរក្សាទុក ឬផ្ញើ សូម Export ម្តងទៀត។';
 

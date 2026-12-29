@@ -6,7 +6,7 @@
  */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { bootApplication } from '../../../../ZoeW/src/app/lifecycle/boot';
-import { createLifecycleScope } from '../../../../ZoeW/src/app/lifecycle/scope';
+import { createLifecycleScope } from '../../../../ZoeW/src/platform/lifecycle-scope';
 import { scanState, uiState } from '../../../../ZoeW/src/core/state';
 import { CUSTOMER_TABLE_CACHE_MS } from '../../../../ZoeW/src/features/customer-table-prefetch';
 import { LICENSE_RECHECK_INTERVAL_MS } from '../../../../ZoeW/src/features/license';
@@ -17,7 +17,7 @@ import * as toast from '../../../../ZoeW/src/ui/toast';
 const ran = vi.hoisted(() => ({ names: [] as string[], once: '', engineReady: false, lookupKey: Promise.resolve(false) as Promise<boolean> }));
 const spied = vi.hoisted(() => (names: string) => async (load: () => Promise<any>) => ({ ...(await load()),
     ...Object.fromEntries(names.split(' ').map((name) => [name, () => { ran.names.push(name); }])) }));
-vi.mock('../../../../ZoeW/src/app/lifecycle/scope', async (load) => ({ ...(await load<any>()), oncePerPage: (key: string, run: () => void) => { if (key === ran.once) run(); } }));
+vi.mock('../../../../ZoeW/src/platform/lifecycle-scope', async (load) => ({ ...(await load<any>()), oncePerPage: (key: string, run: () => void) => { if (key === ran.once) run(); } }));
 vi.mock('../../../../ZoeW/src/app/lifecycle/native-shell', () => ({ setupNativeShell: () => {} }));
 vi.mock('../../../../ZoeW/src/features/palm-sign-outbox', spied('setupPalmSignOutbox'));
 vi.mock('../../../../ZoeW/src/services/crypto', async (load) => ({ ...(await load<any>()), restoreLookupSecretKey: () => ran.lookupKey }));

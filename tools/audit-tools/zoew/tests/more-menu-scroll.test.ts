@@ -7,7 +7,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { startGlobalDismissals } from '../../../../ZoeW/src/app/lifecycle/boot';
 import { MORE_MENU_WHEEL_GAP_MS, moreMenuScrollDismisses, noteMoreMenuInput } from '../../../../ZoeW/src/app/lifecycle/layers';
-import { createLifecycleScope } from '../../../../ZoeW/src/app/lifecycle/scope';
+import { createLifecycleScope } from '../../../../ZoeW/src/platform/lifecycle-scope';
 import { refTo } from '../../../../ZoeW/src/app/refs';
 import { uiState } from '../../../../ZoeW/src/core/state';
 import { closeGlobalMoreMenu, moreMenuAnchor, showGlobalMoreMenu } from '../../../../ZoeW/src/ui/more-menu';

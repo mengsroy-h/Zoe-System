@@ -1,30 +1,29 @@
 import { allocateTrashGeneration, captureTrashGenerationOwner, readTrashConsumption, trashGenerationOwnerCurrent, type TrashGenerationOwner } from '../services/trash-generation';
-import { TRASH_GENERATION_MAX, trashSourceUnconsumed } from '../domain/trash-generation';
+import { trashSourceUnconsumed } from '../domain/trash-generation';
 import { cleanupAdmissionMatches, cleanupTrashLifecycleMatches } from '../domain/cleanup';
 import { rowOperationActive } from '../services/row-operation-lock';
 import { appLocalStore, safeStoreGet, safeStoreSet } from '../core/storage';
 import { liveShopScope } from '../core/shop-scope';
 import { dataState, firebaseState } from '../core/state';
-import { captureClockOperation, getServerClockBounds, getServerNow } from '../core/clock';
+import { captureClockOperation, getServerNow } from '../core/clock';
 import { TRASH_FINAL_CONFIRM_NOTE } from '../core/text';
 import { cloneRestoreItem, generateUniqueId, rowCodes, stampTrashPolicy, stripHistoryOnlyMarkers, trashEntryIsFinal } from '../domain/barcode';
-import { getManualZtoTrashMode } from './lookup-config';
 import { deleteSingleItem } from './entry-ops';
 import { getCurrentFilterLabel } from './export';
 import { requestPinBeforeConfig } from './pin';
-import { activeRestoreClaims, readRestoreServerNode } from './restore';
 import { updateRecentPhonesList } from '../services/db-listeners';
 import { dbOp, dbOpStalled } from '../services/network';
 import { refreshCurrentHistoryView } from '../ui/history-refresh';
-import { CLEAR_HISTORY_CLAIM_LEASE_MS, activeClearHistoryClaims } from '../ui/history-render';
 import { getFilteredDataByDate } from '../ui/more-menu';
 import { askInApp } from '../ui/ask';
 import { showToast, startJobToast } from '../ui/toast';
 import { itemHasLiveTrashClaim } from '../domain/trash-claim';
+import { readRestoreServerNode } from '../services/server-node';
+import { activeRestoreClaims } from '../domain/restore-claim';
+import { activeClearHistoryClaims, clearHistoryClaimValid, isActiveClearHistoryClaim } from '../domain/clear-claim';
+import { getManualZtoTrashMode } from '../services/lookup-mode';
 import type { DeletedParcelRow, ParcelRow } from '../domain/parcel';
 import type { BackendFinalization, CaughtFailure } from '../services/backend-types';
-type ClearClaim = { token: string; claimedAt: number; deletedAt: number; trashGeneration: number };
-type ClearClaimView = Partial<ClearClaim> | null | undefined;
 type ClearFailure = CaughtFailure & { clearFinalUnknown?: unknown };
 type ClearReceipts = Record<string, { token?: unknown; scope?: unknown }>;
 
@@ -62,46 +61,6 @@ export function resetClearHistoryOperationState() {
     dataState.pickupResetInFlight = false;
     activeRestoreClaims.clear();
     activeClearHistoryClaims.clear();
-}
-
-export function clearHistoryClaimValid(claim: ClearClaimView): claim is ClearClaim {
-    return !!claim && typeof claim === 'object' && !Array.isArray(claim) && Object.keys(claim).length === 4
-        && typeof claim.token === 'string' && claim.token.length > 0 && claim.token.length <= 2048
-        && (['claimedAt', 'deletedAt', 'trashGeneration'] as const).every(key => Number.isSafeInteger(claim[key]) && claim[key] > 0 && claim[key] <= TRASH_GENERATION_MAX);
-}
-
-export function isActiveClearHistoryClaim(claim: ClearClaimView) {
-    const claimedAt = claim && parseFloat(claim.claimedAt);
-    const bounds = getServerClockBounds();
-    if (claim && !bounds) return true;
-    return !!(claim && bounds && typeof claim.token === 'string' && claim.token && isFinite(claimedAt as number) && (claimedAt as number) <= bounds.upperMs && (bounds.lowerMs - (claimedAt as number)) < CLEAR_HISTORY_CLAIM_LEASE_MS);
-}
-
-export const staleClearClaimSweeps = new Set();
-
-export function releaseStaleClearHistoryClaim(item: ParcelRow | null | undefined) {
-    if (!firebaseState.db || !firebaseState.fb || !item || !item.id || !/^[a-zA-Z0-9_-]+$/.test(item.id)) return;
-    const owner = captureTrashGenerationOwner();
-    const clock = captureClockOperation();
-    if (!owner || !clock.current()) return;
-    if (!clearHistoryClaimValid(item.clearClaim) || isActiveClearHistoryClaim(item.clearClaim)) return;
-    if (activeClearHistoryClaims.has(item.id)) return;
-    if (staleClearClaimSweeps.has(item.id)) return;
-    staleClearClaimSweeps.add(item.id);
-    const release = () => { staleClearClaimSweeps.delete((item as ParcelRow).id); };
-    dbOp(owner.sdk.runTransaction(owner.sdk.ref<ParcelRow>(owner.db, `zoew_scan_history_cod_dod/${item.id}`), (currentItem) => {
-        if (!trashGenerationOwnerCurrent(owner) || !clock.current() || activeClearHistoryClaims.has(item.id)) return;
-        if (rowOperationActive(currentItem)) return;
-        if (!currentItem || !clearHistoryClaimValid(currentItem.clearClaim)) return;
-        if (isActiveClearHistoryClaim(currentItem.clearClaim)) return;
-        delete currentItem.clearClaim;
-        return currentItem;
-    })).then(release, (error) => {
-        release();
-        if (dbOpStalled(error)) return;
-        console.error('Failed to release stale clear-history claim for', item.id, error);
-        if (window.ZoeErrors) ZoeErrors.capture(error, { zone: 'money', context: 'releaseStaleClearHistoryClaim', itemId: item.id });
-    });
 }
 
 export function generateClearHistoryClaimToken() {

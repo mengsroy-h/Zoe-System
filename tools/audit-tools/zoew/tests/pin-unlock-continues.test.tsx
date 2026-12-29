@@ -24,7 +24,7 @@ import { dataState, firebaseState, lookupState, securityState, uiState } from '.
 import { appLocalStore } from '../../../../ZoeW/src/core/storage';
 import { viewState } from '../../../../ZoeW/src/core/view-state';
 import { cancelPinEntryFlow } from '../../../../ZoeW/src/features/config';
-import { getLookupApiConfig, refreshShopBoundUi } from '../../../../ZoeW/src/features/lookup-config';
+import { refreshShopBoundUi } from '../../../../ZoeW/src/features/lookup-config';
 import { fetchCustomerDataTableRows } from '../../../../ZoeW/src/features/customer-table';
 import { runCustomerTableRetry } from '../../../../ZoeW/src/features/customer-table-prefetch';
 import { requestPinBeforeConfig, verifySecurityPin } from '../../../../ZoeW/src/features/pin';
@@ -34,6 +34,7 @@ import { cancelZtoPalmSign, palmSignProof } from '../../../../ZoeW/src/features/
 import { decryptLookupSecret, deriveLookupSecretKey, encryptLookupSecret, hashPin } from '../../../../ZoeW/src/services/crypto';
 import { buildHistoryRowModel } from '../../../../ZoeW/src/app/components/history/rowModel';
 import { mount, step, unmount } from './native/react-harness';
+import { getLookupApiConfig } from '../../../../ZoeW/src/services/lookup-mode';
 
 const PIN = '482915', CODE = '77130500000012', SECOND = '77130500000013', SHOP = 'https://unlock-shop.firebaseio.com';
 const MODALS = ['pinModal', 'pinSetupModal', 'ztoPalmSignModal', 'viewListModal', 'scanQueueModal'] as const;

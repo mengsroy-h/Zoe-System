@@ -6,7 +6,7 @@ import { viewState } from '../../core/view-state';
 import { isNativeAndroid } from '../../platform/native';
 import { isSideDrawerOpen } from '../../ui/page-nav';
 import { closeTopmostLayer, topmostModal } from './layers';
-import type { LifecycleScope } from './scope';
+import type { LifecycleScope } from '../../platform/lifecycle-scope';
 
 interface BackWatcher {
     onclose: (() => void) | null;

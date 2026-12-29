@@ -9,13 +9,15 @@ import { autoLookupFailureAt, autoLookupInFlight, clearAutoLookupQueueRetries, l
 import { CUSTOMER_TABLE_CACHE_MS, CUSTOMER_TABLE_FAIL_COOLDOWN_MS, CUSTOMER_TABLE_TICK_SLACK_MS, CUSTOMER_TABLE_TRUST_MS, clearCustomerTableRetry, clearCustomerTableSoonRefresh, customerTablePrefetchAllowed, scheduleCustomerTableRetry, scheduleCustomerTableSoonRefresh, warmZtoLookupProxyIfConfigured } from './customer-table-prefetch';
 import { buildCustomerListApiUrl, clearZtoWarmSoon, lookupApiSendsHeader, lookupApiSupportsList, scheduleZtoWarmSoon } from './lookup-api';
 import { isPinFlowPending } from './config';
-import { getLookupApiConfig, lookupKeyedUrl, lookupSecretLocked } from './lookup-config';
-import { PHONE_QUERY_PATTERN, phoneHasDigits, phoneQueryDigits } from './phone-suggest';
+import { lookupKeyedUrl, lookupSecretLocked } from './lookup-config';
+import { PHONE_QUERY_PATTERN } from './phone-suggest';
 import { requestPinBeforeConfig, resumeInSameSession } from './pin';
 import { sheetImportCellToText, sheetImportToMoney } from './sheet-import';
 import { captureLookupOperation } from '../services/lookup-operation';
 import { decryptLookupSecret } from '../services/crypto';
 import { fetchFailureText, fetchWithTimeout, preconnectToLookupHost, retryAsync, retryTransientLookupResponse } from '../services/network';
+import { getLookupApiConfig } from '../services/lookup-mode';
+import { phoneHasDigits, phoneQueryDigits } from '../domain/phone-match';
 import type { LookupConfig } from '../services/lookup-types';
 export type LookupScalar = string | number | null | undefined;
 

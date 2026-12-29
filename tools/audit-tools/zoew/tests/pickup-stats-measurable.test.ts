@@ -7,10 +7,10 @@ import { dataState, firebaseState, uiState } from '../../../../ZoeW/src/core/sta
 import { viewState } from '../../../../ZoeW/src/core/view-state';
 import { dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
 import { getZoneDateKey } from '../../../../ZoeW/src/core/timezone';
-import { resetPickupStats } from '../../../../ZoeW/src/domain/collected';
 import { updateDailyScheduleStats } from '../../../../ZoeW/src/features/daily-stats';
 import { applyCurrentFilter, buildMonthlyReport, monthlyReportRows, renderMonthlyReport } from '../../../../ZoeW/src/features/monthly-report';
 import { renderEntryList } from '../../../../ZoeW/src/ui/entry-list';
+import { resetPickupStats } from '../../../../ZoeW/src/features/pickup-reset-flow';
 
 const NOW = Date.UTC(2026, 9, 20, 5, 0, 0);
 const TODAY = getZoneDateKey(NOW, 0);

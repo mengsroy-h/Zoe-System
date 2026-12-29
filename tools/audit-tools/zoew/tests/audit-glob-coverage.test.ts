@@ -7,7 +7,9 @@ const entry = path.resolve('../tools/audit-tools/zoew/runtime/expose-globals.ts'
 const directories = ['core', 'domain', 'features', 'services', 'ui', 'app/behaviors'];
 const filesIn = (directory: string) => fs.globSync(`src/${directory}/**/*.ts`).sort();
 const explicit = ['src/app/flush.ts', 'src/app/lifecycle/layers.ts', 'src/app/refs.ts'];
-const expected = [...directories.flatMap(filesIn), ...explicit].sort();
+/** ⛔ មានតែឯកសារនេះទេ ៖ វាបញ្ជូនបន្តទៅ function ឈ្មោះដដែលនៃស្រទាប់ App (`app-calls.test.ts`) ➜ bridge ត្រូវបង្ហាញ function ពិត។ */
+const forwarders = ['src/core/app-calls.ts'];
+const expected = [...directories.flatMap(filesIn), ...explicit].filter((file) => !forwarders.includes(file)).sort();
 
 function expandedGlob(directory?: string): string[] {
     const script = `
@@ -53,6 +55,7 @@ function expandedGlob(directory?: string): string[] {
 
 it('audit bridge ៖ Vite ពង្រីក glob ពិតគ្រប់ module មិនត្រឹមតែ build ជោគជ័យ', () => {
     for (const directory of directories) expect(filesIn(directory).length).toBeGreaterThan(0);
+    expect(directories.flatMap(filesIn)).toEqual(expect.arrayContaining(forwarders));
     expect(expandedGlob()).toEqual(expected);
 });
 

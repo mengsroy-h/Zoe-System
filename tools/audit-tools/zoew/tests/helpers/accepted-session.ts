@@ -1,7 +1,7 @@
 import { firebaseState } from '../../../../../ZoeW/src/core/state';
 import { appLocalStore } from '../../../../../ZoeW/src/core/storage';
-import { loginBackendScope } from '../../../../../ZoeW/src/features/login-memory';
 import { acceptLocalAuthSession } from '../../../../../ZoeW/src/services/local-logout-intent';
+import { loginBackendScope } from '../../../../../ZoeW/src/services/backend-scope';
 
 let nextBackend = 0;
 

@@ -17,8 +17,9 @@ import * as cleanup from '../../../../ZoeW/src/domain/cleanup';
 import * as pickup from '../../../../ZoeW/src/domain/pickup';
 import { applyBarcodeCloseChange } from '../../../../ZoeW/src/features/barcode-ops';
 import { toggleCloseStatus } from '../../../../ZoeW/src/features/entry-ops';
-import { activeRestoreClaims, restoreInFlight } from '../../../../ZoeW/src/features/restore';
+import { restoreInFlight } from '../../../../ZoeW/src/features/restore';
 import { releaseExpiredTrashClaims } from '../../../../ZoeW/src/domain/trash-claim';
+import { activeRestoreClaims } from '../../../../ZoeW/src/domain/restore-claim';
 
 const clockLab = vi.hoisted(() => ({ widenMs: 0 }));
 vi.mock('../../../../ZoeW/src/core/clock', async (load) => {

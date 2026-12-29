@@ -6,8 +6,8 @@ import { captureClockOperation, getServerNow } from '../core/clock';
 import { type ScanImportProof } from './scan-import-proof';
 import { createScanEvidenceJournal, type ScanEvidencePhase, type ScanEvidenceProof, type ScanEvidenceRecord } from './scan-evidence';
 
-import { showToast } from '../ui/toast';
 import { viewState } from '../core/view-state';
+import { showToast } from '../core/app-calls';
 import type { BackendDatabase, BackendSdk } from '../services/backend-types';
 
 export type PendingScanHandle = { record: ScanEvidenceRecord; clock?: ReturnType<typeof captureClockOperation>; db: BackendDatabase; auth: number; sdk: BackendSdk; claimed?: boolean; unsaved?: boolean; settlement?: Promise<boolean> };

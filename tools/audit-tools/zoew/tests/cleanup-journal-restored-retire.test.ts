@@ -10,10 +10,11 @@ import { dataState, firebaseState, uiState } from '../../../../ZoeW/src/core/sta
 import { getServerNow } from '../../../../ZoeW/src/core/clock';
 import { dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
 import { claimAndCleanupItem, cleanupInFlight, cleanupJournalLive, readCleanupJournal, releaseCleanupJournalLive, resumeInterruptedCleanups } from '../../../../ZoeW/src/domain/cleanup';
-import { activeRestoreClaims, executeRestoreItem } from '../../../../ZoeW/src/features/restore';
+import { executeRestoreItem } from '../../../../ZoeW/src/features/restore';
 import { removeSingleBarcode } from '../../../../ZoeW/src/features/barcode-ops';
 import { deleteSingleItem } from '../../../../ZoeW/src/features/entry-ops';
 import { ABANDON_AGE_MS } from '../../../../ZoeW/src/domain/time-limits';
+import { activeRestoreClaims } from '../../../../ZoeW/src/domain/restore-claim';
 
 const HISTORY = 'zoew_scan_history_cod_dod';
 const TRASH = 'zoew_recently_deleted_cod_dod';

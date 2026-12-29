@@ -9,10 +9,10 @@ vi.mock('../../../../ZoeW/src/app/refs', async (original) => {
 
 import { dataState, firebaseState, uiState } from '../../../../ZoeW/src/core/state';
 import { saveEditedPhone } from '../../../../ZoeW/src/features/entry-ops';
-import { resetPickupStats } from '../../../../ZoeW/src/domain/collected';
 import { DB_OP_TIMEOUT_MS } from '../../../../ZoeW/src/services/network';
 import { pickupIntentsLive, readPickupJournal } from '../../../../ZoeW/src/domain/pickup';
 import { pickupResetBoundReceipt, pickupResetCasOf, pickupResetReceiptMatches } from '../../../../ZoeW/src/domain/pickup-reset-proof';
+import { resetPickupStats } from '../../../../ZoeW/src/features/pickup-reset-flow';
 
 const DAY = '2026-10-23';
 const PHONE_A = '0961111111';

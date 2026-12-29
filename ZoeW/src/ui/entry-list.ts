@@ -8,8 +8,9 @@ import type { ParcelRow } from '../domain/parcel';
 import { parseTimestampFromId } from '../domain/barcode';
 import { parseParcelNumber } from '../domain/parcel-number';
 import { ENTRY_LIST_MAX_ROWS, LOCKER_LIST_MAX_ROWS, buildLockerBarcodeIndex } from '../features/locker';
-import { PHONE_QUERY_PATTERN, phoneHasDigits, phoneQueryDigits } from '../features/phone-suggest';
+import { PHONE_QUERY_PATTERN } from '../features/phone-suggest';
 import { viewCountText } from '../services/db-listeners';
+import { phoneHasDigits, phoneQueryDigits } from '../domain/phone-match';
 
 const LIST_NO_MATCH_TEXT = 'រកមិនឃើញកញ្ចប់ដែលត្រូវនឹងការស្វែងរកនេះទេ';
 

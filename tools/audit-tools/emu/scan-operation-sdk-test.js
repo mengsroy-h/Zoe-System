@@ -92,13 +92,14 @@ const bounded = (promise, label) => Promise.race([promise, pause(15000).then(() 
     globalThis.confirm = () => true;
     Object.defineProperty(globalThis, 'crypto', { value: require('crypto').webcrypto, configurable: true });
     const built = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'zoe-scan-sdk-')), 'source.cjs');
-    buildSync({ absWorkingDir: ROOT, stdin: { contents: `export { addOrUpdateEntry } from './ZoeW/src/features/scan-action';
+    buildSync({ absWorkingDir: ROOT, stdin: { contents: `import { connectAppCalls } from './ZoeW/src/app/lifecycle/app-calls'; connectAppCalls();
+export { addOrUpdateEntry } from './ZoeW/src/features/scan-action';
 export { resumePendingScanOperations } from './ZoeW/src/services/scan-operation';
 export { createScanEvidenceJournal } from './ZoeW/src/services/scan-evidence';
 export { pendingScanScope } from './ZoeW/src/services/scan-pending';
 export { acceptServerClockOffset, resetServerClock } from './ZoeW/src/core/clock';
 export { acceptLocalAuthSession } from './ZoeW/src/services/local-logout-intent';
-export { loginBackendScope } from './ZoeW/src/features/login-memory';
+export { loginBackendScope } from './ZoeW/src/services/backend-scope';
 export { appLocalStore } from './ZoeW/src/core/storage';
 export { withTransactionOutcomeResolution, txResolvingPaths } from './ZoeW/src/services/tx-outcome';
 export { firebaseState, dataState, uiState } from './ZoeW/src/core/state';`, resolveDir: ROOT },

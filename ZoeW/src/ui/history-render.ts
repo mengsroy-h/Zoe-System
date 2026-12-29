@@ -39,7 +39,3 @@ export function renderHistory(dataToRender = dataState.scanHistory, viewKey = ''
     scheduleZtoStatusSweep();
     scheduleZtoFinalMarks();
 }
-
-export const CLEAR_HISTORY_CLAIM_LEASE_MS = 2 * 60 * 1000;
-
-export const activeClearHistoryClaims = new Map();

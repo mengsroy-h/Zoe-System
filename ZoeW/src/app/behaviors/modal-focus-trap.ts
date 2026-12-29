@@ -2,7 +2,7 @@ import { securityState, uiState } from '../../core/state';
 import { sessionVerificationRequired } from '../../core/session-verification';
 import { modalElement } from '../components/modals/Modal';
 import { topmostModal } from '../lifecycle/layers';
-import type { LifecycleScope } from '../lifecycle/scope';
+import type { LifecycleScope } from '../../platform/lifecycle-scope';
 import { revealUpTo } from './modal-keyboard';
 import { scannerEndsBurst } from './scanner-input';
 import { blurActiveElement, elementOf, focusElementWithoutScroll } from '../refs';

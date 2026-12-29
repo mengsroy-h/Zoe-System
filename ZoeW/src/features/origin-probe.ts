@@ -6,11 +6,12 @@ import { itemStoredOrigin, originHoldMs, originText } from '../domain/origin-hol
 import { ABANDON_AGE_MS } from '../domain/time-limits';
 import { fetchWithTimeout } from '../services/network';
 import { saveBarcodeOrigins } from './barcode-origin';
-import { lookupApiIsPalm, lookupApiIsZto, ztoBarcodeShapeIsValid } from './customer-table-prefetch';
+import { ztoBarcodeShapeIsValid } from './customer-table-prefetch';
 import { addZtoIdentityHeader, buildLookupRequestHeaders } from './lookup-api';
-import { getLookupApiConfig, lookupKeyedUrl, lookupSecretLocked } from './lookup-config';
+import { lookupKeyedUrl, lookupSecretLocked } from './lookup-config';
 import { ztoShopSweepHolds } from '../services/zto-shop-sweep';
 import { noteZtoPalmSessionRejected } from './zto-palm-login';
+import { lookupApiIsPalm, lookupApiIsZto, getLookupApiConfig } from '../services/lookup-mode';
 import type { BackendDatabase } from '../services/backend-types';
 import type { ParcelRow } from '../domain/parcel';
 

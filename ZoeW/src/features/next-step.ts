@@ -3,10 +3,10 @@ import { firebaseState, securityState, uiState } from '../core/state';
 import { shopScope, shopScopePending } from '../core/shop-scope';
 import { appSessionStore, safeStoreGet, safeStoreRemove, safeStoreSet } from '../core/storage';
 import { NEXT_STEP_SESSION_KEY } from '../core/storage-keys';
-import { lookupApiIsPalm } from './customer-table-prefetch';
-import { getLookupApiConfig, openLookupApiConfigModal } from './lookup-config';
+import { openLookupApiConfigModal } from './lookup-config';
 import { requestPinBeforeConfig } from './pin';
 import { closeModal, openModalHelper } from '../ui/modal';
+import { lookupApiIsPalm, getLookupApiConfig } from '../services/lookup-mode';
 import type { MaybeLookupConfig } from '../services/lookup-types';
 
 export const NEXT_STEP_WAIT_MAX_MS = 10 * 60 * 1000;

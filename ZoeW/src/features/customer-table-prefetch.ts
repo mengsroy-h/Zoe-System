@@ -3,10 +3,11 @@ import { elapsedSince } from '../core/elapsed';
 import { autoLookupInFlight } from './auto-lookup';
 import { fetchCustomerDataTableRows } from './customer-table';
 import { lookupApiSupportsList } from './lookup-api';
-import { getLookupApiConfig } from './lookup-config';
 import { fetchWithTimeout, linkIsFrugal } from '../services/network';
 import { ZTO_BARCODE_RE, ztoBarcodeShapeIsValid } from '../services/scan-formats';
-import type { LookupConfig, MaybeLookupConfig } from '../services/lookup-types';
+import { lookupApiIsZto, lookupApiIsPalm, getLookupApiConfig } from '../services/lookup-mode';
+import type { MaybeLookupConfig } from '../services/lookup-types';
+export { safeLookupReason, lookupApiIsZto, lookupApiIsPalm } from '../services/lookup-mode';
 
 export { ZTO_BARCODE_RE, ztoBarcodeShapeIsValid };
 
@@ -110,21 +111,6 @@ export function runCustomerTableSoonRefresh() {
     if (elapsedSince(lookupState.customerDataTableLastFailedAt) < CUSTOMER_TABLE_FAIL_COOLDOWN_MS) return;
     const cfg = getLookupApiConfig();
     if (lookupApiSupportsList(cfg)) fetchCustomerDataTableRows(true, true);
-}
-
-export function safeLookupReason(raw: unknown) {
-    const text = String(raw === null || raw === undefined ? '' : raw).trim();
-    return /^[A-Za-z0-9_.:@-]{1,80}$/.test(text) ? text : '';
-}
-
-export function lookupApiIsZto(cfg: MaybeLookupConfig) {
-    if (!cfg || !cfg.url) return false;
-    return /(?:^|\/)\.netlify\/functions\/zto-order-detail\/?(?:[?#]|$)/i.test(String(cfg.url).trim());
-}
-
-export function lookupApiIsPalm(cfg: MaybeLookupConfig) {
-    if (!lookupApiIsZto(cfg)) return false;
-    try { return new URL((cfg as LookupConfig).url, window.location.href).searchParams.get('palm') === '1'; } catch (_) { return false; }
 }
 
 export function warmZtoLookupProxyIfConfigured(cfg: MaybeLookupConfig) {

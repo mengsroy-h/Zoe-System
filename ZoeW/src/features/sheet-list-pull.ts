@@ -6,12 +6,13 @@ import { isBarcodeAlreadyUsed } from '../domain/registry';
 import { customerTableIsTrusted, fetchCustomerDataTableRows } from './customer-table';
 import { sheetLookupConnected } from './data-source';
 import { isPinFlowPending } from './config';
-import { getLookupApiConfig, lookupSecretLocked } from './lookup-config';
+import { lookupSecretLocked } from './lookup-config';
 import { requestPinBeforeConfig, resumeInSameSession } from './pin';
 import { SCAN_QUEUE_MAX, enqueueScannedBarcodes, openScanQueueModal, scanQueueActive, scanQueueState } from './scan-queue';
 import { askInApp } from '../ui/ask';
 import { closeModal } from '../ui/modal';
 import { showToast } from '../ui/toast';
+import { getLookupApiConfig } from '../services/lookup-mode';
 
 export const SHEET_LIST_NEED_SHEET_TEXT = '📗 ទាញបញ្ជីបានតែពេលភ្ជាប់ Sheet Lookup (Google Sheet) ហើយបើកការស្វែងរកស្វ័យប្រវត្តិ';
 

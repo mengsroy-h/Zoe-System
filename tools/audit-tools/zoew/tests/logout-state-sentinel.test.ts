@@ -8,7 +8,7 @@ import { viewState } from '../../../../ZoeW/src/core/view-state';
 import { palmSignState } from '../../../../ZoeW/src/core/palm-sign-state';
 import { allStores } from '../../../../ZoeW/src/core/store';
 import { appLocalStore, appSessionStore } from '../../../../ZoeW/src/core/storage';
-import { createLifecycleScope, type LifecycleScope } from '../../../../ZoeW/src/app/lifecycle/scope';
+import { createLifecycleScope, type LifecycleScope } from '../../../../ZoeW/src/platform/lifecycle-scope';
 import { logoutApp, setupAuthListener } from '../../../../ZoeW/src/features/auth';
 import { labelPrinterState } from '../../../../ZoeW/src/features/label-printer';
 import { palmSignOutboxState, setupPalmSignOutbox } from '../../../../ZoeW/src/features/palm-sign-outbox';

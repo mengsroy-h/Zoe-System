@@ -1,12 +1,12 @@
 import { setFieldValue, videoElement } from '../app/refs';
 import { createScratchCanvas, loadScratchImage } from '../platform/document-io';
 import { scanState, securityState } from '../core/state';
-import { endAppLockExcuse, noteAppLockExcuse } from './app-lock';
 import { connectSetupPayload, parseSetupLinkText } from './config';
 import { modalIsOpen } from '../core/modals';
 import { CONFIG_QR_FORMAT_NAMES, CONFIG_QR_SCAN_WIDTH, buildReaderOptions, decodeBarcodeFromCanvasManual, scanEngineReady, scheduleScanFrame } from '../services/scan-engine';
 import { closeModal, openModalHelper } from '../ui/modal';
 import { reannounceOrShowToast, showToast } from '../ui/toast';
+import { endAppLockExcuse, noteAppLockExcuse } from '../services/app-lock-state';
 
 export function isInAppBrowser() {
     return /FBAN|FBAV|Instagram|Messenger|MicroMessenger|Line\//i.test(navigator.userAgent);

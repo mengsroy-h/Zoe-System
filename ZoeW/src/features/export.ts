@@ -6,7 +6,6 @@ import { dataState, uiState } from '../core/state';
 import { PICKUP_DATE_KEY_PATTERN, getServerNow } from '../core/clock';
 import { DB_LISTENER_KEY_DAILY_PICKUP, DB_LISTENER_KEY_DAILY_REVENUE, DB_LISTENER_KEY_DELETED, DB_LISTENER_KEY_HISTORY, STATS_DAILY_VIEW_KEYS, VIEW_NOT_MEASURABLE_TEXT } from '../core/text';
 import { getFormattedClockTime, getFormattedDate, getZoneDateKey } from '../core/timezone';
-import { noteAppLockExcuse } from './app-lock';
 import { MONTHLY_REPORT_UNKNOWN, monthlyReportRiel } from './monthly-report';
 import { dbListenerViewIsStale, emptyViewMessage } from '../services/db-listeners';
 import { dailyScopeLoaded } from '../services/daily-window';
@@ -18,6 +17,7 @@ import { scanConfirmedBarcodes, scanPendingSlot } from '../domain/scan-protocol'
 import { priceValueUnproven } from '../services/row-operation-lock';
 import { showToast } from '../ui/toast';
 import { PRINT_RETURNED_EVENT, SHARE_CLOSED_NOTICE, printCurrentView, saveTextFile, saveWorkbook } from '../platform/file-output';
+import { noteAppLockExcuse } from '../services/app-lock-state';
 import type { DeletedParcelRow, ParcelBarcode, ParcelRow } from '../domain/parcel';
 import type { CaughtFailure } from '../services/backend-types';
 

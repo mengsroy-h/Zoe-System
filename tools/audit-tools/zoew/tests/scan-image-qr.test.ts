@@ -4,10 +4,10 @@
  */
 import { beforeEach, expect, it, vi } from 'vitest';
 import { scanState, uiState } from '../../../../ZoeW/src/core/state';
-import { decodeBarcodeFromImageDataUrl, readImageFileBarcode } from '../../../../ZoeW/src/domain/registry';
 import { decodeImageFile } from '../../../../ZoeW/src/features/phone-suggest';
 import { triggerScanAction } from '../../../../ZoeW/src/features/scan-action';
 import { readCanvasSymbols } from '../../../../ZoeW/src/services/scan-engine';
+import { decodeBarcodeFromImageDataUrl, readImageFileBarcode } from '../../../../ZoeW/src/features/scan-image';
 
 vi.mock('../../../../ZoeW/src/features/scan-action', async (orig) => ({ ...(await orig<object>()), triggerScanAction: vi.fn() }));
 vi.mock('../../../../ZoeW/src/services/scan-engine', async (orig) => ({ ...(await orig<object>()), readCanvasSymbols: vi.fn() }));

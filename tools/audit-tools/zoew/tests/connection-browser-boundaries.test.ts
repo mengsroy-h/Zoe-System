@@ -20,6 +20,7 @@ beforeAll(async () => {
     const built = await bundle({ stdin: { contents: `
         export * as sdk from 'firebase/database';
         export { initializeApp, deleteApp } from 'firebase/app';
+        import { connectAppCalls } from './src/app/lifecycle/app-calls'; connectAppCalls();
         export { firebaseState } from './src/core/state';
         export { dbListenerPendingPaths } from './src/core/text';
         export { attachInfoListeners, probeDatabaseLiveness, DB_LISTENER_PROGRESS_GRACE_MS, DB_LIVENESS_PROBE_TIMEOUT_MS } from './src/services/connection';

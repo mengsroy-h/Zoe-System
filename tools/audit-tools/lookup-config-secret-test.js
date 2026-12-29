@@ -37,7 +37,7 @@ function sliceFnOptional(source, name) {
 
 function createRuntime(existing, key, encrypt, failStorage) {
     const source = fs.readFileSync(path.join(APP_ROOT, 'ZoeW', 'app.js'), 'utf8');
-    const start = source.indexOf('    function getLookupApiConfig(');
+    const start = source.indexOf('    function storedZtoTrashModeHere(');
     const end = source.indexOf('    async function testLookupApiConfig(', start);
     if (start === -1 || end === -1) throw new Error('lookup config functions not found');
     // ⛔ រាល់ឈ្មោះដែល sandbox *ហៅ* ត្រូវមានក្នុង sandbox — helper ទាំងនេះ
@@ -45,7 +45,7 @@ function createRuntime(existing, key, encrypt, failStorage) {
     const code = sliceFn(source, 'safeStoreSet') + '\n' + sliceFn(source, 'safeStoreRemove') + '\n'
         + sliceFn(source, 'safeStoreGet') + '\n'
         + sliceFn(source, 'lookupApiIsAppsScript') + '\n'
-        + sliceFn(source, 'lookupApiIsZto') + '\n' + sliceFn(source, 'lookupApiIsPalm') + '\n'
+        + ['lookupApiIsZto', 'lookupApiIsPalm', 'getLookupApiConfig', 'ztoTrashModeOf', 'getZtoTrashMode', 'getShopZtoTrashMode', 'getManualZtoTrashMode'].map((name) => sliceFn(source, name)).join('\n') + '\n'
         + ['shopScope', 'sameShop', 'shopOwnsSetting'].map((name) => sliceFnOptional(source, name)).join('\n') + '\n'
         + sliceFn(source, 'lookupApiSendsHeader') + '\n'
         // X4 ៖ key Apps Script អ៊ិនគ្រីប (`urlKeyEnc`) ➜ helper បំបែក/ភ្ជាប់ key និងកំណត់ចំណាំប្រអប់ (ក្រៅជួរដែលកាត់)

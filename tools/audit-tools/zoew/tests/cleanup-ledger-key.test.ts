@@ -12,12 +12,13 @@ import { getServerNow } from '../../../../ZoeW/src/core/clock';
 import { CLEANUP_JOURNAL_KEY } from '../../../../ZoeW/src/core/storage-keys';
 import { DB_LISTENER_KEY_DAILY_REVENUE, dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
 import { claimAndCleanupItem, cleanupLedgerResult, CLEANUP_LEDGER_RETRY_MAX, cleanupInFlight, cleanupJournalLive, readCleanupJournal, releaseCleanupJournalLive, resumeCleanupJournalEntry, resumeInterruptedCleanups, runScheduledCleanup } from '../../../../ZoeW/src/domain/cleanup';
-import { activeRestoreClaims, executeRestoreItem } from '../../../../ZoeW/src/features/restore';
+import { executeRestoreItem } from '../../../../ZoeW/src/features/restore';
 import { removeSingleBarcode } from '../../../../ZoeW/src/features/barcode-ops';
 import { trashZtoFinalBlock } from '../../../../ZoeW/src/domain/barcode';
 import { ABANDON_AGE_MS } from '../../../../ZoeW/src/domain/time-limits';
 import { trashDisplayReasonOf } from '../../../../ZoeW/src/features/trash';
 import { LEDGER_OP_RING_MAX, ledgerEventToken, ledgerJournalUpdate, ledgerOpRing, ledgerRecordTokens } from '../../../../ZoeW/src/domain/ledger';
+import { activeRestoreClaims } from '../../../../ZoeW/src/domain/restore-claim';
 
 const HISTORY = 'zoew_scan_history_cod_dod';
 const TRASH = 'zoew_recently_deleted_cod_dod';

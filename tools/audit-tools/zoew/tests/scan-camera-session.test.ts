@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { scanState, uiState } from '../../../../ZoeW/src/core/state';
-import { stopCurrentStream } from '../../../../ZoeW/src/features/daily-stats';
 import { triggerScanAction } from '../../../../ZoeW/src/features/scan-action';
 import { setupTrackCapabilities, startFastNativeScan } from '../../../../ZoeW/src/services/camera';
 import { viewState } from '../../../../ZoeW/src/core/view-state';
 import { resetLiveScanQuality, resetScanConfirm, startZxingVideoScan } from '../../../../ZoeW/src/services/scan-engine';
+import { stopCurrentStream } from '../../../../ZoeW/src/services/camera-stream';
 
 vi.mock('../../../../ZoeW/src/features/scan-action', () => ({
     triggerScanAction: vi.fn(), confirmPhone: vi.fn(), addOrUpdateEntry: vi.fn(),

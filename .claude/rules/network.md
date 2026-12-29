@@ -1,14 +1,14 @@
 ---
 paths:
-  - "ZoeW/src/services/{connection,connection-flow,network,db-listeners,daily-window,firebase-init,firebase-sdk,firebase-websocket-observation,firebase-auth-owner,local-logout-intent,supabase-rtdb,supabase-server-clock,supabase-realtime-link,supabase-transaction,supabase-write-recovery,supabase-transport,supabase-sdk,supabase-backend,backend-types}.ts"
-  - "ZoeW/src/platform/{sdk-listener-owner,boot-clock}.ts"
-  - "ZoeW/src/core/{version,clock,elapsed,timezone,session-verification,state,store,shop-scope,storage,idb-store}.ts"
+  - "ZoeW/src/services/{backend-scope,connection,connection-flow,network,db-listeners,daily-window,firebase-init,firebase-sdk,firebase-websocket-observation,firebase-auth-owner,health-database-read,local-logout-intent,supabase-rtdb,supabase-server-clock,supabase-realtime-link,supabase-transaction,supabase-write-recovery,supabase-transport,supabase-sdk,supabase-backend,backend-types}.ts"
+  - "ZoeW/src/platform/{sdk-listener-owner,boot-clock,lifecycle-scope}.ts"
+  - "ZoeW/src/core/{app-calls,version,clock,elapsed,timezone,session-verification,state,store,shop-scope,storage,idb-store}.ts"
   - "ZoeW/src/sw/**"
   - "ZoeW/src/main.tsx"
   - "ZoeW/src/app/lifecycle/**"
   - "ZoeW/src/app/behaviors/health-live.ts"
   - "ZoeW/src/app/components/health/**"
-  - "ZoeW/src/features/{auth,config,session,health-check,health-advice,health-license-status,health-database-read,pending-writes}.ts"
+  - "ZoeW/src/features/{auth,config,session,health-check,health-advice,health-license-status,pending-writes}.ts"
   - "ZoeW/{index.html,vite.config.mts,scripts/**,public/**}"
   - "ZoeKeyGen/{sw.js,app.js}"
 ---
@@ -21,6 +21,7 @@ paths:
 
 | Area | Short rule | Tool |
 |---|---|---|
+| **Calls up to the App layer** | `src/domain` and `src/services` never import `src/app` · `src/features` · `src/ui` (the ratchet lists each accepted import with its reason). What they must call is a typed entry of `core/app-calls.ts`; `connectAppCalls()` registers the whole table in `main.tsx` before render, each entry calling the real function late ⛔ never a default answer, an optional call or a partial table. Unregistered ➜ the call throws and reports, and `initFirebase()` returns `false` before it reads Config, so no cleanup or money write can start. A test bundle without `main.tsx` calls `connectAppCalls()` itself | `structure-ratchet.test.ts` · `app-calls.test.ts` |
 | **Accumulating listeners** | N real cycles ➜ listener and node counts never grow | `listener-leak-test.js` |
 | Clock | Section «Clock» | `clock-hygiene` |
 | **Rate ceilings ↔ clock** | Elapsed time via `elapsedSince()` (backwards ➜ fail-open). Stamps it measures are minted with `Date.now()` (a `getServerNow()` stamp ➜ `Infinity` ➜ ceilings dissolve), as variables or properties. Retention stamps (`deletedAt`) keep their server-estimate minting; eligibility follows the trusted clock bounds in section «Clock». One property never holds two bases | `monotonic-gate-test` · `clock-basis-test` · `zto-sync-banner-test` |

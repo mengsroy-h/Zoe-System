@@ -17,6 +17,7 @@ beforeAll(async () => {
                 import { createRoot } from 'react-dom/client';
                 import { flushSync } from 'react-dom';
                 import { ManualAdjustModal } from './src/app/components/modals/ManualAdjustModal';
+                import { connectAppCalls } from './src/app/lifecycle/app-calls'; connectAppCalls();
                 export { dataState, firebaseState, uiState } from './src/core/state';
                 export { viewState } from './src/core/view-state';
                 export { openManualAdjustModal } from './src/features/stats-modals';

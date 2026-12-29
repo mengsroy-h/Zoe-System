@@ -5,8 +5,8 @@ import { dataState, firebaseState, uiState } from '../../../../ZoeW/src/core/sta
 import { getServerNow, resetServerClock } from '../../../../ZoeW/src/core/clock';
 import { dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
 import { clearHistory, claimHistoryItemForClear, requestPinBeforeClearHistory, resetClearHistoryOperationState } from '../../../../ZoeW/src/features/clear-history';
-import { getZtoTrashMode } from '../../../../ZoeW/src/features/lookup-config';
-import { activeClearHistoryClaims } from '../../../../ZoeW/src/ui/history-render';
+import { activeClearHistoryClaims } from '../../../../ZoeW/src/domain/clear-claim';
+import { getZtoTrashMode } from '../../../../ZoeW/src/services/lookup-mode';
 
 // ⛔ «លុបទាំងអស់» ធាតុដែល id របស់វាត្រូវបានបង្កើតឡើងវិញ ខណៈ trash/<id> នៅកាន់ច្បាប់ចម្លងនៃជីវិតមុន ៖ ច្បាប់ RTDB ពិត
 //    (`zoew_clear_history_finalizations/$itemId` ទាមទារ `!root.child('zoew_recently_deleted_cod_dod').child($itemId).exists()`) បដិសេធការ finalize

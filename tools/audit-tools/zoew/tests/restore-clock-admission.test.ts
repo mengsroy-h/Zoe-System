@@ -14,7 +14,8 @@ import { captureTrashGenerationOwner } from '../../../../ZoeW/src/services/trash
 import { trashConsumptionOf } from '../../../../ZoeW/src/domain/trash-generation';
 import { captureClockOperation } from '../../../../ZoeW/src/core/clock';
 import { firebaseState } from '../../../../ZoeW/src/core/state';
-import { applyClaimedRestoreToHistory, finalizeClaimedRestore, bindRestoreClaimTarget, isActiveRestoreClaim, releaseStaleRestoreClaimForPurge } from '../../../../ZoeW/src/features/restore';
+import { applyClaimedRestoreToHistory, finalizeClaimedRestore, bindRestoreClaimTarget, releaseStaleRestoreClaimForPurge } from '../../../../ZoeW/src/features/restore';
+import { isActiveRestoreClaim } from '../../../../ZoeW/src/domain/restore-claim';
 let server: any;
 let beforeUpdater: (() => void) | undefined;
 let writes: number;

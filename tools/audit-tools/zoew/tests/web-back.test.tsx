@@ -12,7 +12,7 @@ import { firebaseState, scanState, securityState, uiState } from '../../../../Zo
 import { modalIsOpen } from '../../../../ZoeW/src/core/modals';
 import { backLayerOpen, setupWebBack } from '../../../../ZoeW/src/app/lifecycle/web-back';
 import { startGlobalDismissals } from '../../../../ZoeW/src/app/lifecycle/boot';
-import { createLifecycleScope, type LifecycleScope } from '../../../../ZoeW/src/app/lifecycle/scope';
+import { createLifecycleScope, type LifecycleScope } from '../../../../ZoeW/src/platform/lifecycle-scope';
 import { AskModal } from '../../../../ZoeW/src/app/components/modals/AskModal';
 import { ExchangeRateModal } from '../../../../ZoeW/src/app/components/modals/ExchangeRateModal';
 import { Modal } from '../../../../ZoeW/src/app/components/modals/Modal';
@@ -20,10 +20,10 @@ import { PhoneModal } from '../../../../ZoeW/src/app/components/modals/PhoneModa
 import * as native from '../../../../ZoeW/src/platform/native';
 import { askInApp } from '../../../../ZoeW/src/ui/ask';
 import { closeModal, openModalHelper } from '../../../../ZoeW/src/ui/modal';
-import { loginBackendScope } from '../../../../ZoeW/src/features/login-memory';
 import { acceptLocalAuthSession } from '../../../../ZoeW/src/services/local-logout-intent';
 import '../../../../ZoeW/src/app/flush';
 import { mount, step, unmount } from './native/react-harness';
+import { loginBackendScope } from '../../../../ZoeW/src/services/backend-scope';
 
 const ANDROID = 'Mozilla/5.0 (Linux; Android 14; SM-A155F) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36';
 const live: FakeWatcher[] = [];

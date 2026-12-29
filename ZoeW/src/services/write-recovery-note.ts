@@ -1,7 +1,7 @@
-import { reportUnsavedRate } from '../features/exchange-rate';
 import type { BackendRecoveryNote } from './backend-types';
 import { renderConnectionStatus } from './connection';
 import { reportUnsavedAdjustment } from './manual-adjust';
+import { reportUnsavedRate } from '../core/app-calls';
 
 export function noteWriteRecovery(note?: BackendRecoveryNote) {
     renderConnectionStatus();

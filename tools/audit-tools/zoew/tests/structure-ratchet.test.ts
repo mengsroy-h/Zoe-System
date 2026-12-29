@@ -2,12 +2,13 @@
 /**
  * ⛔ សោរចនាសម្ព័ន្ធ ZoeW ៖ កូដមិនអាក្រក់ជាងថ្ងៃដាក់សោ (សំណើម្ចាស់គម្រោង)។ អាន `ZoeW/src` តាម TypeScript AST។
  *
- *   ១. `src/domain` (ច្បាប់លុយ) មិន import ពី `src/app` · `src/features` · `src/ui` លើសពី `DOMAIN_UPWARD`។
+ *   ១. `src/domain` (ច្បាប់លុយ) និង `src/services` មិន import ពី `src/app` · `src/features` · `src/ui` លើសពី `DOMAIN_UPWARD` និង
+ *      `SERVICES_UPWARD`។ អ្វីដែលត្រូវហៅឡើងលើ ➜ `src/core/app-calls.ts` (ស្រទាប់ App ចុះឈ្មោះមុន render · `app-calls.test.ts`)។
  *      ចាក់សោដល់ឈ្មោះ ៖ ឈ្មោះថ្មីពីឯកសារដែលអនុញ្ញាតរួច ក៏ជា import ថ្មី។
  *   ២. គ្មាន function ថ្មីវែងលើស `MAX_LINES` បន្ទាត់ (រាប់ពីបន្ទាត់ដើមដល់ `}` · រាប់ function ខាងក្នុងដែរ)។
  *      function ចាស់ក្នុង `OLD_LONG` វែងប៉ុណ្ណាក៏បាន ➜ ការកែកំហុសក្នុងវាមិនជាប់។
  *
- * ⛔ បញ្ជីទាំងពីររួញបាន តែរីកមិនបាន (`START`)។ របស់ដែលលែងមានក្នុងកូដ ត្រូវលុបចេញពីបញ្ជីក្នុង PR ដដែល។
+ * ⛔ បញ្ជីទាំងបីរួញបាន តែរីកមិនបាន (`START`)។ របស់ដែលលែងមានក្នុងកូដ ត្រូវលុបចេញពីបញ្ជីក្នុង PR ដដែល។
  *    ប្តូរឈ្មោះ ឬផ្លាស់ទី function ចាស់ ➜ ប្តូរឈ្មោះក្នុងបញ្ជី (ចំនួនដដែល)។
  * `RELEASE_LINES` ៖ function ចាស់ចេញពីបញ្ជីពេលបំបែកដល់ ១៥០ ឬតិចជាង — កែឲ្យខ្លីបន្តិចពី ២០៥ មក ១៩៨ មិនធ្វើឲ្យក្រហម ហើយកែវិញមិនជាប់។
  *    ដោយហេតុដដែល function ខាងក្នុងនៃ function ចាស់ ដែលវែងជាង ១៥០ រួចហើយ ក៏នៅក្នុងបញ្ជី។
@@ -24,53 +25,27 @@ const SRC = APP + '/src/';
 const MAX_LINES = 200;
 const RELEASE_LINES = 150;
 const UPPER_LAYER = /^(app|features|ui)\//;
-const START = { files: 6, imports: 18, names: 36, functions: 23 };
+const START = { domain: { files: 0, imports: 0, names: 0 }, services: { files: 1, imports: 6, names: 10 }, functions: 23 };
 
 type Allowed = Record<string, { names: string[]; why: string }>;
 
-const DOMAIN_UPWARD: Record<string, Allowed> = {
-    'domain/cleanup.ts': {
-        'features/clear-history.ts': { names: ['releaseStaleClearHistoryClaim'], why: 'ដោះ claim «លុបទាំងអស់» ដែលជាប់ មុនសម្អាត' },
-        'features/lookup-config.ts': { names: ['getManualZtoTrashMode', 'getShopZtoTrashMode'], why: 'របៀបធុងសំរាម ZTO ដែលហាងកំណត់' },
-        'features/origin-probe.ts': { names: ['barcodeHoldMs', 'originProbeAvailable', 'originProbeHolds'], why: 'រយៈពេលទុកតាមប្រភពកញ្ចប់' },
-        'features/restore.ts': {
-            names: ['activeRestoreClaims', 'isActiveRestoreClaim', 'readRestoreServerNode', 'releaseStaleRestoreClaimForPurge',
-                'restoreAwaitsCancellation', 'resumeBlockedRestoreCancellations'],
-            why: 'ការសម្អាតមិនប៉ះកញ្ចប់ដែលកំពុងស្តារ'
+const DOMAIN_UPWARD: Record<string, Allowed> = {};
+
+const SERVICES_UPWARD: Record<string, Allowed> = {
+    'services/palm-sign-transport.ts': {
+        'features/barcode-ops.ts': { names: ['applyBarcodeCloseChange'], why: 'Sign បានភស្តុតាង ➜ បិទ barcode តាមផ្លូវលុយដដែលនឹងការបិទដោយដៃ' },
+        'features/device-info.ts': { names: ['deviceCloserKey'], why: 'ឈ្មោះឧបករណ៍ដែលបិទ ត្រូវដូចគ្នានឹងការបិទដោយដៃ' },
+        'features/lookup-api.ts': { names: ['addZtoIdentityHeader', 'buildLookupRequestHeaders'], why: 'header របស់សំណើ ZTO នៅក្នុងឯកសារជាប់សោ (`zto-lock`)' },
+        'features/zto-final-marks.ts': { names: ['scheduleZtoFinalMarks'], why: 'កត់សញ្ញា ZTO ចុងក្រោយភ្លាមក្រោយ Sign' },
+        'features/zto-palm-login.ts': {
+            names: ['ZTO_BRANCH_UNSET_TEXT', 'palmRefreshHeld', 'ztoBranchUnsetReason'],
+            why: 'ស្ថានភាពចូល Palm នៅក្នុងឯកសារជាប់សោ (`zto-lock`)'
         },
-        'features/zto-status.ts': {
-            names: ['ZTO_STATUS_TTL_MS', 'getZtoPickupVerdict', 'loadZtoPickupStatusOnce', 'ztoAbandonCleanupIsHeld', 'ztoAutoCloseEnabled',
-                'ztoVerdictCandidate'],
-            why: 'សាលក្រម ZTO សម្រេចថាសម្អាតបានឬអត់'
-        },
-        'ui/toast.ts': { names: ['showToast'], why: 'សារប្រាប់អ្នកប្រើ' }
-    },
-    'domain/collected.ts': {
-        'features/export.ts': {
-            names: ['getCurrentFilterLabel', 'getPickupResetTargetDates', 'pickupStatsAreMeasurable', 'pickupStatsScope'],
-            why: 'ថ្ងៃ និងតម្រងដែល Reset ប៉ះ'
-        },
-        'features/pin.ts': { names: ['requestPinBeforeConfig'], why: 'សួរ PIN មុន Reset' },
-        'ui/ask.ts': { names: ['askInApp'], why: 'សំណួរបញ្ជាក់មុន Reset' },
-        'ui/history-refresh.ts': { names: ['refreshCurrentHistoryView'], why: 'គូរប្រវត្តិវិញក្រោយ Reset' },
-        'ui/toast.ts': { names: ['showToast', 'startJobToast'], why: 'សារប្រាប់អ្នកប្រើ' }
-    },
-    'domain/ledger.ts': {
-        'ui/history-refresh.ts': { names: ['refreshCurrentHistoryView'], why: 'គូរតួលេខវិញក្រោយ ledger ប្រែ' },
-        'ui/toast.ts': { names: ['showToast'], why: 'សារប្រាប់អ្នកប្រើ' }
-    },
-    'domain/pickup-cleanup-batch.ts': {
-        'features/lookup-config.ts': { names: ['getShopZtoTrashMode'], why: 'ក្រុមសម្អាតឈប់ពេលហាងប្តូររបៀប' }
-    },
-    'domain/pickup.ts': {
-        'features/restore.ts': { names: ['clearRestoreFinalization'], why: 'ការរាប់ «យករួច» រង់ចាំការស្តារចប់' },
-        'ui/toast.ts': { names: ['reannounceOrShowToast', 'showToast'], why: 'សារប្រាប់អ្នកប្រើ' }
-    },
-    'domain/registry.ts': {
-        'features/scan-action.ts': { names: ['triggerScanAction'], why: 'ស្កេនបន្តក្រោយពិនិត្យបញ្ជី barcode' },
-        'ui/toast.ts': { names: ['showToast'], why: 'សារប្រាប់អ្នកប្រើ' }
+        'features/zto-status.ts': { names: ['setZtoPickupVerdict', 'ztoSignedTimeMillis'], why: 'សាលក្រម ZTO នៅក្នុងឯកសារជាប់សោ (`zto-lock`)' }
     }
 };
+
+const LAYERS: Record<string, Record<string, Allowed>> = { domain: DOMAIN_UPWARD, services: SERVICES_UPWARD };
 
 const RTDB = 'services/supabase-rtdb.ts › createSupabaseDatabase';
 
@@ -156,10 +131,10 @@ function importedNames(node: ts.Node): { specifier: ts.Node | undefined; names: 
     return null;
 }
 
-function domainImports(tree: Tree) {
+function layerImports(tree: Tree, layer: string) {
     const all: Import[] = [], unread: string[] = [];
     for (const [rel, text] of tree) {
-        if (!rel.startsWith('domain/')) continue;
+        if (!rel.startsWith(layer + '/')) continue;
         const file = parse(rel, text);
         const visit = (node: ts.Node) => {
             const found = importedNames(node);
@@ -177,8 +152,8 @@ function domainImports(tree: Tree) {
     return { all, unread };
 }
 
-function importVerdict(tree: Tree, allowed = DOMAIN_UPWARD) {
-    const { all, unread } = domainImports(tree);
+function importVerdict(tree: Tree, layer: string, allowed = LAYERS[layer]!) {
+    const { all, unread } = layerImports(tree, layer);
     const upward = all.filter((one) => UPPER_LAYER.test(one.to));
     const added = upward.flatMap((one) => one.names.filter((name) => !allowed[one.from]?.[one.to]?.names.includes(name))
         .map((name) => `src/${one.from}:${one.line} ⟵ src/${one.to} { ${name} }`));
@@ -234,20 +209,20 @@ function functionVerdict(tree: Tree, allowed = OLD_LONG) {
     return { all, added, stale };
 }
 
-const realImports = importVerdict(REAL);
+const realImports = { domain: importVerdict(REAL, 'domain'), services: importVerdict(REAL, 'services') };
 const realFunctions = functionVerdict(REAL);
 
 const DROP = '⛔ លុបធាតុទាំងនេះចេញពីបញ្ជីអនុញ្ញាត (កូដល្អជាងមុនហើយ ➜ បញ្ជីត្រូវរួញតាម)';
 
-describe('⛔ ច្បាប់ ១ ៖ `src/domain` មិនបន្ថែម import ពី app · features · ui', () => {
+describe.each(['domain', 'services'] as const)('⛔ ច្បាប់ ១ ៖ `src/%s` មិនបន្ថែម import ពី app · features · ui', (layer) => {
     it('គ្មាន import ថ្មីឡើងលើ', () => {
-        const { added, unread } = realImports;
-        expect(added, '⛔ `src/domain` ជាច្បាប់លុយ ➜ ឲ្យអ្នកហៅបញ្ជូនតម្លៃ ឬ function ចូលជា parameter ឬដាក់របស់រួមក្នុង `src/domain` · `src/core` ⛔ កុំបន្ថែមក្នុង `DOMAIN_UPWARD`').toEqual([]);
+        const { added, unread } = realImports[layer];
+        expect(added, '⛔ ឲ្យអ្នកហៅបញ្ជូនតម្លៃ ឬ function ចូលជា parameter · ដាក់របស់រួមក្នុងស្រទាប់ក្រោម · ឬហៅតាម `src/core/app-calls.ts` ⛔ កុំបន្ថែមក្នុង `' + layer.toUpperCase() + '_UPWARD`').toEqual([]);
         expect(unread, '⛔ import ដែលអានគោលដៅមិនបាន ➜ សរសេរផ្លូវជាអត្ថបទថេរទៅឯកសារពិត').toEqual([]);
     });
 
     it('បញ្ជីអនុញ្ញាតគ្មានធាតុដែលលែងមានក្នុងកូដ', () => {
-        expect(realImports.stale, DROP).toEqual([]);
+        expect(realImports[layer].stale, DROP).toEqual([]);
     });
 });
 
@@ -265,19 +240,25 @@ describe('ឧបករណ៍វាស់ឃើញកូដពិត ហើយប
     it('ជាន់អប្បបរមា ៖ ឯកសារ · import · function', () => {
         expect(REAL.size).toBeGreaterThan(250);
         expect([...REAL.keys()].filter((rel) => rel.startsWith('domain/')).length).toBeGreaterThanOrEqual(15);
-        const { all } = realImports;
-        expect(all.length).toBeGreaterThan(100);
-        expect(all.some((one) => one.to.startsWith('core/')) && all.some((one) => one.to.startsWith('services/'))).toBe(true);
+        expect([...REAL.keys()].filter((rel) => rel.startsWith('services/')).length).toBeGreaterThanOrEqual(60);
+        for (const { all } of Object.values(realImports)) {
+            expect(all.length).toBeGreaterThan(100);
+            expect(all.some((one) => one.to.startsWith('core/')) && all.some((one) => one.to.startsWith('services/'))).toBe(true);
+        }
         expect(realFunctions.all.length).toBeGreaterThan(3000);
     });
 
     it('⛔ បញ្ជីអនុញ្ញាតមិនធំជាងថ្ងៃដាក់សោ ហើយធាតុនីមួយៗមានហេតុផល', () => {
-        const targets = Object.values(DOMAIN_UPWARD).flatMap((one) => Object.values(one));
-        expect(Object.keys(DOMAIN_UPWARD).length).toBeLessThanOrEqual(START.files);
-        expect(targets.length).toBeLessThanOrEqual(START.imports);
-        expect(targets.flatMap((one) => one.names).length).toBeLessThanOrEqual(START.names);
+        for (const layer of ['domain', 'services'] as const) {
+            const files = Object.entries(LAYERS[layer]!), targets = files.flatMap(([, one]) => Object.values(one));
+            expect(files.filter(([from]) => !from.startsWith(layer + '/'))).toEqual([]);
+            expect(files.length).toBeLessThanOrEqual(START[layer].files);
+            expect(targets.length).toBeLessThanOrEqual(START[layer].imports);
+            expect(targets.flatMap((one) => one.names).length).toBeLessThanOrEqual(START[layer].names);
+            expect(targets.filter((one) => !one.why.trim())).toEqual([]);
+        }
         expect(Object.keys(OLD_LONG).length).toBeLessThanOrEqual(START.functions);
-        expect([...targets.map((one) => one.why), ...Object.values(OLD_LONG)].filter((why) => !why.trim())).toEqual([]);
+        expect(Object.values(OLD_LONG).filter((why) => !why.trim())).toEqual([]);
     });
 });
 
@@ -295,7 +276,7 @@ const SAMPLE_LONG = { 'features/old.ts › oldLong': 'គំរូ', 'features/o
 
 const withFile = (rel: string, text: string): Tree => new Map(SAMPLE).set(rel, text);
 const appended = (rel: string, line: string) => withFile(rel, SAMPLE.get(rel) + line + '\n');
-const imports = (tree: Tree) => { const { added, stale, unread } = importVerdict(tree, SAMPLE_UPWARD); return { added, stale, unread }; };
+const imports = (tree: Tree) => { const { added, stale, unread } = importVerdict(tree, 'domain', SAMPLE_UPWARD); return { added, stale, unread }; };
 const functions = (tree: Tree) => { const { added, stale } = functionVerdict(tree, SAMPLE_LONG); return { added, stale }; };
 
 describe('ទិសផ្ទុយ ៖ បំពានច្បាប់លើគំរូតូច (មិនពឹងលើកូដពិត ➜ ការរួញបញ្ជីមិនប៉ះ)', () => {
@@ -324,6 +305,15 @@ describe('ទិសផ្ទុយ ៖ បំពានច្បាប់លើ�
         expect(imports(withFile('domain/deep/new.ts', "import { oldLong } from '../../features/old';\n")).added).toEqual(['src/domain/deep/new.ts:1 ⟵ src/features/old.ts { oldLong }']);
         const app = withFile('app/refs.ts', 'export const box = 1;\n').set('domain/clean.ts', "import { box } from '../app/refs';\n");
         expect(imports(app).added).toEqual(['src/domain/clean.ts:1 ⟵ src/app/refs.ts { box }']);
+    });
+
+    it('⛔ កូដពិត + import ឡើងលើមួយ ➜ ក្រហម ក្នុង domain និង services ទាំងពីរ', () => {
+        for (const [layer, rel, line] of [['domain', 'domain/cleanup.ts', "import { showToast as say } from '../ui/toast';"],
+            ['services', 'services/network.ts', "import { showToast as say } from '../ui/toast';"],
+            ['services', 'services/palm-sign-transport.ts', "import { ztoStatusSweepReady } from '../features/zto-status';"]] as const) {
+            const { added } = importVerdict(new Map(REAL).set(rel, REAL.get(rel) + '\n' + line + '\n'), layer);
+            expect(added).toEqual([expect.stringMatching(new RegExp(`^src/${rel}:\\d+ ⟵ src/(ui/toast|features/zto-status)\\.ts `))]);
+        }
     });
 
     it.each(["export const any = (name) => import('../ui/' + name);", "export const many = import.meta.glob('../ui/*.ts');", "import '../ui/nowhere';"])(

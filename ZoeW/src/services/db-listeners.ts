@@ -8,18 +8,16 @@ import { generateUniqueId, normalizeBarcodesOf, parseTimestampFromId } from '../
 import { parseParcelNumber } from '../domain/parcel-number';
 import { runAutomaticDeletedCleanup } from '../domain/cleanup';
 import { flushPendingRegistryReleases } from '../domain/registry';
-import { invalidateStaleNotifyViews, refreshNotifyRemovedView } from '../features/notifications';
-import { renderRecentlyDeleted } from '../features/trash';
-import { RECENT_PHONES_MAX, collectPhoneSuggestions } from '../features/phone-suggest';
 import { DB_LISTENER_PROGRESS_GRACE_MS, DB_LISTENER_RETRY_MIN_GAP_MS, LISTENER_RECOVERY_STEPS_MS, clearInfoListenerRecovery, clearReconnectWatchdog, renderConnectionStatus } from './connection';
 import { debouncedRenderAfterHistorySync } from './network';
-import { rawSnapshotToItemList } from '../ui/modal-stack';
-import { liveSuccessCount, refreshLiveToasts, showToast } from '../ui/toast';
 import { attachZtoShopSweepListener, resetZtoShopSweep } from './zto-shop-sweep';
 import { attachZtoTrashModeListener, resetZtoTrashMode } from './zto-trash-mode';
 import { attachZtoSweepLaneListener, resetZtoSweepLane } from './zto-sweep-lane';
 import { resumePickupResetOutcomes } from './pickup-reset';
 import { DAILY_ARCHIVE_RETRY_MS, dailyWindowStartKey, notifyDailyArchiveWatchers } from './daily-window';
+import { RECENT_PHONES_MAX, collectPhoneSuggestions } from '../domain/phone-match';
+import { rawSnapshotToItemList } from '../domain/snapshot-rows';
+import { invalidateStaleNotifyViews, refreshNotifyRemovedView, renderRecentlyDeleted, liveSuccessCount, refreshLiveToasts, showToast } from '../core/app-calls';
 import type { BackendDatabase, BackendReference, BackendSdk } from './backend-types';
 
 export const dbListenerReportedFailures = new Set();

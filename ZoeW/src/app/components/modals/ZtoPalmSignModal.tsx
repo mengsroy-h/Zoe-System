@@ -2,7 +2,6 @@ import { palmSignLocation, palmSignPhotoFromFile, startPalmSignCamera, startPalm
 import { Fragment, useEffect, useState, type CSSProperties } from 'react';
 import { palmSignState, type PalmSignResult } from '../../../core/palm-sign-state';
 import { dataState, securityState, uiState } from '../../../core/state';
-import { noteAppLockExcuse } from '../../../features/app-lock';
 import { acceptPalmSignBarcode, cancelPalmSignConfirmation, confirmPalmSignWarning, checkZtoPalmSignStages, palmSignBlocked, palmSignCodeOf, palmSignProvenInZto, palmSignReady, palmSignScannedMoney, palmSignWantsFrame, recheckZtoPalmSign, removePalmSignScan, resumeSignAfterLock, setPalmSignName, submitZtoPalmSign } from '../../../features/zto-palm-sign';
 import { closeModal } from '../../../ui/modal';
 import { useStoreFields, useStoreValue } from '../../hooks/useStore';
@@ -10,6 +9,7 @@ import { Modal } from './Modal';
 import { openFilePicker, refTo, refWithNative, setFieldValue } from '../../refs';
 import { readCameraCapture, releaseCameraCaptures } from '../../../platform/capture-cleanup';
 import { BLANK_VIDEO_POSTER } from '../../../services/camera';
+import { noteAppLockExcuse } from '../../../services/app-lock-state';
 
 type CodeView = { tone: string; text: string };
 type SignCodesView = Pick<typeof palmSignState, 'results' | 'dispatchResults' | 'photos' | 'selectedCodes' | 'checking' | 'checked' | 'busy' | 'warnings' | 'dispatching'>;

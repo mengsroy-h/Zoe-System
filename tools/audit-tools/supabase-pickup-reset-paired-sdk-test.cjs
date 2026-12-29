@@ -88,7 +88,7 @@ async function build() {
     const entry = [
         "export { createSupabaseSdk } from './ZoeW/src/services/supabase-sdk';",
         "export { acceptLocalAuthSession } from './ZoeW/src/services/local-logout-intent';",
-        "export { loginBackendScope } from './ZoeW/src/features/login-memory';",
+        "export { loginBackendScope } from './ZoeW/src/services/backend-scope';",
         "export { createSupabaseTransport } from './ZoeW/src/services/supabase-transport';",
         "export { withConnectionOwnership,captureConnectionOperation,connectionFlowSnapshot } from './ZoeW/src/services/connection-flow';",
         "export { appLocalStore,appSessionStore } from './ZoeW/src/core/storage';",
@@ -97,7 +97,8 @@ async function build() {
         "export { firebaseState,dataState,uiState } from './ZoeW/src/core/state';",
         "export * from './ZoeW/src/domain/pickup-reset-proof';",
         "export { pickupResetRecord,buildPickupRecordFromSet,capturePickupContext,commitPickupMarks } from './ZoeW/src/domain/pickup';",
-        "export { resetPickupStats } from './ZoeW/src/domain/collected';",
+        "export { resetPickupStats } from './ZoeW/src/features/pickup-reset-flow';",
+        "import { connectAppCalls } from './ZoeW/src/app/lifecycle/app-calls'; connectAppCalls();",
         "export { noteDbListenerAlive } from './ZoeW/src/services/db-listeners';",
         "export { dropOldestToast } from './ZoeW/src/ui/toast';",
         "export { runPickupResetBatch,resumePickupResetOutcomes,pickupResetPendingState } from './ZoeW/src/services/pickup-reset';"
@@ -291,7 +292,7 @@ function readMigrationManifest() {
 function loadNativeContract() {
     const file = path.join(ROOT, 'tools/audit-tools/emu/pickup-reset-applied-sdk-test.js'), source = fs.readFileSync(file, 'utf8');
     const sourceHash = crypto.createHash('sha256').update(source).digest('hex');
-    if (sourceHash !== '66c0a50c2b512e90c8cafafaf0dd47b7d53ff8c2d0f071843abf0e997be8924a') throw new Error('native counterpart changed; independently review matched contract before accepting it');
+    if (sourceHash !== 'f24fa2fb3ca33e20df0ab5a3eda07bb4ea8941ee11db438e35e5d4ff4f36dfb5') throw new Error('native counterpart changed; independently review matched contract before accepting it');
     const nodes = [], env = {}, parse = require(path.join(DEPS, 'acorn')).parse;
     function walk(node) { if (!node || typeof node !== 'object') return; if (node.type) nodes.push(node);
         for (const value of Object.values(node)) { if (Array.isArray(value)) value.forEach(walk); else if (value?.type) walk(value); } }

@@ -2,12 +2,12 @@ import { viewState } from '../core/view-state';
 import { securityState } from '../core/state';
 import { appLocalStore, safeStoreGet } from '../core/storage';
 import { BIOMETRIC_STORAGE_KEY } from '../core/storage-keys';
-import { endAppLockExcuse, noteAppLockExcuse } from './app-lock';
 import { capturePinFlow, completePinUnlock, requestPinBeforeConfig } from './pin';
 import { verifyStoredPin } from '../services/crypto';
 import { askInApp } from '../ui/ask';
 import { showToast } from '../ui/toast';
 import { isNativeApp } from '../platform/native';
+import { endAppLockExcuse, noteAppLockExcuse } from '../services/app-lock-state';
 export type BiometricRecord = { mode: string; credentialId: string; wrapped: { iv: string; data: string } };
 type PrfResults = { prf?: { enabled?: boolean; results?: { first?: BufferSource | null } | null } | null } | null | undefined;
 

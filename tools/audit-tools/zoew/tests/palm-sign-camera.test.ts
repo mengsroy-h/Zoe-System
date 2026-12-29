@@ -8,14 +8,14 @@ import {
     capturePalmSignPhoto, loadPalmSignStampFont, stampPalmSignPhoto, startPalmSignCamera, startPalmSignLocation, subscribePalmSignLocation
 } from '../../../../ZoeW/src/services/palm-sign-camera';
 import { readCanvasSymbols } from '../../../../ZoeW/src/services/scan-engine';
-import { attachPalmSignStream, videoElement } from '../../../../ZoeW/src/app/refs';
-import { endAppLockExcuse, noteAppLockExcuse } from '../../../../ZoeW/src/features/app-lock';
+import { attachPalmSignStream, videoElement } from '../../../../ZoeW/src/core/app-calls';
 import { createScratchCanvas, loadScratchImage } from '../../../../ZoeW/src/platform/document-io';
-vi.mock('../../../../ZoeW/src/features/app-lock', () => ({ noteAppLockExcuse: vi.fn(() => 41), endAppLockExcuse: vi.fn() }));
+import { endAppLockExcuse, noteAppLockExcuse } from '../../../../ZoeW/src/services/app-lock-state';
+vi.mock('../../../../ZoeW/src/services/app-lock-state', () => ({ noteAppLockExcuse: vi.fn(() => 41), endAppLockExcuse: vi.fn() }));
 vi.mock('../../../../ZoeW/src/core/clock', () => ({ getServerNow: () => Date.now() }));
 vi.mock('../../../../ZoeW/src/services/network', () => ({ withTimeout: (work: Promise<unknown>) => work }));
 vi.mock('../../../../ZoeW/src/core/state', () => ({ scanState: { currentStream: null, codeReader: null, nativeDetector: null } }));
-vi.mock('../../../../ZoeW/src/app/refs', () => ({ videoElement: vi.fn(), attachPalmSignStream: vi.fn(async () => {}) }));
+vi.mock('../../../../ZoeW/src/core/app-calls', async (actual) => ({ ...(await actual<object>()), videoElement: vi.fn(), attachPalmSignStream: vi.fn(async () => {}) }));
 vi.mock('../../../../ZoeW/src/platform/document-io', async (actual) => ({ ...(await actual<any>()), createScratchCanvas: vi.fn(), loadScratchImage: vi.fn() }));
 vi.mock('../../../../ZoeW/src/services/scan-engine', () => ({ initScanEngine: vi.fn(), readCanvasSymbols: vi.fn(async () => []) }));
 let stopTrack: ReturnType<typeof vi.fn>;

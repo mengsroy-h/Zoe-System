@@ -30,6 +30,7 @@ beforeAll(async () => {
                 import { dataState, uiState } from './src/core/state';
                 import { openViewListModal } from './src/features/barcode-ops';
                 import { openRecentlyDeletedModal } from './src/features/trash';
+                import { connectAppCalls } from './src/app/lifecycle/app-calls'; connectAppCalls();
                 const day = '2026-12-23';
                 const code = (i, extra) => ({ code: 'SPXKH0277100' + (10000 + i), cod: 5, dod: 1, locker: 'A1', isClosed: false, isDeducted: false, createdAt: Date.now(), time: '09:00:00 (' + day + ')', ...extra });
                 export async function qr(width, height) {

@@ -16,29 +16,28 @@ import { appLocalStore, safeStoreGet, safeStoreRemove, safeStoreSet } from '../c
 import { CLEANUP_JOURNAL_KEY } from '../core/storage-keys';
 import { DB_LISTENER_KEY_DAILY_REVENUE, DB_LISTENER_KEY_DELETED, DB_LISTENER_KEY_HISTORY } from '../core/text';
 import { getFormattedDate } from '../core/timezone';
-import { settleRemovedRow, settleRowCloseState, stripTrashClaim, barcodeAbandonIsRipe, barcodeCloseIsRipe, barcodeReturnCounts, barcodeSignBasis, itemAbandonRipeAt, barcodeEntriesOf, cloneRestoreItem, ensureBarcodeArrayForItem, itemHasRestoreMarkers, normalizeBarcodesOf, parseTimestampFromId, restorePendingCode, stampTrashPolicy, stripHistoryOnlyMarkers, recalcItemMoneyFromBarcodes } from './barcode';
+import { settleRemovedRow, settleRowCloseState, stripTrashClaim, barcodeAbandonIsRipe, barcodeCloseIsRipe, barcodeReturnCounts, itemAbandonRipeAt, barcodeEntriesOf, cloneRestoreItem, ensureBarcodeArrayForItem, itemHasRestoreMarkers, normalizeBarcodesOf, parseTimestampFromId, restorePendingCode, stampTrashPolicy, stripHistoryOnlyMarkers, recalcItemMoneyFromBarcodes } from './barcode';
 import { collectedDayOfStamp, collectedMarkValueOf, collectedMarksFor, collectedRetentionCutoffKey, collectedSettleHeld, markCollectedRevenue, reconcileCollectedHistory, runAutomaticCollectedCleanup } from './collected';
 import { commitLedgerEventStep, ledgerDedOf, ledgerEventToken, ledgerMonthTrimmed, ledgerOpRing, ledgerRecordTokens, ledgerTokenSeen } from './ledger';
 import type { LedgerAmounts } from './ledger';
 import { capturePickupContext, pickupContextIsCurrent, commitPickupMarks, getPickupPhoneKey, pickupBarcodeKey, pickupCopyMarks, resumePickupIntents } from './pickup';
 import { flushPendingRegistryReleases } from './registry';
-import { releaseStaleClearHistoryClaim } from '../features/clear-history';
-import { activeRestoreClaims, isActiveRestoreClaim, readRestoreServerNode, releaseStaleRestoreClaimForPurge, restoreAwaitsCancellation, resumeBlockedRestoreCancellations } from '../features/restore';
 import { ABANDON_AGE_MS, RETURNED_TRASH_RETENTION_MS, TRASH_RETENTION_MS, TRASH_WRITE_SLOW_NOTICE_MS, TWO_HOURS_MS } from './time-limits';
-import { barcodeHoldMs, originProbeAvailable, originProbeHolds } from '../features/origin-probe';
-import { ZTO_STATUS_TTL_MS, loadZtoPickupStatusOnce, ztoAbandonCleanupIsHeld, ztoAutoCloseEnabled, getZtoPickupVerdict, ztoVerdictCandidate } from '../features/zto-status';
 import { dbListenerViewIsStale } from '../services/db-listeners';
 import { runEvidenceRetentionSweep } from '../services/evidence-retention';
 import { saveSingleDeletedItemToFirebase } from '../services/history-write';
 import { DB_OP_TIMEOUT_MS, LOCK_STALL_RELEASE_MS, armLateCommit, dbOp, dbOpStalled, notifyIfSlow, retryAsync, settleLockWithin, withTimeout } from '../services/network';
 import { transactionOutcomeUnknown } from '../services/tx-outcome';
 import { beginTrashClaim, claimTrashBarcodes, pendingTrashClaims, releaseLeftoverTrashClaims, trashClaimHeldByOther, trashClaimOwned } from './trash-claim';
-import { showToast } from '../ui/toast';
 import { liveShopScope, shopScope, shopScopePending } from '../core/shop-scope';
-import { getManualZtoTrashMode, getShopZtoTrashMode } from '../features/lookup-config';
 import { trashReasonOf } from './trash-reason';
 import { pickupCleanupBatch, runServerPickupCleanup, serverPickupCleanupReady } from './pickup-cleanup-batch';
 import { sweepScanRowClaims } from '../services/scan-row-claim';
+import { readRestoreServerNode } from '../services/server-node';
+import { activeRestoreClaims, isActiveRestoreClaim } from './restore-claim';
+import { releaseStaleClearHistoryClaim } from './clear-claim';
+import { getManualZtoTrashMode, getShopZtoTrashMode } from '../services/lookup-mode';
+import { releaseStaleRestoreClaimForPurge, restoreAwaitsCancellation, resumeBlockedRestoreCancellations, barcodeHoldMs, originProbeAvailable, originProbeHolds, ztoAbandonCleanupIsHeld, showToast, abandonZtoSignedHolds } from '../core/app-calls';
 
 type CleanupRow = DeletedParcelRow | null | undefined;
 type CleanupTrash = DeletedParcelRow & { id: string };
@@ -46,7 +45,7 @@ type ClaimedParcel = DeletedParcelRow & { barcodes: ParcelBarcode[] };
 type ClaimedTrash = ClaimedParcel & { id: string };
 type CleanupBarcode = ParcelBarcode | null | undefined;
 type CleanupFields = Record<string, unknown>;
-type CleanupHoldOf = (barcode: CleanupBarcode) => number;
+export type CleanupHoldOf = (barcode: CleanupBarcode) => number;
 type CleanupCurrent = () => boolean;
 type CleanupOwner = TrashGenerationOwner | null | undefined;
 type CleanupFailure = { code?: unknown; message?: unknown; txOutcome?: unknown; trashNotSent?: unknown; putBack?: Promise<BackendTransactionResult<ParcelRow>> } | null | undefined;
@@ -252,7 +251,7 @@ export function runAutomaticCleanupRules(sweepLimit?: number) {
     return dispatchPickups();
 }
 
-function memoBarcodeHold(item: ParcelRow): CleanupHoldOf {
+export function memoBarcodeHold(item: ParcelRow): CleanupHoldOf {
     const seen = new Map<ParcelBarcode, number>();
     return (b) => {
         if (!b || b.isClosed) return ABANDON_AGE_MS;
@@ -263,20 +262,6 @@ function memoBarcodeHold(item: ParcelRow): CleanupHoldOf {
         }
         return holdMs;
     };
-}
-
-export function abandonZtoSignedHolds(item: ParcelRow | null | undefined, itemTimestamp: number, currentTime: number, holdOf?: CleanupHoldOf | null) {
-    const held = new Set<string | undefined>();
-    if (!item || item.isClosed || !Array.isArray(item.barcodes)) return held;
-    const holdFor = holdOf || memoBarcodeHold(item);
-    loadZtoPickupStatusOnce();
-    item.barcodes.forEach((b) => {
-        if (!b || !barcodeAbandonIsRipe(b, itemTimestamp, currentTime, holdFor(b))) return;
-        const verdict = getZtoPickupVerdict(b.code, ztoVerdictCandidate(item, b));
-        if (verdict && verdict.closed === true && elapsedSince(verdict.at) <= ZTO_STATUS_TTL_MS
-            && (Number(verdict.signedAt) || 0) >= barcodeSignBasis(b, item)) held.add(b.code);
-    });
-    return held.size && ztoAutoCloseEnabled() ? held : new Set();
 }
 
 export function scheduleCleanupSweepContinuation() {

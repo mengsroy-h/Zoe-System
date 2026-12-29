@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { firebaseState } from '../../../../ZoeW/src/core/state';
 import { DB_LIVENESS_PROBE_PATH, DB_LIVENESS_PROBE_TIMEOUT_MS } from '../../../../ZoeW/src/services/connection';
 import { createSupabaseDatabase, SbNetworkError, SbRpcError } from '../../../../ZoeW/src/services/supabase-rtdb';
-import { healthDatabaseRead } from '../../../../ZoeW/src/features/health-database-read';
+import { healthDatabaseRead } from '../../../../ZoeW/src/services/health-database-read';
 import { databaseHealthLabel, healthBackendKind } from '../../../../ZoeW/src/features/health-check';
 import { acceptFixtureSession } from './helpers/accepted-session';
 

@@ -61,7 +61,8 @@ const bounded = (promise, label) => Promise.race([promise, pause(12000).then(() 
     Object.defineProperty(globalThis, 'crypto', { value: require('crypto').webcrypto, configurable: true });
     globalThis.ZoeErrors = window.ZoeErrors = { capture: (error, detail) => console.log('fixture captured', error?.message, detail?.context) };
     const built = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'zoe-empty-delete-sdk-')), 'source.cjs');
-    buildSync({ absWorkingDir: ROOT, stdin: { contents: `export { capturePickupContext } from './ZoeW/src/domain/pickup';
+    buildSync({ absWorkingDir: ROOT, stdin: { contents: `import { connectAppCalls } from './ZoeW/src/app/lifecycle/app-calls'; connectAppCalls();
+export { capturePickupContext } from './ZoeW/src/domain/pickup';
 export { addOrUpdateEntry } from './ZoeW/src/features/scan-action';
 export { removeSingleBarcode } from './ZoeW/src/features/barcode-ops';
 export { deleteSingleItem } from './ZoeW/src/features/entry-ops';
@@ -70,7 +71,7 @@ export { readCleanupJournal, resumeCleanupJournalEntry, cleanupJournalLive, clea
 export { CLEANUP_JOURNAL_KEY } from './ZoeW/src/core/storage-keys';
 export { withTransactionOutcomeResolution } from './ZoeW/src/services/tx-outcome';
 export { acceptLocalAuthSession } from './ZoeW/src/services/local-logout-intent';
-export { loginBackendScope } from './ZoeW/src/features/login-memory';
+export { loginBackendScope } from './ZoeW/src/services/backend-scope';
 export { appLocalStore } from './ZoeW/src/core/storage';
 export { resetServerClock, acceptServerClockOffset } from './ZoeW/src/core/clock';
 export { liveShopScope } from './ZoeW/src/core/shop-scope';

@@ -25,13 +25,14 @@ import { RETURNED_TRASH_RETENTION_MS } from '../../../../ZoeW/src/domain/time-li
 import { TRASH_REASON_META, trashReasonOf } from '../../../../ZoeW/src/domain/trash-reason';
 import { buildTrashGroups, trashDisplayReasonOf } from '../../../../ZoeW/src/features/trash';
 import { removedParcelsView } from '../../../../ZoeW/src/features/notifications';
-import { activeRestoreClaims, executeRestoreItem, restoreLedgerKeyFor } from '../../../../ZoeW/src/features/restore';
+import { executeRestoreItem, restoreLedgerKeyFor } from '../../../../ZoeW/src/features/restore';
 import { removeReturnedZtoBarcodes } from '../../../../ZoeW/src/features/zto-returned';
 import { collectZtoFinalTargets, syncZtoFinalMarks, trashRestoreBlockOf, ztoReturnedEvidence, ztoFinalFailedAt } from '../../../../ZoeW/src/features/zto-final-marks';
 import { verifyZtoRestoreStatus } from '../../../../ZoeW/src/features/zto-restore-status';
 import { runZtoListSyncPreview } from '../../../../ZoeW/src/features/zto-list-sync';
 import { clearZtoPickupStatusStore, runZtoStatusSweep } from '../../../../ZoeW/src/features/zto-status';
 import { ztoListGroupModel } from '../../../../ZoeW/src/app/components/zto/model';
+import { activeRestoreClaims } from '../../../../ZoeW/src/domain/restore-claim';
 
 const req = createRequire(import.meta.url);
 const fn = req('../../../../ZoeW/netlify/functions/_shared/zto-order-detail-core.cjs');

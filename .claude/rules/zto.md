@@ -2,7 +2,7 @@
 paths:
   - "ZoeW/netlify/functions/**"
   - "ZoeW/src/features/{zto-*,auto-lookup,lookup-api,lookup-config,origin-probe,barcode-origin}.ts"
-  - "ZoeW/src/services/{zto-*,lookup-operation}.ts"
+  - "ZoeW/src/services/{zto-*,lookup-mode,lookup-operation}.ts"
   - "ZoeW/src/platform/{zto-*}.ts"
   - "ZoeW/src/app/components/zto/**"
   - "ZoeW/src/app/components/modals/Zto*.tsx"

@@ -35,7 +35,7 @@ import { PIN_PROMPT_MESSAGES } from '../../../../ZoeW/src/features/pin';
 import { commitSignJobReseal, prepareSignJobReseal, signOutboxActivity } from '../../../../ZoeW/src/services/palm-sign-outbox-store';
 import { refreshPalmSignQueue } from '../../../../ZoeW/src/features/palm-sign-outbox';
 import { palmSignConnectionKey } from '../../../../ZoeW/src/services/palm-sign-transport';
-import { createLifecycleScope } from '../../../../ZoeW/src/app/lifecycle/scope';
+import { createLifecycleScope } from '../../../../ZoeW/src/platform/lifecycle-scope';
 import { closeModal } from '../../../../ZoeW/src/ui/modal';
 import { dismissModal } from '../../../../ZoeW/src/ui/modal-stack';
 import {

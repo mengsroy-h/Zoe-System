@@ -6,7 +6,7 @@ import { SafeAreaProbe } from './components/shell/SafeAreaProbe';
 import { ScrollThumb } from './components/shell/ScrollThumb';
 import { UpdateBanner } from './components/shell/UpdateBanner';
 import { bootApplication } from './lifecycle/boot';
-import { createLifecycleScope } from './lifecycle/scope';
+import { createLifecycleScope } from '../platform/lifecycle-scope';
 
 export function App() {
     useLayoutEffect(() => {

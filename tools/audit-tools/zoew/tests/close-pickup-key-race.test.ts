@@ -19,7 +19,8 @@ import { toggleIndividualBarcodeClose } from '../../../../ZoeW/src/features/barc
 import { saveEditedPhone, toggleCloseStatus } from '../../../../ZoeW/src/features/entry-ops';
 import { refTo, setFieldValue } from '../../../../ZoeW/src/app/refs';
 import { liveShopScope } from '../../../../ZoeW/src/core/shop-scope';
-import { activeRestoreClaims, restoreInFlight } from '../../../../ZoeW/src/features/restore';
+import { restoreInFlight } from '../../../../ZoeW/src/features/restore';
+import { activeRestoreClaims } from '../../../../ZoeW/src/domain/restore-claim';
 
 const HISTORY = 'zoew_scan_history_cod_dod';
 const TRASH = 'zoew_recently_deleted_cod_dod';

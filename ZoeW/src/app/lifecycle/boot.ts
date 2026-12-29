@@ -60,7 +60,7 @@ import { listenModalFocusTrap } from '../behaviors/modal-focus-trap';
 import { listenSecondTap } from '../behaviors/second-tap';
 import { pageTextIsSelected } from '../refs';
 import { applyOrientationLock } from '../../platform/orientation';
-import { oncePerPage, type LifecycleScope } from './scope';
+import { oncePerPage, type LifecycleScope } from '../../platform/lifecycle-scope';
 import { listenThemeChanges } from '../../ui/theme';
 import { listenPinHashChanges } from '../../features/pin-change';
 import { setupPalmSignOutbox } from '../../features/palm-sign-outbox';

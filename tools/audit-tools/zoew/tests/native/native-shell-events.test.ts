@@ -5,7 +5,7 @@
  */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { setupNativeShell, STATUS_BAR_SETTLE_MS } from '../../../../../ZoeW/src/app/lifecycle/native-shell';
-import { createLifecycleScope } from '../../../../../ZoeW/src/app/lifecycle/scope';
+import { createLifecycleScope } from '../../../../../ZoeW/src/platform/lifecycle-scope';
 import { refTo } from '../../../../../ZoeW/src/app/refs';
 import * as clock from '../../../../../ZoeW/src/core/clock';
 import { securityState, uiState } from '../../../../../ZoeW/src/core/state';

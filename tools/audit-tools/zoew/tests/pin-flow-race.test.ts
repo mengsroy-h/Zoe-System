@@ -27,6 +27,8 @@ vi.mock('../../../../ZoeW/src/ui/toast', async (original) => ({
     ...(await original<any>()), showToast: vi.fn()
 }));
 
+/** អ្នកប្រើ mock ត្រូវបើកមុនគេ ៖ ក្នុងវង់ជុំ import ឯកសារដែលបើកខណៈ `original()` កំពុងផ្ទុក នឹងចាប់ function ដើម មិនមែន mock ទេ។ */
+import '../../../../ZoeW/src/features/pin';
 import { refTo, setFieldValue } from '../../../../ZoeW/src/app/refs';
 import { modalIsOpen, registerModalMeta, setModalDisplay, unregisterModalMeta } from '../../../../ZoeW/src/core/modals';
 import { firebaseState, securityState } from '../../../../ZoeW/src/core/state';

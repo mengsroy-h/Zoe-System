@@ -1,7 +1,6 @@
 import { dataState, firebaseState } from '../core/state';
 import { getFormattedDate } from '../core/timezone';
-import { refreshCurrentHistoryView } from '../ui/history-refresh';
-import { showToast } from '../ui/toast';
+import { refreshCurrentHistoryView, showToast } from '../core/app-calls';
 import type { BackendReference, BackendTransactionResult } from '../services/backend-types';
 import type { ParcelBarcode } from './parcel';
 import type { LedgerBucketView, LedgerDeduction, LedgerDeductionInput, LedgerDeductionRecord, LedgerDelta, LedgerTotals } from './statistics';

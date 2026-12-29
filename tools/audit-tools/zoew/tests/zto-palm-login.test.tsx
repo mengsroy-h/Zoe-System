@@ -9,7 +9,7 @@ import { fieldValue, setFieldChecked, setFieldValue } from '../../../../ZoeW/src
 import { firebaseState, scanState, securityState, uiState } from '../../../../ZoeW/src/core/state';
 import { viewState } from '../../../../ZoeW/src/core/view-state';
 import { appLocalStore } from '../../../../ZoeW/src/core/storage';
-import { getLookupApiConfig, openLookupApiConfigModal, saveLookupApiConfig, selectLookupMode, testLookupApiConfig } from '../../../../ZoeW/src/features/lookup-config';
+import { openLookupApiConfigModal, saveLookupApiConfig, selectLookupMode, testLookupApiConfig } from '../../../../ZoeW/src/features/lookup-config';
 import { cancelZtoPalmLogin, connectSharedZtoPalm, disconnectZtoPalm, submitZtoPalmLogin } from '../../../../ZoeW/src/features/zto-palm-login';
 import { buildLookupRequestHeaders } from '../../../../ZoeW/src/features/lookup-api';
 import { encryptLookupSecret, decryptLookupSecret, deriveLookupSecretKey, hashPin, restoreLookupSecretKey } from '../../../../ZoeW/src/services/crypto';
@@ -22,6 +22,7 @@ import { buildZtoListApiUrl } from '../../../../ZoeW/src/features/zto-list-sync'
 import { clearSensitiveModalFields } from '../../../../ZoeW/src/features/session';
 import { healthLookupRow, ztoUpstreamTimingText } from '../../../../ZoeW/src/features/health-check';
 import { buildHealthAdvice } from '../../../../ZoeW/src/features/health-advice';
+import { getLookupApiConfig } from '../../../../ZoeW/src/services/lookup-mode';
 
 const PROXY_KEY = 'synthetic-client-proxy-0123456789abcdef';
 const SESSION = 'synthetic-opaque-server-palm-session';

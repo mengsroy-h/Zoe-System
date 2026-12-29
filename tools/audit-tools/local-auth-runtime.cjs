@@ -12,7 +12,7 @@ function localAuthRuntime(root, source) {
     }
     const runtime = moduleRuntime(root, source, [
         { path: 'src/core/storage.ts', expose: ['safeStoreGet'] },
-        { path: 'src/features/login-memory.ts', expose: ['loginBackendScope'] },
+        { path: 'src/services/backend-scope.ts', expose: ['loginBackendScope'] },
         { path: 'src/services/local-logout-intent.ts', expose: ['LOCAL_LOGOUT_INTENT_PREFIX', 'createLocalLogoutIntentStore', 'localLogoutIntent', 'acceptLocalAuthSession', 'localAuthSessionCurrent'] }
     ]);
     const prepare = (context, config) => {

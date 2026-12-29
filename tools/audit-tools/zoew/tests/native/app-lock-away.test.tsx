@@ -7,11 +7,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { securityState } from '../../../../../ZoeW/src/core/state';
 import { appLocalStore } from '../../../../../ZoeW/src/core/storage';
-import { noteAppLockAway, noteAppLockExcuse, relockAppAfterAway } from '../../../../../ZoeW/src/features/app-lock';
+import { noteAppLockAway, relockAppAfterAway } from '../../../../../ZoeW/src/features/app-lock';
 import { closeConfigQrScanner, openConfigQrScanner } from '../../../../../ZoeW/src/features/config-qr';
 import { DocumentEffects } from '../../../../../ZoeW/src/app/components/shell/DocumentEffects';
 import { AppLockScreen } from '../../../../../ZoeW/src/app/components/AppLockScreen';
 import { byId, mount, step, unmount } from './react-harness';
+import { noteAppLockExcuse } from '../../../../../ZoeW/src/services/app-lock-state';
 
 beforeEach(() => {
     appLocalStore.setItem('zoew_security_pin_hash', 'test-hash');

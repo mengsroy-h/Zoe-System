@@ -29,6 +29,7 @@ beforeAll(async () => {
                 import { PageData } from './src/app/components/PageData';
                 import { dataState, uiState, ztoState } from './src/core/state';
                 import { renderHistory } from './src/ui/history-render';
+                import { connectAppCalls } from './src/app/lifecycle/app-calls'; connectAppCalls();
                 const day = '2026-12-23';
                 const item = (id, codes) => ({ id, phone: '09' + String(10000000 + id.length * 7), cod: 5, dod: 1, count: codes, isClosed: false, isCalled: false, createdAt: Date.now(), time: '09:00:00 (' + day + ')',
                     barcodes: Array.from({ length: codes }, (_, i) => ({ code: '77' + id + i, cod: 5, dod: 1, locker: 'A1', isClosed: false, isDeducted: false, createdAt: Date.now(), time: '09:00:00 (' + day + ')' })) });

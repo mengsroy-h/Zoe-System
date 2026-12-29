@@ -4,7 +4,7 @@ import { appLocalStore, safeStoreGet, safeStoreRemove, safeStoreSet } from '../c
 import { REMEMBER_PASSWORD_PREF_KEY } from '../core/storage-keys';
 import { viewState } from '../core/view-state';
 import { lookupKeyDbRun } from '../services/crypto';
-import { loginBackendScope } from './login-memory';
+import { loginBackendScope } from '../services/backend-scope';
 
 export const REMEMBERED_PASSWORD_ID = 'rememberedLoginPassword';
 

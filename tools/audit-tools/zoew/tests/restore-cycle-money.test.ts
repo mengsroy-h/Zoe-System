@@ -11,11 +11,12 @@ import { DB_LISTENER_KEY_DAILY_REVENUE, dbListenerFailedPaths, dbListenerPending
 import { claimAndCleanupItem, cleanupInFlight, cleanupJournalLive, releaseCleanupJournalLive, resumeInterruptedCleanups } from '../../../../ZoeW/src/domain/cleanup';
 import { pickupBarcodeKey, pickupIntentsLive, resumePickupIntents } from '../../../../ZoeW/src/domain/pickup';
 import { getZoneDateKey } from '../../../../ZoeW/src/core/timezone';
-import { activeRestoreClaims, executePermanentDelete, executeRestoreItem, restoreInFlight } from '../../../../ZoeW/src/features/restore';
+import { executePermanentDelete, executeRestoreItem, restoreInFlight } from '../../../../ZoeW/src/features/restore';
 import { deleteSingleItem, toggleCloseStatus } from '../../../../ZoeW/src/features/entry-ops';
 import { removeSingleBarcode, toggleIndividualBarcodeClose } from '../../../../ZoeW/src/features/barcode-ops';
 import { clearHistory, resetClearHistoryOperationState } from '../../../../ZoeW/src/features/clear-history';
 import { ABANDON_AGE_MS } from '../../../../ZoeW/src/domain/time-limits';
+import { activeRestoreClaims } from '../../../../ZoeW/src/domain/restore-claim';
 
 const HISTORY = 'zoew_scan_history_cod_dod';
 const TRASH = 'zoew_recently_deleted_cod_dod';

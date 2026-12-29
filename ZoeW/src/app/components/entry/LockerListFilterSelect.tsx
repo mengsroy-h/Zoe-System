@@ -6,7 +6,7 @@ import { renderLockerList } from '../../../ui/entry-list';
 
 export function LockerListFilterSelect() {
     useStore(uiState);
-    const options = (uiState.lockerFilterOptions || []) as string[];
+    const options = (uiState.lockerFilterOptions || []);
     return (
         <select id="lockerListFilter"
             ref={refTo('lockerListFilter')}

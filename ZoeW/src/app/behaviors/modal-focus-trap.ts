@@ -15,7 +15,7 @@ let tabBackwards = false;
 export function focusTrapLayer(): HTMLElement | null {
     if (securityState.appIsLocked || sessionVerificationRequired()) {
         const pin = elementOf('appLockPinInput');
-        return pin ? (pin.closest('.app-lock') as HTMLElement | null) : null;
+        return pin ? pin.closest('.app-lock') : null;
     }
     if (uiState.drawerOpen) return elementOf('sideDrawer');
     if (uiState.notifyDrawerOpen) return elementOf('notifyDrawer');

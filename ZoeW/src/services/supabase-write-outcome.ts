@@ -5,6 +5,7 @@ import type { RecoveryState } from './supabase-write-recovery';
 import type { SupabaseSync } from './supabase-sync';
 import type { PendingWrite, SupabaseHooks, SupabaseRules } from './supabase-types';
 import type { WriteJournalRow } from './write-journal';
+import { must } from '../core/check';
 
 export type QueuedWrite = PendingWrite & { scope: string; topic: string; path: string[]; purge: boolean; opId: string; epoch: number; lostAttempts: number; journalRow?: WriteJournalRow; uncertain?: boolean; sentAfter?: number };
 
@@ -62,7 +63,7 @@ export function createWriteOutcome(live: LiveState, w: QueuedWrite, reject: (err
         catch (e) { holdUnknown(); return false; }
         if (!retained || retained.discarded === true) { stopUnverifiedWrite(); return false; }
         if (retained.stage === 'unresolved' || retained.awaitingRecovery === true || w.purge && (retained.writeProtocol !== 3
-            || retained.purgeHash !== (w.journalRow as WriteJournalRow).purgeHash || canonicalJson(retained.ops) !== canonicalJson(w.ops))) { holdUnknown(); return false; }
+            || retained.purgeHash !== must(w.journalRow, 'journalRow').purgeHash || canonicalJson(retained.ops) !== canonicalJson(w.ops))) { holdUnknown(); return false; }
         if (retained.uncertain === true || retained.stage === 'sent' || retained.stage === 'cancelled') {
             w.uncertain = true;
             w.sentAfter = retained.sentAfter;

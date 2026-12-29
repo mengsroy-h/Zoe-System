@@ -15,6 +15,7 @@ import { txReadServerValue, txRestUrl } from './tx-outcome';
 import type { BackendAuth, BackendDatabase, BackendSdk } from './backend-types';
 import { dbListenerViewIsStale } from './listener-health';
 import { quietFailure } from '../core/quiet';
+import { must } from '../core/check';
 
 type EvidenceFields = Record<string, unknown> & { id?: unknown; phase?: unknown; birth?: number; deletedAt?: number; trashId?: unknown; registryKey?: unknown };
 type EvidenceDoc = { r?: unknown; k: string; v: EvidenceFields };
@@ -101,9 +102,9 @@ async function listEvidence(owner: EvidenceOwner, root: string, field: string, b
         else if (value !== null) throw new Error('evidence:page');
     }
     if (!evidenceOwnerCurrent(owner)) throw new Error('evidence:session');
-    return { after: entries.length === EVIDENCE_SWEEP_BATCH ? (entries.at(-1) as [string, EvidenceFields])[0] : null,
+    return { after: entries.length === EVIDENCE_SWEEP_BATCH ? must(entries.at(-1), 'at')[0] : null,
         candidates: entries.filter(([key, value]) => EVIDENCE_KEY_RE.test(key) && value && typeof value === 'object' && !Array.isArray(value)
-            && Number.isFinite(value[field]) && (value[field] as number) < before) };
+            && Number.isFinite(value[field]) && value[field] < before) };
 }
 
 function viewHolds(list: readonly ({ id?: string } | null)[] | null | undefined, id: string) {

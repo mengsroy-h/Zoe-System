@@ -11,6 +11,7 @@ import { txReadServerValue, txRestUrl } from './tx-outcome';
 import type { PickupResetAppliedReceipt, PickupResetContext } from '../domain/statistics';
 import type { BackendAuth, BackendDatabase, BackendPickupResetRequest, BackendPickupResetResult, BackendSdk, CaughtFailure } from './backend-types';
 import { quietFailure, quietly } from '../core/quiet';
+import { must } from '../core/check';
 
 type ResetBackend = 'native' | 'supabase';
 type ResetAuthority = { tenant: string | null; backend: ResetBackend };
@@ -323,8 +324,8 @@ export async function resumePickupResetOutcomes() {
         const summary = { checked: 0, resolved: 0, held: false }, prefix = PREFIX + suffix(owner.scope, owner.uid);
         try {
             const keys: string[] = [];
-            for (let index = 0; index < (appLocalStore as Storage).length; index++) {
-                const key = (appLocalStore as Storage).key(index);
+            for (let index = 0; index < must(appLocalStore, 'appLocalStore').length; index++) {
+                const key = must(appLocalStore, 'appLocalStore').key(index);
                 if (key?.startsWith(prefix)) keys.push(key);
             }
             for (const key of keys) {

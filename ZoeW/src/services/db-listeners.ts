@@ -20,6 +20,7 @@ import { invalidateStaleNotifyViews, refreshNotifyRemovedView, renderRecentlyDel
 import type { BackendDatabase, BackendReference, BackendSdk } from './backend-types';
 import { runAutomaticDeletedCleanup } from '../domain/trash-purge';
 import { quietFailure } from '../core/quiet';
+import { must } from '../core/check';
 export { anyDbListenerViewIsStale, dbListenerViewIsStale, emptyViewMessage, viewCountText, viewIsMeasurable } from './listener-health';
 
 export const dbListenerReportedFailures = new Set();
@@ -95,7 +96,7 @@ function attachDailyArchive(listenerGeneration: number) {
         if (!owns()) return;
         if (!refs[kind]) { dailyWindow.archive[kind] = {}; return; }
         try {
-            const off = sdk.onValue(sdk.query(refs[kind] as BackendReference<DailyView>, sdk.orderByKey(), sdk.endBefore(from)), (snapshot) => {
+            const off = sdk.onValue(sdk.query(refs[kind], sdk.orderByKey(), sdk.endBefore(from)), (snapshot) => {
                 if (!owns()) return;
                 dailyWindow.archive[kind] = snapshot.val() || {};
                 applyDailyView(kind, true);
@@ -215,7 +216,7 @@ export function attemptDbListenerRecovery() {
     if (!firebaseState.dbListenersFailed) return;
     if (firebaseState.sessionExpiryCheck === 'expired' || firebaseState.sessionExpiryCheck === 'signed-out') return;
     if (!firebaseState.db || !firebaseState.fb || !firebaseState.auth || !firebaseState.auth.currentUser) { scheduleDbListenerRecovery(); return; }
-    if ((navigator.onLine as boolean) === false) { scheduleDbListenerRecovery(); return; }
+    if (navigator.onLine === false) { scheduleDbListenerRecovery(); return; }
     if (dbListenerResyncIsProgressing()) { scheduleDbListenerRecovery(); return; }
     const sinceLastAttempt = elapsedSince(firebaseState.lastDbListenerAttemptAt);
     if (sinceLastAttempt < DB_LISTENER_RETRY_MIN_GAP_MS) {
@@ -304,13 +305,13 @@ export function initDatabaseListeners() {
             if (val && !isNaN(val)) {
                 dataState.exchangeRateObservedVersion++;
                 dataState.exchangeRateRiel = parseParcelNumber(val);
-                try { (appLocalStore as Storage).setItem('zoew_exchange_rate', dataState.exchangeRateRiel as unknown as string); } catch (e) { quietFailure('db-listeners', e); }
+                try { must(appLocalStore, 'appLocalStore').setItem('zoew_exchange_rate', dataState.exchangeRateRiel as unknown as string); } catch (e) { quietFailure('db-listeners', e); }
                 noteDbListenerAlive('exchangeRate');
                 debouncedRenderAfterHistorySync();
             } else if (val === null || val === undefined) {
                 dataState.exchangeRateObservedVersion++;
                 dataState.exchangeRateRiel = 4100;
-                try { (appLocalStore as Storage).removeItem('zoew_exchange_rate'); } catch (e) { quietFailure('db-listeners', e); }
+                try { must(appLocalStore, 'appLocalStore').removeItem('zoew_exchange_rate'); } catch (e) { quietFailure('db-listeners', e); }
                 noteDbListenerAlive('exchangeRate');
                 debouncedRenderAfterHistorySync();
             } else {

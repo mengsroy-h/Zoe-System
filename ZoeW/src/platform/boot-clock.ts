@@ -1,4 +1,5 @@
 import { isNativeAndroid } from './native';
+import { failureOf } from '../core/check';
 
 export const BOOT_CLOCK_PLUGIN_NAME = 'ZoeBootClock';
 
@@ -17,7 +18,7 @@ export async function readNativeSleptMs(): Promise<number | null> {
         const sleptMs = (await bootClockPlugin.read())?.sleptMs;
         return typeof sleptMs === 'number' && Number.isFinite(sleptMs) && sleptMs >= 0 ? sleptMs : null;
     } catch (e) {
-        if ((e as { code?: unknown } | null)?.code === 'UNIMPLEMENTED') bootClockMissing = true;
+        if (failureOf(e).code === 'UNIMPLEMENTED') bootClockMissing = true;
         return null;
     }
 }

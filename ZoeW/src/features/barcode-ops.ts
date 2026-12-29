@@ -39,6 +39,7 @@ import { restoreClaimedItemToScanHistory, awaitReturnedItem, prepareCleanupTrash
 import { remarkCleanupCollectedKept } from '../domain/cleanup-collected';
 import { cleanupAdmissionMatches, cleanupPartialTrashId } from '../domain/cleanup-row';
 import { quietFailure, quietly } from '../core/quiet';
+import { must } from '../core/check';
 
 type RowFailure = { message?: string; txOutcome?: unknown; trashNotSent?: unknown } | null | undefined;
 type RowResult = BackendTransactionResult<ParcelRow> | null | undefined;
@@ -90,7 +91,7 @@ export function openViewListModal(id?: string) {
 
     ensureBarcodeArrayForItem(item);
 
-    uiState.viewListView = (item.barcodes as ParcelBarcode[]).map((b, idx) => {
+    uiState.viewListView = must(item.barcodes, 'barcodes').map((b, idx) => {
         const itemCod = parseParcelNumber(b.cod) || 0;
         const itemDod = parseParcelNumber(b.dod) || 0;
         const isBcClosed = b.isClosed || false;
@@ -328,7 +329,7 @@ async function finishRemoval(removal: Removal, result: RowResult, late: boolean)
     }
     dropRemovedFromView(removal, result as BackendTransactionResult<ParcelRow>);
 
-    const revenueScanDate = (removal.claimedParent as ParcelRow).scanDate || getFormattedDate();
+    const revenueScanDate = must(removal.claimedParent, 'claimedParent').scanDate || getFormattedDate();
     const itemToTrash = removalTrashOf(removal);
     removal.removalTrash = itemToTrash;
     dataState.deletedItems.unshift(itemToTrash);
@@ -423,7 +424,7 @@ function showRemovalRefused(removal: Removal, claim: Awaited<ReturnType<typeof c
 export async function removeSingleBarcode(itemId: string, barcodeCode: string, _callSiteTag?: string) {
     const confirmedByScan = arguments[2] === 'scan-confirmed' && uiState.scanRemoveInFlight &&
         uiState.scanRemoveInFlight.itemId === itemId && uiState.scanRemoveInFlight.barcodeCode === barcodeCode;
-    const confirmedScanToken = confirmedByScan ? (uiState.scanRemoveInFlight as NonNullable<typeof uiState.scanRemoveInFlight>).operationToken : null;
+    const confirmedScanToken = confirmedByScan ? must(uiState.scanRemoveInFlight, 'scanRemoveInFlight').operationToken : null;
     const { item, refused } = admitRemoval(itemId, barcodeCode, confirmedByScan);
     if (refused) return refused;
 
@@ -440,7 +441,7 @@ export async function removeSingleBarcode(itemId: string, barcodeCode: string, _
     try {
         removal.operation = beginCleanupOperation(itemId);
         await trashClaim.start();
-        removal.removalPickupContext = await capturePickupContext((item as ParcelRow).scanDate || getFormattedDate());
+        removal.removalPickupContext = await capturePickupContext(must(item, 'item').scanDate || getFormattedDate());
         if (!removeIsCurrent()) return 'stale';
         if (!removeClock.current()) return 'failed';
         const claim = await claimTrashBarcodes(itemId, claimToken, (current) => (barcodeEntriesOf(current.barcodes).some(({ barcode }) => barcode && barcode.code === barcodeCode) ? [barcodeCode] : []));
@@ -450,7 +451,7 @@ export async function removeSingleBarcode(itemId: string, barcodeCode: string, _
         removal.plannedSource = JSON.parse(JSON.stringify(claim.source));
         takeBarcodeFromRow(removal, JSON.parse(JSON.stringify(removal.plannedSource)));
         if (!removal.claimedBarcode) return 'missing';
-        const plannedPartial: DeletedParcelRow = { ...(removal.claimedParent as ParcelRow | null), barcodes: [removal.claimedBarcode as ParcelBarcode] };
+        const plannedPartial: DeletedParcelRow = { ...removal.claimedParent, barcodes: [removal.claimedBarcode] };
         if (!await prepareCleanupTrashGeneration({ ...plannedPartial, id: cleanupPartialTrashId(itemId, 'remove', plannedPartial), trashReason: 'remove' }, removal.operation, generationOwner) || !removeIsCurrent()) {
             if (removeIsCurrent()) showToast('⏳ ការដកកំពុងរង់ចាំការផ្ទៀងជំនាន់ធុងសំរាម។ សូម Sync រួចសាកម្ដងទៀត។');
             return removeIsCurrent() ? 'failed' : 'stale';
@@ -548,9 +549,9 @@ export async function applyBarcodeCloseChange(itemId: string, barcodeCode: strin
         ? { isClosed: freshB.isClosed, barcodeClosedAt: freshB.closedAt, barcodeClosedBy: freshB.closedBy, itemIsClosed: freshItem.isClosed, itemClosedAt: freshItem.closedAt, itemCallMark: freshItem.callMark, itemCallMarkTime: freshItem.callMarkTime }
         : null;
     const localUnchanged = !!(desiredClosed && previousState && previousState.isClosed && typeof previousState.barcodeClosedAt === 'number');
-    const closeStampFloor = freshB ? Math.max(Number(freshB.createdAt ?? (freshItem as ParcelRow).createdAt) || 0, barcodeSignBasis(freshB, freshItem)) : 0;
+    const closeStampFloor = freshB ? Math.max(Number(freshB.createdAt ?? must(freshItem, 'freshItem').createdAt) || 0, barcodeSignBasis(freshB, freshItem)) : 0;
     const pinnedCloseAt = desiredClosed && Number.isSafeInteger(opts.closedAt) && closeStampFloor > 0
-        && (opts.closedAt as number) >= closeStampFloor && (opts.closedAt as number) <= getServerNow() ? opts.closedAt as number : 0;
+        && opts.closedAt >= closeStampFloor && opts.closedAt <= getServerNow() ? opts.closedAt : 0;
     let pickupPhoneKey: string | null = null;
     let pickupScanDate: string | null | undefined = null;
     let pickupApplied: PickupApplied | null | undefined = null;
@@ -580,7 +581,7 @@ export async function applyBarcodeCloseChange(itemId: string, barcodeCode: strin
             applyBarcodeCloseState(freshB, desiredClosed, pickupJournal.closeTime());
             stampBarcodeCloser(freshB, localWasClosed, opts.closedBy);
         }
-        const allClosedLocal = (freshItem.barcodes as ParcelBarcode[]).every(b => b.isClosed);
+        const allClosedLocal = must(freshItem.barcodes, 'barcodes').every(b => b.isClosed);
         freshItem.isClosed = allClosedLocal;
         if (!allClosedLocal) delete freshItem.closedAt;
         else if (!(localUnchanged && itemWasClosedLocal)) freshItem.closedAt = latestBarcodeCloseStamp(freshItem, pickupJournal.closeTime() as number);
@@ -685,7 +686,7 @@ export async function applyBarcodeCloseChange(itemId: string, barcodeCode: strin
                 if (planned.kind === 'conflict') { basisHeld = true; return; }
                 serverPickupMarks = planned.marks;
                 serverCollectedKeys = [pickupBarcodeKey(barcodeCode)].filter(Boolean);
-                pickupScanDate = (currentItem as ParcelRow).scanDate;
+                pickupScanDate = must(currentItem, 'currentItem').scanDate;
                 serverApplied = true;
                 if (Array.isArray(planned.item?.barcodes)) planned.item.barcodes.forEach((bc) => {
                     if (!bc || bc.code !== barcodeCode) return;

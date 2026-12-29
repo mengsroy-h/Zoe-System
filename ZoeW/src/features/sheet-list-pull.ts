@@ -48,7 +48,7 @@ export async function pullSheetListToScanQueue() {
         if (!isPinFlowPending()) requestPinBeforeConfig(resumeInSameSession(pullSheetListToScanQueue), 'sheetListUnlock');
         return;
     }
-    if ((navigator.onLine as boolean) === false) { showToast('⚠️ ក្រៅបណ្ដាញ — មិនអាចទាញបញ្ជីពី Sheet បានទេ'); return; }
+    if (navigator.onLine === false) { showToast('⚠️ ក្រៅបណ្ដាញ — មិនអាចទាញបញ្ជីពី Sheet បានទេ'); return; }
     sheetListPullRunning = true;
     const ownerScope = liveShopScope();
     const ownerGeneration = firebaseState.authGeneration;

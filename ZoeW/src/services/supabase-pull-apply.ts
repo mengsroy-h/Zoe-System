@@ -6,9 +6,9 @@ import type { LiveState } from './supabase-live';
 import type { SbNode } from './supabase-types';
 
 type PullPatch = { p: string[]; v: SbNode };
-type PullRow = { r: string; k: string; v?: SbNode; s: number; d?: PullPatch[] };
+export type PullRow = { r: string; k: string; v?: SbNode; s: number; d?: PullPatch[] };
 export type PullReply = { rows: PullRow[]; seq: number; head?: number | null; reset?: boolean; more?: boolean; tenant?: string };
-export type ApplyPull = (res: PullReply | null | undefined) => asserts res is PullReply;
+export type ApplyPull = (res: PullReply) => void;
 
 export type PullTools = Pick<DocView, 'server' | 'answeredSeqs' | 'clearServerView' | 'putDocIn' | 'putDoc'> & { expectCacheTenant: (tenant: string | null) => void };
 
@@ -16,13 +16,12 @@ export function createPullApply(live: LiveState, tools: PullTools) {
     const { server, answeredSeqs, clearServerView, putDocIn, putDoc, expectCacheTenant } = tools;
 
     const seedFromCache = (rec: CachedDocs) => {
-        for (const d of rec.docs) putDoc(d[0], d[1], d[2] as SbNode, d[3]);
+        for (const d of rec.docs) putDoc(d[0], d[1], d[2], d[3]);
         live.cursor = rec.cursor;
         expectCacheTenant(rec.tenant);
     };
 
     const applyPull: ApplyPull = (res) => {
-        if (!res || !Array.isArray(res.rows)) throw new SbRpcError('bad pull response', 'bad_response', 0, '');
         if (res.reset) {
             if (!live.pullStage) live.pullStageFrom = live.cursor;
             live.pullStage = new Map();

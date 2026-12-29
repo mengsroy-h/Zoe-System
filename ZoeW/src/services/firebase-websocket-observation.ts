@@ -20,7 +20,7 @@ function observationIsCurrent(observation: Observation) {
     return websocketObservation === observation && firebaseState.db === observation.database && firebaseState.fb === observation.sdk
         && firebaseState.authGeneration === observation.epoch && firebaseState.auth?.currentUser?.uid === observation.uid
         && firebaseState.firebaseConfig?.databaseURL === observation.url && !isSupabaseConfig(firebaseState.firebaseConfig)
-        && !firebaseState.firebaseSdkUnavailable && (navigator.onLine as boolean) !== false;
+        && !firebaseState.firebaseSdkUnavailable && navigator.onLine !== false;
 }
 
 function stopObservation() {
@@ -50,7 +50,7 @@ export function watchFirebaseWebsocket(notify: () => void) {
     const uid = firebaseState.auth?.currentUser?.uid;
     const url = firebaseState.firebaseConfig?.databaseURL;
     if (!firebaseState.db || typeof firebaseState.fb?.ref !== 'function' || !uid || !url || isSupabaseConfig(firebaseState.firebaseConfig)
-        || firebaseState.firebaseSdkUnavailable || (navigator.onLine as boolean) === false) {
+        || firebaseState.firebaseSdkUnavailable || navigator.onLine === false) {
         stopObservation(); return;
     }
     if (websocketObservation && !observationIsCurrent(websocketObservation)) stopObservation();

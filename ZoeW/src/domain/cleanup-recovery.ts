@@ -22,7 +22,7 @@ export async function resumeCleanupJournalEntry(trashId: string, expectedTrash?:
     if ((Number.isSafeInteger(entry.pickupResetEpoch) || entry.pickupHold) && entry.pickupUid !== firebaseState.auth?.currentUser?.uid) return '';
     if (cleanupJournalScopeMismatch(entry)) return '';
     const generationOwner = captureTrashGenerationOwner();
-    if (!generationOwner || !firebaseState.isDatabaseConnected || (navigator.onLine as boolean) === false) return '';
+    if (!generationOwner || !firebaseState.isDatabaseConnected || navigator.onLine === false) return '';
     const collected = entry.stage === CLEANUP_STAGE_COLLECTED;
     const restoredStage = collected || entry.stage === CLEANUP_STAGE_FLIP || entry.stage === CLEANUP_STAGE_LEDGER;
     let restoreReceipt;

@@ -29,6 +29,7 @@ import { getLookupApiConfig } from '../services/lookup-mode';
 import type { BackendDatabase, BackendScanCommitItem, BackendScanCommitResult } from '../services/backend-types';
 import { SCAN_MONEY_MAX } from '../domain/parcel-number';
 import { quietFailure, quietly } from '../core/quiet';
+import { must } from '../core/check';
 
 type SavedQueue = { shop: string; uid: string; codes: unknown[] };
 type EvidenceRefusal = { code?: unknown; reason?: unknown };
@@ -438,7 +439,7 @@ function runScanQueueLookup(queuedRow: QueueEntry) {
 export function pumpScanQueueLookups() {
     stopPumpTimer();
     if (!ownerIsLive(owner) || !owner?.uid || !scanQueueActive()) return;
-    if ((navigator.onLine as boolean) === false) {
+    if (navigator.onLine === false) {
         if (entries.some((e) => e.state === 'wait' || e.state === 'retry')) pumpTimer = setTimeout(pumpScanQueueLookups, SCAN_QUEUE_OFFLINE_RECHECK_MS);
         return;
     }
@@ -557,7 +558,7 @@ export async function importScanQueue() {
         if (!stale.length) showToast(existing ? 'ℹ️ មានរួច ' + existing : 'ℹ️ គ្មានកញ្ចប់ដែលរកឃើញត្រូវបញ្ចូលទេ');
         return;
     }
-    if ((navigator.onLine as boolean) === false) {
+    if (navigator.onLine === false) {
         showToast('⚠️ ក្រៅបណ្ដាញ — មិនអាចបញ្ចូលបានទេ');
         return;
     }
@@ -693,7 +694,7 @@ export async function importScanQueue() {
             legacy.forEach((queuedRow) => {
                 const key = queuedRow.phone + '|' + today;
                 if (!lanes.has(key)) lanes.set(key, []);
-                (lanes.get(key) as QueueEntry[]).push(queuedRow);
+                must(lanes.get(key), 'get').push(queuedRow);
             });
             const laneList = Array.from(lanes.values());
             let next = 0;
@@ -761,7 +762,7 @@ export async function importScanQueue() {
                     const lane = laneList[next++];
                     for (const queuedRow of lane) {
                         if (stop) return;
-                        if ((navigator.onLine as boolean) === false) { stop = true; return; }
+                        if (navigator.onLine === false) { stop = true; return; }
                         const verdict = await runRow(queuedRow);
                         finished++;
                         if (current()) { progress(); publishScanQueue(false); }

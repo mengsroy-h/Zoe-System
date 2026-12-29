@@ -139,7 +139,7 @@ function pumpBatchScan() {
     }
     if (scanPathBusy()) return;
     if (uiState.entryScanMode !== run.mode) { endBatchScan('mode'); return; }
-    if (!run.scanner && (navigator.onLine as boolean) === false) { endBatchScan('offline'); return; }
+    if (!run.scanner && navigator.onLine === false) { endBatchScan('offline'); return; }
     while (run.index < run.queue.length) {
         const code = run.queue[run.index];
         run.index++;

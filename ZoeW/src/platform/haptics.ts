@@ -13,7 +13,7 @@ function hapticPulse(ms: number, strong: boolean): void {
         return;
     }
     try {
-        const nav = navigator as Navigator & { vibrate?: (pattern: number) => boolean };
+        const nav = navigator;
         if (typeof nav.vibrate === 'function') nav.vibrate(ms);
     } catch (e) { quietFailure('haptics', e); }
 }

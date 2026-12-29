@@ -9,6 +9,7 @@ import { nativeScanResults, scanQrReader } from './scan-formats';
 import { endAppLockExcuse, noteAppLockExcuse } from './app-lock-state';
 import { attachPalmSignStream, videoElement } from '../core/app-calls';
 import { quietFailure } from '../core/quiet';
+import { must } from '../core/check';
 type PalmPosition = { coords?: { latitude?: unknown; longitude?: unknown; accuracy?: unknown } | null; timestamp?: unknown } | null | undefined;
 type ExifEntry = { type: number; count: number; at: number };
 type PalmSignSymbol = { format?: string; text?: unknown; isValid?: boolean };
@@ -89,7 +90,7 @@ export function notePalmSignPosition(position: PalmPosition) {
     const accuracy = c ? Number(c.accuracy) : NaN;
     if (!isFinite(lat) || !isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return;
     if (isFinite(accuracy) && accuracy > PALM_SIGN_FIX_MAX_ACCURACY_M) return;
-    const taken = Number((position as { timestamp?: unknown }).timestamp);
+    const taken = Number(must(position, 'position').timestamp);
     if (taken > 0 && elapsedSince(taken) > PALM_SIGN_FIX_MAX_AGE_MS) return;
     palmSignLocation.fix = { lat, lng, at: Date.now() };
     setPalmSignLocationStatus('ready');
@@ -373,7 +374,7 @@ function drawPalmSignStamp(canvas: HTMLCanvasElement, lines: string[]) {
 }
 
 export function palmSignPickCode(results: unknown, match: PalmSignMatch) {
-    const valid = (Array.isArray(results) ? results as Array<PalmSignSymbol | null> : []).filter((r) => r && r.isValid !== false && String(r.text || '').trim()) as PalmSignSymbol[];
+    const valid = (Array.isArray(results) ? results : []).filter((r) => r && r.isValid !== false && String(r.text || '').trim()) as PalmSignSymbol[];
     for (const r of valid) {
         const known = match(String(r.text).trim());
         if (known) return known;
@@ -497,7 +498,7 @@ export function startPalmSignCamera(onScan: (code: string, photo: string) => voi
     void (async () => {
         try {
             initScanEngine();
-            const existing = scanState.currentStream as MediaStream | null;
+            const existing = scanState.currentStream;
             if (existing?.getVideoTracks().some((track) => track.readyState === 'live')) stream = existing;
             else {
                 owned = true;

@@ -55,11 +55,11 @@ function dbLivenessWaitOverdue(startedAt: number) {
 }
 
 export function connectionLooksOnline() {
-    return firebaseState.isDatabaseConnected && (navigator.onLine as boolean) !== false && !firebaseState.dbListenersFailed;
+    return firebaseState.isDatabaseConnected && navigator.onLine !== false && !firebaseState.dbListenersFailed;
 }
 
 export function connectionIsSettlingIn() {
-    if (firebaseState.isDatabaseConnected || (navigator.onLine as boolean) === false) return false;
+    if (firebaseState.isDatabaseConnected || navigator.onLine === false) return false;
     if (firebaseState.firebaseSdkUnavailable) return false;
     return firebaseState.reconnectWatchdogAttempt < CONNECTING_GRACE_ATTEMPTS;
 }
@@ -70,7 +70,7 @@ export function renderConnectionStatus() {
     const transportOnline = connectionLooksOnline() && viewState.connectionPhase !== 'unavailable';
     const pendingData = transportOnline && ['syncing', 'recovering', 'blocked'].includes(viewState.connectionPhase);
     const online = transportOnline && !pendingData;
-    const reconnecting = !online && firebaseState.isDatabaseConnected && firebaseState.dbListenersFailed && (navigator.onLine as boolean) !== false;
+    const reconnecting = !online && firebaseState.isDatabaseConnected && firebaseState.dbListenersFailed && navigator.onLine !== false;
     const settling = !online && !reconnecting && connectionIsSettlingIn();
     const prevStatus = viewState.connectionStatus;
     viewState.connectionStatus = online ? 'online' : ((reconnecting || settling || pendingData) ? 'connecting' : 'offline');
@@ -118,7 +118,7 @@ export function scheduleReconnectWatchdog() {
     const step = RECONNECT_WATCHDOG_STEPS_MS[Math.min(firebaseState.reconnectWatchdogAttempt, RECONNECT_WATCHDOG_STEPS_MS.length - 1)];
     firebaseState.reconnectWatchdogTimer = setTimeout(() => {
         firebaseState.reconnectWatchdogTimer = null;
-        if (firebaseState.isDatabaseConnected || (navigator.onLine as boolean) === false) { clearReconnectWatchdog(); return; }
+        if (firebaseState.isDatabaseConnected || navigator.onLine === false) { clearReconnectWatchdog(); return; }
         firebaseState.reconnectWatchdogAttempt++;
         renderConnectionStatus();
         forceDatabaseReconnect();
@@ -129,7 +129,7 @@ export function scheduleReconnectWatchdog() {
 export function nudgeDatabaseConnection() {
     if (!firebaseState.fb || !firebaseState.db || typeof firebaseState.fb.goOnline !== 'function') return;
     if (firebaseState.isDatabaseConnected) { try { firebaseState.fb.goOnline(firebaseState.db); } catch (e) { quietFailure('connection', e); } return; }
-    if ((navigator.onLine as boolean) === false) return;
+    if (navigator.onLine === false) return;
     forceDatabaseReconnect();
     scheduleReconnectWatchdog();
 }
@@ -141,12 +141,12 @@ function pendingDatabaseViewsAreProgressing() {
 
 export function databaseLivenessProbeAllowed() {
     if (!firebaseState.fb || !firebaseState.db || typeof firebaseState.fb.get !== 'function' || typeof firebaseState.fb.ref !== 'function') return false;
-    if (!firebaseState.isDatabaseConnected || (navigator.onLine as boolean) === false) return false;
+    if (!firebaseState.isDatabaseConnected || navigator.onLine === false) return false;
     return !pendingDatabaseViewsAreProgressing();
 }
 
 export function noteDatabaseLinkUnresponsive(reason?: string) {
-    if (!firebaseState.isDatabaseConnected || (navigator.onLine as boolean) === false) return false;
+    if (!firebaseState.isDatabaseConnected || navigator.onLine === false) return false;
     if (elapsedSince(firebaseState.lastDbLivenessCycleAt) < DB_LIVENESS_CYCLE_MIN_GAP_MS) return false;
     if (!canCycleDatabaseConnection() || !forceDatabaseReconnect()) return false;
     firebaseState.lastDbLivenessCycleAt = Date.now();
@@ -292,7 +292,7 @@ export function handleInfoListenerError(err: unknown, pathKey?: string) {
     firebaseState.infoListenersFailed = true;
     if (!pathKey || pathKey === INFO_LISTENER_KEY_CONNECTED) firebaseState.isDatabaseConnected = false;
     renderConnectionStatus();
-    if ((navigator.onLine as boolean) !== false) scheduleReconnectWatchdog();
+    if (navigator.onLine !== false) scheduleReconnectWatchdog();
     scheduleInfoListenerRecovery();
 }
 
@@ -356,7 +356,7 @@ export function attachInfoListeners() {
         else serverClockIsTrustworthy();
     };
     setServerClockRefresh(() => {
-        if (!current() || (navigator.onLine as boolean) === false) return;
+        if (!current() || navigator.onLine === false) return;
         if (native) void syncVerifiedTime();
         else forceDatabaseReconnect();
     });
@@ -379,7 +379,7 @@ export function attachInfoListeners() {
             resumePendingScanOperations();
             resumePriceOperations();
             remindUnfinishedRestoresSoon();
-        } else if ((navigator.onLine as boolean) !== false) {
+        } else if (navigator.onLine !== false) {
             scheduleReconnectWatchdog();
         }
         renderConnectionStatus();

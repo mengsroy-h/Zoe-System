@@ -195,7 +195,7 @@ export function clearCustomerDataTableCache() {
 
 export function customerTableIsTrusted() {
     if (!lookupState.customerDataTableRows) return false;
-    if ((navigator.onLine as boolean) === false) return true;
+    if (navigator.onLine === false) return true;
     return elapsedSince(lookupState.customerDataTableFetchedAt) < CUSTOMER_TABLE_TRUST_MS;
 }
 
@@ -245,7 +245,7 @@ export function seedCustomerTableFromImport(rows: unknown, mode: string, rowsAft
     autoLookupInFlight.forEach((run, key) => { if (mode === 'replace' || importedKeys.has(key)) lookupsSupersededByImport.set(key, run); });
     if (!records.length) return false;
     const keep = proof && proof.keep ? proof.keep : null;
-    const writerAdded = proof && Number.isFinite(proof.added) ? proof.added as number : null;
+    const writerAdded = proof && Number.isFinite(proof.added) ? proof.added : null;
     const hadTable = mode !== 'replace' && Array.isArray(lookupState.customerDataTableRows);
     const base: CustomerRow[] = hadTable ? lookupState.customerDataTableRows as CustomerRow[] : [];
     const baseComplete = hadTable && !lookupState.customerTableIsPartial;

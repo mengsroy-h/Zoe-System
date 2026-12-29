@@ -37,7 +37,7 @@ export function releaseStaleClearHistoryClaim(item: ParcelRow | null | undefined
     if (activeClearHistoryClaims.has(item.id)) return;
     if (staleClearClaimSweeps.has(item.id)) return;
     staleClearClaimSweeps.add(item.id);
-    const release = () => { staleClearClaimSweeps.delete((item as ParcelRow).id); };
+    const release = () => { staleClearClaimSweeps.delete(item.id); };
     dbOp(owner.sdk.runTransaction(owner.sdk.ref<ParcelRow>(owner.db, `zoew_scan_history_cod_dod/${item.id}`), (currentItem) => {
         if (!trashGenerationOwnerCurrent(owner) || !clock.current() || activeClearHistoryClaims.has(item.id)) return;
         if (rowOperationActive(currentItem)) return;

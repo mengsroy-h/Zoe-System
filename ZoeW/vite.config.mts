@@ -195,8 +195,8 @@ export default defineConfig({
                     groups: [
                         { name: 'preload-helper', test: /vite[\\/]preload-helper/, priority: 3 },
                         { name: 'react', test: /node_modules[\\/](react|react-dom|scheduler|@tanstack)[\\/]/, priority: 2 },
-                        { name: NATIVE_CHUNK, test: /node_modules[\\/]@(capacitor|capacitor-community|capgo)[\\/]|[\\/]src[\\/]platform[\\/]native-biometric/, priority: 1 },
-                        { name: engineChunkOf(path.join(ROOT, 'src/main.tsx')), test: ENGINE_RE, priority: 0 }
+                        { name: NATIVE_CHUNK, test: /node_modules[\\/]@(capacitor|capacitor-community|capgo)[\\/]|[\\/]src[\\/]platform[\\/]native-biometric/, priority: 0 },
+                        { name: engineChunkOf(path.join(ROOT, 'src/main.tsx')), test: ENGINE_RE, priority: 1 }
                     ]
                 }
             }

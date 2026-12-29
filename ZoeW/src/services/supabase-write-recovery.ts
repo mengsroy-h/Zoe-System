@@ -1,20 +1,23 @@
 import { REGISTRY_RELEASES_ROOT, registryPurgeIntent, registryPurgeReceiptMatches } from '../domain/registry-purge-proof';
 import { SCAN_OPERATIONS_ROOT } from '../domain/scan-protocol';
 import { scanTransportIntent, scanTransportReceipt } from '../domain/scan-transport-proof';
-import type { SbOp, SupabaseReplyDoc, SupabaseRpc, SupabaseSessionView, SupabaseWriteReply } from './supabase-types';
+import { readDocValue, readServerTime, readWriteReply } from './supabase-wire';
+import type { AppliedReply } from './supabase-sync';
+import type { PurgeReply } from './supabase-purge-rpc';
+import type { WriteReply } from './supabase-wire';
+import type { SbOp, SupabaseRpc, SupabaseSessionView } from './supabase-types';
 import type { LedgerJournalIntent } from '../domain/ledger';
 import type { WriteJournalIntent, WriteJournalRow } from './write-journal';
 import { SbNetworkError, SbRpcError } from './supabase-rtdb-nodes';
 import { sbReplayRefusalProvesUnsent, sbPurgeRefusalProvesUnsent, sbPlainCasRow } from './supabase-refusals';
 import { SB_OPS_PER_WRITE, SB_OP_REPLAY_SAFE_MS } from './supabase-limits';
 import { quietly } from '../core/quiet';
+import { failureOf } from '../core/check';
 
 type RecoveryIntent = WriteJournalIntent;
 type RecoveryRow = WriteJournalRow;
 type RetiredWrite = { owner: string; ops: SbOp[]; context: string };
 type RecoveryHooks = { onWriteRecovery?: (report: { blocked: number; retired?: RetiredWrite[] }) => void; onListenerError: (error: unknown) => void };
-type ReadReply = { docs?: SupabaseReplyDoc[] } | null | undefined;
-type PurgeReply = { purge: { outcome: string } };
 
 export function createRecoveryState(hooks: RecoveryHooks) {
     const companionRecoveries = new Map<string, () => boolean>();
@@ -79,7 +82,7 @@ export type WriteRecoveryTools = {
     neverSentRow: (row: RecoveryRow) => boolean;
     unsentRow: (row: RecoveryRow) => RecoveryRow;
     deltaRows: (scope: string, topic: string, intent: RecoveryIntent | undefined) => RecoveryRow[];
-    applyWriteResult: (res: SupabaseWriteReply) => void;
+    applyWriteResult: (res: AppliedReply) => void;
 };
 
 export function recoverWrites(view: WriteRecoveryView, state: RecoveryState, tools: WriteRecoveryTools) {
@@ -168,7 +171,7 @@ export function recoverWrites(view: WriteRecoveryView, state: RecoveryState, too
                             if (!writeJournal.remove(scope, topic, row.opId) && current()) state.block();
                             requestSync();
                         } else if (current()) {
-                            if ((error as { code?: unknown }).code === 'purge_context') state.block();
+                            if (failureOf(error).code === 'purge_context') state.block();
                             else holdRow(row);
                             hooks.onListenerError(error);
                         }
@@ -187,9 +190,9 @@ export function recoverWrites(view: WriteRecoveryView, state: RecoveryState, too
                 try {
                     const scan = scanTransportIntent(row.ops);
                     if (scan && topic === 'zoe:' + view.serverTenant) {
-                        const answer = await rpc<ReadReply>('zoe_read', { p_root: SCAN_OPERATIONS_ROOT, p_key: scan.operation.id });
+                        const answer = await rpc('zoe_read', { p_root: SCAN_OPERATIONS_ROOT, p_key: scan.operation.id });
                         if (!current()) return;
-                        const receipt = Array.isArray(answer?.docs) ? answer.docs.find(doc => doc.k === scan.operation.id)?.v : null;
+                        const receipt = readDocValue(answer, scan.operation.id);
                         const uid = scope.slice(scope.lastIndexOf('|') + 1);
                         if (scanTransportReceipt(scan, receipt, uid)) {
                             writeJournal.remove(scope, topic, row.opId);
@@ -200,8 +203,8 @@ export function recoverWrites(view: WriteRecoveryView, state: RecoveryState, too
                     const releasingUid = scope.slice(scope.lastIndexOf('|') + 1);
                     if (purge && topic === 'zoe:' + view.serverTenant && purge.receipts.every(receipt => receipt.releasedBy === releasingUid)) {
                         const receipts = await Promise.all(purge.receipts.map(async receipt => {
-                            const answer = await rpc<ReadReply>('zoe_read', { p_root: REGISTRY_RELEASES_ROOT, p_key: receipt.id });
-                            return Array.isArray(answer?.docs) ? answer.docs.find(doc => doc.k === receipt.id)?.v : null;
+                            const answer = await rpc('zoe_read', { p_root: REGISTRY_RELEASES_ROOT, p_key: receipt.id });
+                            return readDocValue(answer, receipt.id);
                         }));
                         if (!current()) return;
                         if (receipts.every((receipt, index) => registryPurgeReceiptMatches(purge.receipts[index], receipt))) {
@@ -218,8 +221,8 @@ export function recoverWrites(view: WriteRecoveryView, state: RecoveryState, too
                         else holdRow(row);
                         continue;
                     }
-                    let res: SupabaseWriteReply;
-                    try { res = await rpc('zoe_write', { p_op_id: row.opId, p_ops: row.ops }, undefined, false, row.topic); }
+                    let res: WriteReply;
+                    try { res = readWriteReply(await rpc('zoe_write', { p_op_id: row.opId, p_ops: row.ops }, undefined, false, row.topic)); }
                     catch (error) {
                         if (!(error instanceof SbRpcError) || error.status === 401 || error.message === 'forbidden') throw error;
                         if (!current()) return;
@@ -233,9 +236,9 @@ export function recoverWrites(view: WriteRecoveryView, state: RecoveryState, too
                         continue;
                     }
                     if (!current()) return;
-                    if (res && res.ok) applyWriteResult(res);
-                    else if (res && res.conflict && (sbPlainCasRow(row) || row.sentAfter > 0 && Number.isFinite(res.now)
-                        && res.now - row.sentAfter >= 0 && res.now - row.sentAfter <= SB_OP_REPLAY_SAFE_MS)) {
+                    const answeredAge = readServerTime(res.now) - row.sentAfter;
+                    if (res.ok) applyWriteResult(res);
+                    else if (res.conflict && (sbPlainCasRow(row) || row.sentAfter > 0 && answeredAge >= 0 && answeredAge <= SB_OP_REPLAY_SAFE_MS)) {
                         if (standaloneDeltaRow(row)) undecided = unsentRow(row);
                         else writeJournal.remove(scope, topic, row.opId);
                     } else if (standaloneDeltaRow(row)) undecided = row;

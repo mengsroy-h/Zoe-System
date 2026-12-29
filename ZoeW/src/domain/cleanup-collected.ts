@@ -30,7 +30,7 @@ export async function cleanupHistoryForRecovery(sourceId: unknown, trashItem?: C
         if (!owner || owner.db !== recoveryDatabase) return null;
         const proof = await cleanupCollectedRestoreProven(trashItem, owner, restoreReceipt);
         if (!proof || !current()) return null;
-        return Object.entries(proof.history).map(([id, value]) => ({ ...(value as object), id }));
+        return Object.entries(proof.history).map(([id, value]) => ({ ...value, id }));
     }
     try {
         const readNode = <T>(path: string): Promise<BackendSnapshot<T>> => {
@@ -140,7 +140,7 @@ export function holdCleanupPickup(entry: CleanupJournalRecord | null | undefined
 
 export async function cleanupPickupContext(entry: CleanupJournalRecord, date: string, isCurrent: CleanupCurrent, db?: BackendDatabase | null): Promise<CleanupPickupContext | null> {
     if (!isCurrent() || (db && db !== firebaseState.db) || cleanupJournalScopeMismatch(entry)) return null;
-    if (!firebaseState.isDatabaseConnected || (navigator.onLine as boolean) === false) {
+    if (!firebaseState.isDatabaseConnected || navigator.onLine === false) {
         holdCleanupPickup(entry, 'recovery-pending');
         return null;
     }

@@ -42,7 +42,7 @@ export function scrollerVisibleRect(el: Element, rect: ThumbRect): ThumbRect {
         const end = inner + node.clientHeight;
         top = Math.max(top, inner);
         bottom = Math.min(bottom, end);
-        for (const child of Array.from(node.children) as Element[]) {
+        for (const child of Array.from(node.children)) {
             if (child.contains(el) || window.getComputedStyle(child).position !== 'sticky') continue;
             const r = child.getBoundingClientRect();
             if (r.height > 0 && r.top > top && r.top < bottom && r.bottom >= end - 1) bottom = r.top;

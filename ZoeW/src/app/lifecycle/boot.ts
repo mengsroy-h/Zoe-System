@@ -144,7 +144,7 @@ function registerServiceWorker(scope: LifecycleScope): void {
         const SW_UPDATE_MIN_GAP_MS = 15 * 60 * 1000;
         let lastSwUpdateAt = Date.now();
         const throttledSwUpdate = () => {
-            if ((navigator.onLine as boolean) === false) return;
+            if (navigator.onLine === false) return;
             if (elapsedSince(lastSwUpdateAt) < SW_UPDATE_MIN_GAP_MS) return;
             lastSwUpdateAt = Date.now();
             reg.update().catch(quietly('boot'));

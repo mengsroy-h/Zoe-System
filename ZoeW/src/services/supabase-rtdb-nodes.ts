@@ -64,7 +64,7 @@ export function toCanonical(value: unknown, where: string, depth?: number): SbNo
     const kind = typeof value;
     if (kind === 'number') {
         if (!Number.isFinite(value)) throw new Error('Value contains NaN or Infinity in property \'' + where + '\'');
-        return value as number || 0;
+        return value || 0;
     }
     if (kind === 'string' || kind === 'boolean') return value as string | boolean;
     if (kind !== 'object') throw new Error('Value contains a ' + kind + ' in property \'' + where + '\'');

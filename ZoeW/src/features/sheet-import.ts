@@ -28,6 +28,7 @@ import { showToast } from '../ui/toast';
 import type { EncryptedSecret } from '../services/crypto';
 import { sheetImportCellToText } from './sheet-cells';
 import { deriveSheetImportKey } from './sheet-key';
+import { failureOf, failureText, must } from '../core/check';
 
 type SheetField = 'barcode' | 'dod' | 'cod' | 'phone';
 type SheetMapping = Record<SheetField, number>;
@@ -123,7 +124,7 @@ export async function decryptSheetImportSecret(encObj: Partial<EncryptedSecret> 
 
 export function readSheetImportStoredConfig(): SheetStoredConfig | null {
     try {
-        const raw = (appLocalStore as Storage).getItem(SHEET_IMPORT_STORE_KEY);
+        const raw = must(appLocalStore, 'appLocalStore').getItem(SHEET_IMPORT_STORE_KEY);
         if (!raw) return null;
         const parsed = JSON.parse(raw);
         return parsed && parsed.u && parsed.p && shopOwnsSetting(parsed, SHEET_IMPORT_STORE_KEY) ? parsed : null;
@@ -380,8 +381,9 @@ function runPreparedAppWrite_(kind: SheetWriteKind, payload: object, current: Sh
     return preparedSheetWrite_(kind, payload, { storage: appLocalStore, crypto, scope, current, responseCurrent,
         rpc: (step, body) => {
             if (step === 'status') return callSheetImportApi('status', {}, url, password);
-            if (step === 'prepare') return callSheetImportApi('prepareWrite', { request: { kind: (body as SheetWriteRequest).kind, payload: (body as SheetWriteRequest).payload, confirm: 'CLEAR' } }, url, password);
-            return (body as SheetWriteRequest).kind === 'clear' ? callSheetImportApi('clear', { confirm: 'CLEAR', intent: (body as SheetWriteRequest).intent }, url, password) : callSheetImportApi('import', { payload: { ...(body as SheetWriteRequest).payload, intent: (body as SheetWriteRequest).intent } }, url, password);
+            const write = must(body, 'sheet write');
+            if (step === 'prepare') return callSheetImportApi('prepareWrite', { request: { kind: write.kind, payload: write.payload, confirm: 'CLEAR' } }, url, password);
+            return write.kind === 'clear' ? callSheetImportApi('clear', { confirm: 'CLEAR', intent: write.intent }, url, password) : callSheetImportApi('import', { payload: { ...write.payload, intent: write.intent } }, url, password);
         } });
 }
 
@@ -389,7 +391,7 @@ export async function callSheetImportApi(action: string, extra: object | null | 
     const target = url || sheetImportState.sheetImportUrl;
     const secret = password === undefined ? sheetImportState.sheetImportPassword : password;
     if (!target) throw new Error('មិនទាន់កំណត់ URL ទេ');
-    if ((navigator.onLine as boolean) === false) throw new Error('ឧបករណ៍ក្រៅបណ្ដាញ — សូមភ្ជាប់អ៊ីនធឺណិតជាមុនសិន');
+    if (navigator.onLine === false) throw new Error('ឧបករណ៍ក្រៅបណ្ដាញ — សូមភ្ជាប់អ៊ីនធឺណិតជាមុនសិន');
     const payload = Object.assign({ action: action, password: secret }, extra || {});
     const writes = action === 'import' || action === 'clear';
     const unknownOutcome = (err: SheetWriteFailure) => {
@@ -487,7 +489,7 @@ export async function refreshSheetImportStatus() {
         return status;
     } catch (e) {
         if (!current()) return null;
-        setSheetImportMsg('siConfigMsg', (e as Error).message, 'bad');
+        setSheetImportMsg('siConfigMsg', failureText(e), 'bad');
         return null;
     }
 }
@@ -541,7 +543,7 @@ export async function saveSheetImportConfig() {
         showToast('✅ ការតភ្ជាប់ត្រឹមត្រូវ!');
     } catch (e) {
         if (!current()) return;
-        setSheetImportMsg('siConfigMsg', (e as Error).message, 'bad');
+        setSheetImportMsg('siConfigMsg', failureText(e), 'bad');
     } finally {
         if (sheetConfigOwner === owner) {
             sheetConfigOwner = null;
@@ -563,7 +565,7 @@ export function handleSheetImportFileInput(inputEl?: { files?: ArrayLike<File> |
 export function readSheetImportFileBuffer(file: Blob) {
     return new Promise<ArrayBuffer>((resolve, reject) => {
         const reader = new FileReader();
-        reader.onload = (evt) => resolve((evt.target as FileReader).result as ArrayBuffer);
+        reader.onload = (evt) => resolve(must(evt.target, 'target').result as ArrayBuffer);
         reader.onerror = () => reject(new Error('អានឯកសារមិនបានទេ'));
         reader.readAsArrayBuffer(file);
     });
@@ -574,7 +576,7 @@ export function sheetImportLibFailureMessage(e: { code?: unknown; message?: stri
         return 'ផ្ទុកឯកសារអាន Excel យូរពេក (បណ្តាញឆ្លើយមិនចេញ) — សូមសាកម្តងទៀត';
     }
     if (e && e.code === 'SCRIPT_LOAD_FAILED') {
-        return (navigator.onLine as boolean) === false
+        return navigator.onLine === false
             ? 'ឧបករណ៍ក្រៅបណ្ដាញ ហើយឯកសារអាន Excel មិនទាន់ចូល cache ទេ'
             : 'ផ្ទុកឯកសារអាន Excel មិនបានទេ — សូម Refresh ទំព័រម្តង';
     }
@@ -585,7 +587,7 @@ function readSheetImportWorkbook(bytes: Uint8Array, options: SheetReadOptions) {
     try {
         return XLSX.read(bytes, options);
     } catch (e) {
-        throw new Error(/password|encrypt/i.test(String((e as Error | null | undefined)?.message || e))
+        throw new Error(/password|encrypt/i.test(String(failureOf(e).message || e))
             ? 'ឯកសារនេះចាក់សោដោយពាក្យសម្ងាត់ — សូមដោះពាក្យសម្ងាត់ក្នុង Excel រួចជ្រើសម្តងទៀត'
             : 'ឯកសារនេះមិនមែនជា Excel ឬ CSV ឬឯកសារខូច — សូមជ្រើស .xlsx · .xls · .csv ម្តងទៀត', { cause: e });
     }
@@ -686,7 +688,7 @@ export async function applySheetImportHeaderRow() {
         }
     } catch (e) {
         if (generation !== sheetPrepareGeneration) return;
-        setSheetImportMsg('siMapMsg', (e as Error).message, 'bad');
+        setSheetImportMsg('siMapMsg', failureText(e), 'bad');
     }
     sheetPreparePending = false;
     renderSheetImportPreview();
@@ -784,7 +786,7 @@ export function renderSheetImportPreview() {
     if (duplicates) addSheetImportChip(chips, 'ស្ទួនក្នុងឯកសារ ' + duplicates, 'warn');
     patchSheetImportView({
         chips: chips,
-        previewRows: usable.slice(0, SHEET_IMPORT_PREVIEW_ROWS).map((r) => [r[0], (r[1] as number).toFixed(2), (r[2] as number).toFixed(2), r[3]])
+        previewRows: usable.slice(0, SHEET_IMPORT_PREVIEW_ROWS).map((r) => [r[0], must(r[1], 'r').toFixed(2), must(r[2], 'r').toFixed(2), r[3]])
     });
     showSheetImportPart('siPreviewWrap', usable.length > 0);
     viewState.siImportBtnDisabled = usable.length === 0 || sheetPreparePending;

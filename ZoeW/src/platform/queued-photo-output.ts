@@ -1,6 +1,7 @@
 import { downloadObjectUrl } from './document-io';
 import { isNativeApp } from './native';
 import { endAppLockExcuse, noteAppLockExcuse } from '../services/app-lock-state';
+import { failureOf } from '../core/check';
 
 const nativePaths = new Set<string>();
 
@@ -36,7 +37,7 @@ export async function saveOriginalQueuedPhoto(base64: string, filename: string, 
     try {
         let exists = false;
         try { await Filesystem.stat({ path, directory: Directory.Cache }); exists = true; }
-        catch (error) { if ((error as { code?: string })?.code !== 'OS-PLUG-FILE-0008') throw error; }
+        catch (error) { if (failureOf(error).code !== 'OS-PLUG-FILE-0008') throw error; }
         if (!isCurrent()) return 'stale';
         if (exists) {
             const cached = await Filesystem.readFile({ path, directory: Directory.Cache });
@@ -61,7 +62,7 @@ export async function saveOriginalQueuedPhoto(base64: string, filename: string, 
                         result = isCurrent() ? 'shared' : 'stale';
                     } catch (error) {
                         if (!isCurrent()) result = 'stale';
-                        else if (/cancel/i.test(String((error as { message?: unknown })?.message || ''))) result = 'cancelled';
+                        else if (/cancel/i.test(String(failureOf(error).message || ''))) result = 'cancelled';
                         else throw error;
                     } finally {
                         endAppLockExcuse(excuse);

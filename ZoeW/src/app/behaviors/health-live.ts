@@ -51,7 +51,7 @@ export function watchHealthCheck() {
     };
     const invalidate = (clearPalm = false) => {
         invalidateHealthCheck(clearPalm);
-        uiState.healthRows = [(navigator.onLine as boolean) === false ? healthNetworkRow()
+        uiState.healthRows = [navigator.onLine === false ? healthNetworkRow()
             : untilAllowed() > HEALTH_CHANGE_DEBOUNCE_MS ? healthWaitingRow() : healthPendingRow()];
         uiState.healthAdvice = null;
     };

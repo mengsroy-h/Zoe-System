@@ -16,7 +16,7 @@ export interface LockerListView {
 }
 
 export function LockerListTableBody() {
-    const view = useStoreFields(uiState, LOCKER_LIST_FIELDS).lockerListView as LockerListView | null;
+    const view = useStoreFields(uiState, LOCKER_LIST_FIELDS).lockerListView;
     if (!view || !view.rows.length) return null;
     return (
         <>

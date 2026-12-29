@@ -9,7 +9,7 @@ export interface CustomerTableView {
 
 export function CustomerTableBody() {
     useStore(lookupState);
-    const view = lookupState.customerTableView as CustomerTableView | null;
+    const view = lookupState.customerTableView;
     if (!view) return null;
     if (view.empty !== null) {
         return (

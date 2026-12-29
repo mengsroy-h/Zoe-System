@@ -38,7 +38,7 @@ describe('Deep Audit Wave 5: SW, ZoeKeyGen, CDP, Android & QA Checkers', () => {
 
     it('W5-2: ZoeW sw.ts & ZoeKeyGen sw.js delete partial cache on install failure and skip trailing-slash keys in revalidateShell', async () => {
         const zoewSw = fs.readFileSync(path.join(ROOT, 'ZoeW/src/sw/sw.ts'), 'utf8');
-        expect(zoewSw).toContain('.catch((err) => (typeof caches.delete === \'function\' ? caches.delete(CACHE_VERSION).catch(() => {}) : Promise.resolve()).then(() => Promise.reject(err)))');
+        expect(zoewSw).toContain('.catch((err) => (typeof caches.delete === \'function\' ? caches.delete(CACHE_VERSION).catch(quiet) : Promise.resolve()).then(() => Promise.reject(err)))');
         expect(zoewSw).toContain('if (/\\.(?:html|js|css|wasm)$/i.test(key) || /\\/$/.test(key)) return Promise.resolve();');
 
         const keygenSwPath = path.join(ROOT, 'ZoeKeyGen/sw.js');

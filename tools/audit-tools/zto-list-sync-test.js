@@ -1058,7 +1058,7 @@ function firstBody(requests) {
         sandbox.globalThis = sandbox;
         try {
             vm.createContext(sandbox);
-            vm.runInContext(require('./react-view').quietRuntime(APP_SRC), sandbox);
+            vm.runInContext(require('./react-view').leafRuntime(APP_SRC), sandbox);
             installListClockFixture(sandbox);
             vm.runInContext(require('./react-view').moduleRuntime(ROOT, APP_SRC, ['src/domain/barcode-key.ts', { path: 'src/domain/origin-hold.ts', expose: ['originText', 'originCountry', 'originHoldMs'] }]).code, sandbox);
             vm.runInContext(NEEDED_CONSTS.join('\n') + '\n' + parts.join('\n')
@@ -1260,7 +1260,7 @@ function firstBody(requests) {
         let seen = null;
         try {
             vm.createContext(rctx);
-            vm.runInContext(require('./react-view').quietRuntime(APP_SRC), rctx);
+            vm.runInContext(require('./react-view').leafRuntime(APP_SRC), rctx);
             vm.runInContext(require('./react-view').moduleRuntime(ROOT, APP_SRC, ['src/domain/barcode-key.ts']).code, rctx);
             vm.runInContext(reactRuntime(APP_SRC, { context: rctx }), rctx);
             vm.runInContext(refreshFn + '\nglobalThis.__refresh = refreshZtoListSyncUi;', rctx);
@@ -1596,7 +1596,7 @@ function firstBody(requests) {
         let runImport = null;
         try {
             vm.createContext(box);
-            vm.runInContext(require('./react-view').quietRuntime(APP_SRC), box);
+            vm.runInContext(require('./react-view').leafRuntime(APP_SRC), box);
             installListClockFixture(box);
             vm.runInContext(require('./react-view').moduleRuntime(ROOT, APP_SRC, [
                 'src/domain/barcode-key.ts', 'src/core/storage.ts', 'src/core/shop-scope.ts',
@@ -2507,7 +2507,7 @@ function firstBody(requests) {
         let runEntry = null;
         try {
             vm.createContext(ebox);
-            vm.runInContext(require('./react-view').quietRuntime(APP_SRC), ebox);
+            vm.runInContext(require('./react-view').leafRuntime(APP_SRC), ebox);
             installListClockFixture(ebox);
             vm.runInContext(require('./react-view').moduleRuntime(ROOT, APP_SRC, ['src/domain/barcode-key.ts']).code, ebox);
             vm.runInContext(scanEvidenceRuntime(ROOT, APP_SRC) + '\n' + entryConsts.join('\n') + '\n' + entryParts.join('\n')
@@ -2597,7 +2597,7 @@ function firstBody(requests) {
             getServerNow: () => vbox.__now, refreshCurrentHistoryView() {}, showToast() {}, updateRecentPhonesList() {}, viewState: {} };
         vbox.window = vbox; vbox.globalThis = vbox;
         vm.createContext(vbox);
-        vm.runInContext(require('./react-view').quietRuntime(APP_SRC), vbox);
+        vm.runInContext(require('./react-view').leafRuntime(APP_SRC), vbox);
             installListClockFixture(vbox);
         const fakeSource = fs.readFileSync(path.join(__dirname, 'duplicate-money-test.js'), 'utf8');
         const bootStart = fakeSource.indexOf('const BOOT = function'), bootEnd = fakeSource.indexOf('function seedEmpty()');

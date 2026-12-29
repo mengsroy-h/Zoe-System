@@ -150,7 +150,7 @@ export function claimBarcodeCloser<T extends MaybeBarcode>(barcode: T, by: unkno
 
 export function latestBarcodeCloseStamp(item: BarcodeHolder, at: number) {
     return barcodeEntriesOf(item?.barcodes).reduce((latest, { barcode }) =>
-        barcode?.isClosed === true && Number.isSafeInteger(barcode.closedAt) && (barcode.closedAt as number) > latest ? barcode.closedAt as number : latest, at);
+        barcode?.isClosed === true && Number.isSafeInteger(barcode.closedAt) && barcode.closedAt > latest ? barcode.closedAt : latest, at);
 }
 
 export function settleRemovedRow<T extends DeletedParcelRow>(row: T): T {
@@ -244,7 +244,7 @@ export function stampTrashPolicy<T extends TrashPolicyView>(item: T, mode = 'loc
     if (!item || typeof item !== 'object') return item as T & TrashPolicyStamp;
     if (!item.trashMode) item.trashMode = mode;
     if (item.trashMode === 'palm' && item.trashReason === 'pickup' || barcodeEntriesOf(item.barcodes).some(({ barcode }) => barcodeZtoSigned(barcode))) item.restoreBlocked = true;
-    return item as T & TrashPolicyStamp;
+    return item;
 }
 
 export function itemAbandonRipeAt(item: Pick<ParcelRow, 'barcodes'> | null | undefined, parentCreatedAt: number, now: number, holdOf: (barcode: ParcelBarcode) => number = (_barcode) => ABANDON_AGE_MS) {

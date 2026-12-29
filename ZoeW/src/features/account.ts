@@ -121,7 +121,7 @@ export async function checkInviteWithServer(invite: string) {
     const app = accountApp();
     if (!app) return 'unknown';
     try {
-        const res = await (firebaseState.fb as unknown as AccountSdk).registerAccount(app, { invite, check: true });
+        const res = await (firebaseState.fb as AccountSdk).registerAccount(app, { invite, check: true });
         const code = res && res.body && typeof res.body.code === 'string' ? res.body.code : '';
         if (code === 'invite-usable') return 'usable';
         if (code === 'invite-invalid') return 'used';
@@ -197,7 +197,7 @@ async function callAccountFunction(kind: AccountKind, body: Record<string, unkno
     const app = accountApp();
     if (!app) return { ok: false, code: 'server-unconfigured' };
     try {
-        const res = kind === 'register' ? await (firebaseState.fb as unknown as AccountSdk).registerAccount(app, body) : await (firebaseState.fb as unknown as AccountSdk).resetPassword(app, body);
+        const res = kind === 'register' ? await (firebaseState.fb as AccountSdk).registerAccount(app, body) : await (firebaseState.fb as AccountSdk).resetPassword(app, body);
         if (res?.status === 429) return { ok: false, code: 'rate-limited' };
         const out: Record<string, unknown> = res && res.body && typeof res.body === 'object' ? res.body : {};
         if (out.code === 'account-outcome-unknown') return { ok: false, code: unknownAccountOutcome(kind) };

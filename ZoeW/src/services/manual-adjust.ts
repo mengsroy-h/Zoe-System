@@ -7,6 +7,7 @@ import { showToast } from '../core/app-calls';
 import type { LedgerMap } from '../domain/ledger';
 import type { LedgerBucketView, LedgerTotals } from '../domain/statistics';
 import type { BackendSdk, BackendUpdateProof, CaughtFailure, LiveBackend } from './backend-types';
+import { failureOf } from '../core/check';
 
 type AdjustRecord = LedgerBucketView | null | undefined;
 type AdjustOp = { p: string[]; v?: { '.sv'?: { increment?: unknown } } | null };
@@ -81,8 +82,8 @@ export async function commitManualAdjustment(scanDate: string, cod: number, dod:
             return { ok: whole };
         } catch (error) {
             if (!current()) return { ok: false, stale: true };
-            if (!sent || (error as CaughtFailure)?.txOutcome === 'not-applied' || (error as CaughtFailure)?.code === 'write_journal_unavailable') return { ok: false };
-            if (!/permission[_ ]denied/i.test(String((error as CaughtFailure)?.code || (error as CaughtFailure)?.message))) return { ok: false, pending: true };
+            if (!sent || failureOf(error).txOutcome === 'not-applied' || failureOf(error).code === 'write_journal_unavailable') return { ok: false };
+            if (!/permission[_ ]denied/i.test(String(failureOf(error).code || (error as CaughtFailure)?.message))) return { ok: false, pending: true };
         }
     }
     return { ok: false };

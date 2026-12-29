@@ -5,7 +5,7 @@ import { useStoreValue } from '../../hooks/useStore';
 export interface MoreMenuItem { label: string; action: string; args?: string[]; cls?: string }
 
 export function MoreMenuContent() {
-    const items = useStoreValue(uiState, (s) => s.moreMenuItems) as MoreMenuItem[] | null;
+    const items = useStoreValue(uiState, (s) => s.moreMenuItems);
     if (!items) return null;
     return (
         <>

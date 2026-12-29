@@ -36,6 +36,7 @@ import { SCAN_MONEY_MAX } from '../domain/parcel-number';
 import { warmZtoLookupProxyNow } from '../core/app-calls';
 import type { ScanConfirmationOutcome, ScanReport, ManualScanFill } from '../core/scan-report';
 import { quietFailure, quietly } from '../core/quiet';
+import { failureOf, must } from '../core/check';
 
 type HeldAnswer = { phone?: unknown; cod?: unknown; dod?: unknown } | null | undefined;
 type ScanFailure = CaughtFailure & { scanReleaseHandled?: boolean; scanSettlement?: Promise<unknown> | null };
@@ -328,7 +329,7 @@ function announceServerSave(save: ServerSave, outcome: ServerScanOutcome, heldAn
 }
 
 function startServerSave(save: ServerSave) {
-    const { evidence, phone, locker, current } = save, sdk = (evidence as PendingScanHandle).sdk;
+    const { evidence, phone, locker, current } = save, sdk = must(evidence, 'evidence').sdk;
     if (!sdk || sdk.__supabase !== true || typeof sdk.commitScanOperations !== 'function') return null;
     return commitScanOnServer(evidence as PendingScanHandle, phone, locker, 0, current);
 }
@@ -341,7 +342,7 @@ function followLateServerSave(save: ServerSave, serverSave: Promise<ServerScanOu
     serverSave.then((late) => {
         if (!current()) return;
         const notSent = late === null && finishPendingScan(evidence, 'not-started');
-        if (notSent) returnCancelledScan((evidence as PendingScanHandle).record);
+        if (notSent) returnCancelledScan(must(evidence, 'evidence').record);
         announceServerSave(save, notSent ? 'refused' : late, heldAnswer);
     }, quietly('scan-action'));
     closeModal('phoneModal');
@@ -370,7 +371,7 @@ function scanClaimRefused(save: ServerSave, claim: string) {
     const { barcode, evidence } = save;
     if (claim === 'taken') {
         save.outcome = 'skipped';
-        if ((evidence as PendingScanHandle).record.v !== 2) finishPendingScan(evidence, 'not-started');
+        if (must(evidence, 'evidence').record.v !== 2) finishPendingScan(evidence, 'not-started');
         rejectScanAndRefocus(scanTakenText(barcode));
         return true;
     }
@@ -394,8 +395,8 @@ function markScanClaimed(save: ServerSave) {
 function rollbackFailedSave(save: ServerSave, error?: unknown) {
     const { barcode, evidence, current } = save;
     if (!current()) return;
-    if ((evidence as PendingScanHandle).record.v === 2) { cancelScanOperation(evidence as PendingScanHandle); return; }
-    if (save.claim === 'claimed' && !(error as ScanFailure | null | undefined)?.scanReleaseHandled) releaseBarcodesInRegistry([barcode]);
+    if (must(evidence, 'evidence').record.v === 2) { cancelScanOperation(evidence as PendingScanHandle); return; }
+    if (save.claim === 'claimed' && !failureOf(error).scanReleaseHandled) releaseBarcodesInRegistry([barcode]);
     dropOptimisticBarcode(barcode);
     refreshCurrentHistoryView();
 }
@@ -411,7 +412,7 @@ function followLateSave(save: ServerSave, savePromise: Promise<unknown>, heldAns
     }, (lateErr) => {
         if (!current()) return;
         rollbackFailedSave(save, lateErr);
-        if (!(lateErr as ScanFailure | null | undefined)?.scanSettlement) showToast(`⚠️ រក្សាទុក (${barcode}) បរាជ័យ! សូមស្កេនម្ដងទៀត។`);
+        if (!failureOf(lateErr).scanSettlement) showToast(`⚠️ រក្សាទុក (${barcode}) បរាជ័យ! សូមស្កេនម្ដងទៀត។`);
         if (window.ZoeErrors) ZoeErrors.capture(lateErr, { zone: 'data', context: 'savePhoneAndSave late write' });
     });
     showToast(`⏳ កំពុងរក្សាទុក (${barcode})… សូមកុំស្កេនម្ដងទៀត។`);
@@ -654,7 +655,7 @@ export function addOrUpdateEntry(barcode: string, phone: string, cod: number, do
                 let otherCopy = false;
                 for (const root of roots) {
                     if (!root || typeof root !== 'object') continue;
-                    for (const id of Object.keys(root)) for (const { barcode: b } of barcodeEntriesOf(root[id] && (root[id] as ParcelRow).barcodes)) {
+                    for (const id of Object.keys(root)) for (const { barcode: b } of barcodeEntriesOf(root[id] && root[id].barcodes)) {
                         if (!b || b.code !== barcode) continue;
                         if (Number(b.createdAt) === currentTimeMillis) return 'moved';
                         otherCopy = true;
@@ -674,7 +675,7 @@ export function addOrUpdateEntry(barcode: string, phone: string, cod: number, do
             }, () => 'unread');
         const settleScanLater = (gap: number) => { setTimeout(() => {
             if (!scanIsCurrent()) return;
-            if ((navigator.onLine as boolean) === false) { settleScanLater(SCAN_SETTLE_READ_GAP_MS); return; }
+            if (navigator.onLine === false) { settleScanLater(SCAN_SETTLE_READ_GAP_MS); return; }
             readScanOutcome(TX_ROOT_READ_TIMEOUT_MS).then((state) => {
                 if (!scanIsCurrent()) return;
                 if (state === 'unread') { settleScanLater(Math.min(gap * 2, TX_OUTCOME_MAX_GAP_MS)); return; }
@@ -688,7 +689,7 @@ export function addOrUpdateEntry(barcode: string, phone: string, cod: number, do
             });
         }, gap); };
         const decideScanOutcome = (tries: number): Promise<string> => readScanOutcome().then((state) => {
-            if (state !== 'unread' || tries <= 1 || !scanIsCurrent() || (navigator.onLine as boolean) === false) return state;
+            if (state !== 'unread' || tries <= 1 || !scanIsCurrent() || navigator.onLine === false) return state;
             return new Promise((resolve) => setTimeout(resolve, SCAN_SETTLE_READ_GAP_MS)).then(() => decideScanOutcome(tries - 1));
         });
         return decideScanOutcome(SCAN_SETTLE_READ_TRIES)

@@ -1,6 +1,7 @@
 import { SB_WRITE_LOCK_PREFIX } from './supabase-limits';
 import { disconnectError, firebaseLikeError } from './supabase-rtdb-nodes';
 import type { LiveState } from './supabase-live';
+import { deferred } from '../core/deferred';
 
 export function createWriteLocks(live: Pick<LiveState, 'closed'>) {
     const liveWriteIds = new Set<string>();
@@ -13,11 +14,10 @@ export function createWriteLocks(live: Pick<LiveState, 'closed'>) {
         liveWriteIds.add(opId);
         const locks = webLocks();
         if (!locks || writeLocks.has(opId)) return;
-        let release: (() => void) | undefined;
-        const held = new Promise<void>((resolve) => { release = resolve; });
+        const { promise: held, resolve: release } = deferred();
         let granted = false;
         return new Promise<void>((resolve, reject) => {
-            writeLocks.set(opId, () => { (release as () => void)(); if (!granted) reject(disconnectError()); });
+            writeLocks.set(opId, () => { release(); if (!granted) reject(disconnectError()); });
             try {
                 locks.request(SB_WRITE_LOCK_PREFIX + opId, () => {
                     if (live.closed || !liveWriteIds.has(opId)) { reject(disconnectError()); return; }
@@ -47,8 +47,7 @@ export function createWriteLocks(live: Pick<LiveState, 'closed'>) {
             liveWriteIds.add(opId);
             return true;
         }
-        let release: (() => void) | undefined;
-        const held = new Promise<void>((resolve) => { release = resolve; });
+        const { promise: held, resolve: release } = deferred();
         let released: Promise<void>;
         const granted = await new Promise<boolean>((resolve, reject) => {
             try {
@@ -57,9 +56,9 @@ export function createWriteLocks(live: Pick<LiveState, 'closed'>) {
             } catch (e) { reject(e); }
         });
         if (!granted) return false;
-        if (liveWriteIds.has(opId)) { (release as unknown as () => void)(); return false; }
+        if (liveWriteIds.has(opId)) { release(); return false; }
         liveWriteIds.add(opId);
-        writeLocks.set(opId, () => { (release as () => void)(); return released; });
+        writeLocks.set(opId, () => { release(); return released; });
         return true;
     };
 

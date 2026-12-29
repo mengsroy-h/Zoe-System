@@ -82,7 +82,7 @@ function CameraBox() {
                             max={range ? range.max : 1}
                             step={range ? range.step : 0.1}
                             defaultValue="1"
-                            onInput={(e) => applyCameraZoomFromSlider((e.currentTarget as HTMLInputElement).value)}
+                            onInput={(e) => applyCameraZoomFromSlider(e.currentTarget.value)}
                         />
                     </div>
                     <button

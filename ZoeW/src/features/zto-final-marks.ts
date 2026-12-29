@@ -76,7 +76,7 @@ export function explainZtoReopenLock(itemId?: string) {
 export function trashZtoTerminalDecision(item: MarkedRow): 'signed' | 'returned' | '' {
     const decision = item?.ztoTerminalDecision;
     if (decision !== 'signed' && decision !== 'returned') return '';
-    return decision === 'signed' || (item as DeletedParcelRow).restoreBlocked === true || barcodeEntriesOf((item as DeletedParcelRow).barcodes).some(({ barcode }) => barcodeZtoSigned(barcode))
+    return decision === 'signed' || item?.restoreBlocked === true || barcodeEntriesOf(item?.barcodes).some(({ barcode }) => barcodeZtoSigned(barcode))
         ? 'signed' : 'returned';
 }
 
@@ -90,7 +90,7 @@ export function trashZtoStatusEnrichment(item: MarkedRow) {
 
 export function trashRestoreBlockOf(item: MarkedRow, evidenceOnly?: boolean) {
     const stamped = trashZtoFinalBlock(item);
-    if (stamped && (stamped !== 'returned' || (item as DeletedParcelRow).restoreBlocked === true)) return stamped;
+    if (stamped && (stamped !== 'returned' || item?.restoreBlocked === true)) return stamped;
     const barcodes = barcodeEntriesOf(item?.barcodes).map(({ barcode }) => barcode).filter(Boolean);
     if (barcodes.some((b) => barcodeVerdictSigned(b, item))) return 'signed';
     const decision = trashZtoTerminalDecision(item);

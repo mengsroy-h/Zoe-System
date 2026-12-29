@@ -9,6 +9,7 @@ import { assertPickupResetApplied, pickupResetBoundReceipt, pickupResetCasOf, pi
 import type { PickupDayView, PickupResetAppliedReceipt } from '../domain/statistics';
 import type { BackendPickupResetRequest, BackendPickupResetResult, BackendReference, BackendResetOwner, BackendSdk, BackendSnapshot, BackendTransactionResult, BackendUpdater, CaughtFailure } from './backend-types';
 import { quietFailure } from '../core/quiet';
+import { failureOf, must } from '../core/check';
 
 type TxOutcome = 'applied' | 'not-applied' | 'unknown';
 type TxResolution = { outcome: TxOutcome; server: unknown; committed?: unknown };
@@ -149,7 +150,7 @@ export async function txResolveOutcome(restUrl: string, sentValue: unknown, prio
             await txDelay(gap);
             if (!current()) break;
         }
-        if ((navigator.onLine as boolean) === false) {
+        if (navigator.onLine === false) {
             gap = TX_OUTCOME_RETRY_GAP_MS;
             continue;
         }
@@ -240,7 +241,7 @@ export function txTrackResolving(key: string, error: CaughtFailure) {
     }
     entries.add(entry);
     return () => {
-        (open as () => void)();
+        must(open, 'open')();
         const live = txResolvingPaths.get(key);
         if (!live) return;
         live.delete(entry);
@@ -477,7 +478,7 @@ export async function executeNativePickupReset(sdk: BackendSdk, ref: BackendRefe
         if (release) release();
         const status = await nativePickupResetRead(ref, bound.original, current, owner);
         if (status.outcome === 'applied') return { committed: true, pickupReset: status.pickupReset, txOutcome: 'applied' };
-        const lostReply = (error as CaughtFailure)?.txOutcome === 'unknown' || /^(?:disconnect|DISCONNECT)$/.test(String((error as CaughtFailure)?.code || (error as CaughtFailure)?.message || ''));
+        const lostReply = failureOf(error).txOutcome === 'unknown' || /^(?:disconnect|DISCONNECT)$/.test(String(failureOf(error).code || failureOf(error).message || ''));
         throw status.atBasis && !lostReply ? resetRefused(error) : resetUnknown(error);
     }
     if (release) release();

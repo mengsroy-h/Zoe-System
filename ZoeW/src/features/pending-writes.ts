@@ -72,7 +72,7 @@ export async function resolvePriceOperations() {
         showToast('ℹ️ គ្មានការកែតម្លៃដែលជាប់ទេ');
         return false;
     }
-    if (!firebaseState.isDatabaseConnected || (navigator.onLine as boolean) === false) {
+    if (!firebaseState.isDatabaseConnected || navigator.onLine === false) {
         showToast('⚠️ ត្រូវភ្ជាប់ Server មុន ដើម្បីអានការកែតម្លៃដែលជាប់ — សូមភ្ជាប់បណ្តាញ រួចសាកម្ដងទៀត');
         return false;
     }
@@ -97,7 +97,7 @@ export async function resolveScanEvidence() {
         showToast('ℹ️ គ្មានភស្តុតាងស្កេនរង់ចាំទេ');
         return false;
     }
-    if (!firebaseState.isDatabaseConnected || (navigator.onLine as boolean) === false) {
+    if (!firebaseState.isDatabaseConnected || navigator.onLine === false) {
         showToast('⚠️ ត្រូវភ្ជាប់ Server មុន ដើម្បីអានលទ្ធផលពិតនៃការស្កេនរង់ចាំ — សូមភ្ជាប់បណ្តាញ រួចសាកម្ដងទៀត');
         return false;
     }

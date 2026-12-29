@@ -3,6 +3,7 @@ import { elapsedSince } from '../core/elapsed';
 import { loadDeviceInfo } from './device-info';
 import { documentIsHidden } from '../platform/document-io';
 import type { BackendAuth, BackendSdk } from '../services/backend-types';
+import { must } from '../core/check';
 
 type LabelSdk = Required<Pick<BackendSdk, 'setShopDeviceLabel'>>;
 
@@ -35,7 +36,7 @@ export async function noteShopDevice() {
     if (shopDeviceState.failedKey === key && elapsedSince(shopDeviceState.failedAt) < SHOP_DEVICE_RETRY_MS) return false;
     if (!shopDeviceCanSend()) return false;
     const promise = Promise.resolve()
-        .then(() => (sdk.noteDevice as NonNullable<BackendSdk['noteDevice']>)(account, { serial: info.serial, model: info.model, platform: info.platform }))
+        .then(() => must(sdk.noteDevice, 'noteDevice').call(sdk, account, { serial: info.serial, model: info.model, platform: info.platform }))
         .then((ok) => {
             if (ok !== true) return false;
             shopDeviceState.noted = key;
@@ -84,7 +85,7 @@ export function refreshShopDeviceDirectory(): Promise<boolean> {
     if (!shopDeviceCanSend()) return Promise.resolve(false);
     const epoch = shopDeviceDirectory.epoch;
     const pending = Promise.resolve()
-        .then(() => (sdk.listShopDevices as NonNullable<BackendSdk['listShopDevices']>)(account))
+        .then(() => must(sdk.listShopDevices, 'listShopDevices').call(sdk, account))
         .then((rows) => {
             if (!Array.isArray(rows) || firebaseState.fb !== sdk || firebaseState.auth !== account || shopTenantOf(sdk, account) !== tenant) return false;
             if (shopDeviceDirectory.epoch !== epoch) return false;

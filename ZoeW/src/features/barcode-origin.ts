@@ -66,11 +66,11 @@ export function barcodeOriginWrites(entries: unknown) {
         const entry = list[i];
         const text = originText(entry && entry.from);
         const key = barcodeRegistryKey(entry && entry.code);
-        if (!text || !key || seen.has(key)) continue;
-        const item = historyItemOwning((entry as { code?: unknown }).code);
+        if (!entry || !text || !key || seen.has(key)) continue;
+        const item = historyItemOwning(entry.code);
         if (rowOperationActive(item)) continue;
         if (!item || !/^[a-zA-Z0-9_-]+$/.test(item.id as string)) continue;
-        if (itemOriginOf(item, (entry as { code?: unknown }).code) === text) continue;
+        if (itemOriginOf(item, entry.code) === text) continue;
         seen.add(key);
         writes.push({ itemId: item.id as string, key: key, text: text });
     }
@@ -84,9 +84,9 @@ export function applyBarcodeOrigins(current: ParcelRow | null | undefined, wante
     const present = new Set(current.barcodes.filter(Boolean).map((b) => barcodeRegistryKey(b.code)));
     const origins: OriginMap = current.origins && typeof current.origins === 'object' && !Array.isArray(current.origins) ? { ...current.origins } : {};
     let changed = false;
-    Object.keys(wanted || {}).forEach((key) => {
-        if (!present.has(key) || origins[key] === (wanted as OriginMap)[key]) return;
-        origins[key] = (wanted as OriginMap)[key];
+    Object.entries(wanted || {}).forEach(([key, from]) => {
+        if (!present.has(key) || origins[key] === from) return;
+        origins[key] = from;
         changed = true;
     });
     if (!changed) return undefined;

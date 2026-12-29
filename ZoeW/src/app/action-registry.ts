@@ -60,11 +60,11 @@ type SheetParts = NonNullable<ReturnType<typeof sheetScreen.ready>>;
 type HealthParts = NonNullable<ReturnType<typeof healthScreen.ready>>;
 
 function onSheet(name: Exclude<keyof SheetParts, 'SheetImportModal'>): RegisteredAction {
-    return (...args) => sheetScreen.run((parts) => { (parts[name] as RegisteredAction)(...args); });
+    return (...args) => sheetScreen.run((parts) => { parts[name](...args); });
 }
 
 function onHealth(name: Exclude<keyof HealthParts, 'HealthCheckModal'>): RegisteredAction {
-    return (...args) => healthScreen.run((parts) => { (parts[name] as RegisteredAction)(...args); });
+    return (...args) => healthScreen.run((parts) => { parts[name](...args); });
 }
 
 export const ACTION_REGISTRY: Record<string, RegisteredAction> = Object.freeze({

@@ -12,6 +12,7 @@ import { scanQueueActive, scanQueueState } from './scan-queue';
 import type { DeletedParcelRow, ParcelBarcode, ParcelRow } from '../domain/parcel';
 import { dbListenerViewIsStale } from '../services/listener-health';
 import { quietFailure, quietly } from '../core/quiet';
+import { must } from '../core/check';
 
 export const PHONE_VIEW_RECENT_MAX = 3;
 export const PHONE_VIEW_TAIL_DIGITS = 4;
@@ -195,7 +196,7 @@ export function showScannedPhone(raw: unknown): boolean {
     const item = dataState.scanHistory.find((i) => !!barcodeIn(i, key));
     const historyHit = item ? hitOf(item, barcodeIn(item, key) as ParcelBarcode) : null;
     if (historyHit && historyHit.phone) {
-        showPhone(seq, code, historyHit, 'history', (barcodeIn(item, key) as ParcelBarcode).isClosed ? '✅ កញ្ចប់នេះយករួចហើយ' : '');
+        showPhone(seq, code, historyHit, 'history', must(barcodeIn(item, key), 'barcodeIn').isClosed ? '✅ កញ្ចប់នេះយករួចហើយ' : '');
         return true;
     }
     if (!historyHit) {

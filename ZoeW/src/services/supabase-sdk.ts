@@ -8,6 +8,8 @@ import type { BackendAccount, BackendApp, BackendAuth, BackendConfig, BackendPer
 import type { SupabaseApp, SupabaseAuth, SupabaseDatabase, SupabaseEnv, SupabaseReference, SupabaseSdk, SupabaseSession, SupabaseTransport, SupabaseUser } from './supabase-types';
 import { SbNetworkError, SbRpcError, SbIncrement, sbOrderByKey, sbStartAt, sbEndBefore, sbQuery } from './supabase-rtdb-nodes';
 import { quietFailure, quietly } from '../core/quiet';
+import { failureOf, isRecord, must } from '../core/check';
+import { readAccountRow } from './supabase-wire';
 
 type BlockedReason = keyof typeof SB_ACCOUNT_BLOCKED_TEXT;
 type AuthFailure = { code?: unknown; error_code?: unknown; status?: unknown; message?: unknown } | null | undefined;
@@ -47,7 +49,7 @@ export function decodeJwtPayload(token: unknown): TokenClaims {
 }
 
 export function authTimeMsOf(claims: TokenClaims | null | undefined) {
-    const amr: unknown[] = Array.isArray(claims && claims.amr) ? (claims as TokenClaims).amr as unknown[] : [];
+    const amr: unknown[] = Array.isArray(claims && claims.amr) ? must(claims, 'claims').amr as unknown[] : [];
     const stamps = amr.map((x) => Number(x && (x as { timestamp?: unknown }).timestamp)).filter((n) => Number.isFinite(n) && n > 0);
     if (stamps.length) return Math.max.apply(null, stamps) * 1000;
     const iat = Number(claims && claims.iat);
@@ -140,9 +142,7 @@ function createAuth(app: SupabaseApp, env: SupabaseEnv): WiredAuth {
         if (app._db) app._db.setAuthed(true, docsCacheScope(app, auth.currentUser.uid));
     };
     const accountOf = async (): Promise<BackendAccount | null> => {
-        const rows = await transport.rpc('my_account', {}, 20000);
-        const row = Array.isArray(rows) ? rows[0] : null;
-        return row || null;
+        return readAccountRow(await transport.rpc('my_account', {}, 20000));
     };
     const blockedReason = (row: BackendAccount | null): BlockedReason | null => (!row ? 'none' : row.status === 'active' ? null : (row.status === 'expired' ? 'expired' : 'revoked'));
     const applyAccount = (row: BackendAccount | null, persist = true) => {
@@ -219,7 +219,7 @@ function createAuth(app: SupabaseApp, env: SupabaseEnv): WiredAuth {
         applyAccount(row);
         auth._ready = true;
         fire();
-        return { user: auth.currentUser as unknown as SupabaseUser, providerId: 'supabase', operationType: 'signIn' };
+        return { user: auth.currentUser as SupabaseUser, providerId: 'supabase', operationType: 'signIn' };
     };
     auth._signOut = async () => {
         if (closed) throw ended();
@@ -320,7 +320,7 @@ export function createSupabaseSdk(makeTransport: (config: BackendConfig) => Supa
         const auth = app?._auth, user = auth?.currentUser;
         const scope = 'sb:' + String(app?.options?.supabaseUrl || '').trim().replace(/\/+$/, '').toLowerCase();
         const logoutCurrent = localLogoutIntent.witness(scope, user?.uid as string);
-        return () => apps.includes(app as SupabaseApp) && (app as SupabaseApp)._auth === auth && auth?.currentUser === user
+        return () => apps.includes(app as SupabaseApp) && must(app, 'app')._auth === auth && auth?.currentUser === user
             && localAuthSessionCurrent(auth, scope, user) && logoutCurrent();
     };
     const sdk = {
@@ -372,8 +372,8 @@ export function createSupabaseSdk(makeTransport: (config: BackendConfig) => Supa
         },
         async evidenceCandidates(auth: SupabaseAuth | null, root: string, before: number, limit: number, after: string | null = null) {
             if (!auth || !auth.currentUser || !auth._account) return null;
-            const out = await auth._transport.rpc<{ docs?: unknown } | null>('zoe_evidence_candidates_page', { p_root: String(root), p_before: Math.floor(Number(before)), p_limit: Math.floor(Number(limit)), p_after: after === null ? null : String(after) }, 20000);
-            return out && Array.isArray(out.docs) ? out.docs : null;
+            const out = await auth._transport.rpc('zoe_evidence_candidates_page', { p_root: String(root), p_before: Math.floor(Number(before)), p_limit: Math.floor(Number(limit)), p_after: after === null ? null : String(after) }, 20000);
+            return isRecord(out) && Array.isArray(out.docs) ? out.docs : null;
         },
         async noteDevice(auth: SupabaseAuth, meta: { serial: string; model?: string; platform?: string }) {
             const admitted = writeSessionWitness(auth?.app);
@@ -403,8 +403,8 @@ export function createSupabaseSdk(makeTransport: (config: BackendConfig) => Supa
                 token = await user.getIdToken();
                 claimsToken = token;
             } catch (error) {
-                const unavailable = error instanceof SbNetworkError || (error as AuthFailure)?.message === SB_SESSION_ENDED_TEXT
-                    || /fetch|network|timeout|offline/i.test(String((error as AuthFailure)?.message || ''));
+                const unavailable = error instanceof SbNetworkError || failureOf(error).message === SB_SESSION_ENDED_TEXT
+                    || /fetch|network|timeout|offline/i.test(String(failureOf(error).message || ''));
                 if (!current() || !unavailable) throw error;
                 claimsToken = user._session?.accessToken || '';
                 if (!Number.isFinite(authTimeMsOf(decodeJwtPayload(claimsToken)))) throw error;

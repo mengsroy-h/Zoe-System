@@ -60,7 +60,7 @@ export function probeFirebaseSdkHost() {
 export function firebaseSdkReloadAllowed() {
     if (!firebaseState.firebaseSdkUnavailable) return false;
     if (typeof window.firebaseSDK !== 'undefined' && window.firebaseSDK) return false;
-    if ((navigator.onLine as boolean) === false) return false;
+    if (navigator.onLine === false) return false;
     if (anyModalIsOpen()) return false;
     if (firebaseSdkReloadCount() >= FIREBASE_SDK_RELOAD_MAX) return false;
     return elapsedSince(firebaseState.lastFirebaseSdkReloadAt) >= FIREBASE_SDK_RELOAD_MIN_GAP_MS;
@@ -128,7 +128,7 @@ export function scheduleFirebaseSdkRetry() {
 
 export function retryFirebaseSdkNow() {
     if (!firebaseState.firebaseSdkUnavailable || firebaseState.isDatabaseInitialized) return;
-    if ((navigator.onLine as boolean) === false) return;
+    if (navigator.onLine === false) return;
     if (firebaseSdkNeedsRefresh()) return;
     const sinceLastAttempt = elapsedSince(firebaseState.lastFirebaseSdkAttemptAt);
     if (sinceLastAttempt < FIREBASE_SDK_RETRY_MIN_GAP_MS) {

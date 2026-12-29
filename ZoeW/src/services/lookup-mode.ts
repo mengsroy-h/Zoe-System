@@ -2,6 +2,7 @@ import type { LookupConfig, MaybeLookupConfig } from './lookup-types';
 import { shopOwnsSetting } from '../core/shop-scope';
 import { appLocalStore } from '../core/storage';
 import { effectiveZtoTrashMode, lastSeenShopZtoTrashMode } from './zto-trash-mode';
+import { must } from '../core/check';
 
 export function safeLookupReason(raw: unknown) {
     const text = String(raw === null || raw === undefined ? '' : raw).trim();
@@ -20,7 +21,7 @@ export function lookupApiIsPalm(cfg: MaybeLookupConfig) {
 
 export function getLookupApiConfig(adoptLegacy = true): LookupConfig | null {
     try {
-        const raw = (appLocalStore as Storage).getItem('zoew_lookup_api_config');
+        const raw = must(appLocalStore, 'appLocalStore').getItem('zoew_lookup_api_config');
         const cfg = raw ? JSON.parse(raw) : null;
         return shopOwnsSetting(cfg, 'zoew_lookup_api_config', adoptLegacy) ? cfg : null;
     } catch (e) {

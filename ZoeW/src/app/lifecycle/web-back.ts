@@ -25,7 +25,7 @@ export function backLayerOpen(): boolean {
 }
 
 export function setupWebBack(scope: LifecycleScope): void {
-    const Watcher = (window as unknown as { CloseWatcher?: new () => BackWatcher }).CloseWatcher;
+    const Watcher = (window as { CloseWatcher?: new () => BackWatcher }).CloseWatcher;
     if (isNativeAndroid() || typeof Watcher !== 'function' || !(/Android/i.test(navigator.userAgent) || isDesktopUaTouchDevice())) return;
     let watcher: BackWatcher | null = null;
     let escapeAt = -Infinity;

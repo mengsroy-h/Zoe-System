@@ -40,7 +40,7 @@ export interface CardsView<T> { empty: string | null; cards: T[]; note?: string 
 
 export function DailyStatsCards() {
     useStore(uiState);
-    const view = uiState.dailyStatsView as CardsView<DailyStatCard> | null;
+    const view = uiState.dailyStatsView;
     if (!view) return null;
     if (view.empty !== null) {
         return <p style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '12px' }}>{view.empty}</p>;
@@ -70,7 +70,7 @@ export function DailyStatsCards() {
 
 export function CollectedStatsCards() {
     useStore(uiState);
-    const view = uiState.collectedStatsView as CardsView<CollectedStatCard> | null;
+    const view = uiState.collectedStatsView;
     if (!view) return null;
     if (view.empty !== null) {
         return <p style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '12px' }}>{view.empty}</p>;

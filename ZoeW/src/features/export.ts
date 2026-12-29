@@ -19,6 +19,7 @@ import type { CaughtFailure } from '../services/backend-types';
 import { getFilteredDataByDate } from '../domain/date-filter';
 import { dbListenerViewIsStale, emptyViewMessage } from '../services/listener-health';
 import { barcodeRegistryKey } from '../domain/barcode-key';
+import { failureOf } from '../core/check';
 
 type ScriptKey = keyof typeof EXPORT_LIBS;
 type DayValue = { cod: number; dod: number };
@@ -49,7 +50,7 @@ export function exportFailureMessage(e: unknown, file = 'Excel') {
         return failed + "ផ្ទុកឯកសារ Excel យូរពេក (បណ្តាញឆ្លើយមិនចេញ) — សូមសាកម្តងទៀត";
     }
     if (e && (e as Failure).code === 'SCRIPT_LOAD_FAILED') {
-        return failed + ((navigator.onLine as boolean) === false
+        return failed + (navigator.onLine === false
             ? "ឧបករណ៍ក្រៅបណ្ដាញ ហើយឯកសារ Excel មិនទាន់ចូល cache ទេ"
             : "ផ្ទុកឯកសារ Excel មិនបានទេ — សូម Refresh ទំព័រម្តង");
     }
@@ -160,7 +161,7 @@ export function buildExportRows() {
 function exportRowsForRequest() {
     try { return buildExportRows(); }
     catch (error) {
-        showToast('⚠️ ' + ((error as Error | null | undefined)?.message || 'មិនអាចផ្ទៀងទិន្នន័យសម្រាប់ Export បានទេ។'));
+        showToast('⚠️ ' + (failureOf(error).message || 'មិនអាចផ្ទៀងទិន្នន័យសម្រាប់ Export បានទេ។'));
         return null;
     }
 }

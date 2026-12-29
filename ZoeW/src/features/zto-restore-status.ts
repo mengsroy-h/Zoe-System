@@ -26,7 +26,7 @@ export type RestoreAuthorization = { kind: 'local' | 'allow' | 'released' | 'alr
 
 function runtimeRestoreTerminal(item: DeletedParcelRow | null | undefined): boolean {
     return barcodeEntriesOf(item?.barcodes).some(({ barcode }) => {
-        const basis = Math.max(barcodeReturnBasis(barcode, (item as DeletedParcelRow).createdAt), Number((item as DeletedParcelRow).restoredAt) || 0);
+        const basis = Math.max(barcodeReturnBasis(barcode, item?.createdAt), Number(item?.restoredAt) || 0);
         const verdict = getZtoPickupVerdict(barcode.code, ztoVerdictCandidate(item, barcode));
         if (verdict?.closed === true && (!(verdict.signedAt > 0) || verdict.signedAt >= basis)) return true;
         const returned = ztoReturnedEvidence.get(pickupBarcodeKey(barcode.code));
@@ -64,7 +64,7 @@ export async function requestRestoreAuthorization(item: DeletedParcelRow | null 
         || expectedGeneration === null) throw new Error('RESTORE_GENERATION_HOLD');
     const terminalAtStart = runtimeRestoreTerminal(item);
     policy = policy || await readRestorePolicy(operation.current);
-    const mode = (item as DeletedParcelRow).trashMode === 'palm' || (item as DeletedParcelRow).trashMode === 'cookie' ? (item as DeletedParcelRow).trashMode : policy.mode;
+    const mode = item?.trashMode === 'palm' || item?.trashMode === 'cookie' ? item?.trashMode : policy.mode;
     if (mode === 'local') throw new Error('RESTORE_SHOP_MODE_UNSYNCED');
     if (getZtoTrashMode() !== mode) throw new Error('RESTORE_ZTO_NEEDS_LOOKUP');
     if (navigator.onLine === false) throw new Error('RESTORE_ZTO_UNVERIFIED');
@@ -130,7 +130,7 @@ export async function requestRestoreAuthorization(item: DeletedParcelRow | null 
 export async function verifyZtoRestoreStatus(item: DeletedParcelRow | null | undefined, operation?: RestoreProofOperation): Promise<RestoreAuthorization> {
     const policy = await readRestorePolicy(operation?.current);
     if (Object.prototype.hasOwnProperty.call(item || {}, 'ztoTerminalDecision')) {
-        if ((item as DeletedParcelRow).ztoTerminalDecision === 'signed' || (item as DeletedParcelRow).ztoTerminalDecision === 'returned') throw new Error('RESTORE_ZTO_FINAL');
+        if (item?.ztoTerminalDecision === 'signed' || item?.ztoTerminalDecision === 'returned') throw new Error('RESTORE_ZTO_FINAL');
         throw new Error('RESTORE_ZTO_UNCONFIRMED');
     }
     if (policy.mode === 'local' && item?.trashMode !== 'palm' && item?.trashMode !== 'cookie' && !item?.restoreAttestationId) {

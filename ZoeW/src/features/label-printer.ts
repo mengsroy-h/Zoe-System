@@ -7,6 +7,7 @@ import { createScratchCanvas } from '../platform/document-io';
 import { createNiimbotClient, labelPrinterSupport, niimbotFastLink, type LabelPrinterSupport } from '../platform/niimbot-transport';
 import { phoneViewMoneyText, type PhoneViewEntry } from './phone-view';
 import { quietFailure, quietly } from '../core/quiet';
+import { failureOf } from '../core/check';
 
 export const LABEL_WIDTH_MM = 48;
 export const LABEL_HEIGHT_MM = 30;
@@ -239,9 +240,9 @@ const PRINTER_FAULT_TEXT: Readonly<Record<number, string>> = {
 const PRINTER_PHYSICAL_FAULTS: readonly number[] = [1, 2, 3, 4, 7, 8, 16, 27];
 
 function printFaultText(e: unknown): string {
-    const code = Number((e as { reasonId?: unknown } | null | undefined)?.reasonId);
+    const code = Number(failureOf(e).reasonId);
     if (code > 0) return PRINTER_FAULT_TEXT[code] || 'ម៉ាស៊ីនប្រាប់កំហុស ' + code;
-    const msg = String((e as { message?: unknown } | null | undefined)?.message || e || '');
+    const msg = String(failureOf(e).message || e || '');
     if (/channel is closed|timeout|timed out|gatt|not connected|disconnected/i.test(msg)) return 'Bluetooth មិនឆ្លើយ — សូមដាក់ទូរស័ព្ទឱ្យជិតម៉ាស៊ីន';
     return msg;
 }
@@ -315,7 +316,7 @@ export async function connectLabelPrinter(): Promise<void> {
             if (!printerRuntime.client) setPrinter({ status: 'off' });
             return;
         }
-        setPrinter({ status: /cancel/i.test(String((e as { message?: unknown } | null | undefined)?.message || e)) ? 'off' : 'error', note: errorText(e) });
+        setPrinter({ status: /cancel/i.test(String(failureOf(e).message || e)) ? 'off' : 'error', note: errorText(e) });
     }
 }
 
@@ -506,7 +507,7 @@ async function runQueue(): Promise<void> {
             } catch (e) {
                 const left = batch.slice(progress.done);
                 if (printerRuntime.session === session) for (const job of left) if (job.autoKey) printerRuntime.printed.delete(job.autoKey);
-                const physical = PRINTER_PHYSICAL_FAULTS.includes(Number((e as { reasonId?: unknown } | null | undefined)?.reasonId));
+                const physical = PRINTER_PHYSICAL_FAULTS.includes(Number(failureOf(e).reasonId));
                 const slow = packed && progress.sent && !physical && printerRuntime.client === client && client.isConnected();
                 if (slow && link) {
                     printerRuntime.packFailed = client;

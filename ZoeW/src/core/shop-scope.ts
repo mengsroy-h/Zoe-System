@@ -24,8 +24,8 @@ export function shopScope(): string {
 export function liveShopScope(): string {
     const stored = shopScope();
     try {
-        const liveDb = firebaseState.db as LiveBackendHandle;
-        const liveAuth = firebaseState.auth as LiveBackendHandle;
+        const liveDb = firebaseState.db;
+        const liveAuth = firebaseState.auth;
         const live = (liveDb && liveDb.app && liveDb.app.options) || (liveAuth && liveAuth.app && liveAuth.app.options);
         if (!live || typeof live !== 'object') return stored;
         const raw = safeStoreGet(appLocalStore, 'zoew_firebase_config') || '';
@@ -48,7 +48,7 @@ export function shopScopePending() {
         const raw = safeStoreGet(appLocalStore, 'zoew_firebase_config');
         if (shopScope()) {
             const found = raw ? /databaseURL"?'?\s*:\s*["']([^"']+)["']/.exec(raw) : null;
-            const liveDb = firebaseState.db as LiveBackendHandle;
+            const liveDb = firebaseState.db;
             const liveAuth = firebaseState.auth as LiveBackendHandle;
             const live = (liveDb && liveDb.app && liveDb.app.options) || (liveAuth && liveAuth.app && liveAuth.app.options);
             if (!found || !live || typeof live !== 'object') return false;

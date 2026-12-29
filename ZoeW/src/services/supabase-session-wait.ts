@@ -34,7 +34,7 @@ export function createSessionWait(live: LiveState, hooks: SupabaseHooks, writeJo
     };
 
     const waitForLink = () => new Promise<void>((resolve) => {
-        if (live.closed || (live.online && (navigator.onLine as boolean) !== false)) { resolve(); return; }
+        if (live.closed || (live.online && navigator.onLine !== false)) { resolve(); return; }
         waiters.add(resolve);
     });
 

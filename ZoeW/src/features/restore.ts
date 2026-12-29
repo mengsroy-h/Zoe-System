@@ -34,6 +34,7 @@ import type { LedgerBucketView, LedgerDeduction, PickupContext, PickupMark } fro
 import type { ActiveRestoreClaim, RestoreClaimTarget } from '../domain/restore-claim';
 import { dbListenerViewIsStale } from '../services/listener-health';
 import { quietFailure, quietly } from '../core/quiet';
+import { failureOf, must } from '../core/check';
 
 type StoredRestoreClaim = RestoreClaimTarget & { scope?: string; spent?: boolean; finals?: number[] };
 type RestoreFailure = { message?: string; code?: unknown; txOutcome?: unknown; source?: DeletedParcelRow; attestedTerminal?: boolean };
@@ -89,12 +90,13 @@ export function saveRestoreClaim(id: string, claim: StoredRestoreClaim | null) {
 
 export function restoreMergeInto(target: ParcelRow, itemToRestore: ParcelRow, restoredId: string, addedCodes: readonly string[] | null | undefined, insertMissing = true) {
     if (!target.barcodes || !Array.isArray(target.barcodes)) target.barcodes = [];
+    const merged = target.barcodes;
     if (itemToRestore.barcodes && Array.isArray(itemToRestore.barcodes)) {
         itemToRestore.barcodes.forEach(restoredBc => {
-            const existing = (target.barcodes as ParcelBarcode[]).find(b => b && b.code === restoredBc.code);
+            const existing = merged.find(b => b && b.code === restoredBc.code);
             if (!existing) {
                 if (insertMissing) {
-                    (target.barcodes as ParcelBarcode[]).push({ ...restoredBc });
+                    merged.push({ ...restoredBc });
                     copyRestoredOrigin(target, itemToRestore, restoredBc && restoredBc.code);
                 }
             }
@@ -112,7 +114,7 @@ function originsOf(item: ParcelRow | null | undefined) {
 
 function copyRestoredOrigin(target: ParcelRow, source: ParcelRow, code: string | undefined) {
     const key = canonicalBarcodeRegistryKey(code);
-    const from = key && originsOf(source) ? (originsOf(source) as Record<string, string>)[key] : undefined;
+    const from = key ? originsOf(source)?.[key] : undefined;
     if (typeof from !== 'string' || !from) return;
     const origins = originsOf(target) || {};
     if (origins[key]) return;
@@ -175,8 +177,8 @@ export async function cancelBlockedRestore(id: string, expectedToken?: string | 
                 await requestRestoreAuthorization({ ...observed, id }, { token: claim.token as string, targetId: claim.targetId as string, current, action: 'refresh' });
                 return 'pending';
             } catch (error) {
-                if ((error as RestoreFailure | null | undefined)?.message !== 'RESTORE_ZTO_FINAL' || !(error as RestoreFailure).source || !(error as RestoreFailure).attestedTerminal) return 'pending';
-                frozen = cloneRestoreItem((error as RestoreFailure).source as DeletedParcelRow);
+                if (failureOf(error).message !== 'RESTORE_ZTO_FINAL' || !failureOf(error).source || !failureOf(error).attestedTerminal) return 'pending';
+                frozen = cloneRestoreItem(failureOf(error).source as DeletedParcelRow);
                 alreadyFrozen = true;
             }
         } else freeze = await dbOp(api.runTransaction(api.ref<DeletedParcelRow>(cancelDb, `zoew_recently_deleted_cod_dod/${id}`), (item) => {
@@ -305,9 +307,10 @@ function interruptedRestoreMayFinish(claims: ActiveRestoreClaim[]) {
 
 export function warnUnfinishedRestores() {
     if (dbListenerViewIsStale(DB_LISTENER_KEY_DELETED)) return;
+    const abandoned = (claim: ActiveRestoreClaim | undefined) => !claim || !!claim.interrupted && !claim.finished;
     const half = dataState.deletedItems.filter((item) => trashRestoreHalf(item) && !restoreInFlight.has(item.id)
-        && (!activeRestoreClaims.has(item.id) || (activeRestoreClaims.get(item.id) as ActiveRestoreClaim).interrupted && !(activeRestoreClaims.get(item.id) as ActiveRestoreClaim).finished));
-    const interrupted = half.map((item) => activeRestoreClaims.get(item.id)).filter(Boolean) as ActiveRestoreClaim[];
+        && abandoned(activeRestoreClaims.get(item.id)));
+    const interrupted = half.map((item) => activeRestoreClaims.get(item.id)).filter((claim) => claim !== undefined);
     if (interrupted.length && interruptedRestoreMayFinish(interrupted)) return;
     const claims = half.length ? storedRestoreClaims() : {}, scope = liveShopScope();
     const mine = half.filter((item) => claims[item.id as string]?.scope === scope && !claims[item.id as string].spent && claims[item.id as string].token === (item.restoreClaim as RestoreClaimTarget).token);
@@ -548,7 +551,7 @@ function followFinalWrite(restoredId: string, token: string, write: Promise<void
 }
 
 function finalWriteRefused(error: unknown) {
-    return (error as RestoreFailure | null | undefined)?.txOutcome === 'not-applied' || /permission[_ ]denied/i.test(String((error as RestoreFailure | null | undefined)?.code || (error as RestoreFailure | null | undefined)?.message || ''));
+    return failureOf(error).txOutcome === 'not-applied' || /permission[_ ]denied/i.test(String(failureOf(error).code || failureOf(error).message || ''));
 }
 
 function finalWriteUnknown(cause: unknown) {
@@ -599,7 +602,7 @@ export async function finalizeClaimedRestore(sourceId: string, token: string, ta
                 }, action: 'refresh' });
                 if (proof.kind !== 'allow') throw new Error('RESTORE_FINAL_UNKNOWN');
             } catch (error) {
-                if ((error as RestoreFailure | null | undefined)?.message === 'RESTORE_ZTO_FINAL' && (error as RestoreFailure).source) await rejectBlockedRestore((error as RestoreFailure).source as DeletedParcelRow, token, (error as RestoreFailure).attestedTerminal);
+                if (failureOf(error).message === 'RESTORE_ZTO_FINAL' && failureOf(error).source) await rejectBlockedRestore(failureOf(error).source as DeletedParcelRow, token, (error as RestoreFailure).attestedTerminal);
                 throw error;
             }
             stopIfSwitched();
@@ -771,7 +774,7 @@ function settleRestorePickup(pickupJournal: RestorePickupJournal | null, pickupC
     const restoredCollectedKeys = closedMarks.map((mark) => mark.key);
     if (pickupJournal && !pickupJournal.confirm(pickupMarks.map((mark) => mark.key)) && !moneyKept) throw new Error('PICKUP_ADMISSION_FAILED');
     const pickupApplied = pickupMarks.length ? markPickupBarcodes(revenueScanDate, pickupMarks, false, pickupContext) : null;
-    if (pickupApplied) (pickupJournal as RestorePickupJournal).note(pickupApplied);
+    if (pickupApplied) must(pickupJournal, 'pickupJournal').note(pickupApplied);
     if (moneyKept && closedMarks.length) {
         const phoneFollowed = healPickupKeysLeftRow(targetId, { scanDate: revenueScanDate, marks: closedMarks, existingOnly: true, commit: Promise.resolve(true),
             context: pickupJournal ? pickupContext : capturePickupContext(revenueScanDate) });
@@ -872,7 +875,7 @@ async function resyncAfterFailedRestore(restoredId: string, error: RestoreFailur
         RESTORE_TARGET_CHANGED: '⏳ បញ្ជីរបស់លេខទូរស័ព្ទនេះទើបប្តូរពីឧបករណ៍ផ្សេង — សូមស្តារម្តងទៀត។'
     } as Record<string, string>)[error.message as string];
     if (alreadyRestored || error && error.message === 'RESTORE_IN_PROGRESS') {
-        dropRestoreClaim(restoredId, (error as RestoreFailure).message === 'ALREADY_RESTORED');
+        dropRestoreClaim(restoredId, error.message === 'ALREADY_RESTORED');
     }
     if (!alreadyRestored && !waitText) {
         noteInterruptedRestore(restoredId);
@@ -945,7 +948,7 @@ export async function executeRestoreItem() {
             if (!adoptExpired) {
                 const oldTargetSnap = await dbOp(firebaseState.fb.get(firebaseState.fb.ref(firebaseState.db, `zoew_scan_history_cod_dod/${expiredClaim.targetId}`)));
                 stopIfSwitched();
-                adoptExpired = oldTargetSnap.exists() && (oldTargetSnap.val() as ParcelRow | null)?.restoreClaimId === restoredId;
+                adoptExpired = oldTargetSnap.exists() && oldTargetSnap.val()?.restoreClaimId === restoredId;
             }
             if (adoptExpired) {
                 token = expiredClaim.token;
@@ -973,7 +976,7 @@ export async function executeRestoreItem() {
             authorization = await verifyZtoRestoreStatus(previewItem, { token, targetId, current: restoreIsCurrent });
         } catch (error) {
             stopIfSwitched();
-            if ((error as RestoreFailure | null | undefined)?.message === 'RESTORE_ZTO_FINAL') {
+            if (failureOf(error).message === 'RESTORE_ZTO_FINAL') {
                 const source = (error as RestoreFailure).source || previewItem;
                 await rejectBlockedRestore(source, source.restoreClaim ? token : undefined, (error as RestoreFailure).attestedTerminal);
             }
@@ -1150,7 +1153,7 @@ export async function executePermanentDelete() {
     } catch (error) {
         if (!current()) return;
         try { await refresh(); } catch (readError) { quietFailure('restore', readError); }
-        if (current()) showToast((error as RestoreFailure | null | undefined)?.message === 'REGISTRY_PURGE_DEDUCTION_PENDING'
+        if (current()) showToast(failureOf(error).message === 'REGISTRY_PURGE_DEDUCTION_PENDING'
             ? '⏳ ការដកប្រាក់នៃកញ្ចប់នេះមិនទាន់បញ្ចប់នៅឧបករណ៍ដែលដក ឬសម្អាត — បើកឧបករណ៍នោះពេលមានបណ្តាញ ឬរង់ចាំ ៖ ពេលផុតរយៈរក្សាទុកក្នុងធុងសំរាម App ដកប្រាក់ និងលុបដោយខ្លួនឯង'
             : '⏳ ការលុបមិនទាន់បានផ្ទៀងបញ្ចប់។ សូមរង់ចាំ Sync ហើយពិនិត្យធុងសំរាមម្ដងទៀត។');
     } finally {

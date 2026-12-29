@@ -222,7 +222,7 @@ export function ledgerTagged<T extends LedgerBucketView>(record: T, op: string |
 }
 
 export function runLedgerTransaction<T extends LedgerNode>(ref: LedgerReference<T>, update: (current: T | null, op: string, ring: LedgerRing, keyed: boolean) => T | null | undefined, notAppliedRetries = 3,
-    recordOf: (value: T | null | undefined) => LedgerRecord = (value) => value as LedgerRecord, event?: LedgerEventProof | null, connectionIntent?: LedgerSendIntent) {
+    recordOf: (value: T | null | undefined) => LedgerRecord = (value) => value, event?: LedgerEventProof | null, connectionIntent?: LedgerSendIntent) {
     const sdk = firebaseState.fb;
     let op = event ? event.token : 'op_';
     if (!event) {
@@ -289,7 +289,7 @@ export function ledgerJournalSuperseded(value: unknown, sent: unknown, intent: L
 
 export function ledgerJournalUpdate(value: unknown, intent: LedgerJournalIntent) {
     const daily = intent.bucket === 'daily';
-    const months: LedgerMap = !daily && value && typeof value === 'object' ? value as LedgerMap : {};
+    const months: LedgerMap = !daily && value && typeof value === 'object' ? value : {};
     const record = daily ? value as LedgerRecord : months[intent.key] || null;
     const ring = ledgerOpRing(record, intent.token);
     let cod = intent.cod; let dod = intent.dod; let count = intent.count; let undone: LedgerDeduction | undefined;
@@ -458,7 +458,7 @@ export function commitLedgerEventStep(bucket: string, scanDateStr: string, trash
         return Promise.resolve({ state: 'failed' });
     }
     const ref: BackendReference<LedgerNode> = daily ? firebaseState.fb.ref(firebaseState.db, `zoew_daily_revenue_cod_dod/${scanDateStr}`) : root;
-    const recordOf: (value: LedgerNode | null | undefined) => LedgerRecord = daily ? (value) => value as LedgerRecord
+    const recordOf: (value: LedgerNode | null | undefined) => LedgerRecord = daily ? (value) => value
         : (value) => (value && typeof value === 'object' ? (value as LedgerMap)[ymKey] : null);
     const operationDb = firebaseState.db;
     const operationAuth = firebaseState.authGeneration;
@@ -467,7 +467,7 @@ export function commitLedgerEventStep(bucket: string, scanDateStr: string, trash
     const update = (value: LedgerNode | null, op: string, ring: LedgerRing, keyed: boolean): LedgerNode | undefined => {
         verdict = null;
         const months: LedgerMap = !daily && value && typeof value === 'object' ? value as LedgerMap : {};
-        const record = daily ? value as LedgerRecord : (months[ymKey] || null);
+        const record = daily ? value : (months[ymKey] || null);
         if (!daily && ledgerMonthTrimmed(months, ymKey)) {
             verdict = { state: 'already', trimmed: true };
             return undefined;

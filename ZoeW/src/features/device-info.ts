@@ -57,7 +57,7 @@ export function nativeModelName(manufacturer: unknown, model: unknown): string {
 
 export function webKitAtLeast26(): boolean {
     try {
-        const css = (window as { CSS?: Partial<typeof CSS> }).CSS;
+        const css = window.CSS;
         if (!css || typeof css.supports !== 'function') return false;
         return SAFARI_26_FEATURES.some((q) => (css as typeof CSS).supports(q) === true);
     } catch (e) {

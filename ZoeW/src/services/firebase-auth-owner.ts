@@ -2,6 +2,7 @@ import { appSessionStore, safeStoreGet, safeStoreRemove, safeStoreSet } from '..
 import { LOGIN_TAB_ONLY_KEY } from '../core/storage-keys';
 import type { BackendAuth, BackendPersistence, BackendSdk, BackendUser, CaughtFailure } from './backend-types';
 import { quietFailure, quietly } from '../core/quiet';
+import { must } from '../core/check';
 
 type FirebaseAuthSdk = BackendSdk & { readonly __authOwnershipResolved?: boolean; readonly indexedDBLocalPersistence?: BackendPersistence };
 type AuthOwner = { generation: number; tail: Promise<void>; tabOnly: boolean };
@@ -101,7 +102,7 @@ export function withFirebaseAuthOwnership<Sdk extends FirebaseAuthSdk | null | u
             const epoch = ++owner.generation;
             const task = owner.tail.then(async () => {
                 if (epoch !== owner.generation) throw ended();
-                const off = (sdk.beforeAuthStateChanged as NonNullable<BackendSdk['beforeAuthStateChanged']>)(auth, (user) => {
+                const off = must(sdk.beforeAuthStateChanged, 'beforeAuthStateChanged').call(sdk, auth, (user) => {
                     if (user && epoch !== owner.generation) throw ended();
                 });
                 try {

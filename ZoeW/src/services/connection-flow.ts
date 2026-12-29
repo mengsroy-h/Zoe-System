@@ -7,6 +7,7 @@ import { loginBackendScope } from '../core/backend-scope';
 import type { BackendApp, BackendAuth, BackendDatabase, BackendPickupResetRequest, BackendQuery, BackendPickupCleanupItem, BackendQueryConstraint, BackendRecoveryNote, BackendRecoveryState, BackendScanCommitItem, BackendReference, BackendSdk, BackendSnapshot, BackendUpdateProof, BackendUpdater, BackendUser } from './backend-types';
 import type { NativeWriteRecovery } from './native-write-recovery';
 import { quietFailure } from '../core/quiet';
+import { must } from '../core/check';
 
 type ConnectionLease = { current: () => boolean; onEnd: () => void };
 type OwnerScope = { app: BackendApp; auth: BackendAuth | null; epoch: number; closed: boolean; db?: BackendDatabase; recovery?: NativeWriteRecovery;
@@ -29,7 +30,7 @@ export function captureConnectionOperation() {
     const current = () => leaseAuth === firebaseState.auth && leaseDb === firebaseState.db && sdk === firebaseState.fb
         && epoch === firebaseState.authGeneration && uid === (leaseAuth && leaseAuth.currentUser && leaseAuth.currentUser.uid)
         && (tenant === '' || tenant === ((leaseAuth && leaseAuth._account && leaseAuth._account.tenant_id) || ''))
-        && (!uid || localAuthSessionCurrent(leaseAuth, scope, (leaseAuth as BackendAuth).currentUser)) && logoutCurrent()
+        && (!uid || localAuthSessionCurrent(leaseAuth, scope, leaseAuth.currentUser)) && logoutCurrent()
         && config === safeStoreGet(appLocalStore, 'zoew_firebase_config');
     return {
         current,
@@ -114,7 +115,7 @@ export function withConnectionOwnership<Sdk extends BackendSdk | null | undefine
             && (ownerScope.auth && ownerScope.auth.currentUser && ownerScope.auth.currentUser.uid) === uid
             && (appEpoch === null || firebaseState.auth === ownerAuth && firebaseState.authGeneration === appEpoch
                 && config === safeStoreGet(appLocalStore, 'zoew_firebase_config')
-                && (!uid || localAuthSessionCurrent(ownerAuth, scope, (ownerAuth as BackendAuth).currentUser)) && logoutCurrent()))));
+                && (!uid || localAuthSessionCurrent(ownerAuth, scope, ownerAuth.currentUser)) && logoutCurrent()))));
     };
     const stop = (row: StreamRow) => {
         if (!row.active) return;
@@ -139,7 +140,7 @@ export function withConnectionOwnership<Sdk extends BackendSdk | null | undefine
         if (!row.active && typeof row.off === 'function') { try { row.off(); } catch (e) { quietFailure('connection-flow', e); } }
         return () => stop(row);
     };
-    return new Proxy(sdk as BackendSdk, {
+    return new Proxy(sdk, {
         get(target, prop) {
             if (prop === '__connectionOwned') return true;
             if (prop === 'setConnectionFlowReporter') return (callback: typeof report) => { report = typeof callback === 'function' ? callback : () => {}; };
@@ -252,7 +253,7 @@ export function withConnectionOwnership<Sdk extends BackendSdk | null | undefine
                 if (meta?.ownerScope?.auth === firebaseState.auth && !connectionFlowSnapshot().canWrite) return Promise.reject(refused());
                 const guarded = Object.assign((value: unknown) => { if (!current()) throw ended(); return updater(value); }, updater);
                 const recovery = nativeRecovery(meta?.ownerScope, meta?.db);
-                if (recovery) return recovery.mutate('runTransaction', ref, guarded, options, (meta as RefMeta).path);
+                if (recovery) return recovery.mutate('runTransaction', ref, guarded, options, must(meta, 'meta').path);
                 return target.runTransaction(ref, guarded, options);
             };
             if (prop === 'set' || prop === 'update') return (ref: BackendReference, value: Record<string, unknown>, proof?: BackendUpdateProof) => {
@@ -261,7 +262,7 @@ export function withConnectionOwnership<Sdk extends BackendSdk | null | undefine
                 if (!current() || meta?.ownerScope?.auth && !meta.ownerScope.auth.currentUser) return Promise.reject(ended());
                 if (meta?.ownerScope?.auth === firebaseState.auth && !connectionFlowSnapshot().canWrite) return Promise.reject(refused());
                 const recovery = nativeRecovery(meta?.ownerScope, meta?.db);
-                if (recovery) return recovery.mutate(prop, ref, value, prop === 'update' ? proof : undefined, (meta as RefMeta).path);
+                if (recovery) return recovery.mutate(prop, ref, value, prop === 'update' ? proof : undefined, must(meta, 'meta').path);
                 return target[prop](ref, value);
             };
             if (prop === 'signOut' || prop === 'signInWithEmailAndPassword') return (auth: BackendAuth, ...args: [string, string]) => {

@@ -20,6 +20,7 @@ import { showLiveToast, showToast } from '../ui/toast';
 import type { BackendConfig } from '../services/backend-types';
 import type { LookupConfig } from '../services/lookup-types';
 import { quietFailure } from '../core/quiet';
+import { must } from '../core/check';
 
 type SetupLink = Omit<BackendConfig, 'supabaseUrl'> & { supabaseUrl?: string; dsn?: unknown; invite?: unknown; lookup?: ReturnType<typeof normalizeSetupLookup> };
 type SetupLinkResult = { parsed?: SetupLink; error?: 'not-link' | 'bad' };
@@ -241,7 +242,7 @@ export function normalizeFirebaseConfig(raw: unknown): NormalizedConfig {
     const config: Record<string, string> = {};
     const extras: string[] = [];
     Object.keys(parsed).forEach((key) => {
-        const value = (parsed as Record<string, unknown>)[key];
+        const value = parsed[key];
         if (FIREBASE_CONFIG_KEYS.indexOf(key) === -1) {
             extras.push(key);
             return;
@@ -408,7 +409,7 @@ export function connectPendingSetupLink(event?: { preventDefault?(): void } | nu
     if (event && typeof event.preventDefault === 'function') event.preventDefault();
     const link = viewState.configPendingLink;
     if (!link || !link.payload || !modalIsOpen('configModal')) return false;
-    return connectSetupPayload(link.payload as SetupLink, 'Setup Link', link.lookupHost ? fieldValue('setupLookupCodeInput') : undefined);
+    return connectSetupPayload(link.payload, 'Setup Link', link.lookupHost ? fieldValue('setupLookupCodeInput') : undefined);
 }
 
 function askSetupCode(parsed: SetupLink, codeError: string) {
@@ -545,7 +546,7 @@ export function applySetupLinkFromInput() {
 let urlSetupLink: { payload: unknown; open: () => void } | null = null;
 
 function askPinForSetupLink() {
-    requestPinBeforeConfig((urlSetupLink as { open: () => void }).open, 'setupLink');
+    requestPinBeforeConfig(must(urlSetupLink, 'urlSetupLink').open, 'setupLink');
 }
 
 export function applySetupLinkFromUrl() {

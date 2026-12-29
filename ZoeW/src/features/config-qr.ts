@@ -8,6 +8,7 @@ import { closeModal, openModalHelper } from '../ui/modal';
 import { reannounceOrShowToast, showToast } from '../ui/toast';
 import { endAppLockExcuse, noteAppLockExcuse } from '../services/app-lock-state';
 import { quietFailure } from '../core/quiet';
+import { must } from '../core/check';
 
 export function isInAppBrowser() {
     return /FBAN|FBAV|Instagram|Messenger|MicroMessenger|Line\//i.test(navigator.userAgent);
@@ -97,7 +98,7 @@ export function runConfigQrLoop(videoElement: HTMLVideoElement, seq = configQrSc
             const height = Math.round(videoElement.videoHeight * (width / videoElement.videoWidth));
             if (canvas.width !== width) canvas.width = width;
             if (canvas.height !== height) canvas.height = height;
-            (ctx as CanvasRenderingContext2D).drawImage(videoElement, 0, 0, width, height);
+            must(ctx, 'ctx').drawImage(videoElement, 0, 0, width, height);
             busy = true;
             decodeBarcodeFromCanvasManual(securityState.configQrReader, canvas).then((text) => {
                 busy = false;
@@ -140,7 +141,7 @@ export function decodeConfigQrImage(e?: { target?: { files?: ArrayLike<File> | n
     const seq = ++configQrImageSeq;
     const current = () => seq === configQrImageSeq && modalIsOpen('configModal');
     const reader = new FileReader();
-    reader.onload = (evt) => { if (current()) decodeConfigQrDataUrl((evt.target as FileReader).result as string, seq); };
+    reader.onload = (evt) => { if (current()) decodeConfigQrDataUrl(must(evt.target, 'target').result as string, seq); };
     reader.onerror = () => { if (current()) showToast("❌ មិនអាចអានរូបភាពនេះបានទេ។ សូមសាកល្បងរូបភាពផ្សេង។"); };
     reader.readAsDataURL(file);
 }

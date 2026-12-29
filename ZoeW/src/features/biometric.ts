@@ -9,6 +9,7 @@ import { showToast } from '../ui/toast';
 import { isNativeApp } from '../platform/native';
 import { endAppLockExcuse, noteAppLockExcuse } from '../services/app-lock-state';
 import { quietly } from '../core/quiet';
+import { must } from '../core/check';
 export type BiometricRecord = { mode: string; credentialId: string; wrapped: { iv: string; data: string } };
 type PrfResults = { prf?: { enabled?: boolean; results?: { first?: BufferSource | null } | null } | null } | null | undefined;
 
@@ -30,7 +31,7 @@ export function b64ToBytes(b64: string) {
 
 export function readBiometricRecord(): BiometricRecord | null {
     try {
-        const raw = (appLocalStore as Storage).getItem(BIOMETRIC_STORAGE_KEY);
+        const raw = must(appLocalStore, 'appLocalStore').getItem(BIOMETRIC_STORAGE_KEY);
         if (!raw) return null;
         const rec = JSON.parse(raw);
         if (!rec || typeof rec.credentialId !== 'string' || !rec.credentialId) return null;
@@ -44,7 +45,7 @@ export function readBiometricRecord(): BiometricRecord | null {
 
 export function writeBiometricRecord(rec: BiometricRecord) {
     try {
-        (appLocalStore as Storage).setItem(BIOMETRIC_STORAGE_KEY, JSON.stringify(rec));
+        must(appLocalStore, 'appLocalStore').setItem(BIOMETRIC_STORAGE_KEY, JSON.stringify(rec));
         return true;
     } catch (e) {
         return false;
@@ -53,7 +54,7 @@ export function writeBiometricRecord(rec: BiometricRecord) {
 
 export function clearBiometricRecord() {
     try {
-        (appLocalStore as Storage).removeItem(BIOMETRIC_STORAGE_KEY);
+        must(appLocalStore, 'appLocalStore').removeItem(BIOMETRIC_STORAGE_KEY);
         if (isNativeApp()) import('../platform/native-biometric').then((m) => m.nativeForgetPin(), quietly('biometric'));
         return true;
     } catch (e) {

@@ -22,7 +22,7 @@ type PurgeRead = <T = unknown>(path: string, root?: boolean) => Promise<T | null
 type PurgeMember = { id: string; registryKey: string };
 type PurgeRows = Record<string, DeletedParcelRow | null>;
 
-const integer = (value: unknown, minimum = 0): value is number => Number.isSafeInteger(value) && (value as number) >= minimum && (value as number) <= 9007199254740990;
+const integer = (value: unknown, minimum = 0): value is number => Number.isSafeInteger(value) && value >= minimum && value <= 9007199254740990;
 const legacyNumber = (value: number | null | undefined) => value === undefined || value === null ? 0 : value;
 const text = (value: unknown, maximum: number): value is string => typeof value === 'string' && value.length > 0 && value.length <= maximum;
 
@@ -155,7 +155,7 @@ export async function purgeTrashWithRegistry(source: PurgeSource, isCurrent = ()
         if (!current()) return false;
         if (prior !== 'empty') return prior === 'done';
         const owners = await Promise.all(basis.entries.map(entry => read('zoew_barcode_registry/' + entry.registryKey)));
-        if (!current() || owners.some((value, index) => basis.entries[index].scanIntent ? !scanRegistryOwned(value, operations.get(basis.entries[index].scanIntent as string) as ScanOperation) : value !== true && value !== null && value !== undefined)) return false;
+        if (!current() || owners.some((value, index) => basis.entries[index].scanIntent ? !scanRegistryOwned(value, operations.get(basis.entries[index].scanIntent) as ScanOperation) : value !== true && value !== null && value !== undefined)) return false;
         const [history, trash] = await Promise.all([read<PurgeRows>('zoew_scan_history_cod_dod', true), read<PurgeRows>('zoew_recently_deleted_cod_dod', true)]);
         const wanted = new Set(basis.entries.map(entry => entry.registryKey));
         const otherHolder = (rows: PurgeRows | null | undefined, inTrash: boolean) => {

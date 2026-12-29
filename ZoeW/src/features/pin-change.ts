@@ -17,6 +17,7 @@ import { clearBiometricRecord, isBiometricEnabled, refreshBiometricUi } from './
 import { PIN_MIN_LENGTH, requestPinBeforeConfig } from './pin';
 import { deriveSheetImportKey } from './sheet-key';
 import { quietFailure, quietly } from '../core/quiet';
+import { must } from '../core/check';
 
 export const PIN_CHANGE_SESSION_MS = 300000;
 const PIN_HASH_KEY = 'zoew_security_pin_hash';
@@ -107,8 +108,8 @@ async function resealFields(raw: string | null, fields: string[], oldKey: Crypto
 }
 
 function writeRaw(key: string, value: string | null) {
-    if (value === null) (appLocalStore as Storage).removeItem(key);
-    else (appLocalStore as Storage).setItem(key, value);
+    if (value === null) must(appLocalStore, 'appLocalStore').removeItem(key);
+    else must(appLocalStore, 'appLocalStore').setItem(key, value);
 }
 
 async function revertSignJobs(pairs: SignReseal[]) {

@@ -325,7 +325,7 @@ export function liveWritePhaseState(head: string): LiveToastState | null {
 export function liveToastState(key: string | null): LiveToastState | null {
     if (key === 'network') {
         if (!signedInForToast()) return null;
-        if ((navigator.onLine as boolean) === false) {
+        if (navigator.onLine === false) {
             return { msg: '⚠️ ឧបករណ៍ក្រៅបណ្ដាញ — លេខដែលអ្នកឃើញអាចមិនទាន់សម័យ', kind: 'warn', settled: false };
         }
         if (!firebaseState.isDatabaseConnected) {
@@ -353,7 +353,7 @@ export function liveToastState(key: string | null): LiveToastState | null {
     if (key === 'signin' && firebaseState.sessionExpiryCheck === 'unverified') {
         return { msg: '⚠️ មិនទាន់ផ្ទៀងផ្ទាត់សុពលភាពវគ្គ — សូមភ្ជាប់អ៊ីនធឺណិត រួចផ្ទៀងផ្ទាត់ម្ដងទៀត', kind: 'warn', settled: false };
     }
-    if ((navigator.onLine as boolean) === false) {
+    if (navigator.onLine === false) {
         return key === 'signin'
             ? { msg: '⚠️ ចូលប្រព័ន្ធរួច តែឧបករណ៍ក្រៅបណ្ដាញ — លេខដែលអ្នកឃើញមិនទាន់សម័យ', kind: 'warn', settled: false }
             : { msg: '⚠️ រក្សាទុក Config រួច តែឧបករណ៍ក្រៅបណ្ដាញ — មិនទាន់ភ្ជាប់ Server ទេ', kind: 'warn', settled: false };

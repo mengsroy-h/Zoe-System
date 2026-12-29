@@ -101,7 +101,7 @@ async function checkStoredLookupSecret() {
     if (securityState.lookupSecretKey !== key || !modalIsOpen('lookupApiConfigModal') || JSON.stringify(getLookupApiConfig()) !== JSON.stringify(cfg)) return;
     viewState.lookupSecretUnreadable = lost ? lookupModeOf(cfg) : '';
     fillLookupSecretHints(cfg || {});
-    if (!lost || String((cfg as LookupConfig).headerName || '').toLowerCase() !== 'x-zoe-proxy-key') return;
+    if (!lost || String(cfg.headerName || '').toLowerCase() !== 'x-zoe-proxy-key') return;
     viewState.palmProxyKeyOpen = true;
     if (!lookupApiIsPalm(cfg) || viewState.palmLoginBusy) return;
     viewState.palmLoginConnected = false;

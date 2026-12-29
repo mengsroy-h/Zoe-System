@@ -1,5 +1,6 @@
 import { SB_OP_REPLAY_SAFE_MS } from './supabase-limits';
 import { SbNetworkError, SbRpcError, canonicalJson, cloneCanonical } from './supabase-rtdb-nodes';
+import { readPurgeReply } from './supabase-wire';
 import { WRITE_JOURNAL_MAX_BYTES } from './write-journal';
 import { REGISTRY_RELEASES_ROOT, registryPurgeRowOps } from '../domain/registry-purge-proof';
 import type { RegistryPurgeIntent } from '../domain/registry-purge-proof';
@@ -7,11 +8,10 @@ import type { createServerClock } from './supabase-server-clock';
 import type { LiveState } from './supabase-live';
 import type { SbOp, SbTree, SupabaseReplyDoc, SupabaseRpc, SupabaseRules } from './supabase-types';
 import type { WriteJournalRow } from './write-journal';
+import { must } from '../core/check';
 
-type PurgeProof = { outcome: string; proof?: string; [key: string]: unknown };
-export type PurgeReply = { ok: boolean; seq: number; now: number; replayed?: boolean; docs: SupabaseReplyDoc[]; purge: PurgeProof };
+export type PurgeReply = { ok: true; seq: number; now: number; replayed?: unknown; docs: SupabaseReplyDoc[]; purge: Record<string, unknown> };
 type PurgeRules = NonNullable<SupabaseRules['registryPurge']>;
-type Journal = NonNullable<SupabaseRules['writeJournal']>;
 
 export type PurgeRpcTools = Pick<ReturnType<typeof createServerClock>, 'noteServerTime' | 'serverNowSeen' | 'serverNowIsOld'>
     & { rpc: SupabaseRpc; writeSessionWitness: () => () => boolean };
@@ -37,7 +37,7 @@ export function createPurgeRpc(live: LiveState, writeJournal: SupabaseRules['wri
     const purgeContext = async (row: WriteJournalRow): Promise<Record<string, unknown> & { tenant: string }> => {
         const intent = row?.v === 1 && row.writeProtocol === 3 ? purgeScopedIntent(row) : null;
         if (!intent || typeof row.purgeHash !== 'string' || !/^[a-f0-9]{64}$/.test(row.purgeHash)
-            || await (purgeRules as PurgeRules).hash(row.ops) !== row.purgeHash) throw new SbRpcError('purge context unverified', 'purge_context', 0, '');
+            || await must(purgeRules, 'purgeRules').hash(row.ops) !== row.purgeHash) throw new SbRpcError('purge context unverified', 'purge_context', 0, '');
         const first = intent.receipts[0];
         return { v: 1, tenant: row.topic.slice(4), actorUid: first.releasedBy, opId: row.opId, hash: row.purgeHash,
             sourceId: intent.sourceId, generation: first.generation, deletedAt: first.deletedAt, rowBirth: first.rowBirth, rowCount: first.rowCount };
@@ -64,7 +64,7 @@ export function createPurgeRpc(live: LiveState, writeJournal: SupabaseRules['wri
             if (serverNowIsOld()) throw new SbNetworkError('server time unavailable', true);
             const sent = Object.assign({}, prior, { stage: 'sent', awaitingRecovery: false,
                 sentAfter: prior.sentAfter > 0 ? prior.sentAfter : serverNowSeen() });
-            if (!(sent.sentAfter > 0) || JSON.stringify(sent).length > WRITE_JOURNAL_MAX_BYTES || !(writeJournal as Journal).put(sent)) {
+            if (!(sent.sentAfter > 0) || JSON.stringify(sent).length > WRITE_JOURNAL_MAX_BYTES || !writeJournal?.put(sent)) {
                 throw new SbRpcError('write journal unavailable', 'write_journal', 0, '');
             }
         }
@@ -74,12 +74,11 @@ export function createPurgeRpc(live: LiveState, writeJournal: SupabaseRules['wri
         const rowOps = (typeof purgeRules?.rowOps === 'function' ? purgeRules.rowOps : registryPurgeRowOps)(row.ops);
         try {
             if (!rowOps) throw new SbRpcError('purge context unverified', 'purge_context', 0, '');
-            data = await rpc(readOnly ? 'zoe_purge_status_v1' : 'zoe_purge_execute_v1', {
+            data = readPurgeReply(await rpc(readOnly ? 'zoe_purge_status_v1' : 'zoe_purge_execute_v1', {
                 p_expected_tenant: context.tenant, p_op_id: row.opId, p_ops: cloneCanonical(rowOps)
-            }, undefined, undefined, undefined, admitted);
-            const proof = data?.purge;
-            if (!data || data.ok !== true || !Number.isSafeInteger(data.seq) || data.seq < 0 || !Number.isFinite(data.now) || !(data.now > 0)
-                || !Array.isArray(data.docs) || !proof || Object.keys(proof).length !== Object.keys(context).length + 2
+            }, undefined, undefined, undefined, admitted));
+            const proof = data.purge;
+            if (Object.keys(proof).length !== Object.keys(context).length + 2
                 || !Object.keys(context).every(key => proof[key] === context[key])
                 || !(proof.outcome === 'applied' && (proof.proof === 'operation' || proof.proof === 'release-set')
                     || proof.outcome === 'unknown' && proof.proof === 'none')
@@ -88,8 +87,8 @@ export function createPurgeRpc(live: LiveState, writeJournal: SupabaseRules['wri
                 const expected = new Map(rowOps.map(op => [op.p.join('/'), op.v]));
                 const seen = new Set();
                 if (data.docs.length !== expected.size || data.docs.some(doc => {
-                    const key = doc?.r + '/' + doc?.k;
-                    if (!expected.has(key) || seen.has(key) || !Number.isSafeInteger(doc.s) || doc.s < 0 || doc.s > data.seq
+                    const key = doc.r + '/' + doc.k;
+                    if (!expected.has(key) || seen.has(key) || typeof doc.s !== 'number' || !Number.isSafeInteger(doc.s) || doc.s < 0 || doc.s > data.seq
                         || !Object.prototype.hasOwnProperty.call(doc, 'v') || canonicalJson(doc.v) !== canonicalJson(expected.get(key))) return true;
                     seen.add(key); return false;
                 })) throw new SbRpcError('purge effects unreadable', 'bad_response', 0, '');

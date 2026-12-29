@@ -370,7 +370,7 @@ function runResetPickup(mode, opts) {
         }
     });
     const ctx = vm.createContext(box);
-    vm.runInContext(require('./react-view').quietRuntime(zoewSrc), ctx);
+    vm.runInContext(require('./react-view').leafRuntime(zoewSrc), ctx);
     const resetRuntime = moduleRuntime(ROOT, zoewSrc, [{ path: 'src/core/session-verification.ts', expose: ['sessionVerificationRequired'] }, { path: 'src/core/clock.ts', expose: ['captureClockOperation', 'serverClockIsTrustworthy', 'cleanupClockIsTrustworthy', 'getServerClockBounds'] }, 'src/domain/barcode-key.ts', { path: 'src/domain/origin-hold.ts', expose: ['originText', 'originCountry', 'originHoldMs', 'itemStoredOrigin'] }, { path: 'src/features/origin-probe.ts', expose: ['barcodeOrigin', 'barcodeHoldMs', 'originProbeAvailable', 'originProbeHolds'] }, 'src/services/row-operation-lock.ts', 'src/domain/trash-generation.ts', 'src/services/trash-generation.ts', 'src/core/storage-keys.ts', 'src/core/shop-scope.ts',
         { path: 'src/domain/pickup-reset-proof.ts', expose: ['assertPickupResetApplied', 'preservePickupResetApplied', 'pickupResetAppliedReceipt', 'pickupResetAttemptId', 'pickupResetBatchHash', 'pickupResetBoundReceipt', 'pickupResetCasOf', 'pickupResetCasText', 'pickupResetContextOf', 'pickupResetReceiptMatches'] },
         'src/domain/pickup.ts',
@@ -466,7 +466,7 @@ function runPatch(mode) {
         }
     });
     const ctx = vm.createContext(box);
-    vm.runInContext(require('./react-view').quietRuntime(zoewSrc), ctx);
+    vm.runInContext(require('./react-view').leafRuntime(zoewSrc), ctx);
     vm.runInContext(moduleRuntime(ROOT, zoewSrc, ['src/services/row-operation-lock.ts']).code, ctx);
     loadCommon(ctx, zoewSrc);
     vm.runInContext(shippedDecl(sliceConst(zoewSrc, 'HISTORY_PATCH_RETRY_MAX'), 'HISTORY_PATCH_RETRY_MAX', 'const HISTORY_PATCH_RETRY_MAX = 5;'), ctx);
@@ -572,7 +572,7 @@ function runAbandonCleanup(mode) {
         scanHistory: [], deletedItems: []
     });
     const ctx = vm.createContext(box);
-    vm.runInContext(require('./react-view').quietRuntime(zoewSrc), ctx);
+    vm.runInContext(require('./react-view').leafRuntime(zoewSrc), ctx);
     vm.runInContext(moduleRuntime(ROOT, zoewSrc, ['src/services/row-operation-lock.ts']).code, ctx);
     loadCommon(ctx, zoewSrc);
     const parts = [

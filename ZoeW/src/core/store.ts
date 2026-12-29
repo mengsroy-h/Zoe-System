@@ -58,7 +58,7 @@ export function createStore<T extends object>(name: string, initial: T): T & Sto
         markQuiet: (fields: readonly string[], onChange: () => void) => { quiet = new Set(fields); quietChange = onChange; }
     };
 
-    const target = Object.assign(Object.create(null) as object, initial, meta) as T & StoreMeta;
+    const target = Object.assign(Object.create(null) as object, initial, meta);
 
     return new Proxy(target, {
         set(obj, prop, value) {
@@ -80,7 +80,7 @@ export function createStore<T extends object>(name: string, initial: T): T & Sto
             if (had) bump();
             return true;
         }
-    }) as T & StoreMeta;
+    });
 }
 
 export function registerStore(store: StoreMeta): StoreMeta {

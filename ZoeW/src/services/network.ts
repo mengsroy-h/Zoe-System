@@ -8,6 +8,7 @@ import { safeLookupReason, getLookupApiConfig } from './lookup-mode';
 import { afterHistorySync, probeDatabaseLiveness, showToast, warnUnfinishedRestores } from '../core/app-calls';
 import type { BackendConfig, BackendSdk, CaughtFailure } from './backend-types';
 import { quietFailure } from '../core/quiet';
+import { failureText } from '../core/check';
 export { lookupFailureCooldownMs } from '../core/app-calls';
 
 type Timer = ReturnType<typeof setTimeout> | null;
@@ -296,7 +297,7 @@ export function lookupFailureIsDefinitive(error: unknown) {
     const code = String(error && (error as LookupFailure).lookupCode || '');
     if (code === 'ZTO_AUTH_EXPIRED' || code === 'ZTO_AUTH_NOT_CONFIGURED'
         || code === 'ZTO_CONFIG_INVALID' || code === 'ZTO_PROXY_NOT_CONFIGURED' || code === 'ZTO_BARCODE_INVALID') return true;
-    return /^HTTP (401|403)$/.test((error as LookupFailure | null | undefined) && (error as LookupFailure).message || '');
+    return /^HTTP (401|403)$/.test((error as LookupFailure | null | undefined) && failureText(error) || '');
 }
 
 export function noteSheetScriptVersion(body: LookupBody) {

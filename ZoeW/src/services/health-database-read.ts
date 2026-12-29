@@ -5,6 +5,7 @@ import { withTimeout } from './network';
 import { isSupabaseConfig } from './supabase-config';
 import { txReadServerValue, txRestUrl } from './tx-outcome';
 import { DB_LIVENESS_PROBE_PATH, DB_LIVENESS_PROBE_TIMEOUT_MS } from './listener-health';
+import { failureOf } from '../core/check';
 
 export async function healthDatabaseRead(signal?: AbortSignal): Promise<boolean | null> {
     const operation = captureConnectionOperation();
@@ -28,6 +29,6 @@ export async function healthDatabaseRead(signal?: AbortSignal): Promise<boolean 
         return current() && (value === null || value === true) ? true : null;
     } catch (error) {
         if (!current()) return null;
-        return /^(?:Health database read|Transaction outcome (?:token|read)) timed out$/.test(String((error as Error | null | undefined)?.message || '')) ? false : null;
+        return /^(?:Health database read|Transaction outcome (?:token|read)) timed out$/.test(String(failureOf(error).message || '')) ? false : null;
     }
 }

@@ -39,6 +39,7 @@ import type { BackendAuth, BackendSdk, BackendUser } from '../services/backend-t
 import { FOUR_HOURS_MS } from '../domain/time-limits';
 import { SESSION_EXPIRED_TOAST, LOCAL_LOGOUT_UNPERSISTED_TOAST } from '../core/text';
 import { hidePhoneSuggestions, resetZtoFinalMarks, clearZtoPickupStatusStore, resetHealthCheck, resetChangePin, resetPushScheduleSession, clearSheetImportSession } from '../core/app-calls';
+import { must } from '../core/check';
 
 type SessionVerdict = 'unverified' | 'expired' | 'live';
 type SessionOwner = ReturnType<typeof sessionExpiryOwner>;
@@ -98,7 +99,7 @@ export async function getFirebaseSessionVerdict(user: BackendUser): Promise<Sess
 }
 
 export function retrySessionVerification() {
-    if ((navigator.onLine as boolean) !== false) forceDatabaseReconnect();
+    if (navigator.onLine !== false) forceDatabaseReconnect();
     requestServerClockRefresh();
     return runSessionExpiryCheck();
 }
@@ -150,7 +151,7 @@ export function forceExpireSession() {
 
 export function armSessionExpiryCheck(user: BackendUser | null, generation: number) {
     if (!localAuthSessionCurrent(firebaseState.auth, loginBackendScope(), user)) return false;
-    if (openSession?.uid !== (user as BackendUser).uid || openSession.auth !== firebaseState.auth) openSession = { auth: firebaseState.auth, uid: (user as BackendUser).uid, explained: false };
+    if (openSession?.uid !== must(user, 'user').uid || openSession.auth !== firebaseState.auth) openSession = { auth: firebaseState.auth, uid: must(user, 'user').uid, explained: false };
     if (sessionExpiryArm?.current() && sessionExpiryArm.user === user && sessionExpiryArm.generation === generation) return true;
     const owner = sessionExpiryOwner(user as BackendUser);
     if (generation !== owner.generation || !owner.current()) return false;

@@ -159,7 +159,7 @@ function cacheKeyFor(request: Request): string | Request {
 }
 
 function linkIsFrugal(): boolean {
-    const nav = navigator as any;
+    const nav = navigator;
     const link = nav.connection || nav.mozConnection || nav.webkitConnection;
     if (!link) return false;
     if (link.saveData === true) return true;
@@ -206,7 +206,7 @@ function shellDeployIsCurrent(arrival: number): Promise<boolean> {
 }
 
 function revalidateShell(cache: Cache, request: Request, cacheKey: string | Request): Promise<void> {
-    if ((navigator.onLine as boolean) === false) return Promise.resolve();
+    if (navigator.onLine === false) return Promise.resolve();
     if (linkIsFrugal()) return Promise.resolve();
     const key = typeof cacheKey === 'string' ? cacheKey : request.url;
     if (/\.(?:html|js|css|wasm)$/i.test(key) || /\/$/.test(key)) return Promise.resolve();
@@ -392,7 +392,7 @@ self.addEventListener('push', (event: PushEvent) => {
         timestamp: Date.now(),
         data: { url: pushOpenUrl(data.url) }
     };
-    const nav = self.navigator as any;
+    const nav = self.navigator;
     event.waitUntil(Promise.all([
         self.registration.showNotification(title, options),
         Promise.resolve().then(() => (nav && typeof nav.setAppBadge === 'function' ? nav.setAppBadge() : null)).catch(quiet),
@@ -407,7 +407,7 @@ self.addEventListener('notificationclick', (event: NotificationEvent) => {
     const target = pushOpenUrl(event.notification.data && event.notification.data.url);
     event.waitUntil(
         self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
-            const client = list.find((c) => new URL(c.url).origin === self.location.origin) as WindowClient | undefined;
+            const client = list.find((c) => new URL(c.url).origin === self.location.origin);
             if (client) {
                 client.postMessage({ type: 'zoew-open-notify' });
                 return client.focus().catch(() => self.clients.openWindow(target));

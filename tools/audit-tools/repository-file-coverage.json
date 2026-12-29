@@ -4635,7 +4635,7 @@
     },
     "tools/audit-tools/emu/import-paired-sdk-test.js": {
       "policy": "import-paired-harness-integrity",
-      "sha256": "b25f6a43f4d685676be9b241a3a882d56b8a524fa009afc8266fa75e5b6ab680"
+      "sha256": "d788065edd8cb589a5a858858b5bcfab5e01200e6a35848abdf71308f1946760"
     },
     "tools/audit-tools/emu/ledger-revert-emu-test.js": {
       "policy": "guard-1"
@@ -6975,6 +6975,24 @@
       "policy": "zoew-app"
     },
     "tools/audit-tools/zoew/tests/quiet-failure.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "ZoeW/src/core/check.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/core/deferred.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/services/supabase-node.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/services/supabase-wire.ts": {
+      "policy": "zoew-app"
+    },
+    "tools/audit-tools/zoew/tests/supabase-wire.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/supabase-wire-replies.pg.test.ts": {
       "policy": "zoew-self-verification"
     }
   }

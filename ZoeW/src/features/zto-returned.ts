@@ -8,7 +8,6 @@ import { pickupBarcodeKey } from '../domain/pickup';
 import { noteZtoReturnedEvidence, scheduleZtoFinalMarks, trashZtoTerminalDecision, trashZtoStatusEnrichment } from './zto-final-marks';
 import { ztoAutoCloseEnabled, ztoStatusFeatureConfig } from './zto-status';
 import type { DeletedParcelRow } from '../domain/parcel';
-type ZtoReturnedScan = NonNullable<ZtoReturnedEntry>;
 
 type ZtoReturnedKind = 'misplaced' | 'returned' | 'left' | 'sent';
 type ZtoReturnedEntry = { barcode?: unknown; at?: unknown; problemAt?: unknown; misplaced?: unknown; sentOut?: unknown; sentUnverified?: unknown } | null | undefined;
@@ -31,12 +30,12 @@ export function ztoReturnedTargets(returned: unknown, dataToScan: DeletedParcelR
         const entry = list[i];
         const key = entry && typeof entry.barcode === 'string' ? pickupBarcodeKey(entry.barcode) : '';
         const at = entry && typeof entry.at === 'string' ? ztoScanStampMillis(entry.at) : 0;
-        if (!key || !at || signed.has(key)) continue;
+        if (!entry || !key || !at || signed.has(key)) continue;
         if (backAt.has(key) && at <= (backAt.get(key) as number)) continue;
         backAt.set(key, at);
         kindOf.set(key, ztoReturnedKindOf(entry));
-        problemAt.set(key, typeof (entry as ZtoReturnedScan).problemAt === 'string' ? ztoScanStampMillis((entry as ZtoReturnedScan).problemAt) : 0);
-        if ((entry as ZtoReturnedScan).sentUnverified === true) unverified.add(key);
+        problemAt.set(key, typeof entry.problemAt === 'string' ? ztoScanStampMillis(entry.problemAt) : 0);
+        if (entry.sentUnverified === true) unverified.add(key);
         else unverified.delete(key);
     }
     const out: ZtoReturnedTarget[] = [];

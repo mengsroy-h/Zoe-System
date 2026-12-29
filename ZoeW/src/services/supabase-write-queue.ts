@@ -12,14 +12,15 @@ import type { LiveState } from './supabase-live';
 import type { RecoveryState } from './supabase-write-recovery';
 import type { SessionWait } from './supabase-session-wait';
 import type { SupabaseSync } from './supabase-sync';
-import type { WriteReply } from './supabase-journal-rpc';
+import { readServerTime, readWriteReply } from './supabase-wire';
+import type { WriteReply } from './supabase-wire';
 import type { PendingWrite, SbOp, SupabaseHooks, SupabaseRpc, SupabaseRules } from './supabase-types';
 import type { WriteJournalRow } from './write-journal';
 import { quietly } from '../core/quiet';
+import { must } from '../core/check';
+import { deferred } from '../core/deferred';
 
-type Settle = (value: unknown) => void;
 type PurgeRules = NonNullable<SupabaseRules['registryPurge']>;
-type Journal = NonNullable<SupabaseRules['writeJournal']>;
 
 export type WriteQueueTools = Pick<SupabaseSync, 'applyWriteResult' | 'requestSync' | 'scheduleRetry'>
     & Pick<DocView, 'markOpsDirty' | 'notify' | 'setConnected'>
@@ -45,7 +46,7 @@ export function createWriteQueue(live: LiveState, pending: PendingWrite[], hooks
 
     const retireUnproven = (row: WriteJournalRow) => {
         const owner = row.topic === 'zoe:' + live.serverTenant ? unprovenOwner(row.ops, row.intent) : '';
-        return owner && (writeJournal as Journal).remove(row.scope, row.topic, row.opId) === true ? owner : '';
+        return owner && writeJournal?.remove(row.scope, row.topic, row.opId) === true ? owner : '';
     };
 
     const settleWrite = (w: PendingWrite) => {
@@ -58,20 +59,28 @@ export function createWriteQueue(live: LiveState, pending: PendingWrite[], hooks
 
     const waitDeps = async (w: PendingWrite) => {
         const deps = pending.filter((x) => x !== w && x.seq < w.seq && keysOverlap(x.keys, w.keys));
-        await Promise.all(deps.map((d) => (d.done as Promise<unknown>).catch(quietly('supabase-write-queue'))));
+        await Promise.all(deps.map((d) => Promise.resolve(d.done).catch(quietly('supabase-write-queue'))));
     };
 
     let writeSeq = 0;
 
     const nextWriteSeq = () => ++writeSeq;
 
+    const sendPurge = async (w: QueuedWrite): Promise<PurgeReply> => {
+        const row = must(w.journalRow, 'purge journal row');
+        if (w.uncertain) {
+            const status = await purgeRpc(row, true);
+            if (status.purge.outcome === 'applied') return status;
+        }
+        return purgeRpc(row, false);
+    };
+
     const enqueueWrite = (ops: SbOp[], path: string[], overlay: boolean, purge = false): Promise<unknown> => {
         const w: QueuedWrite = { seq: ++writeSeq, since: performance.now(), ops, path, overlay, purge, keys: ops.flatMap(opDocKeys), opId: newOpId(), scope: live.authScope as string, topic: live.tenantTopic as string, epoch: live.sessionEpoch, lostAttempts: 0 };
         if (purge && !writeJournal) return Promise.reject(journalUnavailable(path));
-        let resolveDone: Settle | undefined;
-        let rejectDone: Settle | undefined;
-        w.done = new Promise((res, rej) => { resolveDone = res; rejectDone = rej; });
-        const { refuseQueued, stopUnverifiedWrite, holdUnknown, refreshRetainedWrite } = createWriteOutcome(live, w, (error) => (rejectDone as unknown as Settle)(error),
+        const done = deferred<unknown>();
+        w.done = done.promise;
+        const { refuseQueued, stopUnverifiedWrite, holdUnknown, refreshRetainedWrite } = createWriteOutcome(live, w, done.reject,
             hooks, writeJournal, recovery, { cancelJournalRow, retireUnproven, settleWrite, notify, requestSync });
         pending.push(w);
         if (overlay) {
@@ -85,7 +94,7 @@ export function createWriteQueue(live: LiveState, pending: PendingWrite[], hooks
                 if (live.closed || live.authScope !== w.scope || live.tenantTopic !== w.topic || live.sessionEpoch !== w.epoch) {
                     settleWrite(w);
                     notify();
-                    (rejectDone as unknown as Settle)(Object.assign(firebaseLikeError(live.closed ? 'disconnect' : 'permission_denied', path), { txOutcome: 'not-applied', noRetry: true }));
+                    done.reject(Object.assign(firebaseLikeError(live.closed ? 'disconnect' : 'permission_denied', path), { txOutcome: 'not-applied', noRetry: true }));
                     return;
                 }
                 if (writeJournal) {
@@ -100,7 +109,7 @@ export function createWriteQueue(live: LiveState, pending: PendingWrite[], hooks
                 if (live.closed || live.authScope !== w.scope || live.tenantTopic !== w.topic || live.sessionEpoch !== w.epoch) {
                     settleWrite(w);
                     notify();
-                    (rejectDone as unknown as Settle)(firebaseLikeError(live.closed ? 'disconnect' : 'permission_denied', path));
+                    done.reject(firebaseLikeError(live.closed ? 'disconnect' : 'permission_denied', path));
                     return;
                 }
                 if (writeJournal) {
@@ -109,7 +118,7 @@ export function createWriteQueue(live: LiveState, pending: PendingWrite[], hooks
                     let purgeHash: string | null | undefined;
                     if (purge) {
                         if (!purgeScopedIntent(retained)) throw new SbRpcError('purge context unverified', 'purge_context', 0, '');
-                        purgeHash = await (purgeRules as PurgeRules).hash(ops);
+                        purgeHash = await must(purgeRules, 'purge rules').hash(ops);
                         if (live.closed || live.authScope !== w.scope || live.tenantTopic !== w.topic || live.sessionEpoch !== w.epoch) throw new SbRpcError('purge context changed', 'purge_context', 0, '');
                         if (typeof purgeHash !== 'string' || !/^[a-f0-9]{64}$/.test(purgeHash)) throw new SbRpcError('purge hash unavailable', 'purge_context', 0, '');
                         const latest = writeJournal.list(w.scope, w.topic).find(row => row.opId === w.opId);
@@ -125,13 +134,13 @@ export function createWriteQueue(live: LiveState, pending: PendingWrite[], hooks
                 if (live.closed || live.authScope !== w.scope || live.tenantTopic !== w.topic || live.sessionEpoch !== w.epoch) {
                     settleWrite(w);
                     notify();
-                    (rejectDone as unknown as Settle)(firebaseLikeError(live.closed ? 'disconnect' : 'permission_denied', path));
+                    done.reject(firebaseLikeError(live.closed ? 'disconnect' : 'permission_denied', path));
                     return;
                 }
                 refuseQueued(e); return;
             }
             for (;;) {
-                if (live.closed) { settleWrite(w); (rejectDone as unknown as Settle)(firebaseLikeError('disconnect', path)); return; }
+                if (live.closed) { settleWrite(w); done.reject(firebaseLikeError('disconnect', path)); return; }
                 await waitForLink();
                 await waitForWriteSession();
                 if (live.closed) continue;
@@ -141,7 +150,7 @@ export function createWriteQueue(live: LiveState, pending: PendingWrite[], hooks
                             const row = writeJournal.list(w.scope, w.topic).find((x) => x.opId === w.opId);
                             if (row && (row.stage === 'queued' || row.stage === 'purge-queued')) cancelJournalRow(row);
                         }
-                        settleWrite(w); notify(); (rejectDone as unknown as Settle)(firebaseLikeError('permission_denied', path)); return;
+                        settleWrite(w); notify(); done.reject(firebaseLikeError('permission_denied', path)); return;
                     }
                     await delay(retrySteps[Math.min(live.retryAttempt, retrySteps.length - 1)]);
                     continue;
@@ -153,11 +162,11 @@ export function createWriteQueue(live: LiveState, pending: PendingWrite[], hooks
                     const journalBasis = refreshRetainedWrite();
                     if (journalBasis === false) return;
                     if (w.uncertain || serverNowIsOld()) {
-                        const now = await rpc<number>('zoe_now', {});
+                        const now = readServerTime(await rpc('zoe_now', {}));
                         if (live.closed || sendEpoch !== live.sessionEpoch || live.authScope !== w.scope || live.tenantTopic !== w.topic) continue;
                         if (w.uncertain) {
-                            const age = now - (w.sentAfter as number);
-                            if (!((w.sentAfter as number) > 0) || !Number.isFinite(now) || !(age >= 0 && age <= SB_OP_REPLAY_SAFE_MS)) {
+                            const sentAfter = w.sentAfter ?? 0, age = now - sentAfter;
+                            if (!(sentAfter > 0) || !Number.isFinite(now) || !(age >= 0 && age <= SB_OP_REPLAY_SAFE_MS)) {
                                 holdUnknown(); return;
                             }
                         } else if (!Number.isFinite(now) || !(now > 0)) throw new SbNetworkError('server time unavailable', true);
@@ -167,25 +176,24 @@ export function createWriteQueue(live: LiveState, pending: PendingWrite[], hooks
                     if (currentBasis !== journalBasis) continue;
                     if (!w.uncertain) w.sentAfter = serverNowSeen();
                     sendingWrite = true;
-                    let res: PurgeReply | WriteReply | null | undefined;
+                    let res: PurgeReply | WriteReply;
+                    let effectsAnswered = true;
                     if (purge) {
-                        if (w.uncertain) {
-                            res = await purgeRpc(w.journalRow as WriteJournalRow, true);
-                            if ((res as PurgeReply).purge.outcome !== 'applied') res = null;
-                        }
-                        if (!res) res = await purgeRpc(w.journalRow as WriteJournalRow, false);
-                        if ((res as PurgeReply).purge.outcome !== 'applied' || sendEpoch !== live.sessionEpoch || live.authScope !== w.scope || live.tenantTopic !== w.topic) { holdUnknown(); return; }
-                        if (!(writeJournal as Journal).remove(w.scope, w.topic, w.opId)) { holdUnknown(); return; }
-                    } else res = await rpc('zoe_write', { p_op_id: w.opId, p_ops: ops.map((o) => Object.assign({}, o)) }, undefined, false, w.topic) as WriteReply;
+                        const purged = await sendPurge(w);
+                        if (purged.purge.outcome !== 'applied' || sendEpoch !== live.sessionEpoch || live.authScope !== w.scope || live.tenantTopic !== w.topic) { holdUnknown(); return; }
+                        if (!writeJournal?.remove(w.scope, w.topic, w.opId)) { holdUnknown(); return; }
+                        effectsAnswered = purged.purge.proof === 'operation';
+                        res = purged;
+                    } else res = readWriteReply(await rpc('zoe_write', { p_op_id: w.opId, p_ops: ops.map((o) => Object.assign({}, o)) }, undefined, false, w.topic));
                     if (sendEpoch === live.sessionEpoch && live.authScope === w.scope && live.tenantTopic === w.topic) {
                         live.retryAttempt = 0;
                         setConnected(true);
-                        if (!purge || (res as PurgeReply).purge.proof === 'operation') applyWriteResult(res, !purge);
+                        if (effectsAnswered) applyWriteResult(res, !purge);
                     }
                     settleWrite(w);
                     notify();
                     if (purge) requestSync();
-                    (resolveDone as unknown as Settle)(res);
+                    done.resolve(res);
                     return;
                 } catch (e) {
                     if (e instanceof SbNetworkError) {
@@ -201,7 +209,7 @@ export function createWriteQueue(live: LiveState, pending: PendingWrite[], hooks
                         }
                         settleWrite(w);
                         notify();
-                        (rejectDone as unknown as Settle)(Object.assign(rpcFailureToError(e, path), { txOutcome: 'not-applied', noRetry: true }));
+                        done.reject(Object.assign(rpcFailureToError(e, path), { txOutcome: 'not-applied', noRetry: true }));
                         return;
                     }
                     if (w.uncertain || purge) { holdUnknown(); return; }
@@ -212,12 +220,12 @@ export function createWriteQueue(live: LiveState, pending: PendingWrite[], hooks
                     }
                     settleWrite(w);
                     notify();
-                    (rejectDone as unknown as Settle)(rpcFailureToError(e, path));
+                    done.reject(rpcFailureToError(e, path));
                     return;
                 }
             }
         })();
-        return w.done as Promise<unknown>;
+        return done.promise;
     };
 
     return { cancelJournalRow, retireUnproven, waitDeps, nextWriteSeq, enqueueWrite };

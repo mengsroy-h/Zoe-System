@@ -175,7 +175,7 @@ function makeSandbox(state) {
     box.__calls = calls;
     box.__server = server;
     vm.createContext(box);
-    vm.runInContext(require('./react-view').quietRuntime(SRC), box);
+    vm.runInContext(require('./react-view').leafRuntime(SRC), box);
     authRuntime.prepare(box, { databaseURL: 'https://collected-fixture.invalid' });
     vm.runInContext(require('./react-view').moduleRuntime(ROOT, SRC, ['src/domain/barcode-key.ts', 'src/domain/scan-protocol.ts', 'src/services/row-operation-lock.ts']).code, box);
     // ⛔ ZoeW ជា React ៖ `openCollectedStatsModal()` សរសេរ `uiState.collectedStatsView` ហើយ JSX (`StatsCards.tsx`) គូរ ➜
@@ -403,7 +403,7 @@ scenario('១៣. ⛔ UI ៖ ប៊ូតុង · ប្រអប់ · កា�
 
 // ស្រង់មុខងារពិតតាម AST ដើម្បីវាស់ស្នាមភ្ជាប់ close/delete/restore ជាមួយគ្នា។
 const operationDeclarations = modulePrograms(SRC, path.join(ROOT, 'ZoeW', 'app.js'), { ecmaVersion: 'latest' }).flatMap(program => program.body);
-const fnCode = operationDeclarations.filter(node => node.type === 'FunctionDeclaration' && !require('./react-view').QUIET_FNS.includes(node.id.name)).map(node => SRC.slice(node.start, node.end)).join('\n');
+const fnCode = operationDeclarations.filter(node => node.type === 'FunctionDeclaration' && !require('./react-view').LEAF_FNS.includes(node.id.name)).map(node => SRC.slice(node.start, node.end)).join('\n');
 const operationModuleCode = moduleRuntime(ROOT, SRC, ['src/domain/barcode-key.ts', 'src/domain/scan-protocol.ts', 'src/services/row-operation-lock.ts']).code;
 const operationFunctionCode = authRuntime.withoutBindings(protocolRuntime.withoutBindings(fnCode));
 const clone = value => value == null ? value : JSON.parse(JSON.stringify(value));
@@ -484,7 +484,7 @@ function makeOperationSandbox(initial, now = NOW_B, sharedStore) {
     box.window = box;
     box.globalThis = box;
     vm.createContext(box);
-    vm.runInContext(require('./react-view').quietRuntime(SRC), box);
+    vm.runInContext(require('./react-view').leafRuntime(SRC), box);
     authRuntime.install(box, box.db.app.options);
     vm.runInContext(operationModuleCode, box);
     vm.runInContext(operationFunctionCode, box);

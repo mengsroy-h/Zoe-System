@@ -8,6 +8,7 @@ import { ENTRY_SEARCH_FIELDS, entrySearchBlurred, entrySearchFieldFocused, entry
 import { PANEL_GLIDE_HOLD_MAX_MS, PANEL_GLIDE_SNAP_GRACE_MS, PANEL_SEARCH_GLIDE, PANEL_SEARCH_GLIDE_MS, beginPanelGlideSnapPause, endPanelGlideSnapPause, panelGlideFrom } from './panel-motion';
 import { activePanelSections, panelIsCollapsed, usesIOSPanelHandoff } from './panels';
 import { glidePhoneSearchPulledUp } from './phone-search';
+import { must } from '../../core/check';
 
 export const IOS_SEARCH_TAP_SLOP_PX = 10;
 export const IOS_SEARCH_TAP_MAX_MS = 500;
@@ -102,7 +103,7 @@ function armIOSKeyboardPanBlock(on: boolean): void {
     if (on === (keyboardPanScope !== null)) return;
     watchIOSKeyboardListRoom(on);
     if (!on) {
-        (keyboardPanScope as LifecycleScope).dispose();
+        must(keyboardPanScope, 'keyboardPanScope').dispose();
         keyboardPanScope = null;
         keyboardPan = null;
         return;

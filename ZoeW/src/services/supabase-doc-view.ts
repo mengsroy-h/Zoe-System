@@ -104,8 +104,9 @@ export function createDocView(live: LiveState, pending: PendingWrite[], hooks: S
     const putDoc = (root: string, key: string, value: SbNode, seq: number) => putDocIn(server, root, key, value, seq);
 
     const putAnsweredDoc = (d: SupabaseReplyDoc) => {
-        answeredSeqs.set(d.r + '/' + d.k, d.s);
-        putDoc(d.r, d.k, d.v === undefined ? null : d.v as SbNode, d.s as number);
+        const seq = d.s ?? 0;
+        answeredSeqs.set(d.r + '/' + d.k, seq);
+        putDoc(d.r, d.k, d.v ?? null, seq);
     };
 
     const fireListener = (l: Listener, getDoc?: GetDoc) => {
@@ -146,7 +147,7 @@ export function createDocView(live: LiveState, pending: PendingWrite[], hooks: S
     };
 
     const setConnected = (value: boolean) => {
-        value = !!value && live.online && (navigator.onLine as boolean) !== false;
+        value = !!value && live.online && navigator.onLine !== false;
         if (live.connected === value) return;
         live.connected = value;
         fireInfo();

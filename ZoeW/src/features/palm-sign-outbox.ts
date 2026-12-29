@@ -26,6 +26,7 @@ import type { BackendDatabase } from '../services/backend-types';
 import { cleanupHistoryForRecovery } from '../domain/cleanup-collected';
 import { cleanupPartialTrashId } from '../domain/cleanup-row';
 import { quietFailure, quietly } from '../core/quiet';
+import { failureOf } from '../core/check';
 
 type SignReply = { res: { status: number; ok: boolean }; body?: LookupReplyBody | null };
 type MaybeSignReply = SignReply | null | undefined;
@@ -363,8 +364,8 @@ async function checkTrashedParent(op: NonNullable<ReturnType<typeof context>>, v
     if (!trash) return false;
     const current = () => {
         const latest = matchingTrash(value.job);
-        return op.current() && latest?.id === trash.id && (latest as DeletedParcelRow).deletedAt === trash.deletedAt
-            && !(latest as DeletedParcelRow).restoreClaim && !(latest as DeletedParcelRow).restoreClaimId && !(latest as DeletedParcelRow).restoreClaimToken;
+        return op.current() && !!latest && latest.id === trash.id && latest.deletedAt === trash.deletedAt
+            && !latest.restoreClaim && !latest.restoreClaimId && !latest.restoreClaimToken;
     };
     let verified = false, signed: boolean | undefined = signedEvidence(value.job) || undefined, statusChecked = false, statusUnavailable = false;
     try {
@@ -422,7 +423,7 @@ function warningOf(out: SignReply, code: string) {
 }
 
 function signedStatusTime(out: MaybeSignReply, job: SignJob) {
-    const at = freshSignedStatus(out, job) ? ((out as SignReply).body as LookupReplyBody).ztoSignedAt : undefined;
+    const at = freshSignedStatus(out, job) ? out?.body?.ztoSignedAt : undefined;
     return typeof at === 'string' && at.length > 0 && at.length <= 32 ? at : undefined;
 }
 
@@ -736,7 +737,7 @@ async function processJob(op: NonNullable<ReturnType<typeof context>>, value: St
 }
 
 function signJobShapeError(error: unknown) {
-    return error instanceof SyntaxError || (error as Error | null | undefined)?.message === 'outbox:shape';
+    return error instanceof SyntaxError || failureOf(error).message === 'outbox:shape';
 }
 
 async function readJobs(op: NonNullable<ReturnType<typeof localContext>>) {
@@ -1041,7 +1042,7 @@ async function recoverQueuedSign(id: string, resume: boolean) {
         if (!check.statusUnavailable && check.signed === false) await updateJob(op, value, { signedCleanupConfirmed: false, signedCleanupAt: undefined, signedVerifiedAt: undefined }, 0, value.row.leaseUntil);
         if (resume && check.continuation && check.signed === false && !signedEvidence(value.job) && recoveryParentCurrent(value.job)) {
             const blocked = check.continuation === 'blocked' || !!value.job.restartHistory?.length && !value.job.dispatchProof;
-            await updateJob(op, value, { recoveryHistory: [...(value.job.recoveryHistory || []), { ...value.job.recovery as NonNullable<SignJob['recovery']>, resumedAt: Date.now() }],
+            await updateJob(op, value, { recoveryHistory: [...(value.job.recoveryHistory || []), { ...value.job.recovery, resumedAt: Date.now() }],
                 recovery: undefined, userRetryAt: getServerNow(), recoveryCheck: { ...check, continuation: undefined }, phase: 'checking', readOnlyProbe: false, autoConfirm: false,
                 continuationAllowed: blocked, continueRequested: blocked, refreshRequestId: blocked ? crypto.randomUUID() : undefined,
                 refreshStage: blocked ? 'receipt-prewrite-refresh' : undefined, warningRefreshRetryAfter: 0, confirmationToken: '', warningToken: '',

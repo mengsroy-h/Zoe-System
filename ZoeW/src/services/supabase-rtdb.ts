@@ -92,8 +92,8 @@ export function createSupabaseDatabase(transport: SupabaseTransport, hooks: Supa
     attachDbWrites(db, purgeRules, { ...queue, ...purge });
 
     const { executePickupReset, pickupResetStatus } = createPickupResetRpc(db, live, { ...wait, ...queue, ...clock, ...sync, ...docs, rpc, pending }, pickupResetRules, hooks);
-    db.executePickupReset = executePickupReset as unknown as SupabaseDatabase['executePickupReset'];
-    db.pickupResetStatus = pickupResetStatus as unknown as SupabaseDatabase['pickupResetStatus'];
+    db.executePickupReset = executePickupReset as SupabaseDatabase['executePickupReset'];
+    db.pickupResetStatus = pickupResetStatus as SupabaseDatabase['pickupResetStatus'];
 
     const recoveryTools = { ...wait, ...queue, ...locks, ...purge, ...clock, ...rows, ...sync, hooks, writeJournal, purgeRules, rpc };
     const transactionTools = {

@@ -21,6 +21,7 @@ import { pickupResetBoundReceipt, pickupResetReceiptMatches, pickupResetCasOf } 
 import type { BackendApp, BackendConfig, BackendSdk } from './backend-types';
 import type { SupabaseEnv, SupabaseSdk } from './supabase-types';
 import { quietFailure, quietly } from '../core/quiet';
+import { must } from '../core/check';
 
 type OwnedApp = [BackendSdk, BackendApp];
 
@@ -210,7 +211,7 @@ export async function initFirebase() {
     } finally {
         firebaseState.isInitializingFirebase = false;
         let currentConfig: string | null = savedConfig;
-        try { currentConfig = (appLocalStore as Storage).getItem('zoew_firebase_config'); } catch (e) { quietFailure('firebase-init', e); }
+        try { currentConfig = must(appLocalStore, 'appLocalStore').getItem('zoew_firebase_config'); } catch (e) { quietFailure('firebase-init', e); }
         if (currentConfig !== savedConfig) initFirebase();
     }
 }

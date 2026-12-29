@@ -522,7 +522,7 @@ function fetchSellerNotices(url: string) {
 export function fetchNotifyFeed(userAsked?: boolean, versionFeedOnly?: boolean) {
     if (uiState.notifyFeedInFlight) return Promise.resolve(false);
     if (!userAsked) {
-        if ((navigator.onLine as boolean) === false || linkIsFrugal()) return Promise.resolve(false);
+        if (navigator.onLine === false || linkIsFrugal()) return Promise.resolve(false);
         if (elapsedSince(uiState.notifyFeedFetchedAt) < NOTIFY_FEED_MIN_GAP_MS) return Promise.resolve(false);
     }
     const url = notifyFeedUrl();

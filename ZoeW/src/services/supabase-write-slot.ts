@@ -5,10 +5,10 @@ export const SB_WRITE_SLOT_AGING_MS = 4000;
 
 export function writeSlotPriority(fn: string, args: { p_ops?: unknown } | null | undefined) {
     if (fn !== 'zoe_write' || !Array.isArray(args?.p_ops) || !args.p_ops.length) return 6;
-    const ops = args.p_ops as Array<{ p?: unknown; v?: unknown } | null | undefined>;
+    const ops = args.p_ops;
     for (const op of ops) {
         if (Array.isArray(op?.p) && op.p[0] === SCAN_OPERATIONS_ROOT) {
-            const phase = op.v && typeof op.v === 'object' ? (op.v as { phase?: unknown }).phase : null;
+            const phase = op.v && typeof op.v === 'object' ? op.v.phase : null;
             if (phase === 'committed' || phase === 'cancelled') return 6;
             if (phase === 'prepared') return 3;
             if (phase === 'admitted') return 1;

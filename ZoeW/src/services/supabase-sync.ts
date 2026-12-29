@@ -3,15 +3,16 @@ import { SbNetworkError, SbRpcError } from './supabase-rtdb-nodes';
 import { docsCacheRecordIsValid } from './supabase-docs-cache';
 import { createPullApply } from './supabase-pull-apply';
 import { createSyncTimers } from './supabase-sync-timers';
-import type { ApplyPull, PullReply } from './supabase-pull-apply';
-import type { CachedDocs } from './supabase-docs-cache';
+import { isReplyDoc, readPullReply } from './supabase-wire';
+import type { ApplyPull } from './supabase-pull-apply';
 import type { createDocsCacheLink } from './supabase-docs-cache-link';
 import type { DocView } from './supabase-doc-view';
 import type { LiveState } from './supabase-live';
-import type { SupabaseHooks, SupabaseReplyDoc, SupabaseRpc, SupabaseTransport } from './supabase-types';
+import type { SupabaseHooks, SupabaseRpc, SupabaseTransport } from './supabase-types';
+import { failureText } from '../core/check';
 
 type SyncWaiter = { resolve: () => void; reject: (error: unknown) => void };
-export type AppliedReply = { docs?: SupabaseReplyDoc[]; replayed?: unknown; seq?: unknown; startSeq?: unknown };
+export type AppliedReply = { docs?: unknown; replayed?: unknown; seq?: unknown; startSeq?: unknown };
 
 export type SyncTools = Pick<DocView, 'server' | 'answeredSeqs' | 'clearServerView' | 'putDocIn' | 'putDoc' | 'putAnsweredDoc' | 'notify' | 'setConnected' | 'cancelListenersWith'>
     & Pick<ReturnType<typeof createDocsCacheLink>, 'claimDocsCacheLoad' | 'retryDocsCache' | 'expectCacheTenant' | 'loadCacheWithin' | 'scheduleCacheSave' | 'cacheScope' | 'cacheTenant'>
@@ -55,7 +56,7 @@ export function createSync(live: LiveState, transport: SupabaseTransport, hooks:
                 const syncTopic = live.tenantTopic;
                 const syncAuthed = live.authed;
                 const syncIsCurrent = () => epoch === live.sessionEpoch && syncScope === live.authScope && syncTopic === live.tenantTopic && syncAuthed === live.authed;
-                if (!live.online || (navigator.onLine as boolean) === false) { settleSyncBatch(activeSyncBatch.splice(0), new SbNetworkError('offline', true)); setConnected(false); break; }
+                if (!live.online || navigator.onLine === false) { settleSyncBatch(activeSyncBatch.splice(0), new SbNetworkError('offline', true)); setConnected(false); break; }
                 if (!live.authed) {
                     settleSyncBatch(activeSyncBatch.splice(0), new SbNetworkError('unauthenticated', true));
                     try {
@@ -76,10 +77,10 @@ export function createSync(live: LiveState, transport: SupabaseTransport, hooks:
                 if (claimDocsCacheLoad()) {
                     if (live.cursor === 0 && server.size === 0) {
                         const scope = cacheScope();
-                        const rec = await loadCacheWithin(scope as string);
+                        const rec = scope ? await loadCacheWithin(scope) : null;
                         if (live.closed) return;
                         if (!syncIsCurrent()) { retryDocsCache(); settleSyncBatch(activeSyncBatch.splice(0), new SbNetworkError('stale-sync', true)); live.wantSync = true; continue; }
-                        if (scope === cacheScope() && live.authed && live.cursor === 0 && server.size === 0 && docsCacheRecordIsValid(rec as Partial<CachedDocs> | null, scope)) seedFromCache(rec as CachedDocs);
+                        if (scope === cacheScope() && live.authed && live.cursor === 0 && server.size === 0 && docsCacheRecordIsValid(rec, scope)) seedFromCache(rec);
                     }
                 }
                 try {
@@ -89,19 +90,20 @@ export function createSync(live: LiveState, transport: SupabaseTransport, hooks:
                     for (let page = 0; page < 1000; page++) {
                         const args: { p_since: number; p_limit: number; p_full_head?: number } = { p_since: live.cursor, p_limit: pullPage };
                         if (live.cursor > 0 && live.pullFullHead !== null) args.p_full_head = live.pullFullHead;
-                        let res: PullReply | null | undefined;
-                        try { res = await rpc(live.deltaPull ? 'zoe_pull_delta' : 'zoe_pull', args); }
+                        let answer: unknown;
+                        try { answer = await rpc(live.deltaPull ? 'zoe_pull_delta' : 'zoe_pull', args); }
                         catch (e) {
                             if (!live.deltaPull || !(e instanceof SbRpcError) || e.code !== 'PGRST202') throw e;
                             live.deltaPull = false;
-                            res = await rpc('zoe_pull', args);
+                            answer = await rpc('zoe_pull', args);
                         }
                         if (live.closed) return;
                         if (!syncIsCurrent()) { staleSession = true; break; }
+                        const res = readPullReply(answer);
                         if (cacheTenant() !== null) {
-                            const sameShop = !!res && typeof res.tenant === 'string' && res.tenant === cacheTenant();
+                            const sameShop = typeof res.tenant === 'string' && res.tenant === cacheTenant();
                             expectCacheTenant(null);
-                            if (!sameShop || (res as PullReply).reset) clearServerView();
+                            if (!sameShop || res.reset) clearServerView();
                             if (!sameShop) {
                                 live.cursor = 0;
                                 live.pullFullHead = null;
@@ -109,7 +111,7 @@ export function createSync(live: LiveState, transport: SupabaseTransport, hooks:
                                 continue;
                             }
                         }
-                        if (live.serverTenant !== null && res && typeof res.tenant === 'string' && res.tenant && res.tenant !== live.serverTenant) {
+                        if (live.serverTenant !== null && typeof res.tenant === 'string' && res.tenant && res.tenant !== live.serverTenant) {
                             if (++restarts > SB_PULL_MAX_RESTARTS) throw new SbRpcError('pull keeps restarting', 'pull_restart', 0, '');
                             clearServerView();
                             live.pullStage = null;
@@ -121,7 +123,7 @@ export function createSync(live: LiveState, transport: SupabaseTransport, hooks:
                             page = -1;
                             continue;
                         }
-                        if (res && res.reset && page > 0 && ++restarts > SB_PULL_MAX_RESTARTS) {
+                        if (res.reset && page > 0 && ++restarts > SB_PULL_MAX_RESTARTS) {
                             throw new SbRpcError('pull keeps restarting', 'pull_restart', 0, '');
                         }
                         applyPull(res);
@@ -164,7 +166,7 @@ export function createSync(live: LiveState, transport: SupabaseTransport, hooks:
                         hooks.onForbidden(e);
                         break;
                     }
-                    settleSyncBatch(activeSyncBatch.splice(0), new SbNetworkError((e as Error)?.message || 'sync-failed', true));
+                    settleSyncBatch(activeSyncBatch.splice(0), new SbNetworkError(failureText(e) || 'sync-failed', true));
                     setConnected(false);
                     scheduleRetry();
                     break;
@@ -188,22 +190,23 @@ export function createSync(live: LiveState, transport: SupabaseTransport, hooks:
         requestSync();
     });
 
-    const applyWriteResult = (res: AppliedReply | null | undefined, advanceCursor = true) => {
-        const docs = res && Array.isArray(res.docs) ? res.docs : [];
+    const applyWriteResult = (res: AppliedReply, advanceCursor = true) => {
+        const docs: unknown[] = Array.isArray(res.docs) ? res.docs : [];
         let complete = true;
         for (const d of docs) {
-            if (!('v' in d)) { complete = false; continue; }
+            if (!isReplyDoc(d) || !('v' in d)) { complete = false; continue; }
             if (typeof d.s === 'number' && d.s > 0) putAnsweredDoc(d);
         }
-        if (advanceCursor && complete && !(res as AppliedReply).replayed && live.ready && !live.syncing && !live.pullStage
+        const seq = res.seq;
+        if (advanceCursor && complete && !res.replayed && live.ready && !live.syncing && !live.pullStage
             && live.cursor > 0 && live.serverTenant !== null && live.tenantTopic === 'zoe:' + live.serverTenant
-            && typeof (res as AppliedReply).seq === 'number' && Number.isSafeInteger((res as AppliedReply).seq)
-            && Number.isSafeInteger((res as AppliedReply).startSeq) && (res as AppliedReply).startSeq === live.cursor && (res as { seq: number }).seq > live.cursor) {
-            live.cursor = (res as { seq: number }).seq;
+            && typeof seq === 'number' && Number.isSafeInteger(seq)
+            && Number.isSafeInteger(res.startSeq) && res.startSeq === live.cursor && seq > live.cursor) {
+            live.cursor = seq;
             scheduleCacheSave();
         }
         flushDeferredSync();
-        if (!complete || (res as AppliedReply).replayed) requestSync();
+        if (!complete || res.replayed) requestSync();
     };
 
     return { rejectAllSyncWaiters, scheduleRetry, schedulePoll, requestSync, syncFresh, applyWriteResult };

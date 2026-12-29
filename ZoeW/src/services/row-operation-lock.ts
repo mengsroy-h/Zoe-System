@@ -30,7 +30,7 @@ export function rowOperationActive(row: RowMarks) {
     if (!row || typeof row !== 'object') return false;
     if (row.scanPending !== undefined && row.scanPending !== null) return true;
     return row.pricePending !== undefined && row.pricePending !== null
-        && (!priceOperationMarkerValid(row.pricePending as RawPriceMarker) || (row.pricePending as PriceOperationMarker).phase !== 'settled');
+        && (!priceOperationMarkerValid(row.pricePending) || (row.pricePending as PriceOperationMarker).phase !== 'settled');
 }
 
 function canonical(value: unknown): string {
@@ -89,9 +89,9 @@ export function priceOperationFromRow(itemId: string, row: MaybeRow): PriceOpera
     const sdk = firebaseState.fb;
     const operationDb = firebaseState.db;
     const scope = liveShopScope();
-    if (!sdk || !operationDb || !scope || !/^[a-zA-Z0-9_-]{1,128}$/.test(itemId || '') || !priceOperationMarkerValid(marker) || marker.phase === 'settled'
-        || marker.actorUid !== firebaseState.auth?.currentUser?.uid || (row as ParcelRow).id !== undefined && (row as ParcelRow).id !== itemId) return null;
-    const view = copy(row as ParcelRow);
+    if (!row || !sdk || !operationDb || !scope || !/^[a-zA-Z0-9_-]{1,128}$/.test(itemId || '') || !priceOperationMarkerValid(marker) || marker.phase === 'settled'
+        || marker.actorUid !== firebaseState.auth?.currentUser?.uid || row.id !== undefined && row.id !== itemId) return null;
+    const view = copy(row);
     delete view.pricePending;
     delete view.id;
     if ((view.barcodes as BarcodeSlots | undefined)?.[marker.slot]?.code !== marker.code) return null;
@@ -125,7 +125,7 @@ function priceMarkerOwned(row: MaybeRow, handle: PriceOperationHandle, phase: Pr
     const marker = row?.pricePending;
     return priceOperationCurrent(handle) && priceOperationMarkerValid(marker) && marker.phase === phase
         && marker.outcome === outcome && immutableKeys.every((key) => marker[key] === handle.marker[key])
-        && ((row as ParcelRow).id === undefined || (row as ParcelRow).id === handle.itemId);
+        && !!row && (row.id === undefined || row.id === handle.itemId);
 }
 
 export function priceOperationOwned(row: MaybeRow, handle: PriceOperationHandle, phase: PriceOperationPhase, outcome?: PriceOperationOutcome) {

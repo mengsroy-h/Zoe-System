@@ -2,7 +2,7 @@
 paths:
   - "ZoeW/src/services/{connection,connection-flow,network,db-listeners,listener-health,daily-window,firebase-init,firebase-sdk,firebase-websocket-observation,firebase-auth-owner,health-database-read,supabase-rtdb,supabase-server-clock,supabase-realtime-link,supabase-transaction,supabase-write-recovery,supabase-transport,supabase-sdk,supabase-backend,backend-types}.ts"
   - "ZoeW/src/platform/{sdk-listener-owner,boot-clock,lifecycle-scope}.ts"
-  - "ZoeW/src/core/{app-calls,version,clock,elapsed,timezone,session-verification,state,store,shop-scope,storage,idb-store,backend-scope,local-logout-intent,quiet}.ts"
+  - "ZoeW/src/core/{app-calls,version,clock,elapsed,timezone,session-verification,state,store,shop-scope,storage,idb-store,backend-scope,local-logout-intent,quiet,check,deferred}.ts"
   - "ZoeW/src/sw/**"
   - "ZoeW/src/main.tsx"
   - "ZoeW/src/app/lifecycle/**"

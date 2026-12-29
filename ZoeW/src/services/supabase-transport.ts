@@ -6,6 +6,7 @@ import type { BackendAccount, BackendConfig, BackendFunctionResponse } from './b
 import type { SupabaseSession } from './supabase-types';
 import { SbNetworkError, SbRpcError } from './supabase-rtdb-nodes';
 import { quietFailure, quietly } from '../core/quiet';
+import { must } from '../core/check';
 
 type ModeStore = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 type FetchLike = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
@@ -309,11 +310,11 @@ export function createSupabaseTransport(config: BackendConfig, deps?: TransportD
     const storedSession = () => toSession(readStoredSession());
     const unsentWithin = <T>(promise: Promise<T>, timeoutMs: number) => sbWithin(promise, timeoutMs).catch((e) => { throw new SbNetworkError(String((e && e.message) || 'timeout'), true); });
     const sessionEndedElsewhere = () => new SbRpcError('session ended in another tab', 'session-ended', 401, '');
-    const rpc = async <T = unknown>(fn: string, args: Record<string, unknown>, timeoutMs: number, observation?: RpcObservation): Promise<T> => {
+    const rpc = async (fn: string, args: Record<string, unknown>, timeoutMs: number, observation?: RpcObservation): Promise<unknown> => {
         const epoch = generation;
         const remaining = () => observation ? Math.max(1, Math.min(timeoutMs, (observation.deadline as number) - performance.now())) : timeoutMs;
         const checkCurrent = () => {
-            if (observation && (observation.signal?.aborted || !(observation.current as () => boolean)())) throw new SbNetworkError('session-ended', true);
+            if (observation && (observation.signal?.aborted || !observation.current?.())) throw new SbNetworkError('session-ended', true);
             if (observation && performance.now() >= (observation.deadline as number)) throw new SbNetworkError('timeout', true);
             if (closed || epoch !== generation) throw new SbNetworkError('session-ended', true);
             if (boundEnded) throw sessionEndedElsewhere();
@@ -324,7 +325,7 @@ export function createSupabaseTransport(config: BackendConfig, deps?: TransportD
             checkCurrent();
             if (storage.getItem(SB_AUTH_OWNER_KEY) !== url || !boundUid || !current || typeof current.access_token !== 'string' || !current.access_token
                 || !current.user || current.user.id !== boundUid
-                || !Number.isFinite(current.expires_at) || (current.expires_at as number) * 1000 <= Date.now()) {
+                || !Number.isFinite(current.expires_at) || current.expires_at * 1000 <= Date.now()) {
                 throw new SbNetworkError('auth-unavailable', true);
             }
         }
@@ -343,7 +344,7 @@ export function createSupabaseTransport(config: BackendConfig, deps?: TransportD
             const refreshed = await unsentWithin(client.auth.refreshSession().catch(() => null), timeoutMs);
             checkCurrent();
             const nextSession = refreshed && refreshed.data && refreshed.data.session;
-            if (nextSession && (isForeign(nextSession) || !nextSession.user || nextSession.user.id !== (current.user as { id: string }).id)) {
+            if (nextSession && (isForeign(nextSession) || !nextSession.user || nextSession.user.id !== must(current.user, 'user').id)) {
                 noteForeignSession(toSession(nextSession));
                 throw sessionEndedElsewhere();
             }
@@ -367,7 +368,7 @@ export function createSupabaseTransport(config: BackendConfig, deps?: TransportD
             if (res.status === 500 && err.code === '57014') throw new SbNetworkError('HTTP 500 57014');
             throw err;
         }
-        if (!res.text) return null as T;
+        if (!res.text) return null;
         try {
             return JSON.parse(res.text);
         } catch (e) {
@@ -404,8 +405,8 @@ export function createSupabaseTransport(config: BackendConfig, deps?: TransportD
             if (closed || epoch !== generation) throw sessionEndedElsewhere();
             if (out.error) {
                 const err = new Error(out.error.message || 'auth error') as Error & { code: string; status: number };
-                err.code = (out.error as { code?: string }).code || '';
-                err.status = (out.error as { status?: number }).status || 0;
+                err.code = out.error.code || '';
+                err.status = out.error.status || 0;
                 if (!err.status || /fetch|network/i.test(err.message)) throw new SbNetworkError(err.message);
                 throw err;
             }
@@ -417,7 +418,7 @@ export function createSupabaseTransport(config: BackendConfig, deps?: TransportD
             if (closed) return;
             const stored = readStoredSession();
             const liveToken = stored && typeof stored.access_token === 'string' && stored.access_token
-                && Number.isFinite(stored.expires_at) && (stored.expires_at as number) * 1000 > Date.now() + 60000
+                && Number.isFinite(stored.expires_at) && stored.expires_at * 1000 > Date.now() + 60000
                 ? stored.access_token : null;
             bindTo(null);
             const epoch = generation;

@@ -34,6 +34,7 @@ import { cleanupInFlight, beginCleanupOperation, releaseCleanupOperation, CLEANU
 import { restoreClaimedItemToScanHistory, awaitReturnedItem, prepareCleanupTrashGeneration, claimCleanupTrashSlot, trashSendTracker } from '../domain/cleanup-trash-slot';
 import { cleanupAdmissionMatches } from '../domain/cleanup-row';
 import { quietFailure } from '../core/quiet';
+import { must } from '../core/check';
 
 type RowFailure = { message?: string; txOutcome?: unknown; trashNotSent?: unknown } | null | undefined;
 type RowResult = BackendTransactionResult<ParcelRow> | null | undefined;
@@ -337,7 +338,7 @@ export async function toggleCloseStatus(id?: string) {
     const wholeCloseMarks = (target: ParcelRow, change: WholeCloseChange, phoneKey: string, authoritative = false) => {
         if (!desiredClosed) return collectPickupMarks(target, false, phoneKey);
         if (!change.changing) return change.itemUnchanged && (authoritative || !localMarkedKeys.size) ? [] : collectPickupMarks(target, true, phoneKey);
-        const marked = (target.barcodes as ParcelBarcode[]).filter(b => b && ((change.changing as ParcelBarcode[]).includes(b) || !authoritative && localMarkedKeys.has(pickupBarcodeKey(b.code))));
+        const marked = must(target.barcodes, 'barcodes').filter(b => b && (must(change.changing, 'changing').includes(b) || !authoritative && localMarkedKeys.has(pickupBarcodeKey(b.code))));
         return collectPickupMarks({ ...target, barcodes: marked }, true, phoneKey);
     };
     if (freshItem) {
@@ -367,10 +368,11 @@ export async function toggleCloseStatus(id?: string) {
                 else delete revertItem.callMark;
                 if (previousState.callMarkTime !== undefined) revertItem.callMarkTime = previousState.callMarkTime;
                 else delete revertItem.callMarkTime;
-                if (previousState.barcodeStates && revertItem.barcodes && Array.isArray(revertItem.barcodes)) {
+                const states = previousState.barcodeStates;
+                if (states && revertItem.barcodes && Array.isArray(revertItem.barcodes)) {
                     revertItem.barcodes.forEach((b, i) => {
-                        if ((previousState.barcodeStates as (boolean | undefined)[])[i] === undefined) return;
-                        b.isClosed = (previousState.barcodeStates as (boolean | undefined)[])[i];
+                        if (states[i] === undefined) return;
+                        b.isClosed = states[i];
                         const stamp = previousState.barcodeCloseStamps ? previousState.barcodeCloseStamps[i] : undefined;
                         if (stamp !== undefined) b.closedAt = stamp;
                         else delete b.closedAt;
@@ -446,7 +448,7 @@ export async function toggleCloseStatus(id?: string) {
                 claimHeld = !!planned.claimed;
                 if (planned.kind === 'conflict') { basisHeld = true; return; }
                 serverPickupMarks = planned.marks;
-                pickupScanDate = (currentItem as ParcelRow).scanDate;
+                pickupScanDate = must(currentItem, 'currentItem').scanDate;
                 serverApplied = true;
                 closedSlots(planned.item?.barcodes).forEach(({ barcode, slot }) => stampBarcodeCloser(barcode, serverClosedBarcodes.has(slot), closer));
                 return planned.item;
@@ -550,8 +552,8 @@ function deletionUpdaterOf(deletion: Deletion) {
 }
 
 function deletedTrashOf(deletion: Deletion) {
-    const { claimedWhole, preparedTrash, deleteMode } = deletion;
-    const removed = stripHistoryOnlyMarkers({ ...claimedWhole, id: (preparedTrash as DeletedTrash).id, trashGeneration: (preparedTrash as DeletedTrash).trashGeneration } as DeletedTrash);
+    const { claimedWhole, deleteMode } = deletion, preparedTrash = must(deletion.preparedTrash, 'prepared trash');
+    const removed = stripHistoryOnlyMarkers({ ...claimedWhole, id: preparedTrash.id, trashGeneration: preparedTrash.trashGeneration } as DeletedTrash);
     removed.deletedAt = preparedTrash ? preparedTrash.deletedAt : getServerNow();
     removed.isFromDeletion = true;
     removed.trashReason = 'delete';

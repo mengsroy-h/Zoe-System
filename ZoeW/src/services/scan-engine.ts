@@ -9,6 +9,7 @@ import { elementOf, searchByPhone, triggerScanAction, showToast } from '../core/
 export { NATIVE_SCAN_QR_FORMAT_NAMES, SCAN_FORMAT_NAMES, buildReaderOptions, nativeScanResults, pickScanCode, scanQrReader };
 import type { ScanDetector, ScanReaderOptions } from '../core/state';
 import { quietFailure } from '../core/quiet';
+import { must } from '../core/check';
 
 type CropRect = ReturnType<typeof getCoverCropRect>;
 type ScanSymbol = { text?: unknown; isValid?: boolean; format?: unknown };
@@ -142,7 +143,7 @@ export function decodeLiveQrFrame(videoElement: HTMLVideoElement, crop: CropRect
     const height = Math.max(1, Math.round(crop.sHeight * scale));
     if (scanState.ownQrCanvas.width !== width) scanState.ownQrCanvas.width = width;
     if (scanState.ownQrCanvas.height !== height) scanState.ownQrCanvas.height = height;
-    (scanState.ownQrCtx as CanvasRenderingContext2D).drawImage(videoElement, crop.sx, crop.sy, crop.sWidth, crop.sHeight, 0, 0, width, height);
+    must(scanState.ownQrCtx, 'ownQrCtx').drawImage(videoElement, crop.sx, crop.sy, crop.sWidth, crop.sHeight, 0, 0, width, height);
     return readCanvasSymbols(scanQrReader(false), scanState.ownQrCanvas).then(pickScanCode);
 }
 
@@ -280,9 +281,9 @@ export function startZxingVideoScan(videoElement: HTMLVideoElement) {
                         decoding = decodeLiveQrFrame(videoElement, crop);
                     } else {
                         const size = liveScanFrameSize(crop);
-                        if ((scanState.ownCaptureCanvas as HTMLCanvasElement).width !== size.width) (scanState.ownCaptureCanvas as HTMLCanvasElement).width = size.width;
-                        if ((scanState.ownCaptureCanvas as HTMLCanvasElement).height !== size.height) (scanState.ownCaptureCanvas as HTMLCanvasElement).height = size.height;
-                        (scanState.ownCaptureCtx as CanvasRenderingContext2D).drawImage(videoElement, crop.sx, crop.sy, crop.sWidth, crop.sHeight, 0, 0, size.width, size.height);
+                        if (must(scanState.ownCaptureCanvas, 'ownCaptureCanvas').width !== size.width) (scanState.ownCaptureCanvas as HTMLCanvasElement).width = size.width;
+                        if (must(scanState.ownCaptureCanvas, 'ownCaptureCanvas').height !== size.height) (scanState.ownCaptureCanvas as HTMLCanvasElement).height = size.height;
+                        must(scanState.ownCaptureCtx, 'ownCaptureCtx').drawImage(videoElement, crop.sx, crop.sy, crop.sWidth, crop.sHeight, 0, 0, size.width, size.height);
                         decoding = decodeLiveFrame(scanState.ownCaptureCanvas as HTMLCanvasElement);
                     }
 

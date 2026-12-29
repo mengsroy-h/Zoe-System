@@ -36,7 +36,7 @@ export const ZTO_WARMUP_TIMEOUT_MS = 6000;
 
 export function customerTablePrefetchAllowed() {
     if (!firebaseState.auth || !firebaseState.auth.currentUser) return false;
-    if ((navigator.onLine as boolean) === false) return false;
+    if (navigator.onLine === false) return false;
     if (linkIsFrugal()) return false;
     if (uiState.isModalOpen) return false;
     if (autoLookupInFlight.size > 0) return false;

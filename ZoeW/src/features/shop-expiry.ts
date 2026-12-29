@@ -11,6 +11,7 @@ import { withTimeout } from '../services/network';
 import { showToast } from '../ui/toast';
 import type { BackendAuth } from '../services/backend-types';
 import { quietFailure } from '../core/quiet';
+import { must } from '../core/check';
 
 export const SHOP_EXPIRY_REMIND_DAYS = 3;
 export const SHOP_EXPIRY_PAY_TEXT = 'សូមទាក់ទងអ្នកលក់ ដើម្បីបង់ប្រាក់បន្តសុពលភាព';
@@ -102,7 +103,7 @@ export function noteLicenseExpiry(status: ZoeLicenseStatus | null | undefined) {
     const exp = status && status.state === 'active' ? Number(status.exp) : NaN;
     const prev = shopExpiryRuntime.license;
     if (!owner || viewState.backendKind !== 'firebase' || !Number.isFinite(exp) || exp <= 0) shopExpiryRuntime.license = null;
-    else if ((status as ZoeLicenseStatus).checkedOnline === true) shopExpiryRuntime.license = { owner, expiresAt: exp, at: Date.now() };
+    else if (must(status, 'status').checkedOnline === true) shopExpiryRuntime.license = { owner, expiresAt: exp, at: Date.now() };
     else shopExpiryRuntime.license = prev && prev.owner === owner && prev.at > 0 ? prev : { owner, expiresAt: exp, at: 0 };
     refreshShopExpiryView();
 }
@@ -113,7 +114,7 @@ function licenseConfirmed(owner: string, maxAgeMs: number) {
 }
 
 export function shopExpiryWantsLicenseCheck() {
-    if (!shopExpiryRuntime.licenseWanted || (navigator.onLine as boolean) === false) return false;
+    if (!shopExpiryRuntime.licenseWanted || navigator.onLine === false) return false;
     if (elapsedSince(shopExpiryRuntime.licenseAskedAt) < SHOP_EXPIRY_RETRY_MS) return false;
     shopExpiryRuntime.licenseAskedAt = Date.now();
     return true;
@@ -181,7 +182,7 @@ function accountConfirmed(owner: string, maxAgeMs: number) {
 
 function maybeRecheckAccount(owner: string, wantFresh: boolean) {
     const row = accountRow();
-    if (!row || !row.tenant_id || shopExpiryRuntime.checking || (navigator.onLine as boolean) === false) return;
+    if (!row || !row.tenant_id || shopExpiryRuntime.checking || navigator.onLine === false) return;
     const gap = shopExpiryRuntime.checkFailed ? SHOP_EXPIRY_RETRY_MS : (wantFresh ? SHOP_EXPIRY_TOAST_FRESH_MS : SHOP_EXPIRY_RECHECK_MS);
     if (shopExpiryRuntime.checkOwner === owner && elapsedSince(shopExpiryRuntime.checkedAt) < gap) return;
     void recheckAccountExpiry(owner, String(row.tenant_id));

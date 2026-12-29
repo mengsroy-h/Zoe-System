@@ -175,7 +175,7 @@ async function probeOrigin(code: string) {
     const cfg = getLookupApiConfig();
     if (!cfg || !cfg.enabled || !cfg.url || !lookupApiIsZto(cfg)) return { answered: false, sent: false, from: '' };
     if (!ztoBarcodeShapeIsValid(code)) return { answered: true, sent: false, from: '' };
-    if (lookupSecretLocked(cfg) || (navigator.onLine as boolean) === false) return { answered: false, sent: false, from: '' };
+    if (lookupSecretLocked(cfg) || navigator.onLine === false) return { answered: false, sent: false, from: '' };
     try {
         const url = cfg.url.replace('{barcode}', encodeURIComponent(code));
         const target = await lookupKeyedUrl(cfg, lookupApiIsPalm(cfg) ? url + (url.indexOf('?') === -1 ? '?' : '&') + 'origin=1' : url);

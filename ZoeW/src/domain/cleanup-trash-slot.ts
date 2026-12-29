@@ -111,7 +111,7 @@ export async function cleanupTrashSlotAdmission(trashItem: CleanupTrash, owner: 
     } catch (error) { return trashGenerationOwnerCurrent(owner) ? 'unreadable' : 'held'; }
     try {
         if (!trashGenerationOwnerCurrent(owner) || !(source === null && !requireSource && trashGenerationOf(trashItem) !== 0 || cleanupTrashLifecycleMatches(source, trashItem)
-            && !rowOperationActive(source) && !(['restoreClaim', 'restoreClaimId', 'restoreClaimToken'] as const).some(key => (source as DeletedParcelRow)[key] !== undefined && (source as DeletedParcelRow)[key] !== null))) return 'held';
+            && !rowOperationActive(source) && !(['restoreClaim', 'restoreClaimId', 'restoreClaimToken'] as const).some(key => source?.[key] !== undefined && source?.[key] !== null))) return 'held';
     } catch (error) { return 'held'; }
     const confirmed = await readTrashConsumption(trashItem.id, owner);
     if (!confirmed.ok) return lost(confirmed);
@@ -175,7 +175,7 @@ export async function cleanupCollectedRestoreProven(trashItem: CleanupTrash | nu
                 if (index === 1 && trimmed) return true;
                 const proof = record?.ded?.[trashItem.id] as Partial<LedgerDeductionRecord> | undefined;
                 return proof && typeof proof === 'object' && !Array.isArray(proof) && proof.at === trashItem.deletedAt && proof.back === true
-                    && (['cod', 'dod', 'count'] as const).every(key => typeof proof[key] === 'number' && Number.isFinite(proof[key]) && (proof[key] as number) >= 0);
+                    && (['cod', 'dod', 'count'] as const).every(key => typeof proof[key] === 'number' && Number.isFinite(proof[key]) && proof[key] >= 0);
             })) return false;
         }
         const confirmed = await readTrashConsumption(trashItem.id, owner);

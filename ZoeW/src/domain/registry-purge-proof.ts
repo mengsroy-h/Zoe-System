@@ -17,7 +17,7 @@ type RegistryPurgeOp = { k: 'set'; p: string[]; v: unknown };
 
 const FIELDS: Array<keyof RegistryPurgeReceipt> = ['v', 'id', 'kind', 'actorUid', 'releasedBy', 'scope', 'code', 'registryKey', 'birth', 'trashId', 'slot', 'deletedAt', 'rowBirth', 'rowCount'];
 const text = (value: unknown, maximum: number): value is string => typeof value === 'string' && value.length > 0 && value.length <= maximum;
-const integer = (value: unknown, minimum = 0): value is number => Number.isSafeInteger(value) && (value as number) >= minimum && (value as number) <= 9007199254740990;
+const integer = (value: unknown, minimum = 0): value is number => Number.isSafeInteger(value) && value >= minimum && value <= 9007199254740990;
 
 export function registryPurgeReceiptValid(value: any): value is RegistryPurgeReceipt {
     const fields = value?.v === 2 ? [...FIELDS, 'generation'] : FIELDS;

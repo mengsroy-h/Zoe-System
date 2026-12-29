@@ -1,5 +1,6 @@
 import { useRef, useSyncExternalStore } from 'react';
 import type { StoreMeta } from '../../core/store';
+import { must } from '../../core/check';
 
 export function useStore(...stores: StoreMeta[]): number {
     return useSyncExternalStore(
@@ -55,7 +56,7 @@ export function useStoreFields<S extends StoreMeta, K extends keyof S>(store: S,
             const value = {} as Pick<S, K>;
             for (const k of keys) {
                 value[k] = store[k];
-                if (same && !Object.is((prev as Snapshot<Pick<S, K>>).value[k], store[k])) same = false;
+                if (same && !Object.is(must(prev, 'prev').value[k], store[k])) same = false;
             }
             if (same && prev) {
                 prev.version = version;

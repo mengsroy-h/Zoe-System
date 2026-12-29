@@ -10,7 +10,7 @@ type TrashSource = { id?: unknown; createdAt?: unknown; deletedAt?: unknown; tra
 type Fields = Record<string, unknown>;
 
 const COMMON = ['v', 'sourceId', 'generation', 'kind', 'actorUid', 'scope', 'deletedAt', 'rowBirth'];
-const integer = (value: unknown, minimum = 0): value is number => Number.isSafeInteger(value) && (value as number) >= minimum && (value as number) <= TRASH_GENERATION_MAX;
+const integer = (value: unknown, minimum = 0): value is number => Number.isSafeInteger(value) && value >= minimum && value <= TRASH_GENERATION_MAX;
 const text = (value: unknown, maximum = 2048): value is string => typeof value === 'string' && value.length > 0 && value.length <= maximum;
 const id = (value: unknown): value is string => text(value, 128) && /^[a-zA-Z0-9_-]+$/.test(value);
 const plain = (value: unknown): value is Fields => !!value && typeof value === 'object' && !Array.isArray(value);

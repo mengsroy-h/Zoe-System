@@ -20,6 +20,7 @@ import { loginBackendScope } from '../core/backend-scope';
 import { appLockPinIsSet, appLockIsEnabled, appLockShouldArm, noteAppLockExcuse, endAppLockExcuse } from '../services/app-lock-state';
 import { LOCAL_LOGOUT_UNPERSISTED_TOAST } from '../core/text';
 import { clearCustomerDataTableCache } from '../core/app-calls';
+import { must } from '../core/check';
 
 export const APP_LOCK_MAX_FAILS = 5;
 
@@ -195,7 +196,7 @@ export async function verifyAppLockPin() {
     }
     setAppLockBusy(true);
     try {
-        const savedPin = (appLocalStore as Storage).getItem('zoew_security_pin_hash');
+        const savedPin = must(appLocalStore, 'appLocalStore').getItem('zoew_security_pin_hash');
         const verified = savedPin && (await verifyStoredPin(entered, savedPin));
         if (!isCurrent() || safeStoreGet(appLocalStore, 'zoew_security_pin_hash') !== savedPin) return false;
         if (verified) {

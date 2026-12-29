@@ -15,6 +15,7 @@ import { isAndroidDevice } from '../../platform/native';
 import { glideEntryPanelCollapsed } from './entry-search';
 import { softKeyboardShown } from './modal-keyboard';
 import { showCameraClosedBox, stopCurrentStream } from '../../services/camera-stream';
+import { must } from '../../core/check';
 
 export const SCANNER_KEY_GAP_MS = 60;
 export const SCANNER_SUFFIX_GAP_MS = 150;
@@ -135,7 +136,7 @@ function typeBack(el: HTMLInputElement | null, text: string): void {
     const before = el && typeof el.value === 'string' ? el.value : '';
     if (!typeIntoElement(el, text)) return;
     const last = scanBurst.typed && scanBurst.typed.el === el && scanBurst.typed.value === before ? scanBurst.typed : { text: '', before };
-    scanBurst = { ...scanBurst, typed: { el, text: last.text + text, value: (el as HTMLInputElement).value, before: last.before } };
+    scanBurst = { ...scanBurst, typed: { el, text: last.text + text, value: must(el, 'el').value, before: last.before } };
 }
 
 function tellCutScan(run: ScanBurst): void {

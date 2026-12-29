@@ -121,7 +121,7 @@
 - **`src/domain/cleanup.ts`** 2,090 ➜ 524 បន្ទាត់ ៖ `cleanup-{types,row,journal,ledger,trash-slot,collected,recovery}.ts` · `trash-reason.ts` · `trash-purge.ts`។ តួ function ដដែល ហើយឈ្មោះចាស់នៅ re-export។
 - **`catch` ទទេ** 293 ➜ 0 (ក្រៅឯកសារជាប់សោ) ៖ `quietFailure()` ទុក breadcrumb ក្នុង Sentry ដោយគ្មាន toast។
 - **កូដលុយ** ៖ `src/domain` និងសេវាលុយ ៤ ត្រឡប់លទ្ធផល ឬរាយ `MoneyOutcome` ហើយអក្សរនៅ `src/features/money-messages.ts` តែមួយកន្លែង។
-- **CI** ៖ តេស្តបែងជាក្រុម code ៤ · browser ៣ · Postgres ១។ checker ទាំងអស់នៅរត់ម្តង ហើយ SKIP នៅតែធ្លាក់។
+- **CI** ៖ តេស្តបែងជាក្រុម code ៤ · browser ៣ · Postgres ១។ checker ទាំងអស់នៅរត់ម្តង ហើយ SKIP នៅតែធ្លាក់។ ការនាំចូល Firebase សុទ្ធ ៨ ករណីនៅ code ព្រោះវា fsync បង្កាន់ដៃក្នុង ៣ វិនាទី ហើយមិនអាចដណ្តើម disk ជាមួយ Postgres ពិត។
 - **ឯកសារ** ៖ `CLAUDE.md` 39 ➜ 29 KB (ច្បាប់តាមផ្នែកផ្លាស់ទៅ `.claude/rules/` រួម `docs.md` ថ្មី) · `docs/HISTORY-ARCHIVE.md` 7.2 ➜ 0.46 MB ជាលិបិក្រមទៅអត្ថបទពេញក្នុង Git។
 
 #### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ

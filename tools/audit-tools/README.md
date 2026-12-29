@@ -103,7 +103,7 @@ bash tools/audit-tools/run-all.sh
 | `RUNALL_RESUME=1` | បិទ | រត់ checker ដែល **ធ្លាក់ · គ្មានលទ្ធផល · SKIPPED · PARTIAL** · យកតែ `PASS` ពេញលេញពី state (សម្គាល់ `↺`) · ⛔ **បដិសេធ** (exit 2) បើ tree ប្រែ |
 | `RUNALL_ONLY=a,b` | — | រត់តែ checker ដែលមានឈ្មោះ (ស្លាកក្នុង output ឬ `tools/audit-tools/<ឈ្មោះ>.js` ដូច `money-guardian-test` · `emu/ledger-revert-emu-test`) · ឈ្មោះមិនស្គាល់ ➜ បដិសេធ · សេចក្តីសង្ខេបប្រកាស «មិនពេញលេញ» |
 | `RUNALL_SHARD=k/n` | — | រត់តែផ្នែកទី k ក្នុង n (CI ៖ `audit.yml` បែងចែកក្នុងក្រុមនីមួយៗរបស់ `RUNALL_GROUP`) · ការបែងចែកដេរីវេពីបញ្ជី + `RUNALL_HINTS` តែប៉ុណ្ណោះ ➜ ផ្នែកទាំង n មិនជាន់ · មិនខ្វះ · តម្លៃខុស ➜ បដិសេធ · សេចក្តីសង្ខេបប្រកាស «មិនពេញលេញ» (tree បៃតងតែពេលផ្នែកទាំង n បៃតង) |
-| `RUNALL_GROUP=code\|browser\|postgres` | — | រត់តែក្រុមមួយ ➜ តេស្ត browser និង Postgres ពិតមាន CI job ដាច់ដោយឡែក · ក្រុមដេរីវេពីប្រភព checker (`runall_group`) និងពីប្រភពតេស្ត Vitest (`zoew/test-kinds.mjs`) មិនមែនបញ្ជីដៃ · ក្រុមទាំង៣ រួមគ្នា = បញ្ជីពេញ មិនជាន់ មិនខ្វះ · ឈ្មោះខុស ➜ បដិសេធ |
+| `RUNALL_GROUP=code\|browser\|postgres` | — | រត់តែក្រុមមួយ ➜ តេស្ត browser និង Postgres ពិតមាន CI job ដាច់ដោយឡែក · ក្រុមដេរីវេពីប្រភព checker (`runall_group`) និងពីប្រភពតេស្ត Vitest (`zoew/test-kinds.mjs`) មិនមែនបញ្ជីដៃ · ការនាំចូល Firebase សុទ្ធ (`--provider=native`) នៅ code ព្រោះវា fsync បង្កាន់ដៃក្នុង ៣ វិនាទី មិនអាចដណ្តើម disk ជាមួយ Postgres · ក្រុមទាំង៣ រួមគ្នា = បញ្ជីពេញ មិនជាន់ មិនខ្វះ · ឈ្មោះខុស ➜ បដិសេធ |
 
 ```bash
 bash tools/audit-tools/run-all.sh                                   # ពេញ (lane ស្របគ្នា)

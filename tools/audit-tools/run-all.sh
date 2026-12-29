@@ -332,8 +332,12 @@ runall_group() {
         case "$part" in 2/9|8/9) printf browser ;; 9/9) printf postgres ;; *) printf code ;; esac
         return
     fi
-    # runner នេះបើក `import-paired-sdk-test.js` (Postgres) ក្នុង process កូន ➜ ប្រភពវាផ្ទាល់មិនបង្ហាញ harness ទេ
-    if [ "$s" = tools/audit-tools/emu/import-paired-ci-runner.js ]; then printf postgres
+    # runner នេះបើក `import-paired-sdk-test.js` ក្នុង process កូន ➜ ប្រភពវាផ្ទាល់មិនបង្ហាញ harness ទេ។ `--provider=native` គឺ
+    # RTDB emulator តែម្ខាង (SQL UNRUN) ហើយត្រូវសរសេរបង្កាន់ដៃចុះ disk (fsync) ក្នុង ៣ វិនាទី ➜ ⛔ កុំដាក់ក្បែរ Postgres
+    # ពិត ដែល fsync រាល់ transaction លើ disk តែមួយ (`RECEIPT_TIMEOUT` ក្លែង) · គ្មាន `native` = ប្រើ Postgres។
+    if [ "$s" = tools/audit-tools/emu/import-paired-ci-runner.js ]; then
+        for a in "$@"; do [ "$a" = --provider=native ] && { printf code; return; }; done
+        printf postgres
     elif [ -n "$s" ] && grep -q 'createPgHarness' "$s" 2>/dev/null; then printf postgres
     elif [ -n "$s" ] && grep -q 'chromium\.launch(' "$s" 2>/dev/null; then printf browser
     else printf code; fi

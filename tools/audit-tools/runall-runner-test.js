@@ -1285,6 +1285,14 @@ async function sectionSix() {
         ok('⛔ ក្រុមត្រូវតាមប្រភព ៖ Postgres ពិត ➜ postgres · Chromium ➜ browser · suite ២/៨ ➜ browser · ៩ ➜ postgres',
             misplaced.length === 0 && planned.filter((job) => evidenceOf(job) === 'postgres').length >= 5 && planned.filter((job) => evidenceOf(job) === 'browser').length >= 25
             && suiteGroups.join() === 'code,browser,code,code,code,code,code,browser,postgres', { misplaced, suiteGroups });
+        // ⛔ ការនាំចូល `--provider=native` មិនបើក Postgres ហើយ fsync ក្នុង ៣ វិនាទី ➜ មិនរត់ក្បែរ Postgres ពិត; បើបើកទាំងពីរ backend ត្រូវចូល postgres។
+        const pairedGroup = (...args) => String(shardProbe('runall_group node tools/audit-tools/emu/import-paired-ci-runner.js ' + args.join(' ')).stdout || '').trim();
+        const nativeImports = allJobs.filter((l) => /^emu\/import-native-/.test(l));
+        ok('⛔ ការនាំចូល Firebase សុទ្ធ ៨ ករណី ➜ code (ដាច់ពី disk របស់ Postgres) · ការនាំចូលទាំងពីរ backend ➜ postgres',
+            nativeImports.length === 8 && coverage.every((c) => nativeImports.every((l) => c.groupOf.get(l) === 'code'))
+            && pairedGroup('--case=I100-palm-mixed', '--provider=native') === 'code'
+            && pairedGroup('--case=I100-palm-mixed', '--provider=both') === 'postgres' && pairedGroup('--case=I100-palm-mixed') === 'postgres',
+            { groups: nativeImports.map((l) => coverage.map((c) => c.groupOf.get(l))), native: pairedGroup('--provider=native'), both: pairedGroup('--provider=both'), bare: pairedGroup() });
         const badGroup = shardProbe('RUNALL_GROUP=xyz; runall_select');
         ok('⛔ RUNALL_GROUP ខុស ➜ បដិសេធ មិនរំលង checker ស្ងាត់ៗ', badGroup.status !== 0 && /RUNALL_GROUP/.test(String(badGroup.stdout || '')), badGroup.stdout);
     }

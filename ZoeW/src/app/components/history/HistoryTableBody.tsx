@@ -4,9 +4,7 @@ import { dataState, firebaseState, uiState } from '../../../core/state';
 import { getServerNow } from '../../../core/clock';
 import { sessionVerificationRequired, sessionUserActionAllowed } from '../../../core/session-verification';
 import { parseTimestampFromId } from '../../../domain/barcode';
-import { emptyViewMessage } from '../../../services/db-listeners';
 import { DB_LISTENER_KEY_HISTORY } from '../../../core/text';
-import { FOUR_HOURS_MS } from '../../../features/session';
 import { useStore, useStoreFields } from '../../hooks/useStore';
 import { act, onAct } from '../../actions';
 import { HISTORY_PAGE_ROWS, historyRenderCap, historyRowsWindowed } from '../../../ui/history-render';
@@ -14,6 +12,9 @@ import { buildHistoryRowModel } from './rowModel';
 import { HistoryRow } from './HistoryRow';
 import { ReadingPlace, browserKeepsReadingPlace } from './ReadingPlace';
 import { elementOf, setElementScrollTop } from '../../refs';
+import { FOUR_HOURS_MS } from '../../../domain/time-limits';
+import { emptyViewMessage } from '../../../services/listener-health';
+import { must } from '../../../core/check';
 
 const TWENTY_FOUR_HOURS_MS = 24 * 60 * 60 * 1000;
 
@@ -28,14 +29,14 @@ function placeWhileHidden(): Pick<HistoryRows['options'], 'observeElementRect' |
             let hidden = false;
             return observeElementRect(rows, (rect) => {
                 if (!(rect.height > 0)) { hidden = true; return; }
-                if (hidden) { hidden = false; tell((rows.scrollElement as HTMLDivElement).scrollTop, false); }
+                if (hidden) { hidden = false; tell(must(rows.scrollElement, 'scrollElement').scrollTop, false); }
                 report(rect);
             });
         },
         observeElementOffset: (rows, report) => {
             let top = 0;
             tell = (now, moving) => {
-                if ((rows.scrollElement as HTMLDivElement).clientHeight > 0) top = now;
+                if (must(rows.scrollElement, 'scrollElement').clientHeight > 0) top = now;
                 report(top, moving);
             };
             return observeElementOffset(rows, (now, moving) => tell(now, moving));
@@ -62,7 +63,7 @@ export function HistoryTableBody() {
         ...place,
         enabled: windowed && shown > 0,
         count: shown,
-        getScrollElement: () => elementOf('tableResponsive') as HTMLDivElement | null,
+        getScrollElement: () => elementOf('tableResponsive'),
         getItemKey,
         anchorTo: windowed && (elementOf('tableResponsive')?.scrollTop ?? 0) > 0 ? 'end' : 'start',
         scrollEndThreshold: -1,

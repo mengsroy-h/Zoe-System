@@ -14,6 +14,9 @@ import { ENTRY_SEARCH_FIELDS, entrySearchMovesField } from './entry-search';
 import { catchIOSSearchSyntheticTap, tapEndedInPlace } from './ios-viewport';
 import { PANEL_GLIDE_HOLD_MAX_MS, PANEL_SEARCH_GLIDE, PANEL_SEARCH_GLIDE_MS, beginPanelGlideSnapPause, panelGlideFrom, stopPanelGlide, type PanelGlide } from './panel-motion';
 import { activePanelSections, panelIsCollapsed, usesIOSPanelHandoff } from './panels';
+import { quietFailure, quietly } from '../../core/quiet';
+import { fieldsOf, must } from '../../core/check';
+import { elementTarget, htmlTarget, nodeTarget } from '../../ui/dom-target';
 
 export const MODAL_FIELD_MARGIN_PX = 12;
 export const MODAL_KEYBOARD_GAP_PX = 8;
@@ -248,7 +251,7 @@ function loadKeyboardMemory(): Record<string, number> {
     const memory: Record<string, number> = {};
     if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
         for (const key of Object.keys(parsed as Record<string, unknown>).slice(-KEYBOARD_MEMORY_MAX)) {
-            const inset = Number((parsed as Record<string, unknown>)[key]);
+            const inset = Number(fieldsOf(parsed)[key]);
             if (key.length <= 48 && Number.isFinite(inset) && inset >= KEYBOARD_MIN_INSET_PX && inset <= 4000) memory[key] = Math.round(inset);
         }
     }
@@ -310,7 +313,7 @@ function scrollsY(node: Element): boolean {
 }
 
 function focusedModalField(): HTMLElement | null {
-    const el = document.activeElement as HTMLElement | null;
+    const el = htmlTarget(document.activeElement);
     if (!el || el === document.body || typeof el.closest !== 'function') return null;
     return el.closest('.modal') ? el : null;
 }
@@ -521,14 +524,14 @@ function stopModalGlide(): void {
     const glide = modalGlide;
     modalGlide = null;
     if (!glide) return;
-    try { glide.anim.cancel(); } catch (e) {}
+    try { glide.anim.cancel(); } catch (e) { quietFailure('modal-keyboard', e); }
 }
 
 function stopLayerGlide(): void {
     const glide = layerGlide;
     layerGlide = null;
     if (!glide) return;
-    try { glide.anim.cancel(); } catch (e) {}
+    try { glide.anim.cancel(); } catch (e) { quietFailure('modal-keyboard', e); }
 }
 
 function layerGlideSupported(): boolean {
@@ -765,9 +768,9 @@ function revealAfterResize(): void {
 }
 
 export function iosTapFieldOf(target: EventTarget | null): HTMLElement | null {
-    const node = target as Element | null;
+    const node = elementTarget(target);
     if (!node || typeof node.closest !== 'function' || !usesIOSPanelHandoff()) return null;
-    const label = node.closest('label') as HTMLLabelElement | null;
+    const label = node.closest('label');
     for (const name of PAGE_TAP_FIELDS) {
         const field = elementOf(name);
         if (!field || node === field) continue;
@@ -776,8 +779,8 @@ export function iosTapFieldOf(target: EventTarget | null): HTMLElement | null {
         if (icon && field.parentElement && icon.parentElement === field.parentElement) return field;
     }
     const modal = label && label.htmlFor ? label.closest('.modal') : null;
-    const control = modal ? ((label as HTMLLabelElement).control as HTMLElement | null) : null;
-    return control && control !== node && (modal as Element).contains(control) ? control : null;
+    const control = modal ? must(label, 'label').control : null;
+    return control && control !== node && must(modal, 'modal').contains(control) ? control : null;
 }
 
 function modalTapField(target: EventTarget | null): HTMLElement | null {
@@ -785,7 +788,7 @@ function modalTapField(target: EventTarget | null): HTMLElement | null {
     if (!el || typeof el.closest !== 'function' || (el.tagName !== 'INPUT' && el.tagName !== 'TEXTAREA')) return null;
     if (!MODAL_TAP_TYPES.has(String(el.type || '').toLowerCase()) || el.disabled || el.readOnly) return null;
     if (document.activeElement === el && (el === modalTapFocused || keyboardVisibleViewport())) return null;
-    const modal = el.closest('.modal') as HTMLElement | null;
+    const modal = el.closest('.modal');
     if (modal) return modal.id && modalIsOpen(modal.id) ? el : null;
     if (el.closest('.app-lock')) return securityState.appIsLocked && usesIOSPanelHandoff() && pageFieldStaysAboveKeyboard(el) ? el : null;
     return !uiState.isModalOpen && pageTapField(el) && (pageFieldStaysAboveKeyboard(el) || pageFieldRaiseFor(el) > 0) ? el : null;
@@ -814,7 +817,7 @@ function fieldCardOf(field: HTMLInputElement): Element | null {
 }
 
 export function pageFieldPartOf(target: EventTarget | null): HTMLElement | null {
-    const node = target as Element | null;
+    const node = elementTarget(target);
     if (!node || typeof node.closest !== 'function' || !pageKeyboardManaged() || uiState.isModalOpen) return null;
     for (const name of PAGE_TAP_FIELDS) {
         const field = elementOf<HTMLInputElement>(name);
@@ -904,7 +907,7 @@ function showCaret(refresh: boolean): void {
     const hide = caretHide;
     caretHide = null;
     if (!hide) return;
-    try { hide.anim.cancel(); } catch {}
+    try { hide.anim.cancel(); } catch (e) { quietFailure('modal-keyboard', e); }
     if (refresh && document.activeElement === hide.field) refreshFieldCaret(hide.field);
 }
 
@@ -916,7 +919,7 @@ function hideCaretWhileGliding(field: HTMLElement): void {
     showCaret(false);
     const anim = animateElement(field, [{ caretColor: 'transparent' }, { caretColor: 'transparent' }], { duration: PAGE_CARET_HIDE_MAX_MS });
     if (!anim) return;
-    if (anim.finished && typeof anim.finished.then === 'function') anim.finished.then(() => {}, () => {});
+    if (anim.finished && typeof anim.finished.then === 'function') anim.finished.then(() => {}, quietly('modal-keyboard'));
     const hide = { field, anim };
     caretHide = hide;
     const settle = () => {
@@ -978,7 +981,7 @@ function sameNode(a: EventTarget | null, b: Node): boolean {
 }
 
 function pagePickerOf(target: EventTarget | null): HTMLElement | null {
-    const node = target as Element | null;
+    const node = elementTarget(target);
     const picker = node && typeof node.closest === 'function' ? inputViewField(node.closest('select, input')) : null;
     if (!picker || textEntryField(picker) || !usesIOSPanelHandoff() || uiState.isModalOpen) return null;
     const { side, main } = activePanelSections();
@@ -1091,7 +1094,7 @@ function settleAndroidPageRaise(field: HTMLElement): void {
 
 function settlePageRaise(): void {
     pageRaiseTimer = null;
-    const field = document.activeElement as HTMLElement | null;
+    const field = htmlTarget(document.activeElement);
     if (!field || !pageTapField(field) || uiState.isModalOpen) return;
     if (androidPageKeyboard()) {
         settleAndroidPageRaise(field);
@@ -1109,14 +1112,15 @@ function notePageKeyboardResize(): void {
 }
 
 function notePageFieldInput(e: Event): void {
-    if (!pageKeyboardManaged() || e.target !== document.activeElement || !pageTapField(e.target as Element | null)) return;
+    if (!pageKeyboardManaged() || e.target !== document.activeElement || !pageTapField(elementTarget(e.target))) return;
     clearPageRaiseTimer();
     settlePageRaise();
 }
 
 function notePageFieldFocus(e: FocusEvent): void {
-    if (pageTapField(e.target as Element | null)) pageFocusAt = performance.now();
-    hideCaretWhileGliding(e.target as HTMLElement);
+    if (pageTapField(elementTarget(e.target))) pageFocusAt = performance.now();
+    const caretField = htmlTarget(e.target);
+    if (caretField) hideCaretWhileGliding(caretField);
 }
 
 export function notePageViewportPan(): void {
@@ -1172,8 +1176,8 @@ function noteTouchesDown(e: TouchEvent): void {
 
 function endTapFocus(e: Event): void {
     if (!tapFocusTouch || touchesDown > 0) return;
-    const node = e.target as Element | null;
-    const label = node && typeof node.closest === 'function' ? (node.closest('label') as HTMLLabelElement | null) : null;
+    const node = elementTarget(e.target);
+    const label = node && typeof node.closest === 'function' ? node.closest('label') : null;
     const control = (label ? label.control : null) || inputViewField(node);
     if (control && !sameNode(document.activeElement, control)) return;
     tapFocusTouch = null;
@@ -1206,7 +1210,7 @@ function inputViewField(target: EventTarget | null): HTMLElement | null {
 }
 
 function keyboardFocusStaysInView(field: HTMLElement, view: { top: number; height: number }): boolean {
-    const modal = field.closest('.modal') as HTMLElement | null;
+    const modal = field.closest('.modal');
     if (modal) return !!modal.id && modalIsOpen(modal.id);
     if (uiState.isModalOpen) return false;
     if (ENTRY_SEARCH_FIELDS.some((name) => elementOf(name) === field) && entrySearchMovesField()) return true;
@@ -1276,9 +1280,9 @@ export function noteModalTouchStart(e: TouchEvent): void {
 }
 
 function keyboardButtonOf(target: EventTarget | null): HTMLButtonElement | null {
-    const el = target as HTMLElement | null;
-    const button = el && typeof el.closest === 'function' ? el.closest('button') as HTMLButtonElement | null : null;
-    const modal = button && !button.disabled ? button.closest('.modal') as HTMLElement | null : null;
+    const el = elementTarget(target);
+    const button = el && typeof el.closest === 'function' ? el.closest('button') : null;
+    const modal = button && !button.disabled ? button.closest('.modal') : null;
     if (!button || !modal || !modal.id || !modalIsOpen(modal.id) || composingField) return null;
     const field = textEntryField(document.activeElement);
     return field && modal.contains(field) && softKeyboardShown() ? button : null;
@@ -1310,7 +1314,7 @@ export function swallowPressedButtonClick(e: Event): void {
         pressedModalButton = null;
         return;
     }
-    const target = e.target as Node | null;
+    const target = nodeTarget(e.target);
     if (!target || (target !== pressed.button && !pressed.button.contains(target))) return;
     e.preventDefault();
     e.stopImmediatePropagation();
@@ -1380,7 +1384,7 @@ export function appLockPinFocusOptions(): FocusOptions | undefined {
 
 function keepsSyntheticClickHold(e: Event, hold: SyntheticClickHold, swallows: (target: Node, field: HTMLElement) => boolean): boolean {
     if (performance.now() > hold.until || document.activeElement !== hold.field) return false;
-    const target = e.target as Node | null;
+    const target = nodeTarget(e.target);
     if (!target || !swallows(target, hold.field)) return true;
     e.preventDefault();
     return e.type !== 'click';

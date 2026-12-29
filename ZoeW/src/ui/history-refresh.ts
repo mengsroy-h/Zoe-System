@@ -3,10 +3,9 @@ import { dataState, uiState } from '../core/state';
 import { getServerNow } from '../core/clock';
 import { sanitizePhoneNumber } from '../core/text';
 import { getFormattedDate } from '../core/timezone';
-import { applyCurrentFilter } from '../features/monthly-report';
-import { searchByPhone } from '../features/phone-suggest';
-import { FOUR_HOURS_MS } from '../features/session';
 import { refreshEntryPagePanels } from './entry-list';
+import { FOUR_HOURS_MS } from '../domain/time-limits';
+import { applyCurrentFilter, searchByPhone } from '../core/app-calls';
 
 export function scheduleHistoryViewRefresh() {
     if (uiState.pendingHistoryViewRefresh) return;

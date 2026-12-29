@@ -5,8 +5,9 @@ import { createSupabaseSdk } from '../../../../ZoeW/src/services/supabase-sdk';
 import { createSupabaseTransport, SB_AUTH_STORAGE_KEY } from '../../../../ZoeW/src/services/supabase-transport';
 import { sheetImportState, firebaseState } from '../../../../ZoeW/src/core/state';
 import { appLocalStore } from '../../../../ZoeW/src/core/storage';
-import { openSheetImportModal, closeSheetImportModal, deriveSheetImportKey, encryptSheetImportSecret } from '../../../../ZoeW/src/features/sheet-import';
+import { openSheetImportModal, closeSheetImportModal, encryptSheetImportSecret } from '../../../../ZoeW/src/features/sheet-import';
 import { SHEET_IMPORT_STORE_KEY } from '../../../../ZoeW/src/core/storage-keys';
+import { deriveSheetImportKey } from '../../../../ZoeW/src/features/sheet-key';
 
 const turn = async () => { for (let i = 0; i < 12; i++) await Promise.resolve(); };
 const until = async (fn: () => boolean) => {

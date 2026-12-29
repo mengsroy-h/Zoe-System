@@ -209,7 +209,7 @@ describe('resume ការសម្អាតដែលត្រូវរំខា
             return get(ref);
         };
         const first = resumeInterruptedCleanups();
-        let second: Promise<void> | undefined;
+        let second: ReturnType<typeof resumeInterruptedCleanups> | undefined;
         try {
             await vi.waitFor(() => expect(entered.has('A')).toBe(true));
             expect(dataState.cleanupResumeInFlight).toBe(true);

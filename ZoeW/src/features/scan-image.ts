@@ -1,8 +1,9 @@
 import { createScratchCanvas, loadScratchImage } from '../platform/document-io';
 import { scanState } from '../core/state';
-import { triggerScanAction } from './scan-action';
 import { pickScanCode, readCanvasSymbols, scanQrReader } from '../services/scan-engine';
 import { showToast } from '../ui/toast';
+import { triggerScanAction } from '../core/app-calls';
+import { quietFailure } from '../core/quiet';
 
 export function readImageFileBarcode(file: Blob) {
     const reader = new FileReader();
@@ -42,8 +43,7 @@ export function decodeBarcodeFromImageDataUrl(originalDataUrl: string) {
                     triggerScanAction(text);
                     return;
                 }
-            } catch (err) {
-            }
+            } catch (err) { quietFailure('scan-image', err); }
         }
         showToast("⚠️ រកមិនឃើញ Barcode ក្នុងរូបភាពនេះទេ។ សូមសាកល្បងថតរូបឲ្យច្បាស់ ត្រង់ៗ និងជិត Barcode ជាងនេះ ឬប្រើកាមេរ៉ាស្កេនផ្ទាល់។");
     }, function () {

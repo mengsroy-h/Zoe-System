@@ -8,7 +8,7 @@ import { attachInfoListeners, detachInfoListeners } from '../../../../ZoeW/src/s
 import { firebaseState } from '../../../../ZoeW/src/core/state';
 import { captureClockOperation, getServerNow, resetServerClock, serverClockIsTrustworthy } from '../../../../ZoeW/src/core/clock';
 import { sessionUserActionAllowed } from '../../../../ZoeW/src/core/session-verification';
-import { getFirebaseSessionVerdict, FOUR_HOURS_MS } from '../../../../ZoeW/src/features/session';
+import { getFirebaseSessionVerdict } from '../../../../ZoeW/src/features/session';
 import { setupAuthListener } from '../../../../ZoeW/src/features/auth';
 import * as license from '../../../../ZoeW/src/features/license';
 import { AppLockScreen } from '../../../../ZoeW/src/app/components/AppLockScreen';
@@ -16,6 +16,7 @@ import { viewState } from '../../../../ZoeW/src/core/view-state';
 import { mount, unmount } from './native/react-harness';
 import { acceptFixtureSession, configureFixtureBackend } from './helpers/accepted-session';
 import { appLocalStore } from '../../../../ZoeW/src/core/storage';
+import { FOUR_HOURS_MS } from '../../../../ZoeW/src/domain/time-limits';
 
 // កំណត់ផ្លូវនេះទៅ snapshot ដើម ដើម្បីវាស់ថា checker ចាប់ fixture ចាស់បានពិត។
 const root = path.resolve(process.env.BROWSER_FIXTURE_ROOT || '..');

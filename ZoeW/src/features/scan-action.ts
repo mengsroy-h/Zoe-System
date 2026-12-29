@@ -11,7 +11,6 @@ import { addRevenueToDailyAndMonthlyRecord, correctRevenueLedgerToActual, revert
 import { claimBarcodeInRegistry, isBarcodeAlreadyUsed, releaseBarcodesInRegistry, releaseLateBarcodeClaim } from '../domain/registry';
 import { armLookupFocus, attemptAutoLookup, clearLookupStatus, fillEmptyLookupFields, lookupAnswersHeldWhileSaving, takeHeldLookupAnswer } from './auto-lookup';
 import { handleLockerScan } from './locker-assign';
-import { warmZtoLookupProxyNow } from './lookup-api';
 import { handleRemoveScan } from './scan-remove';
 import { showScannedPhone } from './phone-view';
 import { SCAN_QUEUE_MODE, enqueueScannedBarcode, returnCancelledScan, scanQueueActive } from './scan-queue';
@@ -33,6 +32,11 @@ import { getLookupApiConfig } from '../services/lookup-mode';
 import type { BackendDatabase, BackendSdk, CaughtFailure } from '../services/backend-types';
 import type { ParcelRow } from '../domain/parcel';
 import type { LedgerCompanion } from '../domain/ledger';
+import { SCAN_MONEY_MAX } from '../domain/parcel-number';
+import { warmZtoLookupProxyNow } from '../core/app-calls';
+import type { ScanConfirmationOutcome, ScanReport, ManualScanFill } from '../core/scan-report';
+import { quietFailure, quietly } from '../core/quiet';
+import { must, fieldsOf, failureOf } from '../core/check';
 
 type HeldAnswer = { phone?: unknown; cod?: unknown; dod?: unknown } | null | undefined;
 type ScanFailure = CaughtFailure & { scanReleaseHandled?: boolean; scanSettlement?: Promise<unknown> | null };
@@ -52,10 +56,8 @@ type ServerSave = {
     outcome: ScanConfirmationOutcome;
 };
 
-export const SCAN_MONEY_MAX = 100000;
 export const SCAN_COMMIT_NOT_STARTED = new Set(['busy', 'held', 'failed', 'duplicate_in_batch']);
 
-export type ScanConfirmationOutcome = 'saving' | 'saved' | 'pending' | 'skipped' | 'unsaved';
 type ServerScanOutcome = 'saved' | 'taken' | 'refused' | 'held' | 'pending' | null;
 
 async function commitScanOnServer(handle: PendingScanHandle, phone: string, locker: string, closedAt: number, current: () => boolean): Promise<ServerScanOutcome> {
@@ -64,7 +66,7 @@ async function commitScanOnServer(handle: PendingScanHandle, phone: string, lock
     try {
         out = await commitScanBatchOnServer(handle.db, [item], current);
     } catch (error) {
-        if (pendingScanIsCurrent(handle)) { try { notePendingScan(handle, 'hold'); } catch (e) {} }
+        if (pendingScanIsCurrent(handle)) { try { notePendingScan(handle, 'hold'); } catch (e) { quietFailure('scan-action', e); } }
         return 'pending';
     }
     if (!out) return null;
@@ -86,19 +88,11 @@ async function commitScanOnServer(handle: PendingScanHandle, phone: string, lock
         returnCancelledScan(handle.record);
         return result.status === 'busy' || result.status === 'held' ? 'held' : 'refused';
     }
-    try { notePendingScan(handle, 'hold'); } catch (e) {}
+    try { notePendingScan(handle, 'hold'); } catch (e) { quietFailure('scan-action', e); }
     return result.status === 'busy' || result.status === 'held' || result.status === 'in_progress' ? 'held' : 'pending';
 }
-type ScanReport = (outcome: ScanConfirmationOutcome, typed?: { phone: string; cod: number; dod: number }) => void;
 const scanConfirmationReports = new WeakMap<object, ScanReport>();
 const queueFillSessions = new WeakSet<object>();
-
-export interface ManualScanFill {
-    phone?: string;
-    cod?: number;
-    dod?: number;
-    src?: 'zto' | 'sheet';
-}
 
 export function triggerScanAction(barcode: unknown, report?: ScanReport, manual?: ManualScanFill) {
     if (!sessionUserActionAllowed('scan')) return;
@@ -147,22 +141,22 @@ export function triggerScanAction(barcode: unknown, report?: ScanReport, manual?
     if (navigator.vibrate) navigator.vibrate(150);
 
     scanState.pendingBarcode = cleanBarcode;
-    scanState.pendingScanSession = { db: firebaseState.db as BackendDatabase, auth: firebaseState.authGeneration, ...(firebaseState.auth?.currentUser ? {} : { early: true }) };
+    scanState.pendingScanSession = { db: firebaseState.db, auth: firebaseState.authGeneration, ...(firebaseState.auth?.currentUser ? {} : { early: true }) };
     if (report) scanConfirmationReports.set(scanState.pendingScanSession, report);
     if (manual) queueFillSessions.add(scanState.pendingScanSession);
     scanState.phoneModalTyped = false;
     scanState.pendingScanSource = currentScanSource();
     viewState.scanMoneyLocked = scanState.pendingScanSource === 'zto';
     viewState.modalBarcodeText = cleanBarcode;
-    const filled = manual && (manual.src ? manual.src === scanState.pendingScanSource : !((manual.cod as number) > 0) && !((manual.dod as number) > 0)) ? manual : null;
+    const filled = manual && (manual.src ? manual.src === scanState.pendingScanSource : !(Number(manual.cod) > 0) && !(Number(manual.dod) > 0)) ? manual : null;
     scanState.pendingZtoAnswered = !!filled && filled.src === 'zto';
 
     setFieldValue('modalPhoneInput', manual && manual.phone ? manual.phone : "");
 
     setFieldValue('modalLockerInput', uiState.lastEnteredLocker);
 
-    setFieldValue('modalCodInput', filled && (filled.cod as number) > 0 ? String(filled.cod) : "");
-    setFieldValue('modalDodInput', filled && (filled.dod as number) > 0 ? String(filled.dod) : "");
+    setFieldValue('modalCodInput', filled && Number(filled.cod) > 0 ? String(filled.cod) : "");
+    setFieldValue('modalDodInput', filled && Number(filled.dod) > 0 ? String(filled.dod) : "");
 
     clearLookupStatus();
     openModalHelper('phoneModal');
@@ -210,7 +204,7 @@ export function warnHeldLookupMoney(held: HeldAnswer, barcode: string, cod: numb
     if (!held) return false;
     const heldCod = heldLookupMoneyOf(held.cod);
     const heldDod = heldLookupMoneyOf(held.dod);
-    if (!((heldCod as number) > 0) && !((heldDod as number) > 0)) return false;
+    if (!(Number(heldCod) > 0) && !(Number(heldDod) > 0)) return false;
     if ((heldCod === null || heldCod === cod) && (heldDod === null || heldDod === dod)) return false;
     const shown = (v: number | null) => (v === null ? '—' : String(v));
     const source = ztoLookupConnected() ? 'ZTO' : sheetLookupConnected() ? 'Sheet' : 'Lookup';
@@ -335,7 +329,7 @@ function announceServerSave(save: ServerSave, outcome: ServerScanOutcome, heldAn
 }
 
 function startServerSave(save: ServerSave) {
-    const { evidence, phone, locker, current } = save, sdk = (evidence as PendingScanHandle).sdk;
+    const { evidence, phone, locker, current } = save, sdk = must(evidence, 'evidence').sdk;
     if (!sdk || sdk.__supabase !== true || typeof sdk.commitScanOperations !== 'function') return null;
     return commitScanOnServer(evidence as PendingScanHandle, phone, locker, 0, current);
 }
@@ -348,9 +342,9 @@ function followLateServerSave(save: ServerSave, serverSave: Promise<ServerScanOu
     serverSave.then((late) => {
         if (!current()) return;
         const notSent = late === null && finishPendingScan(evidence, 'not-started');
-        if (notSent) returnCancelledScan((evidence as PendingScanHandle).record);
+        if (notSent) returnCancelledScan(must(evidence, 'evidence').record);
         announceServerSave(save, notSent ? 'refused' : late, heldAnswer);
-    }, () => {});
+    }, quietly('scan-action'));
     closeModal('phoneModal');
     showToast(`⏳ កំពុងរក្សាទុក (${barcode})… សូមកុំស្កេនម្ដងទៀត។`);
 }
@@ -377,7 +371,7 @@ function scanClaimRefused(save: ServerSave, claim: string) {
     const { barcode, evidence } = save;
     if (claim === 'taken') {
         save.outcome = 'skipped';
-        if ((evidence as PendingScanHandle).record.v !== 2) finishPendingScan(evidence, 'not-started');
+        if (must(evidence, 'evidence').record.v !== 2) finishPendingScan(evidence, 'not-started');
         rejectScanAndRefocus(scanTakenText(barcode));
         return true;
     }
@@ -401,8 +395,8 @@ function markScanClaimed(save: ServerSave) {
 function rollbackFailedSave(save: ServerSave, error?: unknown) {
     const { barcode, evidence, current } = save;
     if (!current()) return;
-    if ((evidence as PendingScanHandle).record.v === 2) { cancelScanOperation(evidence as PendingScanHandle); return; }
-    if (save.claim === 'claimed' && !(error as ScanFailure | null | undefined)?.scanReleaseHandled) releaseBarcodesInRegistry([barcode]);
+    if (must(evidence, 'evidence').record.v === 2) { cancelScanOperation(evidence as PendingScanHandle); return; }
+    if (save.claim === 'claimed' && !failureOf(error).scanReleaseHandled) releaseBarcodesInRegistry([barcode]);
     dropOptimisticBarcode(barcode);
     refreshCurrentHistoryView();
 }
@@ -418,7 +412,7 @@ function followLateSave(save: ServerSave, savePromise: Promise<unknown>, heldAns
     }, (lateErr) => {
         if (!current()) return;
         rollbackFailedSave(save, lateErr);
-        if (!(lateErr as ScanFailure | null | undefined)?.scanSettlement) showToast(`⚠️ រក្សាទុក (${barcode}) បរាជ័យ! សូមស្កេនម្ដងទៀត។`);
+        if (!failureOf(lateErr).scanSettlement) showToast(`⚠️ រក្សាទុក (${barcode}) បរាជ័យ! សូមស្កេនម្ដងទៀត។`);
         if (window.ZoeErrors) ZoeErrors.capture(lateErr, { zone: 'data', context: 'savePhoneAndSave late write' });
     });
     showToast(`⏳ កំពុងរក្សាទុក (${barcode})… សូមកុំស្កេនម្ដងទៀត។`);
@@ -509,9 +503,9 @@ export async function confirmPhone(isSkip = false) {
                 return;
             }
         } catch (saveError) {
-            if (!saveError || (saveError as Error).message !== 'Save timed out') save.lateSave = null;
+            if (!saveError || fieldsOf(saveError).message !== 'Save timed out') save.lateSave = null;
             if (!current()) return;
-            if (saveError && (saveError as Error).message === 'Save timed out') {
+            if (saveError && fieldsOf(saveError).message === 'Save timed out') {
                 followLateSave(save, savePromise, heldAnswer);
                 return;
             }
@@ -544,7 +538,7 @@ export function inScanSaveLane<T>(db: object | null | undefined, key: string, ta
         prior.then(() => { clearTimeout(ceiling); resolve(); });
     }) : Promise.resolve();
     const result = ready.then(task);
-    const tail = result.then(() => {}, () => {});
+    const tail = result.then(() => {}, quietly('scan-action'));
     lanes.set(key, tail);
     tail.then(() => { if (lanes.get(key) === tail) lanes.delete(key); });
     return result;
@@ -648,7 +642,7 @@ export function addOrUpdateEntry(barcode: string, phone: string, cod: number, do
     };
     const settleRejectedSave = (err: unknown, undoView: () => void) => {
         if (!scanIsCurrent()) throw err;
-        if (!err || (err as ScanFailure).txOutcome !== 'unknown') {
+        if (!err || failureOf(err).txOutcome !== 'unknown') {
             undoView();
             return revertRevenueOnSaveFailure(err);
         }
@@ -656,12 +650,12 @@ export function addOrUpdateEntry(barcode: string, phone: string, cod: number, do
         const readDb = firebaseState.db;
         let otherLifecycleSeen = false;
         const scanCopyMoved = (budgetMs?: number) => Promise.all(['zoew_recently_deleted_cod_dod', 'zoew_scan_history_cod_dod']
-            .map((root) => readRestoreServerNode<Record<string, ParcelRow | null>>(readApi as BackendSdk, readDb as BackendDatabase, root, budgetMs)))
+            .map((root) => readRestoreServerNode<Record<string, ParcelRow | null>>(must(readApi, 'readApi'), must(readDb, 'readDb'), root, budgetMs)))
             .then((roots) => {
                 let otherCopy = false;
                 for (const root of roots) {
                     if (!root || typeof root !== 'object') continue;
-                    for (const id of Object.keys(root)) for (const { barcode: b } of barcodeEntriesOf(root[id] && (root[id] as ParcelRow).barcodes)) {
+                    for (const id of Object.keys(root)) for (const { barcode: b } of barcodeEntriesOf(root[id] && root[id].barcodes)) {
                         if (!b || b.code !== barcode) continue;
                         if (Number(b.createdAt) === currentTimeMillis) return 'moved';
                         otherCopy = true;
@@ -681,7 +675,7 @@ export function addOrUpdateEntry(barcode: string, phone: string, cod: number, do
             }, () => 'unread');
         const settleScanLater = (gap: number) => { setTimeout(() => {
             if (!scanIsCurrent()) return;
-            if ((navigator.onLine as boolean) === false) { settleScanLater(SCAN_SETTLE_READ_GAP_MS); return; }
+            if (navigator.onLine === false) { settleScanLater(SCAN_SETTLE_READ_GAP_MS); return; }
             readScanOutcome(TX_ROOT_READ_TIMEOUT_MS).then((state) => {
                 if (!scanIsCurrent()) return;
                 if (state === 'unread') { settleScanLater(Math.min(gap * 2, TX_OUTCOME_MAX_GAP_MS)); return; }
@@ -695,7 +689,7 @@ export function addOrUpdateEntry(barcode: string, phone: string, cod: number, do
             });
         }, gap); };
         const decideScanOutcome = (tries: number): Promise<string> => readScanOutcome().then((state) => {
-            if (state !== 'unread' || tries <= 1 || !scanIsCurrent() || (navigator.onLine as boolean) === false) return state;
+            if (state !== 'unread' || tries <= 1 || !scanIsCurrent() || navigator.onLine === false) return state;
             return new Promise((resolve) => setTimeout(resolve, SCAN_SETTLE_READ_GAP_MS)).then(() => decideScanOutcome(tries - 1));
         });
         return decideScanOutcome(SCAN_SETTLE_READ_TRIES)
@@ -706,7 +700,7 @@ export function addOrUpdateEntry(barcode: string, phone: string, cod: number, do
                     return revertRevenueOnSaveFailure(err);
                 }
                 if (state !== 'unread') return reconcileSavedScanRevenue();
-                try { notePendingScan(scanEvidence, otherLifecycleSeen ? 'hold' : 'pending'); } catch (e) {}
+                try { notePendingScan(scanEvidence, otherLifecycleSeen ? 'hold' : 'pending'); } catch (e) { quietFailure('scan-action', e); }
                 if (window.ZoeErrors) ZoeErrors.capture(err, { zone: 'money', context: 'addOrUpdateEntry save outcome unknown', barcode, itemId: targetItemId });
                 showToast(`⏳ មិនទាន់ដឹងថា (${barcode}) បានរក្សាទុកឬអត់ទេ — App នឹងបង្ហាញតាម Server ពេលភ្ជាប់វិញ។ កុំស្កេនម្ដងទៀត។`);
                 settleScanLater(SCAN_SETTLE_READ_GAP_MS);

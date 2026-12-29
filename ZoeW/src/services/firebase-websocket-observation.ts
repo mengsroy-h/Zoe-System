@@ -3,6 +3,7 @@ import { elapsedSince } from '../core/elapsed';
 import { healthDatabaseRead } from './health-database-read';
 import { isSupabaseConfig } from './supabase-config';
 import type { BackendDatabase, BackendSdk } from './backend-types';
+import { quietFailure } from '../core/quiet';
 
 export const FIREBASE_WEBSOCKET_WAIT_MS = 20000;
 export const FIREBASE_WEBSOCKET_RECHECK_MS = 30000;
@@ -19,7 +20,7 @@ function observationIsCurrent(observation: Observation) {
     return websocketObservation === observation && firebaseState.db === observation.database && firebaseState.fb === observation.sdk
         && firebaseState.authGeneration === observation.epoch && firebaseState.auth?.currentUser?.uid === observation.uid
         && firebaseState.firebaseConfig?.databaseURL === observation.url && !isSupabaseConfig(firebaseState.firebaseConfig)
-        && !firebaseState.firebaseSdkUnavailable && (navigator.onLine as boolean) !== false;
+        && !firebaseState.firebaseSdkUnavailable && navigator.onLine !== false;
 }
 
 function stopObservation() {
@@ -35,7 +36,7 @@ function scheduleObservation(observation: Observation, delay: number) {
         observation.blocked = false;
         observation.notify();
         let readable = false;
-        try { readable = await healthDatabaseRead() === true; } catch (e) {}
+        try { readable = await healthDatabaseRead() === true; } catch (e) { quietFailure('firebase-websocket-observation', e); }
         if (!observationIsCurrent(observation) || observation.connectedOnce || firebaseState.isDatabaseConnected) return;
         observation.pending = false;
         observation.blocked = readable;
@@ -49,7 +50,7 @@ export function watchFirebaseWebsocket(notify: () => void) {
     const uid = firebaseState.auth?.currentUser?.uid;
     const url = firebaseState.firebaseConfig?.databaseURL;
     if (!firebaseState.db || typeof firebaseState.fb?.ref !== 'function' || !uid || !url || isSupabaseConfig(firebaseState.firebaseConfig)
-        || firebaseState.firebaseSdkUnavailable || (navigator.onLine as boolean) === false) {
+        || firebaseState.firebaseSdkUnavailable || navigator.onLine === false) {
         stopObservation(); return;
     }
     if (websocketObservation && !observationIsCurrent(websocketObservation)) stopObservation();

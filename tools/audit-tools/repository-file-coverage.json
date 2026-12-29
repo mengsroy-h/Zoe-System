@@ -963,6 +963,9 @@
     ".claude/rules/checkers.md": {
       "policy": "guard-12"
     },
+    ".claude/rules/docs.md": {
+      "policy": "guard-12"
+    },
     ".claude/rules/gestures-keyboard.md": {
       "policy": "guard-12"
     },
@@ -1750,9 +1753,6 @@
     "ZoeW/src/app/components/health/HealthCheckList.tsx": {
       "policy": "zoew-react-ui"
     },
-    "ZoeW/src/app/components/health/model.ts": {
-      "policy": "zoew-react-ui"
-    },
     "ZoeW/src/app/components/history/HistoryRow.tsx": {
       "policy": "zoew-react-ui"
     },
@@ -1897,9 +1897,6 @@
     "ZoeW/src/app/components/sheet/SheetImportSelects.tsx": {
       "policy": "zoew-react-ui"
     },
-    "ZoeW/src/app/components/sheet/model.ts": {
-      "policy": "zoew-react-ui"
-    },
     "ZoeW/src/app/components/shell/AppErrorBoundary.tsx": {
       "policy": "zoew-react-ui"
     },
@@ -1946,9 +1943,6 @@
       "policy": "zoew-react-ui"
     },
     "ZoeW/src/app/components/trash/TrashTableBody.tsx": {
-      "policy": "zoew-react-ui"
-    },
-    "ZoeW/src/app/components/trash/model.ts": {
       "policy": "zoew-react-ui"
     },
     "ZoeW/src/app/components/zto/Code128Svg.tsx": {
@@ -2007,9 +2001,6 @@
     },
     "tools/audit-tools/zoew/runtime/audit-compat.ts": {
       "policy": "zoew-audit-bridge"
-    },
-    "ZoeW/src/core/action-registry.ts": {
-      "policy": "zoew-app"
     },
     "ZoeW/src/core/actions.ts": {
       "policy": "zoew-app"
@@ -2362,9 +2353,6 @@
     "ZoeW/src/services/app-lock-state.ts": {
       "policy": "zoew-app"
     },
-    "ZoeW/src/services/backend-scope.ts": {
-      "policy": "zoew-app"
-    },
     "ZoeW/src/services/camera-stream.ts": {
       "policy": "zoew-app"
     },
@@ -2582,9 +2570,6 @@
       "policy": "zoew-app"
     },
     "ZoeW/src/ui/modal.ts": {
-      "policy": "zoew-app"
-    },
-    "ZoeW/src/ui/more-menu.ts": {
       "policy": "zoew-app"
     },
     "ZoeW/src/ui/page-nav.ts": {
@@ -4653,7 +4638,7 @@
     },
     "tools/audit-tools/emu/import-paired-sdk-test.js": {
       "policy": "import-paired-harness-integrity",
-      "sha256": "2fb9ce4ecc4da18e654661c8d15ea4fef0bb6732bd67d8aadb0f556e134e2a53"
+      "sha256": "d788065edd8cb589a5a858858b5bcfab5e01200e6a35848abdf71308f1946760"
     },
     "tools/audit-tools/emu/ledger-revert-emu-test.js": {
       "policy": "guard-1"
@@ -6063,9 +6048,6 @@
     "tools/audit-tools/zoew/tests/keygen-logout-reload.test.ts": {
       "policy": "zoew-self-verification"
     },
-    "ZoeW/src/services/local-logout-intent.ts": {
-      "policy": "zoew-self-verification"
-    },
     "tools/audit-tools/zoew/tests/local-logout-intent.test.ts": {
       "policy": "zoew-self-verification"
     },
@@ -6825,6 +6807,213 @@
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/terms-gate.test.tsx": {
+      "policy": "zoew-self-verification"
+    },
+    "ZoeW/scripts/sentry-source-maps.ts": {
+      "policy": "zoew-build"
+    },
+    "tools/audit-tools/zoew/tests/sentry-source-maps.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/test-kinds.mjs": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/test-kinds.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "ZoeW/src/app/action-registry.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/core/backend-scope.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/core/local-logout-intent.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/core/scan-report.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/domain/date-filter.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/domain/locker-index.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/domain/price-marker.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/domain/restore-markers.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/features/drawer-flows.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/features/health-rows.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/features/more-menu.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/features/sheet-import-view.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/features/trash-rows.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/ui/money-text.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/services/supabase-companion.ts": {
+      "policy": "zoew-supabase-adapter"
+    },
+    "ZoeW/src/services/supabase-db-reads.ts": {
+      "policy": "zoew-supabase-adapter"
+    },
+    "ZoeW/src/services/supabase-db-session.ts": {
+      "policy": "zoew-supabase-adapter"
+    },
+    "ZoeW/src/services/supabase-db-writes.ts": {
+      "policy": "zoew-supabase-adapter"
+    },
+    "ZoeW/src/services/supabase-doc-view.ts": {
+      "policy": "zoew-supabase-adapter"
+    },
+    "ZoeW/src/services/supabase-journal-rpc.ts": {
+      "policy": "zoew-supabase-adapter"
+    },
+    "ZoeW/src/services/supabase-limits.ts": {
+      "policy": "zoew-supabase-adapter"
+    },
+    "ZoeW/src/services/supabase-live.ts": {
+      "policy": "zoew-supabase-adapter"
+    },
+    "ZoeW/src/services/supabase-pull-apply.ts": {
+      "policy": "zoew-supabase-adapter"
+    },
+    "ZoeW/src/services/supabase-purge-rpc.ts": {
+      "policy": "zoew-supabase-adapter"
+    },
+    "ZoeW/src/services/supabase-refusals.ts": {
+      "policy": "zoew-supabase-adapter"
+    },
+    "ZoeW/src/services/supabase-rtdb-nodes.ts": {
+      "policy": "zoew-supabase-adapter"
+    },
+    "ZoeW/src/services/supabase-session-wait.ts": {
+      "policy": "zoew-supabase-adapter"
+    },
+    "ZoeW/src/services/supabase-sync-timers.ts": {
+      "policy": "zoew-supabase-adapter"
+    },
+    "ZoeW/src/services/supabase-sync.ts": {
+      "policy": "zoew-supabase-adapter"
+    },
+    "ZoeW/src/services/supabase-write-locks.ts": {
+      "policy": "zoew-supabase-adapter"
+    },
+    "ZoeW/src/services/supabase-write-outcome.ts": {
+      "policy": "zoew-supabase-adapter"
+    },
+    "ZoeW/src/services/supabase-write-queue.ts": {
+      "policy": "zoew-supabase-adapter"
+    },
+    "ZoeW/src/domain/cleanup-collected.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/domain/cleanup-journal.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/domain/cleanup-ledger.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/domain/cleanup-recovery.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/domain/cleanup-row.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/domain/cleanup-trash-slot.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/domain/cleanup-types.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/domain/trash-purge.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/features/after-history-sync.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/services/listener-health.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/app/lazy-screen.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/app/later-screens.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/app/components/LazyWindow.tsx": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/app/screens/sheet-import.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/app/screens/health-check.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/features/sheet-cells.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/features/sheet-key.ts": {
+      "policy": "zoew-app"
+    },
+    "tools/audit-tools/zoew/tests/bundle-split.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/lazy-screens.test.tsx": {
+      "policy": "zoew-self-verification"
+    },
+    "ZoeW/src/core/quiet.ts": {
+      "policy": "zoew-app"
+    },
+    "tools/audit-tools/zoew/tests/quiet-failure.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "ZoeW/src/core/check.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/core/deferred.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/services/supabase-node.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/services/supabase-wire.ts": {
+      "policy": "zoew-app"
+    },
+    "tools/audit-tools/zoew/tests/supabase-wire.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/supabase-wire-replies.pg.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "ZoeW/src/ui/dom-target.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/domain/parcel-row.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/core/money-outcome.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/features/money-messages.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/features/cleanup-resume.ts": {
+      "policy": "zoew-app"
+    },
+    "tools/audit-tools/zoew/tests/money-messages.test.ts": {
       "policy": "zoew-self-verification"
     }
   }

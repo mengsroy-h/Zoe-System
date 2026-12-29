@@ -2,7 +2,7 @@ import { uiState } from '../../../core/state';
 import { useStore } from '../../hooks/useStore';
 import { act } from '../../actions';
 import type { SheetImportView } from '../../../ui/view-types';
-import { emptySheetImportView } from './model';
+import { emptySheetImportView } from '../../../features/sheet-import-view';
 
 function view(): SheetImportView {
     return uiState.sheetImportView || emptySheetImportView();

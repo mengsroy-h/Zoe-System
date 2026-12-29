@@ -1,0 +1,111 @@
+import { SB_OP_REPLAY_SAFE_MS } from './supabase-limits';
+import { SbNetworkError, SbRpcError } from './supabase-rtdb-nodes';
+import { isWriteReply, readServerTime } from './supabase-wire';
+import { sbLedgerIntent, sbPlainCasRow, sbReplayRefusalProvesUnsent } from './supabase-refusals';
+import { writeSlotPriority } from './supabase-write-slot';
+import type { createWriteSlot } from './supabase-write-slot';
+import type { createServerClock } from './supabase-server-clock';
+import type { CompanionRows } from './supabase-companion';
+import type { LiveState } from './supabase-live';
+import type { SupabaseHooks, SupabaseRpc, SupabaseRules, SupabaseTransport } from './supabase-types';
+import type { WriteJournalIntent, WriteJournalRow } from './write-journal';
+import { isRecord, must } from '../core/check';
+
+export type JournalRpcTools = Pick<CompanionRows, 'soleDeltaRow' | 'unsentRow'>
+    & Pick<ReturnType<typeof createServerClock>, 'noteServerTime' | 'serverNowSeen'>
+    & Pick<ReturnType<typeof createWriteSlot>, 'acquireWriteSlot'>
+    & { writeSessionWitness: () => () => boolean; flushDeferredSync: () => void };
+
+export function createJournalRpc(live: LiveState, transport: SupabaseTransport, hooks: SupabaseHooks, writeJournal: SupabaseRules['writeJournal'] | null, rpcTimeoutMs: number, tools: JournalRpcTools) {
+    const { soleDeltaRow, unsentRow, noteServerTime, serverNowSeen, acquireWriteSlot, writeSessionWitness, flushDeferredSync } = tools;
+
+    const journal = () => must(writeJournal, 'write journal');
+
+    const send: SupabaseRpc = async (fn, args, intent, unjournaled, writeTopic, ownerCurrent) => {
+        const mutation = fn === 'zoe_write' || fn === 'zoe_purge_execute_v1' || fn === 'zoe_pickup_reset_execute_v1'
+            || fn === 'zoe_scan_commit_v3' || fn === 'zoe_pickup_cleanup_v1';
+        const sessionCurrent = mutation ? writeSessionWitness() : () => true;
+        const admitted = () => sessionCurrent() && (typeof ownerCurrent !== 'function' || ownerCurrent());
+        if (!admitted()) throw new SbNetworkError('local session closed', true);
+        const epoch = live.sessionEpoch;
+        const topic = fn === 'zoe_write' ? writeTopic : live.tenantTopic;
+        const releaseWriteSlot = mutation ? await acquireWriteSlot(epoch, admitted, writeSlotPriority(fn, args)) : null;
+        if (mutation) live.writeRpcInFlight++;
+        try {
+            const t0 = performance.now();
+            const wallStarted = Date.now();
+            let journalRow: WriteJournalRow | null = null;
+            if (fn === 'zoe_write' && (typeof topic !== 'string' || !topic.startsWith('zoe:') || topic.length <= 4)) {
+                throw new SbRpcError('write context unavailable', 'write_context', 0, '');
+            }
+            if (fn === 'zoe_write' && writeJournal && !unjournaled) {
+                if (!live.authScope || !topic) throw new SbRpcError('write context unavailable', 'write_context', 0, '');
+                const prior = writeJournal.list(live.authScope, topic).find((row) => row.opId === args.p_op_id);
+                if (prior && prior.writeProtocol !== 2 && !(prior.stage === 'queued' && prior.sentAfter === 0 && !prior.uncertain)) {
+                    throw new SbRpcError('write protocol unverified', 'write_protocol', 0, '');
+                }
+                const priorMaySent = !!prior && (prior.stage !== 'queued' || prior.uncertain === true);
+                journalRow = Object.assign({}, prior || { v: 1, scope: live.authScope, topic, opId: args.p_op_id,
+                    ops: args.p_ops, queuedAt: Date.now() }, { writeProtocol: 2, stage: 'sent', sentAfter: priorMaySent && prior.sentAfter > 0 ? prior.sentAfter : serverNowSeen() },
+                    priorMaySent ? { uncertain: true } : {}) as WriteJournalRow;
+                if (sbLedgerIntent(intent as WriteJournalIntent | undefined) && !journalRow.intent) journalRow.intent = intent as WriteJournalIntent;
+                if (!writeJournal.put(journalRow)) {
+                    if (prior && !priorMaySent && typeof ownerCurrent === 'function') writeJournal.remove(prior.scope, prior.topic, prior.opId);
+                    throw new SbRpcError('write journal unavailable', 'write_journal', 0, '');
+                }
+            }
+            let data: unknown;
+            try {
+                if (!admitted()) throw new SbNetworkError('local session closed', true);
+                data = await transport.rpc(fn === 'zoe_write' ? 'zoe_write_v2' : fn,
+                    fn === 'zoe_write' ? Object.assign({}, args, { p_expected_tenant: must(topic, 'topic').slice(4) }) : args, rpcTimeoutMs);
+                if (!admitted()) throw new SbNetworkError('local session closed');
+                if (fn === 'zoe_write' && !isWriteReply(data)) throw new SbRpcError('write reply unreadable', 'bad_response', 0, '');
+            } catch (e) {
+                if (journalRow) {
+                    let retained: WriteJournalRow | null | undefined = null;
+                    try { retained = journal().list(journalRow.scope, journalRow.topic).find((row) => row.opId === journalRow.opId); }
+                    catch (error) { hooks.onListenerError(error); }
+                    if (retained && retained.discarded !== true) {
+                        if (e instanceof SbNetworkError && e.unsent) {
+                            if (retained.stage !== 'unresolved') retained.stage = retained.uncertain
+                                ? !live.authed || live.authScope !== retained.scope || live.tenantTopic !== retained.topic ? 'cancelled' : 'sent' : 'queued';
+                            journal().put(retained);
+                        } else if (e instanceof SbNetworkError || e instanceof SbRpcError && e.code === 'bad_response') {
+                            retained.uncertain = true;
+                            if (retained.stage !== 'unresolved') retained.stage = !live.authed || live.authScope !== retained.scope || live.tenantTopic !== retained.topic ? 'cancelled' : 'sent';
+                            journal().put(retained);
+                        } else if (soleDeltaRow(retained) && (!retained.uncertain || sbReplayRefusalProvesUnsent(e))) journal().put(unsentRow(retained));
+                        else if (retained.uncertain && !sbPlainCasRow(retained)) { retained.stage = 'unresolved'; journal().put(retained); }
+                        else journal().remove(retained.scope, retained.topic, retained.opId);
+                    }
+                }
+                if (fn === 'zoe_write' && e instanceof SbRpcError && e.code === 'bad_response') throw new SbNetworkError('write reply unreadable');
+                throw e;
+            }
+            if (journalRow && admitted() && isWriteReply(data)) {
+                const age = readServerTime(data.now) - journalRow.sentAfter;
+                if (data.ok || data.conflict && (!journalRow.uncertain || journalRow.sentAfter > 0 && age >= 0 && age <= SB_OP_REPLAY_SAFE_MS)) {
+                    if (data.ok && journalRow.intent && journalRow.intent.follows) journal().remove(journalRow.scope, journalRow.topic, journalRow.intent.follows);
+                    if (data.ok || !soleDeltaRow(journalRow)) journal().remove(journalRow.scope, journalRow.topic, journalRow.opId);
+                    else journal().put(unsentRow(journalRow));
+                }
+            }
+            if (!live.closed && epoch === live.sessionEpoch && topic === live.tenantTopic) {
+                if (fn === 'zoe_now') noteServerTime(readServerTime(data), t0, wallStarted);
+                else if (fn !== 'zoe_purge_execute_v1' && fn !== 'zoe_purge_status_v1'
+                    && fn !== 'zoe_pickup_reset_execute_v1' && fn !== 'zoe_pickup_reset_status_v1'
+                    && isRecord(data) && typeof data.now === 'number') noteServerTime(data.now, t0, wallStarted);
+            }
+            return data;
+        } finally {
+            if (mutation) {
+                live.writeRpcInFlight--;
+                if (releaseWriteSlot) releaseWriteSlot();
+                Promise.resolve().then(() => Promise.resolve().then(flushDeferredSync));
+            }
+        }
+    };
+
+    return send;
+}

@@ -55,7 +55,7 @@ export function useStoreFields<S extends StoreMeta, K extends keyof S>(store: S,
             const value = {} as Pick<S, K>;
             for (const k of keys) {
                 value[k] = store[k];
-                if (same && !Object.is((prev as Snapshot<Pick<S, K>>).value[k], store[k])) same = false;
+                if (same && prev && !Object.is(prev.value[k], store[k])) same = false;
             }
             if (same && prev) {
                 prev.version = version;

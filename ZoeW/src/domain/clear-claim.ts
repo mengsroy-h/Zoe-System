@@ -20,10 +20,10 @@ export function clearHistoryClaimValid(claim: ClearClaimView): claim is ClearCla
 }
 
 export function isActiveClearHistoryClaim(claim: ClearClaimView) {
-    const claimedAt = claim && parseFloat(claim.claimedAt);
+    const claimedAt = claim ? parseFloat(claim.claimedAt) : NaN;
     const bounds = getServerClockBounds();
     if (claim && !bounds) return true;
-    return !!(claim && bounds && typeof claim.token === 'string' && claim.token && isFinite(claimedAt as number) && (claimedAt as number) <= bounds.upperMs && (bounds.lowerMs - (claimedAt as number)) < CLEAR_HISTORY_CLAIM_LEASE_MS);
+    return !!(claim && bounds && typeof claim.token === 'string' && claim.token && isFinite(claimedAt) && claimedAt <= bounds.upperMs && (bounds.lowerMs - claimedAt) < CLEAR_HISTORY_CLAIM_LEASE_MS);
 }
 
 export const staleClearClaimSweeps = new Set();
@@ -37,7 +37,7 @@ export function releaseStaleClearHistoryClaim(item: ParcelRow | null | undefined
     if (activeClearHistoryClaims.has(item.id)) return;
     if (staleClearClaimSweeps.has(item.id)) return;
     staleClearClaimSweeps.add(item.id);
-    const release = () => { staleClearClaimSweeps.delete((item as ParcelRow).id); };
+    const release = () => { staleClearClaimSweeps.delete(item.id); };
     dbOp(owner.sdk.runTransaction(owner.sdk.ref<ParcelRow>(owner.db, `zoew_scan_history_cod_dod/${item.id}`), (currentItem) => {
         if (!trashGenerationOwnerCurrent(owner) || !clock.current() || activeClearHistoryClaims.has(item.id)) return;
         if (rowOperationActive(currentItem)) return;

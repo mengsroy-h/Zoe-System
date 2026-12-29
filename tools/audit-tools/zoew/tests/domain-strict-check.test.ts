@@ -25,7 +25,7 @@ describe('domain-strict-check', { timeout: 60000 }, () => {
         const { chosen, problems } = inspect();
         expect(problems).toEqual([]);
         expect(chosen).toEqual(expect.arrayContaining(['domain/cleanup', 'domain/collected', 'domain/ledger', 'domain/pickup', 'domain/registry', 'services/scan-operation', 'services/write-journal', 'features/package-count-guard',
-            'core/clock', 'core/state', 'platform/native', 'ui/toast', 'ui/chrome-autohide', 'app/behaviors/panels', 'app/lifecycle/boot', 'app/components/trash/model', 'app/components/history/HistoryTableBody']));
+            'core/clock', 'core/state', 'platform/native', 'ui/toast', 'ui/chrome-autohide', 'app/behaviors/panels', 'app/lifecycle/boot', 'features/trash-rows', 'app/components/history/HistoryTableBody']));
         const pending = PENDING as Record<string, string>;
         expect(chosen.filter((name) => name.startsWith('domain/'))).toHaveLength(readdirSync(path.resolve(__dirname, '../../../../ZoeW/src/domain')).filter((file) => file.endsWith('.ts')).length);
         expect(Object.keys(pending).filter((name) => ![...ZTO_LOCKED, ...GESTURE_LOCKED].includes(name))).toEqual([]);
@@ -36,7 +36,7 @@ describe('domain-strict-check', { timeout: 60000 }, () => {
     it.each([
         ['parameter គ្មាន type', swap('domain/origin-hold', 'originText(raw: unknown)', 'originText(raw)'), 'TS7006'],
         ['អានតម្លៃដែលអាច null', swap('domain/unproven-write', "op?.k === 'cas'", "op.k === 'cas'"), 'TS18047'],
-        ['អាន catch ដោយមិនពិនិត្យ', swap('domain/pickup-cleanup-batch', '(error as { txOutcome?: unknown }).txOutcome', 'error.txOutcome'), 'TS2339'],
+        ['អាន catch ដោយមិនពិនិត្យ', swap('domain/pickup-cleanup-batch', 'failureOf(error).txOutcome', 'error.txOutcome'), 'TS2339'],
         ['លាក់ដោយ any', swap('domain/trash-reason', 'trashReasonDeducted(item: TrashReasonSource)', 'trashReasonDeducted(item: any)'), 'any 1 (អនុញ្ញាត 0)'],
         ['លាក់ដោយ !', swap('domain/unproven-write', "op?.k === 'cas'", "op!.k === 'cas'"), 'non-null'],
         ['លាក់ដោយ @ts-ignore', swap('domain/origin-hold', 'export function originText(raw: unknown)', '// @ts-ignore\nexport function originText(raw)'), '@ts-ignore'],
@@ -47,7 +47,7 @@ describe('domain-strict-check', { timeout: 60000 }, () => {
         ['ឯកសារ platform ថ្មីមិនតឹង', { 'platform/brand-new': 'export const twice = (value) => value * 2;\n' }, 'src/platform/brand-new.ts:1 TS7006'],
         ['ឯកសារ ui ថ្មីមិនតឹង', { 'ui/brand-new': 'export const twice = (value) => value * 2;\n' }, 'src/ui/brand-new.ts:1 TS7006'],
         ['ឯកសារ .tsx ថ្មីក្នុងថតរងមិនតឹង', { 'app/components/zto/brand-new.tsx': 'export const Label = ({ text }) => <b>{text}</b>;\n' }, 'src/app/components/zto/brand-new.tsx:1 TS7031'],
-        ['ឯកសារ .tsx ចាស់លាក់ដោយ !', swap('app/hooks/useStore', '(prev as Snapshot<Pick<S, K>>).value[k]', 'prev!.value[k]'), 'src/app/hooks/useStore.ts:58 សញ្ញា ! (non-null)']
+        ['ឯកសារ .tsx ចាស់លាក់ដោយ !', swap('app/hooks/useStore', 'same && prev && !Object.is(prev.value[k]', 'same && !Object.is(prev!.value[k]'), 'src/app/hooks/useStore.ts:58 សញ្ញា ! (non-null)']
     ])('%s ➜ ក្រហម', (_name, overlay, expected) => {
         const { problems } = inspect({ overlay });
         expect(problems.join('\n')).toContain(expected);

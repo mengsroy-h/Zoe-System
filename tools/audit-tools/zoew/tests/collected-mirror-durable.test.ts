@@ -17,7 +17,7 @@ import { dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/
 import { getZoneDateKey } from '../../../../ZoeW/src/core/timezone';
 import { barcodeRegistryKey } from '../../../../ZoeW/src/domain/registry';
 import * as cleanup from '../../../../ZoeW/src/domain/cleanup';
-import { resumeInterruptedCleanups } from '../../../../ZoeW/src/domain/cleanup';
+import { resumeCleanups } from '../../../../ZoeW/src/features/cleanup-resume';
 import * as pickup from '../../../../ZoeW/src/domain/pickup';
 import { applyBarcodeCloseChange, removeSingleBarcode } from '../../../../ZoeW/src/features/barcode-ops';
 import { DB_OP_TIMEOUT_MS, LOCK_STALL_RELEASE_MS } from '../../../../ZoeW/src/services/network';
@@ -168,7 +168,7 @@ function crashAndReload() {
 }
 async function resumeDoors() {
     await pickup.resumePickupIntents();
-    await resumeInterruptedCleanups();
+    await resumeCleanups();
     await cleanup.cleanupResumeBarrier.settled;
 }
 function expectedMirror() {
@@ -675,7 +675,7 @@ it('⛔ ដកផ្ទាល់ ៖ mirror ព្យួររហូត (សរ�
     lab.hang = [];
     loadViewsFromServer();
     uiState.toasts = [];
-    await resumeInterruptedCleanups();
+    await resumeCleanups();
     await sleep(20);
     expect(cleanup.cleanupJournalLive.has(trashId), 'session ចាស់លែងជាម្ចាស់').toBe(false);
     expect(cleanupJournal(), 'ការស្តារបញ្ចប់ entry').toEqual([]);
@@ -711,7 +711,7 @@ it('⛔ ដកផ្ទាល់ ៖ mirror ព្យួរក្នុង sessi
     landLate();
     await vi.advanceTimersByTimeAsync(200);
     for (let round = 0; round < 2; round++) {
-        await resumeInterruptedCleanups();
+        await resumeCleanups();
         await vi.advanceTimersByTimeAsync(200);
     }
     expect(lab.mirrorWrites, 'ការសរសេរចាស់ចុះម្តង · គ្មានការធ្វើឡើងវិញ').toBe(writes + 1);
@@ -737,7 +737,7 @@ it('⛔ ដកផ្ទាល់ ៖ ប្តូរ session · ការស្�
     lab.mirrorGate = null;
     loadViewsFromServer();
     uiState.toasts = [];
-    await resumeInterruptedCleanups();
+    await resumeCleanups();
     await sleep(20);
     expect(cleanupJournal(), 'ការស្តារក្នុង session ថ្មីបញ្ចប់ entry').toEqual([]);
     const writes = lab.mirrorWrites;
@@ -845,12 +845,12 @@ it('⛔ journal «ដក» legacy (ledger) · ធុងសំរាមលុប�
     expect(Object.keys(actualMirror()), 'លក្ខខណ្ឌមុន ៖ mark នៅ').toHaveLength(1);
     expect(Object.keys(expectedMirror()), 'លក្ខខណ្ឌមុន ៖ barcode លែងមានក្នុង history និងធុងសំរាម').toHaveLength(0);
     refuseMirror();
-    await resumeInterruptedCleanups();
+    await resumeCleanups();
     await sleep(20);
     expect(legacyCleanupJournal().map((e: any) => [e.stage, e.outcome]), 'mirror មិនចុះ ➜ entry នៅ «collected» ចាំ «unverified»').toEqual([['ledger', undefined]]);
     expect(toastMsgs().filter((m) => /មិនអាចផ្ទៀងផ្ទាត់/.test(m)), 'មិនទាន់ចប់ ➜ មិនទាន់រាយការណ៍').toEqual([]);
     lab.fail = null;
-    await resumeInterruptedCleanups();
+    await resumeCleanups();
     await sleep(20);
     expect(actualMirror(), 'legacy គ្មាន epoch ៖ មិនទាយលុប mirror').toEqual(beforeMirror);
     expect(getPath(PICKUP + '/' + DAY)).toEqual(beforePickup);
@@ -877,7 +877,7 @@ it('ទិសផ្ទុយ ៖ journal «ដក» legacy (ledger) · ធុង
     loadViewsFromServer();
     expect(Object.keys(expectedMirror()), 'លក្ខខណ្ឌមុន ៖ barcode បិទក្នុង history').toHaveLength(1);
     const writes = lab.mirrorWrites;
-    await resumeInterruptedCleanups();
+    await resumeCleanups();
     await sleep(20);
     expect(actualMirror()).toEqual(expectedMirror());
     expect(lab.mirrorWrites, 'គ្មាន mark ត្រូវលុប ➜ មិនសរសេរ mirror').toBe(writes);
@@ -1056,7 +1056,7 @@ it('⛔ ដកផ្ទាល់ · Web Lock ៖ mirror ព្យួររហូ
         lab.hang = [];
         loadViewsFromServer();
         uiState.toasts = [];
-        await resumeInterruptedCleanups();
+        await resumeCleanups();
         await sleep(30);
         expect(cleanup.cleanupJournalLive.has(trashId), 'session ចាស់លែងជាម្ចាស់').toBe(false);
         expect(locks.held.has(cleanup.CLEANUP_LIVE_LOCK_PREFIX + trashId), 'Web Lock លែង').toBe(false);
@@ -1086,7 +1086,7 @@ it('⛔ ដកផ្ទាល់ · Web Lock tab ផ្សេង ៖ tab A ក�
             const hangA = lab.hang;
             lab.hang = [];
             try {
-                const pass = resumeInterruptedCleanups();
+                const pass = resumeCleanups();
                 await vi.advanceTimersByTimeAsync(cleanup.CLEANUP_OWNERSHIP_WAIT_MS + 1000);
                 await pass;
             } finally {
@@ -1124,7 +1124,7 @@ it('⛔ ដកផ្ទាល់ mirror ព្យួររហូត · Reconfig 
     lab.hang = [];
     lab.captures = [];
     const pending = cleanupJournal();
-    await resumeInterruptedCleanups();
+    await resumeCleanups();
     await sleep(30);
     expect(cleanup.cleanupJournalLive.has(trashId), 'ការកាន់ចាស់លែង').toBe(false);
     expect(cleanupJournal(), 'scope ផ្សេង ➜ evidence នៅដដែល').toEqual(pending);
@@ -1153,7 +1153,7 @@ it.each(['gone', 'present'])('⛔ journal «ដក» legacy (ledger) · ធុ�
     const legacyServerBefore = JSON.stringify(lab.store);
     loadViewsFromServer();
     lab.hang = [MIRROR];
-    const first = resumeInterruptedCleanups();
+    const first = resumeCleanups();
     await vi.advanceTimersByTimeAsync(LOCK_STALL_RELEASE_MS + 5000);
     await first;
     expect(legacyCleanupJournal().map((e: any) => [e.stage, e.outcome]), 'លក្ខខណ្ឌមុន ៖ mirror មិនចុះ ➜ entry នៅ «collected» ចាំ «unverified»').toEqual([['ledger', undefined]]);
@@ -1164,7 +1164,7 @@ it.each(['gone', 'present'])('⛔ journal «ដក» legacy (ledger) · ធុ�
     firebaseState.db = { shopB2: true } as any;
     lab.hang = [];
     const pending = legacyCleanupJournal();
-    const second = resumeInterruptedCleanups();
+    const second = resumeCleanups();
     await vi.advanceTimersByTimeAsync(5000);
     await second;
     expect(legacyCleanupJournal(), 'scope ផ្សេង ➜ evidence unverified នៅដដែល').toEqual(pending);
@@ -1205,7 +1205,7 @@ it('⛔ ការស្តារ offline (ការអាន/សរសេរ RTD
     await vi.advanceTimersByTimeAsync(LOCK_STALL_RELEASE_MS + 1000);
     expect(cleanup.cleanupJournalLive.size, 'ក្រោយពិដាន ៖ ការកាន់លែង').toBe(0);
     expect(dataState.cleanupResumeInFlight, 'ជុំ handoff offline ចប់ភ្លាម').toBe(false);
-    const pass = resumeInterruptedCleanups();
+    const pass = resumeCleanups();
     await vi.advanceTimersByTimeAsync(100);
     expect(dataState.cleanupResumeInFlight, 'ជុំ offline មិនរង់ចាំពិដាន dbOp').toBe(false);
     await pass;
@@ -1214,7 +1214,7 @@ it('⛔ ការស្តារ offline (ការអាន/សរសេរ RTD
     expect(revenueDay(), 'ប្រាក់ដកតែម្តង').toEqual([70, 5, 5]);
     firebaseState.isDatabaseConnected = true;
     lab.hang = [];
-    const online = resumeInterruptedCleanups();
+    const online = resumeCleanups();
     await vi.advanceTimersByTimeAsync(1000);
     await online;
     expect(calls, 'online ➜ ការលុប mark ដើរ').toBeGreaterThan(afterRemoves);
@@ -1242,7 +1242,7 @@ it('⛔ ដក ៖ ជំហាន ledger ព្យួរ ➜ ទំព័រស
     appLocalStore.setItem('zoew_firebase_config', SHOP_B);
     firebaseState.db = { shopB: true } as any;
     const pending = cleanupJournal();
-    const pass = resumeInterruptedCleanups();
+    const pass = resumeCleanups();
     await vi.advanceTimersByTimeAsync(5000);
     await pass;
     expect(cleanupJournal(), 'scope ផ្សេង ➜ ledger evidence នៅដដែល').toEqual(pending);
@@ -1272,7 +1272,7 @@ it('⛔ ដក ៖ ប្តូរហាងពេលជំហាន ledger ក�
     expect(lab.captures, 'ការដកខ្លួនឯងស្ងាត់ ៖ entry នៅ ➜ ហាងដដែលបញ្ចប់វា').toEqual([]);
     lab.txGate = null;
     const pending = cleanupJournal();
-    const pass = resumeInterruptedCleanups();
+    const pass = resumeCleanups();
     await vi.advanceTimersByTimeAsync(5000);
     await pass;
     expect(cleanupJournal(), 'scope ផ្សេង ➜ ledger evidence នៅដដែល').toEqual(pending);
@@ -1306,7 +1306,7 @@ it.each([
     firebaseState.authGeneration++;
     firebaseState.db = { shopB: true } as any;
     const before = JSON.stringify(lab.store);
-    await resumeInterruptedCleanups();
+    await resumeCleanups();
     await sleep(20);
     expect(cleanupStorageSnapshot(), 'scope ផ្សេង ➜ evidence bytes នៅដដែល').toEqual(savedJournal);
     expect(cleanupJournal().map((row: any) => [row.id, row.stage, row.outcome || ''])).toEqual([['z1', stage, outcome]]);
@@ -1447,7 +1447,7 @@ it.each([
     expect(cleanupJournal().map((e: any) => [e.id, e.switchReported]), 'entry បោះត្រា «បានរាយការណ៍»').toEqual([[id, true]]);
     lab.fail = null;
     lab.txGate = null;
-    const pass = resumeInterruptedCleanups();
+    const pass = resumeCleanups();
     await vi.advanceTimersByTimeAsync(5000);
     await pass;
     expect(cleanupJournal().map((entry: any) => entry.id), 'គ្រប់ v2 evidence នៅ original scope រួម abandon').toEqual([id]);
@@ -1471,7 +1471,7 @@ it('ទិសផ្ទុយ ៖ ត្រា «បានរាយការណ�
     expect(await removal).toBe('stale');
     expect(cleanupJournal().map((e: any) => [e.stage, e.switchReported]), 'លក្ខខណ្ឌមុន ៖ entry បោះត្រា').toEqual([['slot', true]]);
     loadViewsFromServer();
-    const pass = resumeInterruptedCleanups();
+    const pass = resumeCleanups();
     await vi.advanceTimersByTimeAsync(5000);
     await pass;
     expect(cleanupJournal(), 'ហាងដដែល ➜ entry បញ្ចប់').toEqual([]);
@@ -1512,13 +1512,13 @@ it('⛔ ជុំមួយមាន entry ហាង A ច្រើន ➜ ហា
     const savedJournal = cleanupStorageSnapshot();
     switchShopB();
     const before = JSON.stringify(lab.store);
-    await resumeInterruptedCleanups();
+    await resumeCleanups();
     await sleep(20);
     expect(cleanupStorageSnapshot(), 'គ្មាន evidence បាត់').toEqual(savedJournal);
     expect(cleanupJournal().map((entry: any) => entry.id).sort()).toEqual([...moneyIds, ...dataIds, 'qr0'].sort());
     expect(JSON.stringify(lab.store), 'ហាង B មិនសរសេរអ្វី').toBe(before);
     expect(lab.captures, 'មិនត្រូវការតម្រងលាក់ false drop alarms').toEqual([]);
-    await resumeInterruptedCleanups();
+    await resumeCleanups();
     expect(cleanupStorageSnapshot(), 'ជុំស្ទួនក៏មិនលុប metadata').toEqual(savedJournal);
     expect(lab.captures).toEqual([]);
 });
@@ -1663,7 +1663,7 @@ it('⛔ ដកផ្ទាល់ ៖ Login ឡើងវិញ (auth ផ្លា
     expect(actualMirror(), 'លក្ខខណ្ឌ ៖ mark ត្រូវលុបដោយការលុបយឺត').toEqual({});
     expect(cleanupJournal().map((e: any) => e.stage), 'entry នៅចាំការស្តារ').toEqual(['collected']);
     expect(lab.captures, 'ហាងដដែល ➜ គ្មាន Sentry').toEqual([]);
-    const pass = resumeInterruptedCleanups();
+    const pass = resumeCleanups();
     await vi.advanceTimersByTimeAsync(1000);
     await pass;
     expect(actualMirror(), 'ការស្តារក្នុង session ថ្មីដាក់ mark ដែលបាត់វិញ').toEqual(expectedMirror());
@@ -1689,7 +1689,7 @@ it.each([false, true])('⛔ journal «collected» ៖ ទំព័រស្ល�
     expect(Object.keys(expectedMirror()), 'លក្ខខណ្ឌមុន ៖ barcode បិទក្នុង history').toHaveLength(legacyDeducted ? 0 : 1);
     expect(actualMirror(), 'លក្ខខណ្ឌមុន ៖ mark បាត់').toEqual({});
     const writes = lab.mirrorWrites;
-    await resumeInterruptedCleanups();
+    await resumeCleanups();
     await sleep(20);
     expect(actualMirror()).toEqual(expectedMirror());
     expect(lab.mirrorWrites, 'ដករួច ➜ មិនសរសេរ').toBe(writes + (legacyDeducted ? 0 : 1));
@@ -1720,14 +1720,14 @@ it.each([
     let failures = 0;
     if (mode === 'read') fb.get = (ref: any) => (ref.path.indexOf(MIRROR + '/') === 0 && ++failures ? Promise.reject(new Error('network')) : get(ref));
     else lab.fail = (path, kind) => (kind === 'update' && path.indexOf(MIRROR) === 0 && ++failures ? new Error('permission_denied') : null);
-    await resumeInterruptedCleanups();
+    await resumeCleanups();
     await sleep(20);
     fb.get = get;
     lab.fail = null;
     expect(failures, 'លក្ខខណ្ឌមុន ៖ ផ្លូវបរាជ័យត្រូវបានដើរ').toBeGreaterThan(0);
     expect(cleanupJournal().map((e: any) => [e.stage, e.collectedTries]), 'entry នៅ').toEqual([['collected', tries]]);
     expect(actualMirror(), 'mark មិនទាន់ដាក់').toEqual({});
-    await resumeInterruptedCleanups();
+    await resumeCleanups();
     await sleep(20);
     expect(actualMirror(), 'ជុំក្រោយ ➜ mark ដាក់វិញ').toEqual(expectedMirror());
     expect(cleanupJournal()).toEqual([]);
@@ -1755,7 +1755,7 @@ it('⛔ ការស្តារ ៖ ការលុប mark របស់ entry 
     loadViewsFromServer();
     let open: () => void = () => {};
     lab.mirrorGate = new Promise<void>((resolve) => { open = resolve; });
-    const pass = resumeInterruptedCleanups();
+    const pass = resumeCleanups();
     await vi.advanceTimersByTimeAsync(50);
     const restored = getPath(HISTORY + '/g7');
     restored.barcodes.push(Object.assign({}, gone, { closedAt: NOW, restoredAt: NOW, isDeducted: false }));
@@ -1803,7 +1803,7 @@ it('⛔ ដកផ្ទាល់ ៖ ការលុប mark ចុះយឺត 
     expect(refused, 'លក្ខខណ្ឌមុន ៖ ការដាក់ mark វិញត្រូវបដិសេធ').toBeGreaterThan(0);
     expect(actualMirror(), 'លក្ខខណ្ឌ ៖ ការលុបយឺតលុប mark').toEqual({});
     expect(cleanupJournal().map((e: any) => e.stage), 'mark មិនទាន់ដាក់វិញ ➜ entry នៅ').toEqual(['collected']);
-    const pass = resumeInterruptedCleanups();
+    const pass = resumeCleanups();
     await vi.advanceTimersByTimeAsync(1000);
     await pass;
     expect(Object.keys(expectedMirror())).toHaveLength(1);
@@ -1834,7 +1834,7 @@ it('ទិសផ្ទុយ ៖ journal «collected» · barcode ត្រឡ�
     const fb: any = firebaseState.fb;
     const get = fb.get;
     fb.get = (ref: any) => { reads.push(ref.path); return get(ref); };
-    await resumeInterruptedCleanups();
+    await resumeCleanups();
     await sleep(20);
     fb.get = get;
     expect(reads.filter((p) => p.indexOf(HISTORY + '/g10') === 0).length, 'លក្ខខណ្ឌមុន ៖ holder ត្រូវអាន').toBeGreaterThan(0);
@@ -1875,12 +1875,12 @@ it('⛔ journal «collected» ៖ view ក្នុងឧបករណ៍ចា�
     loadViewsFromServer();
     dataState.scanHistory.push({ id: 'g8_phantom', phone: PHONE, scanDate: DAY, isClosed: true, closedAt, count: 1, cod: 4, dod: 1, barcode: code, barcodes: [gone] });
     expect(Object.keys(expectedMirror()), 'លក្ខខណ្ឌមុន ៖ barcode លែងមានលើ server').toHaveLength(0);
-    await resumeInterruptedCleanups();
+    await resumeCleanups();
     await sleep(20);
     expect(cleanupJournal().map((e: any) => [e.stage, e.collectedTries, e.pickupHold]), 'holder លែងមាន ➜ មិនសម្រេច ➜ evidence នៅ HOLD').toEqual([['collected', undefined, 'recovery-pending']]);
     expect(Object.keys(actualMirror()), 'មិនទាន់ប៉ះ mark').toHaveLength(1);
     loadViewsFromServer();
-    await resumeInterruptedCleanups();
+    await resumeCleanups();
     await sleep(20);
     expect(actualMirror(), 'view ស្រស់ ➜ mark លើសត្រូវលុប').toEqual(expectedMirror());
     expect(cleanupJournal()).toEqual([]);
@@ -1900,7 +1900,7 @@ it('MX-1 ពិនិត្យ ៦ · 1 delete · late reply after shop switch �
     open();
     await vi.advanceTimersByTimeAsync(5000);
     await run;
-    const pass = resumeInterruptedCleanups();
+    const pass = resumeCleanups();
     await vi.advanceTimersByTimeAsync(5000);
     await pass;
     expect(capturesOf('dz1').length, 'one alarm per interrupted Delete').toBe(1);
@@ -1918,7 +1918,7 @@ it('MX-1 ពិនិត្យ ៦ · 2 delete · trash write fails once · shop
     await vi.advanceTimersByTimeAsync(5000);
     await run;
     lab.fail = null;
-    const pass = resumeInterruptedCleanups();
+    const pass = resumeCleanups();
     await vi.advanceTimersByTimeAsync(5000);
     await pass;
     expect(capturesOf('dz2').length, 'one alarm per interrupted Delete').toBe(1);
@@ -1939,7 +1939,7 @@ it('MX-1 ពិនិត្យ ៦ · 3 drop alarm deferred behind a hanging lat
     loadViewsFromServer();
     expect(cleanup.writeCleanupJournal([mk('ha', scopeA, 'ledger'), mk('hb', scopeB, 'ledger', { ledger: 'keyed', prior: { d: [], m: [] } })])).toBe(true);
     lab.hang = ['zoew_monthly_revenue_cod_dod', 'zoew_daily_revenue_cod_dod'];
-    void resumeInterruptedCleanups();
+    void resumeCleanups();
     await sleep(200);
     const haInJournal = cleanupJournal().some((e: any) => e.id === 'ha');
     expect(haInJournal || capturesOf('ha').length > 0, 'a dropped entry is either still journaled (retry) or already reported').toBe(true);
@@ -1958,7 +1958,7 @@ it('MX-1 ពិនិត្យ ៦ · 4 legacy isDeducted closed barcode · live
     await sleep(20);
     lab.fail = null;
     loadViewsFromServer();
-    await resumeInterruptedCleanups();
+    await resumeCleanups();
     await sleep(20);
     expect(actualMirror(), 'resume completes what the live path intended (drop the mark)').toEqual(expectedMirror());
     expect(revenueDay()).toEqual([100, 10, 10]);
@@ -2020,7 +2020,7 @@ it.each(['remove', 'delete', 'abandon'])('MX-1 ពិនិត្យ ៦ · 5 %s
     open();
     await vi.advanceTimersByTimeAsync(5000);
     await run;
-    const pass = resumeInterruptedCleanups();
+    const pass = resumeCleanups();
     await vi.advanceTimersByTimeAsync(5000);
     await pass;
     expect(JSON.stringify(lab.store), 'ប្រតិបត្តិការចាស់មិនសរសេរក្រោយប្តូរហាង').toBe(held);
@@ -2048,7 +2048,7 @@ it('MX-1 ពិនិត្យ ៦ · 6 drop keeps a mark only an unfinished res
     await seedCurrentCleanupJournal([{ id: 'k6', reason: 'remove', journalAt: NOW - H, stage: 'collected', outcome: '', scope: cleanup.cleanupJournalScope(),
         trashItem: stripped, revenue: { scanDate: DAY, cod: 4, dod: 1, count: 1 } }]);
     loadViewsFromServer();
-    await resumeInterruptedCleanups();
+    await resumeCleanups();
     await sleep(20);
     const h2 = getPath(HISTORY + '/k6');
     h2.barcodes = h2.barcodes.filter((b: any) => b.code !== code);
@@ -2058,7 +2058,7 @@ it('MX-1 ពិនិត្យ ៦ · 6 drop keeps a mark only an unfinished res
     const t2 = getPath(TRASH + '/' + trashId);
     delete t2.restoreClaim; t2.restoreBlocked = true;
     setPath(TRASH + '/' + trashId, t2);
-    await resumeInterruptedCleanups();
+    await resumeCleanups();
     await sleep(20);
     expect(actualMirror(), 'after the restore is cancelled the removed (deducted) barcode carries no mark').toEqual(expectedMirror());
 });
@@ -2105,7 +2105,7 @@ it('MX-1 ពិនិត្យ ៦ · 7 microtask scan: shop switch right after 
             }
             return p;
         };
-        const resuming = resumeInterruptedCleanups();
+        const resuming = resumeCleanups();
         await vi.advanceTimersByTimeAsync(200);
         await resuming;
         await cleanup.cleanupResumeBarrier.settled;
@@ -2347,7 +2347,7 @@ it('⛔ GG-3 journal លាយ ៖ ហាងនេះបញ្ចប់ collecte
     otherShop.forEach((e, i) => { list.push(e); list.push(entryOf('go' + i, false, { stage: 'collected', scope: ownScope })); });
     list.filter(entry => entry.scope === ownScope).forEach(entry => setPath(TRASH + '/' + entry.trashItem.id, entry.trashItem));
     expect(cleanup.writeCleanupJournal(list)).toBe(true);
-    await resumeInterruptedCleanups();
+    await resumeCleanups();
     await sleep(20);
     expect(cleanupJournal().map((entry: any) => entry.id).sort(), 'រក្សាតែ foreign pending; own completed បានបញ្ចប់').toEqual(moneyIds);
     expect(cleanupJournal().every((entry: any) => entry.scope === otherShop[0].scope)).toBe(true);

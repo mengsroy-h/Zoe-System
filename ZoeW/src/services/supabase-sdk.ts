@@ -1,17 +1,20 @@
-import { SbIncrement, SbNetworkError, SbRpcError, createSupabaseDatabase, sbEndBefore, sbOrderByKey, sbQuery, sbStartAt } from './supabase-rtdb';
+import { createSupabaseDatabase } from './supabase-rtdb';
 import { createIdbDocsCache } from './supabase-docs-cache';
 import { createLocalWriteJournal } from './write-journal';
 import { SB_LOGIN_DOMAIN_DEFAULT, isSupabaseConfig } from './supabase-config';
 import { documentIsHidden, onDocumentVisibilityChange } from '../platform/document-io';
-import { SESSION_ENDED_TEXT as SB_SESSION_ENDED_TEXT, localAuthSessionCurrent, localLogoutIntent } from './local-logout-intent';
+import { SESSION_ENDED_TEXT as SB_SESSION_ENDED_TEXT, localAuthSessionCurrent, localLogoutIntent } from '../core/local-logout-intent';
 import type { BackendAccount, BackendApp, BackendAuth, BackendConfig, BackendPersistence, BackendPickupCleanupItem, BackendPickupResetRequest, BackendQueryConstraint, BackendReference, BackendScanCommitItem, BackendSnapshot, BackendUser } from './backend-types';
 import type { SupabaseApp, SupabaseAuth, SupabaseDatabase, SupabaseEnv, SupabaseReference, SupabaseSdk, SupabaseSession, SupabaseTransport, SupabaseUser } from './supabase-types';
+import { SbNetworkError, SbRpcError, SbIncrement, sbOrderByKey, sbStartAt, sbEndBefore, sbQuery } from './supabase-rtdb-nodes';
+import { quietFailure, quietly } from '../core/quiet';
+import { failureOf, fieldsOf, isRecord, must } from '../core/check';
+import { readAccountRow } from './supabase-wire';
 
 type BlockedReason = keyof typeof SB_ACCOUNT_BLOCKED_TEXT;
 type AuthFailure = { code?: unknown; error_code?: unknown; status?: unknown; message?: unknown } | null | undefined;
 type TokenClaims = Record<string, unknown>;
 type WiredAuth = SupabaseAuth & Required<Pick<SupabaseAuth, '_verifyAccount' | '_onChange' | '_signIn' | '_signOut' | '_setPersistence' | '_close'>>;
-
 
 export { SB_LOGIN_DOMAIN_DEFAULT, SB_SESSION_ENDED_TEXT, isSupabaseConfig };
 
@@ -46,16 +49,16 @@ export function decodeJwtPayload(token: unknown): TokenClaims {
 }
 
 export function authTimeMsOf(claims: TokenClaims | null | undefined) {
-    const amr: unknown[] = Array.isArray(claims && claims.amr) ? (claims as TokenClaims).amr as unknown[] : [];
-    const stamps = amr.map((x) => Number(x && (x as { timestamp?: unknown }).timestamp)).filter((n) => Number.isFinite(n) && n > 0);
+    const amr: unknown[] = Array.isArray(claims && claims.amr) ? must(claims, 'claims').amr as unknown[] : [];
+    const stamps = amr.map((x) => Number(x && fieldsOf(x).timestamp)).filter((n) => Number.isFinite(n) && n > 0);
     if (stamps.length) return Math.max.apply(null, stamps) * 1000;
     const iat = Number(claims && claims.iat);
     return Number.isFinite(iat) && iat > 0 ? iat * 1000 : NaN;
 }
 
 export function authErrorMessage(error: unknown) {
-    const code = String((error && ((error as NonNullable<AuthFailure>).code || (error as NonNullable<AuthFailure>).error_code)) || '');
-    const status = Number(error && (error as NonNullable<AuthFailure>).status) || 0;
+    const code = String((error && (failureOf(error).code || failureOf(error).error_code)) || '');
+    const status = Number(error && failureOf(error).status) || 0;
     if (error instanceof SbNetworkError || /fetch|network|timeout/i.test(String(error && (error as NonNullable<AuthFailure>).message))) {
         return 'ភ្ជាប់ Server មិនបានទេ — សូមពិនិត្យអ៊ីនធឺណិត ហើយសាកម្តងទៀត';
     }
@@ -125,7 +128,7 @@ function createAuth(app: SupabaseApp, env: SupabaseEnv): WiredAuth {
             auth.currentUser = null;
             auth._account = null;
             auth._accountUnverified = false;
-            try { transport.writeAccount(null); } catch (e) {}
+            try { transport.writeAccount(null); } catch (e) { quietFailure('supabase-sdk', e); }
             if (app._db) app._db.setAuthed(false);
             noteTenant(before);
             return;
@@ -139,9 +142,7 @@ function createAuth(app: SupabaseApp, env: SupabaseEnv): WiredAuth {
         if (app._db) app._db.setAuthed(true, docsCacheScope(app, auth.currentUser.uid));
     };
     const accountOf = async (): Promise<BackendAccount | null> => {
-        const rows = await transport.rpc('my_account', {}, 20000);
-        const row = Array.isArray(rows) ? rows[0] : null;
-        return row || null;
+        return readAccountRow(await transport.rpc('my_account', {}, 20000));
     };
     const blockedReason = (row: BackendAccount | null): BlockedReason | null => (!row ? 'none' : row.status === 'active' ? null : (row.status === 'expired' ? 'expired' : 'revoked'));
     const applyAccount = (row: BackendAccount | null, persist = true) => {
@@ -150,7 +151,7 @@ function createAuth(app: SupabaseApp, env: SupabaseEnv): WiredAuth {
         auth._account = row;
         app._tenantTopic = row && row.tenant_id ? 'zoe:' + row.tenant_id : null;
         if (persist && auth.currentUser) {
-            try { transport.writeAccount({ uid: auth.currentUser.uid, row }); } catch (e) {}
+            try { transport.writeAccount({ uid: auth.currentUser.uid, row }); } catch (e) { quietFailure('supabase-sdk', e); }
         }
         if (app._db) app._db.setTenantTopic(app._tenantTopic);
         noteTenant(before);
@@ -205,20 +206,20 @@ function createAuth(app: SupabaseApp, env: SupabaseEnv): WiredAuth {
             row = await accountOf();
         } catch (e) {
             if (!current()) throw ended();
-            await ownSignOut().catch(() => {});
+            await ownSignOut().catch(quietly('supabase-sdk'));
             throw new Error(authErrorMessage(e));
         }
         if (!current()) throw ended();
         const reason = blockedReason(row);
         if (reason) {
-            await ownSignOut().catch(() => {});
+            await ownSignOut().catch(quietly('supabase-sdk'));
             throw new Error(SB_ACCOUNT_BLOCKED_TEXT[reason]);
         }
         setUser(session);
         applyAccount(row);
         auth._ready = true;
         fire();
-        return { user: auth.currentUser as unknown as SupabaseUser, providerId: 'supabase', operationType: 'signIn' };
+        return { user: auth.currentUser as SupabaseUser, providerId: 'supabase', operationType: 'signIn' };
     };
     auth._signOut = async () => {
         if (closed) throw ended();
@@ -301,7 +302,7 @@ function createAuth(app: SupabaseApp, env: SupabaseEnv): WiredAuth {
         auth.currentUser = null;
         auth._account = null;
         auth._listeners.clear();
-        cleanups.forEach((off) => { if (typeof off === 'function') { try { off(); } catch (e) {} } });
+        cleanups.forEach((off) => { if (typeof off === 'function') { try { off(); } catch (e) { quietFailure('supabase-sdk', e); } } });
         cleanups.length = 0;
     };
     return auth;
@@ -319,7 +320,7 @@ export function createSupabaseSdk(makeTransport: (config: BackendConfig) => Supa
         const auth = app?._auth, user = auth?.currentUser;
         const scope = 'sb:' + String(app?.options?.supabaseUrl || '').trim().replace(/\/+$/, '').toLowerCase();
         const logoutCurrent = localLogoutIntent.witness(scope, user?.uid as string);
-        return () => apps.includes(app as SupabaseApp) && (app as SupabaseApp)._auth === auth && auth?.currentUser === user
+        return () => apps.includes(app as SupabaseApp) && must(app, 'app')._auth === auth && auth?.currentUser === user
             && localAuthSessionCurrent(auth, scope, user) && logoutCurrent();
     };
     const sdk = {
@@ -338,9 +339,9 @@ export function createSupabaseSdk(makeTransport: (config: BackendConfig) => Supa
             const i = apps.indexOf(app);
             if (i !== -1) apps.splice(i, 1);
             if (app._auth) (app._auth as WiredAuth)._close();
-            if (app._unlisten) { try { app._unlisten(); } catch (e) {} app._unlisten = null; }
+            if (app._unlisten) { try { app._unlisten(); } catch (e) { quietFailure('supabase-sdk', e); } app._unlisten = null; }
             if (app._db) app._db.close('deleted');
-            try { app._transport.close(); } catch (e) {}
+            try { app._transport.close(); } catch (e) { quietFailure('supabase-sdk', e); }
         },
         getAuth(app: SupabaseApp) {
             if (!app._auth) app._auth = createAuth(app, env);
@@ -371,8 +372,8 @@ export function createSupabaseSdk(makeTransport: (config: BackendConfig) => Supa
         },
         async evidenceCandidates(auth: SupabaseAuth | null, root: string, before: number, limit: number, after: string | null = null) {
             if (!auth || !auth.currentUser || !auth._account) return null;
-            const out = await auth._transport.rpc<{ docs?: unknown } | null>('zoe_evidence_candidates_page', { p_root: String(root), p_before: Math.floor(Number(before)), p_limit: Math.floor(Number(limit)), p_after: after === null ? null : String(after) }, 20000);
-            return out && Array.isArray(out.docs) ? out.docs : null;
+            const out = await auth._transport.rpc('zoe_evidence_candidates_page', { p_root: String(root), p_before: Math.floor(Number(before)), p_limit: Math.floor(Number(limit)), p_after: after === null ? null : String(after) }, 20000);
+            return isRecord(out) && Array.isArray(out.docs) ? out.docs : null;
         },
         async noteDevice(auth: SupabaseAuth, meta: { serial: string; model?: string; platform?: string }) {
             const admitted = writeSessionWitness(auth?.app);
@@ -402,8 +403,8 @@ export function createSupabaseSdk(makeTransport: (config: BackendConfig) => Supa
                 token = await user.getIdToken();
                 claimsToken = token;
             } catch (error) {
-                const unavailable = error instanceof SbNetworkError || (error as AuthFailure)?.message === SB_SESSION_ENDED_TEXT
-                    || /fetch|network|timeout|offline/i.test(String((error as AuthFailure)?.message || ''));
+                const unavailable = error instanceof SbNetworkError || failureOf(error).message === SB_SESSION_ENDED_TEXT
+                    || /fetch|network|timeout|offline/i.test(String(failureOf(error).message || ''));
                 if (!current() || !unavailable) throw error;
                 claimsToken = user._session?.accessToken || '';
                 if (!Number.isFinite(authTimeMsOf(decodeJwtPayload(claimsToken)))) throw error;

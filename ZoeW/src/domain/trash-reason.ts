@@ -1,4 +1,5 @@
 import type { DeletedParcelRow } from './parcel';
+import { RETURNED_TRASH_RETENTION_MS, TRASH_RETENTION_MS } from './time-limits';
 
 export const TRASH_REASON_META = {
     remove: { label: 'ដក', cls: 'trash-tag-remove', deducted: true },
@@ -21,4 +22,8 @@ export function trashReasonOf(item: TrashReasonSource): TrashReason {
 
 export function trashReasonDeducted(item: TrashReasonSource) {
     return TRASH_REASON_META[trashReasonOf(item)].deducted;
+}
+
+export function trashRetentionMs(item: Pick<DeletedParcelRow, 'trashReason'> | null | undefined) {
+    return item && item.trashReason === 'returned' ? RETURNED_TRASH_RETENTION_MS : TRASH_RETENTION_MS;
 }

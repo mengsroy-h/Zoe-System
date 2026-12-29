@@ -56,8 +56,8 @@ export interface BackendAuth {
 }
 
 export interface BackendTransport {
-    rpc<T = unknown>(name: string, args: Record<string, unknown>, timeoutMs?: number,
-        options?: { observational?: boolean; current?: () => boolean; deadline?: number; signal?: AbortSignal }): Promise<T>;
+    rpc(name: string, args: Record<string, unknown>, timeoutMs?: number,
+        options?: { observational?: boolean; current?: () => boolean; deadline?: number; signal?: AbortSignal }): Promise<unknown>;
 }
 
 export interface BackendEvidenceAuth {

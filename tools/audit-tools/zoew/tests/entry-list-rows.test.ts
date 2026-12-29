@@ -4,7 +4,8 @@ import { refTo } from '../../../../ZoeW/src/app/refs';
 import { dataState, firebaseState, uiState } from '../../../../ZoeW/src/core/state';
 import { viewState } from '../../../../ZoeW/src/core/view-state';
 import { getItemLatestLockerTs, renderEntryList, renderLockerList } from '../../../../ZoeW/src/ui/entry-list';
-import { getFilteredDataByDate, restoreDateFilter } from '../../../../ZoeW/src/ui/more-menu';
+import { restoreDateFilter } from '../../../../ZoeW/src/features/more-menu';
+import { getFilteredDataByDate } from '../../../../ZoeW/src/domain/date-filter';
 
 const FIELDS = ['entryListSearchInput', 'lockerListSearchInput'] as const;
 const at = (day: string, time: string) => Date.parse(day + 'T' + time + '+07:00');

@@ -10,10 +10,12 @@ import { REGISTRY_RELEASES_ROOT } from '../domain/registry-purge-proof';
 import { SCAN_OPERATIONS_ROOT } from '../domain/scan-protocol';
 import { TRASH_CONSUMPTIONS_ROOT } from '../domain/trash-generation';
 import { connectionFlowSnapshot } from './connection-flow';
-import { dbListenerViewIsStale } from './db-listeners';
 import { dbOp } from './network';
 import { txReadServerValue, txRestUrl } from './tx-outcome';
 import type { BackendAuth, BackendDatabase, BackendSdk } from './backend-types';
+import { dbListenerViewIsStale } from './listener-health';
+import { quietFailure } from '../core/quiet';
+import { must } from '../core/check';
 
 type EvidenceFields = Record<string, unknown> & { id?: unknown; phase?: unknown; birth?: number; deletedAt?: number; trashId?: unknown; registryKey?: unknown };
 type EvidenceDoc = { r?: unknown; k: string; v: EvidenceFields };
@@ -60,7 +62,7 @@ function loadEvidenceCursors(owner: EvidenceOwner) {
         if (stored?.v === 1 && stored.scope === owner.scope && stored.uid === owner.uid && stored.roots && typeof stored.roots === 'object') {
             for (const { root } of EVIDENCE_ROOTS) if (isValidKey(stored.roots[root])) cursors[root] = stored.roots[root];
         }
-    } catch (e) {}
+    } catch (e) { quietFailure('evidence-retention', e); }
     return cursors;
 }
 
@@ -100,9 +102,9 @@ async function listEvidence(owner: EvidenceOwner, root: string, field: string, b
         else if (value !== null) throw new Error('evidence:page');
     }
     if (!evidenceOwnerCurrent(owner)) throw new Error('evidence:session');
-    return { after: entries.length === EVIDENCE_SWEEP_BATCH ? (entries.at(-1) as [string, EvidenceFields])[0] : null,
+    return { after: entries.length === EVIDENCE_SWEEP_BATCH ? must(entries.at(-1), 'at')[0] : null,
         candidates: entries.filter(([key, value]) => EVIDENCE_KEY_RE.test(key) && value && typeof value === 'object' && !Array.isArray(value)
-            && Number.isFinite(value[field]) && (value[field] as number) < before) };
+            && Number.isFinite(value[field]) && value[field] < before) };
 }
 
 function viewHolds(list: readonly ({ id?: string } | null)[] | null | undefined, id: string) {
@@ -118,16 +120,16 @@ async function registryHeldBy(owner: EvidenceOwner, registryKey: unknown, intent
 export async function evidenceRetirable(owner: EvidenceOwner, root: string, key: string, value: EvidenceFields | null | undefined, before: number) {
     if (!EVIDENCE_KEY_RE.test(key) || !value || typeof value !== 'object' || Array.isArray(value)) return false;
     if (root === SCAN_OPERATIONS_ROOT) {
-        if (value.id !== key || (value.phase !== 'committed' && value.phase !== 'cancelled') || !((value.birth as number) < before)) return false;
+        if (value.id !== key || (value.phase !== 'committed' && value.phase !== 'cancelled') || !(Number(value.birth) < before)) return false;
         if (await readEvidenceNode(owner, 'zoew_scan_pending/' + key) !== null) return false;
         return !await registryHeldBy(owner, value.registryKey, key);
     }
     if (root === REGISTRY_RELEASES_ROOT) {
-        if (!((value.deletedAt as number) < before) || typeof value.trashId !== 'string' || !EVIDENCE_KEY_RE.test(value.trashId)) return false;
+        if (!(Number(value.deletedAt) < before) || typeof value.trashId !== 'string' || !EVIDENCE_KEY_RE.test(value.trashId)) return false;
         if (viewHolds(dataState.deletedItems, value.trashId) || await readEvidenceNode(owner, 'zoew_recently_deleted_cod_dod/' + value.trashId) !== null) return false;
         return !await registryHeldBy(owner, value.registryKey, key);
     }
-    if (root !== TRASH_CONSUMPTIONS_ROOT || !((value.deletedAt as number) < before)) return false;
+    if (root !== TRASH_CONSUMPTIONS_ROOT || !(Number(value.deletedAt) < before)) return false;
     if (viewHolds(dataState.scanHistory, key) || viewHolds(dataState.deletedItems, key)) return false;
     for (const holder of ['zoew_recently_deleted_cod_dod/', 'zoew_scan_history_cod_dod/', 'zoew_restore_finalizations/']) {
         if (await readEvidenceNode(owner, holder + key) !== null) return false;
@@ -200,12 +202,11 @@ export async function runEvidenceRetentionSweep() {
                 const candidates: Array<{ key: string; at: number }> = [];
                 for (const [key, value] of page.candidates) {
                     if (!evidenceOwnerCurrent(owner) || !evidenceClockCurrent() || sessionVerificationRequired()) throw new Error('evidence:session');
-                    if (await evidenceRetirable(owner, root, key, value, before)) candidates.push({ key, at: value[field] as number });
+                    if (await evidenceRetirable(owner, root, key, value, before)) candidates.push({ key, at: Number(value[field]) });
                 }
                 removed += await retireEvidence(owner, root, candidates, clock);
                 checkpointEvidence(owner, root, page.after);
-            } catch (error) {
-            }
+            } catch (error) { quietFailure('evidence-retention', error); }
         }
     } finally {
         evidenceSweep.running = false;

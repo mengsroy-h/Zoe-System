@@ -1,5 +1,5 @@
 import type { SyntheticEvent } from 'react';
-import { lookupAction, ACTION_NAMES } from '../core/action-registry';
+import { lookupAction, ACTION_NAMES } from './action-registry';
 import { sessionUserActionAllowed } from '../core/session-verification';
 import { WRITE_ACTIONS, writeLocked } from '../services/write-lock';
 

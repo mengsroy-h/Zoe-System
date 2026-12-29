@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { dataState } from '../../../../ZoeW/src/core/state';
 import { dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
-import { collectedValueIsMeasurable, collectedMoneyText } from '../../../../ZoeW/src/features/export';
+import { collectedValueIsMeasurable } from '../../../../ZoeW/src/features/export';
+import { collectedMoneyText } from '../../../../ZoeW/src/ui/money-text';
 
 beforeEach(() => {
     dataState.scanHistory = [];

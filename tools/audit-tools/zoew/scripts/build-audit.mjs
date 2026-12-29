@@ -423,6 +423,8 @@ writeFileSync(path.join(APP, 'audit-module-views.json'), moduleViewsJson);
         '\n' + stateModules.map((rel, i) => `export * as s${i} from '${rel}';`).join('\n') +
         `\nexport const STATE_MODULES = ${JSON.stringify(stateModules)};` +
         `\nexport * as stores from '../src/core/state';\nexport { renderToStaticMarkup } from 'react-dom/server';\n` +
+        // ⛔ function ពិតហៅឡើងលើតាមតារាង `core/app-calls.ts` ➜ ចុះឈ្មោះដូច App ពិតពេលបើក
+        `import { connectAppCalls } from '../src/app/lifecycle/app-calls';\nconnectAppCalls();\n` +
         `export { createElement } from 'react';\nexport const FILES = ${JSON.stringify(components)};\n` +
         // ⛔ វាលដែលទិដ្ឋភាព checker ប្រកាសជា `let` កម្រិតកំពូល (`<ឃ្លាំង>.<វាល>` ➜ `<វាល>`) ➜ `renderFromContext()` ចម្លងវាពី `vm`
         `export const STATE_FIELDS = ${JSON.stringify(Object.fromEntries(Object.entries(stateGroups).map(([store, fields]) => [store, fields.map((f) => f.name)])))};\n`);

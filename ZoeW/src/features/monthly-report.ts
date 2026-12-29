@@ -7,15 +7,17 @@ import { getFormattedClockTime, getZoneDateKey } from '../core/timezone';
 import { statsMoney, statsPositive } from '../domain/ledger';
 import { countPickedUpCustomers } from '../domain/pickup';
 import { updateDailyScheduleStats } from './daily-stats';
-import { beginPdfPrint, collectedMoneyText, collectedRielText, collectedValueIsMeasurable, collectedValueOf, exportFailureMessage, forceSheetTextCells, loadScriptOnce, pickupStatsAreMeasurable, uncollectedValueByDate } from './export';
-import { emptyViewMessage, requestDailyArchive } from '../services/db-listeners';
+import { beginPdfPrint, collectedValueIsMeasurable, collectedValueOf, exportFailureMessage, forceSheetTextCells, loadScriptOnce, pickupStatsAreMeasurable, uncollectedValueByDate } from './export';
+import { requestDailyArchive } from '../services/db-listeners';
 import { dailyArchiveNote, dailyScopeLoaded, watchDailyArchive } from '../services/daily-window';
 import { renderHistory } from '../ui/history-render';
 import { closeModal, openModalHelper } from '../ui/modal';
-import { getFilteredDataByDate } from '../ui/more-menu';
 import { showToast } from '../ui/toast';
 import { SHARE_CLOSED_NOTICE, saveWorkbook } from '../platform/file-output';
 import type { LedgerBucketView, PickupDayView } from '../domain/statistics';
+import { MONTHLY_REPORT_UNKNOWN, monthlyReportRiel, collectedMoneyText, collectedRielText } from '../ui/money-text';
+import { getFilteredDataByDate } from '../domain/date-filter';
+import { emptyViewMessage } from '../services/listener-health';
 
 export type MonthlyReportDay = {
     date: string;
@@ -43,8 +45,6 @@ export const MONTHLY_REPORT_MONTH_PATTERN = /^\d{4}-\d{2}$/;
 
 export const MONTHLY_REPORT_HEADERS = ['ថ្ងៃ', 'កញ្ចប់ចូល', 'COD យករួច ($)', 'DOD យករួច ($)',
     'ចំណូលយករួច ($)', 'មិនទាន់យក ($)', 'តម្លៃទាំងអស់ ($)', 'កញ្ចប់យករួច', 'អតិថិជនយក'];
-
-export const MONTHLY_REPORT_UNKNOWN = '—';
 
 export const MONTHLY_REPORT_TEXT_COLUMN_INDEXES = [0];
 
@@ -161,10 +161,6 @@ export function buildMonthlyReport(ym: unknown): MonthlyReport {
             || report.ledger.count !== report.totals.count;
     }
     return report;
-}
-
-export function monthlyReportRiel(dollar: unknown) {
-    return Math.round((Number(dollar) || 0) * dataState.exchangeRateRiel);
 }
 
 export function monthlyReportFilenameBase() {

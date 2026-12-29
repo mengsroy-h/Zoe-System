@@ -5,6 +5,7 @@ import { LIVE_SCAN_BACKOFF, LIVE_SCAN_MAX_INTERVAL_MS, LIVE_SCAN_MIN_INTERVAL_MS
 import { onScanVideoPause, showCameraClosedBox, stopCurrentStream } from './camera-stream';
 import { endAppLockExcuse, noteAppLockExcuse } from './app-lock-state';
 import type { ScanDetector, ScanVideoTrack } from '../core/state';
+import { quietFailure, quietly } from '../core/quiet';
 
 export const BLANK_VIDEO_POSTER = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 
@@ -62,7 +63,7 @@ export function requestCameraPermission() {
             const beginScanning = () => {
                 if (!scanState.currentStream) return;
                 videoElement.addEventListener('pause', onScanVideoPause);
-                videoElement.play().catch(() => {});
+                videoElement.play().catch(quietly('camera'));
                 if (scanState.nativeDetector) {
                     startFastNativeScan(videoElement);
                 } else if (scanState.liveScanCodeReader) {
@@ -107,17 +108,17 @@ export function setupTrackCapabilities(stream: MediaStream) {
     if (!scanState.currentVideoTrack || typeof scanState.currentVideoTrack.getCapabilities !== 'function') return;
 
     let caps = null;
-    try { caps = scanState.currentVideoTrack.getCapabilities(); } catch (e) {}
+    try { caps = scanState.currentVideoTrack.getCapabilities(); } catch (e) { quietFailure('camera', e); }
     if (!caps) return;
 
     if (caps.focusMode && caps.focusMode.includes('continuous')) {
-        scanState.currentVideoTrack.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {});
+        scanState.currentVideoTrack.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(quietly('camera'));
     }
 
     if (caps.zoom && caps.zoom.max > caps.zoom.min) {
         viewState.cameraZoomRange = { min: caps.zoom.min, max: caps.zoom.max, step: caps.zoom.step || 0.1 };
         let settings: { zoom?: number } = {};
-        try { settings = scanState.currentVideoTrack.getSettings(); } catch (e) {}
+        try { settings = scanState.currentVideoTrack.getSettings(); } catch (e) { quietFailure('camera', e); }
         commitNow();
         setFieldValue('zoomSlider', String(settings.zoom || caps.zoom.min));
         viewState.cameraZoomDisplay = 'flex';
@@ -134,7 +135,7 @@ export function setupTrackCapabilities(stream: MediaStream) {
 
 export function applyCameraZoomFromSlider(value: string) {
     if (!scanState.currentVideoTrack) return;
-    scanState.currentVideoTrack.applyConstraints({ advanced: [{ zoom: parseFloat(value) }] }).catch(() => {});
+    scanState.currentVideoTrack.applyConstraints({ advanced: [{ zoom: parseFloat(value) }] }).catch(quietly('camera'));
 }
 
 export function toggleTorch() {
@@ -147,7 +148,7 @@ export function toggleTorch() {
             if (scanState.currentVideoTrack !== track || scanState.cameraRequestId !== requestId) return;
             scanState.torchOn = nextState;
         })
-        .catch(() => {});
+        .catch(quietly('camera'));
 }
 
 export function getCoverCropRect(videoElement: Pick<HTMLVideoElement, 'videoWidth' | 'videoHeight'>, container: Element | null) {
@@ -196,8 +197,7 @@ export function startFastNativeScan(videoElement: HTMLVideoElement) {
                     } finally {
                         bitmap.close();
                     }
-                } catch (e) {
-                } finally {
+                } catch (e) { quietFailure('camera', e); } finally {
                     const now = (window.performance && performance.now) ? performance.now() : Date.now();
                     nextDelay = Math.min(LIVE_SCAN_MAX_INTERVAL_MS, Math.max(LIVE_SCAN_MIN_INTERVAL_MS, Math.round((now - startedAt) * LIVE_SCAN_BACKOFF)));
                 }

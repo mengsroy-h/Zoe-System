@@ -2,17 +2,14 @@ import { rowOperationActive } from '../services/row-operation-lock';
 import { elapsedSince } from '../core/elapsed';
 import { dataState, firebaseState } from '../core/state';
 import { liveShopScope, shopScope, shopScopePending } from '../core/shop-scope';
-import { STORAGE_FULL_TEXT, appLocalStore, safeStoreGet, safeStoreRemove, safeStoreSet } from '../core/storage';
+import { appLocalStore, safeStoreGet, safeStoreRemove, safeStoreSet } from '../core/storage';
 import { CLEANUP_JOURNAL_KEY, CLEANUP_LEGACY_JOURNAL_KEY, PICKUP_JOURNAL_KEY } from '../core/storage-keys';
 import { DB_LISTENER_KEY_DELETED, DB_LISTENER_KEY_HISTORY } from '../core/text';
 import { captureClockOperation, getServerClockBounds, getServerNow } from '../core/clock';
 import { getFormattedDate, getZoneDateKey } from '../core/timezone';
-import { CLEANUP_LEDGER_RETRY_MAX, cleanupJournalEntryKey, cleanupJournalStorageKeys, readCleanupJournal } from './cleanup';
 import { DAILY_COLLECTED_KEEP_DAYS, collectedDayOfStamp, collectedRetentionCutoffKey, commitCollectedMarks, reconcileCollectedHistory } from './collected';
-import { applyBarcodeCloseState, barcodeEntriesOf, barcodeSignIdentity, barcodeZtoSigned, dropStaleRestoreMarkers, generateUniqueId, itemHasRestoreMarkers, latestBarcodeCloseStamp, normalizeBarcodesOf, restorePendingCode } from './barcode';
-import { barcodeRegistryKey } from './registry';
+import { applyBarcodeCloseState, barcodeEntriesOf, barcodeSignIdentity, barcodeZtoSigned, generateUniqueId, itemHasRestoreMarkers, latestBarcodeCloseStamp, normalizeBarcodesOf, restorePendingCode } from './barcode';
 import { trashReasonDeducted } from './trash-reason';
-import { dbListenerViewIsStale } from '../services/db-listeners';
 import { dailyScopeLoaded } from '../services/daily-window';
 import { NATIVE_RECEIPT_RETENTION_MS } from '../services/native-write-recovery';
 import { LOCK_STALL_RELEASE_MS, dbOp, settleLockWithin } from '../services/network';
@@ -20,11 +17,16 @@ import { TX_ROOT_READ_TIMEOUT_MS, txDelay, txReadServerValue, txRestUrl, txSameV
 import { assertPickupResetApplied, preservePickupResetApplied } from './pickup-reset-proof';
 import { trashConsumptionSame, trashConsumptionValid } from './trash-generation';
 import { clearRestoreFinalization } from './restore-claim';
-import { reannounceOrShowToast, showToast } from '../core/app-calls';
+import { tellMoneyOutcome } from '../core/app-calls';
 import type { BackendReference, BackendTransactionResult } from '../services/backend-types';
 import type { DeletedParcelRow, ParcelBarcode, ParcelRow, PickupTransition } from './parcel';
 import type { PickupApplied, PickupContext, PickupDayView, PickupFence, PickupMark, PickupOwner, PickupPreviousMark, PickupRestoreGuard } from './statistics';
 import type { TrashConsumption } from './trash-generation';
+import { dropStaleRestoreMarkers } from './restore-markers';
+import { CLEANUP_LEDGER_RETRY_MAX, cleanupJournalStorageKeys, cleanupJournalEntryKey, readCleanupJournal } from './cleanup-journal';
+import { dbListenerViewIsStale } from '../services/listener-health';
+import { barcodeRegistryKey } from './barcode-key';
+import { quietly } from '../core/quiet';
 
 type PickupRow = DeletedParcelRow | null | undefined;
 type PickupRows = readonly PickupRow[] | null | undefined;
@@ -323,7 +325,7 @@ async function runPickupDayTransaction(context: PickupOwner, ref: BackendReferen
         const prior = lane.get(date) || Promise.resolve();
         const others = [...running].map((other) => other.done);
         const retry = join(() => Promise.allSettled([prior, ...others]).then(() => context.sdk.runTransaction(ref, updater)));
-        const tail = retry.done.then(() => {}, () => {});
+        const tail = retry.done.then(() => {}, quietly('pickup'));
         lane.set(date, tail);
         void tail.then(() => { if (lane.get(date) === tail) lane.delete(date); });
         return await retry.done;
@@ -465,7 +467,7 @@ export async function commitPickupMarks(scanDateStr: string, marks: PickupMarks,
             if (refused) notePickupCommitRefused(refused);
             else patchPickupJournalEntry(intent, { hold: 'recovery-pending' });
         }
-        if (!quiet && stillCurrent) showToast("⚠️ ស្ថិតិយកកំពុងរង់ចាំផ្ទៀងផ្ទាត់ — សូមរង់ចាំ Sync។");
+        if (!quiet && stillCurrent) tellMoneyOutcome({ kind: 'pickup-pending' });
     }
     return null;
 }
@@ -562,7 +564,7 @@ export function beginPickupIntent(scanDateStr: string | null | undefined, keys: 
     const scope = liveShopScope();
     const uid = firebaseState.auth?.currentUser?.uid;
     if (!scope || !uid || pickupReadFailed || prior.length >= PICKUP_JOURNAL_MAX) {
-        showToast('⏳ ស្ថិតិយកមិនទាន់អាចរក្សាទុកការងាររង់ចាំបាន — សូមពិនិត្យ Sync និងទំហំផ្ទុក។');
+        tellMoneyOutcome({ kind: 'pickup-unrecorded' });
         return null;
     }
     const id = ownership?.id || 'pk' + generateUniqueId().slice(3);
@@ -573,7 +575,7 @@ export function beginPickupIntent(scanDateStr: string | null | undefined, keys: 
     if (pickupServerStampValid(serverAt)) entry.serverAt = serverAt;
     if (entry.protocol === 3 && !pickupRestoreEntryValid(entry)) return null;
     if (!writePickupJournal([entry])) {
-        reannounceOrShowToast('⚠️ ' + STORAGE_FULL_TEXT);
+        tellMoneyOutcome({ kind: 'storage-full' });
         return null;
     }
     pickupIntentsLive.add(id);
@@ -1199,8 +1201,6 @@ export function preparePickupClose(item: PickupRow, date: string): { item: Picku
 export function failPickupClose(journal: { cancel: () => unknown; finish: (collected?: unknown) => unknown }, error: PickupFailure, heal: (error: PickupFailure) => unknown) {
     if (error?.txOutcome === 'not-applied') journal.cancel();
     journal.finish(heal(error));
-    showToast("⚠️ បរាជ័យក្នុងការ Save ទៅ Firebase! ស្ថានភាពក្នុង App ត្រូវបានត្រឡប់ដើមវិញ។");
-    return false;
 }
 
 export function pickupIntentTracker(isCurrent: PickupCurrent, itemId?: string, kind?: string) {
@@ -1238,7 +1238,7 @@ export function pickupIntentTracker(isCurrent: PickupCurrent, itemId?: string, k
             closeClock = captureClockOperation();
             pinnedCloseAt = desiredClosed && Number.isSafeInteger(at) && at > 0 ? at : 0;
             if (!closeClock.current()) {
-                showToast('⏳ ម៉ោង server មិនទាន់ត្រឹមត្រូវ — សូម Sync/Refresh រួចសាកម្ដងទៀត។');
+                tellMoneyOutcome({ kind: 'pickup-clock-unsure' });
                 return false;
             }
             const entry = readPickupJournal().find((entry) => entry.id === intent);
@@ -1248,7 +1248,7 @@ export function pickupIntentTracker(isCurrent: PickupCurrent, itemId?: string, k
             if (plan?.desiredClosed && plan.targets.some((target) => !target.closed && entry.allowedAddKeys?.includes(target.key))) {
                 if (entry.stage === 'prepared' && entry.owner === pickupPageOwner && context?.intent === entry.id
                     && context.uid === entry.uid && context.scope === entry.scope && pickupContextIsCurrent(context)) removePickupJournalEntry(entry.id);
-                showToast('⏳ ស្ថានភាព និងស្ថិតិយកមិនទាន់ត្រូវគ្នា — សូម Sync/Refresh រួចសាកម្ដងទៀត។');
+                tellMoneyOutcome({ kind: 'pickup-mismatch' });
                 return false;
             }
             return start(plan);
@@ -1316,7 +1316,7 @@ export function pickupIntentTracker(isCurrent: PickupCurrent, itemId?: string, k
             } catch (e) {
                 if (readPickupJournal().find((entry) => entry.id === id)?.stage === 'prepared') removePickupJournalEntry(id);
                 releasePickupIntent(id);
-                if (kind !== 'restore' || !existingOnly) showToast('⏳ មិនអាចផ្ទៀងផ្ទាត់ស្ថិតិយកពី server បាន — សូមភ្ជាប់បណ្តាញ រួចសាកម្តងទៀត។');
+                if (kind !== 'restore' || !existingOnly) tellMoneyOutcome({ kind: 'pickup-unverified' });
                 return null;
             }
         },
@@ -1561,7 +1561,7 @@ async function finishPickupRestore(entry: PickupAdmittedEntry, context: PickupCo
     if (resting && plan && !resetChanged && !await dropEndedCollected(entry, plan.targets.filter((target) => !collected.includes(target.key)
         && !counted(target) && (!moneyOnly || entry.allowedAddKeys.includes(target.key))), isCurrent)) return;
     if (removePickupJournalEntry(entry.id) && landed && plan) await clearRestoreFinalization(plan.consumption.sourceId, plan.consumption.token,
-        () => pickupContextIsCurrent(context)).catch(() => {});
+        () => pickupContextIsCurrent(context)).catch(quietly('pickup'));
 }
 
 export async function resumePickupIntents() {
@@ -1724,7 +1724,7 @@ export async function resumePickupIntents() {
                 }
                 const retired = removePickupJournalEntry(latest.id);
                 if (restore && retired && restorePlan) await clearRestoreFinalization(restorePlan.consumption.sourceId, restorePlan.consumption.token,
-                    () => pickupContextIsCurrent(context)).catch(() => {});
+                    () => pickupContextIsCurrent(context)).catch(quietly('pickup'));
             }).finally(() => {
                 if (pickupOwners.get(entry.id) === entryOwner) releasePickupIntent(entry.id);
             });

@@ -11,4 +11,3 @@ export type SheetImportView = {
 export function emptySheetImportView(): SheetImportView {
     return { msgs: {}, summary: null, sheetNames: [], sheetValue: '', mapping: {}, chips: [], previewRows: [] };
 }
-

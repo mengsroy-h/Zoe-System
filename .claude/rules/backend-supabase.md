@@ -4,7 +4,7 @@ paths:
   - "firebase-database.rules.json"
   - "firebase-database.rules.min.json"
   - "ZoeKeyGen/firebase-database.rules.json"
-  - "ZoeW/src/services/{supabase-rtdb,supabase-sdk,supabase-transport,supabase-backend,supabase-types,supabase-config,supabase-docs-cache,supabase-write-slot,supabase-server-clock,supabase-docs-cache-link,supabase-realtime-link,supabase-batch-rpc,supabase-pickup-reset-rpc,supabase-transaction,supabase-write-recovery,setup-lookup,backend-scope}.ts"
+  - "ZoeW/src/services/{supabase-rtdb,supabase-sdk,supabase-transport,supabase-backend,supabase-types,supabase-config,supabase-docs-cache,supabase-write-slot,supabase-server-clock,supabase-docs-cache-link,supabase-realtime-link,supabase-batch-rpc,supabase-pickup-reset-rpc,supabase-transaction,supabase-write-recovery,supabase-companion,supabase-db-reads,supabase-db-session,supabase-db-writes,supabase-doc-view,supabase-journal-rpc,supabase-limits,supabase-node,supabase-wire,supabase-live,supabase-pull-apply,supabase-purge-rpc,supabase-refusals,supabase-rtdb-nodes,supabase-session-wait,supabase-sync-timers,supabase-sync,supabase-write-locks,supabase-write-outcome,supabase-write-queue,setup-lookup}.ts"
   - "ZoeW/src/features/{account,shop-device,device-info,login-memory,password-memory,license-invitations}.ts"
   - "tools/supabase-migrate/**"
   - "tools/audit-tools/{supabase,reviewed}*"
@@ -69,3 +69,15 @@ paths:
   Keep signing keys and seller notes out of these public nodes; seller metadata belongs in `license_keys_meta` (admin only).
 - Object nodes require objects (`newData.hasChildren()`) ⛔ never remove; `.validate` doesn't run on deletes.
 - `ZoeKeyGen/firebase-database.rules.json` keeps `user_roles` and `admin` on purpose.
+
+## Rules rollout
+
+For app writes needing new rules, prepare each affected backend
+ **before** merge: publish Business rules on its Firebase projects, or apply the newest Supabase `*_zoe_rules.sql`
+ (merging deploys the app at once). Measure the old client's whole operation: a rejected pickup write does not prove
+ that history or money writes stopped. If compatibility fails, require an owner-approved coordinated upgrade with no
+ mixed-version operations; preserve unresolved journals, drain confirmed writes, and verify every affected tab/device
+ before resuming business. Never force reload or clear storage to finish an upgrade. ⛔ Never pause shops through
+ ZoeKeyGen for a rollout: a Key Revoke stops no database write and deletes the Activation record of every device that
+ checks (staff re-enter the Key after «សង្គ្រោះ»); closing a Supabase shop signs every device out and refuses its writes
+ for good.

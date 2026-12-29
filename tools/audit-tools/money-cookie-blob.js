@@ -878,7 +878,7 @@ async function restoreFlows({ devices, read, write, dateKey, monthKey, knownCode
                     await dev.page.close().finally(() => gates[0].release(true)); gates[0].release();
                     if (!blocked) interruptions++;
                     await dev.reopen();
-                    await dev.page.evaluate(async () => { await window.resumeInterruptedCleanups(); await window.runZtoStatusSweep(true); });
+                    await dev.page.evaluate(async () => { await window.resumeCleanups(); await window.runZtoStatusSweep(true); });
                     await sync();
                 }
                 if (!blocked && mode === 'slow') { await waitForGate(); gates[0].release(); }

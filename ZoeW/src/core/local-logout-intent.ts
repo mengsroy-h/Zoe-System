@@ -1,4 +1,4 @@
-import { appLocalStore, appSessionStore, safeStoreGet } from '../core/storage';
+import { appLocalStore, appSessionStore, safeStoreGet } from './storage';
 import type { BackendAuth, BackendUser } from '../services/backend-types';
 
 type IntentStore = Pick<Storage, 'length' | 'key' | 'getItem' | 'setItem'> | null | undefined;

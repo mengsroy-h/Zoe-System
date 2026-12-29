@@ -10,7 +10,6 @@ import { getFormattedDate } from '../../../../ZoeW/src/core/timezone';
 import { applyBarcodeCloseChange, removeSingleBarcode } from '../../../../ZoeW/src/features/barcode-ops';
 import { deleteSingleItem, saveEditedPhone, setCallMark, toggleCloseStatus } from '../../../../ZoeW/src/features/entry-ops';
 import { assignLockerToEntry } from '../../../../ZoeW/src/features/locker-assign';
-import { buildLockerBarcodeIndex } from '../../../../ZoeW/src/features/locker';
 import { saveBarcodeOrigins } from '../../../../ZoeW/src/features/barcode-origin';
 import { clearHistory, claimHistoryItemForClear, resetClearHistoryOperationState } from '../../../../ZoeW/src/features/clear-history';
 import { applyClaimedRestoreToHistory, findRestoreTargetId } from '../../../../ZoeW/src/features/restore';
@@ -18,6 +17,7 @@ import { claimTrashBarcodes, releaseTrashClaims, trashClaimOwner } from '../../.
 import { cleanupInFlight, cleanupJournalLive, claimAndCleanupItem } from '../../../../ZoeW/src/domain/cleanup';
 import { dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
 import { buildHistoryRowModel } from '../../../../ZoeW/src/app/components/history/rowModel';
+import { buildLockerBarcodeIndex } from '../../../../ZoeW/src/domain/locker-index';
 
 const H = 'zoew_scan_history_cod_dod', D = 'zoew_daily_revenue_cod_dod', M = 'zoew_monthly_revenue_cod_dod';
 const HOST = 'https://m3-unknown.firebaseio.com';
@@ -107,8 +107,6 @@ afterEach(() => {
     firebaseState.authGeneration++;
     vi.unstubAllGlobals(); vi.restoreAllMocks(); vi.useRealTimers(); delete (window as any).ZoeErrors;
 });
-
-
 
 const row = () => getAt(H + '/itemI');
 function lock(kind: 'scanPending' | 'pricePending', local = true) {
@@ -243,7 +241,6 @@ describe('pending row ៖ ទ្វារសាធារណៈមិនកែជ
     });
 });
 
-
 it.each([true, false])('pending queue ៖ metadata intent រង់ចាំសោ local=%s ដោយមិនបាត់ ឬប្រើ retry budget', async (local) => {
     queueHistoryPatchRetry('itemI', { callMark: 'no-answer' }, { callMark: undefined }, '✅ បានរក្សាទុក', false);
     const before = clone(pendingHistoryPatches.get('itemI'));
@@ -278,7 +275,6 @@ it('pending queue ៖ terminal price ត្រឹមត្រូវអនុញ�
     expect(row().barcodes[0].trashClaim).toBeUndefined();
     expect(row().pricePending).toEqual(value.pricePending);
 });
-
 
 it.each(['busy', 'unknown', 'stale', 'empty', 'malformed'])('pending late queue ៖ ចម្លើយ %s ក្រោយ ceiling មិនទាយ intent ថ្មី', async (outcome) => {
     vi.useFakeTimers();

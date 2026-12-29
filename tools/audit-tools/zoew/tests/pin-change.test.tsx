@@ -25,12 +25,11 @@ import { securityState, sheetImportState } from '../../../../ZoeW/src/core/state
 import { appLocalStore } from '../../../../ZoeW/src/core/storage';
 import { viewState } from '../../../../ZoeW/src/core/view-state';
 import { modalIsOpen } from '../../../../ZoeW/src/core/modals';
-import { ACTION_REGISTRY } from '../../../../ZoeW/src/core/action-registry';
+import { ACTION_REGISTRY } from '../../../../ZoeW/src/app/action-registry';
 import { ACTION_ALLOWLIST } from '../../../../ZoeW/src/core/runtime';
 import { setFieldValue } from '../../../../ZoeW/src/app/refs';
 import { BIOMETRIC_STORAGE_KEY, SHEET_IMPORT_STORE_KEY } from '../../../../ZoeW/src/core/storage-keys';
 import { deriveLookupSecretKey, hashPin } from '../../../../ZoeW/src/services/crypto';
-import { deriveSheetImportKey } from '../../../../ZoeW/src/features/sheet-import';
 import { PIN_PROMPT_MESSAGES } from '../../../../ZoeW/src/features/pin';
 import { commitSignJobReseal, prepareSignJobReseal, signOutboxActivity } from '../../../../ZoeW/src/services/palm-sign-outbox-store';
 import { refreshPalmSignQueue } from '../../../../ZoeW/src/features/palm-sign-outbox';
@@ -45,6 +44,7 @@ import { ChangePinModal } from '../../../../ZoeW/src/app/components/modals/Chang
 import { PinModal } from '../../../../ZoeW/src/app/components/modals/PinModal';
 import { PinSetupModal } from '../../../../ZoeW/src/app/components/modals/PinSetupModal';
 import { mount, step, unmount } from './native/react-harness';
+import { deriveSheetImportKey } from '../../../../ZoeW/src/features/sheet-key';
 
 const registeredOutbox = { ...signOutboxActivity };
 const outboxIdle = vi.fn(() => true);

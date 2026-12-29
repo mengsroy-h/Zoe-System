@@ -1,3 +1,5 @@
+import { fieldsOf } from '../core/check';
+
 export const TRASH_CONSUMPTIONS_ROOT = 'zoew_trash_consumptions';
 export const TRASH_GENERATION_MAX = 9007199254740990;
 export type PurgeMember = { o: number; id: string; p?: string; n?: string };
@@ -10,7 +12,7 @@ type TrashSource = { id?: unknown; createdAt?: unknown; deletedAt?: unknown; tra
 type Fields = Record<string, unknown>;
 
 const COMMON = ['v', 'sourceId', 'generation', 'kind', 'actorUid', 'scope', 'deletedAt', 'rowBirth'];
-const integer = (value: unknown, minimum = 0): value is number => Number.isSafeInteger(value) && (value as number) >= minimum && (value as number) <= TRASH_GENERATION_MAX;
+const integer = (value: unknown, minimum = 0): value is number => Number.isSafeInteger(value) && value >= minimum && value <= TRASH_GENERATION_MAX;
 const text = (value: unknown, maximum = 2048): value is string => typeof value === 'string' && value.length > 0 && value.length <= maximum;
 const id = (value: unknown): value is string => text(value, 128) && /^[a-zA-Z0-9_-]+$/.test(value);
 const plain = (value: unknown): value is Fields => !!value && typeof value === 'object' && !Array.isArray(value);
@@ -53,8 +55,8 @@ function certificateValid(value: Fields): boolean {
             || index && member.p !== ordered[index - 1] || index < ordered.length - 1 && member.n !== ordered[index + 1]) return false;
         ids.add(member.id);
     }
-    return value.first === ordered[0] && keys.every(key => text(key, 768) && ids.has((value.keys as Fields)[key]))
-        && new Set(keys.map(key => (value.keys as Fields)[key])).size === ids.size;
+    const heads = fieldsOf(value.keys);
+    return value.first === ordered[0] && keys.every(key => text(key, 768) && ids.has(heads[key])) && new Set(keys.map(key => heads[key])).size === ids.size;
 }
 
 function sameJson(left: unknown, right: unknown): boolean {

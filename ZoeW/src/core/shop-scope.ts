@@ -1,6 +1,7 @@
 import { firebaseState } from './state';
 import type { BackendAuth } from '../services/backend-types';
 import { appLocalStore, safeStoreGet, safeStoreSet } from './storage';
+import { must } from './check';
 
 type LiveBackendHandle = { app?: { options?: { databaseURL?: unknown; supabaseUrl?: unknown } } } | null;
 
@@ -14,7 +15,7 @@ export function shopScope(): string {
         if (!supabase || firebaseState.isInitializingFirebase) return '';
         const activeUrl = firebaseState.auth && firebaseState.auth.app && firebaseState.auth.app.options && firebaseState.auth.app.options.supabaseUrl;
         if (activeUrl && String(activeUrl).replace(/\/+$/, '') !== supabase[1].replace(/\/+$/, '')) return '';
-        const tenant = firebaseState.fb && typeof firebaseState.fb.tenantScope === 'function' ? firebaseState.fb.tenantScope(firebaseState.auth as BackendAuth) : '';
+        const tenant = firebaseState.fb && typeof firebaseState.fb.tenantScope === 'function' ? firebaseState.fb.tenantScope(must(firebaseState.auth, 'auth')) : '';
         return tenant ? supabase[1] + '#' + tenant : '';
     } catch (e) {
         return '';
@@ -24,8 +25,8 @@ export function shopScope(): string {
 export function liveShopScope(): string {
     const stored = shopScope();
     try {
-        const liveDb = firebaseState.db as LiveBackendHandle;
-        const liveAuth = firebaseState.auth as LiveBackendHandle;
+        const liveDb = firebaseState.db;
+        const liveAuth = firebaseState.auth;
         const live = (liveDb && liveDb.app && liveDb.app.options) || (liveAuth && liveAuth.app && liveAuth.app.options);
         if (!live || typeof live !== 'object') return stored;
         const raw = safeStoreGet(appLocalStore, 'zoew_firebase_config') || '';
@@ -48,7 +49,7 @@ export function shopScopePending() {
         const raw = safeStoreGet(appLocalStore, 'zoew_firebase_config');
         if (shopScope()) {
             const found = raw ? /databaseURL"?'?\s*:\s*["']([^"']+)["']/.exec(raw) : null;
-            const liveDb = firebaseState.db as LiveBackendHandle;
+            const liveDb = firebaseState.db;
             const liveAuth = firebaseState.auth as LiveBackendHandle;
             const live = (liveDb && liveDb.app && liveDb.app.options) || (liveAuth && liveAuth.app && liveAuth.app.options);
             if (!found || !live || typeof live !== 'object') return false;

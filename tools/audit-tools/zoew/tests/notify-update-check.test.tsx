@@ -35,7 +35,7 @@ vi.mock('@capacitor/core', async (orig) => ({
 
 import { uiState } from '../../../../ZoeW/src/core/state';
 import { APP_VERSION } from '../../../../ZoeW/src/core/version';
-import { ACTION_REGISTRY } from '../../../../ZoeW/src/core/action-registry';
+import { ACTION_REGISTRY } from '../../../../ZoeW/src/app/action-registry';
 import { ACTION_ALLOWLIST } from '../../../../ZoeW/src/core/runtime';
 import { checkForAppUpdate, dismissNotifyFeed, openNotifyDrawer } from '../../../../ZoeW/src/features/notifications';
 import { NotifyDrawer } from '../../../../ZoeW/src/app/components/NotifyDrawer';

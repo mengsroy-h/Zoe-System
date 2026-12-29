@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act } from '../../../../ZoeW/src/app/actions';
-import { ACTION_REGISTRY } from '../../../../ZoeW/src/core/action-registry';
+import { ACTION_REGISTRY } from '../../../../ZoeW/src/app/action-registry';
 import { registerModalMeta, setModalDisplay, unregisterModalMeta } from '../../../../ZoeW/src/core/modals';
 import { dataState, firebaseState, scanState, securityState, uiState } from '../../../../ZoeW/src/core/state';
 import { SCAN_QUEUE_KEY } from '../../../../ZoeW/src/core/storage-keys';
@@ -28,7 +28,7 @@ import { acceptFixtureSession } from './helpers/accepted-session';
  */
 
 const calls = vi.hoisted(() => [] as string[]);
-vi.mock('../../../../ZoeW/src/core/action-registry', async (original) => {
+vi.mock('../../../../ZoeW/src/app/action-registry', async (original) => {
     const real: any = await original();
     return { ...real, lookupAction: (name: string) => real.lookupAction(name) && (() => { calls.push(name); }) };
 });

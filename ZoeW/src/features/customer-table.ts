@@ -10,15 +10,15 @@ import { CUSTOMER_TABLE_CACHE_MS, CUSTOMER_TABLE_FAIL_COOLDOWN_MS, CUSTOMER_TABL
 import { buildCustomerListApiUrl, clearZtoWarmSoon, lookupApiSendsHeader, lookupApiSupportsList, scheduleZtoWarmSoon } from './lookup-api';
 import { isPinFlowPending } from './config';
 import { lookupKeyedUrl, lookupSecretLocked } from './lookup-config';
-import { PHONE_QUERY_PATTERN } from './phone-suggest';
 import { requestPinBeforeConfig, resumeInSameSession } from './pin';
-import { sheetImportCellToText, sheetImportToMoney } from './sheet-import';
 import { captureLookupOperation } from '../services/lookup-operation';
 import { decryptLookupSecret } from '../services/crypto';
 import { fetchFailureText, fetchWithTimeout, preconnectToLookupHost, retryAsync, retryTransientLookupResponse } from '../services/network';
 import { getLookupApiConfig } from '../services/lookup-mode';
-import { phoneHasDigits, phoneQueryDigits } from '../domain/phone-match';
+import { phoneHasDigits, phoneQueryDigits, PHONE_QUERY_PATTERN } from '../domain/phone-match';
 import type { LookupConfig } from '../services/lookup-types';
+import { sheetImportCellToText, sheetImportToMoney } from './sheet-cells';
+import { failureOf, fieldsOf } from '../core/check';
 export type LookupScalar = string | number | null | undefined;
 
 export type CustomerRow = { barcode?: unknown; phone?: unknown; cod?: unknown; dod?: unknown };
@@ -35,8 +35,8 @@ const SCRIPT_REFUSAL_TEXT = {
 };
 
 export function customerTableFailureText(error: unknown) {
-    if (error && (error as Error).message === 'Customer table fetch timed out') return 'អស់ពេល (Timeout)';
-    if (error && (error as Error).name === 'SyntaxError') return 'ចម្លើយមិនមែនជាទិន្នន័យ — សូមពិនិត្យ URL (Google Sheet ៖ Deploy ជា Web app ហើយ «Who has access» ជា Anyone)';
+    if (error && failureOf(error).message === 'Customer table fetch timed out') return 'អស់ពេល (Timeout)';
+    if (error && failureOf(error).name === 'SyntaxError') return 'ចម្លើយមិនមែនជាទិន្នន័យ — សូមពិនិត្យ URL (Google Sheet ៖ Deploy ជា Web app ហើយ «Who has access» ជា Anyone)';
     const said = fetchFailureText(error);
     const known = Object.keys(SCRIPT_REFUSAL_TEXT).find((code) => said.indexOf(code) === 0);
     return known ? SCRIPT_REFUSAL_TEXT[known as keyof typeof SCRIPT_REFUSAL_TEXT] : said;
@@ -196,7 +196,7 @@ export function clearCustomerDataTableCache() {
 
 export function customerTableIsTrusted() {
     if (!lookupState.customerDataTableRows) return false;
-    if ((navigator.onLine as boolean) === false) return true;
+    if (navigator.onLine === false) return true;
     return elapsedSince(lookupState.customerDataTableFetchedAt) < CUSTOMER_TABLE_TRUST_MS;
 }
 
@@ -246,7 +246,7 @@ export function seedCustomerTableFromImport(rows: unknown, mode: string, rowsAft
     autoLookupInFlight.forEach((run, key) => { if (mode === 'replace' || importedKeys.has(key)) lookupsSupersededByImport.set(key, run); });
     if (!records.length) return false;
     const keep = proof && proof.keep ? proof.keep : null;
-    const writerAdded = proof && Number.isFinite(proof.added) ? proof.added as number : null;
+    const writerAdded = proof && Number.isFinite(proof.added) ? proof.added : null;
     const hadTable = mode !== 'replace' && Array.isArray(lookupState.customerDataTableRows);
     const base: CustomerRow[] = hadTable ? lookupState.customerDataTableRows as CustomerRow[] : [];
     const baseComplete = hadTable && !lookupState.customerTableIsPartial;
@@ -373,5 +373,5 @@ export function prefetchCustomerDataTableRowsIfConfigured() {
 
 export function getNestedField(obj: unknown, path: string | null | undefined): LookupScalar {
     if (!obj || !path) return null;
-    return path.split('.').reduce((acc: unknown, key) => (acc !== null && acc !== undefined && (acc as Record<string, unknown>)[key] !== undefined) ? (acc as Record<string, unknown>)[key] : null, obj) as LookupScalar;
+    return path.split('.').reduce((acc: unknown, key) => (acc !== null && acc !== undefined && fieldsOf(acc)[key] !== undefined) ? fieldsOf(acc)[key] : null, obj) as LookupScalar;
 }

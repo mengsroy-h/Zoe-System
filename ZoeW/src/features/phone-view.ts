@@ -3,7 +3,6 @@ import { DB_LISTENER_KEY_HISTORY, VIEW_NOT_MEASURABLE_NOTICE, normalizeStoredPho
 import { getFormattedDate } from '../core/timezone';
 import { viewState } from '../core/view-state';
 import { hapticScan } from '../platform/haptics';
-import { dbListenerViewIsStale } from '../services/db-listeners';
 import { playBeep } from '../services/history-write';
 import { attemptAutoLookup, type LookupSink } from './auto-lookup';
 import { isPinFlowPending } from './config';
@@ -11,6 +10,9 @@ import { autoPrintPhoneLabel, resetLabelPrinterSession } from './label-printer';
 import { requestPinBeforeConfig } from './pin';
 import { scanQueueActive, scanQueueState } from './scan-queue';
 import type { DeletedParcelRow, ParcelBarcode, ParcelRow } from '../domain/parcel';
+import { dbListenerViewIsStale } from '../services/listener-health';
+import { quietFailure, quietly } from '../core/quiet';
+import { must } from '../core/check';
 
 export const PHONE_VIEW_RECENT_MAX = 3;
 export const PHONE_VIEW_TAIL_DIGITS = 4;
@@ -108,7 +110,7 @@ function showPhone(seq: number, code: string, hit: PhoneViewHit, source: PhoneVi
 }
 
 function warnFeedback() {
-    try { if (navigator.vibrate) navigator.vibrate([100, 60, 100]); } catch { }
+    try { if (navigator.vibrate) navigator.vibrate([100, 60, 100]); } catch (e) { quietFailure('phone-view', e); }
 }
 
 function showWarning(seq: number, code: string, note: string, hit?: PhoneViewHit | null, source: PhoneViewSource = '') {
@@ -152,7 +154,7 @@ function lookupPhone(seq: number, code: string, partial: PhoneViewHit | null) {
         busy() { outcome = 'busy'; },
         locked() { outcome = 'locked'; }
     };
-    Promise.resolve().then(() => attemptAutoLookup(code, sink)).catch(() => {}).then(() => {
+    Promise.resolve().then(() => attemptAutoLookup(code, sink)).catch(quietly('phone-view')).then(() => {
         if (!sessionIsCurrent()) {
             viewState.phoneViewRecent = phoneViewEntries().filter((e) => e.seq !== seq);
             return;
@@ -194,7 +196,7 @@ export function showScannedPhone(raw: unknown): boolean {
     const item = dataState.scanHistory.find((i) => !!barcodeIn(i, key));
     const historyHit = item ? hitOf(item, barcodeIn(item, key) as ParcelBarcode) : null;
     if (historyHit && historyHit.phone) {
-        showPhone(seq, code, historyHit, 'history', (barcodeIn(item, key) as ParcelBarcode).isClosed ? '✅ កញ្ចប់នេះយករួចហើយ' : '');
+        showPhone(seq, code, historyHit, 'history', must(barcodeIn(item, key), 'barcodeIn').isClosed ? '✅ កញ្ចប់នេះយករួចហើយ' : '');
         return true;
     }
     if (!historyHit) {

@@ -19,12 +19,12 @@ import {
     NOTIFY_SELLER_TITLE_MAX, combinedNotifyFeed, fetchNotifyFeed, loadCachedSellerNotices, notifyBadgeCount,
     openNotifyDrawer, sanitizeSellerNotices, sellerNoticesUrl
 } from '../../../../ZoeW/src/features/notifications';
-import { LICENSE_APP_CODE } from '../../../../ZoeW/src/features/license';
 import { closeSideDrawer } from '../../../../ZoeW/src/ui/page-nav';
 import { AppNavbar } from '../../../../ZoeW/src/app/components/AppNavbar';
 import { NotifyDrawer } from '../../../../ZoeW/src/app/components/NotifyDrawer';
 import { DrawerBackdrop } from '../../../../ZoeW/src/app/components/DrawerBackdrop';
 import { mount, step, unmount } from './native/react-harness';
+import { LICENSE_APP_CODE } from '../../../../ZoeW/src/core/text';
 
 const REPO = path.resolve(__dirname, '../../../../ZoeW', '..');
 const KEYGEN_SRC = readFileSync(path.join(REPO, 'ZoeKeyGen', 'app.js'), 'utf8');

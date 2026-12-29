@@ -1,7 +1,7 @@
 import { sheetImportStrictMoney, sheetImportMoneyDecimalMark, validateSheetImportDelimitedBytes } from './sheet-import-validation';
 import { uiState } from '../core/state';
 import type { SheetWorkbook } from '../ui/view-types';
-import { emptySheetImportView, type SheetImportView } from '../app/components/sheet/model';
+import { emptySheetImportView, type SheetImportView } from './sheet-import-view';
 function patchSheetImportView(patch: Partial<SheetImportView>) {
     uiState.sheetImportView = Object.assign({}, uiState.sheetImportView || emptySheetImportView(), patch);
 }
@@ -14,7 +14,7 @@ import { fieldValue, openFilePicker, setFieldValue } from '../app/refs';
 import { viewState } from '../core/view-state';
 import { firebaseState, lookupState, sheetImportState } from '../core/state';
 import { appLocalStore, safeStoreSet } from '../core/storage';
-import { SHEET_IMPORT_SECRET_SALT, SHEET_IMPORT_STORE_KEY } from '../core/storage-keys';
+import { SHEET_IMPORT_STORE_KEY } from '../core/storage-keys';
 import { shopOwnsSetting, shopScope } from '../core/shop-scope';
 import { clearCustomerDataTableCache, seedCustomerTableFromImport } from './customer-table';
 import { scheduleCustomerTableSoonRefresh } from './customer-table-prefetch';
@@ -26,6 +26,9 @@ import { closeModal, openModalHelper } from '../ui/modal';
 import { drawerAction } from '../ui/page-nav';
 import { showToast } from '../ui/toast';
 import type { EncryptedSecret } from '../services/crypto';
+import { sheetImportCellToText } from './sheet-cells';
+import { deriveSheetImportKey } from './sheet-key';
+import { failureOf, failureText, must } from '../core/check';
 
 type SheetField = 'barcode' | 'dod' | 'cod' | 'phone';
 type SheetMapping = Record<SheetField, number>;
@@ -98,22 +101,6 @@ export const SHEET_IMPORT_PREPARE_PENDING_TEXT = 'កំពុងរកការ
 
 export const SHEET_IMPORT_UNKNOWN_TEXT = 'មិនទាន់ដឹងលទ្ធផលទេ — Sheet អាចបានទទួលរួច។ តារាងអតិថិជនក្នុងឧបករណ៍ត្រូវបានបោះចោល ហើយនឹងទាញថ្មី។ រក្សាប្រតិបត្តិការដើម ហើយផ្ទៀងផ្ទាត់ Sheet មុនប្រតិបត្តិការថ្មី។';
 
-export async function deriveSheetImportKey(pin: string) {
-    try {
-        const enc = new TextEncoder();
-        const keyMaterial = await crypto.subtle.importKey('raw', enc.encode(pin), { name: 'PBKDF2' }, false, ['deriveKey']);
-        return await crypto.subtle.deriveKey(
-            { name: 'PBKDF2', salt: enc.encode(SHEET_IMPORT_SECRET_SALT), iterations: 150000, hash: 'SHA-256' },
-            keyMaterial,
-            { name: 'AES-GCM', length: 256 },
-            false,
-            ['encrypt', 'decrypt']
-        );
-    } catch (e) {
-        return null;
-    }
-}
-
 export async function encryptSheetImportSecret(plainText: string): Promise<EncryptedSecret | null> {
     if (!sheetImportState.sheetImportKey || !plainText) return null;
     try {
@@ -137,7 +124,7 @@ export async function decryptSheetImportSecret(encObj: Partial<EncryptedSecret> 
 
 export function readSheetImportStoredConfig(): SheetStoredConfig | null {
     try {
-        const raw = (appLocalStore as Storage).getItem(SHEET_IMPORT_STORE_KEY);
+        const raw = must(appLocalStore, 'appLocalStore').getItem(SHEET_IMPORT_STORE_KEY);
         if (!raw) return null;
         const parsed = JSON.parse(raw);
         return parsed && parsed.u && parsed.p && shopOwnsSetting(parsed, SHEET_IMPORT_STORE_KEY) ? parsed : null;
@@ -180,20 +167,6 @@ export function sheetImportReadOptions(bytes: ArrayLike<number> | null | undefin
     const options: SheetReadOptions = { type: 'array' };
     if (!sheetImportIsBinaryWorkbook(bytes)) options.raw = true;
     return options;
-}
-
-export function sheetImportCellToText(value: unknown) {
-    if (value === null || value === undefined) return '';
-    if (value instanceof Date) return '';
-    if (typeof value === 'number') return isFinite(value) ? String(value) : '';
-    return String(value).trim();
-}
-
-export function sheetImportToMoney(value: unknown) {
-    if (value === null || value === undefined || value === '') return 0;
-    const n = typeof value === 'number' ? value : parseFloat(String(value).replace(/[^0-9.\-]/g, ''));
-    if (!isFinite(n)) return 0;
-    return Math.round(n * 100) / 100;
 }
 
 export const SHEET_IMPORT_COLUMN_LETTER_MAX = 12;
@@ -408,8 +381,9 @@ function runPreparedAppWrite_(kind: SheetWriteKind, payload: object, current: Sh
     return preparedSheetWrite_(kind, payload, { storage: appLocalStore, crypto, scope, current, responseCurrent,
         rpc: (step, body) => {
             if (step === 'status') return callSheetImportApi('status', {}, url, password);
-            if (step === 'prepare') return callSheetImportApi('prepareWrite', { request: { kind: (body as SheetWriteRequest).kind, payload: (body as SheetWriteRequest).payload, confirm: 'CLEAR' } }, url, password);
-            return (body as SheetWriteRequest).kind === 'clear' ? callSheetImportApi('clear', { confirm: 'CLEAR', intent: (body as SheetWriteRequest).intent }, url, password) : callSheetImportApi('import', { payload: { ...(body as SheetWriteRequest).payload, intent: (body as SheetWriteRequest).intent } }, url, password);
+            const write = must(body, 'sheet write');
+            if (step === 'prepare') return callSheetImportApi('prepareWrite', { request: { kind: write.kind, payload: write.payload, confirm: 'CLEAR' } }, url, password);
+            return write.kind === 'clear' ? callSheetImportApi('clear', { confirm: 'CLEAR', intent: write.intent }, url, password) : callSheetImportApi('import', { payload: { ...write.payload, intent: write.intent } }, url, password);
         } });
 }
 
@@ -417,7 +391,7 @@ export async function callSheetImportApi(action: string, extra: object | null | 
     const target = url || sheetImportState.sheetImportUrl;
     const secret = password === undefined ? sheetImportState.sheetImportPassword : password;
     if (!target) throw new Error('មិនទាន់កំណត់ URL ទេ');
-    if ((navigator.onLine as boolean) === false) throw new Error('ឧបករណ៍ក្រៅបណ្ដាញ — សូមភ្ជាប់អ៊ីនធឺណិតជាមុនសិន');
+    if (navigator.onLine === false) throw new Error('ឧបករណ៍ក្រៅបណ្ដាញ — សូមភ្ជាប់អ៊ីនធឺណិតជាមុនសិន');
     const payload = Object.assign({ action: action, password: secret }, extra || {});
     const writes = action === 'import' || action === 'clear';
     const unknownOutcome = (err: SheetWriteFailure) => {
@@ -515,7 +489,7 @@ export async function refreshSheetImportStatus() {
         return status;
     } catch (e) {
         if (!current()) return null;
-        setSheetImportMsg('siConfigMsg', (e as Error).message, 'bad');
+        setSheetImportMsg('siConfigMsg', failureText(e), 'bad');
         return null;
     }
 }
@@ -569,7 +543,7 @@ export async function saveSheetImportConfig() {
         showToast('✅ ការតភ្ជាប់ត្រឹមត្រូវ!');
     } catch (e) {
         if (!current()) return;
-        setSheetImportMsg('siConfigMsg', (e as Error).message, 'bad');
+        setSheetImportMsg('siConfigMsg', failureText(e), 'bad');
     } finally {
         if (sheetConfigOwner === owner) {
             sheetConfigOwner = null;
@@ -591,7 +565,7 @@ export function handleSheetImportFileInput(inputEl?: { files?: ArrayLike<File> |
 export function readSheetImportFileBuffer(file: Blob) {
     return new Promise<ArrayBuffer>((resolve, reject) => {
         const reader = new FileReader();
-        reader.onload = (evt) => resolve((evt.target as FileReader).result as ArrayBuffer);
+        reader.onload = (evt) => resolve(must(evt.target, 'target').result as ArrayBuffer);
         reader.onerror = () => reject(new Error('អានឯកសារមិនបានទេ'));
         reader.readAsArrayBuffer(file);
     });
@@ -602,7 +576,7 @@ export function sheetImportLibFailureMessage(e: { code?: unknown; message?: stri
         return 'ផ្ទុកឯកសារអាន Excel យូរពេក (បណ្តាញឆ្លើយមិនចេញ) — សូមសាកម្តងទៀត';
     }
     if (e && e.code === 'SCRIPT_LOAD_FAILED') {
-        return (navigator.onLine as boolean) === false
+        return navigator.onLine === false
             ? 'ឧបករណ៍ក្រៅបណ្ដាញ ហើយឯកសារអាន Excel មិនទាន់ចូល cache ទេ'
             : 'ផ្ទុកឯកសារអាន Excel មិនបានទេ — សូម Refresh ទំព័រម្តង';
     }
@@ -613,7 +587,7 @@ function readSheetImportWorkbook(bytes: Uint8Array, options: SheetReadOptions) {
     try {
         return XLSX.read(bytes, options);
     } catch (e) {
-        throw new Error(/password|encrypt/i.test(String((e as Error | null | undefined)?.message || e))
+        throw new Error(/password|encrypt/i.test(String(failureOf(e).message || e))
             ? 'ឯកសារនេះចាក់សោដោយពាក្យសម្ងាត់ — សូមដោះពាក្យសម្ងាត់ក្នុង Excel រួចជ្រើសម្តងទៀត'
             : 'ឯកសារនេះមិនមែនជា Excel ឬ CSV ឬឯកសារខូច — សូមជ្រើស .xlsx · .xls · .csv ម្តងទៀត', { cause: e });
     }
@@ -653,7 +627,7 @@ export async function handleSheetImportFile(file: File | null | undefined) {
         showSheetImportPart('siActionCard', true);
         await loadSheetImportSelectedSheet();
     } catch (e) {
-        setSheetImportMsg('siFileMsg', 'អានឯកសារមិនបានទេ៖ ' + (e && (e as Error).message ? (e as Error).message : e), 'bad');
+        setSheetImportMsg('siFileMsg', 'អានឯកសារមិនបានទេ៖ ' + (e && failureOf(e).message ? failureOf(e).message : e), 'bad');
     }
 }
 
@@ -702,7 +676,7 @@ export async function applySheetImportHeaderRow() {
     try {
         const prepared = await callSheetImportApi('prepare', { headers: sheetImportState.sheetImportHeaders });
         if (generation !== sheetPrepareGeneration) return;
-        sheetImportState.sheetImportSignature = prepared.signature as string;
+        sheetImportState.sheetImportSignature = typeof prepared.signature === 'string' ? prepared.signature : '';
         applySheetImportMapping(prepared.mapping);
         if (prepared.source === 'saved') {
             if (prepared.mode) setFieldValue('siModeSel', prepared.mode);
@@ -714,7 +688,7 @@ export async function applySheetImportHeaderRow() {
         }
     } catch (e) {
         if (generation !== sheetPrepareGeneration) return;
-        setSheetImportMsg('siMapMsg', (e as Error).message, 'bad');
+        setSheetImportMsg('siMapMsg', failureText(e), 'bad');
     }
     sheetPreparePending = false;
     renderSheetImportPreview();
@@ -812,7 +786,7 @@ export function renderSheetImportPreview() {
     if (duplicates) addSheetImportChip(chips, 'ស្ទួនក្នុងឯកសារ ' + duplicates, 'warn');
     patchSheetImportView({
         chips: chips,
-        previewRows: usable.slice(0, SHEET_IMPORT_PREVIEW_ROWS).map((r) => [r[0], (r[1] as number).toFixed(2), (r[2] as number).toFixed(2), r[3]])
+        previewRows: usable.slice(0, SHEET_IMPORT_PREVIEW_ROWS).map((r) => [r[0], must(r[1], 'r').toFixed(2), must(r[2], 'r').toFixed(2), r[3]])
     });
     showSheetImportPart('siPreviewWrap', usable.length > 0);
     viewState.siImportBtnDisabled = usable.length === 0 || sheetPreparePending;
@@ -882,8 +856,8 @@ export async function runSheetImport() {
         setSheetImportFoot(sheetImportStatusText('', result.sheetName, result.rowsAfter));
     } catch (e) {
         if (!dataCurrent()) return;
-        const text = e && (e as SheetWriteFailure).message ? (e as SheetWriteFailure).message : String(e);
-        if (e && (e as SheetWriteFailure).outcomeUnknown) {
+        const text = e && failureOf(e).message ? failureText(e) : String(e);
+        if (e && failureOf(e).outcomeUnknown) {
             clearCustomerDataTableCache();
             scheduleCustomerTableSoonRefresh(true);
             showToast('⏳ នាំចូល ៖ ' + SHEET_IMPORT_UNKNOWN_TEXT);
@@ -933,8 +907,8 @@ export async function runSheetImportClear() {
         setSheetImportFoot(sheetImportStatusText('', result.sheetName, result.rowsAfter));
     } catch (e) {
         if (!dataCurrent()) return;
-        const text = e && (e as SheetWriteFailure).message ? (e as SheetWriteFailure).message : String(e);
-        if (e && (e as SheetWriteFailure).outcomeUnknown) {
+        const text = e && failureOf(e).message ? failureText(e) : String(e);
+        if (e && failureOf(e).outcomeUnknown) {
             clearCustomerDataTableCache();
             scheduleCustomerTableSoonRefresh(true);
             showToast('⏳ សម្អាត ៖ ' + SHEET_IMPORT_UNKNOWN_TEXT);
@@ -968,4 +942,3 @@ export function resetSheetImportFileSelection() {
     showSheetImportPart('siPreviewWrap', false);
     ['siFileMsg', 'siMapMsg', 'siActionMsg'].forEach((id) => setSheetImportMsg(id, ''));
 }
-

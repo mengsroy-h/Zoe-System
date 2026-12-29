@@ -24,7 +24,7 @@ export interface BarcodeListRow {
 export function BarcodeListContainer() {
     useStore(uiState);
     const palmMode = useStoreValue(palmSignState, (state) => state.mode);
-    const rows = uiState.viewListView as BarcodeListRow[] | null;
+    const rows = uiState.viewListView;
     if (!rows) return null;
     return (
         <>

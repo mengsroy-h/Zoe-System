@@ -31,7 +31,7 @@ function applyPickupResetSnapshot(dateKey: string, result: Pick<BackendPickupRes
     const saved = result?.snapshot?.val() as PickupDayView | null | undefined;
     if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return;
     const currentRevision = dataState.dailyPickupData[dateKey]?.pickupRevision;
-    if (Number.isSafeInteger(currentRevision) && (!Number.isSafeInteger(saved.pickupRevision) || (currentRevision as number) > (saved.pickupRevision as number))) return;
+    if (Number.isSafeInteger(currentRevision) && (!Number.isSafeInteger(saved.pickupRevision) || currentRevision > saved.pickupRevision)) return;
     dataState.dailyPickupData[dateKey] = { ...saved, pickedUpPhones: saved.pickedUpPhones || {}, pickedUpBarcodes: saved.pickedUpBarcodes || {} };
 }
 

@@ -5,7 +5,7 @@ export interface ZtoBannerView { headline: string; detail: string }
 
 export function ZtoSyncBanner() {
     useStore(ztoState);
-    const view = ztoState.ztoBannerView as ZtoBannerView | null;
+    const view = ztoState.ztoBannerView;
     if (!view) return null;
     return (
         <>

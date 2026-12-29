@@ -5,11 +5,12 @@ import { firebaseState, scanState, uiState } from '../core/state';
 import { sessionUserActionAllowed } from '../core/session-verification';
 import { viewState } from '../core/view-state';
 import { isBarcodeAlreadyUsed } from '../domain/registry';
-import { triggerScanAction, type ScanConfirmationOutcome } from './scan-action';
 import { enqueueScannedBarcode, enqueueScannedBarcodes, scanQueueActive } from './scan-queue';
 import { writeLocked } from '../services/write-lock';
 import { closeModal, openModalHelper } from '../ui/modal';
 import { showToast } from '../ui/toast';
+import { triggerScanAction } from '../core/app-calls';
+import { type ScanConfirmationOutcome } from '../core/scan-report';
 
 export const BATCH_SCAN_MAX = 200;
 
@@ -138,7 +139,7 @@ function pumpBatchScan() {
     }
     if (scanPathBusy()) return;
     if (uiState.entryScanMode !== run.mode) { endBatchScan('mode'); return; }
-    if (!run.scanner && (navigator.onLine as boolean) === false) { endBatchScan('offline'); return; }
+    if (!run.scanner && navigator.onLine === false) { endBatchScan('offline'); return; }
     while (run.index < run.queue.length) {
         const code = run.queue[run.index];
         run.index++;

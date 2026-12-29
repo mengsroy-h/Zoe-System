@@ -12,8 +12,8 @@ function localAuthRuntime(root, source) {
     }
     const runtime = moduleRuntime(root, source, [
         { path: 'src/core/storage.ts', expose: ['safeStoreGet'] },
-        { path: 'src/services/backend-scope.ts', expose: ['loginBackendScope'] },
-        { path: 'src/services/local-logout-intent.ts', expose: ['LOCAL_LOGOUT_INTENT_PREFIX', 'createLocalLogoutIntentStore', 'localLogoutIntent', 'acceptLocalAuthSession', 'localAuthSessionCurrent'] }
+        { path: 'src/core/backend-scope.ts', expose: ['loginBackendScope'] },
+        { path: 'src/core/local-logout-intent.ts', expose: ['LOCAL_LOGOUT_INTENT_PREFIX', 'createLocalLogoutIntentStore', 'localLogoutIntent', 'acceptLocalAuthSession', 'localAuthSessionCurrent'] }
     ]);
     const prepare = (context, config) => {
         if (!config || typeof config !== 'object') throw new Error('local auth fixture requires its declared backend Config');

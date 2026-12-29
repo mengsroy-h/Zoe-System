@@ -1,9 +1,10 @@
 import { dataState, firebaseState } from '../core/state';
 import { getFormattedDate } from '../core/timezone';
-import { refreshCurrentHistoryView, showToast } from '../core/app-calls';
+import { refreshCurrentHistoryView, tellMoneyOutcome } from '../core/app-calls';
 import type { BackendReference, BackendTransactionResult } from '../services/backend-types';
 import type { ParcelBarcode } from './parcel';
 import type { LedgerBucketView, LedgerDeduction, LedgerDeductionInput, LedgerDeductionRecord, LedgerDelta, LedgerTotals } from './statistics';
+import { must, fieldsOf } from '../core/check';
 
 type LedgerValue = number | string | null | undefined;
 type LedgerRecord = LedgerBucketView | null | undefined;
@@ -176,8 +177,9 @@ export function ledgerOpRingOf(record: LedgerOpsView): LedgerRing {
     const ring: LedgerRing = {};
     const ops = record && typeof record === 'object' ? record.ops : null;
     if (!ops || typeof ops !== 'object') return ring;
+    const fields = fieldsOf(ops);
     Object.keys(ops).forEach((key) => {
-        const seq = (ops as Record<string, unknown>)[key];
+        const seq = fields[key];
         if (typeof seq === 'number' && isFinite(seq) && seq >= 1 && /^op_[0-9a-z_]{5,37}$/.test(key)) ring[key] = seq;
     });
     return ring;
@@ -222,7 +224,7 @@ export function ledgerTagged<T extends LedgerBucketView>(record: T, op: string |
 }
 
 export function runLedgerTransaction<T extends LedgerNode>(ref: LedgerReference<T>, update: (current: T | null, op: string, ring: LedgerRing, keyed: boolean) => T | null | undefined, notAppliedRetries = 3,
-    recordOf: (value: T | null | undefined) => LedgerRecord = (value) => value as LedgerRecord, event?: LedgerEventProof | null, connectionIntent?: LedgerSendIntent) {
+    recordOf: (value: T | null | undefined) => LedgerRecord = (value) => value, event?: LedgerEventProof | null, connectionIntent?: LedgerSendIntent) {
     const sdk = firebaseState.fb;
     let op = event ? event.token : 'op_';
     if (!event) {
@@ -289,7 +291,7 @@ export function ledgerJournalSuperseded(value: unknown, sent: unknown, intent: L
 
 export function ledgerJournalUpdate(value: unknown, intent: LedgerJournalIntent) {
     const daily = intent.bucket === 'daily';
-    const months: LedgerMap = !daily && value && typeof value === 'object' ? value as LedgerMap : {};
+    const months: LedgerMap = !daily && value && typeof value === 'object' ? value : {};
     const record = daily ? value as LedgerRecord : months[intent.key] || null;
     const ring = ledgerOpRing(record, intent.token);
     let cod = intent.cod; let dod = intent.dod; let count = intent.count; let undone: LedgerDeduction | undefined;
@@ -308,9 +310,9 @@ export function ledgerJournalUpdate(value: unknown, intent: LedgerJournalIntent)
         const applied = ledgerAppliedDelta(before, after);
         if (intent.mode === 'undo' && !undone) throw new TypeError('LEDGER_UNDO_ENTRY_MISSING');
         const entry = intent.mode === 'undo' && undone
-            ? { at: intent.at as number, cod: undone.cod, dod: undone.dod, count: undone.count, back: true, undo: true }
-            : { at: intent.at as number, cod: -applied.cod, dod: -applied.dod, count: -applied.count };
-        next = { ...next, ded: { ...(next.ded || {}), [intent.trashId as string]: ledgerDedValue(entry) } };
+            ? { at: must(intent.at, 'event time'), cod: undone.cod, dod: undone.dod, count: undone.count, back: true, undo: true }
+            : { at: must(intent.at, 'event time'), cod: -applied.cod, dod: -applied.dod, count: -applied.count };
+        next = { ...next, ded: { ...(next.ded || {}), [must(intent.trashId, 'trash id')]: ledgerDedValue(entry) } };
     }
     const tagged = ledgerTagged(next, intent.token, ring);
     if (daily) return tagged;
@@ -458,7 +460,7 @@ export function commitLedgerEventStep(bucket: string, scanDateStr: string, trash
         return Promise.resolve({ state: 'failed' });
     }
     const ref: BackendReference<LedgerNode> = daily ? firebaseState.fb.ref(firebaseState.db, `zoew_daily_revenue_cod_dod/${scanDateStr}`) : root;
-    const recordOf: (value: LedgerNode | null | undefined) => LedgerRecord = daily ? (value) => value as LedgerRecord
+    const recordOf: (value: LedgerNode | null | undefined) => LedgerRecord = daily ? (value) => value
         : (value) => (value && typeof value === 'object' ? (value as LedgerMap)[ymKey] : null);
     const operationDb = firebaseState.db;
     const operationAuth = firebaseState.authGeneration;
@@ -467,7 +469,7 @@ export function commitLedgerEventStep(bucket: string, scanDateStr: string, trash
     const update = (value: LedgerNode | null, op: string, ring: LedgerRing, keyed: boolean): LedgerNode | undefined => {
         verdict = null;
         const months: LedgerMap = !daily && value && typeof value === 'object' ? value as LedgerMap : {};
-        const record = daily ? value as LedgerRecord : (months[ymKey] || null);
+        const record = daily ? value : (months[ymKey] || null);
         if (!daily && ledgerMonthTrimmed(months, ymKey)) {
             verdict = { state: 'already', trimmed: true };
             return undefined;
@@ -720,7 +722,7 @@ export function ledgerCompanionCopyState(roots: unknown, companion: LedgerCompan
         for (const id of Object.keys(root)) {
             const node = root[id];
             const list = node && typeof node === 'object' ? node.barcodes : null;
-            const barcodes: ParcelBarcode[] = Array.isArray(list) ? list : list && typeof list === 'object' ? Object.keys(list).map((k) => (list as Record<string, ParcelBarcode>)[k]) : [];
+            const barcodes: ParcelBarcode[] = Array.isArray(list) ? list : list && typeof list === 'object' ? Object.keys(list).map((k) => fieldsOf(list)[k]) : [];
             const copy = barcodes.find((b) => b && b.code === companion.code && Number(b.createdAt) === createdAt);
             if (copy) return ledgerCompanionState({ barcodes: [copy] }, companion);
         }
@@ -730,7 +732,7 @@ export function ledgerCompanionCopyState(roots: unknown, companion: LedgerCompan
 
 export function ledgerCompanionState(item: unknown, companion: LedgerCompanion) {
     const list = item && typeof item === 'object' ? (item as LedgerCompanionItem).barcodes : null;
-    const barcodes: ParcelBarcode[] = Array.isArray(list) ? list : list && typeof list === 'object' ? Object.keys(list).map((k) => (list as Record<string, ParcelBarcode>)[k]) : [];
+    const barcodes: ParcelBarcode[] = Array.isArray(list) ? list : list && typeof list === 'object' ? Object.keys(list).map((k) => fieldsOf(list)[k]) : [];
     const createdAt = Number(companion && companion.createdAt);
     const found = barcodes.find((b) => b && b.code === companion.code && (!(createdAt > 0) || Number(b.createdAt) === createdAt)) || null;
     if (!found) return 'absent';
@@ -785,13 +787,13 @@ export function commitDailyRevenueDelta(scanDateStr: string, codToAdd: LedgerVal
         if (result && result.committed && result.txAppliedDelta) return result.txAppliedDelta;
         if (!result || !result.committed || !serverBefore || !serverAfter) {
             rollbackMemory();
-            if (operationIsCurrent()) showToast("⚠️ បរាជ័យក្នុងការ Save Daily Revenue!");
+            if (operationIsCurrent()) tellMoneyOutcome({ kind: 'daily-unsaved' });
             return null;
         }
         return ledgerAppliedDelta(serverBefore, serverAfter);
     }, (error) => {
         rollbackMemory();
-        if (operationIsCurrent()) showToast("⚠️ បរាជ័យក្នុងការ Save Daily Revenue!");
+        if (operationIsCurrent()) tellMoneyOutcome({ kind: 'daily-unsaved' });
         return ledgerRejectionVerdict(error);
     });
 }
@@ -827,7 +829,7 @@ export function commitMonthlyRevenueDelta(ymKey: string, codToAdd: LedgerValue, 
         if (result && result.committed && result.txAppliedDelta) return result.txAppliedDelta;
         if (!result || !result.committed || !serverBefore || !serverAfter) {
             rollbackMemory();
-            if (operationIsCurrent()) showToast("⚠️ បរាជ័យក្នុងការ Save Monthly Revenue!");
+            if (operationIsCurrent()) tellMoneyOutcome({ kind: 'monthly-unsaved' });
             return null;
         }
         const storedMonths = result.snapshot ? result.snapshot.val() : null;
@@ -836,7 +838,7 @@ export function commitMonthlyRevenueDelta(ymKey: string, codToAdd: LedgerValue, 
         return ledgerAppliedDelta(serverBefore, storedMonth);
     }, (error) => {
         rollbackMemory();
-        if (operationIsCurrent()) showToast("⚠️ បរាជ័យក្នុងការ Save Monthly Revenue!");
+        if (operationIsCurrent()) tellMoneyOutcome({ kind: 'monthly-unsaved' });
         return ledgerRejectionVerdict(error);
     });
 }

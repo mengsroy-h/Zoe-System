@@ -20,11 +20,11 @@ import {
     b64urlDecode, b64urlEncode, createPushService, encryptWebPushPayload, handlePushRequest, readPushConfig,
     resetPushStateForTests, runPushCron, shopExpiryDaysLeft as serverShopExpiryDaysLeft, subscriptionKey, supabaseTenantKeyId, vapidAuthorization, webPushEndpointAllowed
 } from '../../../../ZoeW/netlify/lib/push-core.mjs';
-import { LICENSE_APP_CODE as CLIENT_APP_CODE } from '../../../../ZoeW/src/features/license';
 import { FCM_CHANNEL_ID as CLIENT_FCM_CHANNEL, PUSH_OPEN_PARAM } from '../../../../ZoeW/src/features/push';
 import { expiryScheduleTimes, nearExpiryView } from '../../../../ZoeW/src/features/notifications';
 import { ABANDON_AGE_MS } from '../../../../ZoeW/src/domain/time-limits';
 import { SHOP_EXPIRY_PAY_TEXT, SHOP_EXPIRY_REMIND_DAYS, shopExpiryDaysLeft, shopExpiryDetail, shopExpiryTitle } from '../../../../ZoeW/src/features/shop-expiry';
+import { LICENSE_APP_CODE as CLIENT_APP_CODE } from '../../../../ZoeW/src/core/text';
 
 const LICENSE_SRC = readFileSync(path.resolve(__dirname, '../../../../ZoeW', 'public', 'license-verify.js'), 'utf8');
 const ANDROID_MANIFEST = readFileSync(path.resolve(__dirname, '../../../../ZoeW', 'android', 'app', 'src', 'main', 'AndroidManifest.xml'), 'utf8');
@@ -1268,7 +1268,6 @@ describe('HTTP ៖ handlePushRequest', () => {
     });
 });
 
-
 describe('⛔ ដំណឹង ៖ ព្រំដែនហាង និងការបញ្ឈប់បណ្ដាញពិត', () => {
     const at8 = Date.UTC(2026, 8, 29, PUSH_EXPIRY_HOUR - 7, 2, 0);
 
@@ -1376,7 +1375,6 @@ describe('⛔ ដំណឹង ៖ ព្រំដែនហាង និងកា
     });
 });
 
-
 it.each([301, 302, 303, 307, 308])('Push ៖ HTTP redirect %s មិនផ្ទៀងអត្តសញ្ញាណតាមគោលដៅថ្មី', async status => {
     let redirected = 0;
     const destination = http.createServer((req, res) => {
@@ -1443,7 +1441,6 @@ it.each(['rejected', 'unknown'])('រំលឹក៖ ជោគជ័យមួយ
     expect(await h.service.dispatchExpiry()).toMatchObject({ keys: 0, sent: 0 });
     expect(attempts).toHaveLength(2);
 });
-
 
 describe('⏳ រំលឹកគណនីហាងជិតផុតកំណត់ (ម៉ោង ៩ ព្រឹក Asia/Phnom_Penh · ៣ ថ្ងៃមុន · រៀងរាល់ថ្ងៃ)', () => {
     const DAY = 24 * 3600e3;

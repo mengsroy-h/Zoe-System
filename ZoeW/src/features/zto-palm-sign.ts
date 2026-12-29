@@ -23,6 +23,7 @@ import { reportPalmSignRefusal } from '../services/palm-sign-report';
 import { lookupApiIsPalm, getLookupApiConfig } from '../services/lookup-mode';
 import type { ParcelBarcode, ParcelRow } from '../domain/parcel';
 import type { LookupConfig, MaybeLookupConfig } from '../services/lookup-types';
+import { must, fieldsOf, failureOf } from '../core/check';
 
 const pendingPalmSignPhotos = new Map<string, { current: () => boolean }>();
 
@@ -57,7 +58,7 @@ async function runPool<T>(items: T[], limit: number, work: (item: T) => Promise<
 function sameCustomerOpenRows(item: ParcelRow | null | undefined) {
     const phone = item?.phone;
     if (typeof phone !== 'string' || !phone || phone === 'គ្មានលេខ') return [];
-    return dataState.scanHistory.filter((row) => row && row.id !== (item as ParcelRow).id && row.phone === phone && Array.isArray(row.barcodes)
+    return dataState.scanHistory.filter((row) => row && row.id !== item.id && row.phone === phone && Array.isArray(row.barcodes)
         && !rowOperationActive(row) && !itemHasRestoreMarkers(row) && !row.clearClaim && !itemHasLiveTrashClaim(row, getServerNow()))
         .sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0) || String(b.scanDate || '').localeCompare(String(a.scanDate || '')));
 }
@@ -117,7 +118,7 @@ export function openZtoPalmSign(itemId: string, barcode?: string) {
     const take = (row: ParcelRow, code: string) => {
         if (Object.prototype.hasOwnProperty.call(itemOf, code)) return;
         order.push(code);
-        itemOf[code] = row.id as string;
+        itemOf[code] = must(row.id, 'row id');
         dayOf[code] = typeof row.scanDate === 'string' ? row.scanDate : '';
     };
     codes.forEach((code) => take(item as ParcelRow, code as string));
@@ -525,7 +526,7 @@ async function sendPalmSign(codes: string[], approval?: PalmSignConfirmation, wa
                     palmSignState.signWaiting = [...new Set(palmSignState.signWaiting.concat(job.code))];
                     return;
                 }
-                result = { code: job.code, state: 'failed', message: (error as Error | null | undefined)?.message === 'outbox:duplicate'
+                result = { code: job.code, state: 'failed', message: failureOf(error).message === 'outbox:duplicate'
                     ? '⚠️ កញ្ចប់នេះមានការងារ Sign រង់ចាំ ឬត្រូវសង្គ្រោះរួច។ សូមពិនិត្យបញ្ជី Sign និងការងារត្រូវសង្គ្រោះក្នុងឧបករណ៍នេះ។'
                     : '⚠️ រក្សារូប និងការងារ Sign មិនបាន។ សូមពិនិត្យទំហំផ្ទុក និងបញ្ជី Sign រង់ចាំ។' };
             }
@@ -553,7 +554,7 @@ export function setPalmSignName(value: string) {
 }
 
 function palmSessionLapsed(cfg: MaybeLookupConfig) {
-    return Number(cfg?.palmExpiresAt) > 0 && Number((cfg as LookupConfig).palmExpiresAt) <= getServerNow();
+    return Number(cfg?.palmExpiresAt) > 0 && Number(fieldsOf(cfg).palmExpiresAt) <= getServerNow();
 }
 
 async function renewPalmSignSession(op: ReturnType<typeof operation>) {

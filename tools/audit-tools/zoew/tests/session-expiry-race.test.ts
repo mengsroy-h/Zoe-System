@@ -1,7 +1,9 @@
 import { beforeEach, afterEach, it, expect, vi } from 'vitest';
 import { firebaseState, securityState, uiState } from '../../../../ZoeW/src/core/state';
 import { appLocalStore } from '../../../../ZoeW/src/core/storage';
-import { forceExpireSession, runSessionExpiryCheck, FOUR_HOURS_MS, SESSION_EXPIRED_TOAST } from '../../../../ZoeW/src/features/session';
+import { forceExpireSession, runSessionExpiryCheck } from '../../../../ZoeW/src/features/session';
+import { FOUR_HOURS_MS } from '../../../../ZoeW/src/domain/time-limits';
+import { SESSION_EXPIRED_TOAST } from '../../../../ZoeW/src/core/text';
 
 const turn = async () => { for (let i = 0; i < 15; i++) await Promise.resolve(); };
 beforeEach(() => { appLocalStore.clear(); });

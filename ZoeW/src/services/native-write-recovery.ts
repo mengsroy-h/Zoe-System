@@ -13,14 +13,14 @@ import type { LedgerCompanion, LedgerJournalIntent } from '../domain/ledger';
 import type { BackendAuth, BackendDatabase, BackendRecoveryNote, BackendRecoveryState, BackendReference, BackendSdk, BackendTransactionResult, BackendUpdateProof, BackendUpdater, CaughtFailure } from './backend-types';
 import type { WriteJournalBase } from './write-journal';
 import type { LedgerBucketView } from '../domain/statistics';
+import { quietly } from '../core/quiet';
+import { must, fieldsOf, failureOf } from '../core/check';
 
 type NativeOp = { k: string; p: string[]; v?: unknown; x?: unknown };
 interface NativeRow extends WriteJournalBase { ops: NativeOp[]; stage?: string; intent?: LedgerJournalIntent; hash?: string; refused?: boolean; proof?: BackendUpdateProof }
 type NativeFailure = NonNullable<CaughtFailure> & { nativeUnsent?: boolean; receiptRefused?: boolean };
 type NativeRecoveryState = BackendRecoveryState & { deferred: boolean; external: number; pendingSince: number | null; purged: boolean;
     round: () => Promise<void>; owes: (test: (op: NativeOp) => boolean) => boolean };
-type TokenRing = Record<string, unknown>;
-type TokenRecord = { op?: string; ops?: TokenRing | null };
 type NativeReceipt = { uid?: unknown; hash?: unknown; at?: unknown };
 type ClockOperation = { current: () => boolean };
 type ConnectionLease = { current: () => boolean; watch: (onEnd: () => void) => () => void };
@@ -106,9 +106,9 @@ export function createNativeWriteRecovery(sdk: BackendSdk, auth: BackendAuth, db
         if (!current()) throw new Error('Connection session changed');
         return result;
     };
-    const receiptMatches = (receipt: unknown, row: NativeRow) => !!receipt && (receipt as NativeReceipt).uid === uid && (receipt as NativeReceipt).hash === row.hash;
+    const receiptMatches = (receipt: unknown, row: NativeRow) => !!receipt && fieldsOf(receipt).uid === uid && fieldsOf(receipt).hash === row.hash;
     const purgeLike = (ops: NativeOp[]) => ops.some(op => op?.p?.[0] === REGISTRY_RELEASES_ROOT && op.v !== null
-        || op?.p?.[0] === 'zoew_trash_consumptions' && (op?.v as { kind?: unknown } | null | undefined)?.kind === 'purge');
+        || op?.p?.[0] === 'zoew_trash_consumptions' && fieldsOf(op?.v).kind === 'purge');
     const purgeRefused = (code: string) => Object.assign(new Error('Purge requires complete durable evidence'), { code, txOutcome: 'not-applied', noRetry: true, nativeUnsent: true });
     const sendAtomic = async (row: NativeRow, clockOperation?: ClockOperation): Promise<false | void> => {
         if (!current()) throw new Error('Connection session changed');
@@ -133,7 +133,7 @@ export function createNativeWriteRecovery(sdk: BackendSdk, auth: BackendAuth, db
         try { await started; }
         catch (e) {
             if (!current()) throw e;
-            if (!/permission[_ ]denied/i.test(String((e as NativeFailure).code || (e as NativeFailure).message))) {
+            if (!/permission[_ ]denied/i.test(String(failureOf(e).code || failureOf(e).message))) {
                 let receipt: unknown;
                 try { receipt = await read(NATIVE_WRITE_RECEIPTS + '/' + row.opId); }
                 catch (readError) {
@@ -166,23 +166,23 @@ export function createNativeWriteRecovery(sdk: BackendSdk, auth: BackendAuth, db
         const lease = leaseFactory(); const controller = new AbortController();
         let endScope: (() => void) | undefined;
         const ended = new Promise<never>((_, reject) => { endScope = () => reject(Object.assign(new Error('Connection session changed'), { code: 'CONNECTION_SCOPE_CHANGED', txOutcome: 'unknown', noRetry: true })); });
-        const stop = lease.watch(() => { controller.abort(); (endScope as () => void)(); });
+        const stop = lease.watch(() => { controller.abort(); must(endScope, 'endScope')(); });
         const running = locks.request('zoew-write:' + id, { signal: controller.signal }, () => Promise.race([action(true), ended]));
-        running.finally(stop).catch(() => {});
-        ended.catch(() => {});
+        running.finally(stop).catch(quietly('native-write-recovery'));
+        ended.catch(quietly('native-write-recovery'));
         return running;
     };
     const identityBody = (value: object) => { const body: { op?: unknown; ops?: unknown } = { ...value }; delete body.op; delete body.ops; return body; };
     const identityOnlyCas = (op: NativeOp) => op.k === 'cas' && !!op.v && typeof op.v === 'object' && !Array.isArray(op.v)
         && !!op.x && typeof op.x === 'object' && !Array.isArray(op.x) && txSameValue(identityBody(op.v), identityBody(op.x));
-    const plainCasRow = (row: NativeRow) => !row.hash && !row.intent && row.ops.every((op) => !(op.v && typeof op.v === 'object' && (op.v as { op?: unknown }).op) || identityOnlyCas(op));
+    const plainCasRow = (row: NativeRow) => !row.hash && !row.intent && row.ops.every((op) => !(op.v && typeof op.v === 'object' && fieldsOf(op.v).op) || identityOnlyCas(op));
     const recoverRow = async (row: NativeRow, canReplay: boolean, copyRoots?: CopyRoots) => {
         try { await settleRow(row, canReplay, copyRoots || copyRootsReader()); }
         catch (e) {
-            if (!current() || (e as NativeFailure).code === 'CONNECTION_SCOPE_CHANGED') throw e;
+            if (!current() || failureOf(e).code === 'CONNECTION_SCOPE_CHANGED') throw e;
             if (purgeLike(row.ops) && txReadWasRefused(e)) { state.blocked++; return; }
-            if ((e as NativeFailure).receiptRefused || (row.hash || plainCasRow(row)) && txReadWasRefused(e)) { dropRefused(row); return; }
-            if (txReadWasRefused(e) || (e as NativeFailure).noRetry || /permission[_ ]denied/i.test(String((e as NativeFailure).code || (e as NativeFailure).message))) { holdRow(row); return; }
+            if (failureOf(e).receiptRefused || (row.hash || plainCasRow(row)) && txReadWasRefused(e)) { dropRefused(row); return; }
+            if (txReadWasRefused(e) || failureOf(e).noRetry || /permission[_ ]denied/i.test(String(failureOf(e).code || failureOf(e).message))) { holdRow(row); return; }
             throw e;
         }
     };
@@ -213,7 +213,7 @@ export function createNativeWriteRecovery(sdk: BackendSdk, auth: BackendAuth, db
         const cap = NATIVE_RECEIPT_PURGE_MAX * NATIVE_RECEIPT_PURGE_ROUNDS;
         const expired: string[] = [];
         for (const id of Object.keys(receipts && typeof receipts === 'object' ? receipts : {})) {
-            const receipt = (receipts as Record<string, NativeReceipt | null>)[id];
+            const receipt = must(receipts, 'receipts')[id];
             if (!receipt || receipt.uid !== uid || typeof receipt.at !== 'number' || receipt.at >= cutoff) continue;
             if (expired.push(id) > cap) break;
         }
@@ -289,8 +289,9 @@ export function createNativeWriteRecovery(sdk: BackendSdk, auth: BackendAuth, db
                 const bounds = getServerClockBounds();
                 if (!clockOperation.current()) { state.deferred = true; return; }
                 if (!bounds) { state.deferred = true; return; }
-                const youngestAge = bounds.lowerMs - (row.queuedAt as number), oldestAge = bounds.upperMs - (row.queuedAt as number);
-                if (!((row.queuedAt as number) > 0) || !Number.isFinite(youngestAge) || !Number.isFinite(oldestAge)
+                const queuedAt = Number(row.queuedAt);
+                const youngestAge = bounds.lowerMs - queuedAt, oldestAge = bounds.upperMs - queuedAt;
+                if (!(queuedAt > 0) || !Number.isFinite(youngestAge) || !Number.isFinite(oldestAge)
                     || oldestAge < 0 || youngestAge > NATIVE_RECEIPT_RETENTION_MS) {
                     const proven = row.proof ? await rowProof(row.proof) : null;
                     if (proven === 'applied') { if (current()) remove(row.opId); return; }
@@ -341,15 +342,15 @@ export function createNativeWriteRecovery(sdk: BackendSdk, auth: BackendAuth, db
                 resolved = false; continue;
             }
             if (txSameValue(value, op.v)) continue;
-            const token = (op.v && typeof op.v === 'object' && (op.v as TokenRecord).op) as string | undefined;
-            if (token && value && ((value as TokenRecord).op === token || (value as TokenRecord).ops && ((value as TokenRecord).ops as TokenRing)[token])) continue;
+            const held = fieldsOf(op.v).op, token = typeof held === 'string' ? held : '';
+            if (token && value && (fieldsOf(value).op === token || fieldsOf(fieldsOf(value).ops)[token])) continue;
             if (canReplay && op.k === 'cas' && token && txSameValue(value, op.x)) {
                 const result = await replay(op, latest => {
                     if (!current() || !txSameValue(latest, op.x)) return;
                     return op.v;
                 });
-                const latest = result && result.snapshot && result.snapshot.val() as TokenRecord | null;
-                if (result && result.committed || latest && (latest.op === token || latest.ops && latest.ops[token])) continue;
+                const latest = result && result.snapshot && fieldsOf(result.snapshot.val());
+                if (result && result.committed || latest && (latest.op === token || fieldsOf(latest.ops)[token])) continue;
             }
             if (token && !identityOnlyCas(op)) resolved = false;
         }
@@ -363,7 +364,7 @@ export function createNativeWriteRecovery(sdk: BackendSdk, auth: BackendAuth, db
         deferredRetry = setTimeout(() => {
             deferredRetry = null;
             if (!state.deferred || !current() || state.recovering) return;
-            if ((navigator.onLine as boolean) === false) { scheduleDeferredRetry(); return; }
+            if (navigator.onLine === false) { scheduleDeferredRetry(); return; }
             runRecovery();
         }, NATIVE_RECOVERY_RETRY_GAP_MS);
     };
@@ -403,7 +404,7 @@ export function createNativeWriteRecovery(sdk: BackendSdk, auth: BackendAuth, db
             changed();
             if (rerun && current()) { rerun = false; runRecovery(); }
             else if (state.deferred) scheduleDeferredRetry();
-            else if (journaled && !state.blocked && current()) purgeReceipts().catch(() => {});
+            else if (journaled && !state.blocked && current()) purgeReceipts().catch(quietly('native-write-recovery'));
         }
         })();
         return recovery;
@@ -417,7 +418,7 @@ export function createNativeWriteRecovery(sdk: BackendSdk, auth: BackendAuth, db
             if (!state.deferred || !current()) return;
             await new Promise(resolve => setTimeout(resolve, NATIVE_RECOVERY_RETRY_GAP_MS));
             if (!current()) return;
-            if ((navigator.onLine as boolean) === false) continue;
+            if (navigator.onLine === false) continue;
             if (!state.recovering) runRecovery();
         }
     };
@@ -445,7 +446,7 @@ export function createNativeWriteRecovery(sdk: BackendSdk, auth: BackendAuth, db
             if (method === 'update' && options) return Promise.reject(Object.assign(new Error('Write journal unavailable'), { code: 'write_journal_unavailable', txOutcome: 'not-applied', noRetry: true }));
             if (method === 'update') {
                 const path = ownedPath === undefined ? new URL(String(ref)).pathname.split('/').filter(Boolean).map(decodeURIComponent) : String(ownedPath).split('/').filter(Boolean);
-                const ops = Object.keys(value as object).map(key => ({ k: 'set', p: path.concat(key.split('/')), v: (value as Record<string, unknown>)[key] }));
+                const ops = Object.keys(fieldsOf(value)).map(key => ({ k: 'set', p: path.concat(key.split('/')), v: fieldsOf(value)[key] }));
                 if (purgeLike(ops)) return Promise.reject(purgeRefused('write_journal_unavailable'));
             }
             return method === 'runTransaction' ? sdk.runTransaction(ref, value as BackendUpdater, options as { applyLocally?: boolean }) : sdk[method](ref, value as Record<string, unknown>);
@@ -472,7 +473,7 @@ export function createNativeWriteRecovery(sdk: BackendSdk, auth: BackendAuth, db
                 : String(ownedPath).split('/').filter(Boolean);
             const clockOperation = captureClockOperation();
             const row: NativeRow = { v: 1, scope, topic, opId, sentAfter: 0, stage: 'sent', queuedAt: clockOperation.current() ? getServerNow() : 0, ops: [] };
-            if (method === 'runTransaction' && (value as BackendUpdater).connectionIntent) row.intent = (value as BackendUpdater).connectionIntent as LedgerJournalIntent;
+            if (method === 'runTransaction' && fieldsOf(value).connectionIntent) row.intent = fieldsOf(value).connectionIntent as LedgerJournalIntent;
             const persist = () => {
                 if (!clockOperation.current()) row.queuedAt = 0;
                 if (!current() || !journal.put(row)) throw Object.assign(new Error('Write journal unavailable'), { code: 'write_journal_unavailable', noRetry: true });
@@ -483,16 +484,17 @@ export function createNativeWriteRecovery(sdk: BackendSdk, auth: BackendAuth, db
                     let needsAnchor = false;
                     const updater: BackendUpdater = Object.assign((prior: unknown) => {
                         if (!current()) return;
-                        const record = row.intent && ledgerJournalRecord(prior, row.intent);
-                        if (record && typeof record === 'object' && !ledgerRecordTokens(record).length) {
-                            const tagged = { ...record, op: (row.intent as LedgerJournalIntent).token, ops: ledgerOpRing(record, (row.intent as LedgerJournalIntent).token) };
+                        const intent = row.intent;
+                        const record = intent && ledgerJournalRecord(prior, intent);
+                        if (intent && record && typeof record === 'object' && !ledgerRecordTokens(record).length) {
+                            const tagged = { ...record, op: intent.token, ops: ledgerOpRing(record, intent.token) };
                             row.stage = 'prepared'; row.ops = [{ k: 'cas', p: path, x: JSON.parse(JSON.stringify(prior)),
-                                v: (row.intent as LedgerJournalIntent).bucket === 'daily' ? tagged : { ...(prior as object), [(row.intent as LedgerJournalIntent).key]: tagged } }];
+                                v: intent.bucket === 'daily' ? tagged : { ...(prior as object), [intent.key]: tagged } }];
                             persist(); needsAnchor = true; return;
                         }
                         const before = prior === undefined ? null : JSON.parse(JSON.stringify(prior));
                         const next = (value as BackendUpdater)(prior);
-                        if (next !== undefined && (value as BackendUpdater).txAdvisory !== true) { row.stage = 'sent'; row.ops = [{ k: 'cas', p: path, x: before, v: next }]; persist(); }
+                        if (next !== undefined && fieldsOf(value).txAdvisory !== true) { row.stage = 'sent'; row.ops = [{ k: 'cas', p: path, x: before, v: next }]; persist(); }
                         return next;
                     }, value as BackendUpdater);
                     for (let attempt = 0; attempt < 3; attempt++) {
@@ -504,20 +506,21 @@ export function createNativeWriteRecovery(sdk: BackendSdk, auth: BackendAuth, db
                         try {
                             source.promise = sdk.runTransaction(ref, latest => {
                                 if (!current()) return;
-                                const record = ledgerJournalRecord(latest, row.intent as LedgerJournalIntent);
+                                const intent = must(row.intent, 'ledger intent');
+                                const record = ledgerJournalRecord(latest, intent);
                                 if (!record || typeof record !== 'object' || ledgerRecordTokens(record).length) return;
                                 const tagged = { ...record, op: anchor, ops: ledgerOpRing(record, anchor) };
-                                return (row.intent as LedgerJournalIntent).bucket === 'daily' ? tagged : { ...(latest as object), [(row.intent as LedgerJournalIntent).key]: tagged };
+                                return intent.bucket === 'daily' ? tagged : { ...(latest as object), [intent.key]: tagged };
                             }, options as { applyLocally?: boolean });
                             await source.promise;
                         } catch (e) {
-                            if (!current() || (e as NativeFailure).noRetry || /permission[_ ]denied/i.test(String((e as NativeFailure).code || (e as NativeFailure).message))) throw e;
+                            if (!current() || failureOf(e).noRetry || /permission[_ ]denied/i.test(String(failureOf(e).code || failureOf(e).message))) throw e;
                         }
                     }
                     if (needsAnchor) throw Object.assign(new Error('Ledger identity initialization needs retry'), { code: 'write_recovery_pending', noRetry: true, txOutcome: 'not-applied' });
                     if (!current() && row.stage === 'prepared') throw Object.assign(new Error('Connection session changed'), { code: 'CONNECTION_SCOPE_CHANGED', txOutcome: 'unknown', noRetry: true });
                 } else {
-                    row.ops = method === 'update' ? Object.keys(value as object).map((key) => ({ k: 'set', p: path.concat(key.split('/')), v: (value as Record<string, unknown>)[key] }))
+                    row.ops = method === 'update' ? Object.keys(fieldsOf(value)).map((key) => ({ k: 'set', p: path.concat(key.split('/')), v: fieldsOf(value)[key] }))
                         : [{ k: 'set', p: path, v: value }];
                     if (row.ops.some((op) => op.p[0] === NATIVE_WRITE_RECEIPTS)) throw new Error('Write receipt path is reserved');
                     if (method === 'update' && options) row.proof = options as BackendUpdateProof;
@@ -529,9 +532,9 @@ export function createNativeWriteRecovery(sdk: BackendSdk, auth: BackendAuth, db
                 remove(opId);
                 return result;
             } catch (e) {
-                const sdkAborted = method === 'runTransaction' && !(e as NativeFailure).noRetry && (e as NativeFailure).txOutcome === undefined && e instanceof Error
+                const sdkAborted = method === 'runTransaction' && !failureOf(e).noRetry && failureOf(e).txOutcome === undefined && e instanceof Error
                     && /^[a-z_]+$/.test(e.message) && e.message !== 'disconnect';
-                if (method === 'runTransaction' && ((value as BackendUpdater).txAdvisory === true || plainCasRow(row)) || sdkAborted || (e as NativeFailure).nativeUnsent || (e as NativeFailure).txOutcome === 'not-applied' || /permission[_ ]denied|write_journal_unavailable/i.test(String(e && ((e as NativeFailure).code || (e as NativeFailure).message)))) remove(opId);
+                if (method === 'runTransaction' && (fieldsOf(value).txAdvisory === true || plainCasRow(row)) || sdkAborted || failureOf(e).nativeUnsent || failureOf(e).txOutcome === 'not-applied' || /permission[_ ]denied|write_journal_unavailable/i.test(String(e && (failureOf(e).code || failureOf(e).message)))) remove(opId);
                 else if (row.ops.length && current()) verifyAfter = true;
                 throw e;
             }
@@ -541,7 +544,7 @@ export function createNativeWriteRecovery(sdk: BackendSdk, auth: BackendAuth, db
             state.pending = Math.max(0, state.pending - 1);
             state.pendingSince = pendingStarts[0] ?? null;
             if (verifyAfter && current()) reverify();
-        }).catch(() => {});
+        }).catch(quietly('native-write-recovery'));
         txMutationSources.set(running, source);
         return running;
     };

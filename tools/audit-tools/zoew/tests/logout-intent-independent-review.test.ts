@@ -5,7 +5,7 @@ import { dataState, firebaseState, uiState } from '../../../../ZoeW/src/core/sta
 import { acceptServerClockOffset, resetServerClock } from '../../../../ZoeW/src/core/clock';
 import { sessionUserActionAllowed, sessionVerificationRequired } from '../../../../ZoeW/src/core/session-verification';
 import { captureConnectionOperation, connectionFlowSnapshot, withConnectionOwnership } from '../../../../ZoeW/src/services/connection-flow';
-import { acceptLocalAuthSession, createLocalLogoutIntentStore, localLogoutIntent, LOCAL_LOGOUT_INTENT_PREFIX } from '../../../../ZoeW/src/services/local-logout-intent';
+import { acceptLocalAuthSession, createLocalLogoutIntentStore, localLogoutIntent, LOCAL_LOGOUT_INTENT_PREFIX } from '../../../../ZoeW/src/core/local-logout-intent';
 
 import { forceExpireSession } from '../../../../ZoeW/src/features/session';
 import { captureAuthDatabaseGuard } from '../../../../ZoeW/src/features/exchange-rate';

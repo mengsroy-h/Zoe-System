@@ -24,11 +24,6 @@ vi.mock('../../../../ZoeW/src/services/history-write', async (orig) => ({
     ...(await orig<typeof import('../../../../ZoeW/src/services/history-write')>()),
     playBeep: () => beeps()
 }));
-vi.mock('../../../../ZoeW/src/features/scan-queue', async (orig) => ({
-    ...(await orig<typeof import('../../../../ZoeW/src/features/scan-queue')>()),
-    scanQueueActive: () => lookupActive,
-    enqueueScannedBarcode: (code: string) => enqueued(code)
-}));
 vi.mock('../../../../ZoeW/src/core/session-verification', async (orig) => ({
     ...(await orig<typeof import('../../../../ZoeW/src/core/session-verification')>()),
     sessionUserActionAllowed: () => true
@@ -42,7 +37,7 @@ import {
 import { dataState, firebaseState, scanState, uiState } from '../../../../ZoeW/src/core/state';
 import { viewState } from '../../../../ZoeW/src/core/view-state';
 import { triggerScanAction } from '../../../../ZoeW/src/features/scan-action';
-import { scanQueueState } from '../../../../ZoeW/src/features/scan-queue';
+import * as scanQueue from '../../../../ZoeW/src/features/scan-queue';
 import { clearSensitiveModalFields } from '../../../../ZoeW/src/features/session';
 import { openModalIds } from '../../../../ZoeW/src/core/modals';
 
@@ -62,10 +57,12 @@ beforeEach(() => {
     beeps.mockClear();
     enqueued.mockClear();
     lookupActive = false;
+    vi.spyOn(scanQueue, 'scanQueueActive').mockImplementation(() => lookupActive);
+    vi.spyOn(scanQueue, 'enqueueScannedBarcode').mockImplementation((code) => enqueued(code));
     resetPhoneView();
     dataState.scanHistory = [];
     dataState.deletedItems = [];
-    scanQueueState.rows = [];
+    scanQueue.scanQueueState.rows = [];
     firebaseState.fb = fakeFb as any;
     firebaseState.db = { name: 'db-A' } as any;
     firebaseState.authGeneration = 7;
@@ -77,7 +74,7 @@ afterEach(() => {
     resetPhoneView();
     dataState.scanHistory = [];
     dataState.deletedItems = [];
-    scanQueueState.rows = [];
+    scanQueue.scanQueueState.rows = [];
     uiState.entryScanMode = 'parcel';
     firebaseState.fb = null as any;
     firebaseState.db = null as any;
@@ -102,7 +99,7 @@ describe('លំដាប់ប្រភព ៖ ប្រវត្តិ ➜ ធ
     it('ប្រវត្តិ ៖ លេខ · Locker របស់ barcode · លុយគិតត្រឹមសេន · beep · គ្មាន Lookup ទោះ Lookup បើក', () => {
         lookupActive = true;
         dataState.scanHistory = [historyItem('h1', '0961234567', '77100000308751')] as any;
-        scanQueueState.rows = [{ code: '77100000308751', state: 'found', phone: '0880000000', cod: 1, dod: 0, from: '', note: '' }] as any;
+        scanQueue.scanQueueState.rows = [{ code: '77100000308751', state: 'found', phone: '0880000000', cod: 1, dod: 0, from: '', note: '' }] as any;
         expect(showScannedPhone('77100000308751')).toBe(true);
         expect(entries()[0]).toMatchObject({ code: '77100000308751', phone: '0961234567', locker: 'B7', cod: 6.93, dod: 0, state: 'ok', source: 'history', note: '' });
         expect(beeps).toHaveBeenCalledTimes(1);
@@ -124,7 +121,7 @@ describe('លំដាប់ប្រភព ៖ ប្រវត្តិ ➜ ធ
     });
     it('ជួរ «📥» ៖ លេខពីជួរ + «មិនទាន់បញ្ចូលប្រវត្តិ» · គ្មាន Lookup', () => {
         lookupActive = true;
-        scanQueueState.rows = [{ code: '790012345601', state: 'found', phone: '0970002345', cod: 25.75, dod: 2, from: 'Guangzhou', note: '' }] as any;
+        scanQueue.scanQueueState.rows = [{ code: '790012345601', state: 'found', phone: '0970002345', cod: 25.75, dod: 2, from: 'Guangzhou', note: '' }] as any;
         expect(showScannedPhone('790012345601')).toBe(true);
         expect(entries()[0]).toMatchObject({ phone: '0970002345', cod: 25.75, dod: 2, state: 'ok', source: 'queue' });
         expect(entries()[0].note).toContain(PHONE_VIEW_NOT_SAVED_TEXT);

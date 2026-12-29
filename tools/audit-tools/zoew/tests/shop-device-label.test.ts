@@ -13,7 +13,7 @@ import { pickupBarcodeKey } from '../../../../ZoeW/src/domain/pickup';
 import { SHOP_DEVICE_LABEL_MAX, refreshShopDeviceDirectory, setShopDeviceLabel, shopDeviceCanLabel, shopDeviceNameOf } from '../../../../ZoeW/src/features/shop-device';
 import { openCollectedStatsModal, renameShopDevice } from '../../../../ZoeW/src/features/stats-modals';
 import { ACTION_ALLOWLIST } from '../../../../ZoeW/src/core/runtime';
-import { lookupAction } from '../../../../ZoeW/src/core/action-registry';
+import { lookupAction } from '../../../../ZoeW/src/app/action-registry';
 import { createRequire } from 'node:module';
 
 const { projectReviewedDeviceLabel } = createRequire(import.meta.url)('../../reviewed-shop-device-label.cjs');

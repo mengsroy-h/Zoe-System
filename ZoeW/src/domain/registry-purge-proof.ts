@@ -1,5 +1,6 @@
 import { canonicalBarcodeRegistryKey } from './barcode-key';
 import { TRASH_CONSUMPTIONS_ROOT, purgeCertificateOf, trashConsumptionSame, type TrashConsumption } from './trash-generation';
+import { fieldsOf } from '../core/check';
 
 export const REGISTRY_RELEASES_ROOT = 'zoew_registry_releases';
 export const REGISTRY_PURGE_MAX_WRITES = 500;
@@ -17,7 +18,7 @@ type RegistryPurgeOp = { k: 'set'; p: string[]; v: unknown };
 
 const FIELDS: Array<keyof RegistryPurgeReceipt> = ['v', 'id', 'kind', 'actorUid', 'releasedBy', 'scope', 'code', 'registryKey', 'birth', 'trashId', 'slot', 'deletedAt', 'rowBirth', 'rowCount'];
 const text = (value: unknown, maximum: number): value is string => typeof value === 'string' && value.length > 0 && value.length <= maximum;
-const integer = (value: unknown, minimum = 0): value is number => Number.isSafeInteger(value) && (value as number) >= minimum && (value as number) <= 9007199254740990;
+const integer = (value: unknown, minimum = 0): value is number => Number.isSafeInteger(value) && value >= minimum && value <= 9007199254740990;
 
 export function registryPurgeReceiptValid(value: any): value is RegistryPurgeReceipt {
     const fields = value?.v === 2 ? [...FIELDS, 'generation'] : FIELDS;
@@ -112,8 +113,8 @@ export function boundedRegistryPurgeIntent(ops: unknown): RegistryPurgeIntent | 
 function jsonbTextBytes(value: unknown): number {
     if (Array.isArray(value)) return 2 + value.reduce((sum, item) => sum + jsonbTextBytes(item), 0) + 2 * Math.max(0, value.length - 1);
     if (value && typeof value === 'object') {
-        const keys = Object.keys(value);
-        return 2 + keys.reduce((sum, key) => sum + new TextEncoder().encode(JSON.stringify(key)).byteLength + 2 + jsonbTextBytes((value as Record<string, unknown>)[key]), 0) + 2 * Math.max(0, keys.length - 1);
+        const keys = Object.keys(value), fields = fieldsOf(value);
+        return 2 + keys.reduce((sum, key) => sum + new TextEncoder().encode(JSON.stringify(key)).byteLength + 2 + jsonbTextBytes(fields[key]), 0) + 2 * Math.max(0, keys.length - 1);
     }
     return new TextEncoder().encode(JSON.stringify(value)).byteLength;
 }

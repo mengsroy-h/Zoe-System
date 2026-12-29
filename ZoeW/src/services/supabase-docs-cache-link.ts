@@ -1,5 +1,6 @@
 import { elapsedSince } from '../core/elapsed';
 import { SB_DOCS_CACHE_VERSION } from './supabase-docs-cache';
+import { quietFailure, quietly } from '../core/quiet';
 
 export const SB_DOCS_CACHE_LOAD_MAX_MS = 3000;
 export const SB_DOCS_CACHE_FIRST_SAVE_MS = 1500;
@@ -67,7 +68,7 @@ export function createDocsCacheLink(opt: DocsCacheOptions, view: DocsCacheView) 
         };
         timer = setTimeout(() => finish(null), cacheLoadMaxMs);
         try {
-            Promise.resolve((docsCache as DocsCacheStore).load(scope)).then(finish, () => finish(null));
+            Promise.resolve(docsCache?.load(scope)).then(finish, () => finish(null));
         } catch (e) {
             finish(null);
         }
@@ -75,11 +76,11 @@ export function createDocsCacheLink(opt: DocsCacheOptions, view: DocsCacheView) 
 
     const clearDocsCache = () => {
         if (!docsCache) return;
-        try { Promise.resolve(docsCache.clear()).catch(() => {}); } catch (e) {}
+        try { Promise.resolve(docsCache.clear()).catch(quietly('supabase-docs-cache-link')); } catch (e) { quietFailure('supabase-docs-cache-link', e); }
     };
 
     const saveDocsCacheNow = () => {
-        if (view.closed || !view.authed || !cacheScope || !view.serverTenant || view.cursor <= 0 || view.pullStage) return;
+        if (!docsCache || view.closed || !view.authed || !cacheScope || !view.serverTenant || view.cursor <= 0 || view.pullStage) return;
         if (view.syncing) { scheduleCacheSave(); return; }
         const docs: unknown[] = [];
         view.server.forEach((entries, root) => entries.forEach((entry, key) => { if (entry.v !== null) docs.push([root, key, entry.v, entry.s]); }));
@@ -87,10 +88,10 @@ export function createDocsCacheLink(opt: DocsCacheOptions, view: DocsCacheView) 
         const generation = cacheGeneration;
         lastCacheSaveAt = Date.now();
         try {
-            Promise.resolve((docsCache as DocsCacheStore).save(scope, { v: SB_DOCS_CACHE_VERSION, scope, tenant: view.serverTenant, cursor: view.cursor, docs })).then(() => {
+            Promise.resolve(docsCache.save(scope, { v: SB_DOCS_CACHE_VERSION, scope, tenant: view.serverTenant, cursor: view.cursor, docs })).then(() => {
                 if (generation !== cacheGeneration) clearDocsCache();
-            }, () => {});
-        } catch (e) {}
+            }, quietly('supabase-docs-cache-link'));
+        } catch (e) { quietFailure('supabase-docs-cache-link', e); }
     };
 
     function scheduleCacheSave() {

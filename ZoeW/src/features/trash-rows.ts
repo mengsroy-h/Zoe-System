@@ -1,12 +1,10 @@
-import type { DeletedParcelRow, ParcelBarcode } from '../../../domain/parcel';
-import type { TrashGroup } from '../../../features/trash';
-import { dataState } from '../../../core/state';
-import { TRASH_FILTER_META, trashGroupInFilter, trashItemTotals, trashItemCodes } from '../../../features/trash';
-import { TRASH_REASON_META } from '../../../domain/trash-reason';
-import { TRASH_CODES_PREVIEW } from '../../../features/locker';
-import { trashRestoreHalf, trashRowBusy } from '../../../features/restore';
-import { trashRestoreBlockOf, trashZtoTerminalDecision } from '../../../features/zto-final-marks';
-import { barcodeEntriesOf, barcodeReturnBasis, barcodeZtoSigned } from '../../../domain/barcode';
+import type { DeletedParcelRow, ParcelBarcode, ParcelRow } from '../domain/parcel';
+import { dataState } from '../core/state';
+import { TRASH_REASON_META } from '../domain/trash-reason';
+import { trashRestoreHalf, trashRowBusy } from './restore';
+import { trashRestoreBlockOf, trashZtoTerminalDecision } from './zto-final-marks';
+import { barcodeEntriesOf, barcodeReturnBasis, barcodeZtoSigned } from '../domain/barcode';
+import type { TrashReason } from '../domain/trash-reason';
 
 export interface TrashBucket { total: number; count: number; riel: number }
 
@@ -61,8 +59,8 @@ function trashStoredSigned(item: DeletedParcelRow) {
 
 function barcodeStoredReturned(barcode: ParcelBarcode, item: DeletedParcelRow) {
     return Number(barcode?.ztoReturnedAt) > 0
-        && (barcode.ztoReturnedAt as number) >= barcodeReturnBasis(barcode, item.createdAt)
-        && (barcode.ztoReturnedAt as number) > Math.max(Number(barcode.ztoSentOutAt) || 0, Number(barcode.ztoMisplacedAt) || 0);
+        && Number(barcode.ztoReturnedAt) >= barcodeReturnBasis(barcode, item.createdAt)
+        && Number(barcode.ztoReturnedAt) > Math.max(Number(barcode.ztoSentOutAt) || 0, Number(barcode.ztoMisplacedAt) || 0);
 }
 
 function trashStoredReturned(item: DeletedParcelRow) {
@@ -78,7 +76,7 @@ function returnScannedLabel(items: DeletedParcelRow[]) {
 function trashTerminalBadgeKind(item: DeletedParcelRow) {
     const decision = trashZtoTerminalDecision(item);
     if (decision) return decision;
-    if (!['palm', 'cookie'].includes(item.trashMode as string)) return item.trashReason === 'returned' && !trashStoredSigned(item) && trashStoredReturned(item) ? 'returned' : '';
+    if (item.trashMode !== 'palm' && item.trashMode !== 'cookie') return item.trashReason === 'returned' && !trashStoredSigned(item) && trashStoredReturned(item) ? 'returned' : '';
     if (trashStoredSigned(item)) return 'signed';
     if (!trashStoredReturned(item)) return '';
     return item.restoreBlocked === true || item.trashMode === 'palm' && item.trashReason === 'pickup' ? 'signed' : 'returned';
@@ -142,7 +140,7 @@ export function buildTrashRowModel(group: TrashGroup, expandedKeys: ReadonlySet<
         count: group.count,
         total: group.total,
         riel: Math.round(group.total * dataState.exchangeRateRiel),
-        singleId: group.items.length === 1 ? group.items[0].id as string : null,
+        singleId: group.items.length === 1 ? group.items[0].id ?? null : null,
         singleBlock: group.items.length === 1 ? trashRestoreBlockOf(group.items[0]) : '',
         singleExplain: group.items.length === 1 ? restoreExplanation(group.items[0]) : '',
         singleHalf: group.items.length === 1 && trashRestoreHalf(group.items[0]),
@@ -168,3 +166,53 @@ export function buildTrashRowModel(group: TrashGroup, expandedKeys: ReadonlySet<
             : []
     };
 }
+
+export type TrashFilter = '' | keyof typeof TRASH_FILTER_META;
+
+export type TrashGroup = {
+    key: string;
+    reason: TrashReason;
+    phone: string;
+    scanDate: string;
+    time: string;
+    items: DeletedParcelRow[];
+    codes: string[];
+    cod: number;
+    dod: number;
+    count: number;
+    total: number;
+    deletedAt: number;
+};
+
+export const TRASH_FILTER_META = {
+    deducted: { note: 'បង្ហាញតែ ➖ ដក + ត្រឡប់', empty: 'គ្មានកញ្ចប់ «ដក» ឬ «ត្រឡប់» ក្នុងធុងសំរាមទេ' },
+    kept: { note: 'បង្ហាញតែ ✅ យករួច + លុប', empty: 'គ្មានកញ្ចប់ «យករួច» ឬ «លុប» ក្នុងធុងសំរាមទេ' }
+};
+
+export function trashGroupInFilter(group: Pick<TrashGroup, 'reason'>, filter: string) {
+    if (!filter) return true;
+    const meta = TRASH_REASON_META[group && group.reason] || TRASH_REASON_META.delete;
+    return (meta.deducted ? 'deducted' : 'kept') === filter;
+}
+
+export function trashItemTotals(item: ParcelRow | null | undefined) {
+    const entries = barcodeEntriesOf(item && item.barcodes);
+    let cod = 0;
+    let dod = 0;
+    entries.forEach(({ barcode }) => {
+        cod += parseFloat(barcode && barcode.cod) || 0;
+        dod += parseFloat(barcode && barcode.dod) || 0;
+    });
+    return { cod: Math.round(cod * 100) / 100, dod: Math.round(dod * 100) / 100, count: entries.length };
+}
+
+export function trashItemCodes(item: ParcelRow | null | undefined) {
+    const codes: string[] = [];
+    barcodeEntriesOf(item && item.barcodes).forEach(({ barcode }) => {
+        const code = barcode && barcode.code;
+        if (code && codes.indexOf(code) === -1) codes.push(code);
+    });
+    return codes;
+}
+
+export const TRASH_CODES_PREVIEW = 2;

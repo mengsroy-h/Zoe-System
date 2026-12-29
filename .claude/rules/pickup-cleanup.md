@@ -1,7 +1,7 @@
 ---
 paths:
-  - "ZoeW/src/domain/{pickup,pickup-reset-proof,pickup-cleanup-batch,cleanup,clear-claim,restore-claim,snapshot-rows,collected,registry,registry-purge-proof,trash-claim,trash-generation,ledger,barcode,origin-hold,package-count-guard,statistics,time-limits,trash-reason}.ts"
-  - "ZoeW/src/features/{barcode-ops,restore,trash,clear-history,scan-remove,pickup-reset-flow,origin-probe,session,zto-status,stats-modals,package-count-guard}.ts"
+  - "ZoeW/src/domain/{pickup,pickup-reset-proof,pickup-cleanup-batch,cleanup,cleanup-types,cleanup-row,cleanup-journal,cleanup-ledger,cleanup-trash-slot,cleanup-collected,cleanup-recovery,trash-purge,clear-claim,restore-claim,restore-markers,snapshot-rows,collected,registry,registry-purge-proof,trash-claim,trash-generation,ledger,barcode,origin-hold,package-count-guard,statistics,time-limits,trash-reason}.ts"
+  - "ZoeW/src/features/{after-history-sync,barcode-ops,restore,trash,clear-history,scan-remove,pickup-reset-flow,origin-probe,session,zto-status,stats-modals,package-count-guard}.ts"
   - "ZoeW/src/services/{pickup-reset,registry-purge,supabase-batch-rpc,supabase-pickup-reset-rpc,supabase-write-recovery,evidence-retention,trash-generation,zto-shop-sweep,history-write}.ts"
   - "supabase/migrations/**"
   - "firebase-database.rules.json"

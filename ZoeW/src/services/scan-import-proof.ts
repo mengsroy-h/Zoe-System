@@ -1,3 +1,5 @@
+import { fieldsOf, must } from '../core/check';
+
 export const SCAN_IMPORT_CACHE_PREFIX = 'zoew_scan_import_proof_v1:';
 export const SCAN_IMPORT_CACHE_TTL_MS = 3 * 24 * 60 * 60 * 1000;
 export const SCAN_IMPORT_CACHE_MAX = 2000;
@@ -45,7 +47,7 @@ export function scanImportBindingValid(value: unknown): value is ScanImportBindi
 
 export function scanImportBindingMatches(left: unknown, right: unknown): boolean {
     return scanImportBindingValid(left) && scanImportBindingValid(right)
-        && Object.keys(left).every(key => (left as Record<string, unknown>)[key] === (right as Record<string, unknown>)[key]);
+        && Object.keys(left).every(key => fieldsOf(left)[key] === fieldsOf(right)[key]);
 }
 
 export function scanImportCacheEntryValid(value: unknown): value is ScanImportCacheEntry {
@@ -90,7 +92,7 @@ export function createScanImportProofCache(storage: Storage | null | undefined) 
             if (!validStored(key, entry)) throw new Error('Import proof storage malformed');
             const age = ageOf(entry.at, now);
             if (age !== null && age > SCAN_IMPORT_CACHE_TTL_MS) {
-                if (read(key) === raw) (storage as Storage).removeItem(key);
+                if (read(key) === raw) must(storage, 'storage').removeItem(key);
                 if (read(key) !== null) live++;
             } else live++;
         }
@@ -104,7 +106,7 @@ export function createScanImportProofCache(storage: Storage | null | undefined) 
             if (raw === null) return { status: 'absent' };
             const entry = parse(raw);
             if (!validStored(key, entry)) return { status: 'invalid' };
-            if (!Object.keys(candidate).every(field => (candidate as Record<string, unknown>)[field] === (entry.binding as Record<string, unknown>)[field])) return { status: 'absent' };
+            if (!Object.keys(candidate).every(field => fieldsOf(candidate)[field] === fieldsOf(entry.binding)[field])) return { status: 'absent' };
             const age = ageOf(entry.at, now);
             if (age === null) return { status: 'invalid' };
             return age <= SCAN_IMPORT_CACHE_TTL_MS ? { status: 'bound', entry } : { status: 'expired' };
@@ -132,7 +134,7 @@ export function createScanImportProofCache(storage: Storage | null | undefined) 
                     return read(key) === existing ? 'stored' : 'hold';
                 }
                 if (count(now) >= SCAN_IMPORT_CACHE_MAX || read(key) !== null) return 'hold';
-                (storage as Storage).setItem(key, encoded);
+                must(storage, 'storage').setItem(key, encoded);
                 return read(key) === encoded && count(now) <= SCAN_IMPORT_CACHE_MAX && read(key) === encoded ? 'stored' : 'hold';
             } catch (e) { return 'hold'; }
         },
@@ -142,7 +144,7 @@ export function createScanImportProofCache(storage: Storage | null | undefined) 
         },
         clear(): boolean {
             try {
-                for (const key of keys()) (storage as Storage).removeItem(key);
+                for (const key of keys()) must(storage, 'storage').removeItem(key);
                 return keys().length === 0;
             } catch (e) { return false; }
         }

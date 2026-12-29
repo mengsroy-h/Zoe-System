@@ -8,6 +8,8 @@ import { dailyScopeLoaded } from './daily-window';
 import { assertPickupResetApplied, pickupResetBoundReceipt, pickupResetCasOf, pickupResetReceiptMatches } from '../domain/pickup-reset-proof';
 import type { PickupDayView, PickupResetAppliedReceipt } from '../domain/statistics';
 import type { BackendPickupResetRequest, BackendPickupResetResult, BackendReference, BackendResetOwner, BackendSdk, BackendSnapshot, BackendTransactionResult, BackendUpdater, CaughtFailure } from './backend-types';
+import { quietFailure } from '../core/quiet';
+import { failureOf, fieldsOf, must } from '../core/check';
 
 type TxOutcome = 'applied' | 'not-applied' | 'unknown';
 type TxResolution = { outcome: TxOutcome; server: unknown; committed?: unknown };
@@ -63,9 +65,9 @@ export function txCanonical(value: unknown, depth?: number): unknown {
     if (typeof value !== 'object') return value;
     if (level > 64) return null;
     const keys = Array.isArray(value) ? value.map((_, i) => String(i)) : Object.keys(value);
-    const out: Record<string, unknown> = {};
+    const fields = fieldsOf(value), out: Record<string, unknown> = {};
     keys.sort().forEach((key) => {
-        const next = txCanonical((value as Record<string, unknown>)[key], level + 1);
+        const next = txCanonical(fields[key], level + 1);
         if (next !== null) out[key] = next;
     });
     return Object.keys(out).length ? out : null;
@@ -129,7 +131,7 @@ export function txDelay(ms: number) {
 }
 
 export function txReadWasRefused(error: unknown) {
-    const text = String((error && (error as { message?: unknown }).message) || error || '');
+    const text = String((error && failureOf(error).message) || error || '');
     if (/^Transaction outcome read unavailable$/.test(text)) return true;
     const m = /^HTTP (\d{3})$/.exec(text);
     return !!m && Number(m[1]) < 500;
@@ -148,7 +150,7 @@ export async function txResolveOutcome(restUrl: string, sentValue: unknown, prio
             await txDelay(gap);
             if (!current()) break;
         }
-        if ((navigator.onLine as boolean) === false) {
+        if (navigator.onLine === false) {
             gap = TX_OUTCOME_RETRY_GAP_MS;
             continue;
         }
@@ -216,7 +218,7 @@ export function reportTxOutcomeUnknown(restUrl: string, context = 'runTransactio
         const url = new URL(restUrl);
         path = url.pathname;
         origin = url.origin;
-    } catch (e) {}
+    } catch (e) { quietFailure('tx-outcome', e); }
     noteTxOutcomeUnknown(origin, path, context);
 }
 
@@ -239,7 +241,7 @@ export function txTrackResolving(key: string, error: CaughtFailure) {
     }
     entries.add(entry);
     return () => {
-        (open as () => void)();
+        must(open, 'open')();
         const live = txResolvingPaths.get(key);
         if (!live) return;
         live.delete(entry);
@@ -279,7 +281,7 @@ export function txHoldServerValue(sdk: BackendSdk, ref: BackendReference): Promi
             if (typeof off !== 'function') return;
             const stop = off;
             off = null;
-            try { stop(); } catch (e) {}
+            try { stop(); } catch (e) { quietFailure('tx-outcome', e); }
         };
         const finish = (error?: unknown) => {
             if (settled) return;
@@ -367,7 +369,7 @@ function runTransactionLoaded(sdk: BackendSdk, ref: BackendReference, updater: B
     if (updater && updater.txAdvisory === true) {
         return settled.catch((error: CaughtFailure) => {
             if (error && typeof error === 'object' && !/permission[_ ]denied/i.test(String(error.code || error.message))) {
-                try { error.txOutcome = 'not-applied'; } catch (e) {}
+                try { error.txOutcome = 'not-applied'; } catch (e) { quietFailure('tx-outcome', e); }
             }
             throw error;
         });
@@ -388,9 +390,9 @@ function runTransactionLoaded(sdk: BackendSdk, ref: BackendReference, updater: B
                 const committed = 'committed' in resolved ? resolved.committed : resolved.server;
                 return { committed: true, snapshot: txSnapshotOf(ref, committed) as BackendSnapshot, txOutcome: 'applied' };
             }
-            try { (error as NonNullable<CaughtFailure>).txOutcome = resolved.outcome; } catch (e) {}
+            try { (error as NonNullable<CaughtFailure>).txOutcome = resolved.outcome; } catch (e) { quietFailure('tx-outcome', e); }
             if (resolved.outcome === 'unknown' && resolved.server === undefined) {
-                try { (error as NonNullable<CaughtFailure>).txServerUnread = true; } catch (e) {}
+                try { (error as NonNullable<CaughtFailure>).txServerUnread = true; } catch (e) { quietFailure('tx-outcome', e); }
             }
             if (resolved.outcome === 'unknown') reportTxOutcomeUnknown(restUrl);
             throw error;
@@ -476,7 +478,7 @@ export async function executeNativePickupReset(sdk: BackendSdk, ref: BackendRefe
         if (release) release();
         const status = await nativePickupResetRead(ref, bound.original, current, owner);
         if (status.outcome === 'applied') return { committed: true, pickupReset: status.pickupReset, txOutcome: 'applied' };
-        const lostReply = (error as CaughtFailure)?.txOutcome === 'unknown' || /^(?:disconnect|DISCONNECT)$/.test(String((error as CaughtFailure)?.code || (error as CaughtFailure)?.message || ''));
+        const lostReply = failureOf(error).txOutcome === 'unknown' || /^(?:disconnect|DISCONNECT)$/.test(String(failureOf(error).code || failureOf(error).message || ''));
         throw status.atBasis && !lostReply ? resetRefused(error) : resetUnknown(error);
     }
     if (release) release();

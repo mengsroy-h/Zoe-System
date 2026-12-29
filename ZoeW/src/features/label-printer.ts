@@ -6,6 +6,8 @@ import { viewState } from '../core/view-state';
 import { createScratchCanvas } from '../platform/document-io';
 import { createNiimbotClient, labelPrinterSupport, niimbotFastLink, type LabelPrinterSupport } from '../platform/niimbot-transport';
 import { phoneViewMoneyText, type PhoneViewEntry } from './phone-view';
+import { quietFailure, quietly } from '../core/quiet';
+import { failureOf } from '../core/check';
 
 export const LABEL_WIDTH_MM = 48;
 export const LABEL_HEIGHT_MM = 30;
@@ -215,7 +217,7 @@ function setPrinter(patch: Partial<typeof labelPrinterState>) {
 }
 
 function errorText(e: unknown): string {
-    const msg = String((e && (e as { message?: unknown }).message) || e || '');
+    const msg = String((e && failureOf(e).message) || e || '');
     if (/cancel/i.test(msg)) return 'បោះបង់ការជ្រើសម៉ាស៊ីន';
     if (/permission|denied|not allowed/i.test(msg)) return '⚠️ App មិនទាន់មានសិទ្ធិ Bluetooth — សូមអនុញ្ញាតក្នុងការកំណត់ទូរស័ព្ទ';
     if (/disabled|not enabled|bluetooth.*off|(adapter|BLE is) not available/i.test(msg)) return '⚠️ Bluetooth បិទ — សូមបើក Bluetooth ហើយភ្ជាប់ម្តងទៀត';
@@ -238,9 +240,9 @@ const PRINTER_FAULT_TEXT: Readonly<Record<number, string>> = {
 const PRINTER_PHYSICAL_FAULTS: readonly number[] = [1, 2, 3, 4, 7, 8, 16, 27];
 
 function printFaultText(e: unknown): string {
-    const code = Number((e as { reasonId?: unknown } | null | undefined)?.reasonId);
+    const code = Number(failureOf(e).reasonId);
     if (code > 0) return PRINTER_FAULT_TEXT[code] || 'ម៉ាស៊ីនប្រាប់កំហុស ' + code;
-    const msg = String((e as { message?: unknown } | null | undefined)?.message || e || '');
+    const msg = String(failureOf(e).message || e || '');
     if (/channel is closed|timeout|timed out|gatt|not connected|disconnected/i.test(msg)) return 'Bluetooth មិនឆ្លើយ — សូមដាក់ទូរស័ព្ទឱ្យជិតម៉ាស៊ីន';
     return msg;
 }
@@ -292,7 +294,7 @@ export async function connectLabelPrinter(): Promise<void> {
         if (printerRuntime.client !== own || !own.isConnected()) {
             const stillOwn = printerRuntime.client === own;
             if (stillOwn) printerRuntime.client = null;
-            own.disconnect().catch(() => {});
+            own.disconnect().catch(quietly('label-printer'));
             if (!printerRuntime.client) setPrinter({ status: 'off', note: stillOwn ? '🔌 ម៉ាស៊ីនព្រីនបានផ្តាច់' : '' });
             return;
         }
@@ -305,16 +307,16 @@ export async function connectLabelPrinter(): Promise<void> {
             paper: labelPaperText(clientPaper(own)),
             note: ''
         });
-        void niimbotLib().catch(() => {});
+        void niimbotLib().catch(quietly('label-printer'));
     } catch (e) {
         const abandoned = !!client && printerRuntime.client !== client;
         if (client && printerRuntime.client === client) printerRuntime.client = null;
-        if (client) client.disconnect().catch(() => {});
+        if (client) client.disconnect().catch(quietly('label-printer'));
         if (abandoned) {
             if (!printerRuntime.client) setPrinter({ status: 'off' });
             return;
         }
-        setPrinter({ status: /cancel/i.test(String((e as { message?: unknown } | null | undefined)?.message || e)) ? 'off' : 'error', note: errorText(e) });
+        setPrinter({ status: /cancel/i.test(String(failureOf(e).message || e)) ? 'off' : 'error', note: errorText(e) });
     }
 }
 
@@ -322,7 +324,7 @@ export async function disconnectLabelPrinter(): Promise<void> {
     const client = printerRuntime.client;
     printerRuntime.client = null;
     setPrinter({ status: 'off', model: '', deviceName: '', note: '', paper: '', fastAvailable: false });
-    if (client) await client.disconnect().catch(() => {});
+    if (client) await client.disconnect().catch(quietly('label-printer'));
 }
 
 export function resetLabelPrinterSession(): void {
@@ -370,8 +372,8 @@ function prepareAhead(job: LabelJob) {
         if (job.prepared || printerRuntime.jobs.indexOf(job) < 0 || !libLoad) return;
         libLoad.then((lib) => {
             if (job.prepared || printerRuntime.jobs.indexOf(job) < 0) return;
-            try { job.prepared = renderLabel(lib, job.client, job.text); } catch { }
-        }, () => {});
+            try { job.prepared = renderLabel(lib, job.client, job.text); } catch (e) { quietFailure('label-printer', e); }
+        }, quietly('label-printer'));
     }, 0);
 }
 
@@ -505,7 +507,7 @@ async function runQueue(): Promise<void> {
             } catch (e) {
                 const left = batch.slice(progress.done);
                 if (printerRuntime.session === session) for (const job of left) if (job.autoKey) printerRuntime.printed.delete(job.autoKey);
-                const physical = PRINTER_PHYSICAL_FAULTS.includes(Number((e as { reasonId?: unknown } | null | undefined)?.reasonId));
+                const physical = PRINTER_PHYSICAL_FAULTS.includes(Number(failureOf(e).reasonId));
                 const slow = packed && progress.sent && !physical && printerRuntime.client === client && client.isConnected();
                 if (slow && link) {
                     printerRuntime.packFailed = client;

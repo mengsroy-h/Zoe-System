@@ -1,6 +1,6 @@
 import type { ParcelRow } from '../domain/parcel';
 import type { PdfTableView } from '../app/components/PdfPrintArea';
-import type { SheetImportView as SheetImportModel } from '../app/components/sheet/model';
+import type { SheetImportView as SheetImportModel } from '../features/sheet-import-view';
 
 export type { BarcodeListRow } from '../app/components/barcode/BarcodeListContainer';
 export type { CustomerTableView } from '../app/components/customer/CustomerTableBody';
@@ -10,7 +10,7 @@ export type { LockerGridView } from '../app/components/locker/LockerGrid';
 export type { MoreMenuItem } from '../app/components/menu/MoreMenuContent';
 export type { MonthlyReportView } from '../app/components/reports/MonthlyReportBody';
 export type { CardsView, CollectedStatCard, DailyStatCard } from '../app/components/stats/StatsCards';
-export type { TrashSummaryModel, TrashView } from '../app/components/trash/model';
+export type { TrashSummaryModel, TrashView } from '../features/trash-rows';
 export type { ZtoListPreview } from '../app/components/zto/ZtoListSyncBody';
 export type { ZtoBannerView } from '../app/components/zto/ZtoSyncBanner';
 export type { ZtoSyncListView } from '../app/components/zto/ZtoSyncList';

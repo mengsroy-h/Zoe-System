@@ -205,7 +205,7 @@ function appZoneParts(ms) {
                 if (parts.hour === '24') parts.hour = '00';
                 return parts;
             }
-        } catch (e) {}
+        } catch (e) { quietFailure('timezone', e); }
         const shifted = new Date(at + APP_TIME_ZONE_OFFSET_MINUTES * 60000);
         return {
             year: String(shifted.getUTCFullYear()),
@@ -244,6 +244,10 @@ function scanProtocolMoney(value) {
             && Math.round(value * 100) / 100 === value && scanProtocolInteger(Math.round(value * 100));
     }
 
+function isRecord(value) {
+        return typeof value === 'object' && value !== null && !Array.isArray(value);
+    }
+
 function scanOperationValid(value) {
         if (!value || typeof value !== 'object' || Array.isArray(value) || value.v !== 2
             || !/^scan_[a-f0-9]{32}$/.test(value.id) || !scanProtocolText(value.actorUid, 2048)
@@ -270,8 +274,7 @@ function scanRegistryOwner(operation) {
 
 function scanRegistryOwned(value, operation) {
         const expected = scanRegistryOwner(operation);
-        return !!value && typeof value === 'object' && !Array.isArray(value)
-            && Object.keys(value).length === Object.keys(expected).length
+        return isRecord(value) && Object.keys(value).length === Object.keys(expected).length
             && Object.keys(expected).every(key => value[key] === expected[key]);
     }
 
@@ -279,7 +282,7 @@ function scanPendingSlot(row) {
         const marker = row?.scanPending;
         if (marker === undefined || marker === null) return undefined;
         if (!marker || typeof marker !== 'object' || Array.isArray(marker) || Object.keys(marker).length !== 6
-            || !/^scan_[a-f0-9]{32}$/.test(marker.intent) || !scanProtocolText(marker.actorUid, 2048)
+            || typeof marker.intent !== 'string' || !/^scan_[a-f0-9]{32}$/.test(marker.intent) || !scanProtocolText(marker.actorUid, 2048)
             || !scanProtocolText(marker.code, 256) || !scanProtocolInteger(marker.birth, 1)
             || typeof marker.payloadHash !== 'string' || !/^[a-f0-9]{64}$/.test(marker.payloadHash)
             || typeof marker.slot !== 'string' || !/^(0|[1-9][0-9]{0,8})$/.test(marker.slot)) return null;

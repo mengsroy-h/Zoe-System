@@ -376,7 +376,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
             if (broke) break;
             let stuck = await settle();
             if (stuck) {
-                await Promise.all(devices.map((d) => d.page.evaluate(() => { try { window.runScheduledCleanup(); window.resumeInterruptedCleanups(); } catch (e) {} }).catch(() => {})));
+                await Promise.all(devices.map((d) => d.page.evaluate(() => { try { window.runScheduledCleanup(); window.resumeCleanups(); } catch (e) {} }).catch(() => {})));
                 stuck = await settle();
             }
             if (stuck) {

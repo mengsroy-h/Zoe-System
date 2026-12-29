@@ -101,7 +101,7 @@ for (const version of [1, 2]) for (const mode of ['receipt', 'absent', 'partial'
     const db = createSupabaseDatabase({ subscribe: () => () => {}, rpc: async (fn: string, args: any) => {
         calls.push(fn);
         if (fn === 'zoe_now') return Date.now();
-        if (fn === 'zoe_read') { const receipt = actualReceipt(args.p_key, mode, version); return { docs: receipt ? [{ k: args.p_key, v: receipt, s: 1 }] : [], now: Date.now() }; }
+        if (fn === 'zoe_read') { const receipt = actualReceipt(args.p_key, mode, version); return { docs: receipt ? [{ r: args.p_root, k: args.p_key, v: receipt, s: 1 }] : [], now: Date.now() }; }
         if (fn === 'zoe_write_v2') { expect.soft(args.p_expected_tenant).toBe('A'); writes.push(args); return { ok: true, docs: [], now: Date.now() }; }
         return { seq: 1, more: false, reset: true, tenant: 'A', now: Date.now(), rows: [] };
     } } as any, { onListenerError: vi.fn(), onSynced: vi.fn(), onForbidden: vi.fn(), onTxOutcomeUnknown: vi.fn() } as any, { writeJournal: journal });

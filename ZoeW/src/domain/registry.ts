@@ -2,13 +2,15 @@ import { captureConnectionOperation } from '../services/connection-flow';
 import { dataState, firebaseState } from '../core/state';
 import { REGISTRY_RELEASE_QUEUE_MAX, REGISTRY_RELEASE_RETRY_MAX, pendingRegistryReleases } from '../core/clock';
 import { DB_LISTENER_KEY_DELETED, DB_LISTENER_KEY_HISTORY } from '../core/text';
-import { dbListenerViewIsStale } from '../services/db-listeners';
 import { dbOp, retryAsync } from '../services/network';
 import { settlePendingScanClaim } from '../services/scan-pending';
 import { cancelScanOperation, claimScanOperation } from '../services/scan-operation';
-import { canonicalBarcodeRegistryKey } from './barcode-key';
+import { barcodeRegistryKey } from './barcode-key';
 import type { PendingScanHandle } from '../services/scan-pending';
 import type { ParcelRow } from './parcel';
+import { dbListenerViewIsStale } from '../services/listener-health';
+import { quietly } from '../core/quiet';
+export { barcodeRegistryKey } from './barcode-key';
 
 type RegistryRelease = [key: string, entry: { attempts: number }];
 
@@ -17,10 +19,6 @@ export function isBarcodeAlreadyUsed(code: unknown) {
     if (!normalized) return false;
     const matchesCode = (item: ParcelRow) => Array.isArray(item.barcodes) && item.barcodes.some(b => String(b.code || '').trim().toUpperCase() === normalized);
     return dataState.scanHistory.some(matchesCode) || dataState.deletedItems.some(matchesCode);
-}
-
-export function barcodeRegistryKey(code: unknown) {
-    return canonicalBarcodeRegistryKey(code);
 }
 
 export async function claimBarcodeInRegistry(code: string, scanEvidence?: PendingScanHandle | null) {
@@ -97,7 +95,7 @@ export function releaseLateBarcodeClaim(claimPromise: Promise<unknown> | null | 
                 else settlePendingScanClaim(captured, lateClaim, () => releaseBarcodesInRegistry([code]));
             }
         } else if (lateClaim === 'claimed') releaseBarcodesInRegistry([code]);
-    }, () => {});
+    }, quietly('registry'));
     return true;
 }
 

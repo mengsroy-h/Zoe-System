@@ -1,22 +1,20 @@
-import type { MoreMenuItem } from './view-types';
+import type { MoreMenuItem } from '../ui/view-types';
 import type { RefName } from '../app/refs';
 import { commitNow } from '../app/flush';
 import { elementSize, fieldValue, rectOfElement, setFieldValue } from '../app/refs';
 import { dataState, uiState } from '../core/state';
-import { getServerNow } from '../core/clock';
-import { getZoneDateKey } from '../core/timezone';
-import { openViewListModal } from '../features/barcode-ops';
-import { requestPinBeforeClearHistory } from '../features/clear-history';
-import { deleteSingleItem } from '../features/entry-ops';
-import { requestEditExchangeRate, requestEditPhone } from '../features/protected-edits';
-import { getCurrentFilterLabel, openExportDataModal } from '../features/export';
-import { applyCurrentFilter, openMonthlyReportModal } from '../features/monthly-report';
-import { requestPinBeforeConfig } from '../features/pin';
-import { openManualAdjustModal } from '../features/stats-modals';
-import { openRecentlyDeletedModal } from '../features/trash';
-import { moneyEditBlockText } from '../features/data-source';
-import { showToast } from './toast';
-import { requestPinBeforeResetPickup } from '../features/pickup-reset-flow';
+import { openViewListModal } from './barcode-ops';
+import { requestPinBeforeClearHistory } from './clear-history';
+import { deleteSingleItem } from './entry-ops';
+import { requestEditExchangeRate, requestEditPhone } from './protected-edits';
+import { getCurrentFilterLabel, openExportDataModal } from './export';
+import { applyCurrentFilter, openMonthlyReportModal } from './monthly-report';
+import { requestPinBeforeConfig } from './pin';
+import { openManualAdjustModal } from './stats-modals';
+import { openRecentlyDeletedModal } from './trash';
+import { moneyEditBlockText } from './data-source';
+import { showToast } from '../ui/toast';
+import { requestPinBeforeResetPickup } from './pickup-reset-flow';
 
 type MenuAnchor = Element | null | undefined;
 type MenuEvent = { stopPropagation(): void } | null | undefined;
@@ -193,23 +191,4 @@ export function restoreDateFilter(mode: string, date: string) {
     uiState.customFilterDate = date;
 
     applyCurrentFilter();
-}
-
-export function getFilteredDataByDate() {
-    const now = getServerNow();
-    const todayStr = getZoneDateKey(now, 0);
-    const yesterdayStr = getZoneDateKey(now, -1);
-    const dayBeforeStr = getZoneDateKey(now, -2);
-
-    if (uiState.currentFilterMode === 'today') {
-        return dataState.scanHistory.filter(item => item.scanDate === todayStr);
-    } else if (uiState.currentFilterMode === 'yesterday') {
-        return dataState.scanHistory.filter(item => item.scanDate === yesterdayStr);
-    } else if (uiState.currentFilterMode === 'dayBefore') {
-        return dataState.scanHistory.filter(item => item.scanDate === dayBeforeStr);
-    } else if (uiState.currentFilterMode === 'custom') {
-        return dataState.scanHistory.filter(item => item.scanDate === uiState.customFilterDate);
-    } else {
-        return dataState.scanHistory;
-    }
 }

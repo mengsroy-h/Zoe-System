@@ -8,7 +8,7 @@
 > | ឯកសារ | គ្របអ្វី |
 > |---|---|
 > | **`docs/HISTORY.md`** (ឯកសារនេះ) | ការងារមិនទាន់បញ្ចប់ · កំណែ ZoeW `2.50.265` ➜ ឥឡូវ · ការរកឃើញសម័យ React ចាប់ពី 2026-12-14 · **ធាតុថ្មីទាំងអស់សរសេរនៅទីនេះ** |
-> | **[`docs/HISTORY-ARCHIVE.md`](HISTORY-ARCHIVE.md)** | សម័យ **ZoeW vanilla** ៖ ZoeW ≤ `2.37.3` · ZoeKeyGen ≤ `2.20.2` (ដល់ 2026-09-18) · កំណែមុន `2.20.0` · អត្ថបទដែលដកចេញពី `CLAUDE.md` · **ផ្នែក ៦ ៖ សម័យផ្ទេរទៅ React** (ZoeW `2.38.0` ➜ `2.42.11` · parity ឆៅ) · **ផ្នែក ៧ ៖ សម័យ React ដំបូង** (ZoeW `2.43.0` ➜ `2.49.6`) · **អានបានតែមិនបន្ថែមធាតុថ្មី** |
+> | **[`docs/HISTORY-ARCHIVE.md`](HISTORY-ARCHIVE.md)** | **លិបិក្រម**នៃធាតុចាស់ (សម័យ vanilla · ការផ្ទេរទៅ React · ZoeW ≤ `2.50.264` · A1 ➜ A657) ៖ ចំណងជើង · ឈ្មោះអ្នកយាម · លេខបន្ទាត់ទៅ **អត្ថបទពេញក្នុង Git** (ពាក្យបញ្ជាអាន និងរកនៅដើមឯកសារនោះ) |
 > | **archive ផ្នែក ៨** | កំណត់ត្រាកំណែ ZoeW `2.50.0` ➜ `2.50.264` ផ្លាស់ទាំងស្រុងពីផ្នែក ១; ការងារមិនទាន់ផ្ទៀងនៅក្នុង 📌 ដដែល |
 > | **archive ផ្នែក ៩** | ការរកឃើញ 2026-10-03 ➜ 2026-12-13 (A1 ➜ A657) ផ្លាស់ពីផ្នែក ២ ដោយរក្សាលេខ A · ព្រំដែនដែលទទួលស្គាល់ទីនោះនៅមានសុពលភាព |
 >
@@ -53,7 +53,7 @@
 
 - 🧾 **Supabase RPC ក្រុម (`zoe_scan_commit_v2` · `zoe_pickup_cleanup_v1` · A556) — វាស់លើហាងពិត**៖ migration `20261123120000_zoe_pickup_cleanup.sql` និង `20261123170000_zoe_batch_reply_linear.sql` អនុវត្តលើ project `hxcvrugautxohvubwufk` រួចតាម GitHub integration ពេល merge (`list_migrations` 2026-11-23)។ នៅត្រូវវាស់ពេល ZoeW `2.50.228` ដល់ឧបករណ៍ ៖ បញ្ចូល ZTO born-closed ➜ barcode មាន `ztoSignedAt` ភ្លាម · COD/DOD ក្រោមសេនពីបញ្ជី ZTO ចូលជាសេន (A557) · កញ្ចប់ «យករួច» ដល់ពេលចូលធុងសំរាមជាក្រុម ១០ (`zoe_pickup_cleanup_v1`) · ពេល `zoe_scan_commit_v2` លើថ្ងៃធំនៅក្រោម `statement_timeout` 8s (PostgreSQL 17 local មើលផ្នែក ២) · សារ «បណ្តាញឆ្លើយមិនចេញ» មិនជាន់គ្នា។
 - 🇸🇬 **ZTO Palm តាម Singapore (2.50.276 · A701–A736)**៖ ម្ចាស់ធ្វើជំហាន ២–៥ រួច (ផ្លូវ = Singapore តាំងពី 2026-12-17) ➜ នៅបើក ៖ Login ZTO វាយពាក្យសម្ងាត់ម្តង (A1030) · ក្រោយ deploy ZoeKeyGen 2.25.2 (merge រួច) កាតផ្លូវត្រូវបង្ហាញ Netlify ✅ · Singapore ✅ ក្រោយ 🔄 Refresh (A733) · `private.zto_palm_blobs` មិនធំលើស ≈ កញ្ចប់ Sign ៩០ ថ្ងៃ × ~១.២ KB (A730) · GitHub Variable `SUPABASE_URL` (APK) · វាស់ពេល Sign មុន (~4.7 វិ.) និងក្រោយលើហាងពិត · សាកត្រឡប់ទៅ Netlify ហើយស្កេនដោយមិន Login។ ច្បាប់ដែលនៅមានប្រសិទ្ធភាព ៖ ⛔ កុំ rollback Netlify ទៅ deploy មុន PR 478 ឬ Revert PR 478 (A725 · A726) · បន្ថែមហាង Firebase ថ្មីពេលផ្លូវ Singapore ➜ ↩️ មុន ហើយដាក់ `FIREBASE_PROJECT_IDS` ក្នុង Supabase ផង (A727) · ប្តូរ/ដក `ZTO_PROXY_KEYS` ឬ merge PR ដែលប្តូរ `PROBE_NAMES` ➜ ↩️ មុន (A728) · Palm 503 ក្រោយប្តូរ env ពេល Singapore ➜ SQL ក្នុង ZTO-PALM.md (A729)។
-- 🧾 **Supabase Auth — Leaked password protection**៖ advisor security (WARN) លើ `hxcvrugautxohvubwufk` ៖ បើក HaveIBeenPwned ក្នុង Authentication ➜ Password security (ម្ចាស់ធ្វើ · គ្មាន SQL)។
+- 🧾 **Supabase Auth — Leaked password protection**៖ មុខងារនេះមានតែលើ **Pro** ហើយ project `hxcvrugautxohvubwufk` នៅ **Free** ➜ បើកពេលឡើង Pro (`supabase/README.md` «ពេល Upgrade ទៅ Pro»)។
 - 🔐 **ZTO Restore — ហាង Supabase**៖ Palm ផ្ទៀងលើ production រួច (archive ផ្នែក ៩ A573)។ នៅសល់ ៖ (១) ក្រោយ merge ZoeW 2.50.232 · ZoeKeyGen 2.24.57 ពិនិត្យ Supabase ➜ Integrations ➜ GitHub ថា migration `20261126090000_zoe_admin_restore_policy.sql` អនុវត្តរួច មុនបង្កើតហាងថ្មីក្នុង ZoeKeyGen (មុនពេលនោះ ZoeKeyGen បង្ហាញ «Supabase មិនទាន់មានមុខងារនេះ…») (២) mode Cookie hosted មិនទាន់សាក ៖ ហាង Supabase សាកល្បងមួយ ➜ ZoeKeyGen «🔄 ការស្តារ» = ZTO Cookie ➜ ឧបករណ៍ដែល Lookup ជា ZTO Cookie (Blob ស្រស់) ➜ លុបកញ្ចប់សាកល្បងដែល ZTO មិនទាន់ Sign ➜ 🔄 ស្តារ ➜ ត្រលប់ក្នុង history · កញ្ចប់ដែល ZTO Sign រួច ➜ 🔒 · ប្រាក់ថ្ងៃ/ខែ = ផលបូក barcode (៣) ហាង Firebase ៖ `node provision.js restore-policy …` + target Netlify តាម [ZTO setup](zoew/ZTO-SETUP-KH.md#សិទ្ធិស្តារ-palm-និង-cookie-ដែល-db-ផ្ទៀងបាន) មិនទាន់សាកលើ project ពិត។
 - 🧾 **Firebase Business rules និងឧបករណ៍**៖ ផ្ទៀង dry-run/Publish artifact `firebase-database.rules.min.json` លើ project អាជីវកម្មពិត; service account ដែលមានផ្ទៀងបានតែ License Project ហើយ Business projects ឆ្លើយ PERMISSION_DENIED។ Update គ្រប់ tab/PWA/APK ជាក្រុមក្រោយ drain confirmed writes និង backup ដែលម្ចាស់រៀបចំ។ Supabase project ផ្សេងពី «ZoeW» ត្រូវផ្ទៀង migrations ដាច់ដោយឡែក។
 - 🔍 **License cutover**៖ ផ្ទេរគ្រប់ Key/ឧបករណ៍ និងផ្ទៀង signed receipt ជាមួយ Server រួចបិទ legacy ដោយ `legacyProtocolEnabled:false`។ APK gate រក្សាតាមការសម្រេចម្ចាស់គម្រោង; មិនទាន់មានភស្តុតាងបញ្ចប់ការផ្ទេរទាំងអស់។
@@ -108,6 +108,27 @@
 - **Strict mode សកល**៖ ឯកសារជាប់សោ ១២ (ZTO ៧ · កាយវិការ និងរមូរ ៥) និង `src/sw` នៅមិនទាន់ឆ្លង type តឹង ➜ ការដាក់ type លើឯកសារជាប់សោត្រូវការសំណើម្ចាស់គម្រោង មុនបើក global flags។ តំបន់ LOCK គោរពលក្ខខណ្ឌឧបករណ៍ពិតតាម [CLAUDE](../CLAUDE.md); មើល [ផែនការ TypeScript](zoew/TYPESCRIPT.md#២-ផ្លូវតឹងបន្តិចម្តងៗ)។
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
+
+### ZoeW [2.50.329] — 2026-12-30 · 🧹 កូដងាយថែទាំជាងមុន ៩ ជំហាន · ឯកសារចាប់ផ្តើមតូចជាង (ឥរិយាបថ App មិនប្តូរ)
+
+**ZoeW** (`zoew-v592` ➜ `zoew-v593`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ គ្មាន rules · SQL · Function ថ្មី។ លុយ barcode «យករួច» និងសារដែលអ្នកប្រើឃើញនៅដដែល។
+
+- **ឯកសារចាប់ផ្តើម** ៖ `index` 1,500 ➜ 936 kB។ ផ្ទាំងនាំចូល Excel និង 🩺 ផ្ទុកពេលបើក ហើយស្ថិតក្នុង precache ➜ បើកបានពេលគ្មានអ៊ីនធឺណិត។
+- **Source map** ៖ build ផ្ញើទៅ Sentry ពេលមាន `SENTRY_AUTH_TOKEN` រួចលុប `*.map` មុន deploy និងមុនវេច APK។ គ្មាន token ➜ build ដដែលគ្រប់ byte (`ZoeW/scripts/sentry-source-maps.ts`)។
+- **`src/core`** ៖ import ឡើងលើ 66 ➜ 0 · វង់ជុំធំបំផុត 77 ➜ 42 ឯកសារ។
+- **`as`** ៖ 1,489 ➜ 610 (ក្រៅឯកសារជាប់សោ)។ ចម្លើយ RPC របស់ Supabase ឆ្លង `src/services/supabase-wire.ts` ៖ រូបរាងខុស ➜ «មិនស្គាល់» ហើយ journal ផ្ទៀងវិញ។
+- **`src/services/supabase-rtdb.ts`** 1,861 ➜ 115 បន្ទាត់ ៖ `supabase-{rtdb-nodes,refusals,limits,live,session-wait,write-locks,doc-view,companion,journal-rpc,purge-rpc,sync,sync-timers,pull-apply,write-queue,write-outcome,db-reads,db-writes,db-session}.ts`។
+- **`src/domain/cleanup.ts`** 2,090 ➜ 524 បន្ទាត់ ៖ `cleanup-{types,row,journal,ledger,trash-slot,collected,recovery}.ts` · `trash-reason.ts` · `trash-purge.ts`។ តួ function ដដែល ហើយឈ្មោះចាស់នៅ re-export។
+- **`catch` ទទេ** 293 ➜ 0 (ក្រៅឯកសារជាប់សោ) ៖ `quietFailure()` ទុក breadcrumb ក្នុង Sentry ដោយគ្មាន toast។
+- **កូដលុយ** ៖ `src/domain` និងសេវាលុយ ៤ ត្រឡប់លទ្ធផល ឬរាយ `MoneyOutcome` ហើយអក្សរនៅ `src/features/money-messages.ts` តែមួយកន្លែង។
+- **CI** ៖ តេស្តបែងជាក្រុម code ៤ · browser ៣ · Postgres ១។ checker ទាំងអស់នៅរត់ម្តង ហើយ SKIP នៅតែធ្លាក់។ ការនាំចូល Firebase សុទ្ធ ៨ ករណីនៅ code ព្រោះវា fsync បង្កាន់ដៃក្នុង ៣ វិនាទី ហើយមិនអាចដណ្តើម disk ជាមួយ Postgres ពិត។
+- **ឯកសារ** ៖ `CLAUDE.md` 39 ➜ 29 KB (ច្បាប់តាមផ្នែកផ្លាស់ទៅ `.claude/rules/` រួម `docs.md` ថ្មី) · `docs/HISTORY-ARCHIVE.md` 7.2 ➜ 0.46 MB ជាលិបិក្រមទៅអត្ថបទពេញក្នុង Git។
+
+#### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
+
+- អ្នកប្រើមិនឃើញអ្វីប្តូរទេ លើកលែង App បើកជាមួយឯកសារតូចជាង។
+- អ្នកយាមថ្មី ៖ `structure-ratchet.test.ts` ច្បាប់ ៣–៧ · `supabase-wire.test.ts` · `supabase-wire-replies.pg.test.ts` · `money-messages.test.ts` · `sentry-source-maps.test.ts` · eslint បដិសេធ `catch` ទទេ។
+- **ធ្វើដោយដៃ** (ស្រេចចិត្ត) ៖ ដាក់ secret `SENTRY_AUTH_TOKEN` (Sentry Organization Token) ក្នុង Netlify site ZoeW (scope Builds) និង GitHub Environment `android-signing` ➜ Sentry បង្ហាញឈ្មោះឯកសារ និងបន្ទាត់ពិត។
 
 ### ZoeKeyGen [2.25.6] — 2026-12-29 · 🔐 Key សុវត្ថិភាពរាប់ និងរំលឹកតាមស្ថានភាពពិត · 🔄 Firebase ថ្មីមានរបៀបស្តារភ្លាម (A1039 · A1040)
 
@@ -2643,6 +2664,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/modal-nested-scroll-browser.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/money-cookie-network-gate.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/money-cookie-readiness.test.ts` | ផ្នែក ២ | ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/money-messages.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/money-multidevice-oracle.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/money-operation-trace.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/monthly-report-live-view.test.tsx` | — | ផ្នែក ៩ |
@@ -2821,6 +2843,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/second-tap-browser.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/secret-pem-redaction.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/seller-notices.test.tsx` | — | ផ្នែក ៧ |
+| `tools/audit-tools/zoew/tests/sentry-source-maps.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/session-clock-policy.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/session-end-reason.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/session-expiry-race.test.ts` | — | ផ្នែក ៨ |
@@ -2922,6 +2945,8 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/supabase-tx-outcome.test.ts` | — | ផ្នែក ៧ |
 | `tools/audit-tools/zoew/tests/supabase-unsent-tx.test.ts` | — | ផ្នែក ៧ |
 | `tools/audit-tools/zoew/tests/supabase-update-contract.test.ts` | ផ្នែក ២ | ផ្នែក ៨ |
+| `tools/audit-tools/zoew/tests/supabase-wire-replies.pg.test.ts` | ផ្នែក ១ | — |
+| `tools/audit-tools/zoew/tests/supabase-wire.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/supabase-write-bad-body.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/supabase-write-recovery.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/supabase-write-retry-backoff.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |

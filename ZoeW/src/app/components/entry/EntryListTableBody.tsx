@@ -13,7 +13,7 @@ export interface EntryListRow {
 }
 
 export function EntryListTableBody() {
-    const rows = useStoreFields(uiState, ENTRY_LIST_FIELDS).entryListView as EntryListRow[] | null;
+    const rows = useStoreFields(uiState, ENTRY_LIST_FIELDS).entryListView;
     if (!rows || !rows.length) return null;
     return (
         <>

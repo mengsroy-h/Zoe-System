@@ -4,7 +4,7 @@ import { pickPhoneSuggestion } from '../../behaviors/phone-search';
 
 export function PhoneSuggestList() {
     useStore(uiState);
-    const items = (uiState.phoneSuggestItems || []) as { phone: string; packages: number }[];
+    const items = (uiState.phoneSuggestItems || []);
     const active = uiState.phoneSuggestActiveIndex;
     return (
         <>

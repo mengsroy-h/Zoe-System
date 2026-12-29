@@ -16,6 +16,9 @@ import { remindUnfinishedRestoresSoon } from './network';
 import { watchFirebaseWebsocket, firebaseWebsocketIsBlocked, FIREBASE_WEBSOCKET_BLOCKED_TEXT } from './firebase-websocket-observation';
 import { resumeZtoStatusSweep, noteConnectionTransition, refreshLiveToasts, runSessionExpiryCheck, retryPendingActivation } from '../core/app-calls';
 import type { BackendDatabase, BackendReference, BackendSdk, CaughtFailure } from './backend-types';
+import { DB_LIVENESS_PROBE_PATH, DB_LIVENESS_PROBE_TIMEOUT_MS } from './listener-health';
+import { quietFailure, quietly } from '../core/quiet';
+import { must } from '../core/check';
 
 export const RECONNECT_FORCE_MIN_GAP_MS = 3000;
 
@@ -37,10 +40,6 @@ export const DB_LISTENER_RETRY_MIN_GAP_MS = 3000;
 
 export const DB_LISTENER_PROGRESS_GRACE_MS = 20000;
 
-export const DB_LIVENESS_PROBE_PATH = 'zoew_barcode_registry/__zoew_liveness__';
-
-export const DB_LIVENESS_PROBE_TIMEOUT_MS = 10000;
-
 export const DB_LIVENESS_IDLE_MS = 55000;
 
 export const DB_LIVENESS_RESUME_HIDDEN_MS = 30000;
@@ -57,11 +56,11 @@ function dbLivenessWaitOverdue(startedAt: number) {
 }
 
 export function connectionLooksOnline() {
-    return firebaseState.isDatabaseConnected && (navigator.onLine as boolean) !== false && !firebaseState.dbListenersFailed;
+    return firebaseState.isDatabaseConnected && navigator.onLine !== false && !firebaseState.dbListenersFailed;
 }
 
 export function connectionIsSettlingIn() {
-    if (firebaseState.isDatabaseConnected || (navigator.onLine as boolean) === false) return false;
+    if (firebaseState.isDatabaseConnected || navigator.onLine === false) return false;
     if (firebaseState.firebaseSdkUnavailable) return false;
     return firebaseState.reconnectWatchdogAttempt < CONNECTING_GRACE_ATTEMPTS;
 }
@@ -72,7 +71,7 @@ export function renderConnectionStatus() {
     const transportOnline = connectionLooksOnline() && viewState.connectionPhase !== 'unavailable';
     const pendingData = transportOnline && ['syncing', 'recovering', 'blocked'].includes(viewState.connectionPhase);
     const online = transportOnline && !pendingData;
-    const reconnecting = !online && firebaseState.isDatabaseConnected && firebaseState.dbListenersFailed && (navigator.onLine as boolean) !== false;
+    const reconnecting = !online && firebaseState.isDatabaseConnected && firebaseState.dbListenersFailed && navigator.onLine !== false;
     const settling = !online && !reconnecting && connectionIsSettlingIn();
     const prevStatus = viewState.connectionStatus;
     viewState.connectionStatus = online ? 'online' : ((reconnecting || settling || pendingData) ? 'connecting' : 'offline');
@@ -109,7 +108,7 @@ export function forceDatabaseReconnect() {
             firebaseState.networkJustReturned = false;
             firebaseState.fb.goOffline(firebaseState.db);
         }
-    } catch (e) {}
+    } catch (e) { quietFailure('connection', e); }
     try { firebaseState.fb.goOnline(firebaseState.db); } catch (e) { return false; }
     return true;
 }
@@ -120,7 +119,7 @@ export function scheduleReconnectWatchdog() {
     const step = RECONNECT_WATCHDOG_STEPS_MS[Math.min(firebaseState.reconnectWatchdogAttempt, RECONNECT_WATCHDOG_STEPS_MS.length - 1)];
     firebaseState.reconnectWatchdogTimer = setTimeout(() => {
         firebaseState.reconnectWatchdogTimer = null;
-        if (firebaseState.isDatabaseConnected || (navigator.onLine as boolean) === false) { clearReconnectWatchdog(); return; }
+        if (firebaseState.isDatabaseConnected || navigator.onLine === false) { clearReconnectWatchdog(); return; }
         firebaseState.reconnectWatchdogAttempt++;
         renderConnectionStatus();
         forceDatabaseReconnect();
@@ -130,8 +129,8 @@ export function scheduleReconnectWatchdog() {
 
 export function nudgeDatabaseConnection() {
     if (!firebaseState.fb || !firebaseState.db || typeof firebaseState.fb.goOnline !== 'function') return;
-    if (firebaseState.isDatabaseConnected) { try { firebaseState.fb.goOnline(firebaseState.db); } catch (e) {} return; }
-    if ((navigator.onLine as boolean) === false) return;
+    if (firebaseState.isDatabaseConnected) { try { firebaseState.fb.goOnline(firebaseState.db); } catch (e) { quietFailure('connection', e); } return; }
+    if (navigator.onLine === false) return;
     forceDatabaseReconnect();
     scheduleReconnectWatchdog();
 }
@@ -143,12 +142,12 @@ function pendingDatabaseViewsAreProgressing() {
 
 export function databaseLivenessProbeAllowed() {
     if (!firebaseState.fb || !firebaseState.db || typeof firebaseState.fb.get !== 'function' || typeof firebaseState.fb.ref !== 'function') return false;
-    if (!firebaseState.isDatabaseConnected || (navigator.onLine as boolean) === false) return false;
+    if (!firebaseState.isDatabaseConnected || navigator.onLine === false) return false;
     return !pendingDatabaseViewsAreProgressing();
 }
 
 export function noteDatabaseLinkUnresponsive(reason?: string) {
-    if (!firebaseState.isDatabaseConnected || (navigator.onLine as boolean) === false) return false;
+    if (!firebaseState.isDatabaseConnected || navigator.onLine === false) return false;
     if (elapsedSince(firebaseState.lastDbLivenessCycleAt) < DB_LIVENESS_CYCLE_MIN_GAP_MS) return false;
     if (!canCycleDatabaseConnection() || !forceDatabaseReconnect()) return false;
     firebaseState.lastDbLivenessCycleAt = Date.now();
@@ -163,7 +162,7 @@ export function probeDatabaseLiveness(reason?: string): Promise<boolean | null> 
     firebaseState.dbLivenessProbe = null;
     if (!databaseLivenessProbeAllowed()) return Promise.resolve(null);
     const probeDb = firebaseState.db as BackendDatabase;
-    const probeSdk = firebaseState.fb as BackendSdk;
+    const probeSdk = must(firebaseState.fb, 'fb');
     const probeConnectionRef = firebaseState.dbRefConnected as BackendReference;
     const probeTransportEpoch = typeof probeSdk.connectionEpoch === 'function' ? probeSdk.connectionEpoch(probeConnectionRef) : null;
     const probeAuthEpoch = firebaseState.authGeneration;
@@ -218,7 +217,7 @@ export function setupConnectionRecovery() {
         ztoState.ztoStatusFailStreak = 0;
         resumeZtoStatusSweep();
         if (window.ZoeLicense && typeof ZoeLicense.syncServerTime === 'function') {
-            ZoeLicense.syncServerTime().catch(() => {});
+            ZoeLicense.syncServerTime().catch(quietly('connection'));
         }
         requestServerClockRefresh();
     };
@@ -294,15 +293,15 @@ export function handleInfoListenerError(err: unknown, pathKey?: string) {
     firebaseState.infoListenersFailed = true;
     if (!pathKey || pathKey === INFO_LISTENER_KEY_CONNECTED) firebaseState.isDatabaseConnected = false;
     renderConnectionStatus();
-    if ((navigator.onLine as boolean) !== false) scheduleReconnectWatchdog();
+    if (navigator.onLine !== false) scheduleReconnectWatchdog();
     scheduleInfoListenerRecovery();
 }
 
 export function detachInfoListeners() {
     firebaseState.infoListenerGeneration++;
     if (!firebaseState.fb) return;
-    if (firebaseState.dbRefConnected) { try { firebaseState.fb.off(firebaseState.dbRefConnected); } catch (e) {} }
-    if (firebaseState.dbRefServerTimeOffset) { try { firebaseState.fb.off(firebaseState.dbRefServerTimeOffset); } catch (e) {} }
+    if (firebaseState.dbRefConnected) { try { firebaseState.fb.off(firebaseState.dbRefConnected); } catch (e) { quietFailure('connection', e); } }
+    if (firebaseState.dbRefServerTimeOffset) { try { firebaseState.fb.off(firebaseState.dbRefServerTimeOffset); } catch (e) { quietFailure('connection', e); } }
 }
 
 export function attachInfoListeners() {
@@ -347,18 +346,18 @@ export function attachInfoListeners() {
             const synced = await library.syncServerTime({ priority: true });
             if (!synced || !current() || library !== window.ZoeLicense) return;
             acceptVerifiedTime(library);
-        } catch (e) {} finally {
+        } catch (e) { quietFailure('connection', e); } finally {
             timeSyncPending = false;
             if (timeSyncAgain && current()) requestServerClockRefresh();
         }
     };
     const observeNativeTime = (lineReturned = false) => {
-        try { acceptVerifiedTime(window.ZoeLicense); } catch (e) {}
+        try { acceptVerifiedTime(window.ZoeLicense); } catch (e) { quietFailure('connection', e); }
         if (lineReturned) requestServerClockRefresh();
         else serverClockIsTrustworthy();
     };
     setServerClockRefresh(() => {
-        if (!current() || (navigator.onLine as boolean) === false) return;
+        if (!current() || navigator.onLine === false) return;
         if (native) void syncVerifiedTime();
         else forceDatabaseReconnect();
     });
@@ -381,7 +380,7 @@ export function attachInfoListeners() {
             resumePendingScanOperations();
             resumePriceOperations();
             remindUnfinishedRestoresSoon();
-        } else if ((navigator.onLine as boolean) !== false) {
+        } else if (navigator.onLine !== false) {
             scheduleReconnectWatchdog();
         }
         renderConnectionStatus();
@@ -394,8 +393,7 @@ export function attachInfoListeners() {
         if (!current()) return;
         noteInfoListenerAlive(INFO_LISTENER_KEY_OFFSET);
         if (native) { observeNativeTime(); return; }
-        const val = snap.val() as number;
-        if (!snap.serverClockSample || !acceptServerClockOffset(val, snap.serverClockSample, false)) return;
+        if (!snap.serverClockSample || !acceptServerClockOffset(snap.val(), snap.serverClockSample, false)) return;
         if (typeof window.ZoeLicense?.setServerTimeSample === 'function') window.ZoeLicense.setServerTimeSample(snap.serverClockSample);
         retryActivationWithSample(snap.serverClockSample);
         if (firebaseState.sessionExpiryCheck === 'unverified') void runSessionExpiryCheck();

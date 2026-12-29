@@ -3,10 +3,11 @@ import { ledgerAppliedDelta, ledgerDeltaWithClamp, ledgerLatestMonths, ledgerOpR
 import { dbOp } from './network';
 import { monthlyRootMutation } from './scan-operation';
 import { txReadServerValue, txRestUrl } from './tx-outcome';
-import { showToast } from '../core/app-calls';
+import { tellMoneyOutcome } from '../core/app-calls';
 import type { LedgerMap } from '../domain/ledger';
 import type { LedgerBucketView, LedgerTotals } from '../domain/statistics';
 import type { BackendSdk, BackendUpdateProof, CaughtFailure, LiveBackend } from './backend-types';
+import { failureOf } from '../core/check';
 
 type AdjustRecord = LedgerBucketView | null | undefined;
 type AdjustOp = { p: string[]; v?: { '.sv'?: { increment?: unknown } } | null };
@@ -81,8 +82,8 @@ export async function commitManualAdjustment(scanDate: string, cod: number, dod:
             return { ok: whole };
         } catch (error) {
             if (!current()) return { ok: false, stale: true };
-            if (!sent || (error as CaughtFailure)?.txOutcome === 'not-applied' || (error as CaughtFailure)?.code === 'write_journal_unavailable') return { ok: false };
-            if (!/permission[_ ]denied/i.test(String((error as CaughtFailure)?.code || (error as CaughtFailure)?.message))) return { ok: false, pending: true };
+            if (!sent || failureOf(error).txOutcome === 'not-applied' || failureOf(error).code === 'write_journal_unavailable') return { ok: false };
+            if (!/permission[_ ]denied/i.test(String(failureOf(error).code || (error as CaughtFailure)?.message))) return { ok: false, pending: true };
         }
     }
     return { ok: false };
@@ -95,11 +96,7 @@ export async function reportUnsavedAdjustment(ops: unknown[]) {
     if (!named) return;
     const saved = await txReadServerValue(txRestUrl(sdk.ref(db, DAILY_ROOT + named.p[1]))).catch(() => null);
     if (firebaseState.db !== db || firebaseState.authGeneration !== authGeneration || ledgerTokenSeen(saved, named.p[3])) return;
-    const typed = [['codDollar', 'COD ', '$'], ['dodDollar', 'DOD ', '$'], ['totalCount', 'កញ្ចប់ ', '']].flatMap(([field, label, unit]) => {
-        const change = Number(day.find((op) => op.p[2] === field)?.v?.['.sv']?.increment) || 0;
-        const size = unit ? Math.abs(change).toFixed(2) : String(Math.abs(change));
-        return Number(size) ? [label + (change < 0 ? '-' : '+') + unit + size] : [];
-    });
+    const changeOf = (field: string) => Number(day.find((op) => op.p[2] === field)?.v?.['.sv']?.increment) || 0;
     if (window.ZoeErrors) ZoeErrors.capture(new Error('Interrupted manual adjustment refused by the server'), { zone: 'money', context: 'reportUnsavedAdjustment', scanDate: named.p[1] });
-    showToast(`⚠️ ការកែប្រែស្ថិតិថ្ងៃ ${named.p[1]}${typed.length ? ' (' + typed.join(' · ') + ')' : ''} មិនបានរក្សាទុកទេ — Server មិនទទួល (ឧ. ចំនួនដែលដកលើសចំនួនដែលមាន)។ សូមពិនិត្យស្ថិតិថ្ងៃនោះ ហើយកែម្ដងទៀតបើនៅត្រូវការ។`);
+    tellMoneyOutcome({ kind: 'adjustment-refused', day: named.p[1], cod: changeOf('codDollar'), dod: changeOf('dodDollar'), count: changeOf('totalCount') });
 }

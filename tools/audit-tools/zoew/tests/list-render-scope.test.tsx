@@ -19,7 +19,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const rowRenders = vi.hoisted(() => ({ n: 0 }));
 
-vi.mock('../../../../ZoeW/src/core/action-registry', () => ({
+vi.mock('../../../../ZoeW/src/app/action-registry', () => ({
     ACTION_REGISTRY: {},
     ACTION_NAMES: [],
     lookupAction: () => () => {}
@@ -264,7 +264,6 @@ describe('ទិសផ្ទុយ ៖ ការប្រែពិតត្រ�
     });
 });
 
-
 describe('ចំនួនកញ្ចប់នៅទំព័រស្កេន', () => {
     it('លេខមួយមានកញ្ចប់ច្រើន៖ រាប់ Barcode ទាំងបើកនិងយករួច មិនរាប់ជួរអតិថិជន', () => {
         mountPages();
@@ -303,7 +302,6 @@ describe('ចំនួនកញ្ចប់នៅទំព័រស្កេន'
         expect(document.querySelectorAll('#entryListTableBody tr')).toHaveLength(200);
     });
 });
-
 
 describe('panel-motion fixture៖ ប្រតិទិនថេរ តែចលនា និង timer ដើរពិត', () => {
     const beforeMidnight = Date.parse('2026-10-30T16:59:54.642Z');

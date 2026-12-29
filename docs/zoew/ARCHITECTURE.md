@@ -49,16 +49,20 @@ ZoeW ប្រើ React + TypeScript ក្នុង `src/**` សម្រាប
 
 ### ទិសនៃ import
 
+- `src/core` **មិន import កូដណាមួយពីស្រទាប់លើវា**។ អនុញ្ញាតតែ `import type` (បាត់ពេល build) តាមបញ្ជី `CORE_TYPES` ក្នុង `structure-ratchet.test.ts`។
 - `src/domain` និង `src/services` **មិន import ឡើងលើ** ទៅ `src/app` · `src/features` · `src/ui`។ រូបមន្ត ថេរ និង state ដែលប្រើរួម រស់នៅស្រទាប់ក្រោម។
 - អ្វីដែលស្រទាប់ក្រោមត្រូវហៅពីលើ (សារ · ការគូរ · PIN · សាលក្រម ZTO) ជាធាតុមាន type ក្នុង `src/core/app-calls.ts`។ `connectAppCalls()`
   (`src/app/lifecycle/app-calls.ts`) ចុះឈ្មោះតារាងទាំងមូលក្នុង `main.tsx` មុន render។ អ្នកហៅមើលឃើញ `showToast(…)` ធម្មតា។
+- កូដលុយ (`src/domain` និង `price-operation` · `manual-adjust` · `scan-pending` · `scan-operation` ក្នុង `src/services`) **មិនសរសេរសារ toast** ៖ វាត្រឡប់លទ្ធផល
+  ឬពេលលទ្ធផលមកដល់ក្រោយ function ចប់ (ការសរសេរនៅផ្ទៃក្រោយ) រាយ `tellMoneyOutcome({ kind: … })`។ ប្រភេទលទ្ធផលទាំងអស់នៅ `src/core/money-outcome.ts`
+  ហើយអក្សរខ្មែរដែលអ្នកប្រើឃើញនៅ `src/features/money-messages.ts` តែមួយកន្លែង។ អ្នកយាម ៖ ច្បាប់ ៦ នៃ `structure-ratchet.test.ts` · `money-messages.test.ts`។
 - មិនទាន់ចុះឈ្មោះ ➜ ការហៅ throw និងរាយការណ៍ ហើយ `initFirebase()` ឈប់មុនអាន Config ➜ គ្មាន Database ➜ គ្មានការសម្អាត ឬការសរសេរលុយ។
-- លើកលែងតែមួយ ៖ `src/services/palm-sign-transport.ts` import ៦ ឯកសារពី `src/features` ព្រោះ Sign ប្រើច្បាប់បិទ barcode និងឯកសារ ZTO ជាប់សោដោយផ្ទាល់។
+- លើកលែងតែមួយ ៖ `src/services/palm-sign-transport.ts` import ៥ ឯកសារពី `src/features` ព្រោះ Sign ប្រើច្បាប់បិទ barcode និងឯកសារ ZTO ជាប់សោដោយផ្ទាល់។
   បញ្ជី និងហេតុផលម្តងមួយ ៖ `SERVICES_UPWARD` ក្នុង `structure-ratchet.test.ts` (រួញបាន តែរីកមិនបាន)។
 
-⛔ **វដ្ត import ក្នុងស្រទាប់ `src/features` ត្រូវបានទទួលយក** ៖ function នៃដែនមុខងារផ្សេងៗហៅគ្នាទៅវិញទៅមក។ ESM ដោះស្រាយវដ្តនៃ *function declaration* បានត្រឹមត្រូវ
+⛔ **វដ្ត import ក្នុងស្រទាប់ `src/features` ត្រូវបានទទួលយក តែរីកមិនបាន** ៖ function នៃដែនមុខងារផ្សេងៗហៅគ្នាទៅវិញទៅមក។ ESM ដោះស្រាយវដ្តនៃ *function declaration* បានត្រឹមត្រូវ
 (hoisting) ហើយ bundler រៀបលំដាប់ឲ្យ។ ការបំបែកវដ្តដោយបង្កើតស្រទាប់សិប្បនិម្មិត
-នឹងផ្លាស់ទីកូដដោយគ្មានហេតុផលអាជីវកម្ម ➜ ហានិភ័យដោយគ្មានផលចំណេញ។
+នឹងផ្លាស់ទីកូដដោយគ្មានហេតុផលអាជីវកម្ម ➜ ហានិភ័យដោយគ្មានផលចំណេញ។ ទំហំវដ្តនីមួយៗចាក់សោក្នុង `structure-ratchet.test.ts` (`LOOPS`) ៖ វដ្តថ្មី ឬវដ្តដែលធំជាង ➜ ក្រហម; រួញបាន ➜ បន្ថយលេខ។ ឯកសារជាប់សោ (ZTO · កាយវិការ) កាន់វដ្តធំបំផុតភាគច្រើន។
 
 ---
 
@@ -116,6 +120,8 @@ ZoeW ប្រើ React + TypeScript ក្នុង `src/**` សម្រាប
 - **សំបកស្នូល** (`cache.addAll` — atomic) ៖ `index.html` · `guide.html` ·
   bundle និង CSS ដែលមាន hash · helper · engine ស្កេន
 - **សំបកស្រេចចិត្ត** ៖ SheetJS · manifest · រូបតំណាង
+- **ឯកសារពេលបើក App** ៖ `index` (អេក្រង់) · `engine` (លុយ និងទិន្នន័យ ៖ core · domain · services · platform) · `react`។ ផ្ទាំង «នាំចូល Excel» និង
+  «ពិនិត្យសុខភាព» ផ្ទុកពេល App ទំនេរ (`src/app/later-screens.ts`) ហើយនៅក្នុងសំបក offline ដដែល។ កម្រិតទំហំ ៖ `bundle-split.test.ts`។
 - **សំបក backend** ៖ chunk `supabase-backend` (`__BACKEND_SHELL__`) ដំឡើងតែពេល cache មុនធ្លាប់ប្រើវា ➜ ហាង Firebase មិនទាញវា
 - ⛔ `.map` **មិនចូល cache** (វាធំ ហើយមានតែ devtools ទេដែលសុំ)
 - រាល់ការទាញដែលចាក់ចូល cache (install · ធ្វើឲ្យស្រស់ · cache miss) ប្រើ `cache: 'no-cache'` ➜ HTTP cache ចាស់លើឧបករណ៍មិនពុល
@@ -129,7 +135,7 @@ ZoeW ប្រើ React + TypeScript ក្នុង `src/**` សម្រាប
 ## ៦. ចុះបញ្ជីសកម្មភាព
 
 សកម្មភាពដែល React ហៅតាម `onAct()` ឆ្លង `lookupAction()` ដែលអនុញ្ញាតតែ function ក្នុង
-`ACTION_REGISTRY` (`src/core/action-registry.ts`)។ ចុះបញ្ជីនេះកែដោយដៃ ហើយ import function ពី module ម្ចាស់របស់វា;
+`ACTION_REGISTRY` (`src/app/action-registry.ts`)។ ចុះបញ្ជីនេះកែដោយដៃ ហើយ import function ពី module ម្ចាស់របស់វា;
 `ACTION_NAMES` ដេរីវេពី key របស់ចុះបញ្ជី។ `data-act` ជា attribute សម្រាប់ពិពណ៌នា និងការវាស់។
 
 TypeScript ផ្ទៀង import ពេល build។ ឈ្មោះសកម្មភាពដែលមិនស្គាល់ត្រូវបដិសេធពេលរត់;

@@ -11,14 +11,14 @@ vi.mock('../../../../ZoeW/src/features/biometric', async (original) => ({ ...(aw
 vi.mock('../../../../ZoeW/src/features/zto-status', async (original) => ({ ...(await original<any>()), scheduleZtoStatusSweep: vi.fn() }));
 vi.mock('../../../../ZoeW/src/features/zto-palm-login', async (original) => ({ ...(await original<any>()), refreshZtoPalmSession: vi.fn() }));
 import { refTo, setFieldValue, fieldValue } from '../../../../ZoeW/src/app/refs';
-import { lookupAction } from '../../../../ZoeW/src/core/action-registry';
+import { lookupAction } from '../../../../ZoeW/src/app/action-registry';
 import { modalIsOpen, registerModalMeta, setModalDisplay, unregisterModalMeta } from '../../../../ZoeW/src/core/modals';
 import { dataState, firebaseState, securityState, uiState } from '../../../../ZoeW/src/core/state';
 import { viewState } from '../../../../ZoeW/src/core/view-state';
 import { cancelPinEntryFlow } from '../../../../ZoeW/src/features/config';
 import { saveNewSecurityPin, verifySecurityPin } from '../../../../ZoeW/src/features/pin';
 import { saveEditedBarcodePrice } from '../../../../ZoeW/src/features/barcode-ops';
-import { moreMenuEditPhone, moreMenuExchangeRate } from '../../../../ZoeW/src/ui/more-menu';
+import { moreMenuEditPhone, moreMenuExchangeRate } from '../../../../ZoeW/src/features/more-menu';
 import { BarcodeListContainer } from '../../../../ZoeW/src/app/components/barcode/BarcodeListContainer';
 import { HistoryRow } from '../../../../ZoeW/src/app/components/history/HistoryRow';
 import { mount, step, unmount } from './native/react-harness';

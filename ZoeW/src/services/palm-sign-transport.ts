@@ -4,12 +4,14 @@ import { barcodeSignIdentity } from '../domain/barcode';
 import { addZtoIdentityHeader, buildLookupRequestHeaders } from '../features/lookup-api';
 import { applyBarcodeCloseChange } from '../features/barcode-ops';
 import { deviceCloserKey } from '../features/device-info';
-import { scheduleZtoFinalMarks } from '../features/zto-final-marks';
 import { setZtoPickupVerdict, ztoSignedTimeMillis } from '../features/zto-status';
 import { ZTO_BRANCH_UNSET_TEXT, palmRefreshHeld, ztoBranchUnsetReason } from '../features/zto-palm-login';
 import { resolveNativeApiUrl, ztoIdentityTargetTrusted } from '../platform/native';
 import { decryptLookupSecret } from './crypto';
-import type { LookupConfig, LookupReply, MaybeLookupConfig, PalmAccount } from './lookup-types';
+import type { LookupConfig, LookupReply, MaybeLookupConfig } from './lookup-types';
+import { scheduleZtoFinalMarks } from '../core/app-calls';
+import { quietly } from '../core/quiet';
+import { fieldsOf } from '../core/check';
 
 export const PALM_KEY_REFUSED_TEXT = 'Server មិនទទួលសោភ្ជាប់ ZoeW របស់ទូរស័ព្ទនេះ។ បើក ☰ ➜ API ស្វែងរកអតិថិជន ➜ 🔐 ZTO ហើយវាយ «🔑 សោភ្ជាប់ ZoeW» ម្ដងទៀត។';
 
@@ -68,14 +70,14 @@ async function rememberConnectionSecret(slot: { key: object; enc: string }, secr
 }
 
 export function palmSignConnectionKeyNow(cfg: MaybeLookupConfig): string | undefined {
-    const slot = connectionSlot(cfg);
-    if (!slot || typeof (cfg as LookupConfig).url !== 'string') return '';
+    const slot = connectionSlot(cfg), { url: address, headerName, palmAccount } = fieldsOf(cfg);
+    if (!slot || typeof address !== 'string') return '';
     const digest = connectionSecrets.get(slot.key)?.get(slot.enc);
     if (digest === undefined) return undefined;
     let base = '';
-    try { const url = new URL(resolveNativeApiUrl((cfg as LookupConfig).url), window.location.href); base = url.origin + url.pathname; } catch { return ''; }
-    const site = (cfg as LookupConfig).palmAccount && typeof ((cfg as LookupConfig).palmAccount as PalmAccount).siteCode === 'string' ? ((cfg as LookupConfig).palmAccount as { siteCode: string }).siteCode.trim() : '';
-    return digest ? JSON.stringify(['palm-sign-connection', base, String((cfg as LookupConfig).headerName || '').trim().toLowerCase(), digest, site]) : '';
+    try { const url = new URL(resolveNativeApiUrl(address), window.location.href); base = url.origin + url.pathname; } catch { return ''; }
+    const { siteCode } = fieldsOf(palmAccount), site = typeof siteCode === 'string' ? siteCode.trim() : '';
+    return digest ? JSON.stringify(['palm-sign-connection', base, String(headerName || '').trim().toLowerCase(), digest, site]) : '';
 }
 
 export async function palmSignConnectionKey(cfg: MaybeLookupConfig): Promise<string> {
@@ -85,14 +87,13 @@ export async function palmSignConnectionKey(cfg: MaybeLookupConfig): Promise<str
     return palmSignConnectionKeyNow(cfg) ?? '';
 }
 
-
 export async function headersFor(cfg: LookupConfig) {
     const identityHeaders: Record<string, string> = {};
     const slot = connectionSlot(cfg);
     const [headers]: [Record<string, string>, unknown] = await Promise.all([buildLookupRequestHeaders(cfg), addZtoIdentityHeader(cfg, identityHeaders)]);
     const secret = slot && typeof cfg.headerName === 'string' ? headers[cfg.headerName] : '';
     if (slot && typeof secret === 'string' && secret && securityState.lookupSecretKey === slot.key && palmSignConnectionKeyNow(cfg) === undefined) {
-        void rememberConnectionSecret(slot, secret).catch(() => {});
+        void rememberConnectionSecret(slot, secret).catch(quietly('palm-sign-transport'));
     }
     return { ...headers, ...identityHeaders };
 }
@@ -162,7 +163,7 @@ export function recordPalmSignResult(...args: Parameters<typeof recordSigned>) {
     const barcode = item?.barcodes?.find((row) => row.code === code);
     const identity = expectedIdentity ?? (barcode ? barcodeSignIdentity(item, barcode) : undefined);
     const result = owner.tail.then(() => recordSigned(itemId, code, current, identity, signedAt, ownSign));
-    owner.tail = result.then(() => {}, () => {});
+    owner.tail = result.then(() => {}, quietly('palm-sign-transport'));
     return result;
 }
 
@@ -187,7 +188,6 @@ export function palmPhotoConfirmed(out: LookupReply | null | undefined, job: { c
         && proof.barcode === job.code && proof.requestId === job.requestId && /^[a-f0-9]{64}$/.test(job.originalSHA256 || '')
         && proof.originalSHA256 === job.originalSHA256;
 }
-
 
 export async function palmOriginalFingerprint(barcode: string, requestId: string, signMan: string, photo: string) {
     const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify([barcode, requestId, signMan.trim(), photo])));

@@ -87,8 +87,8 @@ async function build() {
     ({ Window } = await import(pathToFileURL(path.join(DEPS, 'happy-dom/lib/index.js')).href));
     const entry = [
         "export { createSupabaseSdk } from './ZoeW/src/services/supabase-sdk';",
-        "export { acceptLocalAuthSession } from './ZoeW/src/services/local-logout-intent';",
-        "export { loginBackendScope } from './ZoeW/src/services/backend-scope';",
+        "export { acceptLocalAuthSession } from './ZoeW/src/core/local-logout-intent';",
+        "export { loginBackendScope } from './ZoeW/src/core/backend-scope';",
         "export { createSupabaseTransport } from './ZoeW/src/services/supabase-transport';",
         "export { withConnectionOwnership,captureConnectionOperation,connectionFlowSnapshot } from './ZoeW/src/services/connection-flow';",
         "export { appLocalStore,appSessionStore } from './ZoeW/src/core/storage';",
@@ -292,7 +292,7 @@ function readMigrationManifest() {
 function loadNativeContract() {
     const file = path.join(ROOT, 'tools/audit-tools/emu/pickup-reset-applied-sdk-test.js'), source = fs.readFileSync(file, 'utf8');
     const sourceHash = crypto.createHash('sha256').update(source).digest('hex');
-    if (sourceHash !== 'f24fa2fb3ca33e20df0ab5a3eda07bb4ea8941ee11db438e35e5d4ff4f36dfb5') throw new Error('native counterpart changed; independently review matched contract before accepting it');
+    if (sourceHash !== 'd503cf96114437790394e857a9ef2fe6713afec5085f1602d257143b422772e5') throw new Error('native counterpart changed; independently review matched contract before accepting it');
     const nodes = [], env = {}, parse = require(path.join(DEPS, 'acorn')).parse;
     function walk(node) { if (!node || typeof node !== 'object') return; if (node.type) nodes.push(node);
         for (const value of Object.values(node)) { if (Array.isArray(value)) value.forEach(walk); else if (value?.type) walk(value); } }

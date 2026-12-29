@@ -8,9 +8,9 @@ import { performLogin, logoutApp, setupAuthListener } from '../../../../ZoeW/src
 import { proceedAfterLogin } from '../../../../ZoeW/src/features/license';
 import { setFieldValue } from '../../../../ZoeW/src/app/refs';
 import { showLoginModalWithPrefill, clearRememberedSession } from '../../../../ZoeW/src/features/session';
-import { createLocalLogoutIntentStore, localAuthSessionCurrent, localLogoutIntent } from '../../../../ZoeW/src/services/local-logout-intent';
+import { createLocalLogoutIntentStore, localAuthSessionCurrent, localLogoutIntent } from '../../../../ZoeW/src/core/local-logout-intent';
 import { showLiveToast } from '../../../../ZoeW/src/ui/toast';
-import { loginBackendScope } from '../../../../ZoeW/src/services/backend-scope';
+import { loginBackendScope } from '../../../../ZoeW/src/core/backend-scope';
 
 vi.mock('../../../../ZoeW/src/features/license', () => ({ proceedAfterLogin: vi.fn() }));
 vi.mock('../../../../ZoeW/src/features/license-invitations', () => ({
@@ -36,7 +36,7 @@ vi.mock('../../../../ZoeW/src/features/trash', () => ({ renderRecentlyDeleted: v
 vi.mock('../../../../ZoeW/src/services/db-listeners', () => ({ detachDatabaseListeners: vi.fn(), resetDbListenerHealthState: vi.fn(), updateRecentPhonesList: vi.fn() }));
 vi.mock('../../../../ZoeW/src/ui/toast', () => ({ showToast: vi.fn(), showLiveToast: vi.fn(), refreshLiveToasts: vi.fn() }));
 vi.mock('../../../../ZoeW/src/app/refs', () => ({ setFieldValue: vi.fn() }));
-vi.mock('../../../../ZoeW/src/core/action-registry', () => ({ lookupAction: vi.fn() }));
+vi.mock('../../../../ZoeW/src/app/action-registry', () => ({ lookupAction: vi.fn() }));
 
 const turn = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
 const deferred = <T>() => {
@@ -467,7 +467,6 @@ describe('login/logout callbacks own their actual App auth and backend', () => {
   });
 });
 
-
 function foreignInitialAuthIntent() {
   const values = new Map<string, string>();
   return createLocalLogoutIntentStore(appLocalStore, {
@@ -520,7 +519,6 @@ it('owned credential login supersedes startup proof while its initial SDK callba
   expect(localLogoutIntent.blocked(scope, user.uid)).toBe(false);
 });
 
-
 it('a changed raw Config cannot refresh a pending initial Auth proof during listener reattachment', () => {
   let publish!: (user: any) => void;
   const auth = firebaseState.auth, user = { uid: 'pending-config-owner' }; setPartialBackendFixtureValue(auth, "currentUser", user);
@@ -533,7 +531,6 @@ it('a changed raw Config cannot refresh a pending initial Auth proof during list
   expect(proceedAfterLogin).not.toHaveBeenCalled();
   expect(firebaseState.sessionExpiryCheck).toBe('signed-out');
 });
-
 
 it('an initial unacknowledged logout cannot become implicit admission when a foreign tab only acknowledges its token', () => {
   let publish!: (user: any) => void;

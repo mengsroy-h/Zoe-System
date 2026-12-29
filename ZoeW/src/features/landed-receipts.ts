@@ -4,7 +4,6 @@ import { sessionVerificationRequired } from '../core/session-verification';
 import { dataState } from '../core/state';
 import { pickupPendingSummary, readPickupJournal } from '../domain/pickup';
 import { connectionFlowSnapshot } from '../services/connection-flow';
-import { dbListenerViewIsStale } from '../services/db-listeners';
 import { captureTrashGenerationOwner, trashGenerationOwnerCurrent, type TrashGenerationOwner } from '../services/trash-generation';
 import { clearClearHistoryFinalization, noteClearReceipt, storedClearReceipts } from './clear-history';
 import { restoreInFlight, saveRestoreClaim, storedRestoreClaims } from './restore';
@@ -12,6 +11,9 @@ import { readRestoreServerNode } from '../services/server-node';
 import { activeRestoreClaims, clearRestoreFinalization } from '../domain/restore-claim';
 import type { BackendFinalization } from '../services/backend-types';
 import type { ParcelRow } from '../domain/parcel';
+import { dbListenerViewIsStale } from '../services/listener-health';
+import { quietly } from '../core/quiet';
+import { must } from '../core/check';
 
 type StoredReceipt = { token?: unknown; scope?: unknown; finals?: unknown[] };
 type OwedReceipt = StoredReceipt & { token: string };
@@ -31,7 +33,7 @@ async function settleRestore(id: string, claim: OwedReceipt, owner: TrashGenerat
         || pickupPendingSummary().reasons.includes('storage-unavailable')) return;
     if (await readRestoreServerNode(owner.sdk, owner.db, 'zoew_recently_deleted_cod_dod/' + id) !== null) return;
     const receipt = claim.finals?.length ? await readRestoreServerNode<{ token?: unknown; finalizedAt?: unknown }>(owner.sdk, owner.db, 'zoew_restore_finalizations/' + id) : null;
-    if (receipt?.token === claim.token && (claim.finals as unknown[]).includes((receipt as { finalizedAt?: unknown }).finalizedAt)) await clearRestoreFinalization(id, claim.token, current);
+    if (receipt?.token === claim.token && must(claim.finals, 'finals').includes(receipt.finalizedAt)) await clearRestoreFinalization(id, claim.token, current);
     if (!current() || restoreInFlight.has(id) || storedRestoreClaims()[id]?.token !== claim.token) return;
     saveRestoreClaim(id, null);
     if (activeRestoreClaims.get(id)?.token === claim.token) activeRestoreClaims.delete(id);
@@ -60,7 +62,7 @@ export async function settleLandedReceipts() {
     try {
         for (const [settle, owed] of [[settleRestore, restores], [settleClear, clears]] as const) for (const [id, claim] of owed) {
             if (!quiet()) return;
-            await settle(id, claim, owner, current).catch(() => {});
+            await settle(id, claim, owner, current).catch(quietly('landed-receipts'));
         }
     } finally { landedReceiptsSettling = false; }
 }

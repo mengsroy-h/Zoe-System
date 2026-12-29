@@ -15,7 +15,7 @@ const DAY = '2026-10-01', MONTH = '2026-10';
 const SUPABASE_FIXTURE_USERNAME = 'f03_checker';
 const SUPABASE_FIXTURE_EMAIL = SUPABASE_FIXTURE_USERNAME + '@users.zoew.invalid';
 const SOURCE_FILES = ['ZoeW/src/domain/registry-purge-proof.ts', 'ZoeW/src/services/registry-purge.ts',
-    'ZoeW/src/services/native-write-recovery.ts', 'ZoeW/src/services/supabase-rtdb.ts', 'ZoeW/src/services/supabase-write-slot.ts', 'ZoeW/src/services/supabase-server-clock.ts', 'ZoeW/src/services/supabase-docs-cache-link.ts', 'ZoeW/src/services/supabase-realtime-link.ts', 'ZoeW/src/services/supabase-batch-rpc.ts', 'ZoeW/src/services/supabase-pickup-reset-rpc.ts', 'ZoeW/src/services/supabase-transaction.ts', 'ZoeW/src/services/supabase-write-recovery.ts', 'ZoeW/src/services/supabase-sdk.ts',
+    'ZoeW/src/services/native-write-recovery.ts', 'ZoeW/src/services/supabase-rtdb.ts', 'ZoeW/src/services/supabase-write-slot.ts', 'ZoeW/src/services/supabase-server-clock.ts', 'ZoeW/src/services/supabase-docs-cache-link.ts', 'ZoeW/src/services/supabase-realtime-link.ts', 'ZoeW/src/services/supabase-batch-rpc.ts', 'ZoeW/src/services/supabase-pickup-reset-rpc.ts', 'ZoeW/src/services/supabase-transaction.ts', 'ZoeW/src/services/supabase-write-recovery.ts', 'ZoeW/src/services/supabase-companion.ts', 'ZoeW/src/services/supabase-db-reads.ts', 'ZoeW/src/services/supabase-db-session.ts', 'ZoeW/src/services/supabase-db-writes.ts', 'ZoeW/src/services/supabase-doc-view.ts', 'ZoeW/src/services/supabase-journal-rpc.ts', 'ZoeW/src/services/supabase-limits.ts', 'ZoeW/src/services/supabase-live.ts', 'ZoeW/src/services/supabase-pull-apply.ts', 'ZoeW/src/services/supabase-purge-rpc.ts', 'ZoeW/src/services/supabase-refusals.ts', 'ZoeW/src/services/supabase-rtdb-nodes.ts', 'ZoeW/src/services/supabase-session-wait.ts', 'ZoeW/src/services/supabase-sync-timers.ts', 'ZoeW/src/services/supabase-sync.ts', 'ZoeW/src/services/supabase-write-locks.ts', 'ZoeW/src/services/supabase-write-outcome.ts', 'ZoeW/src/services/supabase-write-queue.ts', 'ZoeW/src/services/supabase-sdk.ts',
     'ZoeW/src/services/supabase-transport.ts', 'ZoeW/src/services/connection-flow.ts', 'ZoeW/src/services/write-journal.ts',
     'ZoeW/src/services/tx-outcome.ts', 'firebase-database.rules.json'];
 const clone = value => JSON.parse(JSON.stringify(value));
@@ -644,8 +644,8 @@ async function bootstrap(base) {
         "export { withTransactionOutcomeResolution } from './ZoeW/src/services/tx-outcome';",
         "export { nativeWriteRecoveryState } from './ZoeW/src/services/native-write-recovery';",
         "export { createSupabaseSdk } from './ZoeW/src/services/supabase-sdk';",
-        "export { acceptLocalAuthSession } from './ZoeW/src/services/local-logout-intent';",
-        "export { loginBackendScope } from './ZoeW/src/services/backend-scope';",
+        "export { acceptLocalAuthSession } from './ZoeW/src/core/local-logout-intent';",
+        "export { loginBackendScope } from './ZoeW/src/core/backend-scope';",
         "export { createSupabaseTransport } from './ZoeW/src/services/supabase-transport';",
         "export { SB_OPS_PER_WRITE } from './ZoeW/src/services/supabase-rtdb';",
         "export { boundedRegistryPurgeIntent, registryPurgeIntent, registryPurgeBindingHash, registryPurgeReceiptMatches } from './ZoeW/src/domain/registry-purge-proof';",

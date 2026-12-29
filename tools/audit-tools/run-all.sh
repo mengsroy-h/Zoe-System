@@ -11,6 +11,7 @@
 #   RUNALL_RESUME=1        រត់ checker ដែលមិនទាន់ PASS ពេញលេញ លើ tree ដដែល
 #   RUNALL_ONLY=a,b        រត់តែ checker ដែលមានឈ្មោះ (ស្លាក ឬ tools/audit-tools/<ឈ្មោះ>.js)
 #   RUNALL_SHARD=k/n       រត់តែផ្នែកទី k ក្នុង n (CI ៖ job ស្របគ្នាលើ runner ច្រើន · ផ្នែកទាំង n រួមគ្នា = បញ្ជីពេញ)
+#   RUNALL_GROUP=code|browser|postgres  រត់តែក្រុមមួយ (CI ៖ browser និង Postgres មាន job ដាច់ដោយឡែក · ក្រុមទាំង៣ រួមគ្នា = បញ្ជីពេញ)
 #   CHECKER_TIMEOUT=N     កំណត់ដោយផ្ទាល់សម្រាប់គ្រប់ checker; លំនាំដើម 300s, money matrix RTDB 2400s / Supabase 3000s
 RUNALL_CALLER_PWD="$PWD"
 BASE="${1:-}"
@@ -320,6 +321,28 @@ runall_lane() {
     esac
 }
 
+# ក្រុម CI ៖ postgres (Postgres embedded ពិត) · browser (Chromium ពិត) · code (អ្វីផ្សេង)។ ដេរីវេពីប្រភព checker ដូច `runall_lane`
+# ➜ checker ថ្មីចូលក្រុមត្រូវដោយគ្មានបញ្ជីដៃ។ checker ដែលប្រើទាំងពីរ ស្ថិតក្នុង postgres។
+RUNALL_GROUPS='code browser postgres'
+runall_group() {
+    local s a part=''
+    s="$(runall_script_of "$@")"
+    if [ "$s" = tools/audit-tools/zoew-suite-test.js ]; then
+        for a in "$@"; do case "$a" in --part=*) part="${a#--part=}" ;; esac; done
+        case "$part" in 2/9|8/9) printf browser ;; 9/9) printf postgres ;; *) printf code ;; esac
+        return
+    fi
+    # runner នេះបើក `import-paired-sdk-test.js` ក្នុង process កូន ➜ ប្រភពវាផ្ទាល់មិនបង្ហាញ harness ទេ។ `--provider=native` គឺ
+    # RTDB emulator តែម្ខាង (SQL UNRUN) ហើយត្រូវសរសេរបង្កាន់ដៃចុះ disk (fsync) ក្នុង ៣ វិនាទី ➜ ⛔ កុំដាក់ក្បែរ Postgres
+    # ពិត ដែល fsync រាល់ transaction លើ disk តែមួយ (`RECEIPT_TIMEOUT` ក្លែង) · គ្មាន `native` = ប្រើ Postgres។
+    if [ "$s" = tools/audit-tools/emu/import-paired-ci-runner.js ]; then
+        for a in "$@"; do [ "$a" = --provider=native ] && { printf code; return; }; done
+        printf postgres
+    elif [ -n "$s" ] && grep -q 'createPgHarness' "$s" 2>/dev/null; then printf postgres
+    elif [ -n "$s" ] && grep -q 'chromium\.launch(' "$s" 2>/dev/null; then printf browser
+    else printf code; fi
+}
+
 J_KIND=(); J_LABEL=(); J_CMD=(); J_LANE=(); J_ID=(); J_TIMEOUT=()
 J_ST=(); J_V=(); J_TEXT=(); J_MS=(); J_SHOW=(); J_SPID=()
 declare -A RS_V=() RS_TEXT=() RS_MS=()
@@ -458,7 +481,8 @@ runall_select() {  # RUNALL_ONLY · RUNALL_RESUME ➜ J_ST[i] = hdr | queue | do
             return 2
         fi
     fi
-    RUNALL_MINE=()
+    RUNALL_MINE=(); RUNALL_INGROUP=()
+    if [ -n "${RUNALL_GROUP:-}" ]; then runall_group_pick || return 2; fi
     if [ -n "${RUNALL_SHARD:-}" ]; then runall_shard_pick || return 2; fi
     if [ "$resume" = 1 ]; then
         if [ -z "$RUNALL_STATE" ]; then echo "*** FAIL *** RUNALL_RESUME=1 តែ RUNALL_STATE ទទេ (បិទ)"; return 2; fi
@@ -474,7 +498,7 @@ runall_select() {  # RUNALL_ONLY · RUNALL_RESUME ➜ J_ST[i] = hdr | queue | do
         append=1
     else
         runall_state_read
-        [ -n "${RUNALL_ONLY:-}${RUNALL_SHARD:-}" ] && [ "$RS_HASHES" = "$RUNALL_TREE_HASH" ] && append=1
+        [ -n "${RUNALL_ONLY:-}${RUNALL_SHARD:-}${RUNALL_GROUP:-}" ] && [ "$RS_HASHES" = "$RUNALL_TREE_HASH" ] && append=1
     fi
     if [ -n "$RUNALL_STATE" ] && [ "$append" = 0 ]; then
         mkdir -p "$(dirname "$RUNALL_STATE")" 2>/dev/null
@@ -486,7 +510,8 @@ runall_select() {  # RUNALL_ONLY · RUNALL_RESUME ➜ J_ST[i] = hdr | queue | do
     for ((i = 0; i < n; i++)); do
         label="${J_LABEL[$i]}"
         if [ "${J_KIND[$i]}" = hdr ]; then J_ST[$i]=hdr; continue; fi
-        if { [ -n "${RUNALL_ONLY:-}" ] && [ -z "${RUNALL_WANT[$i]:-}" ]; } || { [ -n "${RUNALL_SHARD:-}" ] && [ -z "${RUNALL_MINE[$i]:-}" ]; }; then
+        if { [ -n "${RUNALL_ONLY:-}" ] && [ -z "${RUNALL_WANT[$i]:-}" ]; } || { [ -n "${RUNALL_SHARD:-}" ] && [ -z "${RUNALL_MINE[$i]:-}" ]; } \
+            || { [ -n "${RUNALL_GROUP:-}" ] && [ -z "${RUNALL_INGROUP[$i]:-}" ]; }; then
             J_ST[$i]=off
             [ "$resume" = 1 ] && [ -n "${RS_V[$label]:-}" ] && J_ST[$i]=carried
         elif [ "$resume" = 1 ] && [ "${RS_V[$label]:-}" = PASS ]; then
@@ -594,18 +619,38 @@ declare -A RUNALL_LABEL_HINTS=(
     ["money-guardian 5/7"]=242
     ["money-guardian 6/7"]=242
     ["money-guardian 7/7"]=242
-    ["zoew-suite 1/7 (ZoeW React ៖ tsc · lint · vitest 1/6 · android)"]=150
-    ["zoew-suite 2/7 (ZoeW React ៖ build · sw · smoke · native · rules)"]=224
-    ["zoew-suite 3/7 (ZoeW React ៖ vitest 2/6)"]=120
-    ["zoew-suite 4/7 (ZoeW React ៖ vitest 3/6)"]=150
-    ["zoew-suite 5/7 (ZoeW React ៖ vitest 4/6)"]=150
-    ["zoew-suite 6/7 (ZoeW React ៖ vitest 5/6)"]=140
-    ["zoew-suite 7/7 (ZoeW React ៖ vitest 6/6)"]=140
+    ["zoew-suite 1/9 (ZoeW React ៖ tsc · lint · vitest កូដ 1/6 · android)"]=190
+    ["zoew-suite 2/9 (ZoeW React ៖ build · sw · smoke · native · rules)"]=224
+    ["zoew-suite 3/9 (ZoeW React ៖ vitest កូដ 2/6)"]=120
+    ["zoew-suite 4/9 (ZoeW React ៖ vitest កូដ 3/6)"]=120
+    ["zoew-suite 5/9 (ZoeW React ៖ vitest កូដ 4/6)"]=120
+    ["zoew-suite 6/9 (ZoeW React ៖ vitest កូដ 5/6)"]=120
+    ["zoew-suite 7/9 (ZoeW React ៖ vitest កូដ 6/6)"]=120
+    ["zoew-suite 8/9 (ZoeW React ៖ vitest browser)"]=90
+    ["zoew-suite 9/9 (ZoeW React ៖ vitest Postgres)"]=90
 )
 # ── RUNALL_SHARD=k/n ៖ បែងចែក checker តាមពេលវាស់ មិនមែនតាមចំនួន ───────────────────────
 # ⛔ បញ្ជី + hints ថេរ (script និងស្លាក sub-suite) ជា input តែមួយ ៖ មិនប្រើ state · nproc · RUNALL_JOBS។
 # គំរូ lane CI ២/browser ១/emu ១/excl ម្នាក់ឯង រៀប checker យឺតមុនទៅ shard ដែលបញ្ចប់មុន។
 # ពេលប៉ាន់ស្មានមិនមែនពេលដែលបានវាស់លើការបែងចែកថ្មីទេ; CI បៃតងត្រូវការផ្នែកទាំង n បៃតង។
+runall_group_pick() {  # RUNALL_GROUP ➜ RUNALL_INGROUP[i]
+    local i
+    case " $RUNALL_GROUPS " in *" $RUNALL_GROUP "*) ;; *)
+        echo "*** FAIL *** RUNALL_GROUP ត្រូវជា ${RUNALL_GROUPS// / | } — ទទួល «${RUNALL_GROUP}»"
+        return 1 ;;
+    esac
+    RUNALL_INGROUP=()
+    for ((i = 0; i < ${#J_KIND[@]}; i++)); do
+        [ "${J_KIND[$i]}" = hdr ] && continue
+        eval "set -- ${J_CMD[$i]}"
+        [ "$(runall_group "$@")" = "$RUNALL_GROUP" ] && RUNALL_INGROUP[$i]=1
+    done
+    if [ "${#RUNALL_INGROUP[@]}" -eq 0 ]; then
+        echo "*** FAIL *** RUNALL_GROUP ៖ ក្រុម «${RUNALL_GROUP}» គ្មាន checker"
+        return 1
+    fi
+    return 0
+}
 runall_shard_pick() {  # RUNALL_SHARD ➜ RUNALL_MINE[i] · RUNALL_SHARD_LOAD (ពេល wall ប៉ាន់ស្មាន វិ.)
     local k n i w h plan shard load index
     local -A hints=()
@@ -629,6 +674,7 @@ runall_shard_pick() {  # RUNALL_SHARD ➜ RUNALL_MINE[i] · RUNALL_SHARD_LOAD (�
     if ! plan=$(set -o pipefail
         for ((i = 0; i < ${#J_KIND[@]}; i++)); do
             [ "${J_KIND[$i]}" = hdr ] && continue
+            [ -n "${RUNALL_GROUP:-}" ] && [ -z "${RUNALL_INGROUP[$i]:-}" ] && continue
             w="${RUNALL_LABEL_HINTS[${J_LABEL[$i]}]:-}"
             [ -z "$w" ] && [ -n "${J_ID[$i]}" ] && w="${hints[${J_ID[$i]}]:-}"
             if [ -z "$w" ]; then case "${J_LANE[$i]}" in emu) w=15 ;; browser) w=12 ;; *) w=2 ;; esac; fi
@@ -914,7 +960,7 @@ runall_drain() {  # រត់បញ្ជីទាំងមូល ➜ 0 · ប�
     runall_owned_init || { rm -rf "$RUNALL_DIR"; return 1; }
     # ⛔ ការជ្រើស (SHARD · ONLY · RESUME) ជារបស់ run-all នេះតែប៉ុណ្ណោះ ៖ checker កូនដែលរត់ម៉ាស៊ីននេះខាងក្នុង (hang-guard ·
     #    runall-runner-test) ទទួលវា ➜ fixture ត្រូវបែងចែកចោល ➜ ធ្លាក់តែលើ CI ជាផ្នែក (runall-runner-test ៧ខ)
-    export -n RUNALL_SHARD RUNALL_ONLY RUNALL_RESUME
+    export -n RUNALL_SHARD RUNALL_GROUP RUNALL_ONLY RUNALL_RESUME
     runall_order
     RUNALL_COMPLETED=0; RUNALL_PROGRESS_TOTAL=${#RUNALL_ORDER[@]}
     local timeout_note="${CHECKER_TIMEOUT}s/checker"
@@ -972,7 +1018,7 @@ runall_places() {
         listed=1
     done
     [ "$listed" = 1 ] || return 0
-    RUNALL_PLACES="$(RUNALL_SHARD="${RUNALL_SHARD:-}" node "$RUNALL_REPORT" "$RUNALL_DIR" "${ZOE_REPO_ROOT:-$PWD}" 2>&1)" \
+    RUNALL_PLACES="$(RUNALL_SHARD="${RUNALL_GROUP:+$RUNALL_GROUP }${RUNALL_SHARD:-}" node "$RUNALL_REPORT" "$RUNALL_DIR" "${ZOE_REPO_ROOT:-$PWD}" 2>&1)" \
         || RUNALL_PLACES="   📍 រាយកន្លែងកំហុសមិនបាន ៖ ${RUNALL_PLACES##*$'\n'}"
     return 0
 }
@@ -1017,9 +1063,9 @@ runall_summary() {  # សេចក្តីសង្ខេប ៖ ពេល · F
     done
     if [ "$off" -gt 0 ]; then
         if [ -n "${RUNALL_SHARD_N:-}" ]; then
-            echo "⚠️  មិនពេញលេញ ៖ វាស់ $((total - off))/${total} checker (RUNALL_SHARD ${RUNALL_SHARD_K}/${RUNALL_SHARD_N} · ទម្ងន់ ~${RUNALL_SHARD_LOAD}s${RUNALL_ONLY:+ · RUNALL_ONLY}) — tree បៃតងតែពេលផ្នែកទាំង ${RUNALL_SHARD_N} បៃតង"
+            echo "⚠️  មិនពេញលេញ ៖ វាស់ $((total - off))/${total} checker (RUNALL_SHARD ${RUNALL_SHARD_K}/${RUNALL_SHARD_N}${RUNALL_GROUP:+ · ក្រុម ${RUNALL_GROUP}} · ទម្ងន់ ~${RUNALL_SHARD_LOAD}s${RUNALL_ONLY:+ · RUNALL_ONLY}) — tree បៃតងតែពេលផ្នែកទាំង ${RUNALL_SHARD_N}${RUNALL_GROUP:+ នៃក្រុមទាំង៣ (${RUNALL_GROUPS})} បៃតង"
         else
-            echo "⚠️  មិនពេញលេញ ៖ វាស់ $((total - off))/${total} checker (RUNALL_ONLY) — នេះមិនមែនភស្តុតាងថា tree បៃតងទេ"
+            echo "⚠️  មិនពេញលេញ ៖ វាស់ $((total - off))/${total} checker (${RUNALL_GROUP:+ក្រុម ${RUNALL_GROUP}${RUNALL_ONLY:+ · }}${RUNALL_ONLY:+RUNALL_ONLY}) — នេះមិនមែនភស្តុតាងថា tree បៃតងទេ"
         fi
         if [ "$fail" -eq 0 ] && { [ "$partial" -gt 0 ] || [ "$skip" -gt 0 ]; }; then
             echo "⚠️  មិនពេញលេញ ៖ មាន checker មិនទាន់វាស់ពេញ  ($pass ពេញលេញ, $partial មួយផ្នែក, រំលង $skip)"
@@ -1230,13 +1276,15 @@ run "write-stall-guard" node tools/audit-tools/write-stall-guard-test.js
 run "stall-lock-release" node tools/audit-tools/stall-lock-release-test.js
 run "locker-claim-guard" node tools/audit-tools/locker-claim-guard-test.js
 run "stale-clear-claim" node tools/audit-tools/stale-clear-claim-test.js
-run "zoew-suite 1/7 (ZoeW React ៖ tsc · lint · vitest 1/6 · android)" node tools/audit-tools/zoew-suite-test.js --part=1/7
-run "zoew-suite 2/7 (ZoeW React ៖ build · sw · smoke · native · rules)" node tools/audit-tools/zoew-suite-test.js --part=2/7
-run "zoew-suite 3/7 (ZoeW React ៖ vitest 2/6)" node tools/audit-tools/zoew-suite-test.js --part=3/7
-run "zoew-suite 4/7 (ZoeW React ៖ vitest 3/6)" node tools/audit-tools/zoew-suite-test.js --part=4/7
-run "zoew-suite 5/7 (ZoeW React ៖ vitest 4/6)" node tools/audit-tools/zoew-suite-test.js --part=5/7
-run "zoew-suite 6/7 (ZoeW React ៖ vitest 5/6)" node tools/audit-tools/zoew-suite-test.js --part=6/7
-run "zoew-suite 7/7 (ZoeW React ៖ vitest 6/6)" node tools/audit-tools/zoew-suite-test.js --part=7/7
+run "zoew-suite 1/9 (ZoeW React ៖ tsc · lint · vitest កូដ 1/6 · android)" node tools/audit-tools/zoew-suite-test.js --part=1/9
+run "zoew-suite 2/9 (ZoeW React ៖ build · sw · smoke · native · rules)" node tools/audit-tools/zoew-suite-test.js --part=2/9
+run "zoew-suite 3/9 (ZoeW React ៖ vitest កូដ 2/6)" node tools/audit-tools/zoew-suite-test.js --part=3/9
+run "zoew-suite 4/9 (ZoeW React ៖ vitest កូដ 3/6)" node tools/audit-tools/zoew-suite-test.js --part=4/9
+run "zoew-suite 5/9 (ZoeW React ៖ vitest កូដ 4/6)" node tools/audit-tools/zoew-suite-test.js --part=5/9
+run "zoew-suite 6/9 (ZoeW React ៖ vitest កូដ 5/6)" node tools/audit-tools/zoew-suite-test.js --part=6/9
+run "zoew-suite 7/9 (ZoeW React ៖ vitest កូដ 6/6)" node tools/audit-tools/zoew-suite-test.js --part=7/9
+run "zoew-suite 8/9 (ZoeW React ៖ vitest browser)" node tools/audit-tools/zoew-suite-test.js --part=8/9
+run "zoew-suite 9/9 (ZoeW React ៖ vitest Postgres)" node tools/audit-tools/zoew-suite-test.js --part=9/9
 run "ZTO/native evidence" node tools/audit-tools/zoew/scripts/zto-ci-evidence.mjs
 
 section "== ខ្សែសង្វាក់នាំចូល (zto-import) =="

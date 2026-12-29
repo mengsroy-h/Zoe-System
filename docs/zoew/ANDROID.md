@@ -96,6 +96,7 @@ ZoeKeyGen មុន)។ ដូច្នេះ workflow **មិន build ទា�
    បន្ទាត់តែមួយ) · `ZOEW_KEYSTORE_PASSWORD` · `ZOEW_KEY_ALIAS` (`zoew`) · `ZOEW_KEY_PASSWORD` (ស្មើ `ZOEW_KEYSTORE_PASSWORD` —
    PKCS12 ប្រើពាក្យសម្ងាត់តែមួយ) · `ZOE_RELEASES_TOKEN` (PAT fine-grained របស់ repo Release public — មើល «APK ពី GitHub Releases»)។
    ក្នុង `android-signing-preview` ដាក់តែ secret keystore ៤ ដើមដដែល; វាមិនត្រូវការ `ZOE_RELEASES_TOKEN` ព្រោះ APK សាកមិនផ្សាយទៅ repo Release public។
+   ស្រេចចិត្ត ៖ `SENTRY_AUTH_TOKEN` ➜ កំហុសពី APK បង្ហាញបន្ទាត់កូដពិតក្នុង Sentry (មើល [`DEVELOPMENT.md`](DEVELOPMENT.md) «Source map ទៅ Sentry»)។
    base64 ពី `zoew-release.jks` ៖ `base64 -w0 zoew-release.jks` · Windows PowerShell ៖
    `[Convert]::ToBase64String([IO.File]::ReadAllBytes("zoew-release.jks"))`។
 3. ផ្ទៀងឈ្មោះ environment, branch/reviewer protection និងបញ្ជីឈ្មោះ secrets ពី GitHub ឡើងវិញ មុនលុប secret ដូចគ្នាចេញពី **Repository secrets**។

@@ -3,8 +3,8 @@ import { callPartialBackendFixtureMethod } from './helpers/backend-fixture';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { dataState, firebaseState, uiState } from '../../../../ZoeW/src/core/state';
 import { dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
-import { buildLockerBarcodeIndex } from '../../../../ZoeW/src/features/locker';
 import { assignLockerToEntry } from '../../../../ZoeW/src/features/locker-assign';
+import { buildLockerBarcodeIndex } from '../../../../ZoeW/src/domain/locker-index';
 
 vi.mock('../../../../ZoeW/src/ui/entry-list', async (importOriginal) => ({ ...(await importOriginal<any>()), renderLockerList: () => {} }));
 vi.mock('../../../../ZoeW/src/ui/history-refresh', async (importOriginal) => ({ ...(await importOriginal<any>()), refreshCurrentHistoryView: () => {} }));

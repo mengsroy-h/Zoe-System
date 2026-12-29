@@ -8,14 +8,16 @@ import { safeFocusScanner } from '../core/timezone';
 import { ensureBarcodeArrayForItem } from '../domain/barcode';
 import { collectItemBarcodes } from '../domain/registry';
 import { removeSingleBarcode } from './barcode-ops';
-import { buildLockerBarcodeIndex, isValidLockerName, lockerCodeKey, openLockerPicker, updateActiveLockerLabel } from './locker';
-import { dbListenerViewIsStale } from '../services/db-listeners';
+import { isValidLockerName, openLockerPicker, updateActiveLockerLabel } from './locker';
 import { playBeep } from '../services/history-write';
 import { LOCK_STALL_RELEASE_MS, settleLockWithin } from '../services/network';
 import { renderEntryList, renderLockerList } from '../ui/entry-list';
 import { closeModal, openModalHelper } from '../ui/modal';
 import { showToast } from '../ui/toast';
 import type { ParcelBarcode, ParcelRow } from '../domain/parcel';
+import { lockerCodeKey, buildLockerBarcodeIndex } from '../domain/locker-index';
+import { dbListenerViewIsStale } from '../services/listener-health';
+import { must } from '../core/check';
 
 type RemovalTarget = { itemId: string; barcodeCode: string; item: ParcelRow; barcode: ParcelBarcode };
 
@@ -25,7 +27,7 @@ export function findScannedRemovalTarget(code: unknown): RemovalTarget | null {
     for (const item of dataState.scanHistory) {
         if (!item || !item.id) continue;
         const barcode = ensureBarcodeArrayForItem(item).find((entry) => entry && lockerCodeKey(entry.code) === key);
-        if (barcode) return { itemId: item.id, barcodeCode: barcode.code as string, item, barcode };
+        if (barcode) return { itemId: item.id, barcodeCode: must(barcode.code, 'code'), item, barcode };
     }
     return null;
 }

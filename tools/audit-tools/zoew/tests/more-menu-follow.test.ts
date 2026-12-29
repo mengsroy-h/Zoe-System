@@ -9,7 +9,7 @@ import { refTo } from '../../../../ZoeW/src/app/refs';
 import { uiState } from '../../../../ZoeW/src/core/state';
 import { IOS_SEARCH_PULLDOWN_SETTLE_MS } from '../../../../ZoeW/src/app/behaviors/ios-viewport';
 import { PANEL_GLIDE_HOLD_MAX_MS, PANEL_SEARCH_GLIDE_MS } from '../../../../ZoeW/src/app/behaviors/panel-motion';
-import { closeGlobalMoreMenu, moreMenuPlacement, showGlobalMoreMenu } from '../../../../ZoeW/src/ui/more-menu';
+import { closeGlobalMoreMenu, moreMenuPlacement, showGlobalMoreMenu } from '../../../../ZoeW/src/features/more-menu';
 
 const BLUR_PULLDOWN_MS = 150;
 const SLOW_RENDER_MS = 300;

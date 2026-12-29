@@ -5,8 +5,8 @@ import { viewState } from '../../core/view-state';
 import { appLocalStore, safeStoreGet } from '../../core/storage';
 import { modalIsOpen } from '../../core/modals';
 import { buildHealthAdvice } from '../../features/health-advice';
-import { healthPendingRow, healthWaitingRow } from '../components/health/model';
-import type { HealthRow } from '../components/health/model';
+import { healthPendingRow, healthWaitingRow } from '../../features/health-rows';
+import type { HealthRow } from '../../features/health-rows';
 import { forgetHealthDatabaseMeasure, healthCheckResultIsCurrent, healthClockRow, healthCustomerTableRow, healthDatabaseRow, healthDatabaseShownRow, healthNetworkRow, healthSheetScriptRow, invalidateHealthCheck, runHealthCheck } from '../../features/health-check';
 
 const HEALTH_POLL_INTERVAL_MS = 30000;
@@ -51,7 +51,7 @@ export function watchHealthCheck() {
     };
     const invalidate = (clearPalm = false) => {
         invalidateHealthCheck(clearPalm);
-        uiState.healthRows = [(navigator.onLine as boolean) === false ? healthNetworkRow()
+        uiState.healthRows = [navigator.onLine === false ? healthNetworkRow()
             : untilAllowed() > HEALTH_CHANGE_DEBOUNCE_MS ? healthWaitingRow() : healthPendingRow()];
         uiState.healthAdvice = null;
     };

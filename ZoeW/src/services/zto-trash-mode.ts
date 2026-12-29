@@ -5,6 +5,8 @@ import { sameShop, shopScope } from '../core/shop-scope';
 import { appLocalStore, appSessionStore, safeStoreGet, safeStoreSet } from '../core/storage';
 import { ZTO_TRASH_MODE_DEVICE_KEY, ZTO_TRASH_MODE_WITHDRAW_KEY } from '../core/storage-keys';
 import type { BackendDatabase, BackendSdk, CaughtFailure } from './backend-types';
+import { quietFailure, quietly } from '../core/quiet';
+import { must } from '../core/check';
 
 type StoredDevices = Record<string, unknown>;
 type WithdrawIntent = { shop: string; path: string };
@@ -120,7 +122,7 @@ function newestZtoTrashModeStamp(stamps: Record<string, number>, kind: string) {
 export function resetZtoTrashMode() {
     const sdk = firebaseState.fb;
     const markRef = firebaseState.dbRefZtoTrashMode;
-    if (sdk && markRef && typeof sdk.off === 'function') { try { sdk.off(markRef); } catch (e) {} }
+    if (sdk && markRef && typeof sdk.off === 'function') { try { sdk.off(markRef); } catch (e) { quietFailure('zto-trash-mode', e); } }
     ztoState.ztoTrashMode = { state: 'off', palmAt: 0, cookieAt: 0, failedAt: 0, stamps: {}, shop: '' };
     ztoState.ztoTrashModeWrote = { palmAt: 0, cookieAt: 0 };
     ztoTrashModePrunedAt = 0;
@@ -169,7 +171,7 @@ export function retryZtoTrashModeListener() {
     const sdk = firebaseState.fb;
     const markRef = firebaseState.dbRefZtoTrashMode;
     if (!sdk || !markRef) return false;
-    if (typeof sdk.off === 'function') { try { sdk.off(markRef); } catch (e) {} }
+    if (typeof sdk.off === 'function') { try { sdk.off(markRef); } catch (e) { quietFailure('zto-trash-mode', e); } }
     ztoState.ztoTrashMode = Object.assign({}, shop, { failedAt: Date.now() });
     return attachZtoTrashModeListener(firebaseState.dbListenerGeneration, true);
 }
@@ -252,7 +254,7 @@ function sendZtoTrashModeWrite(path: string, update: (current: unknown) => numbe
             || !sameShop(scope, shopScope()) || !ztoTrashModeWritable() || clockOperation && !clockOperation.current()) return undefined;
         return update(current);
     }, { txOutcomeWitness: () => 'not-applied', txAdvisory: true });
-    return Promise.resolve().then(() => (sdk as BackendSdk).runTransaction((sdk as BackendSdk).ref(markDb as BackendDatabase, ZTO_TRASH_MODE_PATH + '/' + path), updater))
+    return Promise.resolve().then(() => must(sdk, 'sdk').runTransaction((sdk as BackendSdk).ref(must(markDb, 'markDb'), ZTO_TRASH_MODE_PATH + '/' + path), updater))
         .catch((err) => {
             noteZtoTrashModeRefused(err, markDb, generation, account, op);
             throw err;
@@ -298,7 +300,7 @@ export function markZtoTrashMode(deviceMode: string) {
     if (stamp && now - stamp < ZTO_TRASH_MODE_MARK_GAP_MS) return false;
     if (elapsedSince(ztoState.ztoTrashModeWrote[key]) < ZTO_TRASH_MODE_RETRY_MS) return false;
     ztoState.ztoTrashModeWrote = ztoTrashModeGapStamp(ztoState.ztoTrashModeWrote, key);
-    sendZtoTrashModeWrite(path, () => now, 'stamp', clockOperation).catch(() => {});
+    sendZtoTrashModeWrite(path, () => now, 'stamp', clockOperation).catch(quietly('zto-trash-mode'));
     return true;
 }
 
@@ -317,12 +319,12 @@ function sendZtoTrashModeWithdrawal(shop: string, path: string) {
     const inFlight = ztoTrashModeWithdrawingHere();
     inFlight.paths = Object.assign({}, inFlight.paths, { [path]: (inFlight.paths[path] || 0) + 1 });
     sendZtoTrashModeWrite(path, () => null, 'withdraw')
-        .then((res) => { if (res && res.committed) dropZtoTrashModeIntent(shop, path); }, () => {})
+        .then((res) => { if (res && res.committed) dropZtoTrashModeIntent(shop, path); }, quietly('zto-trash-mode'))
         .finally(() => {
             if (ztoTrashModeWithdrawing !== inFlight) return;
             inFlight.paths = Object.assign({}, inFlight.paths, { [path]: (inFlight.paths[path] || 1) - 1 });
         })
-        .catch(() => {});
+        .catch(quietly('zto-trash-mode'));
     return true;
 }
 
@@ -376,7 +378,7 @@ export function pruneZtoTrashMode() {
             if (!cleanupClockIsTrustworthy() || !currentBounds
                 || !(currentBounds.lowerMs - seen > ZTO_TRASH_MODE_ACTIVE_MS || seen - currentBounds.upperMs > ZTO_TRASH_MODE_FUTURE_MS)) return undefined;
             return current == null || current === seen ? null : undefined;
-        }, 'prune', clockOperation).catch(() => {});
+        }, 'prune', clockOperation).catch(quietly('zto-trash-mode'));
     }
     return batch.length;
 }

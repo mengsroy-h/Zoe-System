@@ -7,13 +7,15 @@ import { CONFIG_QR_FORMAT_NAMES, CONFIG_QR_SCAN_WIDTH, buildReaderOptions, decod
 import { closeModal, openModalHelper } from '../ui/modal';
 import { reannounceOrShowToast, showToast } from '../ui/toast';
 import { endAppLockExcuse, noteAppLockExcuse } from '../services/app-lock-state';
+import { quietFailure } from '../core/quiet';
+import { failureOf, must } from '../core/check';
 
 export function isInAppBrowser() {
     return /FBAN|FBAV|Instagram|Messenger|MicroMessenger|Line\//i.test(navigator.userAgent);
 }
 
 export function describeCameraError(err: unknown) {
-    const name = err && (err as Error).name;
+    const name = err && failureOf(err).name;
     if (name === 'NotAllowedError' || name === 'PermissionDeniedError') return '🚫 កាមេរ៉ាត្រូវបានបិទសិទ្ធិ! សូមអនុញ្ញាតកាមេរ៉ាក្នុង Browser Settings រួចសាកល្បងម្តងទៀត';
     if (name === 'NotFoundError' || name === 'DevicesNotFoundError') return '🚫 រកមិនឃើញកាមេរ៉ានៅលើឧបករណ៍នេះទេ';
     if (name === 'NotReadableError' || name === 'TrackStartError') return '🚫 កាមេរ៉ាកំពុងប្រើដោយកម្មវិធីផ្សេង — សូមបិទកម្មវិធីនោះសិន';
@@ -28,11 +30,11 @@ export function closeConfigQrScanner() {
     configQrScanSeq++;
     securityState.configQrScanActive = false;
     if (securityState.configQrStream) {
-        try { securityState.configQrStream.getTracks().forEach((t: MediaStreamTrack) => t.stop()); } catch (e) {}
+        try { securityState.configQrStream.getTracks().forEach((t: MediaStreamTrack) => t.stop()); } catch (e) { quietFailure('config-qr', e); }
         securityState.configQrStream = null;
     }
     const video = videoElement('configQrVideo');
-    if (video) { try { video.pause(); } catch (e) {} video.srcObject = null; }
+    if (video) { try { video.pause(); } catch (e) { quietFailure('config-qr', e); } video.srcObject = null; }
     securityState.configQrReader = null;
     closeModal('configQrScanModal');
 }
@@ -61,7 +63,7 @@ export async function openConfigQrScanner() {
             video: { facingMode: 'environment' }, audio: false
         }).finally(() => endAppLockExcuse(excuse));
         if (!current()) {
-            try { stream.getTracks().forEach((t) => t.stop()); } catch (e) {}
+            try { stream.getTracks().forEach((t) => t.stop()); } catch (e) { quietFailure('config-qr', e); }
             return;
         }
         securityState.configQrStream = stream;
@@ -96,7 +98,7 @@ export function runConfigQrLoop(videoElement: HTMLVideoElement, seq = configQrSc
             const height = Math.round(videoElement.videoHeight * (width / videoElement.videoWidth));
             if (canvas.width !== width) canvas.width = width;
             if (canvas.height !== height) canvas.height = height;
-            (ctx as CanvasRenderingContext2D).drawImage(videoElement, 0, 0, width, height);
+            must(ctx, 'ctx').drawImage(videoElement, 0, 0, width, height);
             busy = true;
             decodeBarcodeFromCanvasManual(securityState.configQrReader, canvas).then((text) => {
                 busy = false;
@@ -139,7 +141,7 @@ export function decodeConfigQrImage(e?: { target?: { files?: ArrayLike<File> | n
     const seq = ++configQrImageSeq;
     const current = () => seq === configQrImageSeq && modalIsOpen('configModal');
     const reader = new FileReader();
-    reader.onload = (evt) => { if (current()) decodeConfigQrDataUrl((evt.target as FileReader).result as string, seq); };
+    reader.onload = (evt) => { if (current()) decodeConfigQrDataUrl(must(evt.target, 'target').result as string, seq); };
     reader.onerror = () => { if (current()) showToast("❌ មិនអាចអានរូបភាពនេះបានទេ។ សូមសាកល្បងរូបភាពផ្សេង។"); };
     reader.readAsDataURL(file);
 }

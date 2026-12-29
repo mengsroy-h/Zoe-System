@@ -3,6 +3,8 @@ import { LOOKUP_KEY_DB_NAME } from '../core/storage-keys';
 import { appLocalStore, safeStoreGet } from '../core/storage';
 import { openIdbStore } from '../core/idb-store';
 import { appLockShouldArm, appLockUnlockedThisSession } from './app-lock-state';
+import { quietFailure } from '../core/quiet';
+import { fieldsOf } from '../core/check';
 
 export async function hashPin(pin: string) {
     const enc = new TextEncoder();
@@ -71,7 +73,7 @@ export function lookupKeyDbRun(mode: IDBTransactionMode, action: (store: IDBObje
         openLookupKeyDb().then((db) => {
             if (!db) { done(null); return; }
             const finish = (value: unknown) => {
-                try { db.close(); } catch (e) { }
+                try { db.close(); } catch (e) { quietFailure('crypto', e); }
                 done(value);
             };
             try {
@@ -135,7 +137,7 @@ export function restoreLookupSecretKey(allowInitialAuthRetry = false): Promise<b
                     && initiallyUnlocked && appLockUnlockedThisSession()) return restoreLookupSecretKey();
                 return false;
             }
-            if (!stored || typeof stored !== 'object' || (stored as { type?: unknown }).type !== 'secret') return false;
+            if (!stored || typeof stored !== 'object' || fieldsOf(stored).type !== 'secret') return false;
             securityState.lookupSecretKey = stored as CryptoKey;
             return true;
         }, () => false).finally(() => {

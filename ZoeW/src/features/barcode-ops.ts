@@ -8,7 +8,6 @@ import { dataState, firebaseState, uiState } from '../core/state';
 import { captureClockOperation, getServerNow } from '../core/clock';
 import { formatScanStamp, getFormattedDate } from '../core/timezone';
 import { applyBarcodeCloseState, claimBarcodeCloser, barcodeEntriesOf, barcodeSignBasis, barcodeSignIdentity, barcodeZtoSigned, ensureBarcodeArrayForItem, latestBarcodeCloseStamp, itemHasRestoreMarkers, settleRemovedRow, settleRowCloseState, stampBarcodeCloser, stampTrashPolicy, stripHistoryOnlyMarkers, recalcItemMoneyFromBarcodes } from '../domain/barcode';
-import { awaitReturnedItem, cleanupAdmissionMatches, cleanupPartialTrashId, prepareCleanupTrashGeneration, CLEANUP_STAGE_COLLECTED, CLEANUP_STAGE_FLIP, CLEANUP_STAGE_MOVED, cleanupInFlight, beginCleanupOperation, releaseCleanupOperation, clearCleanupJournalEntry, claimCleanupTrashSlot, trashSendTracker, deductCleanupRevenue, holdCleanupJournalLive, markCleanupJournalStage, patchCleanupJournalEntry, prepareCleanupClaim, remarkCleanupCollectedKept, restoreClaimedItemToScanHistory, settleCleanupDeduction } from '../domain/cleanup';
 import { collectedMarksFor, healPickupKeysLeftRow, holdCollectedSettle, markCollectedRevenue, reapplyPickupMarks, reconcileCollectedHistory, revertPickupMarks } from '../domain/collected';
 import { capturePickupContext, getPickupPhoneKey, markPickupBarcodes, pickupBarcodeKey, pickupIntentTracker, preparePickupClose, failPickupClose } from '../domain/pickup';
 import { beginTrashClaim, claimTrashBarcodes, trashClaimOwned } from '../domain/trash-claim';
@@ -24,17 +23,24 @@ import { itemOriginOf, originLabel } from './barcode-origin';
 import { barcodeSignedInZto } from './zto-final-marks';
 import { admitPriceOperation, capturePriceOperation, priceOperationCurrent } from '../services/row-operation-lock';
 import { finishPriceOperation, withPriceOperationLock } from '../services/price-operation';
-import { parseParcelNumber } from '../domain/parcel-number';
-import { SCAN_MONEY_MAX } from './scan-action';
+import { parseParcelNumber, SCAN_MONEY_MAX } from '../domain/parcel-number';
 import { deviceCloserKey } from './device-info';
 import type { DeletedParcelRow, ParcelBarcode, ParcelRow } from '../domain/parcel';
 import { moneyEditBlockText, ztoLookupConnected, ZTO_MONEY_LOCK_TEXT } from './data-source';
 import { readRestoreServerNode } from '../services/server-node';
 import { getManualZtoTrashMode } from '../services/lookup-mode';
-import type { CleanupJournalEntry, CleanupOperation } from '../domain/cleanup';
 import type { PickupApplied, PickupContext, PickupMark } from '../domain/statistics';
 import type { BackendDatabase, BackendSdk, BackendTransactionResult } from '../services/backend-types';
 import type { TrashGenerationOwner } from '../services/trash-generation';
+import type { CleanupOperation, CleanupJournalEntry } from '../domain/cleanup-types';
+import { cleanupInFlight, beginCleanupOperation, releaseCleanupOperation, CLEANUP_STAGE_MOVED, CLEANUP_STAGE_FLIP, CLEANUP_STAGE_COLLECTED, markCleanupJournalStage, patchCleanupJournalEntry, clearCleanupJournalEntry, holdCleanupJournalLive } from '../domain/cleanup-journal';
+import { deductCleanupRevenue, settleCleanupDeduction } from '../domain/cleanup-ledger';
+import { restoreClaimedItemToScanHistory, awaitReturnedItem, prepareCleanupTrashGeneration, claimCleanupTrashSlot, trashSendTracker, prepareCleanupClaim } from '../domain/cleanup-trash-slot';
+import { remarkCleanupCollectedKept } from '../domain/cleanup-collected';
+import { cleanupAdmissionMatches, cleanupPartialTrashId } from '../domain/cleanup-row';
+import { quietFailure, quietly } from '../core/quiet';
+import { failureOf, must } from '../core/check';
+import { CLOSE_REVERTED_TEXT } from './money-messages';
 
 type RowFailure = { message?: string; txOutcome?: unknown; trashNotSent?: unknown } | null | undefined;
 type RowResult = BackendTransactionResult<ParcelRow> | null | undefined;
@@ -86,7 +92,7 @@ export function openViewListModal(id?: string) {
 
     ensureBarcodeArrayForItem(item);
 
-    uiState.viewListView = (item.barcodes as ParcelBarcode[]).map((b, idx) => {
+    uiState.viewListView = must(item.barcodes, 'barcodes').map((b, idx) => {
         const itemCod = parseParcelNumber(b.cod) || 0;
         const itemDod = parseParcelNumber(b.dod) || 0;
         const isBcClosed = b.isClosed || false;
@@ -171,7 +177,7 @@ function openRemoval(itemId: string, barcodeCode: string, removeClock: RemovalCl
 }
 
 function noteRemoveSessionSwitch(removal: Removal, trashId: string | null | undefined) {
-    if (trashId) { try { patchCleanupJournalEntry(trashId, { switchReported: true }, removal.preparedEntry?.trashItem, removal.operation?.scope); } catch (journalErr) {} }
+    if (trashId) { try { patchCleanupJournalEntry(trashId, { switchReported: true }, removal.preparedEntry?.trashItem, removal.operation?.scope); } catch (journalErr) { quietFailure('barcode-ops', journalErr); } }
     if (window.ZoeErrors) ZoeErrors.capture(new Error('Remove stopped after a database switch'), { zone: 'money', context: 'removeSingleBarcode session switch', itemId: removal.itemId });
 }
 
@@ -324,7 +330,7 @@ async function finishRemoval(removal: Removal, result: RowResult, late: boolean)
     }
     dropRemovedFromView(removal, result as BackendTransactionResult<ParcelRow>);
 
-    const revenueScanDate = (removal.claimedParent as ParcelRow).scanDate || getFormattedDate();
+    const revenueScanDate = must(removal.claimedParent, 'claimedParent').scanDate || getFormattedDate();
     const itemToTrash = removalTrashOf(removal);
     removal.removalTrash = itemToTrash;
     dataState.deletedItems.unshift(itemToTrash);
@@ -366,7 +372,7 @@ async function finishRemoval(removal: Removal, result: RowResult, late: boolean)
             if (awaiting(collectedSaved) && awaiting(pickupSaved)) removal.collectedHold = Promise.all([collectedServer || true, pickupServer || true]).then(async ([saved, picked]) => {
                 if (saved !== true || picked !== true) return;
                 if ((!needsCollectedCheck || await remarkCleanupCollectedKept(removal.preparedEntry as CleanupJournalEntry, removeIsCurrent, removeDb) === true) && removeIsCurrent()) clearCleanupJournalEntry(itemToTrash.id, itemToTrash);
-            }, () => {});
+            }, quietly('barcode-ops'));
         }
         showToast(late ? `✅ បណ្តាញត្រឡប់មកវិញ — បានដកកញ្ចប់ (${barcodeCode}) រួចរាល់!`
             : removal.claimedBarcode.isDeducted ? '✅ បានដកកញ្ចប់អីវ៉ាន់រួចរាល់!' : '✅ បានដកកញ្ចប់អីវ៉ាន់ និងកាត់ប្រាក់ចេញពីស្ថិតិរួចរាល់!');
@@ -419,7 +425,7 @@ function showRemovalRefused(removal: Removal, claim: Awaited<ReturnType<typeof c
 export async function removeSingleBarcode(itemId: string, barcodeCode: string, _callSiteTag?: string) {
     const confirmedByScan = arguments[2] === 'scan-confirmed' && uiState.scanRemoveInFlight &&
         uiState.scanRemoveInFlight.itemId === itemId && uiState.scanRemoveInFlight.barcodeCode === barcodeCode;
-    const confirmedScanToken = confirmedByScan ? (uiState.scanRemoveInFlight as NonNullable<typeof uiState.scanRemoveInFlight>).operationToken : null;
+    const confirmedScanToken = confirmedByScan ? must(uiState.scanRemoveInFlight, 'scanRemoveInFlight').operationToken : null;
     const { item, refused } = admitRemoval(itemId, barcodeCode, confirmedByScan);
     if (refused) return refused;
 
@@ -436,7 +442,7 @@ export async function removeSingleBarcode(itemId: string, barcodeCode: string, _
     try {
         removal.operation = beginCleanupOperation(itemId);
         await trashClaim.start();
-        removal.removalPickupContext = await capturePickupContext((item as ParcelRow).scanDate || getFormattedDate());
+        removal.removalPickupContext = await capturePickupContext(must(item, 'item').scanDate || getFormattedDate());
         if (!removeIsCurrent()) return 'stale';
         if (!removeClock.current()) return 'failed';
         const claim = await claimTrashBarcodes(itemId, claimToken, (current) => (barcodeEntriesOf(current.barcodes).some(({ barcode }) => barcode && barcode.code === barcodeCode) ? [barcodeCode] : []));
@@ -446,7 +452,7 @@ export async function removeSingleBarcode(itemId: string, barcodeCode: string, _
         removal.plannedSource = JSON.parse(JSON.stringify(claim.source));
         takeBarcodeFromRow(removal, JSON.parse(JSON.stringify(removal.plannedSource)));
         if (!removal.claimedBarcode) return 'missing';
-        const plannedPartial: DeletedParcelRow = { ...(removal.claimedParent as ParcelRow | null), barcodes: [removal.claimedBarcode as ParcelBarcode] };
+        const plannedPartial: DeletedParcelRow = { ...removal.claimedParent, barcodes: [removal.claimedBarcode] };
         if (!await prepareCleanupTrashGeneration({ ...plannedPartial, id: cleanupPartialTrashId(itemId, 'remove', plannedPartial), trashReason: 'remove' }, removal.operation, generationOwner) || !removeIsCurrent()) {
             if (removeIsCurrent()) showToast('⏳ ការដកកំពុងរង់ចាំការផ្ទៀងជំនាន់ធុងសំរាម។ សូម Sync រួចសាកម្ដងទៀត។');
             return removeIsCurrent() ? 'failed' : 'stale';
@@ -454,7 +460,7 @@ export async function removeSingleBarcode(itemId: string, barcodeCode: string, _
         if (!removeClock.current()) return 'failed';
         removal.preparedEntry = prepareCleanupClaim(itemId, 'remove', null, plannedPartial, removeMode, removal.operation, removal.removalPickupContext);
         removal.shownRow = dataState.scanHistory.find(i => i.id === itemId);
-        const removeTx = (firebaseState.fb as BackendSdk).runTransaction((firebaseState.fb as BackendSdk).ref<ParcelRow>(firebaseState.db as BackendDatabase, `zoew_scan_history_cod_dod/${itemId}`), removalUpdaterOf(removal));
+        const removeTx = must(firebaseState.fb, 'fb').runTransaction((firebaseState.fb as BackendSdk).ref<ParcelRow>(must(firebaseState.db, 'db'), `zoew_scan_history_cod_dod/${itemId}`), removalUpdaterOf(removal));
         let result;
         try {
             result = await dbOp(removeTx);
@@ -479,7 +485,7 @@ export async function removeSingleBarcode(itemId: string, barcodeCode: string, _
         return await finishRemoval(removal, result, false);
     } catch (e) {
         console.error("Error removing single barcode: ", e);
-        if (e && (e as NonNullable<RowFailure>).txOutcome === 'not-applied' && removal.preparedEntry && removeIsCurrent()) clearCleanupJournalEntry(removal.preparedEntry.trashItem.id, removal.preparedEntry.trashItem);
+        if (e && failureOf(e).txOutcome === 'not-applied' && removal.preparedEntry && removeIsCurrent()) clearCleanupJournalEntry(removal.preparedEntry.trashItem.id, removal.preparedEntry.trashItem);
         if (window.ZoeErrors) ZoeErrors.capture(e, { zone: 'money', context: "Error removing single barcode: " });
         refreshCurrentHistoryView();
         showToast(`⚠️ ដកកញ្ចប់ (${barcodeCode}) មិនបានជោគជ័យ! គ្មានការដកដែលបានបញ្ជាក់ទេ — សូម Sync រួចសាកល្បងម្តងទៀត។`);
@@ -544,9 +550,9 @@ export async function applyBarcodeCloseChange(itemId: string, barcodeCode: strin
         ? { isClosed: freshB.isClosed, barcodeClosedAt: freshB.closedAt, barcodeClosedBy: freshB.closedBy, itemIsClosed: freshItem.isClosed, itemClosedAt: freshItem.closedAt, itemCallMark: freshItem.callMark, itemCallMarkTime: freshItem.callMarkTime }
         : null;
     const localUnchanged = !!(desiredClosed && previousState && previousState.isClosed && typeof previousState.barcodeClosedAt === 'number');
-    const closeStampFloor = freshB ? Math.max(Number(freshB.createdAt ?? (freshItem as ParcelRow).createdAt) || 0, barcodeSignBasis(freshB, freshItem)) : 0;
+    const closeStampFloor = freshB ? Math.max(Number(freshB.createdAt ?? must(freshItem, 'freshItem').createdAt) || 0, barcodeSignBasis(freshB, freshItem)) : 0;
     const pinnedCloseAt = desiredClosed && Number.isSafeInteger(opts.closedAt) && closeStampFloor > 0
-        && (opts.closedAt as number) >= closeStampFloor && (opts.closedAt as number) <= getServerNow() ? opts.closedAt as number : 0;
+        && opts.closedAt >= closeStampFloor && opts.closedAt <= getServerNow() ? opts.closedAt : 0;
     let pickupPhoneKey: string | null = null;
     let pickupScanDate: string | null | undefined = null;
     let pickupApplied: PickupApplied | null | undefined = null;
@@ -576,7 +582,7 @@ export async function applyBarcodeCloseChange(itemId: string, barcodeCode: strin
             applyBarcodeCloseState(freshB, desiredClosed, pickupJournal.closeTime());
             stampBarcodeCloser(freshB, localWasClosed, opts.closedBy);
         }
-        const allClosedLocal = (freshItem.barcodes as ParcelBarcode[]).every(b => b.isClosed);
+        const allClosedLocal = must(freshItem.barcodes, 'barcodes').every(b => b.isClosed);
         freshItem.isClosed = allClosedLocal;
         if (!allClosedLocal) delete freshItem.closedAt;
         else if (!(localUnchanged && itemWasClosedLocal)) freshItem.closedAt = latestBarcodeCloseStamp(freshItem, pickupJournal.closeTime() as number);
@@ -681,7 +687,7 @@ export async function applyBarcodeCloseChange(itemId: string, barcodeCode: strin
                 if (planned.kind === 'conflict') { basisHeld = true; return; }
                 serverPickupMarks = planned.marks;
                 serverCollectedKeys = [pickupBarcodeKey(barcodeCode)].filter(Boolean);
-                pickupScanDate = (currentItem as ParcelRow).scanDate;
+                pickupScanDate = must(currentItem, 'currentItem').scanDate;
                 serverApplied = true;
                 if (Array.isArray(planned.item?.barcodes)) planned.item.barcodes.forEach((bc) => {
                     if (!bc || bc.code !== barcodeCode) return;
@@ -744,7 +750,9 @@ export async function applyBarcodeCloseChange(itemId: string, barcodeCode: strin
         console.error("Error toggling barcode close: ", error);
         if (window.ZoeErrors) ZoeErrors.capture(error, { zone: 'money', context: "Error toggling barcode close: " });
         revertBarcodeCloseLocally();
-        return failPickupClose(pickupJournal, error as RowFailure, healCollectedAfterFailure);
+        failPickupClose(pickupJournal, error as RowFailure, healCollectedAfterFailure);
+        showToast(CLOSE_REVERTED_TEXT);
+        return false;
     }
 }
 
@@ -863,7 +871,7 @@ export async function saveEditedBarcodePrice() {
             const shown = shownRow();
             const row = await readRestoreServerNode<ParcelRow>(handle.sdk, handle.db, 'zoew_scan_history_cod_dod/' + handle.itemId);
             if (row) showRow(row, shown);
-        } catch (readError) {}
+        } catch (readError) { quietFailure('barcode-ops', readError); }
     };
     try {
         await withPriceOperationLock(handle.marker.token, async () => {

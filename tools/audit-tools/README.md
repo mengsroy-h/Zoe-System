@@ -102,13 +102,14 @@ bash tools/audit-tools/run-all.sh
 | `RUNALL_STATE` | `<git-dir>/zoe-runall-state.tsv` ក្នុង session · ទទេក្នុង CI | ឯកសារលទ្ធផល ៖ ១ បន្ទាត់/checker (ស្លាក · សាលក្រម · វិនាទី · hash របស់ tree · អត្ថបទ) សរសេរ **ភ្លាមពេល checker ចប់** · ទទេ (`RUNALL_STATE=`) = បិទ |
 | `RUNALL_RESUME=1` | បិទ | រត់ checker ដែល **ធ្លាក់ · គ្មានលទ្ធផល · SKIPPED · PARTIAL** · យកតែ `PASS` ពេញលេញពី state (សម្គាល់ `↺`) · ⛔ **បដិសេធ** (exit 2) បើ tree ប្រែ |
 | `RUNALL_ONLY=a,b` | — | រត់តែ checker ដែលមានឈ្មោះ (ស្លាកក្នុង output ឬ `tools/audit-tools/<ឈ្មោះ>.js` ដូច `money-guardian-test` · `emu/ledger-revert-emu-test`) · ឈ្មោះមិនស្គាល់ ➜ បដិសេធ · សេចក្តីសង្ខេបប្រកាស «មិនពេញលេញ» |
-| `RUNALL_SHARD=k/n` | — | រត់តែផ្នែកទី k ក្នុង n (CI ៖ `audit.yml` រត់ ៥ ផ្នែកលើ GitHub public ឬ ៤ លើ self-hosted runner ដោយស្របគ្នា) · ការបែងចែកដេរីវេពីបញ្ជី + `RUNALL_HINTS` តែប៉ុណ្ណោះ ➜ ផ្នែកទាំង n មិនជាន់ · មិនខ្វះ · តម្លៃខុស ➜ បដិសេធ · សេចក្តីសង្ខេបប្រកាស «មិនពេញលេញ» (tree បៃតងតែពេលផ្នែកទាំង n បៃតង) |
+| `RUNALL_SHARD=k/n` | — | រត់តែផ្នែកទី k ក្នុង n (CI ៖ `audit.yml` បែងចែកក្នុងក្រុមនីមួយៗរបស់ `RUNALL_GROUP`) · ការបែងចែកដេរីវេពីបញ្ជី + `RUNALL_HINTS` តែប៉ុណ្ណោះ ➜ ផ្នែកទាំង n មិនជាន់ · មិនខ្វះ · តម្លៃខុស ➜ បដិសេធ · សេចក្តីសង្ខេបប្រកាស «មិនពេញលេញ» (tree បៃតងតែពេលផ្នែកទាំង n បៃតង) |
+| `RUNALL_GROUP=code\|browser\|postgres` | — | រត់តែក្រុមមួយ ➜ តេស្ត browser និង Postgres ពិតមាន CI job ដាច់ដោយឡែក · ក្រុមដេរីវេពីប្រភព checker (`runall_group`) និងពីប្រភពតេស្ត Vitest (`zoew/test-kinds.mjs`) មិនមែនបញ្ជីដៃ · ការនាំចូល Firebase សុទ្ធ (`--provider=native`) នៅ code ព្រោះវា fsync បង្កាន់ដៃក្នុង ៣ វិនាទី មិនអាចដណ្តើម disk ជាមួយ Postgres · ក្រុមទាំង៣ រួមគ្នា = បញ្ជីពេញ មិនជាន់ មិនខ្វះ · ឈ្មោះខុស ➜ បដិសេធ |
 
 ```bash
 bash tools/audit-tools/run-all.sh                                   # ពេញ (lane ស្របគ្នា)
 RUNALL_RESUME=1 bash tools/audit-tools/run-all.sh                   # បន្តអ្វីដែលខ្វះ/ធ្លាក់/រំលង/មួយផ្នែក
 RUNALL_ONLY=layout-check,emu/crud-rules-flow bash tools/audit-tools/run-all.sh   # រត់ឡើងវិញតែ ២
-RUNALL_SHARD=2/4 bash tools/audit-tools/run-all.sh                  # ផ្នែកទី ២ ក្នុង ៤ (ដូច job CI មួយ)
+RUNALL_GROUP=code RUNALL_SHARD=2/4 bash tools/audit-tools/run-all.sh   # ក្រុមកូដ ផ្នែកទី ២ ក្នុង ៤ (ដូច job CI មួយ)
 cat "$(git rev-parse --absolute-git-dir)/zoe-runall-state.tsv"               # មើលវឌ្ឍនភាពខណៈកំពុងរត់
 ```
 
@@ -138,7 +139,7 @@ cat "$(git rev-parse --absolute-git-dir)/zoe-runall-state.tsv"               # �
 
 សម្រាប់សាកច្រើនហាង៖ GitHub Actions ➜ **Audit** ➜ **Run workflow** ➜ ជ្រើស branch ហើយគូស `multishop_scale`។
 វារត់ `supabase-money-multishop-test` តែមួយ លើ **៨ ហាង × ៣ ឧបករណ៍** ជាមួយ Postgres/browser សាកល្បង និងទង់ STRICT;
-មិនសរសេរទៅហាងផលិតកម្ម ហើយមិនជំនួស CI ពេញទេ។ ទុក checkbox បិទ ➜ dispatch ធម្មតា និង PR/push រត់គ្រប់ shard៖ ៥ លើ GitHub public ឬ ៤ លើ self-hosted runner។
+មិនសរសេរទៅហាងផលិតកម្ម ហើយមិនជំនួស CI ពេញទេ។ ទុក checkbox បិទ ➜ dispatch ធម្មតា និង PR/push រត់គ្រប់ក្រុម៖ កូដ ៤ · browser ៣ · Postgres ១ job លើ GitHub public ឬ ២ · ២ · ១ លើ runner CPU ២។
 Scale run មាន concurrency group ដាច់ ដូច្នេះវាមិន cancel full run របស់ branch ដដែល។
 
 សម្រាប់វាស់ purge លើ JVM ថ្មី៖ workflow `F03 native fresh JVM` រត់ស្វ័យប្រវត្តិលើ PR ដែលប៉ះ input ដែលវាតាមដាន។ Job នីមួយៗបើក emulator JVM និង loopback port ផ្ទាល់; GitHub mode វាស់ heap1024MiB ទាំងពីរលំដាប់ ហើយ self-hosted រក្សា matrix heap512/1024MiB ដដែល; លំដាប់ចំនួន barcode គឺ `249,250,251` និង `251,249,250`។ Fresh JVM មិនធានា fresh host លើ self-hosted runner ទេ។ វាកត់ passive GC/heap counters និង original-effect readback ពេលបរាជ័យ ដោយមិន replay ឬបោស pending evidence។ Deadline15s និង atomic-effect checks នៅដដែល; late complete ឬ HOLD មិនក្លាយជា PASS។ លទ្ធផលនេះមិនជំនួស Audit ពេញតាមចំនួន shards ដែល workflow កំណត់ទេ។ `F03_TIMING_ORDER` ទទួលតែលំដាប់ទាំងពីរនេះ; runtime/cleanup/measurement ខ្វះត្រូវ FAIL។
@@ -355,7 +356,7 @@ bash tools/audit-tools/emu/rules.sh
 | `stall-lock-release-test.js` | សោការងារដែលឈរខាងក្រោយ **ការសរសេរធុងសំរាមដែលព្យួរ** ➜ ច្បាប់ ២ម៉ោង/៧ថ្ងៃ ងាប់លើកញ្ចប់នោះ (លុយមិនត្រូវដក) · របៀបស្កេនដកងាប់ទាំងស្រុង | `STALLLOCK_APP_DIR` |
 | `locker-claim-guard-test.js` | ការកំណត់ Locker ជាន់នឹង «លុបទាំងអស់» ដែល claim រួច ➜ ការប្តូរបាត់ស្ងាត់ៗ ខណៈ toast រាយ ✅ | `LOCKERCLAIM_APP_DIR` |
 | `stale-clear-claim-test.js` | `clearClaim` ដែល lease ផុត ជាអន្ទាក់ស្ថាពរ ➜ ច្បាប់ ២ម៉ោង/៧ថ្ងៃ ងាប់លើកញ្ចប់នោះ (លុយមិនត្រូវដក) | `STALECLAIM_APP_DIR` |
-| `zoew-suite-test.js` | suite ផ្ទាល់ខ្លួនរបស់ ZoeW React (typecheck · lint · vitest រួមសោតំបន់ហាម · slot/purity · doc · android · build · sw · smoke · native · rules) ត្រូវរត់ពិតក្នុង run-all ➜ tests/scripts/android/config មិនខូចស្ងាត់ៗ; គ្មាន node_modules ➜ FAIL មានឈ្មោះ (មិនមែន SKIP) · គ្មានជំហានណាត្រូវការប្រវត្តិ git · `--part=1/5` (ឋិតិវន្ត · Vitest 1/4), `--part=2/5` (build និងផ្លូវ browser តាមលំដាប់) និង `--part=3/5`…`--part=5/5` (Vitest 2/4…4/4) ➜ run-all រត់គ្រប់ផ្នែក ដោយ Vitest មិនខ្វះឬស្ទួន (គ្មាន `--part` ➜ ជំហានទាំងអស់) · ត្រូវប្រើ POSIX ដូច Linux/WSL មិនមែន native Windows/Git Bash · ក្រុម process កូនត្រូវសម្អាតមុនបន្ត; ផ្ទៀងការសម្អាតមិនបាន ➜ FAIL និងឈប់ · តេស្ត Vitest ធ្លាក់ ➜ សារ FAIL មួយក្នុងមួយតេស្ត (ឯកសារ · ឈ្មោះ · diff · បន្ទាត់) | `ZOEWSUITE_APP_DIR` · `ZOEWSUITE_TEST_WORKERS` (`auto` = CPU តាម affinity និង root cgroup quota ដែលអានបាន ត្រឹម 8; override 1–8; តម្លៃខុស ➜ FAIL មុនរត់) |
+| `zoew-suite-test.js` | suite ផ្ទាល់ខ្លួនរបស់ ZoeW React (typecheck · lint · vitest រួមសោតំបន់ហាម · slot/purity · doc · android · build · sw · smoke · native · rules) ត្រូវរត់ពិតក្នុង run-all ➜ tests/scripts/android/config មិនខូចស្ងាត់ៗ; គ្មាន node_modules ➜ FAIL មានឈ្មោះ (មិនមែន SKIP) · គ្មានជំហានណាត្រូវការប្រវត្តិ git · `--part=1/9` (ឋិតិវន្ត · Vitest កូដ 1/6), `--part=2/9` (build និងផ្លូវ browser តាមលំដាប់), `--part=3/9`…`--part=7/9` (Vitest កូដ 2/6…6/6), `--part=8/9` (Vitest browser) និង `--part=9/9` (Vitest Postgres) ➜ run-all រត់គ្រប់ផ្នែក ដោយ Vitest មិនខ្វះឬស្ទួន (គ្មាន `--part` ➜ ជំហានទាំងអស់) · ត្រូវប្រើ POSIX ដូច Linux/WSL មិនមែន native Windows/Git Bash · ក្រុម process កូនត្រូវសម្អាតមុនបន្ត; ផ្ទៀងការសម្អាតមិនបាន ➜ FAIL និងឈប់ · តេស្ត Vitest ធ្លាក់ ➜ សារ FAIL មួយក្នុងមួយតេស្ត (ឯកសារ · ឈ្មោះ · diff · បន្ទាត់) | `ZOEWSUITE_APP_DIR` · `ZOEWSUITE_TEST_WORKERS` (`auto` = CPU តាម affinity និង root cgroup quota ដែលអានបាន ត្រឹម 8; override 1–8; តម្លៃខុស ➜ FAIL មុនរត់) |
 | `late-commit-test.js` | ⛔ ការព្យួរ ≠ ការមិនកើត — transaction ដែល commit **យឺតក្រោយពិដាន** ត្រូវបញ្ចប់ការងារក្រោយ commit | `LATECOMMIT_APP_DIR` |
 | `periodic-network-guard-test.js` | callback Activate ចាស់មិនប្ដូរ UI/listener របស់ auth/database ថ្មី · ការងារតាមវដ្តមិនស៊ីបណ្តាញខុសពេល · ⛔ **ច្រកទ្វារ `sessionExpiryCheck` ដែលជាប់ `'pending'`** ➜ វដ្ត ៦០ វិ. មិនដែលរត់ ➜ ច្បាប់វគ្គ ៤ ម៉ោងងាប់ ៖ រាល់ផ្លូវដែលធ្វើឲ្យ App ប្រើបាន ត្រូវ arm វា (ការចូលប្រព័ន្ធ **និង** ការ Activate) | `PERIODICGUARD_APP_DIR` |
 | `adaptive-link-test.js` | ការងារស្រេចចិត្តសម្របតាម 2G/Data Saver (**fail open**) | `ADAPTIVE_APP_DIR` |

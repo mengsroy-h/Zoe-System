@@ -32,7 +32,7 @@ export function Modal({ id, close, noDismiss, style, className, children, ...res
     }, [id, close, noDismiss]);
     const layered = zIndex === null ? style : Object.assign({}, style, { zIndex });
     const shown = display ? Object.assign({}, layered, { display }) : layered;
-    const finalStyle = fit ? Object.assign({}, shown, { '--modal-kb-shift': fit.shift + 'px', '--modal-kb-max': fit.max + 'px' }) as CSSProperties : shown;
+    const finalStyle = fit ? Object.assign({}, shown, { '--modal-kb-shift': fit.shift + 'px', '--modal-kb-max': fit.max + 'px' }) : shown;
     const classes = (className ? 'modal ' + className : 'modal') + (fit ? (fit.hold ? ' modal-kb modal-kb-hold' : ' modal-kb') : '');
     return (
         <div

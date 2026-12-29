@@ -4,6 +4,7 @@
  *    ដដែល (ផ្លូវស្កេនធម្មតា ៖ lookup · ផ្ទាំងបញ្ជាក់ · Fast Mode) ➜ រង់ចាំផ្ទាំង `phoneModal` បិទ (រក្សាទុក ឬបោះបង់) ទើបបន្ត · Barcode មានរួច ➜ រំលង ·
  *    ផ្ទាំងផ្សេងបើក ➜ រង់ចាំ · ប្តូររបៀបស្កេន ➜ ឈប់ · ប្តូរ session (auth/db) ➜ ឈប់ស្ងាត់ · «បញ្ឈប់» ➜ ចប់ក្រោយកញ្ចប់បច្ចុប្បន្ន · logout ➜ `resetBatchScan()`។
  */
+import type { ScanConfirmationOutcome } from '../../../../ZoeW/src/core/scan-report';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -17,7 +18,7 @@ let trigger: ReturnType<typeof vi.spyOn>;
 import { dataState, firebaseState, scanState, uiState } from '../../../../ZoeW/src/core/state';
 import { viewState } from '../../../../ZoeW/src/core/view-state';
 import { MODAL_IDS, modalIsOpen, registerModalMeta, unregisterModalMeta } from '../../../../ZoeW/src/core/modals';
-import { ACTION_NAMES } from '../../../../ZoeW/src/core/action-registry';
+import { ACTION_NAMES } from '../../../../ZoeW/src/app/action-registry';
 import { ACTION_ALLOWLIST } from '../../../../ZoeW/src/core/runtime';
 import { refTo } from '../../../../ZoeW/src/app/refs';
 import { closeModal, openModalHelper } from '../../../../ZoeW/src/ui/modal';
@@ -25,7 +26,7 @@ import { BATCH_SCAN_MAX, batchScanIsRunning, openBatchScanModal, parseBatchBarco
 
 let input: HTMLTextAreaElement;
 let opensModal: Set<string>;
-let reportCurrent: ((outcome: scanAction.ScanConfirmationOutcome) => void) | undefined;
+let reportCurrent: ((outcome: ScanConfirmationOutcome) => void) | undefined;
 
 function saved(code: string) {
     dataState.scanHistory.push({ id: 'I' + code, phone: '0961000000', barcodes: [{ code }] });

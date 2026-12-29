@@ -20,6 +20,8 @@ import { boundedRegistryPurgeIntent, registryPurgeBindingHash } from '../domain/
 import { pickupResetBoundReceipt, pickupResetReceiptMatches, pickupResetCasOf } from '../domain/pickup-reset-proof';
 import type { BackendApp, BackendConfig, BackendSdk } from './backend-types';
 import type { SupabaseEnv, SupabaseSdk } from './supabase-types';
+import { quietFailure, quietly } from '../core/quiet';
+import { failureOf, must } from '../core/check';
 
 type OwnedApp = [BackendSdk, BackendApp];
 
@@ -90,7 +92,7 @@ export function loadSupabaseFb() {
 
 async function tearDownBackend(existingApps: OwnedApp[]) {
     if (firebaseState.authUnsubscribe) {
-        try { firebaseState.authUnsubscribe(); } catch (e) {}
+        try { firebaseState.authUnsubscribe(); } catch (e) { quietFailure('firebase-init', e); }
         firebaseState.authUnsubscribe = null;
     }
     if (firebaseState.authRecoveryTimeout) {
@@ -126,7 +128,7 @@ async function tearDownBackend(existingApps: OwnedApp[]) {
     applyCurrentFilter();
     renderRecentlyDeleted();
     updateRecentPhonesList();
-    await Promise.all(existingApps.map(([owner, a]) => (typeof owner.deleteApp === 'function' ? owner.deleteApp(a).catch(() => {}) : null)));
+    await Promise.all(existingApps.map(([owner, a]) => (typeof owner.deleteApp === 'function' ? owner.deleteApp(a).catch(quietly('firebase-init')) : null)));
 }
 
 export async function initFirebase() {
@@ -171,7 +173,7 @@ export async function initFirebase() {
 
         try {
             firebaseState.fb.goOnline(firebaseState.db);
-        } catch(e) {}
+        } catch (e) { quietFailure('firebase-init', e); }
 
         firebaseState.dbRefHistory = firebaseState.fb.ref(firebaseState.db, 'zoew_scan_history_cod_dod');
         firebaseState.dbRefDeleted = firebaseState.fb.ref(firebaseState.db, 'zoew_recently_deleted_cod_dod');
@@ -190,7 +192,7 @@ export async function initFirebase() {
         setupAuthListener();
         return true;
     } catch (e) {
-        if (e && (e as { code?: unknown }).code === 'SDK_UNAVAILABLE') {
+        if (e && failureOf(e).code === 'SDK_UNAVAILABLE') {
             firebaseState.firebaseSdkUnavailable = true;
             armLateFirebaseSdkListener();
             renderConnectionStatus();
@@ -209,7 +211,7 @@ export async function initFirebase() {
     } finally {
         firebaseState.isInitializingFirebase = false;
         let currentConfig: string | null = savedConfig;
-        try { currentConfig = (appLocalStore as Storage).getItem('zoew_firebase_config'); } catch (e) {}
+        try { currentConfig = must(appLocalStore, 'appLocalStore').getItem('zoew_firebase_config'); } catch (e) { quietFailure('firebase-init', e); }
         if (currentConfig !== savedConfig) initFirebase();
     }
 }

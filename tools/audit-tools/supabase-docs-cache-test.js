@@ -38,9 +38,9 @@ function finish(skip) {
 
 console.log('=== supabase-docs-cache ៖ cache zoe_docs លើ IndexedDB ពិត (Chromium) · ថ្នេរ adapter ↔ cache ===');
 
-const SOURCES = ['supabase-docs-cache.ts', 'supabase-rtdb.ts', 'supabase-write-slot.ts', 'supabase-server-clock.ts', 'supabase-docs-cache-link.ts', 'supabase-realtime-link.ts', 'supabase-batch-rpc.ts', 'supabase-pickup-reset-rpc.ts', 'supabase-transaction.ts', 'supabase-write-recovery.ts'].map((f) => path.join(SRC, f));
+const SOURCES = ['supabase-docs-cache.ts', 'supabase-rtdb.ts', 'supabase-write-slot.ts', 'supabase-server-clock.ts', 'supabase-docs-cache-link.ts', 'supabase-realtime-link.ts', 'supabase-batch-rpc.ts', 'supabase-pickup-reset-rpc.ts', 'supabase-transaction.ts', 'supabase-write-recovery.ts', 'supabase-companion.ts', 'supabase-db-reads.ts', 'supabase-db-session.ts', 'supabase-db-writes.ts', 'supabase-doc-view.ts', 'supabase-journal-rpc.ts', 'supabase-limits.ts', 'supabase-live.ts', 'supabase-pull-apply.ts', 'supabase-purge-rpc.ts', 'supabase-refusals.ts', 'supabase-rtdb-nodes.ts', 'supabase-session-wait.ts', 'supabase-sync-timers.ts', 'supabase-sync.ts', 'supabase-write-locks.ts', 'supabase-write-outcome.ts', 'supabase-write-queue.ts'].map((f) => path.join(SRC, f));
 const missing = SOURCES.filter((f) => !fs.existsSync(f));
-check(!missing.length, 'ប្រភព TS មាន (supabase-docs-cache.ts · supabase-rtdb.ts · supabase-write-slot.ts · supabase-server-clock.ts · supabase-docs-cache-link.ts · supabase-realtime-link.ts · supabase-batch-rpc.ts · supabase-pickup-reset-rpc.ts · supabase-transaction.ts · supabase-write-recovery.ts)', missing);
+check(!missing.length, 'ប្រភព TS របស់អាដាប់ទ័រមានគ្រប់ (' + SOURCES.length + ' ឯកសារ)', missing);
 
 async function bundle() {
     const esbuild = require(path.join(MODULES, 'esbuild'));

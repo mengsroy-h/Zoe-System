@@ -8,11 +8,18 @@
  *   ២. គ្មាន function ថ្មីវែងលើស `MAX_LINES` បន្ទាត់ (រាប់ពីបន្ទាត់ដើមដល់ `}` · រាប់ function ខាងក្នុងដែរ)។
  *      function ចាស់ក្នុង `OLD_LONG` វែងប៉ុណ្ណាក៏បាន ➜ ការកែកំហុសក្នុងវាមិនជាប់។
  *
- * ⛔ បញ្ជីទាំងបីរួញបាន តែរីកមិនបាន (`START`)។ របស់ដែលលែងមានក្នុងកូដ ត្រូវលុបចេញពីបញ្ជីក្នុង PR ដដែល។
+ *   ៣. `src/core` មិន import កូដពីស្រទាប់លើវាទាល់តែសោះ (`import type` តាម `CORE_TYPES` ប៉ុណ្ណោះ ព្រោះបាត់ពេល build)។
+ *   ៤. វង់ជុំ import មិនធំជាង `LOOPS` ៖ វដ្តចាស់ទទួលយក (`docs/zoew/ARCHITECTURE.md` ផ្នែក ២) តែវដ្តថ្មី ឬរីក ➜ ក្រហម។
+ *   ៥. ចំនួន `as` (មិនរាប់ `as const`) ក្នុងស្រទាប់នីមួយៗមិនលើស `CASTS` ៖ តម្លៃដែលមិនស្គាល់រូបរាង ➜ `src/core/check.ts`
+ *      (`fieldsOf` · `isRecord` · `must`) ឬមុខអាន `src/services/supabase-wire.ts` ដែលពិនិត្យតម្លៃពិត។
+ *   ៦. កូដលុយមិនបង្ហាញសារដោយខ្លួនឯង ៖ `src/domain/**` និង `MONEY_SERVICES` ត្រឡប់លទ្ធផល ឬរាយ `MoneyOutcome`
+ *      (`src/core/money-outcome.ts`)។ អក្សរដែលអ្នកប្រើឃើញនៅ `src/features/money-messages.ts` តែមួយកន្លែង។
+ *   ៧. ការពិនិត្យពាក្យដែលស្គាល់ប្រៀបធៀបតម្លៃផ្ទាល់ (`===` · `.some((known) => known === v)`) ៖ `[…].includes(String(v))` ឲ្យ `['palm']` ឆ្លងជា `'palm'`។
+ *
+ * ⛔ បញ្ជីទាំងនេះរួញបាន តែរីកមិនបាន (`START`)។ របស់ដែលលែងមានក្នុងកូដ ត្រូវលុបចេញពីបញ្ជីក្នុង PR ដដែល។
  *    ប្តូរឈ្មោះ ឬផ្លាស់ទី function ចាស់ ➜ ប្តូរឈ្មោះក្នុងបញ្ជី (ចំនួនដដែល)។
  * `RELEASE_LINES` ៖ function ចាស់ចេញពីបញ្ជីពេលបំបែកដល់ ១៥០ ឬតិចជាង — កែឲ្យខ្លីបន្តិចពី ២០៥ មក ១៩៨ មិនធ្វើឲ្យក្រហម ហើយកែវិញមិនជាប់។
  *    ដោយហេតុដដែល function ខាងក្នុងនៃ function ចាស់ ដែលវែងជាង ១៥០ រួចហើយ ក៏នៅក្នុងបញ្ជី។
- * វង់ជុំ import មិនវាស់ទេ ៖ `docs/zoew/ARCHITECTURE.md` ផ្នែក ២ ទទួលយកវា។
  */
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
@@ -25,7 +32,7 @@ const SRC = APP + '/src/';
 const MAX_LINES = 200;
 const RELEASE_LINES = 150;
 const UPPER_LAYER = /^(app|features|ui)\//;
-const START = { domain: { files: 0, imports: 0, names: 0 }, services: { files: 1, imports: 6, names: 10 }, functions: 23 };
+const START = { domain: { files: 0, imports: 0, names: 0 }, services: { files: 1, imports: 5, names: 9 }, functions: 21 };
 
 type Allowed = Record<string, { names: string[]; why: string }>;
 
@@ -36,7 +43,6 @@ const SERVICES_UPWARD: Record<string, Allowed> = {
         'features/barcode-ops.ts': { names: ['applyBarcodeCloseChange'], why: 'Sign បានភស្តុតាង ➜ បិទ barcode តាមផ្លូវលុយដដែលនឹងការបិទដោយដៃ' },
         'features/device-info.ts': { names: ['deviceCloserKey'], why: 'ឈ្មោះឧបករណ៍ដែលបិទ ត្រូវដូចគ្នានឹងការបិទដោយដៃ' },
         'features/lookup-api.ts': { names: ['addZtoIdentityHeader', 'buildLookupRequestHeaders'], why: 'header របស់សំណើ ZTO នៅក្នុងឯកសារជាប់សោ (`zto-lock`)' },
-        'features/zto-final-marks.ts': { names: ['scheduleZtoFinalMarks'], why: 'កត់សញ្ញា ZTO ចុងក្រោយភ្លាមក្រោយ Sign' },
         'features/zto-palm-login.ts': {
             names: ['ZTO_BRANCH_UNSET_TEXT', 'palmRefreshHeld', 'ztoBranchUnsetReason'],
             why: 'ស្ថានភាពចូល Palm នៅក្នុងឯកសារជាប់សោ (`zto-lock`)'
@@ -45,9 +51,20 @@ const SERVICES_UPWARD: Record<string, Allowed> = {
     }
 };
 
-const LAYERS: Record<string, Record<string, Allowed>> = { domain: DOMAIN_UPWARD, services: SERVICES_UPWARD };
+const CORE_ABOVE = /^(app|features|ui|domain|services|platform|sw)\//;
+const CORE_TYPES: Record<string, string[]> = {
+    'core/app-calls.ts': ['app/refs.ts', 'domain/parcel.ts', 'services/backend-types.ts', 'services/scan-import-proof.ts', 'ui/view-types.ts'],
+    'core/backend-scope.ts': ['services/backend-types.ts'],
+    'core/local-logout-intent.ts': ['services/backend-types.ts'],
+    'core/shop-scope.ts': ['services/backend-types.ts'],
+    'core/state.ts': ['domain/parcel.ts', 'domain/phone-match.ts', 'domain/statistics.ts', 'features/customer-table.ts', 'services/backend-types.ts', 'ui/view-types.ts'],
+    'core/view-state.ts': ['ui/view-types.ts']
+};
+const LOOPS = [42, 4, 4, 3, 2, 2, 2];
 
-const RTDB = 'services/supabase-rtdb.ts › createSupabaseDatabase';
+const CASTS: Record<string, number> = { app: 65, core: 28, domain: 56, features: 245, platform: 13, services: 219, sw: 3, ui: 3 };
+
+const LAYERS: Record<string, Record<string, Allowed>> = { domain: DOMAIN_UPWARD, services: SERVICES_UPWARD };
 
 const OLD_LONG: Record<string, string> = {
     'app/behaviors/chrome-autohide.ts › setupChromeAutoHide': 'តំបន់ហាម (`forbidden-zone-lock`)',
@@ -64,8 +81,6 @@ const OLD_LONG: Record<string, string> = {
     'features/zto-list-sync.ts › importZtoListRows': 'តំបន់ ZTO ចាក់សោ (`zto-lock`)',
     'features/zto-status.ts › runZtoStatusSweep': 'តំបន់ ZTO ចាក់សោ (`zto-lock`)',
     'services/native-write-recovery.ts › createNativeWriteRecovery': 'closure នៃ journal សង្គ្រោះ Firebase',
-    [RTDB]: 'closure នៃអាដាប់ទ័រ Supabase ទាំងមូល',
-    [RTDB + ' › enqueueWrite']: 'ខាងក្នុង ៖ ជួរសរសេរ',
     'services/supabase-transaction.ts › runTransaction': 'transaction របស់ Supabase',
     'services/supabase-transaction.ts › runTransaction › run': 'ខាងក្នុង ៖ តួរបស់ transaction',
     'services/supabase-write-recovery.ts › recoverWrites': 'សង្គ្រោះការសរសេររបស់ Supabase',
@@ -163,6 +178,50 @@ function importVerdict(tree: Tree, layer: string, allowed = LAYERS[layer]!) {
     return { all, added, stale, unread };
 }
 
+type Edge = { from: string; to: string; value: boolean };
+
+/** import ដែលនៅសល់ក្នុង bundle ៖ `import type` · `{ type A }` ទាំងអស់ ➜ បាត់ពេល build ហើយ `import()` ផ្ទុកក្រោយ ➜ មិនបង្កវដ្តពេលបើក */
+function staticEdges(tree: Tree): Edge[] {
+    return [...tree].flatMap(([rel, text]) => parse(rel, text).statements.flatMap((node) => {
+        if (!(ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) || !node.moduleSpecifier || !ts.isStringLiteralLike(node.moduleSpecifier)) return [];
+        const to = resolveInSrc(tree, rel, node.moduleSpecifier.text);
+        if (!to) return [];
+        const clause = ts.isImportDeclaration(node) ? node.importClause : undefined, bindings = clause?.namedBindings;
+        const typeOnly = ts.isExportDeclaration(node) ? node.isTypeOnly : !!clause && (clause.isTypeOnly
+            || !clause.name && !!bindings && ts.isNamedImports(bindings) && bindings.elements.length > 0 && bindings.elements.every((one) => one.isTypeOnly));
+        return [{ from: rel, to, value: !typeOnly }];
+    }));
+}
+
+function coreVerdict(tree: Tree, allowed = CORE_TYPES) {
+    const upward = staticEdges(tree).filter((one) => one.from.startsWith('core/') && CORE_ABOVE.test(one.to));
+    return {
+        code: upward.filter((one) => one.value).map((one) => `src/${one.from} ⟵ src/${one.to}`),
+        types: upward.filter((one) => !one.value && !allowed[one.from]?.includes(one.to)).map((one) => `src/${one.from} ⟵ src/${one.to}`),
+        stale: Object.entries(allowed).flatMap(([from, targets]) => targets.filter((to) => !upward.some((one) => one.from === from && one.to === to)).map((to) => `src/${from} ⟵ src/${to}`))
+    };
+}
+
+/** សមាសភាគជាប់គ្នាខ្លាំង (Tarjan) នៃ import កូដ ➜ បញ្ជីឯកសារក្នុងវដ្តនីមួយៗ ធំមុន */
+function importLoops(tree: Tree): string[][] {
+    const next = new Map<string, string[]>([...tree.keys()].map((rel) => [rel, []]));
+    for (const one of staticEdges(tree)) if (one.value) next.get(one.from)!.push(one.to);
+    const order = new Map<string, number>(), low = new Map<string, number>(), stack: string[] = [], open = new Set<string>(), loops: string[][] = [];
+    const visit = (at: string) => {
+        order.set(at, order.size); low.set(at, order.get(at)!); stack.push(at); open.add(at);
+        for (const to of next.get(at)!) {
+            if (!order.has(to)) { visit(to); low.set(at, Math.min(low.get(at)!, low.get(to)!)); }
+            else if (open.has(to)) low.set(at, Math.min(low.get(at)!, order.get(to)!));
+        }
+        if (low.get(at) !== order.get(at)) return;
+        const loop: string[] = [];
+        for (let one = ''; one !== at;) { one = stack.pop()!; open.delete(one); loop.push(one); }
+        if (loop.length > 1 || next.get(at)!.includes(at)) loops.push(loop.sort());
+    };
+    for (const rel of tree.keys()) if (!order.has(rel)) visit(rel);
+    return loops.sort((a, b) => b.length - a.length);
+}
+
 function functionName(node: ts.SignatureDeclaration): string {
     if (node.name) return node.name.getText();
     if (ts.isConstructorDeclaration(node)) return 'constructor';
@@ -209,6 +268,47 @@ function functionVerdict(tree: Tree, allowed = OLD_LONG) {
     return { all, added, stale };
 }
 
+function castsIn(rel: string, text: string): number {
+    let count = 0;
+    const visit = (node: ts.Node) => {
+        if ((ts.isAsExpression(node) || ts.isTypeAssertionExpression(node)) && node.type.getText() !== 'const') count++;
+        ts.forEachChild(node, visit);
+    };
+    visit(parse(rel, text));
+    return count;
+}
+
+function castVerdict(tree: Tree, allowed = CASTS) {
+    const found: Record<string, number> = {};
+    for (const [rel, text] of tree) if (rel.includes('/')) {
+        const layer = rel.slice(0, rel.indexOf('/'));
+        found[layer] = (found[layer] || 0) + castsIn(rel, text);
+    }
+    return { found, over: Object.keys(found).filter((layer) => found[layer] > (allowed[layer] ?? 0)).map((layer) => `src/${layer} = ${found[layer]} (កម្រិត ${allowed[layer] ?? 0})`) };
+}
+
+const MONEY_SERVICES = ['services/price-operation.ts', 'services/manual-adjust.ts', 'services/scan-pending.ts', 'services/scan-operation.ts'];
+const SHOWS_MESSAGE = new Set(['showToast', 'reannounceOrShowToast', 'updateToast', 'alert', 'askInApp', 'confirm']);
+
+function messageVerdict(tree: Map<string, string>) {
+    const found: string[] = [];
+    for (const [rel, text] of tree) if (rel.startsWith('domain/') || MONEY_SERVICES.includes(rel)) {
+        const file = ts.createSourceFile(rel, text, ts.ScriptTarget.Latest, true);
+        (function visit(node: ts.Node) {
+            const name = ts.isImportSpecifier(node) ? (node.propertyName || node.name).text
+                : ts.isCallExpression(node) ? (ts.isIdentifier(node.expression) ? node.expression.text : ts.isPropertyAccessExpression(node.expression) ? node.expression.name.text : '') : '';
+            if (SHOWS_MESSAGE.has(name)) found.push(`src/${rel}:${file.getLineAndCharacterOfPosition(node.getStart()).line + 1} ${name}`);
+            ts.forEachChild(node, visit);
+        })(file);
+    }
+    return found;
+}
+
+function looseWordVerdict(tree: Map<string, string>) {
+    return [...tree].flatMap(([rel, text]) => [...text.matchAll(/\.includes\(\s*(?:String\(|`\$\{)/g)]
+        .map((hit) => `src/${rel}:${text.slice(0, hit.index).split('\n').length}`));
+}
+
 const realImports = { domain: importVerdict(REAL, 'domain'), services: importVerdict(REAL, 'services') };
 const realFunctions = functionVerdict(REAL);
 
@@ -233,6 +333,48 @@ describe('⛔ ច្បាប់ ២ ៖ គ្មាន function ថ្មី�
 
     it('បញ្ជីអនុញ្ញាតគ្មាន function ដែលលែងមាន ឬបំបែករួច', () => {
         expect(realFunctions.stale, DROP).toEqual([]);
+    });
+});
+
+describe('⛔ ច្បាប់ ៣ ៖ `src/core` ឈរក្រោមគេ', () => {
+    const real = coreVerdict(REAL);
+
+    it('គ្មាន import កូដពីស្រទាប់លើ', () => {
+        expect(real.code, '⛔ ផ្លាស់របស់រួមចុះ `src/core` ឬហៅតាម `src/core/app-calls.ts`').toEqual([]);
+    });
+
+    it('`import type` ពីស្រទាប់លើមានតែក្នុង `CORE_TYPES` ហើយបញ្ជីគ្មានធាតុចាស់', () => {
+        expect(real.types).toEqual([]);
+        expect(real.stale, DROP).toEqual([]);
+        expect(Object.values(CORE_TYPES).flat().length).toBeLessThanOrEqual(15);
+    });
+});
+
+describe('⛔ ច្បាប់ ៤ ៖ វង់ជុំ import មិនរីក', () => {
+    it('វដ្តនីមួយៗមិនធំជាង `LOOPS` ហើយគ្មានវដ្តថ្មី', () => {
+        const loops = importLoops(REAL);
+        expect(loops.map((one) => one.length), 'រួញបាន ➜ បន្ថយ `LOOPS` · រីក ➜ កាត់ import ថ្មី ៖ ' + loops.map((one) => one.join(' · ')).join(' ‖ ')).toEqual(LOOPS);
+    });
+});
+
+describe('⛔ ច្បាប់ ៥ ៖ `as` មិនកើន', () => {
+    it('ស្រទាប់នីមួយៗមិនលើស `CASTS`', () => {
+        const { found, over } = castVerdict(REAL);
+        expect(over, '⛔ ពិនិត្យតម្លៃពិត ៖ `fieldsOf` · `isRecord` · `must` (`src/core/check.ts`) ឬប្រកាស type ត្រង់អថេរ ⛔ កុំដំឡើង `CASTS`').toEqual([]);
+        expect(found.services).toBeGreaterThan(50);
+    });
+});
+
+describe('⛔ ច្បាប់ ៦ ៖ កូដលុយត្រឡប់លទ្ធផល មិនបង្ហាញសារ', () => {
+    it('`src/domain` និង `MONEY_SERVICES` គ្មានការហៅ toast', () => {
+        expect(MONEY_SERVICES.filter((rel) => !REAL.has(rel)), 'ប្តូរឈ្មោះឯកសារ ➜ ប្តូរក្នុងបញ្ជី').toEqual([]);
+        expect(messageVerdict(REAL), '⛔ ត្រឡប់លទ្ធផលទៅអ្នកហៅ ឬ `tellMoneyOutcome({ kind })` ហើយដាក់អក្សរក្នុង `src/features/money-messages.ts`').toEqual([]);
+    });
+});
+
+describe('⛔ ច្បាប់ ៧ ៖ ពាក្យដែលស្គាល់ប្រៀបធៀបដោយផ្ទាល់', () => {
+    it('គ្មាន `.includes(String(…))` ក្នុង `src`', () => {
+        expect(looseWordVerdict(REAL), '⛔ ប្រើ `===` ឬ `.some((known) => known === v)` ៖ ការបំប្លែងទៅអក្សរឲ្យ array មួយធាតុឆ្លង').toEqual([]);
     });
 });
 
@@ -324,6 +466,45 @@ describe('ទិសផ្ទុយ ៖ បំពានច្បាប់លើ�
     it('ច្បាប់ ១ ៖ ស្រទាប់ក្រោម · កញ្ចប់ npm · អត្ថបទក្នុង comment ឬ string មិនជាប់', () => {
         const text = "import { state as again } from '@/core/state';\nimport npm from 'some-package';\n// import { showToast } from '../ui/toast';\nexport const note = \"import '../ui/toast'\";";
         expect(imports(appended('domain/clean.ts', text))).toEqual({ added: [], stale: [], unread: [] });
+    });
+
+    it('ច្បាប់ ៣ ៖ import កូដ ឬ type ថ្មីក្នុង core ➜ ក្រហម · `{ type A }` រាប់ជា type', () => {
+        const core = (line: string) => coreVerdict(withFile('core/state.ts', line + '\n'), {});
+        expect(core("import { showToast } from '../ui/toast';").code).toEqual(['src/core/state.ts ⟵ src/ui/toast.ts']);
+        expect(core("export { showToast } from '../ui/toast';").code).toEqual(['src/core/state.ts ⟵ src/ui/toast.ts']);
+        expect(core("import { type Probe, showToast } from '../ui/toast';").code).toEqual(['src/core/state.ts ⟵ src/ui/toast.ts']);
+        expect(core("import { type Probe } from '../ui/toast';")).toMatchObject({ code: [], types: ['src/core/state.ts ⟵ src/ui/toast.ts'] });
+        expect(core("import type { Probe } from '../ui/toast';")).toMatchObject({ code: [], types: ['src/core/state.ts ⟵ src/ui/toast.ts'] });
+        expect(coreVerdict(SAMPLE, { 'core/state.ts': ['ui/toast.ts'] }).stale).toEqual(['src/core/state.ts ⟵ src/ui/toast.ts']);
+    });
+
+    it('ច្បាប់ ៤ ៖ វដ្តថ្មីត្រូវបានឃើញ · `import type` និង `import()` មិនបង្កវដ្ត', () => {
+        expect(importLoops(SAMPLE)).toEqual([]);
+        expect(importLoops(appended('ui/toast.ts', "import { paid } from '../domain/money';"))).toEqual([['domain/money.ts', 'ui/toast.ts']]);
+        expect(importLoops(appended('ui/toast.ts', "import type { paid } from '../domain/money';"))).toEqual([]);
+        expect(importLoops(appended('ui/toast.ts', "export const later = () => import('../domain/money');"))).toEqual([]);
+    });
+
+    it('ច្បាប់ ៥ ៖ `as` និង `<T>` ថ្មីត្រូវបានរាប់ · `as const` និងពាក្យ as ក្នុង import មិនរាប់', () => {
+        const over = (text: string) => castVerdict(withFile('domain/clean.ts', text), {}).over;
+        expect(over("import { state as held } from '../core/state';\nexport const total = [held] as const;\n")).toEqual([]);
+        expect(over('export const total = (1 as unknown) as string;\n')).toEqual(['src/domain = 2 (កម្រិត 0)']);
+        expect(over('export const total = <string>probe;\n')).toEqual(['src/domain = 1 (កម្រិត 0)']);
+    });
+
+    it.each([
+        ['domain/new.ts', "import { showToast } from '../core/app-calls';\n", ['src/domain/new.ts:1 showToast']],
+        ['domain/sub/new.ts', "import { showToast as say } from '../../core/app-calls';\nsay('x');\n", ['src/domain/sub/new.ts:1 showToast']],
+        ['domain/new.ts', "import * as calls from '../core/app-calls';\ncalls.reannounceOrShowToast('x');\n", ['src/domain/new.ts:2 reannounceOrShowToast']],
+        ['services/price-operation.ts', "window.alert('x');\n", ['src/services/price-operation.ts:1 alert']],
+        ['services/history-write.ts', "import { showToast } from '../core/app-calls';\nshowToast('x');\n", []]
+    ])('ច្បាប់ ៦ ៖ %s ហៅ toast ➜ ក្រហម (សេវាទូទៅមិនជាប់)', (rel, source, found) => {
+        expect(messageVerdict(new Map([[rel, source]]))).toEqual(found);
+    });
+
+    it('ច្បាប់ ៧ ៖ `.includes(String(v))` ក្រហម · ការប្រៀបធៀបផ្ទាល់បៃតង', () => {
+        expect(looseWordVerdict(new Map([['features/new.ts', "\nif (!['palm', 'cookie'].includes(String(v.mode))) stop();\n"]]))).toEqual(['src/features/new.ts:2']);
+        expect(looseWordVerdict(new Map([['features/new.ts', "if (!WORDS.some((known) => known === v.mode) || ids.includes(v.id)) stop();\n"]]))).toEqual([]);
     });
 
     it('ច្បាប់ ១ ៖ ដក import ចាស់ ➜ ធាតុចាស់ត្រូវលុប', () => {

@@ -253,7 +253,7 @@ it.each(['all', 'partial'])('protocol2 full purge %s release proof ត្រូ�
     const { db, calls } = await open({ journal, rpc: (fn: string, args: any) => {
         if (fn === 'zoe_read') {
             const receipt = row.ops.find(op => op.p[0] === 'zoew_registry_releases' && op.p[1] === args.p_key)?.v;
-            return { docs: mode === 'partial' && args.p_key.endsWith('01') ? [] : [{ k: args.p_key, v: receipt, s: 1 }], now: Date.now() };
+            return { docs: mode === 'partial' && args.p_key.endsWith('01') ? [] : [{ r: args.p_root, k: args.p_key, v: receipt, s: 1 }], now: Date.now() };
         }
     } });
     try {

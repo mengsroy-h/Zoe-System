@@ -11,11 +11,9 @@ import { RESTORE_IN_PROGRESS_CLOSE_TEXT, TRASH_CLAIM_CLOSE_TEXT, TRASH_FINAL_CON
 import { getFormattedDate } from '../core/timezone';
 import { applyBarcodeCloseState, barcodeEntriesOf, barcodeZtoSigned, itemHasRestoreMarkers, normalizeBarcodesOf, rowCodes, stampBarcodeCloser, stampTrashPolicy, stripHistoryOnlyMarkers, trashEntryIsFinal } from '../domain/barcode';
 import { deviceCloserKey } from './device-info';
-import { awaitReturnedItem, CLEANUP_STAGE_SLOT, cleanupAdmissionMatches, prepareCleanupTrashGeneration, cleanupInFlight, beginCleanupOperation, releaseCleanupOperation, clearCleanupJournalEntry, claimCleanupTrashSlot, trashSendTracker, markCleanupJournalLive, noteCleanupJournalEntry, patchCleanupJournalEntry, readCleanupJournal, restoreClaimedItemToScanHistory } from '../domain/cleanup';
 import { healPickupKeysLeftRow, holdCollectedSettle, reapplyPickupMarks, reconcileCollectedHistory, revertPickupMarks } from '../domain/collected';
 import { beginTrashClaim, claimTrashBarcodes, trashClaimOwned } from '../domain/trash-claim';
 import { collectPickupMarks, getPickupPhoneKey, markPickupBarcodes, pickupBarcodeKey, pickupIntentTracker, preparePickupClose, failPickupClose } from '../domain/pickup';
-import { applyCurrentFilter } from './monthly-report';
 import { TRASH_WRITE_SLOW_NOTICE_MS } from '../domain/time-limits';
 import { updateRecentPhonesList } from '../services/db-listeners';
 import { patchHistoryItemFields } from '../services/history-write';
@@ -26,11 +24,18 @@ import { closeModal, openModalHelper } from '../ui/modal';
 import { showToast } from '../ui/toast';
 import { getManualZtoTrashMode } from '../services/lookup-mode';
 import { noteAppLockExcuse } from '../services/app-lock-state';
-import type { CleanupOperation } from '../domain/cleanup';
 import type { PickupApplied, PickupMark } from '../domain/statistics';
 import type { BackendDatabase, BackendSdk, BackendTransactionResult } from '../services/backend-types';
 import type { HistoryPatchResult } from '../services/history-write';
 import type { TrashGenerationOwner } from '../services/trash-generation';
+import { applyCurrentFilter } from '../core/app-calls';
+import type { CleanupOperation } from '../domain/cleanup-types';
+import { cleanupInFlight, beginCleanupOperation, releaseCleanupOperation, CLEANUP_STAGE_SLOT, readCleanupJournal, noteCleanupJournalEntry, patchCleanupJournalEntry, clearCleanupJournalEntry, markCleanupJournalLive } from '../domain/cleanup-journal';
+import { restoreClaimedItemToScanHistory, awaitReturnedItem, prepareCleanupTrashGeneration, claimCleanupTrashSlot, trashSendTracker } from '../domain/cleanup-trash-slot';
+import { cleanupAdmissionMatches } from '../domain/cleanup-row';
+import { quietFailure } from '../core/quiet';
+import { failureOf, must } from '../core/check';
+import { CLOSE_REVERTED_TEXT } from './money-messages';
 
 type RowFailure = { message?: string; txOutcome?: unknown; trashNotSent?: unknown } | null | undefined;
 type RowResult = BackendTransactionResult<ParcelRow> | null | undefined;
@@ -334,7 +339,7 @@ export async function toggleCloseStatus(id?: string) {
     const wholeCloseMarks = (target: ParcelRow, change: WholeCloseChange, phoneKey: string, authoritative = false) => {
         if (!desiredClosed) return collectPickupMarks(target, false, phoneKey);
         if (!change.changing) return change.itemUnchanged && (authoritative || !localMarkedKeys.size) ? [] : collectPickupMarks(target, true, phoneKey);
-        const marked = (target.barcodes as ParcelBarcode[]).filter(b => b && ((change.changing as ParcelBarcode[]).includes(b) || !authoritative && localMarkedKeys.has(pickupBarcodeKey(b.code))));
+        const marked = must(target.barcodes, 'barcodes').filter(b => b && (must(change.changing, 'changing').includes(b) || !authoritative && localMarkedKeys.has(pickupBarcodeKey(b.code))));
         return collectPickupMarks({ ...target, barcodes: marked }, true, phoneKey);
     };
     if (freshItem) {
@@ -364,10 +369,11 @@ export async function toggleCloseStatus(id?: string) {
                 else delete revertItem.callMark;
                 if (previousState.callMarkTime !== undefined) revertItem.callMarkTime = previousState.callMarkTime;
                 else delete revertItem.callMarkTime;
-                if (previousState.barcodeStates && revertItem.barcodes && Array.isArray(revertItem.barcodes)) {
+                const states = previousState.barcodeStates;
+                if (states && revertItem.barcodes && Array.isArray(revertItem.barcodes)) {
                     revertItem.barcodes.forEach((b, i) => {
-                        if ((previousState.barcodeStates as (boolean | undefined)[])[i] === undefined) return;
-                        b.isClosed = (previousState.barcodeStates as (boolean | undefined)[])[i];
+                        if (states[i] === undefined) return;
+                        b.isClosed = states[i];
                         const stamp = previousState.barcodeCloseStamps ? previousState.barcodeCloseStamps[i] : undefined;
                         if (stamp !== undefined) b.closedAt = stamp;
                         else delete b.closedAt;
@@ -443,7 +449,7 @@ export async function toggleCloseStatus(id?: string) {
                 claimHeld = !!planned.claimed;
                 if (planned.kind === 'conflict') { basisHeld = true; return; }
                 serverPickupMarks = planned.marks;
-                pickupScanDate = (currentItem as ParcelRow).scanDate;
+                pickupScanDate = must(currentItem, 'currentItem').scanDate;
                 serverApplied = true;
                 closedSlots(planned.item?.barcodes).forEach(({ barcode, slot }) => stampBarcodeCloser(barcode, serverClosedBarcodes.has(slot), closer));
                 return planned.item;
@@ -483,7 +489,9 @@ export async function toggleCloseStatus(id?: string) {
         console.error("Error toggling close status: ", error);
         if (window.ZoeErrors) ZoeErrors.capture(error, { zone: 'money', context: "Error toggling close status: " });
         revertCloseLocally();
-        return failPickupClose(pickupJournal, error as RowFailure, healCollectedAfterFailure);
+        failPickupClose(pickupJournal, error as RowFailure, healCollectedAfterFailure);
+        showToast(CLOSE_REVERTED_TEXT);
+        return false;
     }
 }
 
@@ -503,7 +511,7 @@ function openDeletion(id: string, opts: DeletionOptions | undefined, clock: Dele
 
 function noteDeleteSessionSwitch(deletion: Deletion) {
     const { id, preparedTrash, operation } = deletion;
-    try { patchCleanupJournalEntry(preparedTrash?.id || id, { switchReported: true }, preparedTrash, operation?.scope); } catch (journalErr) {}
+    try { patchCleanupJournalEntry(preparedTrash?.id || id, { switchReported: true }, preparedTrash, operation?.scope); } catch (journalErr) { quietFailure('entry-ops', journalErr); }
     if (window.ZoeErrors) ZoeErrors.capture(new Error('Delete stopped after a database switch'), { zone: 'data', context: 'deleteSingleItem session switch', itemId: id });
 }
 
@@ -547,8 +555,8 @@ function deletionUpdaterOf(deletion: Deletion) {
 }
 
 function deletedTrashOf(deletion: Deletion) {
-    const { claimedWhole, preparedTrash, deleteMode } = deletion;
-    const removed = stripHistoryOnlyMarkers({ ...claimedWhole, id: (preparedTrash as DeletedTrash).id, trashGeneration: (preparedTrash as DeletedTrash).trashGeneration } as DeletedTrash);
+    const { claimedWhole, deleteMode } = deletion, preparedTrash = must(deletion.preparedTrash, 'prepared trash');
+    const removed = stripHistoryOnlyMarkers({ ...claimedWhole, id: preparedTrash.id, trashGeneration: preparedTrash.trashGeneration } as DeletedTrash);
     removed.deletedAt = preparedTrash ? preparedTrash.deletedAt : getServerNow();
     removed.isFromDeletion = true;
     removed.trashReason = 'delete';
@@ -734,7 +742,7 @@ export async function deleteSingleItem(id: string, opts?: DeletionOptions): Prom
         }
         prepareDeletedTrash(deletion);
         deletion.shownRow = dataState.scanHistory.find(i => i.id === id);
-        const deleteTx = (firebaseState.fb as BackendSdk).runTransaction((firebaseState.fb as BackendSdk).ref<ParcelRow>(firebaseState.db as BackendDatabase, `zoew_scan_history_cod_dod/${id}`), deletionUpdaterOf(deletion));
+        const deleteTx = must(firebaseState.fb, 'fb').runTransaction((firebaseState.fb as BackendSdk).ref<ParcelRow>(firebaseState.db as BackendDatabase, `zoew_scan_history_cod_dod/${id}`), deletionUpdaterOf(deletion));
         let result;
         try {
             result = await dbOp(deleteTx);
@@ -763,7 +771,7 @@ export async function deleteSingleItem(id: string, opts?: DeletionOptions): Prom
         return await finishDeletion(deletion, result, false);
     } catch (e) {
         console.error("Error deleting single item: ", e);
-        if (e && (e as NonNullable<RowFailure>).txOutcome === 'not-applied' && deletion.preparedTrash && deleteIsCurrent()) clearCleanupJournalEntry(deletion.preparedTrash.id, deletion.preparedTrash);
+        if (e && failureOf(e).txOutcome === 'not-applied' && deletion.preparedTrash && deleteIsCurrent()) clearCleanupJournalEntry(deletion.preparedTrash.id, deletion.preparedTrash);
         if (window.ZoeErrors) ZoeErrors.capture(e, { zone: 'data', context: "Error deleting single item: " });
         refreshCurrentHistoryView();
         updateRecentPhonesList();

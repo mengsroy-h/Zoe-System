@@ -6,8 +6,7 @@ import { captureClockOperation, getServerNow } from '../core/clock';
 import { DB_LISTENER_KEY_HISTORY, sanitizePhoneNumber } from '../core/text';
 import { safeFocusScanner } from '../core/timezone';
 import { barcodeEntriesOf, normalizeBarcodesOf } from '../domain/barcode';
-import { findLockerOccupant, getEntryCurrentLocker, isValidLockerName, lockerCodeKey, lockerErrorFeedback, lockerSuccessFeedback, openLockerPicker } from './locker';
-import { dbListenerViewIsStale } from '../services/db-listeners';
+import { findLockerOccupant, getEntryCurrentLocker, isValidLockerName, lockerErrorFeedback, lockerSuccessFeedback, openLockerPicker } from './locker';
 import { withTimeout } from '../services/network';
 import { renderLockerList } from '../ui/entry-list';
 import { refreshCurrentHistoryView } from '../ui/history-refresh';
@@ -15,6 +14,9 @@ import { closeModal, openModalHelper } from '../ui/modal';
 import { showToast } from '../ui/toast';
 import type { BackendTransactionResult } from '../services/backend-types';
 import type { ParcelBarcode } from '../domain/parcel';
+import { lockerCodeKey } from '../domain/locker-index';
+import { dbListenerViewIsStale } from '../services/listener-health';
+import { failureOf } from '../core/check';
 
 export function handleLockerScan(code: unknown) {
     const key = lockerCodeKey(code);
@@ -196,7 +198,7 @@ export async function assignLockerToEntry(code: unknown) {
         const result = await withTimeout(writePromise, 12000, 'Save timed out');
         reportResult(result, false);
     } catch (err) {
-        if (err && (err as Error).message === 'Save timed out') {
+        if (err && failureOf(err).message === 'Save timed out') {
             writePromise.then((result) => reportResult(result, true), reportFailure);
             showToast('⏳ កំពុងរក្សាទុកទីតាំង… សូមកុំស្កេន Barcode នេះម្ដងទៀត។');
             return;

@@ -1,4 +1,5 @@
 import { PALM_SIGN_OUTBOX_DB_NAME } from '../core/storage-keys';
+import { quietFailure } from '../core/quiet';
 
 type RecoveryMark = { archivedAt: number; previousPhase: SignJob['phase']; previousMessage: string; dismissed?: boolean };
 export type SignRecoveryCheck = { at: number; signed?: boolean; photoVerified: boolean; reason?: string; continuation?: 'reserved' | 'blocked'; statusChecked?: boolean; statusUnavailable?: boolean; signedStatusVerified?: boolean };
@@ -40,7 +41,7 @@ async function transact<T>(mode: IDBTransactionMode, action: (store: IDBObjectSt
             if (done) return;
             done = true;
             clearTimeout(timer);
-            if (error) { try { tx?.abort(); } catch {} }
+            if (error) { try { tx?.abort(); } catch (e) { quietFailure('palm-sign-outbox-store', e); } }
             db?.close();
             if (error) reject(error); else resolve(value);
         };

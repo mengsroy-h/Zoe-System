@@ -6,7 +6,7 @@ export interface LockerGridView { cells: string[]; active: string }
 
 export function LockerGrid() {
     useStore(uiState);
-    const view = uiState.lockerGridView as LockerGridView | null;
+    const view = uiState.lockerGridView;
     if (!view) return null;
     return (
         <>

@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { firebaseState, uiState } from '../../../../ZoeW/src/core/state';
 import { dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
+import { DB_LIVENESS_PROBE_PATH, DB_LIVENESS_PROBE_TIMEOUT_MS } from '../../../../ZoeW/src/services/listener-health';
 import {
-    DB_LIVENESS_CYCLE_MIN_GAP_MS, DB_LIVENESS_IDLE_MS, DB_LIVENESS_PROBE_PATH, DB_LIVENESS_PROBE_TIMEOUT_MS, DB_LIVENESS_SLEEP_GRACE_MS, DB_LISTENER_PROGRESS_GRACE_MS,
+    DB_LIVENESS_CYCLE_MIN_GAP_MS, DB_LIVENESS_IDLE_MS, DB_LIVENESS_SLEEP_GRACE_MS, DB_LISTENER_PROGRESS_GRACE_MS,
     attachInfoListeners, clearReconnectWatchdog, detachInfoListeners, probeDatabaseLiveness, probeDatabaseLivenessIfIdle
 } from '../../../../ZoeW/src/services/connection';
 

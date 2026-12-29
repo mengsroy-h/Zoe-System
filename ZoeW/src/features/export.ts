@@ -4,15 +4,11 @@ import { injectScript } from '../platform/document-io';
 import { viewState } from '../core/view-state';
 import { dataState, uiState } from '../core/state';
 import { PICKUP_DATE_KEY_PATTERN, getServerNow } from '../core/clock';
-import { DB_LISTENER_KEY_DAILY_PICKUP, DB_LISTENER_KEY_DAILY_REVENUE, DB_LISTENER_KEY_DELETED, DB_LISTENER_KEY_HISTORY, STATS_DAILY_VIEW_KEYS, VIEW_NOT_MEASURABLE_TEXT } from '../core/text';
+import { DB_LISTENER_KEY_DAILY_PICKUP, DB_LISTENER_KEY_DAILY_REVENUE, DB_LISTENER_KEY_DELETED, DB_LISTENER_KEY_HISTORY, STATS_DAILY_VIEW_KEYS } from '../core/text';
 import { getFormattedClockTime, getFormattedDate, getZoneDateKey } from '../core/timezone';
-import { MONTHLY_REPORT_UNKNOWN, monthlyReportRiel } from './monthly-report';
-import { dbListenerViewIsStale, emptyViewMessage } from '../services/db-listeners';
 import { dailyScopeLoaded } from '../services/daily-window';
-import { barcodeRegistryKey } from '../domain/registry';
 import { ledgerDedOf, statsMoney } from '../domain/ledger';
 import { closeModal, openModalHelper } from '../ui/modal';
-import { getFilteredDataByDate } from '../ui/more-menu';
 import { scanConfirmedBarcodes, scanPendingSlot } from '../domain/scan-protocol';
 import { priceValueUnproven } from '../services/row-operation-lock';
 import { showToast } from '../ui/toast';
@@ -20,6 +16,10 @@ import { PRINT_RETURNED_EVENT, SHARE_CLOSED_NOTICE, printCurrentView, saveTextFi
 import { noteAppLockExcuse } from '../services/app-lock-state';
 import type { DeletedParcelRow, ParcelBarcode, ParcelRow } from '../domain/parcel';
 import type { CaughtFailure } from '../services/backend-types';
+import { getFilteredDataByDate } from '../domain/date-filter';
+import { dbListenerViewIsStale, emptyViewMessage } from '../services/listener-health';
+import { barcodeRegistryKey } from '../domain/barcode-key';
+import { failureOf } from '../core/check';
 
 type ScriptKey = keyof typeof EXPORT_LIBS;
 type DayValue = { cod: number; dod: number };
@@ -46,15 +46,15 @@ export const loadedScriptPromises: Partial<Record<ScriptKey, Promise<void>>> = {
 
 export function exportFailureMessage(e: unknown, file = 'Excel') {
     const failed = '❌ Export ' + file + ' បរាជ័យ! ';
-    if (e && (e as Failure).code === 'SCRIPT_LOAD_TIMEOUT') {
+    if (e && failureOf(e).code === 'SCRIPT_LOAD_TIMEOUT') {
         return failed + "ផ្ទុកឯកសារ Excel យូរពេក (បណ្តាញឆ្លើយមិនចេញ) — សូមសាកម្តងទៀត";
     }
-    if (e && (e as Failure).code === 'SCRIPT_LOAD_FAILED') {
-        return failed + ((navigator.onLine as boolean) === false
+    if (e && failureOf(e).code === 'SCRIPT_LOAD_FAILED') {
+        return failed + (navigator.onLine === false
             ? "ឧបករណ៍ក្រៅបណ្ដាញ ហើយឯកសារ Excel មិនទាន់ចូល cache ទេ"
             : "ផ្ទុកឯកសារ Excel មិនបានទេ — សូម Refresh ទំព័រម្តង");
     }
-    const detail = e && (e as Failure).message ? (e as Failure).message as string : String(e);
+    const detail = e && failureOf(e).message ? (e as Failure).message as string : String(e);
     if (/ENOSPC|no space left/i.test(detail)) return failed + 'ទំហំផ្ទុកពេញ — សូមលុបរូប ឬ App ដែលមិនប្រើ រួចសាកម្តងទៀត។';
     if (/sharing is in progress/i.test(detail)) return failed + 'ផ្ទាំងចែករំលែកមុននៅបើក — សូមបិទវា រួចសាកម្តងទៀត។';
     return failed + detail;
@@ -161,7 +161,7 @@ export function buildExportRows() {
 function exportRowsForRequest() {
     try { return buildExportRows(); }
     catch (error) {
-        showToast('⚠️ ' + ((error as Error | null | undefined)?.message || 'មិនអាចផ្ទៀងទិន្នន័យសម្រាប់ Export បានទេ។'));
+        showToast('⚠️ ' + (failureOf(error).message || 'មិនអាចផ្ទៀងទិន្នន័យសម្រាប់ Export បានទេ។'));
         return null;
     }
 }
@@ -420,14 +420,4 @@ export function collectedValueIsMeasurable(scope = '') {
 
 export function pickupStatsAreMeasurable(scope = '') {
     return !dbListenerViewIsStale(DB_LISTENER_KEY_DAILY_PICKUP) && dailyScopeLoaded(scope);
-}
-
-export function collectedMoneyText(dollar: unknown, measurable: unknown) {
-    if (!measurable) return MONTHLY_REPORT_UNKNOWN;
-    return '$' + statsMoney(dollar).toFixed(2);
-}
-
-export function collectedRielText(dollar: unknown, measurable: unknown) {
-    if (!measurable) return VIEW_NOT_MEASURABLE_TEXT;
-    return monthlyReportRiel(statsMoney(dollar)).toLocaleString() + ' ៛';
 }

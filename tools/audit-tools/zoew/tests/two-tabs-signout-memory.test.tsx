@@ -17,7 +17,7 @@ import { LoginModal } from '../../../../ZoeW/src/app/components/modals/LoginModa
 import { logoutApp, setupAuthListener } from '../../../../ZoeW/src/features/auth';
 import { forgetAppLockPin } from '../../../../ZoeW/src/features/app-lock';
 import { rememberLogin, rememberedLoginFor } from '../../../../ZoeW/src/features/login-memory';
-import { createLocalLogoutIntentStore, localLogoutIntent, LOCAL_LOGOUT_INTENT_PREFIX } from '../../../../ZoeW/src/services/local-logout-intent';
+import { createLocalLogoutIntentStore, localLogoutIntent, LOCAL_LOGOUT_INTENT_PREFIX } from '../../../../ZoeW/src/core/local-logout-intent';
 import { mount, step, unmount } from './native/react-harness';
 
 const LOGIN = 'staff@two-tabs.test';

@@ -11,7 +11,7 @@ export interface PdfTableView {
 
 export function PdfPrintArea() {
     useStore(uiState);
-    const table = uiState.pdfExportView as PdfTableView | null;
+    const table = uiState.pdfExportView;
     if (!table) return null;
     return (
         <>

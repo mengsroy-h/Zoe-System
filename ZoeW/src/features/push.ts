@@ -5,16 +5,17 @@ import { viewState } from '../core/view-state';
 import { appLocalStore, safeStoreGet, safeStoreSet } from '../core/storage';
 import { isMobileDevice } from '../core/timezone';
 import { sameShop, shopScope } from '../core/shop-scope';
-import { DB_LISTENER_KEY_HISTORY } from '../core/text';
+import { DB_LISTENER_KEY_HISTORY, LICENSE_APP_CODE } from '../core/text';
 import { isNativeAndroid } from '../platform/native';
 import { installedDisplay } from '../platform/orientation';
-import { dbListenerViewIsStale } from '../services/db-listeners';
 import { fetchWithTimeout, withTimeout } from '../services/network';
-import { LICENSE_APP_CODE } from './license';
 import { dismissNotifyFeed, expiryScheduleTimes, fetchNotifyFeed, openNotifyDrawer } from './notifications';
 import { shopExpiryScheduleTag } from './shop-expiry';
 import { phoneShowsNotifications } from './device-info';
 import { endAppLockExcuse, noteAppLockExcuse } from '../services/app-lock-state';
+import { dbListenerViewIsStale } from '../services/listener-health';
+import { quietFailure, quietly } from '../core/quiet';
+import { fieldsOf } from '../core/check';
 
 type StandaloneNavigator = Navigator & { standalone?: boolean };
 type PushNotificationsPlugin = import('@capacitor/push-notifications').PushNotificationsPlugin;
@@ -58,7 +59,7 @@ export const PUSH_STATUS_TEXT: Record<PushStatus, string> = {
 export const PUSH_DENIED_BROWSER_TEXT = '⛔ Browser បដិសេធការជូនដំណឹង — បើក Settings របស់ Browser ➜ Notifications ➜ អនុញ្ញាត ZoeW';
 
 export function pushStatusText(status: PushStatus): string {
-    if (status === 'denied' && !isNativeAndroid() && (navigator as StandaloneNavigator).standalone !== true && !(isMobileDevice() && installedDisplay())) return PUSH_DENIED_BROWSER_TEXT;
+    if (status === 'denied' && !isNativeAndroid() && navigator.standalone !== true && !(isMobileDevice() && installedDisplay())) return PUSH_DENIED_BROWSER_TEXT;
     return PUSH_STATUS_TEXT[status] || PUSH_STATUS_TEXT.unknown;
 }
 
@@ -151,7 +152,7 @@ function endAbandonedBusy(owner: number) {
 }
 
 function pushStep<T>(value: T | Promise<T>, label: string): Promise<T> {
-    return withTimeout(Promise.resolve(value), PUSH_TIMEOUT_MS, label) as Promise<T>;
+    return withTimeout(Promise.resolve(value), PUSH_TIMEOUT_MS, label);
 }
 
 function armNativeRegisterWatchdog() {
@@ -166,7 +167,7 @@ function armNativeRegisterWatchdog() {
 export function pushSupport(): 'native' | 'web' | 'needs-install' | 'native-unconfigured' | 'unsupported' {
     if (isNativeAndroid()) return pushNativeBuild.fcm ? 'native' : 'native-unconfigured';
     try {
-        const nav = navigator as StandaloneNavigator;
+        const nav = navigator;
         const hasWorker = !!nav && 'serviceWorker' in nav;
         const hasPush = typeof window !== 'undefined' && 'PushManager' in window && 'Notification' in window;
         if (hasWorker && hasPush) return 'web';
@@ -280,7 +281,7 @@ export function fetchPushConfig(): Promise<{ vapidPublicKey: string; web: boolea
 }
 
 function replyOk(reply: PushReply | null) {
-    return !!(reply && reply.status === 200 && reply.body && (reply.body as NonNullable<PushReplyBody>).ok === true);
+    return !!(reply && reply.status === 200 && reply.body && fieldsOf(reply.body).ok === true);
 }
 
 function statusFromReply(reply: PushReply): PushStatus {
@@ -339,7 +340,7 @@ function checkNativePermission() {
         noteNativePermission(perm);
         const saved = readSaved();
         if (saved.on && uiState.pushStatus !== 'busy') setStatus(nativeOnStatus(saved));
-    }).catch(() => {});
+    }).catch(quietly('push'));
 }
 
 function settlePushUnsubscribe(token: string, op: number, reply: PushReply | null): boolean {
@@ -369,7 +370,7 @@ function notePushUnsubscribeNeeded(token: string, patch: Partial<PushSaved> = {}
 function retryPushUnsubscribe(saved: PushSaved): Promise<boolean> {
     if (!saved.offToken || saved.on || pushRuntime.nativeWanted || pushRuntime.nativeEnabling || pushRuntime.offSends.size) return Promise.resolve(false);
     if (uiState.pushStatus === 'busy' || elapsedSince(saved.offFailedAt) < PUSH_RESYNC_RETRY_MS) return Promise.resolve(false);
-    if ((navigator.onLine as boolean) === false) return Promise.resolve(false);
+    if (navigator.onLine === false) return Promise.resolve(false);
     return sendPushUnsubscribe(saved.offToken, saved.offOp);
 }
 
@@ -384,7 +385,7 @@ async function subscribeWeb(current: () => boolean): Promise<PushStatus | null> 
     if (!current()) return null;
     const wantKey = cfg.vapidPublicKey;
     if (sub && sub.options && sub.options.applicationServerKey && bytesToB64url(sub.options.applicationServerKey) !== wantKey) {
-        try { await pushStep(sub.unsubscribe(), 'Push unsubscribe timed out'); } catch (e) {}
+        try { await pushStep(sub.unsubscribe(), 'Push unsubscribe timed out'); } catch (e) { quietFailure('push', e); }
         if (!current()) return null;
         sub = null;
     }
@@ -399,7 +400,7 @@ async function subscribeWeb(current: () => boolean): Promise<PushStatus | null> 
     const credential = await pushCredential(current);
     if (!current()) return null;
     if (!credential) return missingIdentityStatus();
-    const nav = navigator as StandaloneNavigator;
+    const nav = navigator;
     const reply = await postPush('subscribe', Object.assign({}, credential, {
         platform: nav.standalone === true ? 'ios' : 'web',
         sub: { kind: 'web', endpoint: json.endpoint, keys: { p256dh: json.keys.p256dh, auth: json.keys.auth } }
@@ -467,7 +468,7 @@ export async function ensureNativePushListeners(PN?: PushNotificationsPlugin) {
         added.push(await plugin.addListener('pushNotificationReceived', () => { fetchNotifyFeed(true); }));
     } catch (e) {
         pushRuntime.nativeListeners = false;
-        for (const handle of added) Promise.resolve().then(() => handle?.remove?.()).catch(() => {});
+        for (const handle of added) Promise.resolve().then(() => handle?.remove?.()).catch(quietly('push'));
     }
 }
 
@@ -575,7 +576,7 @@ async function disablePushFlow(): Promise<boolean> {
                     await postPush('unsubscribe', { sub: { kind: 'web', endpoint: json.endpoint, keys: json.keys } });
                     if (!current()) return false;
                 }
-                try { await pushStep(sub.unsubscribe(), 'Push unsubscribe timed out'); } catch (e) {}
+                try { await pushStep(sub.unsubscribe(), 'Push unsubscribe timed out'); } catch (e) { quietFailure('push', e); }
             }
         } else if (support === 'native') {
             pushRuntime.nativeEnabling = false;
@@ -586,9 +587,9 @@ async function disablePushFlow(): Promise<boolean> {
             if (!current()) return false;
             const { PN } = await pushStep(loadNativePush(), 'Push plugin load timed out');
             if (!current()) return false;
-            try { await pushStep(PN.unregister(), 'Push unregister timed out'); } catch (e) {}
+            try { await pushStep(PN.unregister(), 'Push unregister timed out'); } catch (e) { quietFailure('push', e); }
         }
-    } catch (e) {}
+    } catch (e) { quietFailure('push', e); }
     if (!current()) return false;
     writeSaved({ on: false, kind: '', token: '', syncedAt: 0, schedSig: '', schedAt: 0, shop: '' });
     setStatus(offStatus(readSaved()));
@@ -606,7 +607,7 @@ export function clearDeliveredNotifications(): Promise<number> {
         return withTimeout(nav.serviceWorker.ready, PUSH_TIMEOUT_MS, 'Service worker not ready')
             .then((reg) => (reg && typeof reg.getNotifications === 'function' ? reg.getNotifications() : []))
             .then((list) => {
-                (Array.isArray(list) ? list : []).forEach((n) => { try { n.close(); } catch (e) {} });
+                (Array.isArray(list) ? list : []).forEach((n) => { try { n.close(); } catch (e) { quietFailure('push', e); } });
                 return Array.isArray(list) ? list.length : 0;
             }, () => 0);
     } catch (e) {
@@ -646,7 +647,7 @@ async function webSubscriptionForServerKey(reg: ServiceWorkerRegistration, sub: 
     if (!current()) return null;
     const haveKey = sub.options && sub.options.applicationServerKey ? bytesToB64url(sub.options.applicationServerKey) : '';
     if (!cfg || !cfg.web || !cfg.vapidPublicKey || !haveKey || haveKey === cfg.vapidPublicKey) return due ? sub : 'current';
-    try { await pushStep(sub.unsubscribe(), 'Push unsubscribe timed out'); } catch (e) {}
+    try { await pushStep(sub.unsubscribe(), 'Push unsubscribe timed out'); } catch (e) { quietFailure('push', e); }
     if (!current()) return null;
     try {
         return await pushStep(reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64urlToBytes(cfg.vapidPublicKey) }),
@@ -673,7 +674,7 @@ export function resyncPush(): Promise<boolean> {
     const due = pushResyncDue(saved, moved);
     const keyCheck = pushSupport() === 'web' && !pushRuntime.webKeyChecked;
     if (!due && !keyCheck) return Promise.resolve(false);
-    if ((navigator.onLine as boolean) === false) return Promise.resolve(false);
+    if (navigator.onLine === false) return Promise.resolve(false);
     if (pushIdentityMissing()) return Promise.resolve(false);
     if (pushSupport() === 'native') {
         return loadNativePush().then<void | false>(({ PN }) => {
@@ -775,4 +776,3 @@ export function handleServiceWorkerMessage(data: { type?: unknown } | null | und
     if (data.type === 'zoew-open-notify') openNotifyDrawer();
     else if (data.type === 'zoew-push') fetchNotifyFeed(true);
 }
-

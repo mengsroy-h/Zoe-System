@@ -98,8 +98,8 @@ export { resumePendingScanOperations } from './ZoeW/src/services/scan-operation'
 export { createScanEvidenceJournal } from './ZoeW/src/services/scan-evidence';
 export { pendingScanScope } from './ZoeW/src/services/scan-pending';
 export { acceptServerClockOffset, resetServerClock } from './ZoeW/src/core/clock';
-export { acceptLocalAuthSession } from './ZoeW/src/services/local-logout-intent';
-export { loginBackendScope } from './ZoeW/src/services/backend-scope';
+export { acceptLocalAuthSession } from './ZoeW/src/core/local-logout-intent';
+export { loginBackendScope } from './ZoeW/src/core/backend-scope';
 export { appLocalStore } from './ZoeW/src/core/storage';
 export { withTransactionOutcomeResolution, txResolvingPaths } from './ZoeW/src/services/tx-outcome';
 export { firebaseState, dataState, uiState } from './ZoeW/src/core/state';`, resolveDir: ROOT },

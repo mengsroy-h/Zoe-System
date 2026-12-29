@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, statSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { ztoPalmEdgeOriginFromEnv } from './src/platform/zto-palm-edge-origin';
+import { sentrySourceMapPlugins, sentryUploadForBuild } from './scripts/sentry-source-maps';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 
@@ -18,6 +19,9 @@ export function ztoPalmEdgeOriginForBuild(env: Record<string, string | undefined
 
 const NATIVE_CHUNK = 'native-plugins';
 const NATIVE_CHUNK_RE = new RegExp('^\\./assets/' + NATIVE_CHUNK + '-[^/]+\\.js$');
+const ENGINE_CHUNK = 'engine';
+const ENGINE_RE = /[\\/]src[\\/](core|domain|platform|services)[\\/]/;
+const SCREEN_RE = /[\\/]src[\\/](app|features|ui)[\\/]/;
 const BACKEND_CHUNK_RE = /^\.\/assets\/supabase-backend-[^/]+\.js$/;
 
 function readAppVersion(): string {
@@ -108,6 +112,23 @@ function serviceWorkerPlugin(): Plugin {
     };
 }
 
+type ModuleGraph = { getModuleInfo(id: string): { importedIds: readonly string[] } | null };
+
+export function engineChunkOf(entry: string) {
+    let atStart: Set<string> | null = null;
+    const reached = (from: string, graph: ModuleGraph) => {
+        const seen = new Set([from]);
+        for (const id of seen) for (const next of graph.getModuleInfo(id)?.importedIds ?? []) seen.add(next);
+        return seen;
+    };
+    return (id: string, graph: ModuleGraph): string | null => {
+        if (!ENGINE_RE.test(id)) return null;
+        atStart ??= reached(entry, graph);
+        if (!atStart.has(id)) return null;
+        return [...reached(id, graph)].some((other) => SCREEN_RE.test(other)) ? null : ENGINE_CHUNK;
+    };
+}
+
 const AUDIT_REBIND_RE = /[\\/]src[\\/](core|domain|features|services|ui|app[\\/]behaviors)[\\/].*\.ts$|[\\/]src[\\/]app[\\/](lifecycle[\\/]layers|refs|flush)\.ts$/;
 
 function auditRebindPlugin(): Plugin {
@@ -127,11 +148,29 @@ function auditRebindPlugin(): Plugin {
     };
 }
 
+const LATER_SCREENS_RE = /[\\/]src[\\/]app[\\/]later-screens\.ts$/;
+
+function auditEagerScreensPlugin(): Plugin {
+    return {
+        name: 'zoew-audit-eager-screens',
+        enforce: 'pre',
+        transform(code, id) {
+            if (!LATER_SCREENS_RE.test(id.split('?')[0])) return null;
+            const screens = [...code.matchAll(/^export const (\w+) = lazyScreen\('\w+', \(\) => import\('([^']+)'\)\);$/gm)];
+            if (!screens.length) throw new Error('later-screens.ts: no lazyScreen found');
+            const imports = screens.map(([, , from], i) => `import * as eager${i} from '${from}';`).join('\n');
+            const give = screens.map(([, name], i) => `${name}.give(eager${i});`).join('\n');
+            return { code: imports + '\n' + code + '\n' + give + '\n', map: null };
+        }
+    };
+}
+
 const AUDIT_BUILD = process.env.VITE_EXPOSE_GLOBALS === '1';
+const SENTRY_UPLOAD = sentryUploadForBuild(process.env, readAppVersion());
 
 export default defineConfig({
     base: './',
-    plugins: [react(), serviceWorkerPlugin(), ...(AUDIT_BUILD ? [auditRebindPlugin()] : [])],
+    plugins: [react(), serviceWorkerPlugin(), ...(AUDIT_BUILD ? [auditRebindPlugin(), auditEagerScreensPlugin()] : []), ...sentrySourceMapPlugins(SENTRY_UPLOAD)],
     resolve: {
         alias: { '@': path.resolve(ROOT, 'src') }
     },
@@ -148,15 +187,16 @@ export default defineConfig({
         assetsInlineLimit: 0,
         cssCodeSplit: false,
         cssMinify: 'esbuild',
-        sourcemap: false,
+        sourcemap: SENTRY_UPLOAD ? 'hidden' : false,
         modulePreload: { polyfill: false },
         rolldownOptions: {
             output: {
                 codeSplitting: {
                     groups: [
                         { name: 'preload-helper', test: /vite[\\/]preload-helper/, priority: 3 },
-                        { name: 'react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/, priority: 2 },
-                        { name: NATIVE_CHUNK, test: /node_modules[\\/]@(capacitor|capacitor-community|capgo)[\\/]|[\\/]src[\\/]platform[\\/]native-biometric/, priority: 1 }
+                        { name: 'react', test: /node_modules[\\/](react|react-dom|scheduler|@tanstack)[\\/]/, priority: 2 },
+                        { name: NATIVE_CHUNK, test: /node_modules[\\/]@(capacitor|capacitor-community|capgo)[\\/]|[\\/]src[\\/]platform[\\/]native-biometric/, priority: 0 },
+                        { name: engineChunkOf(path.join(ROOT, 'src/main.tsx')), test: ENGINE_RE, priority: 1 }
                     ]
                 }
             }

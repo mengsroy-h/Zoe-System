@@ -1,10 +1,12 @@
 import { createLifecycleScope } from '../platform/lifecycle-scope';
 import { createWithWindowListenerOwner } from '../platform/sdk-listener-owner';
 import { createClient } from '@supabase/supabase-js';
-import { SbNetworkError, SbRpcError } from './supabase-rtdb';
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import type { BackendAccount, BackendConfig, BackendFunctionResponse } from './backend-types';
 import type { SupabaseSession } from './supabase-types';
+import { SbNetworkError, SbRpcError } from './supabase-rtdb-nodes';
+import { quietFailure, quietly } from '../core/quiet';
+import { failureOf, fieldsOf, must } from '../core/check';
 
 type ModeStore = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 type FetchLike = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
@@ -70,7 +72,7 @@ export function createModeStorage(localStore: ModeStore | null, sessionStore: Mo
         try { if (store) store.setItem(key, value); return !!store; } catch (e) { return false; }
     };
     const drop = (store: ModeStore | null, key: string) => {
-        try { if (store) store.removeItem(key); } catch (e) {}
+        try { if (store) store.removeItem(key); } catch (e) { quietFailure('supabase-transport', e); }
     };
     return {
         setMode(next: string) { mode = next === 'session' ? 'session' : 'local'; modeExplicit = true; },
@@ -107,7 +109,7 @@ export function sbFetchWithTimeout(fetchImpl: FetchLike, url: string, init: Requ
     try { controller = new AbortController(); } catch (e) { controller = null; }
     let timer: Timer | null = null;
     const scope = source ? createLifecycleScope() : null;
-    const abort = () => { try { controller?.abort(); } catch (e) {} };
+    const abort = () => { try { controller?.abort(); } catch (e) { quietFailure('supabase-transport', e); } };
     const guard = new Promise<never>((_, reject) => {
         scope?.listen(source, 'abort', () => {
             reject(new SbNetworkError('aborted'));
@@ -130,7 +132,7 @@ export function sbFetchWithTimeout(fetchImpl: FetchLike, url: string, init: Requ
         try {
             text = await res.text();
         } catch (e) {
-            throw new SbNetworkError(String((e && (e as Failure).message) || e || 'network'));
+            throw new SbNetworkError(String((e && failureOf(e).message) || e || 'network'));
         }
         return { status: res.status, ok: res.ok, text };
     }, (e) => {
@@ -146,7 +148,7 @@ export function sbFetchWithCeiling(fetchImpl: FetchLike, input: RequestInfo | UR
     let controller: AbortController | null = null;
     try { controller = new AbortController(); } catch (e) { controller = null; }
     const source = init && init.signal;
-    const abort = () => { try { if (controller) controller.abort(); } catch (e) {} };
+    const abort = () => { try { if (controller) controller.abort(); } catch (e) { quietFailure('supabase-transport', e); } };
     if (source && typeof source.addEventListener === 'function') {
         if (source.aborted) abort();
         else source.addEventListener('abort', abort, { once: true });
@@ -184,7 +186,7 @@ export function sbRefreshRefusalIsFinal(status: number, text: string) {
 }
 
 export function sbSoftenRefreshAnswer(input: RequestInfo | URL, res: Response) {
-    const url = String(input && (input as Request).url ? (input as Request).url : input);
+    const url = String(input && fieldsOf(input).url ? fieldsOf(input).url : input);
     if (!res || res.ok || url.indexOf('/auth/v1/token') === -1 || url.indexOf('grant_type=refresh_token') === -1) return res;
     return res.text().then((body) => new Response(body, sbRefreshRefusalIsFinal(res.status, body)
         ? { status: res.status, statusText: res.statusText, headers: res.headers }
@@ -261,7 +263,7 @@ export function createSupabaseTransport(config: BackendConfig, deps?: TransportD
     }));
     const client = clientOwner.value;
     const toSession = (s: StoredSession | null | undefined): SupabaseSession | null => (s && s.access_token && s.user ? { accessToken: s.access_token, user: { id: s.user.id, email: s.user.email || '' } } : null);
-    client.auth.initialize().then(() => { if (closed) return client.auth.dispose(); }).catch(() => {});
+    client.auth.initialize().then(() => { if (closed) return client.auth.dispose(); }).catch(quietly('supabase-transport'));
     let boundUid: string | null = null;
     let boundEnded = false;
     const bindTo = (uid: string | null, advance = true) => { if (advance) generation++; boundUid = uid; boundEnded = false; };
@@ -269,7 +271,7 @@ export function createSupabaseTransport(config: BackendConfig, deps?: TransportD
     const noteForeignSession = (next: SupabaseSession | null) => {
         if (closed || boundEnded) return;
         boundEnded = true;
-        foreignListeners.forEach((cb) => { try { cb(next); } catch (e) {} });
+        foreignListeners.forEach((cb) => { try { cb(next); } catch (e) { quietFailure('supabase-transport', e); } });
     };
     const isForeign = (s: StoredSession | null | undefined) => boundEnded || (!!boundUid && (!s || !s.user || s.user.id !== boundUid));
     const eventTarget = (deps && deps.eventTarget) || (typeof window !== 'undefined' ? window : null);
@@ -308,11 +310,11 @@ export function createSupabaseTransport(config: BackendConfig, deps?: TransportD
     const storedSession = () => toSession(readStoredSession());
     const unsentWithin = <T>(promise: Promise<T>, timeoutMs: number) => sbWithin(promise, timeoutMs).catch((e) => { throw new SbNetworkError(String((e && e.message) || 'timeout'), true); });
     const sessionEndedElsewhere = () => new SbRpcError('session ended in another tab', 'session-ended', 401, '');
-    const rpc = async <T = unknown>(fn: string, args: Record<string, unknown>, timeoutMs: number, observation?: RpcObservation): Promise<T> => {
+    const rpc = async (fn: string, args: Record<string, unknown>, timeoutMs: number, observation?: RpcObservation): Promise<unknown> => {
         const epoch = generation;
         const remaining = () => observation ? Math.max(1, Math.min(timeoutMs, (observation.deadline as number) - performance.now())) : timeoutMs;
         const checkCurrent = () => {
-            if (observation && (observation.signal?.aborted || !(observation.current as () => boolean)())) throw new SbNetworkError('session-ended', true);
+            if (observation && (observation.signal?.aborted || !observation.current?.())) throw new SbNetworkError('session-ended', true);
             if (observation && performance.now() >= (observation.deadline as number)) throw new SbNetworkError('timeout', true);
             if (closed || epoch !== generation) throw new SbNetworkError('session-ended', true);
             if (boundEnded) throw sessionEndedElsewhere();
@@ -323,7 +325,7 @@ export function createSupabaseTransport(config: BackendConfig, deps?: TransportD
             checkCurrent();
             if (storage.getItem(SB_AUTH_OWNER_KEY) !== url || !boundUid || !current || typeof current.access_token !== 'string' || !current.access_token
                 || !current.user || current.user.id !== boundUid
-                || !Number.isFinite(current.expires_at) || (current.expires_at as number) * 1000 <= Date.now()) {
+                || !Number.isFinite(current.expires_at) || current.expires_at * 1000 <= Date.now()) {
                 throw new SbNetworkError('auth-unavailable', true);
             }
         }
@@ -342,7 +344,7 @@ export function createSupabaseTransport(config: BackendConfig, deps?: TransportD
             const refreshed = await unsentWithin(client.auth.refreshSession().catch(() => null), timeoutMs);
             checkCurrent();
             const nextSession = refreshed && refreshed.data && refreshed.data.session;
-            if (nextSession && (isForeign(nextSession) || !nextSession.user || nextSession.user.id !== (current.user as { id: string }).id)) {
+            if (nextSession && (isForeign(nextSession) || !nextSession.user || nextSession.user.id !== must(current.user, 'user').id)) {
                 noteForeignSession(toSession(nextSession));
                 throw sessionEndedElsewhere();
             }
@@ -366,7 +368,7 @@ export function createSupabaseTransport(config: BackendConfig, deps?: TransportD
             if (res.status === 500 && err.code === '57014') throw new SbNetworkError('HTTP 500 57014');
             throw err;
         }
-        if (!res.text) return null as T;
+        if (!res.text) return null;
         try {
             return JSON.parse(res.text);
         } catch (e) {
@@ -403,8 +405,8 @@ export function createSupabaseTransport(config: BackendConfig, deps?: TransportD
             if (closed || epoch !== generation) throw sessionEndedElsewhere();
             if (out.error) {
                 const err = new Error(out.error.message || 'auth error') as Error & { code: string; status: number };
-                err.code = (out.error as { code?: string }).code || '';
-                err.status = (out.error as { status?: number }).status || 0;
+                err.code = out.error.code || '';
+                err.status = out.error.status || 0;
                 if (!err.status || /fetch|network/i.test(err.message)) throw new SbNetworkError(err.message);
                 throw err;
             }
@@ -416,7 +418,7 @@ export function createSupabaseTransport(config: BackendConfig, deps?: TransportD
             if (closed) return;
             const stored = readStoredSession();
             const liveToken = stored && typeof stored.access_token === 'string' && stored.access_token
-                && Number.isFinite(stored.expires_at) && (stored.expires_at as number) * 1000 > Date.now() + 60000
+                && Number.isFinite(stored.expires_at) && stored.expires_at * 1000 > Date.now() + 60000
                 ? stored.access_token : null;
             bindTo(null);
             const epoch = generation;
@@ -424,7 +426,7 @@ export function createSupabaseTransport(config: BackendConfig, deps?: TransportD
                 clearStoredSession();
                 if (sessionStored()) throw new SbNetworkError('sign-out-storage');
                 if (!closed && epoch === generation) {
-                    await sbWithin(post('/auth/v1/logout?scope=local', {}, liveToken, SB_SIGN_OUT_CEILING_MS), SB_SIGN_OUT_CEILING_MS).catch(() => {});
+                    await sbWithin(post('/auth/v1/logout?scope=local', {}, liveToken, SB_SIGN_OUT_CEILING_MS), SB_SIGN_OUT_CEILING_MS).catch(quietly('supabase-transport'));
                 }
                 return;
             }
@@ -432,7 +434,7 @@ export function createSupabaseTransport(config: BackendConfig, deps?: TransportD
                 const token = await accessToken().catch(() => null);
                 if (token && !closed && epoch === generation) await post('/auth/v1/logout?scope=local', {}, token, SB_SIGN_OUT_CEILING_MS);
             };
-            await sbWithin(revoke(), SB_SIGN_OUT_CEILING_MS).catch(() => {});
+            await sbWithin(revoke(), SB_SIGN_OUT_CEILING_MS).catch(quietly('supabase-transport'));
             if (closed || epoch !== generation) return;
             clearStoredSession();
             if (sessionStored()) throw new SbNetworkError('sign-out-storage');
@@ -440,11 +442,11 @@ export function createSupabaseTransport(config: BackendConfig, deps?: TransportD
         onSession(cb: (event: string, session: SupabaseSession | null) => void) {
             const { data } = client.auth.onAuthStateChange((event, session) => {
                 if (event === 'TOKEN_REFRESHED' && session && typeof session.access_token === 'string' && session.access_token && !closed && !boundEnded && !!boundUid && !isForeign(session)) {
-                    try { Promise.resolve(client.realtime.setAuth(session.access_token)).catch(() => {}); } catch (e) {}
+                    try { Promise.resolve(client.realtime.setAuth(session.access_token)).catch(quietly('supabase-transport')); } catch (e) { quietFailure('supabase-transport', e); }
                 }
                 cb(event, toSession(session));
             });
-            return () => { try { data.subscription.unsubscribe(); } catch (e) {} };
+            return () => { try { data.subscription.unsubscribe(); } catch (e) { quietFailure('supabase-transport', e); } };
         },
         onForeignSession(cb: (next: SupabaseSession | null) => void) {
             foreignListeners.add(cb);
@@ -497,7 +499,7 @@ export function createSupabaseTransport(config: BackendConfig, deps?: TransportD
             })();
             return () => {
                 cancelled = true;
-                if (channel) { try { Promise.resolve(client.removeChannel(channel)).catch(() => {}); } catch (e) {} }
+                if (channel) { try { Promise.resolve(client.removeChannel(channel)).catch(quietly('supabase-transport')); } catch (e) { quietFailure('supabase-transport', e); } }
             };
         },
         async callFunction(name: string, body: unknown): Promise<BackendFunctionResponse> {
@@ -525,8 +527,8 @@ export function createSupabaseTransport(config: BackendConfig, deps?: TransportD
             clientOwner.release();
             foreignListeners.clear();
             if (eventTarget && typeof eventTarget.removeEventListener === 'function') eventTarget.removeEventListener('storage', onStorage);
-            try { client.removeAllChannels().catch(() => {}); } catch (e) {}
-            try { client.auth.dispose().catch(() => {}); } catch (e) {}
+            try { client.removeAllChannels().catch(quietly('supabase-transport')); } catch (e) { quietFailure('supabase-transport', e); }
+            try { client.auth.dispose().catch(quietly('supabase-transport')); } catch (e) { quietFailure('supabase-transport', e); }
         }
     };
 }

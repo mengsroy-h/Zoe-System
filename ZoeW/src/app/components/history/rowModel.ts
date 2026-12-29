@@ -4,6 +4,7 @@ import { dataState } from '../../../core/state';
 import { formatScanStamp } from '../../../core/timezone';
 import { itemOriginSummary } from '../../../features/barcode-origin';
 import { itemReopenLockedByZto } from '../../../features/zto-final-marks';
+import { fieldsOf } from '../../../core/check';
 
 export interface HistoryRowModel {
     operationBusy: boolean;
@@ -92,10 +93,10 @@ export function buildHistoryRowModel(item: ParcelRow, rowNum: number, isOld: boo
 function sameFlatValue(a: unknown, b: unknown): boolean {
     if (Object.is(a, b)) return true;
     if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
-    const keys = Object.keys(a);
+    const keys = Object.keys(a), left = fieldsOf(a), right = fieldsOf(b);
     if (keys.length !== Object.keys(b).length) return false;
     for (const k of keys) {
-        if (!Object.is((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k])) return false;
+        if (!Object.is(left[k], right[k])) return false;
     }
     return true;
 }

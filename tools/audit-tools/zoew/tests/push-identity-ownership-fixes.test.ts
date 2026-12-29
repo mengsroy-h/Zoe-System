@@ -8,7 +8,7 @@ import { enablePush, ensureNativePushListeners, resyncPush, togglePush, watchPus
 import { acceptFixtureSession } from './helpers/accepted-session';
 const nativePush = vi.hoisted(() => ({ listeners: {} as Record<string, (value: any) => void>, addListener: vi.fn(async (name, fn) => { nativePush.listeners[name] = fn; return { remove: async () => {} }; }) }));
 vi.mock('@capacitor/push-notifications', () => ({ PushNotifications: nativePush }));
-vi.mock('../../../../ZoeW/src/core/action-registry', () => ({ ACTION_REGISTRY: {}, ACTION_NAMES: [], lookupAction: () => null }));
+vi.mock('../../../../ZoeW/src/app/action-registry', () => ({ ACTION_REGISTRY: {}, ACTION_NAMES: [], lookupAction: () => null }));
 vi.mock('../../../../ZoeW/src/features/license', async () => {
  const { firebaseState } = await import('../../../../ZoeW/src/core/state');
  return { LICENSE_APP_CODE: 'zoew', proceedAfterLogin: vi.fn(() => { firebaseState.authButtonIsLoggedIn = true; }) };
@@ -151,7 +151,6 @@ it('F06៖ web resync មិនផ្ញើ credential ឬរក្សាលទ�
  const work=resyncPush();await vi.waitFor(()=>expect(token).toHaveBeenCalledOnce());shop('b');uiState.pushStatus='off';appLocalStore.setItem(PUSH_STATE_KEY,JSON.stringify({on:false,shop:BASE+'#b'}));const saved=appLocalStore.getItem(PUSH_STATE_KEY);gate.resolve('token-a');
  expect(await work).toBe(false);expect(posts).toEqual([]);expect(appLocalStore.getItem(PUSH_STATE_KEY)).toBe(saved);expect(uiState.pushStatus).toBe('off');
 });
-
 
 it.each(['complete-new', 'old-finishes-first'])('F06 integration៖ actual auth callbacks ដោះ push busy ហើយ old owner មិនប៉ះ new busy (%s)', async order => {
  const oldToken=deferred<string>(),newToken=deferred<string>();shop('a',()=>oldToken.promise);

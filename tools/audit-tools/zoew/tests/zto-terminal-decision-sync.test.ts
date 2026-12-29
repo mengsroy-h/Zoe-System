@@ -12,7 +12,8 @@ import { clearCustomerDataTableCache } from '../../../../ZoeW/src/features/custo
 import { resetZtoFinalMarks, syncZtoFinalMarks } from '../../../../ZoeW/src/features/zto-final-marks';
 import { removeReturnedZtoBarcodes } from '../../../../ZoeW/src/features/zto-returned';
 import { clearZtoPickupStatusStore, runZtoStatusSweep, ztoPickupStatus, ztoSignedLivePollWanted } from '../../../../ZoeW/src/features/zto-status';
-import { buildTrashGroups, trashGroupInFilter } from '../../../../ZoeW/src/features/trash';
+import { buildTrashGroups } from '../../../../ZoeW/src/features/trash';
+import { trashGroupInFilter } from '../../../../ZoeW/src/features/trash-rows';
 
 // Real application sweep/list/final-mark paths with SDK data semantics only.
 // Projected provider HTTP and the accepted SDK actor are controlled here; this

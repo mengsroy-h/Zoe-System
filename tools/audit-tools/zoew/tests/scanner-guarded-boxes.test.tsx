@@ -11,7 +11,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const h = vi.hoisted(() => ({ ran: [] as string[] }));
-vi.mock('../../../../ZoeW/src/core/action-registry', () => ({
+vi.mock('../../../../ZoeW/src/app/action-registry', () => ({
     ACTION_REGISTRY: {}, ACTION_NAMES: [], lookupAction: (name: string) => () => { h.ran.push(name); }
 }));
 

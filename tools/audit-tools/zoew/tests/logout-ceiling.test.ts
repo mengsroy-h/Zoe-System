@@ -11,7 +11,7 @@ import { connectionFlowSnapshot, withConnectionOwnership } from '../../../../Zoe
 import { acceptServerClockOffset, resetServerClock } from '../../../../ZoeW/src/core/clock';
 import { sessionUserActionAllowed, sessionVerificationRequired } from '../../../../ZoeW/src/core/session-verification';
 import * as licenseFlow from '../../../../ZoeW/src/features/license';
-import { acceptLocalAuthSession, createLocalLogoutIntentStore, localLogoutIntent } from '../../../../ZoeW/src/services/local-logout-intent';
+import { acceptLocalAuthSession, createLocalLogoutIntentStore, localLogoutIntent } from '../../../../ZoeW/src/core/local-logout-intent';
 
 const turn = async () => { for (let i = 0; i < 40; i++) await Promise.resolve(); };
 let fixtureUser = 0;

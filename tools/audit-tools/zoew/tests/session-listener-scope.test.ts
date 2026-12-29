@@ -19,7 +19,7 @@ import { renderConnectionStatus, setupConnectionRecovery } from '../../../../Zoe
 import { initDatabaseListeners, updateRecentPhonesList } from '../../../../ZoeW/src/services/db-listeners';
 import { dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
 import { acceptFixtureSession, configureFixtureBackend } from './helpers/accepted-session';
-import { loginBackendScope } from '../../../../ZoeW/src/services/backend-scope';
+import { loginBackendScope } from '../../../../ZoeW/src/core/backend-scope';
 
 const HISTORY = 'zoew_scan_history_cod_dod';
 const MONTHLY = 'zoew_monthly_revenue_cod_dod';

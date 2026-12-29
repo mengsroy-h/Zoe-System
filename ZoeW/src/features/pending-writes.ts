@@ -4,7 +4,7 @@ import { drawerAction } from '../ui/page-nav';
 import { askInApp } from '../ui/ask';
 import { showToast } from '../ui/toast';
 import { withTimeout } from '../services/network';
-import { DB_LIVENESS_PROBE_TIMEOUT_MS, renderConnectionStatus } from '../services/connection';
+import { renderConnectionStatus } from '../services/connection';
 import { connectionFlowSnapshot } from '../services/connection-flow';
 import { resolveRetainedScanEvidence } from '../services/scan-operation';
 import { pendingScanScope, retainedPendingScans, SCAN_EVIDENCE_EXIT_LABEL } from '../services/scan-pending';
@@ -12,6 +12,8 @@ import { ownPriceOperations, settleStuckPriceOperations } from '../services/pric
 import { PRICE_EXIT_LABEL } from '../core/text';
 import { viewState } from '../core/view-state';
 import type { BackendSdk } from '../services/backend-types';
+import { DB_LIVENESS_PROBE_TIMEOUT_MS } from '../services/listener-health';
+import { quietFailure } from '../core/quiet';
 
 export const PENDING_WRITES_DISCARD_PATHS_MAX = 20;
 
@@ -43,7 +45,7 @@ export async function discardPendingWrites() {
         showToast('⚠️ មិនអាចបញ្ជាក់ការលុបការសរសេររង់ចាំ ' + result.failed + ' — រក្សាភស្តុតាង និងផ្ទៀងផ្ទាត់មុនបន្ត');
         return false;
     }
-    try { await withTimeout((sdk.retryWriteRecovery as NonNullable<BackendSdk['retryWriteRecovery']>)(database), DB_LIVENESS_PROBE_TIMEOUT_MS, 'Write verification timed out'); } catch (e) {}
+    try { await withTimeout((sdk.retryWriteRecovery as NonNullable<BackendSdk['retryWriteRecovery']>)(database), DB_LIVENESS_PROBE_TIMEOUT_MS, 'Write verification timed out'); } catch (e) { quietFailure('pending-writes', e); }
     if (firebaseState.authGeneration !== generationAtStart || firebaseState.db !== database || firebaseState.fb !== sdk) return false;
     renderConnectionStatus();
     showToast(result.count
@@ -70,7 +72,7 @@ export async function resolvePriceOperations() {
         showToast('ℹ️ គ្មានការកែតម្លៃដែលជាប់ទេ');
         return false;
     }
-    if (!firebaseState.isDatabaseConnected || (navigator.onLine as boolean) === false) {
+    if (!firebaseState.isDatabaseConnected || navigator.onLine === false) {
         showToast('⚠️ ត្រូវភ្ជាប់ Server មុន ដើម្បីអានការកែតម្លៃដែលជាប់ — សូមភ្ជាប់បណ្តាញ រួចសាកម្ដងទៀត');
         return false;
     }
@@ -95,7 +97,7 @@ export async function resolveScanEvidence() {
         showToast('ℹ️ គ្មានភស្តុតាងស្កេនរង់ចាំទេ');
         return false;
     }
-    if (!firebaseState.isDatabaseConnected || (navigator.onLine as boolean) === false) {
+    if (!firebaseState.isDatabaseConnected || navigator.onLine === false) {
         showToast('⚠️ ត្រូវភ្ជាប់ Server មុន ដើម្បីអានលទ្ធផលពិតនៃការស្កេនរង់ចាំ — សូមភ្ជាប់បណ្តាញ រួចសាកម្ដងទៀត');
         return false;
     }

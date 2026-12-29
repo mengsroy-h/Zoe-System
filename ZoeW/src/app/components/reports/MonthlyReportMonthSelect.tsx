@@ -4,7 +4,7 @@ import { act } from '../../actions';
 
 export function MonthlyReportMonthSelect() {
     useStore(uiState);
-    const months = (uiState.monthlyReportMonths || []) as string[];
+    const months = (uiState.monthlyReportMonths || []);
     return (
         <select id="monthlyReportMonthSel" aria-label="ជ្រើសរើសខែ"
             value={uiState.monthlyReportMonth || ''}

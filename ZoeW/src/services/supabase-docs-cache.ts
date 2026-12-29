@@ -1,6 +1,9 @@
 import { openIdbStore } from '../core/idb-store';
-export type CachedDocs = { v: number; scope: string; tenant: string; cursor: number; docs: Array<[string, string, unknown, number]> };
-type RawCache = { [Field in keyof CachedDocs]?: unknown } | null | undefined;
+import { quietFailure } from '../core/quiet';
+import { isRecord } from '../core/check';
+import type { SbNode } from './supabase-types';
+
+export type CachedDocs = { v: number; scope: string; tenant: string; cursor: number; docs: Array<[string, string, SbNode, number]> };
 type SettleDone = (value: unknown) => boolean;
 
 export const SB_DOCS_CACHE_DB = 'zoew_sb_docs_v1';
@@ -8,8 +11,8 @@ export const SB_DOCS_CACHE_STORE = 'c';
 export const SB_DOCS_CACHE_VERSION = 1;
 export const SB_DOCS_CACHE_TIMEOUT_MS = 3000;
 
-export function docsCacheRecordIsValid(rec: RawCache, scope: unknown): rec is CachedDocs {
-    if (!rec || typeof rec !== 'object' || rec.v !== SB_DOCS_CACHE_VERSION || rec.scope !== scope) return false;
+export function docsCacheRecordIsValid(rec: unknown, scope: unknown): rec is CachedDocs {
+    if (!isRecord(rec) || rec.v !== SB_DOCS_CACHE_VERSION || rec.scope !== scope) return false;
     if (typeof rec.tenant !== 'string' || !rec.tenant) return false;
     if (typeof rec.cursor !== 'number' || !Number.isFinite(rec.cursor) || rec.cursor <= 0) return false;
     if (!Array.isArray(rec.docs)) return false;
@@ -37,7 +40,7 @@ function docsCacheSettle(run: (done: SettleDone) => void): Promise<unknown> {
         const done = (value: unknown) => {
             if (settled) return false;
             settled = true;
-            if (timer !== null) { try { clearTimeout(timer); } catch (e) {} }
+            if (timer !== null) { try { clearTimeout(timer); } catch (e) { quietFailure('supabase-docs-cache', e); } }
             resolve(value);
             return true;
         };
@@ -73,7 +76,7 @@ function runDocsCache(mode: IDBTransactionMode, action: (store: IDBObjectStore) 
         openDocsCacheDb().then((db) => {
             if (!db) { done(null); return; }
             const finish = (value: unknown) => {
-                try { db.close(); } catch (e) {}
+                try { db.close(); } catch (e) { quietFailure('supabase-docs-cache', e); }
                 done(value);
             };
             try {
@@ -94,7 +97,7 @@ function runDocsCache(mode: IDBTransactionMode, action: (store: IDBObjectStore) 
 export function createIdbDocsCache() {
     return {
         load: (scope: string) => runDocsCache('readonly', (store) => store.get(scope))
-            .then((rec) => (docsCacheRecordIsValid(rec as RawCache, scope) ? rec : null), () => null),
+            .then((rec) => (docsCacheRecordIsValid(rec, scope) ? rec : null), () => null),
         save: (scope: string, rec: unknown) => runDocsCache('readwrite', (store) => {
             store.clear();
             return store.put(rec, scope);

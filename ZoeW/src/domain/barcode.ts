@@ -1,9 +1,6 @@
-import { priceOperationMarkerValid } from '../services/row-operation-lock';
-import { DB_LISTENER_KEY_DELETED } from '../core/text';
-import { clearStaleRestoreMarkers } from './cleanup';
 import { ABANDON_AGE_MS, TWO_HOURS_MS } from './time-limits';
-import { dbListenerViewIsStale } from '../services/db-listeners';
 import type { DeletedParcelRow, ParcelBarcode, ParcelRow } from './parcel';
+import { priceOperationMarkerValid } from './price-marker';
 
 export type BarcodeEntry = { barcode: ParcelBarcode; index: number };
 type MaybeBarcode = ParcelBarcode | null | undefined;
@@ -117,13 +114,6 @@ export function restorePendingCode(item: Pick<ParcelRow, 'restoreClaimId' | 'res
     return !added || added.includes(code);
 }
 
-export function dropStaleRestoreMarkers(currentItem: ParcelRow | null | undefined) {
-    if (!itemHasRestoreMarkers(currentItem)) return false;
-    if (dbListenerViewIsStale(DB_LISTENER_KEY_DELETED)) return false;
-    clearStaleRestoreMarkers(currentItem);
-    return false;
-}
-
 export function recalcItemMoneyFromBarcodes(target: Pick<ParcelRow, 'cod' | 'dod' | 'price' | 'barcodes'>) {
     if (!target.barcodes) throw new TypeError('ROW_BARCODES_MISSING');
     target.cod = Math.round(target.barcodes.reduce((sum, b) => sum + (parseFloat(b.cod) || 0), 0) * 100) / 100;
@@ -160,7 +150,7 @@ export function claimBarcodeCloser<T extends MaybeBarcode>(barcode: T, by: unkno
 
 export function latestBarcodeCloseStamp(item: BarcodeHolder, at: number) {
     return barcodeEntriesOf(item?.barcodes).reduce((latest, { barcode }) =>
-        barcode?.isClosed === true && Number.isSafeInteger(barcode.closedAt) && (barcode.closedAt as number) > latest ? barcode.closedAt as number : latest, at);
+        barcode?.isClosed === true && Number.isSafeInteger(barcode.closedAt) && barcode.closedAt > latest ? barcode.closedAt : latest, at);
 }
 
 export function settleRemovedRow<T extends DeletedParcelRow>(row: T): T {
@@ -188,8 +178,8 @@ export function settleRowCloseState<T extends ParcelRow>(item: T, nowFn: () => n
 export function barcodeCloseIsRipe(barcode: CloseView, now: unknown, mode: string = 'local') {
     if (typeof now !== 'number' || !isFinite(now)) return false;
     if (mode === 'palm') {
-        if (!barcode?.isClosed || !barcodeZtoSigned(barcode) || (barcode.ztoSignedAt as number) > now) return false;
-        return now - (barcode.ztoSignedAt as number) >= TWO_HOURS_MS;
+        if (!barcode?.isClosed || !barcodeZtoSigned(barcode) || Number(barcode.ztoSignedAt) > now) return false;
+        return now - Number(barcode.ztoSignedAt) >= TWO_HOURS_MS;
     }
     if (mode === 'cookie') {
         return !!(barcode?.isClosed && typeof barcode.closedAt === 'number' && isFinite(barcode.closedAt)
@@ -241,7 +231,7 @@ export function trashZtoFinalBlock(item: TrashPolicyView) {
     const barcodes = barcodeEntriesOf(item?.barcodes).map(({ barcode }) => barcode).filter(Boolean);
     if (barcodes.some(barcodeZtoSigned)) return 'signed';
     if (item?.trashReason === 'returned' && barcodes.some((b) => barcodeZtoReturned(b)
-        && (b.ztoReturnedAt as number) > Math.max(barcodeZtoMisplaced(b) ? Number(b.ztoMisplacedAt) : 0, barcodeZtoSentOut(b) ? Number(b.ztoSentOutAt) : 0))) return 'returned';
+        && Number(b.ztoReturnedAt) > Math.max(barcodeZtoMisplaced(b) ? Number(b.ztoMisplacedAt) : 0, barcodeZtoSentOut(b) ? Number(b.ztoSentOutAt) : 0))) return 'returned';
     return item?.restoreBlocked === true ? 'signed' : '';
 }
 
@@ -254,7 +244,7 @@ export function stampTrashPolicy<T extends TrashPolicyView>(item: T, mode = 'loc
     if (!item || typeof item !== 'object') return item as T & TrashPolicyStamp;
     if (!item.trashMode) item.trashMode = mode;
     if (item.trashMode === 'palm' && item.trashReason === 'pickup' || barcodeEntriesOf(item.barcodes).some(({ barcode }) => barcodeZtoSigned(barcode))) item.restoreBlocked = true;
-    return item as T & TrashPolicyStamp;
+    return item;
 }
 
 export function itemAbandonRipeAt(item: Pick<ParcelRow, 'barcodes'> | null | undefined, parentCreatedAt: number, now: number, holdOf: (barcode: ParcelBarcode) => number = (_barcode) => ABANDON_AGE_MS) {

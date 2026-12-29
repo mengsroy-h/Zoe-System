@@ -7,8 +7,9 @@ import { type ScanImportProof } from './scan-import-proof';
 import { createScanEvidenceJournal, type ScanEvidencePhase, type ScanEvidenceProof, type ScanEvidenceRecord } from './scan-evidence';
 
 import { viewState } from '../core/view-state';
-import { showToast } from '../core/app-calls';
+import { tellMoneyOutcome } from '../core/app-calls';
 import type { BackendDatabase, BackendSdk } from '../services/backend-types';
+import { quietFailure, quietly } from '../core/quiet';
 
 export type PendingScanHandle = { record: ScanEvidenceRecord; clock?: ReturnType<typeof captureClockOperation>; db: BackendDatabase; auth: number; sdk: BackendSdk; claimed?: boolean; unsaved?: boolean; settlement?: Promise<boolean> };
 
@@ -31,8 +32,8 @@ function holdScanEvidenceLock(handle: PendingScanHandle) {
         Promise.resolve(locks.request(SCAN_EVIDENCE_LOCK_PREFIX + id, () => new Promise<void>((resolve) => {
             if (scanEvidenceLive.get(id) !== handle) resolve();
             else scanEvidenceLocks.set(id, resolve);
-        }))).catch(() => {});
-    } catch (e) {}
+        }))).catch(quietly('scan-pending'));
+    } catch (e) { quietFailure('scan-pending', e); }
 }
 
 export function withIdleScanEvidence<T>(id: string, run: () => Promise<T>): Promise<T | undefined> {
@@ -89,7 +90,7 @@ export function releasePendingScan(handle: PendingScanHandle | null | undefined)
 
 export function releasePendingScanAfter(handle: PendingScanHandle | null | undefined, pending?: Promise<unknown> | null) {
     if (!pending) { releasePendingScan(handle); return; }
-    Promise.resolve(pending).catch(() => {}).finally(() => releasePendingScan(handle));
+    Promise.resolve(pending).catch(quietly('scan-pending')).finally(() => releasePendingScan(handle));
 }
 
 export function finishPendingScan(handle: PendingScanHandle | null | undefined, proof: ScanEvidenceProof) {
@@ -107,12 +108,12 @@ export function finishPendingScan(handle: PendingScanHandle | null | undefined, 
 
 export function settlePendingScanRelease(handle: PendingScanHandle | null | undefined, compensation: unknown, releaseRegistry?: (() => unknown) | null): Promise<boolean> {
     if (handle?.settlement) return handle.settlement;
-    if (pendingScanIsCurrent(handle)) showToast(`⏳ (${handle.record.barcode}) មិនបានរក្សាទុក។ កំពុងផ្ទៀងការសងប្រាក់ និងដោះសោ Barcode — សូមកុំស្កេនម្ដងទៀត។`);
+    if (pendingScanIsCurrent(handle)) tellMoneyOutcome({ kind: 'scan-refunding', code: handle.record.barcode });
     const settlement = Promise.resolve(compensation).then(async (money) => {
         if (money !== true || !pendingScanIsCurrent(handle) || typeof releaseRegistry !== 'function') return false;
         const registry = await releaseRegistry();
         if (registry === true && finishPendingScan(handle, 'compensated-and-release-confirmed')) {
-            showToast(`⚠️ (${handle.record.barcode}) មិនបានរក្សាទុក។ ស្ថិតិប្រាក់បានផ្ទៀង និងសោ Barcode បានដោះរួច — អាចស្កេនម្ដងទៀត។`);
+            tellMoneyOutcome({ kind: 'scan-refunded', code: handle.record.barcode });
             return true;
         }
         return false;
@@ -173,9 +174,8 @@ export function warnPendingScans() {
     if (scanEvidenceNotice === signature) return;
     scanEvidenceNotice = signature;
     const unconfirmed = pending.filter(entry => entry.phase !== 'collected-pending');
-    const codes = unconfirmed.slice(0, 3).map((entry) => entry.barcode || entry.id).join(', ');
     const collected = pending.filter(entry => entry.phase === 'collected-pending');
-    if (collected.length) showToast(`⏳ កញ្ចប់ ${collected.length} បានរក្សាទុក និងផ្ទៀងប្រាក់រួច ប៉ុន្តែចំណូលយករួចនៅរង់ចាំផ្ទៀង៖ ${collected.slice(0, 3).map(entry => entry.barcode).join(', ')}។ App ផ្ទៀងម្ដងទៀតពេលភ្ជាប់ Server — ${SCAN_EVIDENCE_EXIT_HINT}`);
-    if (unconfirmed.length) showToast(`⏳ ការស្កេន ${unconfirmed.length} មិនទាន់មានភស្តុតាងបញ្ចប់៖ ${codes}។ វាអាចកំពុងរក្សាទុកក្នុងផ្ទាំងផ្សេង។ កុំស្កេនម្ដងទៀត រហូតដល់ផ្ទៀងប្រាក់ និងបញ្ជីបាន។ ${SCAN_EVIDENCE_EXIT_HINT}`);
+    if (collected.length) tellMoneyOutcome({ kind: 'scans-await-collected', count: collected.length, codes: collected.slice(0, 3).map((entry) => entry.barcode) });
+    if (unconfirmed.length) tellMoneyOutcome({ kind: 'scans-unconfirmed', count: unconfirmed.length, codes: unconfirmed.slice(0, 3).map((entry) => entry.barcode || entry.id) });
     if (window.ZoeErrors) ZoeErrors.capture(new Error('Unresolved scan evidence retained'), { zone: 'money', context: 'scan evidence pending', count: pending.length });
 }

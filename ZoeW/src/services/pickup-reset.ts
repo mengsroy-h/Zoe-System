@@ -10,6 +10,8 @@ import { dbOp, dbOpStalled } from './network';
 import { txReadServerValue, txRestUrl } from './tx-outcome';
 import type { PickupResetAppliedReceipt, PickupResetContext } from '../domain/statistics';
 import type { BackendAuth, BackendDatabase, BackendPickupResetRequest, BackendPickupResetResult, BackendSdk, CaughtFailure } from './backend-types';
+import { quietFailure, quietly } from '../core/quiet';
+import { must } from '../core/check';
 
 type ResetBackend = 'native' | 'supabase';
 type ResetAuthority = { tenant: string | null; backend: ResetBackend };
@@ -90,9 +92,9 @@ function last(day: ResetDay): ResetAttempt | undefined { return day.attempts[day
 
 function journalOf(value: RawResetJournal): ResetJournal | null {
     if (!object(value) || value.v !== 2 || !(['id', 'scope', 'tenant', 'actorUid', 'batchHash'] as const).every(key => text(value[key]))
-        || !['native', 'supabase'].includes(value.backend as string) || !Number.isSafeInteger(value.at) || value.at < 0
+        || value.backend !== 'native' && value.backend !== 'supabase' || !Number.isSafeInteger(value.at) || value.at < 0
         || !Array.isArray(value.dates) || !value.dates.length || value.dates.some(day => typeof day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(day))
-        || new Set(value.dates).size !== value.dates.length || !/^[a-f0-9]{64}$/.test(value.batchHash as string)
+        || new Set(value.dates).size !== value.dates.length || !/^[a-f0-9]{64}$/.test(String(value.batchHash))
         || !object(value.owner) || !text(value.owner.token) || typeof value.owner.locked !== 'boolean' || typeof value.owner.ended !== 'boolean'
         || typeof value.complete !== 'boolean' || typeof value.settled !== 'boolean' || !Array.isArray(value.days) || value.days.length !== value.dates.length) return null;
     for (let index = 0; index < value.days.length; index++) {
@@ -104,7 +106,7 @@ function journalOf(value: RawResetJournal): ResetJournal | null {
                 || context.scope !== value.scope || context.batchId !== value.id || context.batchHash !== value.batchHash || context.day !== day.day
                 || !/^[a-f0-9]{64}$/.test(attempt.attemptId) || !['pending', 'applied', 'not-applied', 'lapsed'].includes(attempt.outcome)
                 || attemptIndex + 1 < day.attempts.length && attempt.outcome !== 'not-applied') return null;
-            const expected = pickupResetAppliedReceipt(value.tenant as string, value.actorUid as string, context, attempt.attemptId, attempt.casText,
+            const expected = pickupResetAppliedReceipt(must(value.tenant, 'tenant'), must(value.actorUid, 'actorUid'), context, attempt.attemptId, attempt.casText,
                 value.backend === 'native' ? 'native-day' : 'operation');
             if (!expected || attempt.outcome === 'applied' && !pickupResetReceiptMatches(attempt.receipt, expected)
                 || attempt.outcome !== 'applied' && attempt.receipt !== undefined) return null;
@@ -171,7 +173,7 @@ function retireSettledJournal(key: string, encoded: string) {
     try {
         const stored = storedJournal(key);
         if (stored && stored.value.settled && stored.encoded === encoded) safeStoreRemove(appLocalStore, key);
-    } catch (error) {}
+    } catch (error) { quietFailure('pickup-reset', error); }
 }
 
 function settle(value: ResetJournal) {
@@ -282,7 +284,7 @@ export async function runPickupResetBatch(dates: string[], isCurrent = () => tru
                         if (!definiteRejection(error as CaughtFailure)) {
                             if (write && dbOpStalled(error)) {
                                 answering.add(key);
-                                Promise.resolve(write).then(saved => annotateLate(owner, key, token, request, saved), () => {}).catch(() => {}).finally(() => answering.delete(key));
+                                Promise.resolve(write).then(saved => annotateLate(owner, key, token, request, saved), quietly('pickup-reset')).catch(quietly('pickup-reset')).finally(() => answering.delete(key));
                             }
                             break days;
                         }
@@ -310,7 +312,7 @@ export async function runPickupResetBatch(dates: string[], isCurrent = () => tru
         return owner.current() ? summary : { ...summary, status: 'stale' };
     });
     for (const acknowledgement of deferredAcknowledgements) {
-        try { await annotateLate(owner, acknowledgement.key, acknowledgement.token, acknowledgement.request, acknowledgement.saved); } catch (error) {}
+        try { await annotateLate(owner, acknowledgement.key, acknowledgement.token, acknowledgement.request, acknowledgement.saved); } catch (error) { quietFailure('pickup-reset', error); }
     }
     return result || { ...summary, status: refusalStatus(owner) };
 }
@@ -322,8 +324,8 @@ export async function resumePickupResetOutcomes() {
         const summary = { checked: 0, resolved: 0, held: false }, prefix = PREFIX + suffix(owner.scope, owner.uid);
         try {
             const keys: string[] = [];
-            for (let index = 0; index < (appLocalStore as Storage).length; index++) {
-                const key = (appLocalStore as Storage).key(index);
+            for (let index = 0; index < must(appLocalStore, 'appLocalStore').length; index++) {
+                const key = must(appLocalStore, 'appLocalStore').key(index);
                 if (key?.startsWith(prefix)) keys.push(key);
             }
             for (const key of keys) {

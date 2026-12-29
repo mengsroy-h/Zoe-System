@@ -30,7 +30,11 @@ beforeAll(async () => {
                 throw new Error('តេស្តនេះ mock មិនគ្រប់ ➜ ' + String(name) + ' មិនបានចុះឈ្មោះ');
             }
         }));
+        return;
     }
+    // ផ្ទាំងដែល App ផ្ទុកពេលក្រោយ ➜ តេស្តឃើញវាភ្លាម ដូចក្រោយ App ផ្ទុករួច (ផ្លូវផ្ទុកពិត ៖ `lazy-screens.test.tsx`)។ ឯកសារតេស្តដែល
+    // mock ផ្នែកដែលផ្ទាំងទាំងនោះត្រូវការ ផ្ទុកវាមិនបាន ➜ App បង្ហាញសារផ្ទុកមិនបានពេលចុច ដូចឧបករណ៍ពិត
+    await (await import('../../../../ZoeW/src/app/later-screens')).loadLaterScreens().catch(() => {});
 }, 60_000);
 
 afterAll(() => {

@@ -5,7 +5,7 @@ import { getZoneDateKey } from '../core/timezone';
 import { dataState, firebaseState, uiState } from '../core/state';
 import { viewState } from '../core/view-state';
 import { appLocalStore, safeStoreGet, safeStoreSet } from '../core/storage';
-import { DB_LISTENER_KEY_DELETED, DB_LISTENER_KEY_HISTORY, VIEW_NOT_MEASURABLE_NOTICE } from '../core/text';
+import { DB_LISTENER_KEY_DELETED, DB_LISTENER_KEY_HISTORY, VIEW_NOT_MEASURABLE_NOTICE, LICENSE_APP_CODE } from '../core/text';
 import { APP_VERSION } from '../core/version';
 import { elapsedSince } from '../core/elapsed';
 import { barcodeAbandonIsRipe, barcodeEntriesOf, barcodeZtoSigned, itemHasRestoreMarkers, parseTimestampFromId } from '../domain/barcode';
@@ -13,13 +13,14 @@ import { checkApkRelease } from './apk-update';
 import { barcodeHoldMs, barcodeOrigin } from './origin-probe';
 import { originCountry } from '../domain/origin-hold';
 import type { DeletedParcelRow, ParcelBarcode, ParcelRow } from '../domain/parcel';
-import { LICENSE_APP_CODE } from './license';
 import { markShopExpirySeen, refreshShopExpiryView, type ShopExpiryNotice } from './shop-expiry';
 import { trashDisplayReasonOf } from './trash';
 import { trashReasonOf } from '../domain/trash-reason';
 import { isNativeApp, nativeWebOrigin } from '../platform/native';
-import { dbListenerViewIsStale, emptyViewMessage } from '../services/db-listeners';
 import { fetchWithTimeout, linkIsFrugal, withTimeout } from '../services/network';
+import { dbListenerViewIsStale, emptyViewMessage } from '../services/listener-health';
+import { quietFailure, quietly } from '../core/quiet';
+import { fieldsOf } from '../core/check';
 type RawFeed = { items?: unknown } | null | undefined;
 type RawNotice = { id?: unknown; kind?: unknown; title?: unknown; body?: unknown; points?: unknown; version?: unknown; date?: unknown; at?: unknown } | null | undefined;
 
@@ -308,7 +309,7 @@ function cleanText(value: unknown) {
 }
 
 export function sanitizeFeed(raw: unknown): NotifyFeedItem[] | null {
-    const items = raw && Array.isArray((raw as NonNullable<RawFeed>).items) ? (raw as { items: RawNotice[] }).items : null;
+    const items = raw && Array.isArray(fieldsOf(raw).items) ? (raw as { items: RawNotice[] }).items : null;
     if (!items) return null;
     const out: NotifyFeedItem[] = [];
     const ids = new Set();
@@ -316,7 +317,7 @@ export function sanitizeFeed(raw: unknown): NotifyFeedItem[] | null {
         const it = items[i];
         if (!it || typeof it !== 'object') continue;
         const id = cleanText(it.id).slice(0, 80);
-        const kind = NOTIFY_FEED_KINDS.indexOf(it.kind as string) === -1 ? '' : it.kind as string;
+        const kind = NOTIFY_FEED_KINDS.find((known) => known === it.kind) ?? '';
         const title = cleanText(it.title);
         if (!id || !kind || !title || ids.has(id)) continue;
         ids.add(id);
@@ -338,7 +339,7 @@ export function sanitizeSellerNotices(raw: unknown): NotifyFeedItem[] | null {
         const it = (raw as Record<string, RawNotice>)[key];
         if (!it || typeof it !== 'object') continue;
         const id = cleanText(key).slice(0, 80);
-        const kind = NOTIFY_SELLER_KINDS.indexOf(it.kind as string) === -1 ? '' : it.kind as string;
+        const kind = NOTIFY_SELLER_KINDS.find((known) => known === it.kind) ?? '';
         const title = cleanText(it.title).slice(0, NOTIFY_SELLER_TITLE_MAX);
         const at = typeof it.at === 'number' && isFinite(it.at) && it.at > 0 ? it.at : 0;
         if (!id || !kind || !title) continue;
@@ -522,7 +523,7 @@ function fetchSellerNotices(url: string) {
 export function fetchNotifyFeed(userAsked?: boolean, versionFeedOnly?: boolean) {
     if (uiState.notifyFeedInFlight) return Promise.resolve(false);
     if (!userAsked) {
-        if ((navigator.onLine as boolean) === false || linkIsFrugal()) return Promise.resolve(false);
+        if (navigator.onLine === false || linkIsFrugal()) return Promise.resolve(false);
         if (elapsedSince(uiState.notifyFeedFetchedAt) < NOTIFY_FEED_MIN_GAP_MS) return Promise.resolve(false);
     }
     const url = notifyFeedUrl();
@@ -541,8 +542,8 @@ export function fetchNotifyFeed(userAsked?: boolean, versionFeedOnly?: boolean) 
 export function clearAppBadge() {
     try {
         const nav = navigator;
-        if (nav && typeof nav.clearAppBadge === 'function') Promise.resolve(nav.clearAppBadge()).catch(() => {});
-    } catch (e) {}
+        if (nav && typeof nav.clearAppBadge === 'function') Promise.resolve(nav.clearAppBadge()).catch(quietly('notifications'));
+    } catch (e) { quietFailure('notifications', e); }
 }
 
 export function openNotifyDrawer() {

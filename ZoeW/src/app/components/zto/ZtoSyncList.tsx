@@ -55,7 +55,7 @@ function ZtoSyncMore({ remaining, onMore }: { remaining: number; onMore: () => v
 }
 
 export function ZtoSyncList() {
-    const view = useStoreFields(ztoState, ZTO_SYNC_FIELDS).ztoSyncListView as ZtoSyncListView | null;
+    const view = useStoreFields(ztoState, ZTO_SYNC_FIELDS).ztoSyncListView;
     const [limit, setLimit] = useState(ZTO_SYNC_PAGE_ROWS);
     const more = useCallback(() => setLimit((n) => n + ZTO_SYNC_PAGE_ROWS), []);
     if (!view) return null;

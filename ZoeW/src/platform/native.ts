@@ -1,4 +1,5 @@
 import { setZtoPalmRouteFetcher, ztoPalmEdgeTarget } from './zto-palm-route';
+import { fieldsOf, must } from '../core/check';
 
 type NativeBridge = { isNativePlatform?: () => unknown; getPlatform?: () => unknown };
 type NativeRequestOptions = RequestInit | null | undefined;
@@ -6,7 +7,7 @@ type NativeRequest<Options> = { url: string; options: Options };
 
 function bridge(): NativeBridge | null {
     try {
-        return (window as { Capacitor?: NativeBridge }).Capacitor || null;
+        return fieldsOf(window).Capacitor || null;
     } catch {
         return null;
     }
@@ -24,7 +25,7 @@ export function isNativeApp(): boolean {
 export function isNativeAndroid(): boolean {
     try {
         const cap = bridge();
-        return isNativeApp() && typeof (cap as NativeBridge).getPlatform === 'function' && (cap as { getPlatform(): unknown }).getPlatform() === 'android';
+        return isNativeApp() && typeof must(cap, 'cap').getPlatform === 'function' && (cap as { getPlatform(): unknown }).getPlatform() === 'android';
     } catch {
         return false;
     }

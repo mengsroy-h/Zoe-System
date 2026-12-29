@@ -3,15 +3,13 @@ import { fieldValue, isFieldFocused, setFieldValue } from '../app/refs';
 import { dataState, uiState } from '../core/state';
 import { sanitizePhoneNumber } from '../core/text';
 import { updateDailyScheduleStats } from './daily-stats';
-import { applyCurrentFilter } from './monthly-report';
 import { renderHistory } from '../ui/history-render';
 import { readImageFileBarcode } from './scan-image';
 import { phoneQueryDigits, phoneHasDigits, collectPhoneSuggestions } from '../domain/phone-match';
 import type { PhoneSuggestion } from '../domain/phone-match';
+import { applyCurrentFilter } from '../core/app-calls';
 
 type FileEvent = { target: { files: ArrayLike<File> } };
-
-export const PHONE_QUERY_PATTERN = /^[0-9+().\s-]+$/;
 
 export function renderPhoneSuggestions(matches: PhoneSuggestion[]) {
     uiState.phoneSuggestItems = matches;

@@ -12,9 +12,10 @@ import { PhoneModal } from '../../../../ZoeW/src/app/components/modals/PhoneModa
 import { modalIsOpen } from '../../../../ZoeW/src/core/modals';
 import { dataState, firebaseState, scanState, uiState } from '../../../../ZoeW/src/core/state';
 import { appLocalStore } from '../../../../ZoeW/src/core/storage';
-import { triggerScanAction, type ManualScanFill } from '../../../../ZoeW/src/features/scan-action';
+import { triggerScanAction } from '../../../../ZoeW/src/features/scan-action';
 import { closeModal } from '../../../../ZoeW/src/ui/modal';
 import { byId, mount, step, unmount } from './native/react-harness';
+import { type ManualScanFill } from '../../../../ZoeW/src/core/scan-report';
 
 const FIRST = '771230000201';
 const NEXT = '771230000202';

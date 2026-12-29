@@ -12,7 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const actions = vi.hoisted(() => ({ table: {} as Record<string, any> }));
 
-vi.mock('../../../../ZoeW/src/core/action-registry', () => ({
+vi.mock('../../../../ZoeW/src/app/action-registry', () => ({
     ACTION_REGISTRY: actions.table,
     ACTION_NAMES: [],
     lookupAction: (name: string) => actions.table[name] || null

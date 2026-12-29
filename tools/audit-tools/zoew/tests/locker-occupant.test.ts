@@ -8,7 +8,8 @@
  */
 import { beforeEach, describe, expect, it } from 'vitest';
 import { dataState, uiState } from '../../../../ZoeW/src/core/state';
-import { buildLockerBarcodeIndex, findLockerOccupant, getEntryCurrentLocker, isEntryBarcodeClosed } from '../../../../ZoeW/src/features/locker';
+import { findLockerOccupant, getEntryCurrentLocker, isEntryBarcodeClosed } from '../../../../ZoeW/src/features/locker';
+import { buildLockerBarcodeIndex } from '../../../../ZoeW/src/domain/locker-index';
 
 beforeEach(() => {
     dataState.scanHistory = [];

@@ -2,6 +2,8 @@ import { elapsedSince } from '../core/elapsed';
 import { appLocalStore, safeStoreGet, safeStoreSet } from '../core/storage';
 import { ztoPalmEdgeOriginFromEnv } from './zto-palm-edge-origin';
 import { documentIsHidden, onDocumentVisibilityChange } from './document-io';
+import { quietly } from '../core/quiet';
+import { fieldsOf } from '../core/check';
 
 export const ZTO_PALM_NETLIFY_ORIGIN = 'https://zoew.netlify.app';
 export const ZTO_PALM_EDGE_ORIGIN = ztoPalmEdgeOriginFromEnv(typeof __ZTO_PALM_EDGE_ORIGIN__ === 'string' ? __ZTO_PALM_EDGE_ORIGIN__ : '');
@@ -26,7 +28,6 @@ const ROUTE_SOURCES = ztoPalmRouteSourcesFor(ZTO_PALM_EDGE_ORIGIN);
 type RouteEntry = { route: string; at: number };
 type RouteRequest = Omit<RequestInit, 'headers'> & { headers?: Record<string, string>; scope?: 'page' };
 type RouteFetcher = (url: string, options: RouteRequest, ms: number, timeoutMsg: string, readBody: (res: Response) => unknown) => Promise<{ body?: unknown } | null | undefined>;
-type RouteReply = { v?: unknown; route: string; origin?: unknown };
 
 let inFlight: Promise<string> | null = null;
 let failedAt = 0;
@@ -45,7 +46,7 @@ function watchWake(): void {
     const wake = () => {
         if (documentIsHidden()) return;
         const cached = readCached();
-        if (cached && elapsedSince(cached.at) >= ZTO_PALM_ROUTE_TTL_MS) refreshZtoPalmRoute().catch(() => {});
+        if (cached && elapsedSince(cached.at) >= ZTO_PALM_ROUTE_TTL_MS) refreshZtoPalmRoute().catch(quietly('zto-palm-route'));
     };
     onDocumentVisibilityChange(wake);
     window.addEventListener('online', wake);
@@ -80,9 +81,10 @@ function rememberZtoPalmRoute(route: string): void {
 }
 
 function routeOfReply(body: unknown, fromEdge: boolean): string {
-    if (!body || typeof body !== 'object' || (body as RouteReply).v !== 1 || ROUTES.indexOf((body as RouteReply).route) === -1) return '';
-    if ((body as RouteReply).route !== 'edge' || fromEdge) return (body as RouteReply).route;
-    const origin = ztoPalmEdgeOriginFromEnv((body as RouteReply).origin);
+    const reply = fieldsOf(body), route = ROUTES.find((known) => known === reply.route);
+    if (reply.v !== 1 || !route) return '';
+    if (route !== 'edge' || fromEdge) return route;
+    const origin = ztoPalmEdgeOriginFromEnv(reply.origin);
     return origin && origin === ZTO_PALM_EDGE_ORIGIN ? 'edge' : 'netlify';
 }
 
@@ -129,7 +131,7 @@ function currentRouteValue(): string {
 
 export function currentZtoPalmRoute(): string {
     const cached = readCached();
-    if (!cached || elapsedSince(cached.at) >= ZTO_PALM_ROUTE_TTL_MS) refreshZtoPalmRoute().catch(() => {});
+    if (!cached || elapsedSince(cached.at) >= ZTO_PALM_ROUTE_TTL_MS) refreshZtoPalmRoute().catch(quietly('zto-palm-route'));
     return cached ? cached.route : 'netlify';
 }
 

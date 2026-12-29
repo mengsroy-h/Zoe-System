@@ -7,24 +7,23 @@ import { AUTH_STUCK_RECOVERY_FLAG } from '../core/storage-keys';
 import { clearPendingInvite } from './account';
 import { clearAppUnlockedForSession, hideAppLockScreen } from './app-lock';
 import { resetClearHistoryOperationState } from './clear-history';
-import { checkPinAndOpenConfig } from './config';
-import { clearCustomerDataTableCache } from './customer-table';
-import { proceedAfterLogin } from './license';
-import { applyCurrentFilter } from './monthly-report';
 import { forgetRememberedLogin, rememberLogin } from './login-memory';
 import { forgetLoginPassword, rememberLoginPassword, rememberPasswordPrefIsOff, setRememberPasswordPref } from './password-memory';
-import { LOCAL_LOGOUT_UNPERSISTED_TOAST, armSessionExpiryCheck, clearRememberedSession, clearSensitiveModalFields, closeOpenSession, showLoginModalWithPrefill } from './session';
+import { armSessionExpiryCheck, clearRememberedSession, clearSensitiveModalFields, closeOpenSession, showLoginModalWithPrefill } from './session';
 import { noteShopDevice } from './shop-device';
-import { renderRecentlyDeleted } from './trash';
 import { detachDatabaseListeners, resetDbListenerHealthState, updateRecentPhonesList } from '../services/db-listeners';
 import { showLiveToast, showToast } from '../ui/toast';
 import { documentIsHidden, onDocumentVisibilityChange } from '../platform/document-io';
 import { AUTH_STORAGE_CEILING_MS, authStorageAnswers } from '../services/firebase-auth-owner';
 import { DB_OP_TIMEOUT_MS, withTimeout } from '../services/network';
-import { acceptLocalAuthSession, LOCAL_LOGOUT_INTENT_PREFIX, localLogoutIntent } from '../services/local-logout-intent';
-import { loginBackendScope } from '../services/backend-scope';
+import { acceptLocalAuthSession, LOCAL_LOGOUT_INTENT_PREFIX, localLogoutIntent } from '../core/local-logout-intent';
+import { loginBackendScope } from '../core/backend-scope';
 import type { BackendSdk, BackendUser } from '../services/backend-types';
-import type { LogoutIntentCapture } from '../services/local-logout-intent';
+import type { LogoutIntentCapture } from '../core/local-logout-intent';
+import { LOCAL_LOGOUT_UNPERSISTED_TOAST } from '../core/text';
+import { applyCurrentFilter, checkPinAndOpenConfig, clearCustomerDataTableCache, renderRecentlyDeleted, proceedAfterLogin } from '../core/app-calls';
+import { quietFailure } from '../core/quiet';
+import { must } from '../core/check';
 
 type InitialLogoutIntent = { scope: string; config: string | null; captured: LogoutIntentCapture };
 type AcceptedLogoutIntent = { user: BackendUser; scope: string; current: () => boolean };
@@ -51,14 +50,14 @@ export async function attemptAuthStorageRecovery(isCurrent = () => true, keepSig
             await withTimeout(Promise.all(dbs
                 .filter((d) => d.name && /firebase/i.test(d.name))
                 .map((d) => new Promise<void>((resolve) => {
-                    const req = indexedDB.deleteDatabase(d.name as string);
+                    const req = indexedDB.deleteDatabase(must(d.name, 'database name'));
                     req.onsuccess = () => resolve();
                     req.onerror = () => resolve();
                     req.onblocked = () => resolve();
                 }))
             ), AUTH_STORAGE_CEILING_MS, 'Sign-in storage stalled');
         }
-    } catch (e) {}
+    } catch (e) { quietFailure('auth', e); }
     if (isCurrent()) window.location.reload();
 }
 
@@ -87,7 +86,7 @@ export function setupAuthListener() {
     viewState.loginBusy = false;
 
     if (firebaseState.authUnsubscribe) {
-        try { firebaseState.authUnsubscribe(); } catch (e) {}
+        try { firebaseState.authUnsubscribe(); } catch (e) { quietFailure('auth', e); }
         firebaseState.authUnsubscribe = null;
     }
     if (firebaseState.authRecoveryTimeout) {
@@ -96,7 +95,7 @@ export function setupAuthListener() {
     }
 
     const listenerAuth = firebaseState.auth;
-    const listenerFb = firebaseState.fb as BackendSdk;
+    const listenerFb = must(firebaseState.fb, 'fb');
     const listenerScope = loginBackendScope();
     const listenerConfig = safeStoreGet(appLocalStore, 'zoew_firebase_config');
     let initialIntent = initialAuthLogoutIntents.get(listenerAuth);
@@ -248,7 +247,7 @@ export function performLogin(email: string, password: string, rememberMe: boolea
         return;
     }
     const loginAuth = firebaseState.auth;
-    const loginFb = firebaseState.fb as BackendSdk;
+    const loginFb = must(firebaseState.fb, 'fb');
     const operation = {};
     firebaseState.authLoginOperation = operation;
     const isCurrent = () => firebaseState.authLoginOperation === operation && firebaseState.auth === loginAuth && firebaseState.fb === loginFb && loginBackendScope() === scopeAtLogin && loginBackendIsReady();

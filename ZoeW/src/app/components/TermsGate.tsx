@@ -4,6 +4,7 @@ import { TERMS_EFFECTIVE_DATE, TERMS_SECTIONS, TERMS_VERSION, TERMS_VERSION_LABE
 import { isNativeAndroid } from '../../platform/native';
 import { AppIconMark } from './shell/AppIconMark';
 import { SellerTelegramLink } from './shell/SellerTelegramLink';
+import { quietly } from '../../core/quiet';
 
 export const TERMS_END_SLACK_PX = 24;
 
@@ -15,7 +16,7 @@ function reachedEnd(el: HTMLElement | null): boolean {
 
 function minimizeNativeApp(): void {
     if (!isNativeAndroid()) return;
-    import('@capacitor/app').then(({ App }) => App.minimizeApp()).catch(() => {});
+    import('@capacitor/app').then(({ App }) => App.minimizeApp()).catch(quietly('TermsGate'));
 }
 
 function holdNativeBack(close: () => boolean): () => void {
@@ -24,10 +25,10 @@ function holdNativeBack(close: () => boolean): () => void {
     let release = () => {};
     import('@capacitor/app').then(async ({ App }) => {
         if (gone) return;
-        const handle = await App.addListener('backButton', () => { if (!gone && !close()) App.minimizeApp().catch(() => {}); });
-        release = () => { handle.remove().catch(() => {}); };
+        const handle = await App.addListener('backButton', () => { if (!gone && !close()) App.minimizeApp().catch(quietly('TermsGate')); });
+        release = () => { handle.remove().catch(quietly('TermsGate')); };
         if (gone) release();
-    }).catch(() => {});
+    }).catch(quietly('TermsGate'));
     return () => {
         gone = true;
         release();
@@ -37,7 +38,7 @@ function holdNativeBack(close: () => boolean): () => void {
 function matchNativeBars(): void {
     if (!isNativeAndroid()) return;
     import('@capacitor/core').then(({ SystemBars, SystemBarsStyle }) =>
-        SystemBars.setStyle({ style: uiState.themeDark ? SystemBarsStyle.Dark : SystemBarsStyle.Light })).catch(() => {});
+        SystemBars.setStyle({ style: uiState.themeDark ? SystemBarsStyle.Dark : SystemBarsStyle.Light })).catch(quietly('TermsGate'));
 }
 
 export function TermsGate({ onAccept }: { onAccept: () => void }) {

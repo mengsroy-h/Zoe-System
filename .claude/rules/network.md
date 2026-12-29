@@ -1,14 +1,14 @@
 ---
 paths:
-  - "ZoeW/src/services/{backend-scope,connection,connection-flow,network,db-listeners,daily-window,firebase-init,firebase-sdk,firebase-websocket-observation,firebase-auth-owner,health-database-read,local-logout-intent,supabase-rtdb,supabase-server-clock,supabase-realtime-link,supabase-transaction,supabase-write-recovery,supabase-transport,supabase-sdk,supabase-backend,backend-types}.ts"
+  - "ZoeW/src/services/{connection,connection-flow,network,db-listeners,listener-health,daily-window,firebase-init,firebase-sdk,firebase-websocket-observation,firebase-auth-owner,health-database-read,supabase-rtdb,supabase-server-clock,supabase-realtime-link,supabase-transaction,supabase-write-recovery,supabase-transport,supabase-sdk,supabase-backend,backend-types}.ts"
   - "ZoeW/src/platform/{sdk-listener-owner,boot-clock,lifecycle-scope}.ts"
-  - "ZoeW/src/core/{app-calls,version,clock,elapsed,timezone,session-verification,state,store,shop-scope,storage,idb-store}.ts"
+  - "ZoeW/src/core/{app-calls,version,clock,elapsed,timezone,session-verification,state,store,shop-scope,storage,idb-store,backend-scope,local-logout-intent,quiet,check,deferred}.ts"
   - "ZoeW/src/sw/**"
   - "ZoeW/src/main.tsx"
   - "ZoeW/src/app/lifecycle/**"
   - "ZoeW/src/app/behaviors/health-live.ts"
   - "ZoeW/src/app/components/health/**"
-  - "ZoeW/src/features/{auth,config,session,health-check,health-advice,health-license-status,pending-writes}.ts"
+  - "ZoeW/src/features/{after-history-sync,auth,config,session,health-check,health-rows,health-advice,health-license-status,pending-writes}.ts"
   - "ZoeW/{index.html,vite.config.mts,scripts/**,public/**}"
   - "ZoeKeyGen/{sw.js,app.js}"
 ---
@@ -179,3 +179,19 @@ raw `Date.now()` on purpose.
   `biometricPrfEval` · `biometricPrfBytes` byte-identical in both apps) (`biometric-no-device-mode.test.tsx` · `biometric-android-prf.test.ts` ·
   `biometric-unlock-test` · `keygen-biometric-test`).
 - `linkIsFrugal()` fails open and skips only optional work.
+
+## ⚠️ Expected error patterns — don't "fix"
+
+- `"<X> timed out"` — intentional `withTimeout()`; the Error is built synchronously at the call site.
+- `permission_denied` at `repoRerunTransactionQueue` / reconnect — offline transactions replayed after auth/rules changes.
+- `"Daily/Monthly revenue underflow clamped to 0"` — safety net (frequent for one day/month ➜ suspect duplicate deduction).
+- "⚠️ ទិន្នន័យនេះលែងមានក្នុងប្រព័ន្ធ!" — item gone on the server (frequent ➜ check the device clock).
+- `ReferenceError: WebAssembly is not defined` from HeadlessChrome on deploy-preview hosts (`<hash>--zoew.netlify.app`) — a
+  crawler without WebAssembly; `noteScanEngineLoadFailed()` reports it once per page. Investigate only from a real device.
+- False positives: `ResizeObserver` (guarded) · `navigator.credentials` (`biometricPlatformAvailable()` + `try`) ·
+  `crypto.subtle` (absent only where the app can't run).
+- `waitForZXingThenInitScanEngine()` uses the raw clock on purpose.
+- All 8 ZoeW `setInterval` timers run while hidden ⛔ never add a `document.hidden` gate (exception inside a cycle:
+  `probeDatabaseLivenessIfIdle()` skips while `hidden`; `noteShopDevice()` sends no Supabase device heartbeat while `hidden`; the Sign outbox wakes and refreshes its view but starts network jobs only while visible, unlocked and online, or on native Android inside its background window (Durable Sign queue row)).
+- `revenue-fuzz` doesn't cover "7 days + mixed parcel" — `partial-pickup-cleanup-test` does.
+- ZTO ⛔ no global circuit breaker (`ZTO_AUTH_EXPIRED` is already `noRetry`).

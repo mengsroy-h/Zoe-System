@@ -1,4 +1,6 @@
 import { commitNow } from './flush';
+import { quietFailure } from '../core/quiet';
+import { htmlTarget } from '../ui/dom-target';
 
 export const REF_NAMES = [
     'activationKeyInput',
@@ -178,11 +180,11 @@ export function typeIntoElement(target: Element | null, text: string): boolean {
         const to = typeof el.selectionEnd === 'number' ? el.selectionEnd : from;
         el.setRangeText(text, from, to, 'end');
         ranged = true;
-    } catch {}
+    } catch (e) { quietFailure('refs', e); }
     if (!ranged) {
         try { el.value += text; } catch { return false; }
     }
-    try { el.dispatchEvent(new Event('input', { bubbles: true })); } catch {}
+    try { el.dispatchEvent(new Event('input', { bubbles: true })); } catch (e) { quietFailure('refs', e); }
     return true;
 }
 
@@ -195,7 +197,7 @@ export function untypeFromElement(target: Element | null, typedValue: string, pr
     const el = target as HTMLInputElement | null;
     if (!el || !el.isConnected || !fieldTakesText(el) || el.value !== typedValue) return false;
     try { putNativeValue(el, previous); } catch { return false; }
-    try { el.dispatchEvent(new Event('input', { bubbles: true })); } catch {}
+    try { el.dispatchEvent(new Event('input', { bubbles: true })); } catch (e) { quietFailure('refs', e); }
     return true;
 }
 
@@ -205,7 +207,7 @@ export function insertFieldText(name: RefName, text: string): boolean {
 
 function caretToEnd(el: HTMLInputElement): void {
     if (typeof el.setSelectionRange !== 'function' || typeof el.value !== 'string') return;
-    try { el.setSelectionRange(el.value.length, el.value.length); } catch {}
+    try { el.setSelectionRange(el.value.length, el.value.length); } catch (e) { quietFailure('refs', e); }
 }
 
 export function replaceFieldText(name: RefName, text: string): void {
@@ -215,7 +217,7 @@ export function replaceFieldText(name: RefName, text: string): void {
     if (changed) setFieldValue(name, text);
     if (document.activeElement === el && el.selectionStart !== text.length) caretToEnd(el);
     if (!changed) return;
-    try { el.dispatchEvent(new Event('input', { bubbles: true })); } catch {}
+    try { el.dispatchEvent(new Event('input', { bubbles: true })); } catch (e) { quietFailure('refs', e); }
 }
 
 export function fieldChecked(name: RefName): boolean {
@@ -256,7 +258,7 @@ export function focusElementWithoutScroll(el: HTMLElement): boolean {
 export function refreshFieldCaret(el: HTMLElement): void {
     const field = el as HTMLInputElement;
     if (typeof field.setSelectionRange !== 'function' || field.selectionStart === null || field.selectionEnd === null) return;
-    try { field.setSelectionRange(field.selectionStart, field.selectionEnd, field.selectionDirection || undefined); } catch {}
+    try { field.setSelectionRange(field.selectionStart, field.selectionEnd, field.selectionDirection || undefined); } catch (e) { quietFailure('refs', e); }
 }
 
 export function visualViewportKeyboardInset(): number {
@@ -297,7 +299,7 @@ export function isFieldFocused(name: RefName): boolean {
 }
 
 export function activeElementIsTextField(): boolean {
-    const el = document.activeElement as HTMLElement | null;
+    const el = htmlTarget(document.activeElement);
     if (!el) return false;
     const tag = el.tagName;
     return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
@@ -354,12 +356,12 @@ export function pageTextIsSelected(): boolean {
 }
 
 export function activeElementIsInModal(): boolean {
-    const el = document.activeElement as HTMLElement | null;
+    const el = htmlTarget(document.activeElement);
     return !!el && typeof el.closest === 'function' && !!el.closest('.modal');
 }
 
 export function focusReturn(textToo: boolean): () => void {
-    const el = document.activeElement as HTMLElement | null;
+    const el = htmlTarget(document.activeElement);
     const takesText = activeElementTakesText();
     return () => {
         if (!el || el === document.body || !el.isConnected || (takesText && !textToo) || activeElementTakesText()) return;
@@ -368,13 +370,12 @@ export function focusReturn(textToo: boolean): () => void {
 }
 
 export function blurActiveElement(): void {
-    const el = document.activeElement as HTMLElement | null;
+    const el = htmlTarget(document.activeElement);
     if (el && typeof el.blur === 'function') el.blur();
 }
 
 export function rectOfElement(el: unknown): DOMRect | null {
-    return el && typeof (el as HTMLElement).getBoundingClientRect === 'function'
-        ? (el as HTMLElement).getBoundingClientRect() : null;
+    return el instanceof Element ? el.getBoundingClientRect() : null;
 }
 
 export function elementSize(name: RefName): { width: number; height: number } {
@@ -398,7 +399,7 @@ export function setScrollTop(name: RefName, top: number): void {
 
 export function setElementScrollTop(el: Element | null | undefined, top: number): void {
     if (!el) return;
-    (el as HTMLElement).scrollTop = top;
+    el.scrollTop = top;
     if (Number.isFinite(top)) scriptScrollTops.set(el, top);
 }
 
@@ -410,8 +411,8 @@ export function scrollChildIntoView(name: RefName, index: number): void {
 }
 
 export function animateElement(el: Element | null | undefined, keyframes: Keyframe[], options: KeyframeAnimationOptions): Animation | null {
-    if (!el || typeof (el as HTMLElement).animate !== 'function') return null;
-    return (el as HTMLElement).animate(keyframes, options);
+    if (!el || typeof el.animate !== 'function') return null;
+    return el.animate(keyframes, options);
 }
 
 export function videoElement(name: 'video' | 'configQrVideo' | 'palmSignVideo'): HTMLVideoElement | null {

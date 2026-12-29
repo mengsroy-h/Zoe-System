@@ -3,10 +3,9 @@ import { modalIsOpen } from '../core/modals';
 import { getServerNow } from '../core/clock';
 import { elapsedSince } from '../core/elapsed';
 import { appLocalStore } from '../core/storage';
-import { DB_LISTENER_KEYS, DB_LISTENER_KEY_DAILY_COLLECTED, DB_LISTENER_KEY_DAILY_REVENUE, DB_LISTENER_KEY_DELETED, DB_LISTENER_KEY_HISTORY, DB_LISTENER_KEY_MONTHLY_REVENUE, VIEW_NOT_MEASURABLE_NOTICE, VIEW_UNKNOWN_VALUE, dbListenerFailedPaths, dbListenerPendingPaths } from '../core/text';
+import { DB_LISTENER_KEYS, DB_LISTENER_KEY_DAILY_COLLECTED, DB_LISTENER_KEY_DAILY_REVENUE, DB_LISTENER_KEY_DELETED, DB_LISTENER_KEY_HISTORY, DB_LISTENER_KEY_MONTHLY_REVENUE, dbListenerFailedPaths, dbListenerPendingPaths } from '../core/text';
 import { generateUniqueId, normalizeBarcodesOf, parseTimestampFromId } from '../domain/barcode';
 import { parseParcelNumber } from '../domain/parcel-number';
-import { runAutomaticDeletedCleanup } from '../domain/cleanup';
 import { flushPendingRegistryReleases } from '../domain/registry';
 import { DB_LISTENER_PROGRESS_GRACE_MS, DB_LISTENER_RETRY_MIN_GAP_MS, LISTENER_RECOVERY_STEPS_MS, clearInfoListenerRecovery, clearReconnectWatchdog, renderConnectionStatus } from './connection';
 import { debouncedRenderAfterHistorySync } from './network';
@@ -19,6 +18,10 @@ import { RECENT_PHONES_MAX, collectPhoneSuggestions } from '../domain/phone-matc
 import { rawSnapshotToItemList } from '../domain/snapshot-rows';
 import { invalidateStaleNotifyViews, refreshNotifyRemovedView, renderRecentlyDeleted, liveSuccessCount, refreshLiveToasts, showToast } from '../core/app-calls';
 import type { BackendDatabase, BackendReference, BackendSdk } from './backend-types';
+import { runAutomaticDeletedCleanup } from '../domain/trash-purge';
+import { quietFailure } from '../core/quiet';
+import { must } from '../core/check';
+export { anyDbListenerViewIsStale, dbListenerViewIsStale, emptyViewMessage, viewCountText, viewIsMeasurable } from './listener-health';
 
 export const dbListenerReportedFailures = new Set();
 
@@ -48,7 +51,7 @@ function dailyQueriesSupported(sdk: BackendSdk | null) {
 }
 
 function dropDailyListeners(offs: Array<() => void>) {
-    offs.splice(0).forEach((off) => { try { off(); } catch (e) {} });
+    offs.splice(0).forEach((off) => { try { off(); } catch (e) { quietFailure('db-listeners', e); } });
 }
 
 function applyDailyView(kind: DailyKind, keepRecent = false) {
@@ -93,7 +96,7 @@ function attachDailyArchive(listenerGeneration: number) {
         if (!owns()) return;
         if (!refs[kind]) { dailyWindow.archive[kind] = {}; return; }
         try {
-            const off = sdk.onValue(sdk.query(refs[kind] as BackendReference<DailyView>, sdk.orderByKey(), sdk.endBefore(from)), (snapshot) => {
+            const off = sdk.onValue(sdk.query(refs[kind], sdk.orderByKey(), sdk.endBefore(from)), (snapshot) => {
                 if (!owns()) return;
                 dailyWindow.archive[kind] = snapshot.val() || {};
                 applyDailyView(kind, true);
@@ -171,7 +174,7 @@ export function detachDatabaseListeners() {
     firebaseState.dailyArchiveFailedAt = 0;
     if (!firebaseState.fb) return;
     [firebaseState.dbRefDailyRevenue, firebaseState.dbRefMonthlyRevenue, firebaseState.dbRefDailyPickup, firebaseState.dbRefDailyCollected, firebaseState.dbRefHistory, firebaseState.dbRefDeleted, firebaseState.dbRefExchangeRate]
-        .forEach((ref) => { if (ref) { try { (firebaseState.fb as BackendSdk).off(ref); } catch (e) {} } });
+        .forEach((ref) => { if (ref) { try { must(firebaseState.fb, 'fb').off(ref); } catch (e) { quietFailure('db-listeners', e); } } });
 }
 
 export function clearDbListenerRecovery() {
@@ -180,30 +183,6 @@ export function clearDbListenerRecovery() {
         firebaseState.dbListenerRecoveryTimer = null;
     }
     firebaseState.dbListenerRecoveryAttempt = 0;
-}
-
-export function dbListenerViewIsStale(pathKey: string) {
-    return dbListenerPendingPaths.has(pathKey) || dbListenerFailedPaths.has(pathKey);
-}
-
-export function anyDbListenerViewIsStale(pathKeys: readonly string[]) {
-    if (!Array.isArray(pathKeys)) return false;
-    for (let i = 0; i < pathKeys.length; i++) {
-        if (dbListenerViewIsStale(pathKeys[i])) return true;
-    }
-    return false;
-}
-
-export function viewIsMeasurable(pathKeys: readonly string[]) {
-    return firebaseState.isDatabaseInitialized && !anyDbListenerViewIsStale(pathKeys);
-}
-
-export function emptyViewMessage(pathKeys: readonly string[], emptyText: string) {
-    return viewIsMeasurable(pathKeys) ? emptyText : VIEW_NOT_MEASURABLE_NOTICE;
-}
-
-export function viewCountText(count: number, pathKeys: readonly string[]) {
-    return count || viewIsMeasurable(pathKeys) ? String(count) : VIEW_UNKNOWN_VALUE;
 }
 
 export function noteDbListenerAlive(pathKey: string) {
@@ -237,7 +216,7 @@ export function attemptDbListenerRecovery() {
     if (!firebaseState.dbListenersFailed) return;
     if (firebaseState.sessionExpiryCheck === 'expired' || firebaseState.sessionExpiryCheck === 'signed-out') return;
     if (!firebaseState.db || !firebaseState.fb || !firebaseState.auth || !firebaseState.auth.currentUser) { scheduleDbListenerRecovery(); return; }
-    if ((navigator.onLine as boolean) === false) { scheduleDbListenerRecovery(); return; }
+    if (navigator.onLine === false) { scheduleDbListenerRecovery(); return; }
     if (dbListenerResyncIsProgressing()) { scheduleDbListenerRecovery(); return; }
     const sinceLastAttempt = elapsedSince(firebaseState.lastDbListenerAttemptAt);
     if (sinceLastAttempt < DB_LISTENER_RETRY_MIN_GAP_MS) {
@@ -326,13 +305,13 @@ export function initDatabaseListeners() {
             if (val && !isNaN(val)) {
                 dataState.exchangeRateObservedVersion++;
                 dataState.exchangeRateRiel = parseParcelNumber(val);
-                try { (appLocalStore as Storage).setItem('zoew_exchange_rate', dataState.exchangeRateRiel as unknown as string); } catch (e) {}
+                try { must(appLocalStore, 'appLocalStore').setItem('zoew_exchange_rate', String(dataState.exchangeRateRiel)); } catch (e) { quietFailure('db-listeners', e); }
                 noteDbListenerAlive('exchangeRate');
                 debouncedRenderAfterHistorySync();
             } else if (val === null || val === undefined) {
                 dataState.exchangeRateObservedVersion++;
                 dataState.exchangeRateRiel = 4100;
-                try { (appLocalStore as Storage).removeItem('zoew_exchange_rate'); } catch (e) {}
+                try { must(appLocalStore, 'appLocalStore').removeItem('zoew_exchange_rate'); } catch (e) { quietFailure('db-listeners', e); }
                 noteDbListenerAlive('exchangeRate');
                 debouncedRenderAfterHistorySync();
             } else {

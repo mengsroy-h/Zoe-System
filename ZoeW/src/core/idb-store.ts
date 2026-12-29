@@ -1,3 +1,5 @@
+import { quietFailure } from './quiet';
+
 export function openIdbStore(name: string, storeName: string, getFactory: () => IDBFactory | null | undefined, armDeadline: (done: (value: null) => void) => boolean): Promise<IDBDatabase | null> {
     return new Promise((resolve) => {
         let settled = false;
@@ -15,7 +17,7 @@ export function openIdbStore(name: string, storeName: string, getFactory: () => 
             };
             req.onsuccess = () => {
                 if (settled) {
-                    try { req.result.close(); } catch (e) { }
+                    try { req.result.close(); } catch (e) { quietFailure('idb-store', e); }
                     return;
                 }
                 done(req.result || null);

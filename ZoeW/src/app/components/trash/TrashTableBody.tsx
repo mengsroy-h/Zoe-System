@@ -2,7 +2,7 @@ import { Fragment, useEffect, useRef } from 'react';
 import { uiState } from '../../../core/state';
 import { useStoreFields } from '../../hooks/useStore';
 import { act, onAct } from '../../actions';
-import type { TrashRowModel, TrashTerminalBadge, TrashView } from './model';
+import type { TrashRowModel, TrashTerminalBadge, TrashView } from '../../../features/trash-rows';
 
 const TRASH_VIEW_FIELDS = ['trashView'] as const;
 

@@ -1,14 +1,11 @@
-import { cancelLicenseInvitation } from '../features/license-invitations';
 import { viewState } from '../core/view-state';
-import { cancelZtoPalmSign } from '../features/zto-palm-sign';
 import { modalIsOpen, openModalIds, setModalDisplay } from '../core/modals';
 import { scanState, uiState } from '../core/state';
 import { safeFocusScanner } from '../core/timezone';
-import { clearLookupStatus } from '../features/auto-lookup';
-import { hidePhoneSuggestions } from '../features/phone-suggest';
-import { cancelZtoPalmLogin } from '../features/zto-palm-login';
 import { askInApp, dropAsk } from './ask';
 import { resumeScanVideo, stopCurrentStream } from '../services/camera-stream';
+import { cancelLicenseInvitation, cancelZtoPalmSign, clearLookupStatus, hidePhoneSuggestions, cancelZtoPalmLogin } from '../core/app-calls';
+import { quietFailure } from '../core/quiet';
 
 export function openModalHelper(modalId: string) {
     uiState.isModalOpen = true;
@@ -52,12 +49,12 @@ export function cleanupResources() {
     if (scanState.codeReader && typeof scanState.codeReader.reset === 'function') {
         try {
             scanState.codeReader.reset();
-        } catch(e) {}
+        } catch (e) { quietFailure('modal', e); }
     }
     if (uiState.globalAudioCtx && uiState.globalAudioCtx.state !== 'closed') {
         try {
             uiState.globalAudioCtx.close();
-        } catch(e) {}
+        } catch (e) { quietFailure('modal', e); }
         uiState.globalAudioCtx = null;
     }
 }

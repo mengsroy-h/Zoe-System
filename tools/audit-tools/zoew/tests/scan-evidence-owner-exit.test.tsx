@@ -5,7 +5,7 @@ import { firebaseState, securityState, uiState } from '../../../../ZoeW/src/core
 import { viewState } from '../../../../ZoeW/src/core/view-state';
 import { liveShopScope } from '../../../../ZoeW/src/core/shop-scope';
 import { barcodeRegistryKey } from '../../../../ZoeW/src/domain/registry';
-import { ACTION_REGISTRY } from '../../../../ZoeW/src/core/action-registry';
+import { ACTION_REGISTRY } from '../../../../ZoeW/src/app/action-registry';
 import { createScanEvidenceJournal, SCAN_EVIDENCE_MAX_PENDING } from '../../../../ZoeW/src/services/scan-evidence';
 import { pendingScanScope, preparePendingScan, scanEvidenceRefusalText, warnPendingScans } from '../../../../ZoeW/src/services/scan-pending';
 import { addOrUpdateEntry } from '../../../../ZoeW/src/features/scan-action';

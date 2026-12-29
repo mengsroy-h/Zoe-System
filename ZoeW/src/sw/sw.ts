@@ -6,6 +6,8 @@ declare const __CORE_SHELL__: string[];
 declare const __OPTIONAL_SHELL__: string[];
 declare const __BACKEND_SHELL__: string[];
 
+const quiet = (error: unknown): void => console.debug('[quiet] sw: ' + ((error as Error | null)?.name || typeof error));
+
 const CACHE_VERSION = __CACHE_VERSION__;
 const CORE_SHELL = __CORE_SHELL__;
 const OPTIONAL_SHELL = __OPTIONAL_SHELL__;
@@ -32,7 +34,7 @@ function previousBackendUse(): Promise<boolean> {
 }
 
 function noteBackendUse(cache: Cache): Promise<void> {
-    return cache.match(BACKEND_USED_KEY).then((seen) => (seen ? undefined : cache.put(BACKEND_USED_KEY, new Response('1')))).catch(() => {});
+    return cache.match(BACKEND_USED_KEY).then((seen) => (seen ? undefined : cache.put(BACKEND_USED_KEY, new Response('1')))).catch(quiet);
 }
 
 const OPTIONAL_INSTALL_TIMEOUT_MS = 20000;
@@ -42,12 +44,12 @@ function addOptionalShell(cache: Cache, url: string): Promise<void> {
     const request = new Request(url, controller ? { cache: FRESH, signal: controller.signal } : { cache: FRESH });
     return new Promise<void>((resolve) => {
         const timer = setTimeout(() => {
-            if (controller) { try { controller.abort(); } catch (e) {} }
+            if (controller) { try { controller.abort(); } catch (e) { quiet(e); } }
             resolve();
         }, OPTIONAL_INSTALL_TIMEOUT_MS);
         cache.add(request).then(() => cache.match(url)).then((response) => {
             if (response && !responseFitsKey(url, response)) return cache.delete(url).then(() => undefined);
-        }).catch(() => {}).then(() => {
+        }).catch(quiet).then(() => {
             clearTimeout(timer);
             resolve();
         });
@@ -70,7 +72,7 @@ function deployUnchangedDuringInstall(): Promise<void> {
         const timer = setTimeout(() => {
             if (settled) return;
             settled = true;
-            if (controller) { try { controller.abort(); } catch (e) {} }
+            if (controller) { try { controller.abort(); } catch (e) { quiet(e); } }
             resolve();
         }, INSTALL_DEPLOY_CHECK_TIMEOUT_MS);
         Promise.resolve().then(() => fetch(self.location.href, controller ? { cache: FRESH, signal: controller.signal } : { cache: FRESH }))
@@ -101,7 +103,7 @@ self.addEventListener('install', (event: ExtendableEvent) => {
                 )))
             .then(() => deployUnchangedDuringInstall())
             .then(() => self.skipWaiting())
-            .catch((err) => (typeof caches.delete === 'function' ? caches.delete(CACHE_VERSION).catch(() => {}) : Promise.resolve()).then(() => Promise.reject(err)))
+            .catch((err) => (typeof caches.delete === 'function' ? caches.delete(CACHE_VERSION).catch(quiet) : Promise.resolve()).then(() => Promise.reject(err)))
     );
 });
 
@@ -109,7 +111,7 @@ self.addEventListener('activate', (event: ExtendableEvent) => {
     event.waitUntil(
         caches.keys().then((keys) =>
             Promise.all(keys.filter((key) => key.startsWith('zoew-') && key !== CACHE_VERSION).map((key) => caches.delete(key)))
-        ).catch(() => {}).then(() => self.clients.claim())
+        ).catch(quiet).then(() => self.clients.claim())
     );
 });
 
@@ -157,7 +159,7 @@ function cacheKeyFor(request: Request): string | Request {
 }
 
 function linkIsFrugal(): boolean {
-    const nav = navigator as any;
+    const nav = navigator;
     const link = nav.connection || nav.mozConnection || nav.webkitConnection;
     if (!link) return false;
     if (link.saveData === true) return true;
@@ -193,7 +195,7 @@ function shellDeployIsCurrent(arrival: number): Promise<boolean> {
         };
         const timer = setTimeout(() => {
             finish(false);
-            if (controller) { try { controller.abort(); } catch (e) {} }
+            if (controller) { try { controller.abort(); } catch (e) { quiet(e); } }
         }, REVALIDATE_TIMEOUT_MS);
         Promise.resolve().then(() => fetch(self.location.href, controller ? { signal: controller.signal, cache: FRESH } : { cache: FRESH }))
             .then((response) => (!settled && response && response.ok ? response.text() : ''))
@@ -204,7 +206,7 @@ function shellDeployIsCurrent(arrival: number): Promise<boolean> {
 }
 
 function revalidateShell(cache: Cache, request: Request, cacheKey: string | Request): Promise<void> {
-    if ((navigator.onLine as boolean) === false) return Promise.resolve();
+    if (navigator.onLine === false) return Promise.resolve();
     if (linkIsFrugal()) return Promise.resolve();
     const key = typeof cacheKey === 'string' ? cacheKey : request.url;
     if (/\.(?:html|js|css|wasm)$/i.test(key) || /\/$/.test(key)) return Promise.resolve();
@@ -224,7 +226,7 @@ function revalidateShell(cache: Cache, request: Request, cacheKey: string | Requ
         };
         const timer: ReturnType<typeof setTimeout> = setTimeout(() => {
             release();
-            if (controller) { try { controller.abort(); } catch (e) {} }
+            if (controller) { try { controller.abort(); } catch (e) { quiet(e); } }
         }, REVALIDATE_TIMEOUT_MS);
 
         const target = typeof cacheKey === 'string' ? cacheKey : request;
@@ -259,7 +261,7 @@ function timedFetch(request: RequestInfo, options?: RequestInit): Promise<Respon
         const abortFromSource = () => {
             if (settled) return;
             settled = true;
-            if (controller) { try { controller.abort(); } catch (e) {} }
+            if (controller) { try { controller.abort(); } catch (e) { quiet(e); } }
             stop();
             const err: any = new Error('Aborted');
             err.name = 'AbortError';
@@ -276,7 +278,7 @@ function timedFetch(request: RequestInfo, options?: RequestInit): Promise<Respon
             timer = null;
             if (settled) return;
             settled = true;
-            if (controller) { try { controller.abort(); } catch (e) {} }
+            if (controller) { try { controller.abort(); } catch (e) { quiet(e); } }
             stop();
             const err: any = new Error('Network timed out');
             err.name = 'AbortError';
@@ -338,8 +340,8 @@ self.addEventListener('fetch', (event: FetchEvent) => {
                             const copy = response.clone();
                             const hashed = /\/assets\//.test(typeof cacheKey === 'string' ? cacheKey : request.url);
                             const store = (hashed ? Promise.resolve(true) : shellDeployIsCurrent(noteShellArrival()))
-                                .then((current) => (current ? cache.put(cacheKey, copy) : undefined)).catch(() => {});
-                            try { event.waitUntil(store); } catch (e) {}
+                                .then((current) => (current ? cache.put(cacheKey, copy) : undefined)).catch(quiet);
+                            try { event.waitUntil(store); } catch (e) { quiet(e); }
                         }
                         return response;
                     })
@@ -390,13 +392,13 @@ self.addEventListener('push', (event: PushEvent) => {
         timestamp: Date.now(),
         data: { url: pushOpenUrl(data.url) }
     };
-    const nav = self.navigator as any;
+    const nav = self.navigator;
     event.waitUntil(Promise.all([
         self.registration.showNotification(title, options),
-        Promise.resolve().then(() => (nav && typeof nav.setAppBadge === 'function' ? nav.setAppBadge() : null)).catch(() => {}),
+        Promise.resolve().then(() => (nav && typeof nav.setAppBadge === 'function' ? nav.setAppBadge() : null)).catch(quiet),
         self.clients.matchAll({ type: 'window', includeUncontrolled: true })
             .then((list) => list.forEach((client) => client.postMessage({ type: 'zoew-push' })))
-            .catch(() => {})
+            .catch(quiet)
     ]));
 });
 
@@ -405,7 +407,7 @@ self.addEventListener('notificationclick', (event: NotificationEvent) => {
     const target = pushOpenUrl(event.notification.data && event.notification.data.url);
     event.waitUntil(
         self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
-            const client = list.find((c) => new URL(c.url).origin === self.location.origin) as WindowClient | undefined;
+            const client = list.find((c) => new URL(c.url).origin === self.location.origin);
             if (client) {
                 client.postMessage({ type: 'zoew-open-notify' });
                 return client.focus().catch(() => self.clients.openWindow(target));

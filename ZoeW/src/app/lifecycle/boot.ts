@@ -3,7 +3,7 @@ import { renderAppVersionLabels } from '../../core/actions';
 import { APP_VERSION } from '../../core/version';
 import { elapsedSince } from '../../core/elapsed';
 import { safeFocusScanner } from '../../core/timezone';
-import { resumeInterruptedCleanups, runScheduledCleanup } from '../../domain/cleanup';
+import { runScheduledCleanup } from '../../domain/cleanup';
 import { releaseExpiredTrashClaims } from '../../domain/trash-claim';
 import { initAppLock, setAppLockPinFocusOptions } from '../../features/app-lock';
 import { initBiometricUi } from '../../features/biometric';
@@ -40,7 +40,7 @@ import { revealAppAfterBoot, showUpdateAvailableBanner } from '../../ui/boot-spl
 import { setupChromeAutoHide } from '../behaviors/chrome-autohide';
 import { refreshViewsOnNewDay, sweepRecallHighlights } from '../../ui/history-refresh';
 import { cleanupResources } from '../../ui/modal';
-import { closeGlobalMoreMenu } from '../../ui/more-menu';
+import { closeGlobalMoreMenu } from '../../features/more-menu';
 import { switchAppPage } from '../../ui/page-nav';
 import { setupSwipeGestures } from '../behaviors/panel-motion';
 import { setupPhoneSuggestions } from '../behaviors/phone-search';
@@ -64,6 +64,9 @@ import { oncePerPage, type LifecycleScope } from '../../platform/lifecycle-scope
 import { listenThemeChanges } from '../../ui/theme';
 import { listenPinHashChanges } from '../../features/pin-change';
 import { setupPalmSignOutbox } from '../../features/palm-sign-outbox';
+import { resumeCleanups } from '../../features/cleanup-resume';
+import { prefetchLaterScreens } from '../later-screens';
+import { quietly } from '../../core/quiet';
 
 export function bootApplication(scope: LifecycleScope): void {
     bootShell(scope);
@@ -82,6 +85,7 @@ export function bootApplication(scope: LifecycleScope): void {
         startGlobalDismissals(scope);
         scope.listen(window, 'scroll', sampleScrollHz, { capture: true, passive: true });
         revealAppAfterBoot();
+        prefetchLaterScreens(scope);
     });
 }
 
@@ -128,7 +132,7 @@ function bootShell(scope: LifecycleScope): void {
         renderZtoSyncViews();
         scheduleZtoStatusSweep();
         refreshZtoPalmSession();
-    }, () => {});
+    }, quietly('boot'));
 
     setupNativeShell(scope);
     setupWebBack(scope);
@@ -140,10 +144,10 @@ function registerServiceWorker(scope: LifecycleScope): void {
         const SW_UPDATE_MIN_GAP_MS = 15 * 60 * 1000;
         let lastSwUpdateAt = Date.now();
         const throttledSwUpdate = () => {
-            if ((navigator.onLine as boolean) === false) return;
+            if (navigator.onLine === false) return;
             if (elapsedSince(lastSwUpdateAt) < SW_UPDATE_MIN_GAP_MS) return;
             lastSwUpdateAt = Date.now();
-            reg.update().catch(() => {});
+            reg.update().catch(quietly('boot'));
         };
         scope.listen(document, 'visibilitychange', () => {
             if (document.visibilityState === 'visible') throttledSwUpdate();
@@ -151,7 +155,7 @@ function registerServiceWorker(scope: LifecycleScope): void {
         scope.listen(window, 'focus', throttledSwUpdate);
         scope.listen(window, 'online', throttledSwUpdate);
         scope.every(30 * 60 * 1000, throttledSwUpdate);
-    }).catch(() => {});
+    }).catch(quietly('boot'));
 
     scope.listen(navigator.serviceWorker, 'message', (event: MessageEvent) => handleServiceWorkerMessage(event.data));
 
@@ -165,7 +169,7 @@ function registerServiceWorker(scope: LifecycleScope): void {
 function startCoreServices(): void {
     oncePerPage('core-services', () => {
         if (window.ZoeErrors) ZoeErrors.init('zoew', 'zoew@' + APP_VERSION);
-        if (window.ZoeLicense) window.ZoeLicense.syncServerTime().catch(() => {});
+        if (window.ZoeLicense) window.ZoeLicense.syncServerTime().catch(quietly('boot'));
         applySetupLinkFromUrl();
         initFirebase();
         initNotifications();
@@ -200,7 +204,7 @@ function startPeriodicTasks(scope: LifecycleScope): void {
         retryZtoSweepLaneListener();
         refreshZtoTrashModeMark();
         runScheduledCleanup();
-        resumeInterruptedCleanups();
+        resumeCleanups();
         resumePendingScanOperations();
         resumePriceOperations();
         warnUnfinishedRestores();
@@ -224,7 +228,7 @@ function startPeriodicTasks(scope: LifecycleScope): void {
         retryZtoSweepLaneListener();
         refreshZtoTrashModeMark();
         runScheduledCleanup();
-        resumeInterruptedCleanups();
+        resumeCleanups();
         resumePendingScanOperations();
         resumePriceOperations();
         scheduleZtoStatusSweep();

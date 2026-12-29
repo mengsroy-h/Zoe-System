@@ -29,7 +29,8 @@ Windows without WSL (Git Bash): checkers default to `/opt/pw-browsers/…` ➜ e
 variable named in those `process.env.X || '/opt/pw-browsers…'` defaults to an installed Chrome before building the measure
 tree · `@embedded-postgres/linux-x64` has no Windows build ➜ real-Postgres Supabase guards SKIP there.
 Ordinary owned RTDB scopes require Linux/WSL with readable `/proc` process/listener metadata; use WSL for this path,
-not a prestarted native-Windows server. A system proxy that swallows `127.0.0.1` makes every browser checker time out on `page.goto` ➜ launch Chrome with `--no-proxy-server` (a `NODE_OPTIONS=--require` preload that adds it to `chromium.launch`; nothing in the repo changes) ⛔ a local SKIP is never evidence; the CI shards are (5 on GitHub public, 4 on 2-CPU runners).
+not a prestarted native-Windows server. A system proxy that swallows `127.0.0.1` makes every browser checker time out on `page.goto` ➜ launch Chrome with `--no-proxy-server` (a `NODE_OPTIONS=--require` preload that adds it to `chromium.launch`; nothing in the repo changes) ⛔ a local SKIP is never evidence; the CI jobs are (code 4 · browser 3 · postgres 1 on GitHub public, 2 · 2 · 1 on 2-CPU runners).
+- Real-browser and real-Postgres tests run in their own CI jobs. The group comes from the source, never a hand list: `runall_group()` for checkers (`createPgHarness` ➜ postgres · `chromium.launch(` ➜ browser · else code; the import runner by its `--provider`: `native` ➜ code, since its receipts must reach the disk within 3 s and real Postgres on the same disk starves them), `zoew/test-kinds.mjs` for Vitest files ⛔ a new test of either kind needs no registration; the three groups together must equal the full list (`runall-runner-test.js` · `test-kinds.test.ts`).
 
 - `zoew-suite` owns its worker/browser budget and runs in the exclusive scheduler lane. Keep its per-step and outer deadlines; child processes must not compete with sibling checkers. Derive automatic test-worker limits explicitly from available CPU affinity and readable cgroup quota rather than silently delegating that policy to Vitest; invalid limits must fail before spawning. Run it on a POSIX host (Linux/WSL for CI), not native Windows/Git Bash: each npm step owns a process group, and cleanup must finish before another checker starts. Linux cleanup requires readable `/proc` process metadata; an unverified cleanup must fail closed.
   A failed Vitest run names each failed test from the JSON report with its own diff; stderr printed by passing tests never enters a FAIL message.
@@ -37,7 +38,7 @@ not a prestarted native-Windows server. A system proxy that swallows `127.0.0.1`
 - The standalone audit builder and `money:core` replace the same `dist-audit` tree. Finish its active checker consumers before rebuilding, or copy the completed measurement target into an independent directory and record before/after hashes. A start-only fingerprint does not establish unchanged inputs through completion.
 - Parallel and resumable ([`tools/audit-tools/README.md`](../../tools/audit-tools/README.md) section 2): `RUNALL_JOBS` lanes · state in
   `<git-dir>/zoe-runall-state.tsv` · `RUNALL_RESUME=1` with the same `*_STRICT` flags carries only full PASS and retries failed/unfinished/skipped/partial
-  checkers ⛔ never stitch logs · a changed tree ➜ RESUME refuses · `RUNALL_ONLY` / `RUNALL_SHARD` are incomplete runs ·
+  checkers ⛔ never stitch logs · a changed tree ➜ RESUME refuses · `RUNALL_ONLY` / `RUNALL_GROUP` / `RUNALL_SHARD` are incomplete runs ·
   one run-all per repo (lock `<git-dir>/zoe-runall-measure.lock`, exit 2; copy the repo to measure in parallel) · new
   emulator/shadow checkers enter `runall_lane()` · `RUNALL_JOBS=1` for serial order.
 
@@ -244,3 +245,54 @@ bash tools/audit-tools/emu/rules.sh
 - `.settings/rules.json` and `auth_variable_override` need `-H "Authorization: Bearer owner"`.
 - `Bearer owner` without `auth_variable_override` bypasses rules ➜ unauthenticated tests send no Authorization header.
 - Assert a known-bad write is refused before trusting results.
+
+## 🛑 Warnings for every audit round
+
+1. **`run-all.sh` green ≠ no bugs.** Green proves only that *measured* bugs didn't return. The same bug returning through
+   several doors = broken **structure**: count **identities** (sets) instead of **numbers**. Always ask "does this number
+   have an identity?"
+2. **Bugs live in gaps tools don't watch**: stubs accepting everything (fake SDK never rejects like real rules) · states
+   never entered (ledger smaller than the delta · stale local view · a `fetch` that **hangs** · a promise resolving
+   **after** the ceiling) · seams between two files (writer locked, reader locked, nobody checks they agree).
+3. **Ask "what is *not yet* measured?"**, not "which checker is red?". Methods: fake SDK in **real-rules reject mode** ·
+   dependencies in new failure modes (hang · slow success · absent) · fuzz outside the default seed range:
+   `FUZZ_RUN0=100 FUZZ_RUNS=14 FUZZ_OPS=50 node tools/audit-tools/revenue-fuzz-test.js` (deeper runs find **new** classes;
+   they don't protect old ones) · compare sibling paths (two apps · two backends) on their **failure modes**, not their
+   shape · `grep` every caller of a shared resource · surfaces added *after* a rule (re-derive its scope from code) · a
+   queue walked in the same order every round starves its tail · a test ceiling must be tighter than the backup door's
+   ceiling, or a mutation of the main door survives.
+4. **Review deleted lines in every fix**: `git diff "$BASE_REF" -- ZoeW/src ZoeW/public ZoeKeyGen | grep '^-'` — **an
+   unexplained deletion is a regression** (step 1 of 6 of the impact verification, Runbook step 3).
+5. **Don't change verified areas on suspicion** (Forbidden zone). **Measurement is evidence, reading code is not.**
+
+## Tests and the pre-fix baseline
+
+Tests extract **real** code into `vm` or run a real browser — never a copy — and must fail on the pre-fix tree:
+
+```bash
+git fetch origin main
+BASE_REF=$(git rev-parse origin/main)     # or a verified commit before your change
+BASE_DIR=$(mktemp -d "${TMPDIR:-/tmp}/zoe-baseline.XXXXXX")
+git archive "$BASE_REF" | tar -x -C "$BASE_DIR"
+RUNALL_ONLY='<checker-name>' bash tools/audit-tools/run-all.sh "$BASE_DIR"
+```
+
+Archive the **pre-fix** tree, not `HEAD`. Replace the checker placeholder with the relevant guard; a focused run is not a full-suite verdict.
+Keep the unique baseline directory until its evidence is recorded. Mutations must be real — `grep` that they landed in the real file.
+
+## Measure tree or repo
+
+`version-check` · `version-bump-scope` · `doc-scope-test` run on the measure tree, never directly on the repo (they fail
+falsely there); `doc-scope-test` also needs `ZOE_REPO_ROOT=<repo>` (the measure tree has no `tools/audit-tools/zoew/tests`). Repository-level guards are the reverse: they read the source checkout through the `*_APP_DIR` variables `run-all.sh` exports as the repo (`ZOEWSUITE_APP_DIR` · `REPOCOVER_APP_DIR` · `VERSIONSCOPE_GIT_DIR` · `DOCSCACHE_APP_DIR` · `SECURITYGUARD_APP_DIR`) ➜ by hand, run `security-guard-test` and `repository-file-coverage` from the repo root or set that variable; inside the measure tree without it they report false floor failures.
+If the audit build stops before browser prerender, its generated source view is incomplete: name that limited input and each failed or unrun stage, not a full measure-root PASS.
+
+## Local machine
+
+A Linux container whose preinstalled Playwright Chromium is another revision: link it where the checkers look, as `audit.yml`
+does (`/opt/pw-browsers/chromium-1194/chrome-linux` ➜ the installed `chrome-linux*` folder · `/opt/pw-browsers/chromium` ➜ its
+`chrome`) ⛔ otherwise browser checkers report a missing browser (SKIP).
+A container whose system Node/npm is older than the CI toolchain (`npm ci` then reports the lockfile out of sync): fetch the
+Node 24 Linux tarball and its `SHASUMS256.txt` from nodejs.org into the session scratch directory, verify the checksum and
+prepend its `bin` to `PATH` for every npm, Vitest and checker command ⛔ never regenerate the lockfile to satisfy an older npm.
+
+If the managed host makes the default npm cache read-only, pass `--cache /tmp/zoe-audit-npm-cache` to these install commands; keep the home environment unchanged.

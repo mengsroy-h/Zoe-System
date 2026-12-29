@@ -1,15 +1,16 @@
 import type { PickupResetAppliedReceipt, PickupResetCas, pickupResetBoundReceipt, pickupResetCasOf, pickupResetReceiptMatches } from '../domain/pickup-reset-proof';
 import type { SupabaseReplyDoc as ReplyDoc, SupabaseRpc, SupabaseSessionView } from './supabase-types';
-import { SbNetworkError, SbRpcError, SbSnapshot, canonicalJson, cloneCanonical, describe, firebaseLikeError, opDocKeys, toCanonical } from './supabase-rtdb';
 import type { PendingWrite, SbNode, SbOp } from './supabase-types';
+import { SbNetworkError, SbRpcError, describe, toCanonical, canonicalJson, cloneCanonical, firebaseLikeError, SbSnapshot, opDocKeys } from './supabase-rtdb-nodes';
+import { quietFailure } from '../core/quiet';
+import { deferred } from '../core/deferred';
+import { isRecord, must } from '../core/check';
+import { isResetReply } from './supabase-wire';
 
 type ResetGate = { seq: number; since: number; keys: string[]; ops: SbOp[]; overlay: boolean; scope: string | null; topic: string; done?: Promise<void> };
 
 type ResetReference = { _db?: unknown; _path?: string[] } | null | undefined;
-type ResetReply = {
-    ok: boolean; conflict?: boolean; replayed?: boolean; seq: number; now: number;
-    docs: ReplyDoc[]; reset?: Record<string, unknown> | null; value?: Record<string, unknown> | null;
-};
+export type ResetReply = { ok?: unknown; conflict?: unknown; replayed?: boolean; seq: number; now: number; docs: ReplyDoc[]; reset?: unknown; value?: unknown };
 
 export type PickupResetRules = {
     boundReceipt: typeof pickupResetBoundReceipt;
@@ -39,7 +40,7 @@ export function createPickupResetRpc(db: object, view: SupabaseSessionView, tool
 
     const pickupResetRequest = (ref: ResetReference, raw: unknown, ownerCurrent?: () => boolean) => {
         const path = Array.isArray(ref?._path) ? ref._path.slice() : [];
-        const scope = view.authScope, topic = view.tenantTopic, epoch = view.sessionEpoch;
+        const scope = view.authScope ?? '', topic = view.tenantTopic, epoch = view.sessionEpoch;
         const fail = () => Object.assign(firebaseLikeError('pickup_reset_context', path), { txOutcome: 'not-applied', noRetry: true });
         let request;
         try { request = JSON.parse(JSON.stringify(raw)); } catch (error) { throw fail(); }
@@ -55,7 +56,7 @@ export function createPickupResetRpc(db: object, view: SupabaseSessionView, tool
             || !request || typeof request !== 'object' || Array.isArray(request) || Object.keys(request).length !== names.length
             || !names.every(name => Object.prototype.hasOwnProperty.call(request, name)) || split <= 0
             || typeof topic !== 'string' || !topic.startsWith('zoe:') || topic.length <= 4 || request.tenant !== topic.slice(4)
-            || request.actorUid !== (scope as string).slice(split + 1) || !request.actorUid || request.context?.scope !== (scope as string).slice(0, split) + '#' + request.tenant
+            || request.actorUid !== scope.slice(split + 1) || !request.actorUid || request.context?.scope !== scope.slice(0, split) + '#' + request.tenant
             || path[1] !== request.context?.day) throw fail();
         const cas = pickupResetRules.cas(request.casText);
         if (!cas || cas.day !== path[1]) throw fail();
@@ -63,22 +64,19 @@ export function createPickupResetRpc(db: object, view: SupabaseSessionView, tool
     };
 
     const pickupResetReply = (res: ResetReply, expected: PickupResetAppliedReceipt, cas: PickupResetCas, status: boolean) => {
-        if (!res || typeof res !== 'object' || Array.isArray(res) || !Number.isSafeInteger(res.seq) || res.seq < 0
-            || !Number.isSafeInteger(res.now) || res.now <= 0 || !Array.isArray(res.docs)
-            || res.replayed !== undefined && typeof res.replayed !== 'boolean') return null;
         const reset = res.reset;
         const unknown = { ...expected, outcome: 'unknown', proof: 'none' };
-        const fullUnknown = !!reset && typeof reset === 'object' && !Array.isArray(reset)
-            && Object.keys(reset).length === Object.keys(unknown).length && Object.keys(unknown).every(key => reset[key] === (unknown as Record<string, unknown>)[key]);
-        const applied = (pickupResetRules as PickupResetRules).receiptMatches(reset, expected);
+        const fullUnknown = isRecord(reset) && Object.keys(reset).length === Object.keys(unknown).length
+            && Object.entries(unknown).every(([key, value]) => reset[key] === value);
+        const applied = must(pickupResetRules, 'pickupResetRules').receiptMatches(reset, expected);
         if (status) return res.ok === true && res.conflict !== true && res.docs.length === 0
             && (applied || fullUnknown) ? { outcome: applied ? 'applied' : 'unknown', pickupReset: applied ? cloneCanonical(reset) : null } : null;
         if (res.ok === false && res.conflict === true && res.docs.length === 0 && fullUnknown
-            && Object.prototype.hasOwnProperty.call(res, 'value') && (res.value === null || typeof res.value === 'object' && !Array.isArray(res.value))) {
+            && Object.prototype.hasOwnProperty.call(res, 'value') && (res.value === null || isRecord(res.value))) {
             try {
                 const value = toCanonical(res.value, describe(cas.operation.p));
                 if (canonicalJson(value) === canonicalJson(res.value)) return { committed: false, value };
-            } catch (error) {}
+            } catch (error) { quietFailure('supabase-pickup-reset-rpc', error); }
             return null;
         }
         if (res.ok !== true || res.conflict === true || !applied) return null;
@@ -97,8 +95,8 @@ export function createPickupResetRpc(db: object, view: SupabaseSessionView, tool
         const context = pickupResetRequest(ref, raw, ownerCurrent);
         const { path, scope, topic, current, sessionCurrent, request, cas, fail } = context;
         const gate: ResetGate = { seq: nextWriteSeq(), since: performance.now(), keys: opDocKeys({ p: path }), ops: [], overlay: false, scope, topic };
-        let release: (() => void) | undefined;
-        gate.done = new Promise<void>(resolve => { release = resolve; });
+        const { promise, resolve: release } = deferred();
+        gate.done = promise;
         pending.push(gate);
         let sent = false;
         try {
@@ -106,15 +104,16 @@ export function createPickupResetRpc(db: object, view: SupabaseSessionView, tool
             if (!current()) throw fail();
             await waitForWriteRecovery();
             if (!current()) throw fail();
-            const expected = await (pickupResetRules as PickupResetRules).boundReceipt(request.tenant, request.actorUid, request.context, request.attemptId, request.casText, 'operation');
+            const expected = await must(pickupResetRules, 'pickupResetRules').boundReceipt(request.tenant, request.actorUid, request.context, request.attemptId, request.casText, 'operation');
             if (!current() || !expected) throw fail();
             await waitForLink();
             if (!current()) throw fail();
             const started = performance.now();
             const wallStarted = Date.now();
             sent = true;
-            const res: ResetReply = await rpc('zoe_pickup_reset_execute_v1', { p_expected_tenant: request.tenant, p_attempt_id: request.attemptId,
+            const res = await rpc('zoe_pickup_reset_execute_v1', { p_expected_tenant: request.tenant, p_attempt_id: request.attemptId,
                 p_context: request.context, p_cas_text: request.casText });
+            if (!isResetReply(res)) throw fail();
             const decided = pickupResetReply(res, expected, cas, false);
             if (!decided) throw fail();
             if (!current()) {
@@ -142,7 +141,7 @@ export function createPickupResetRpc(db: object, view: SupabaseSessionView, tool
         } finally {
             const index = pending.indexOf(gate);
             if (index !== -1) pending.splice(index, 1);
-            (release as () => void)();
+            release();
         }
     };
 
@@ -150,15 +149,15 @@ export function createPickupResetRpc(db: object, view: SupabaseSessionView, tool
         const unknown = { outcome: 'unknown', pickupReset: null };
         try {
             const { current, request, cas } = pickupResetRequest(ref, raw, ownerCurrent);
-            const expected = await (pickupResetRules as PickupResetRules).boundReceipt(request.tenant, request.actorUid, request.context, request.attemptId, request.casText, 'operation');
+            const expected = await must(pickupResetRules, 'pickupResetRules').boundReceipt(request.tenant, request.actorUid, request.context, request.attemptId, request.casText, 'operation');
             if (!current() || !expected) return unknown;
             const started = performance.now();
             const wallStarted = Date.now();
-            const res: ResetReply = await rpc('zoe_pickup_reset_status_v1', { p_expected_tenant: request.tenant, p_attempt_id: request.attemptId,
+            const res = await rpc('zoe_pickup_reset_status_v1', { p_expected_tenant: request.tenant, p_attempt_id: request.attemptId,
                 p_context: request.context, p_cas_text: request.casText });
             if (!current()) return unknown;
-            const decided = pickupResetReply(res, expected, cas, true);
-            if (!decided) return unknown;
+            const decided = isResetReply(res) ? pickupResetReply(res, expected, cas, true) : null;
+            if (!isResetReply(res) || !decided) return unknown;
             noteServerTime(res.now, started, wallStarted);
             return decided;
         } catch (error) { return unknown; }

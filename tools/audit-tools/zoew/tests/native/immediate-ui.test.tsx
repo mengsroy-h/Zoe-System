@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { uiState } from '../../../../../ZoeW/src/core/state';
 import { closeModal, openModalHelper } from '../../../../../ZoeW/src/ui/modal';
 import { closeSideDrawer, openSideDrawer } from '../../../../../ZoeW/src/ui/page-nav';
-import { closeGlobalMoreMenu } from '../../../../../ZoeW/src/ui/more-menu';
+import { closeGlobalMoreMenu } from '../../../../../ZoeW/src/features/more-menu';
 import { endPanelGlideSnapPause } from '../../../../../ZoeW/src/app/behaviors/panel-motion';
 import { GlobalMoreMenu } from '../../../../../ZoeW/src/app/components/GlobalMoreMenu';
 import { SideDrawer } from '../../../../../ZoeW/src/app/components/SideDrawer';

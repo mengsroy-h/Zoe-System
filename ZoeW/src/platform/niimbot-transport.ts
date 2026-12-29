@@ -1,6 +1,7 @@
 import type { ConnectionInfo, NiimbotAbstractClient } from '@mmote/niimbluelib';
 import { isNativeAndroid } from './native';
 import { endAppLockExcuse, noteAppLockExcuse } from '../services/app-lock-state';
+import { quietly } from '../core/quiet';
 
 export type LabelPrinterSupport = 'native' | 'web' | 'none';
 
@@ -172,7 +173,7 @@ async function nativeClient(): Promise<NiimbotAbstractClient> {
             await this.waitPacketExchangesFinish();
             const deviceId = this.deviceId;
             this.resetLink();
-            if (deviceId) await BleClient.disconnect(deviceId).catch(() => {});
+            if (deviceId) await BleClient.disconnect(deviceId).catch(quietly('niimbot-transport'));
         }
 
         private resetLink() {
@@ -205,7 +206,7 @@ async function nativeClient(): Promise<NiimbotAbstractClient> {
                 this.idleTimer = undefined;
                 if (this.deviceId !== deviceId || !this.linkHigh) return;
                 this.linkHigh = false;
-                BleClient.requestConnectionPriority(deviceId, ConnectionPriority.CONNECTION_PRIORITY_BALANCED).catch(() => {});
+                BleClient.requestConnectionPriority(deviceId, ConnectionPriority.CONNECTION_PRIORITY_BALANCED).catch(quietly('niimbot-transport'));
             }, NIIMBOT_LINK_IDLE_MS);
             if (this.linkHigh) return;
             this.linkHigh = true;

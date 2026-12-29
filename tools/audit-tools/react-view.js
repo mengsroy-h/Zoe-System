@@ -67,7 +67,7 @@ function scanEvidenceRuntime(root, src) {
     });
     const names = ['createScanEvidenceJournal', 'pendingScanScope', 'preparePendingScan', 'pendingScanIsCurrent', 'pendingScanIsLive',
         'notePendingScan', 'releasePendingScan', 'releasePendingScanAfter', 'finishPendingScan', 'settlePendingScanRelease', 'settlePendingScanClaim', 'warnPendingScans', 'scanEvidenceRefusalText'];
-    return 'const {' + names.join(',') + '} = (() => {\n' + parts.join('\n')
+    return leafRuntime(src) + '\nconst {' + names.join(',') + '} = (() => {\n' + parts.join('\n')
         + '\nreturn {' + names.join(',') + '};\n})();';
 }
 
@@ -75,18 +75,33 @@ function scanEvidenceRuntime(root, src) {
 // functions. Fixtures must omit the returned names from their old extraction
 // lists. Global accessors expose the same live sets/maps used by these functions,
 // so lock and journal assertions cannot accidentally inspect a disconnected copy.
+// ⛔ module ដែលបំបែកជាឯកសារតូចៗ ៖ fixture នៅហៅឈ្មោះ module មេ ➜ ផ្នែករបស់វាចូល closure ដដែល ដូចមុនបំបែក (state ឯកជនតែមួយច្បាប់ ·
+// `expose` ស្វែងរកក្នុងផ្នែកទាំងអស់)។ fixture ដែលរាយផ្នែកដោយផ្ទាល់ ➜ មិនផ្ទុកស្ទួន។
+const CLEANUP_PARTS = ['trash-reason', 'cleanup-row', 'cleanup-journal', 'cleanup-ledger', 'cleanup-trash-slot', 'cleanup-collected', 'cleanup-recovery', 'trash-purge'];
+const MODULE_PARTS = {
+    'src/services/row-operation-lock.ts': ['src/domain/price-marker.ts'],
+    'src/domain/cleanup.ts': CLEANUP_PARTS.map((name) => 'src/domain/' + name + '.ts'),
+    'src/domain/registry.ts': ['src/domain/barcode-key.ts'],
+    'src/services/db-listeners.ts': ['src/services/listener-health.ts'],
+    'src/services/connection.ts': ['src/services/listener-health.ts']
+};
+
 function moduleRuntime(root, src, modulePaths) {
     const fs = require('fs'), path = require('path'), acorn = auditAcorn();
     const views = JSON.parse(fs.readFileSync(path.join(root, 'ZoeW', 'audit-module-views.json'), 'utf8'));
     const names = new Set(), functionNames = new Set(), variableNames = new Set();
+    const listed = new Set(modulePaths.map((entry) => typeof entry === 'string' ? entry : entry?.path));
     const parts = modulePaths.map((entry) => {
         const file = typeof entry === 'string' ? entry : entry?.path;
         const expose = typeof entry === 'string' ? null : entry?.expose;
         if (typeof file !== 'string' || !file || typeof entry !== 'string' &&
             (!Array.isArray(expose) || expose.some(name => typeof name !== 'string' || !/^[A-Za-z_$][\w$]*$/.test(name))
                 || new Set(expose).size !== expose.length)) throw new Error('moduleRuntime: invalid expose descriptor');
-        const view = views[file];
-        if (typeof view !== 'string' || !view.trim() || !src.includes(view)) throw new Error('moduleRuntime: missing or mismatched actual module ' + file);
+        const view = [...(MODULE_PARTS[file] || []).filter((part) => !listed.has(part)), file].map((name) => {
+            const one = views[name];
+            if (typeof one !== 'string' || !one.trim() || !src.includes(one)) throw new Error('moduleRuntime: missing or mismatched actual module ' + name);
+            return one;
+        }).join('\n');
         const declarations = [];
         for (const node of acorn.parse(view, { ecmaVersion: 'latest' }).body) {
             if (node.type === 'FunctionDeclaration' && node.id) declarations.push({ name: node.id.name, kind: 'function' });
@@ -122,7 +137,7 @@ function moduleRuntime(root, src, modulePaths) {
         for (const [start, end, replacement] of replacements.reverse()) result = result.slice(0, start) + replacement + result.slice(end);
         return result;
     };
-    return { code: parts.join('\n'), names, functionNames, variableNames, withoutBindings };
+    return { code: leafRuntime(src) + '\n' + parts.join('\n'), names, functionNames, variableNames, withoutBindings };
 }
 
 function scanRecoveryRuntime(root, src) {
@@ -458,11 +473,44 @@ const storeDefinitions = memoBySource((src) => {
  * អត្ថបទ runtime React សម្រាប់ `vm` ៖ `createStore` + ឃ្លាំង + helper។ `exclude` ៖ ឈ្មោះដែល checker ផ្គត់ផ្គង់
  * ដោយខ្លួនឯង (ឧ. checker ដែលក្លែង `commitNow` ដើម្បីរាប់វា)។ ⛔ ត្រូវការ `queueMicrotask` ក្នុង sandbox។
  */
+// ⛔ `core/quiet.ts` · `core/check.ts` ៖ កន្លែងចាប់កំហុស និងកន្លែងពិនិត្យតម្លៃ ហៅវាស្ទើរគ្រប់ឯកសារ ➜ sandbox នីមួយៗត្រូវការវា។ ដាក់លើ
+// `globalThis` ពី IIFE (មិនជាន់ឈ្មោះដែល checker ស្រង់ខ្លួនឯង) · sandbox គ្មាន `console.debug` ➜ កត់ចោល។ ប្រភពហៅវា តែរកវាមិនឃើញ ➜ បោះកំហុស (មិន stub)។
+const LEAF_MODULES = [
+    { file: 'src/core/quiet.ts', consts: ['QUIET_KINDS_MAX', 'QUIET_DETAIL_MAX_CHARS', 'quietFailuresSeen'], fns: ['quietFailureKind', 'quietFailure', 'quietly'], give: ['quietFailure', 'quietly'] },
+    { file: 'src/core/check.ts', consts: ['NO_FIELDS'], fns: ['isRecord', 'hasFields', 'fieldsOf', 'failureOf', 'failureText', 'must'], give: ['isRecord', 'fieldsOf', 'failureOf', 'failureText', 'must'] },
+    { file: 'src/core/deferred.ts', consts: [], fns: ['deferred'], give: ['deferred'] },
+    { file: 'src/features/money-messages.ts', consts: ['STORAGE_FULL_TEXT', 'SCAN_EVIDENCE_EXIT_HINT', 'CLOSE_REVERTED_TEXT', 'PLAIN_TEXTS'], fns: ['adjustmentText', 'moneyOutcomeText', 'tellMoneyOutcome'], give: ['tellMoneyOutcome', 'CLOSE_REVERTED_TEXT'] },
+    { file: 'src/domain/parcel-row.ts', consts: ['isParcelRow'], fns: ['parcelRowOf'], give: ['parcelRowOf'] },
+    { file: 'src/ui/dom-target.ts', consts: [], fns: ['elementTarget', 'htmlTarget', 'nodeTarget'], give: ['elementTarget', 'htmlTarget', 'nodeTarget'],
+        // sandbox គ្មាន DOM ៖ object ណាក៏ចាត់ជាធាតុ (ដូច checker បញ្ជូន object ក្លែង)
+        needs: ['Element', 'HTMLElement', 'Node'].map((name) => 'const ' + name + ' = globalThis.' + name + ' || { [Symbol.hasInstance]: (v) => !!v && typeof v === "object" };').join('\n') }
+];
+const LEAF_FNS = LEAF_MODULES.flatMap((one) => one.fns);
+const leafCache = new Map();
+function leafRuntime(src) {
+    if (!leafCache.has(src)) leafCache.set(src, buildLeafRuntime(src));
+    return leafCache.get(src);
+}
+function buildLeafRuntime(src) {
+    return LEAF_MODULES.map(({ file, consts, fns, give, needs = '' }) => {
+        const parts = consts.map((name) => [name, sliceConst(src, name)]).concat(fns.map((name) => [name, sliceFunction(src, name)]));
+        const lost = parts.filter((part) => !part[1]).map((part) => part[0]);
+        // គ្មាន function ណារបស់ module ក្នុង src ហើយគ្មានអ្នកហៅ ➜ checker នេះមិនប្រើវា (ថេរដែលខ្ចីពីឯកសារផ្សេងអាចនៅមាន)
+        const absent = fns.length ? fns.every((name) => lost.includes(name)) : lost.length === parts.length;
+        if (absent && !give.some((name) => new RegExp('\\b' + name + '\\b').test(src))) return '';
+        if (lost.length) throw new Error('react-view ៖ រក ' + lost.join(' · ') + ' មិនឃើញ (' + file + ')');
+        return '(() => {\nconst console = globalThis.console && typeof globalThis.console.debug === "function" ? globalThis.console : { debug() {} };\n' + needs + '\n'
+            + parts.map((part) => part[1]).join('\n')
+            + '\nfor (const [name, real] of Object.entries({ ' + give.join(', ') + ' })) if (typeof globalThis[name] === "undefined") globalThis[name] = real;\n})();';
+    }).join('\n');
+}
+
 function reactRuntime(src, options) {
     const exclude = new Set((options && options.exclude) || []);
     // ⛔ ឈ្មោះដែល sandbox របស់ checker ផ្គត់ផ្គង់រួច (stub) មិនត្រូវ function ពិតសរសេរជាន់
     if (options && options.context) for (const k of Object.keys(options.context)) exclude.add(k);
     const parts = [];
+    parts.push(leafRuntime(src));
     const store = sliceFunction(src, 'createStore');
     if (!store) throw new Error('react-view ៖ រក createStore មិនឃើញ');
     parts.push('let immediateCommit = null;\nlet immediateDepth = 0;');
@@ -847,6 +895,6 @@ async function waitAuditBridge(page, name = 'initScanEngine', budgetMs = AUDIT_B
 
 module.exports = {
     auditAcorn, appCodeLabel, readAppCode, scanEvidenceRuntime, scanRecoveryRuntime, moduleRuntime, memoryStorage, wrappedTransactionCallSites, swShell, auditModuleSourceRanges, auditModuleSources, actionUsages, waitAuditBridge, AUDIT_BRIDGE_WAIT_MS,
-    REACT_HELPERS, REACT_CONSTS, sliceFunction, sliceConst, storeDefinitions, reactRuntime, dailyWindowRuntime, DAILY_WINDOW_FNS, DAILY_WINDOW_CONSTS, DAILY_WINDOW_TEST_FROM,
+    REACT_HELPERS, REACT_CONSTS, sliceFunction, sliceConst, storeDefinitions, leafRuntime, LEAF_FNS, reactRuntime, dailyWindowRuntime, DAILY_WINDOW_FNS, DAILY_WINDOW_CONSTS, DAILY_WINDOW_TEST_FROM,
     renderComponent, renderFromContext, renderedContainer, renderedElement, topLevelElements, elementById, jsxHandler
 };

@@ -4,7 +4,7 @@ import { firebaseState, scanState, securityState, uiState } from '../../../../Zo
 import { viewState } from '../../../../ZoeW/src/core/view-state';
 import { acceptServerClockOffset, pendingHistoryPatches, pendingRegistryReleases, resetServerClock } from '../../../../ZoeW/src/core/clock';
 import { appLocalStore } from '../../../../ZoeW/src/core/storage';
-import { armSessionExpiryCheck, FOUR_HOURS_MS, runSessionExpiryCheck } from '../../../../ZoeW/src/features/session';
+import { armSessionExpiryCheck, runSessionExpiryCheck } from '../../../../ZoeW/src/features/session';
 import { AppLockScreen } from '../../../../ZoeW/src/app/components/AppLockScreen';
 import { DocumentEffects } from '../../../../ZoeW/src/app/components/shell/DocumentEffects';
 import { act } from '../../../../ZoeW/src/app/actions';
@@ -20,8 +20,9 @@ import { processScannedCode } from '../../../../ZoeW/src/services/scan-engine';
 import { queueScannedCode, resetBatchScan } from '../../../../ZoeW/src/features/batch-scan';
 import { DB_OP_TIMEOUT_MS } from '../../../../ZoeW/src/services/network';
 import { TOAST_LIFETIME_MS, showToast } from '../../../../ZoeW/src/ui/toast';
-import { acceptLocalAuthSession } from '../../../../ZoeW/src/services/local-logout-intent';
-import { loginBackendScope } from '../../../../ZoeW/src/services/backend-scope';
+import { acceptLocalAuthSession } from '../../../../ZoeW/src/core/local-logout-intent';
+import { loginBackendScope } from '../../../../ZoeW/src/core/backend-scope';
+import { FOUR_HOURS_MS } from '../../../../ZoeW/src/domain/time-limits';
 
 const START = Date.UTC(2026, 10, 8, 8);
 const HOUR = 3600000;
@@ -314,7 +315,6 @@ it('ការបញ្ជា arm របស់វគ្គចាស់ មិន�
     expect(firebaseState.sessionExpiryCheck).toBe('live');
     expect(token).not.toHaveBeenCalled();
 });
-
 
 it.each(['live', 'expired'])('ព្រំដែនវគ្គមិនច្បាស់បិទការប្រើ រហូត sample ស្រស់ផ្ទៀងបាន %s', async expected => {
     token.mockResolvedValue({ authTime: new Date(START - FOUR_HOURS_MS + 500).toISOString() });

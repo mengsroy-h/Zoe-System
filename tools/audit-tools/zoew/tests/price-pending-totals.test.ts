@@ -7,8 +7,9 @@ import { viewState } from '../../../../ZoeW/src/core/view-state';
 import { dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
 import { buildExportRows, collectedValueIsMeasurable, collectedValueOf, uncollectedValueByDate } from '../../../../ZoeW/src/features/export';
 import { updateDailyScheduleStats } from '../../../../ZoeW/src/features/daily-stats';
-import { MONTHLY_REPORT_UNKNOWN } from '../../../../ZoeW/src/features/monthly-report';
-import { PRICE_PROTOCOL_V2_TAG, priceOperationMarkerValid, priceOperationProtocol, priceValueUnproven, rowOperationActive } from '../../../../ZoeW/src/services/row-operation-lock';
+import { PRICE_PROTOCOL_V2_TAG, priceOperationProtocol, priceValueUnproven, rowOperationActive } from '../../../../ZoeW/src/services/row-operation-lock';
+import { MONTHLY_REPORT_UNKNOWN } from '../../../../ZoeW/src/ui/money-text';
+import { priceOperationMarkerValid } from '../../../../ZoeW/src/domain/price-marker';
 
 const DAY = '2026-10-24', OTHER = '2026-10-23', NEXT_MONTH = '2026-11';
 const V2 = 'price_' + PRICE_PROTOCOL_V2_TAG + '0011223344556677', LEGACY = 'price_' + '9'.repeat(32);

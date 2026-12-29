@@ -41,7 +41,7 @@ vi.mock('../../../../ZoeW/src/domain/ledger', async (orig) => ({
     revertRevenueLedgerDelta: () => {},
 }));
 
-import { confirmPhone, SCAN_MONEY_MAX, triggerScanAction } from '../../../../ZoeW/src/features/scan-action';
+import { confirmPhone, triggerScanAction } from '../../../../ZoeW/src/features/scan-action';
 import * as scanRemove from '../../../../ZoeW/src/features/scan-remove';
 import * as toast from '../../../../ZoeW/src/ui/toast';
 import { fieldValue, setFieldValue, typeIntoElement } from '../../../../ZoeW/src/app/refs';
@@ -62,6 +62,7 @@ import '../../../../ZoeW/src/app/flush';
 import { byId, mount, step, unmount } from './native/react-harness';
 import { acceptFixtureSession } from './helpers/accepted-session';
 import { ZTO_MONEY_LOCK_TEXT } from '../../../../ZoeW/src/features/data-source';
+import { SCAN_MONEY_MAX } from '../../../../ZoeW/src/domain/parcel-number';
 
 function deferred<T>() {
     let resolve!: (v: T) => void;

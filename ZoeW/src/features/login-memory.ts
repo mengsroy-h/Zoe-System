@@ -1,5 +1,5 @@
 import { appLocalStore, safeStoreGet, safeStoreRemove, safeStoreSet } from '../core/storage';
-import { loginBackendScope } from '../services/backend-scope';
+import { loginBackendScope } from '../core/backend-scope';
 
 export const REMEMBERED_LOGIN_KEY = 'remembered_email';
 

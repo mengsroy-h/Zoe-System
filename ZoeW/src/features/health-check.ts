@@ -2,7 +2,7 @@ import { healthDatabaseRead } from '../services/health-database-read';
 import { healthLicenseStatus } from './health-license-status';
 import { loadDeviceInfo } from './device-info';
 import { modalIsOpen } from '../core/modals';
-import { healthPendingRow, healthRow, healthWaitingRow } from '../app/components/health/model';
+import { healthPendingRow, healthRow, healthWaitingRow } from './health-rows';
 import { createLifecycleScope } from '../platform/lifecycle-scope';
 import { documentIsHidden } from '../platform/document-io';
 import { viewState } from '../core/view-state';
@@ -18,8 +18,6 @@ import { addPalmSessionHeader, addZtoIdentityHeader, lookupApiIsAppsScript } fro
 import { SHOP_EXPIRY_PAY_TEXT, shopExpiryDaysLeft } from './shop-expiry';
 import { ZTO_BRANCH_UNSET_TEXT, palmRefreshHeld, ztoBranchUnsetReason } from './zto-palm-login';
 import { decryptLookupSecret } from '../services/crypto';
-import { DB_LIVENESS_PROBE_TIMEOUT_MS } from '../services/connection';
-import { dbListenerViewIsStale } from '../services/db-listeners';
 import { fetchWithTimeout, withTimeout } from '../services/network';
 import { openModalHelper } from '../ui/modal';
 import { captureConnectionOperation, connectionFlowSnapshot } from '../services/connection-flow';
@@ -31,7 +29,9 @@ import { firebaseWebsocketIsBlocked, FIREBASE_WEBSOCKET_BLOCKED_TEXT } from '../
 import { lookupApiIsPalm, lookupApiIsZto, safeLookupReason, getLookupApiConfig } from '../services/lookup-mode';
 import type { BackendAccount, BackendAuth } from '../services/backend-types';
 import type { LookupConfig } from '../services/lookup-types';
-type UpstreamAnswers = NonNullable<UpstreamScan>;
+import { dbListenerViewIsStale, DB_LIVENESS_PROBE_TIMEOUT_MS } from '../services/listener-health';
+import { quietFailure } from '../core/quiet';
+import { must, failureOf } from '../core/check';
 type UpstreamScan = { count?: unknown; avgMs?: unknown; lastMs?: unknown; timeouts?: unknown } | null | undefined;
 type UpstreamSides<Side> = { palm?: Side; argus?: Side } | null;
 type UpstreamScanSide = { fresh?: UpstreamScan; reused?: UpstreamScan; closes?: unknown; keepAliveSec?: unknown } | null | undefined;
@@ -48,15 +48,12 @@ type HealthDiagnostics = {
 } | null | undefined;
 type KeyValidity = { exp?: unknown; daysLeft?: unknown };
 
-
 export const SHEET_SCRIPT_VERSION_EXPECTED = 3;
-
-export const HEALTH_ICONS = { ok: '✅', warn: '⚠️', bad: '❌', info: 'ℹ️' };
 
 export function healthBackendKind() {
     const saved = safeStoreGet(appLocalStore, 'zoew_firebase_config');
     if (!saved) return 'none';
-    try { return isSupabaseConfig(JSON.parse(saved)) ? 'supabase' : 'firebase'; } catch (e) {}
+    try { return isSupabaseConfig(JSON.parse(saved)) ? 'supabase' : 'firebase'; } catch (e) { quietFailure('health-check', e); }
     return viewState.backendKind === 'supabase' ? 'supabase' : 'firebase';
 }
 
@@ -76,7 +73,7 @@ export function healthAgeText(mark: number) {
 }
 
 export function healthNetworkRow(serverVerified = false) {
-    return (navigator.onLine as boolean) === false
+    return navigator.onLine === false
         ? healthRow('bad', 'អ៊ីនធឺណិត', 'ក្រៅបណ្ដាញ — ការស្កេនចូលនៅដំណើរការ តែ Lookup និងការសរសេរនឹងចូលជួររង់ចាំ')
         : serverVerified === true
             ? healthRow('ok', 'អ៊ីនធឺណិត', 'ភ្ជាប់បាន — Server បានឆ្លើយក្នុងការពិនិត្យនេះ · សេវាទិន្នន័យ និង Lookup មានលទ្ធផលដាច់ដោយឡែកខាងក្រោម')
@@ -84,7 +81,7 @@ export function healthNetworkRow(serverVerified = false) {
 }
 
 export async function healthNetworkLiveRow(signal?: AbortSignal) {
-    if ((navigator.onLine as boolean) === false) return healthNetworkRow();
+    if (navigator.onLine === false) return healthNetworkRow();
     try {
         const nonce = Array.from(crypto.getRandomValues(new Uint8Array(16)), (n) => n.toString(16).padStart(2, '0')).join('');
         const out = await fetchWithTimeout('/.netlify/functions/health?nonce=' + nonce,
@@ -119,7 +116,7 @@ export const HEALTH_WRITE_SLOW_MS = 5000;
 export function healthDatabaseWriteRow() {
     const flow = connectionFlowSnapshot(); const phase = flow.phase;
     if (phase === 'blocked') return healthRow('warn', databaseHealthLabel(), 'មានការសរសេរមិនទាន់ផ្ទៀងផ្ទាត់ — មិនទាន់អនុវត្តឡើងវិញ ដើម្បីការពារប្រាក់ស្ទួន។ សូមទាញចុះ Refresh ដើម្បីឲ្យ App ផ្ទៀងផ្ទាត់ម្តងទៀត · នៅតែជាប់ ➜ ពិនិត្យទិន្នន័យ រួចលុបវាតាម ☰ ឧបករណ៍ ➜ «លុបការសរសេររង់ចាំ» (PIN)។');
-    if (flow.pendingWrites && firebaseState.isDatabaseConnected && performance.now() - (flow.pendingSince as number) >= HEALTH_WRITE_SLOW_MS) return healthRow('warn', databaseHealthLabel(), 'មានការសរសេរ ' + flow.pendingWrites + ' កំពុងដំណើរការ — សូមរង់ចាំលទ្ធផល។');
+    if (flow.pendingWrites && firebaseState.isDatabaseConnected && performance.now() - Number(flow.pendingSince) >= HEALTH_WRITE_SLOW_MS) return healthRow('warn', databaseHealthLabel(), 'មានការសរសេរ ' + flow.pendingWrites + ' កំពុងដំណើរការ — សូមរង់ចាំលទ្ធផល។');
     return null;
 }
 
@@ -182,7 +179,7 @@ export async function healthTenantLiveRow(signal?: AbortSignal) {
     const owner = captureConnectionOperation();
     const account = firebaseState.fb && typeof firebaseState.fb.accountOf === 'function' ? firebaseState.fb.accountOf(firebaseState.auth as BackendAuth) : null;
     const transport = firebaseState.auth?._transport;
-    if (!firebaseState.auth?.currentUser || !transport || typeof transport.rpc !== 'function' || (navigator.onLine as boolean) === false) return healthTenantRow(account);
+    if (!firebaseState.auth?.currentUser || !transport || typeof transport.rpc !== 'function' || navigator.onLine === false) return healthTenantRow(account);
     try {
         const rows = await withTimeout(transport.rpc('my_account', {}, 8000, { observational: true, current: () => !signal?.aborted && owner.current(), deadline: performance.now() + 8000, signal }), 8000, 'Shop health timed out');
         if (signal?.aborted || !owner.current()) return healthTenantRow();
@@ -199,7 +196,7 @@ export const LICENSE_DEFINITIVE_REASONS = ['expired', 'expired-server', 'revoked
 export function healthKeyValidityText(status: KeyValidity | null | undefined) {
     const exp = Number(status && status.exp);
     if (!Number.isFinite(exp) || exp <= 0) return '';
-    const days = Number((status as KeyValidity).daysLeft);
+    const days = Number(must(status, 'status').daysLeft);
     return 'ផុត ' + getZoneDateKey(exp, 0) + (Number.isFinite(days) && days >= 0 ? ' (នៅសល់ ' + days + ' ថ្ងៃ)' : '');
 }
 
@@ -283,7 +280,7 @@ export function healthStorageWritable(store: Storage | null) {
         store.removeItem(key);
         return store.getItem(key) === null;
     } catch (e) { return false; }
-    finally { if (started) { try { store.removeItem(key); } catch (e) {} } }
+    finally { if (started) { try { store.removeItem(key); } catch (e) { quietFailure('health-check', e); } } }
 }
 
 export function healthStorageRow() {
@@ -338,7 +335,7 @@ export async function healthServiceWorkerLiveRow(signal?: AbortSignal) {
                     ? healthRow('ok', 'របៀបក្រៅបណ្ដាញ', 'បានផ្ទៀងផ្ទាត់សំបក App ក្នុង cache — ការទាញ និងផ្ញើទិន្នន័យទៅ Server នៅត្រូវការបណ្ដាញ')
                     : healthRow('warn', 'របៀបក្រៅបណ្ដាញ', 'សំបក App ក្នុង cache មិនទាន់ពេញលេញ — សូមបើក App ខណៈមានបណ្ដាញ រួចពិនិត្យម្តងទៀត'));
             };
-            try { (controller as ServiceWorker).postMessage({ type: 'ZOEW_HEALTH_SHELL' }, [channel.port2]); }
+            try { must(controller, 'controller').postMessage({ type: 'ZOEW_HEALTH_SHELL' }, [channel.port2]); }
             catch (e) { finish(base); }
         });
     } catch (e) { return base; }
@@ -408,9 +405,9 @@ export function ztoUpstreamTimingText(body: HealthDiagnostics, palm: boolean) {
     const count = scan && typeof scan.count === 'number' && Number.isFinite(scan.count) ? Math.max(0, Math.round(scan.count)) : 0;
     const avg = scan ? upstreamMs(scan.avgMs) : null;
     const last = scan ? upstreamMs(scan.lastMs) : null;
-    if (!count || avg === null || last === null) return ' · ពេល ZTO ឆ្លើយ ៖ ស្កេនកញ្ចប់ ១ រួចពិនិត្យម្តងទៀតដើម្បីឃើញ';
+    if (!scan || !count || avg === null || last === null) return ' · ពេល ZTO ឆ្លើយ ៖ ស្កេនកញ្ចប់ ១ រួចពិនិត្យម្តងទៀតដើម្បីឃើញ';
     let text = ' · ZTO ឆ្លើយពេលស្កេន ៖ មធ្យម ' + upstreamSeconds(avg) + ' · ចុងក្រោយ ' + upstreamSeconds(last) + ' (' + count + ' ដង)';
-    const timeouts = typeof (scan as UpstreamAnswers).timeouts === 'number' && Number.isFinite((scan as UpstreamAnswers).timeouts) ? Math.round((scan as UpstreamAnswers).timeouts as number) : 0;
+    const timeouts = typeof scan.timeouts === 'number' && Number.isFinite(scan.timeouts) ? Math.round(scan.timeouts) : 0;
     if (timeouts > 0) text += ' · ហួសពេល ' + timeouts + ' ដង';
     const conn = timing.connections && typeof timing.connections === 'object'
         ? (palm ? timing.connections.palm : timing.connections.argus) : null;
@@ -418,7 +415,7 @@ export function ztoUpstreamTimingText(body: HealthDiagnostics, palm: boolean) {
     const connAvg = conn ? upstreamMs(conn.avgMs) : null;
     if (connCount > 0) text += ' · ភ្ជាប់ថ្មីទៅ ZTO ' + connCount + ' ដង' + (connAvg === null ? '' : ' (មធ្យម ' + upstreamSeconds(connAvg) + ')');
     return text + ztoScanConnectionText(timing.scans && typeof timing.scans === 'object' ? (palm ? timing.scans.palm : timing.scans.argus) : null)
-        + ztoRuntimeText((body as NonNullable<HealthDiagnostics>).runtime);
+        + ztoRuntimeText(must(body, 'body').runtime);
 }
 
 function upstreamCount(value: unknown) {
@@ -469,10 +466,10 @@ export function ztoRenewalText(body: HealthDiagnostics) {
 export function ztoSignedMismatchText(body: HealthDiagnostics) {
     const signal = body && body.list && body.list.signedMismatch;
     const count = signal && signal.observed === true && Number.isFinite(signal.count) && signal.count > 0 ? signal.count : 0;
-    if (!count) return '';
-    const age = durationText((signal as SignedMismatch).ageMs);
-    const seen = ztoMismatchTexts((signal as SignedMismatch).texts);
-    const expected = ztoExpectedTexts((signal as SignedMismatch).expected);
+    if (!signal || !count) return '';
+    const age = durationText(signal.ageMs);
+    const seen = ztoMismatchTexts(signal.texts);
+    const expected = ztoExpectedTexts(signal.expected);
     return ' · ⚠️ បញ្ជី «ចុះហត្ថលេខា» ៖ ZTO ផ្ញើ ' + count + ' កញ្ចប់ ដែលអត្ថបទប្រភេទស្កេនខុសពី ZTO_LIST_SIGNED_SCAN_DESC'
         + (age ? ' (ចុងក្រោយ ' + age + 'មុន)' : '')
         + (seen.length ? ' — Function ទទួល ' + seen.map(ztoTextWithCodePoints).join(' / ') + (expected.length ? ' ≠ Server រំពឹង ' + expected.map(ztoTextWithCodePoints).join(' / ') : '') : '')
@@ -483,7 +480,7 @@ const HEALTH_LOOKUP_PREP_TIMEOUT_MS = 4000;
 const HEALTH_LOOKUP_PREP_TIMEOUT_TEXT = 'ការរៀបចំសោ Lookup លើសពេលកំណត់ — សូមពិនិត្យម្តងទៀត';
 
 function lookupUnreachableText(error: unknown) {
-    const reason = safeLookupReason(error && (error as Error).message);
+    const reason = safeLookupReason(error && failureOf(error).message);
     return 'ភ្ជាប់ទៅ Server មិនបាន' + (reason ? ' — ' + reason : '');
 }
 
@@ -505,7 +502,7 @@ export async function healthLookupRow(verifyPalm = true, signal?: AbortSignal, c
         return healthRow('info', 'Lookup អតិថិជន (ZTO)',
             'បើករួច តែពិនិត្យមិនបាន — សូមវាយ PIN ម្តងជាមុន រួចពិនិត្យម្តងទៀត');
     }
-    if ((navigator.onLine as boolean) === false) {
+    if (navigator.onLine === false) {
         return healthRow('warn', 'Lookup អតិថិជន (ZTO)', 'បើករួច — ពិនិត្យមិនបានខណៈក្រៅបណ្ដាញ');
     }
     const palm = lookupApiIsPalm(cfg);
@@ -586,7 +583,7 @@ async function healthPalmLookupRow(cfg: LookupConfig, headers: Record<string, st
         Object.assign(headers, identityHeaders);
     } catch (e) {
         if (!current()) return unverified();
-        return healthRow('warn', title, (e as Error | null | undefined)?.message === 'Health round timed out' ? HEALTH_LOOKUP_PREP_TIMEOUT_TEXT
+        return healthRow('warn', title, failureOf(e).message === 'Health round timed out' ? HEALTH_LOOKUP_PREP_TIMEOUT_TEXT
             : 'មិនទាន់មាន session ZTO — សូម Login ZTO ក្នុង «API ស្វែងរកអតិថិជន»');
     }
     if (!current()) return unverified();
@@ -774,7 +771,7 @@ async function runHealthCheckRound(task: HealthCheckTask, palm: boolean) {
         healthDatabaseMeasured = JSON.stringify(healthDatabaseRow()) === databaseAtStart ? databaseRow : null;
         rows.splice(1, 0, healthDatabaseShownRow());
         rows.splice(3, 0, licenseRow);
-        const online = (navigator.onLine as boolean) !== false;
+        const online = navigator.onLine !== false;
         if (palm && verifyPalm && online && lookupRow.state === 'ok') {
             lastPalmHealthEvidence = { verifiedAt: performance.now(), current: () => owner.current()
                 && tenant === firebaseState.auth?._account?.tenant_id && branch === firebaseState.auth?._account?.branch_code

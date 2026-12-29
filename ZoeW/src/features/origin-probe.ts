@@ -14,9 +14,10 @@ import { noteZtoPalmSessionRejected } from './zto-palm-login';
 import { lookupApiIsPalm, lookupApiIsZto, getLookupApiConfig } from '../services/lookup-mode';
 import type { BackendDatabase } from '../services/backend-types';
 import type { ParcelRow } from '../domain/parcel';
+import { quietFailure, quietly } from '../core/quiet';
 
 type OriginView = Pick<ParcelRow, 'origins'> | null | undefined;
-type OldestFirst = { readonly size: number; keys(): Iterator<string>; delete(key: string): unknown };
+type OldestFirst = { readonly size: number; keys(): Iterable<string>; delete(key: string): unknown };
 
 export const ORIGIN_PROBE_LEAD_MS = 3 * 24 * 60 * 60 * 1000;
 export const ORIGIN_PROBE_TIMEOUT_MS = 13000;
@@ -58,7 +59,10 @@ export function resetOriginProbe() {
 }
 
 function trimOldest(collection: OldestFirst) {
-    while (collection.size > ORIGIN_KNOWN_MAX) collection.delete(collection.keys().next().value as string);
+    for (const oldest of collection.keys()) {
+        if (collection.size <= ORIGIN_KNOWN_MAX) return;
+        collection.delete(oldest);
+    }
 }
 
 function originProbeScoped() {
@@ -96,7 +100,7 @@ export function originProbeAvailable() {
 }
 
 export function originProbeHolds(item: ParcelRow | null | undefined, parentCreatedAt: number, now: number, available: boolean) {
-    const held = new Set<string>();
+    const held = new Set<string | undefined>();
     if (!item || item.isClosed || !Array.isArray(item.barcodes)) return held;
     const state = originProbeScoped();
     for (let i = 0; i < item.barcodes.length; i++) {
@@ -114,12 +118,12 @@ export function originProbeHolds(item: ParcelRow | null | undefined, parentCreat
         if (state.settled.has(key)) continue;
         const ripe = now > ripeAt;
         if (!available) {
-            if (originSettling(state, key, ripe, ripeAt)) held.add(b.code as string);
+            if (originSettling(state, key, ripe, ripeAt)) held.add(b.code);
             continue;
         }
         const tried = state.tries.get(key);
         if (tried && tried.n >= (ripe ? ORIGIN_PROBE_TRIES_MAX : ORIGIN_PROBE_TRIES_MAX - 1)) continue;
-        if (ripe) held.add(b.code as string);
+        if (ripe) held.add(b.code);
         if (!tried || elapsedSince(tried.at) >= ORIGIN_PROBE_RETRY_MS) enqueueProbe(key, String(b.code));
     }
     return held;
@@ -167,14 +171,14 @@ function enqueueProbe(key: string, code: string) {
     if (state.queued.has(key)) return;
     state.queued.add(key);
     state.queue.push({ key, code });
-    if (!state.running) pumpOriginProbes().catch(() => {});
+    if (!state.running) pumpOriginProbes().catch(quietly('origin-probe'));
 }
 
 async function probeOrigin(code: string) {
     const cfg = getLookupApiConfig();
     if (!cfg || !cfg.enabled || !cfg.url || !lookupApiIsZto(cfg)) return { answered: false, sent: false, from: '' };
     if (!ztoBarcodeShapeIsValid(code)) return { answered: true, sent: false, from: '' };
-    if (lookupSecretLocked(cfg) || (navigator.onLine as boolean) === false) return { answered: false, sent: false, from: '' };
+    if (lookupSecretLocked(cfg) || navigator.onLine === false) return { answered: false, sent: false, from: '' };
     try {
         const url = cfg.url.replace('{barcode}', encodeURIComponent(code));
         const target = await lookupKeyedUrl(cfg, lookupApiIsPalm(cfg) ? url + (url.indexOf('?') === -1 ? '?' : '&') + 'origin=1' : url);
@@ -221,13 +225,13 @@ export async function pumpOriginProbes() {
                 trimOldest(state.settled);
                 if (!outcome.from) continue;
                 noteKnownOrigins([{ code: next.code, from: outcome.from }]);
-                try { await saveBarcodeOrigins([{ code: next.code, from: outcome.from }]); } catch (e) {}
+                try { await saveBarcodeOrigins([{ code: next.code, from: outcome.from }]); } catch (e) { quietFailure('origin-probe', e); }
             } finally {
                 state.queued.delete(next.key);
             }
         }
     } finally {
         state.running = false;
-        if (state.queue.length && firebaseState.db) setTimeout(() => { pumpOriginProbes().catch(() => {}); }, 0);
+        if (state.queue.length && firebaseState.db) setTimeout(() => { pumpOriginProbes().catch(quietly('origin-probe')); }, 0);
     }
 }

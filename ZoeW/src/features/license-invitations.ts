@@ -5,8 +5,9 @@ import { appLocalStore, safeStoreGet, safeStoreSet, safeStoreRemove } from '../c
 import { captureAuthDatabaseGuard } from './exchange-rate';
 import { isNativeAndroid, isNativeApp } from '../platform/native';
 import { openModalHelper } from '../ui/modal';
-import { proceedAfterLogin } from './license';
 import { fetchWithTimeout } from '../services/network';
+import { proceedAfterLogin } from '../core/app-calls';
+import { quietFailure } from '../core/quiet';
 type SeatIdentity = { publicKey: unknown };
 type SeatClient = {
     createIdentity(app: string, keyId: string): Promise<unknown>;
@@ -119,7 +120,7 @@ async function post(body: unknown, signal: AbortSignal) {
         if (!response.ok) {
             if (response.status === 410 || response.status === 503) {
                 let failure;
-                try { failure = await response.json(); } catch { }
+                try { failure = await response.json(); } catch (e) { quietFailure('license-invitations', e); }
                 if (response.status === 410 && failure?.reason === 'invitation-unavailable') throw new Error('invitation-terminal');
                 if (response.status === 503 && failure?.reason === 'invitation-disabled') throw new Error('invitation-disabled');
             }

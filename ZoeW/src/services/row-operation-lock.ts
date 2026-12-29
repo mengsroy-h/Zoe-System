@@ -3,10 +3,12 @@ import { liveShopScope } from '../core/shop-scope';
 import { barcodeEntriesOf } from '../domain/barcode';
 import type { ParcelBarcode, ParcelRow, PriceOperationMarker, PriceOperationOutcome, PriceOperationPhase } from '../domain/parcel';
 import type { BackendDatabase, BackendSdk, BackendUpdater } from './backend-types';
-type RawPriceMarker = { [Field in keyof PriceOperationMarker]?: unknown } | null | undefined;
+import type { RawPriceMarker } from '../domain/price-marker';
+import { immutableKeys, textBound, priceOperationMarkerValid } from '../domain/price-marker';
+import { parcelRowOf } from '../domain/parcel-row';
+import { fieldsOf } from '../core/check';
 type MaybeRow = ParcelRow | null | undefined;
 type RowMarks = { scanPending?: unknown; pricePending?: unknown } | null | undefined;
-type RowFields = Record<string, unknown>;
 type BarcodeSlots = ParcelBarcode[] & Record<string, ParcelBarcode>;
 export type { PriceOperationPhase, PriceOperationOutcome, PriceOperationMarker } from '../domain/parcel';
 
@@ -21,36 +23,22 @@ export type PriceOperationHandle = {
 };
 
 export const PRICE_PROTOCOL_V2_TAG = 'c0de5eed00000002';
-const immutableKeys: Array<keyof PriceOperationMarker> = ['token', 'actorUid', 'code', 'slot', 'birth', 'rowBirth', 'scanDate', 'priorCod', 'priorDod', 'wantCod', 'wantDod'];
-const textBound = (value: unknown, max: number): value is string => typeof value === 'string' && value.length > 0 && value.length <= max;
-const birthValid = (value: unknown): value is number => Number.isSafeInteger(value) && value >= 0 && value <= 9007199254740990;
-const priceValid = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 90071992547409 && Math.round(value * 100) / 100 === value;
 const birthOf = (value: number | null | undefined) => value === undefined || value === null ? 0 : value;
 const moneyOf = (value: number | null | undefined) => value === undefined || value === null ? 0 : value;
 const copy = <T>(value: T): T => JSON.parse(JSON.stringify(value));
 
-export function priceOperationMarkerValid(marker: RawPriceMarker): marker is PriceOperationMarker {
-    if (!marker || typeof marker !== 'object' || Array.isArray(marker)) return false;
-    if (!/^price_[a-f0-9]{32}$/.test(marker.token as string) || !textBound(marker.actorUid, 2048) || !textBound(marker.code, 2048)
-        || typeof marker.slot !== 'string' || !/^(0|[1-9][0-9]{0,8})$/.test(marker.slot)
-        || !birthValid(marker.birth) || !birthValid(marker.rowBirth) || !/^\d{4}-\d{2}-\d{2}$/.test(marker.scanDate as string)
-        || !(['priorCod', 'priorDod', 'wantCod', 'wantDod'] as const).every((key) => priceValid(marker[key]))
-        || !['admitted', 'history', 'cancelling', 'settled'].includes(marker.phase as string)
-        || Object.keys(marker).some((key) => !([...immutableKeys, 'phase', 'outcome'] as string[]).includes(key))) return false;
-    return marker.phase === 'settled' ? ['committed', 'compensated'].includes(marker.outcome as string) : marker.outcome === undefined;
-}
-
 export function rowOperationActive(row: RowMarks) {
     if (!row || typeof row !== 'object') return false;
     if (row.scanPending !== undefined && row.scanPending !== null) return true;
-    return row.pricePending !== undefined && row.pricePending !== null
-        && (!priceOperationMarkerValid(row.pricePending as RawPriceMarker) || (row.pricePending as PriceOperationMarker).phase !== 'settled');
+    const marker = row.pricePending;
+    return marker !== undefined && marker !== null && (!priceOperationMarkerValid(marker) || marker.phase !== 'settled');
 }
 
 function canonical(value: unknown): string {
     if (value === null || typeof value !== 'object') return JSON.stringify(value);
-    return '{' + Object.keys(value).filter((key) => (value as RowFields)[key] !== undefined && (value as RowFields)[key] !== null)
-        .sort().map((key) => JSON.stringify(key) + ':' + canonical((value as RowFields)[key])).join(',') + '}';
+    const fields = fieldsOf(value);
+    return '{' + Object.keys(fields).filter((key) => fields[key] !== undefined && fields[key] !== null)
+        .sort().map((key) => JSON.stringify(key) + ':' + canonical(fields[key])).join(',') + '}';
 }
 
 function rowIdentity(row: MaybeRow) {
@@ -63,7 +51,7 @@ function rowIdentity(row: MaybeRow) {
 function rowBlocked(row: MaybeRow) {
     return !row || rowOperationActive(row)
         || ['clearClaim', 'restoreClaim', 'restoreClaimId', 'restoreClaimToken', 'restoreAddedCodes', 'trashClaim', 'trashClaimAt']
-            .some((key) => (row as RowFields)[key] !== undefined && (row as RowFields)[key] !== null)
+            .some((key) => fieldsOf(row)[key] !== undefined && fieldsOf(row)[key] !== null)
         || barcodeEntriesOf(row.barcodes).some(({ barcode }) => barcode && (['trashClaim', 'trashClaimAt'] as const).some((key) => barcode[key] !== undefined && barcode[key] !== null));
 }
 
@@ -103,16 +91,15 @@ export function priceOperationFromRow(itemId: string, row: MaybeRow): PriceOpera
     const sdk = firebaseState.fb;
     const operationDb = firebaseState.db;
     const scope = liveShopScope();
-    if (!sdk || !operationDb || !scope || !/^[a-zA-Z0-9_-]{1,128}$/.test(itemId || '') || !priceOperationMarkerValid(marker) || marker.phase === 'settled'
-        || marker.actorUid !== firebaseState.auth?.currentUser?.uid || (row as ParcelRow).id !== undefined && (row as ParcelRow).id !== itemId) return null;
-    const view = copy(row as ParcelRow);
+    if (!row || !sdk || !operationDb || !scope || !/^[a-zA-Z0-9_-]{1,128}$/.test(itemId || '') || !priceOperationMarkerValid(marker) || marker.phase === 'settled'
+        || marker.actorUid !== firebaseState.auth?.currentUser?.uid || row.id !== undefined && row.id !== itemId) return null;
+    const view = copy(row);
     delete view.pricePending;
     delete view.id;
     if ((view.barcodes as BarcodeSlots | undefined)?.[marker.slot]?.code !== marker.code) return null;
     const expected = marker.phase === 'history' ? slotPricedRow(view, marker.slot, marker.priorCod, marker.priorDod) : view;
-    const immutable: RowFields = {};
-    for (const key of immutableKeys) immutable[key] = marker[key];
-    return { itemId, marker: { ...immutable, phase: 'admitted' } as RowFields & PriceOperationMarker, expected, db: operationDb, sdk, auth: firebaseState.authGeneration, scope };
+    const { token, actorUid, code, slot, birth, rowBirth, scanDate, priorCod, priorDod, wantCod, wantDod } = marker;
+    return { itemId, marker: { token, actorUid, code, slot, birth, rowBirth, scanDate, priorCod, priorDod, wantCod, wantDod, phase: 'admitted' }, expected, db: operationDb, sdk, auth: firebaseState.authGeneration, scope };
 }
 
 export function priceOperationCurrent(handle: PriceOperationHandle) {
@@ -139,7 +126,7 @@ function priceMarkerOwned(row: MaybeRow, handle: PriceOperationHandle, phase: Pr
     const marker = row?.pricePending;
     return priceOperationCurrent(handle) && priceOperationMarkerValid(marker) && marker.phase === phase
         && marker.outcome === outcome && immutableKeys.every((key) => marker[key] === handle.marker[key])
-        && ((row as ParcelRow).id === undefined || (row as ParcelRow).id === handle.itemId);
+        && !!row && (row.id === undefined || row.id === handle.itemId);
 }
 
 export function priceOperationOwned(row: MaybeRow, handle: PriceOperationHandle, phase: PriceOperationPhase, outcome?: PriceOperationOutcome) {
@@ -172,14 +159,15 @@ function priceAdmissionOwned(row: MaybeRow, handle: PriceOperationHandle) {
 export async function admitPriceOperation(handle: PriceOperationHandle) {
     if (!priceOperationCurrent(handle)) return null;
     const update: BackendUpdater = (row) => {
-        if (!priceOperationCurrent(handle) || rowBlocked(row as MaybeRow) || !priceAdmissionBasis(row as MaybeRow, handle)) return;
-        return { ...(row as ParcelRow), pricePending: { ...handle.marker } };
+        const current = parcelRowOf(row);
+        if (!current || !priceOperationCurrent(handle) || rowBlocked(current) || !priceAdmissionBasis(current, handle)) return;
+        return { ...current, pricePending: { ...handle.marker } };
     };
-    update.txOutcomeWitness = (row) => priceAdmissionOwned(row as MaybeRow, handle) ? 'applied' : null;
+    update.txOutcomeWitness = (row) => priceAdmissionOwned(parcelRowOf(row), handle) ? 'applied' : null;
     const result = await handle.sdk.runTransaction(handle.sdk.ref(handle.db, 'zoew_scan_history_cod_dod/' + handle.itemId), update, { applyLocally: false });
-    const row = result?.snapshot?.val() as ParcelRow | null;
-    if (!result?.committed || !priceAdmissionOwned(row, handle)) return null;
-    handle.expected = copy(row as ParcelRow);
+    const row = parcelRowOf(result?.snapshot?.val());
+    if (!row || !result?.committed || !priceAdmissionOwned(row, handle)) return null;
+    handle.expected = copy(row);
     return row;
 }
 
@@ -188,8 +176,9 @@ export async function movePriceOperation(handle: PriceOperationHandle, from: Pri
         || (from === 'history' && to === 'settled' && outcome === 'committed')
         || (from === 'cancelling' && to === 'settled' && outcome === 'compensated'))) return null;
     const update: BackendUpdater = (row) => {
-        if (!priceOperationOwned(row as MaybeRow, handle, from)) return;
-        const next = { ...(row as ParcelRow) };
+        const current = parcelRowOf(row);
+        if (!current || !priceOperationOwned(current, handle, from)) return;
+        const next = { ...current };
         if (to === 'history') {
             const priced = pricedRow(handle);
             next.barcodes = priced.barcodes;
@@ -200,8 +189,8 @@ export async function movePriceOperation(handle: PriceOperationHandle, from: Pri
         next.pricePending = { ...handle.marker, phase: to, ...(outcome ? { outcome } : {}) };
         return next;
     };
-    update.txOutcomeWitness = (row) => (to === 'settled' ? priceMarkerOwned(row as MaybeRow, handle, to, outcome) : priceOperationOwned(row as MaybeRow, handle, to, outcome)) ? 'applied' : null;
+    update.txOutcomeWitness = (row) => (to === 'settled' ? priceMarkerOwned(parcelRowOf(row), handle, to, outcome) : priceOperationOwned(parcelRowOf(row), handle, to, outcome)) ? 'applied' : null;
     const result = await handle.sdk.runTransaction(handle.sdk.ref(handle.db, 'zoew_scan_history_cod_dod/' + handle.itemId), update, { applyLocally: false });
-    const row = result?.snapshot?.val() as ParcelRow | null;
+    const row = parcelRowOf(result?.snapshot?.val());
     return result?.committed && priceOperationOwned(row, handle, to, outcome) ? row : null;
 }

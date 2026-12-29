@@ -124,6 +124,20 @@ npm run verify           # ការពិនិត្យ ZoeW រួម; មិ
 3. **Publish directory** ៖ `dist`
 4. **Functions directory** ៖ `netlify/functions`
 
+#### Source map ទៅ Sentry (ស្រេចចិត្ត)
+
+`scripts/sentry-source-maps.ts` ផ្ញើ source map ទៅ Sentry ពេល build មាន env **`SENTRY_AUTH_TOKEN`** ➜ កំហុសក្នុង Sentry បង្ហាញឯកសារ និងបន្ទាត់ក្នុង `src/`។
+
+| ទីតាំង | ឈ្មោះ | ប្រភេទ |
+|---|---|---|
+| Netlify site ZoeW ➜ Environment variables (scope **Builds** · context Production) | `SENTRY_AUTH_TOKEN` | secret |
+| GitHub ➜ Environments ➜ `android-signing` (និង `android-signing-preview` បើចង់បានសម្រាប់ APK សាក) | `SENTRY_AUTH_TOKEN` | secret |
+| ទាំងពីរកន្លែង · ដាក់តែពេលប្តូរគម្រោង Sentry | `SENTRY_ORG` (លំនាំដើម `zoew`) · `SENTRY_PROJECT` (លំនាំដើម `javascript-react`) | ធម្មតា |
+
+- Token ៖ Sentry ➜ Settings ➜ Developer Settings ➜ **Organization Tokens** (សិទ្ធិថេរ `org:ci` ៖ ផ្ញើ source map និងបង្កើត release តែប៉ុណ្ណោះ)។
+- គ្មាន token ➜ build ដូចធម្មតា (`sourcemap: false`)។ Sentry បដិសេធ ឬដាច់បណ្តាញ ➜ build បន្ត ហើយ log ប្រាប់មូលហេតុ។
+- ⛔ `.map` មិនចូល `dist` · មិនចូល Service Worker · មិនចូល APK ក្នុងករណីណាទាំងអស់ (`sentry-source-maps.test.ts` · `security-guard-test`)។
+
 `netlify.toml` ក្នុងថតនេះផ្ទុក header · CSP · redirect រួចរាល់ហើយ។
 ⛔ **កុំដាក់ `netlify.toml` នៅ root របស់ repo** — Netlify អានវាសម្រាប់ site
 ទាំងអស់ ➜ វាបង្វែរ build របស់ App ផ្សេង។

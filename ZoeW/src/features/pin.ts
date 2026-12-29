@@ -8,12 +8,12 @@ import { STORAGE_FULL_TEXT, appLocalStore, safeStoreGet, safeStoreRemove, safeSt
 import { markAppUnlockedForSession, refreshAppLockUi } from './app-lock';
 import { clearBiometricRecord, isBiometricEnabled, refreshBiometricUi, runBiometricUnlock } from './biometric';
 import { openConfigModal } from './config';
-import { scheduleZtoStatusSweep } from './zto-status';
 import { refreshZtoPalmSession } from './zto-palm-login';
 import { deriveLookupSecretKey, hashPin, rememberLookupSecretKey, verifyStoredPin } from '../services/crypto';
 import { closeModal, openModalHelper } from '../ui/modal';
 import { showToast } from '../ui/toast';
 import type { RefName } from '../app/refs';
+import { scheduleZtoStatusSweep } from '../core/app-calls';
 
 type PinAction = (pin: string) => unknown;
 

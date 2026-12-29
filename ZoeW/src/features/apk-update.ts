@@ -4,6 +4,8 @@ import { documentIsHidden } from '../platform/document-io';
 import { isNativeAndroid } from '../platform/native';
 import { withTimeout } from '../services/network';
 import { noteAppLockExcuse } from '../services/app-lock-state';
+import { quietly } from '../core/quiet';
+import { failureOf } from '../core/check';
 type ListenerHandle = { remove?: unknown } | null | undefined;
 type ApkProgress = { version?: unknown; received?: unknown; total?: unknown } | null | undefined;
 interface ApkPlugin {
@@ -57,7 +59,7 @@ function setApkUpdate(patch: Partial<ApkUpdateState>) {
 }
 
 function errorCodeOf(e: unknown): string {
-    const code = e && typeof (e as { code?: unknown }).code === 'string' ? (e as { code: string }).code : '';
+    const code = e && typeof failureOf(e).code === 'string' ? (e as { code: string }).code : '';
     return code || 'failed';
 }
 
@@ -97,7 +99,7 @@ async function downloadWithStallGuard(AU: ApkPlugin, version: string, seq: numbe
     let handle: ListenerHandle = null;
     let listenerClosed = false;
     const removeListener = (value: ListenerHandle) => {
-        if (value && typeof value.remove === 'function') Promise.resolve().then(() => (value as { remove: () => unknown }).remove()).catch(() => {});
+        if (value && typeof value.remove === 'function') Promise.resolve().then(() => (value as { remove: () => unknown }).remove()).catch(quietly('apk-update'));
     };
     const onProgress = (e: ApkProgress) => {
         if (seq !== updateSeq || !e || e.version !== version) return;
@@ -133,7 +135,7 @@ async function downloadWithStallGuard(AU: ApkPlugin, version: string, seq: numbe
                 timer = setTimeout(tick, APK_STALL_TICK_MS);
                 return;
             }
-            Promise.resolve().then(() => AU.cancel()).catch(() => {});
+            Promise.resolve().then(() => AU.cancel()).catch(quietly('apk-update'));
             reject(Object.assign(new Error('APK download stalled'), { code: 'stalled' }));
         };
         timer = setTimeout(tick, APK_STALL_TICK_MS);
@@ -210,9 +212,9 @@ export function cancelApkUpdate(): Promise<void> {
     return withTimeout(cancel, APK_PROBE_TIMEOUT_MS, 'APK cancel timed out')
         .then(() => {
             if (seq !== updateSeq || !nativeDownload) return;
-            return withTimeout(nativeDownload.then(() => {}, () => {}), APK_DOWNLOAD_STALL_MS, 'APK cancel settlement timed out');
+            return withTimeout(nativeDownload.then(() => {}, quietly('apk-update')), APK_DOWNLOAD_STALL_MS, 'APK cancel settlement timed out');
         })
-        .then(() => {}, () => {})
+        .then(() => {}, quietly('apk-update'))
         .then(() => {
             if (seq !== updateSeq) return;
             setApkUpdate({ phase: 'idle', error: '' });

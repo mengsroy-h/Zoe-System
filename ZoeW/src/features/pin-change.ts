@@ -15,7 +15,9 @@ import { showToast } from '../ui/toast';
 import { refreshAppLockUi } from './app-lock';
 import { clearBiometricRecord, isBiometricEnabled, refreshBiometricUi } from './biometric';
 import { PIN_MIN_LENGTH, requestPinBeforeConfig } from './pin';
-import { deriveSheetImportKey } from './sheet-import';
+import { deriveSheetImportKey } from './sheet-key';
+import { quietFailure, quietly } from '../core/quiet';
+import { must } from '../core/check';
 
 export const PIN_CHANGE_SESSION_MS = 300000;
 const PIN_HASH_KEY = 'zoew_security_pin_hash';
@@ -106,12 +108,12 @@ async function resealFields(raw: string | null, fields: string[], oldKey: Crypto
 }
 
 function writeRaw(key: string, value: string | null) {
-    if (value === null) (appLocalStore as Storage).removeItem(key);
-    else (appLocalStore as Storage).setItem(key, value);
+    if (value === null) must(appLocalStore, 'appLocalStore').removeItem(key);
+    else must(appLocalStore, 'appLocalStore').setItem(key, value);
 }
 
 async function revertSignJobs(pairs: SignReseal[]) {
-    try { await commitSignJobReseal(pairs, false); } catch (e) {}
+    try { await commitSignJobReseal(pairs, false); } catch (e) { quietFailure('pin-change', e); }
 }
 
 async function changeSecurityPin(session: ChangeSession, newPin: string, isCurrent: () => boolean): Promise<ChangeOutcome> {
@@ -129,7 +131,7 @@ async function changeSecurityPin(session: ChangeSession, newPin: string, isCurre
     const release = () => {
         if (!isCurrent() || securityState.lookupSecretKey !== null) return;
         securityState.lookupSecretKey = heldKey;
-        if (forgotten && heldKey) void rememberLookupSecretKey(heldKey).catch(() => {});
+        if (forgotten && heldKey) void rememberLookupSecretKey(heldKey).catch(quietly('pin-change'));
     };
     securityState.lookupSecretKey = null;
     const lookupRaw = safeStoreGet(appLocalStore, LOOKUP_CONFIG_KEY);
@@ -170,7 +172,7 @@ async function changeSecurityPin(session: ChangeSession, newPin: string, isCurre
         written.push([PIN_HASH_KEY, session.savedHash]);
         writeRaw(PIN_HASH_KEY, newHash);
     } catch (e) {
-        for (const [key, value] of written.reverse()) { try { writeRaw(key, value); } catch (_) {} }
+        for (const [key, value] of written.reverse()) { try { writeRaw(key, value); } catch (_) { quietFailure('pin-change', _); } }
         await revertSignJobs(pairs);
         release();
         return 'failed';
@@ -185,7 +187,7 @@ async function changeSecurityPin(session: ChangeSession, newPin: string, isCurre
     refreshAppLockUi();
     void catchUpSignJobs(oldKey, newKey);
     await rememberLookupSecretKey(newKey);
-    void signOutboxActivity.refresh().catch(() => {});
+    void signOutboxActivity.refresh().catch(quietly('pin-change'));
     return 'ok';
 }
 
@@ -193,7 +195,7 @@ async function catchUpSignJobs(oldKey: CryptoKey, newKey: CryptoKey) {
     try {
         const late = await prepareSignJobReseal(oldKey, newKey, Date.now());
         if (late !== 'busy' && late.length) await commitSignJobReseal(late, true);
-    } catch (e) {}
+    } catch (e) { quietFailure('pin-change', e); }
 }
 
 export async function saveChangedSecurityPin(event?: { preventDefault?(): void } | null) {

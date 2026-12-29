@@ -345,7 +345,7 @@ function periodicHooks() {
     const code = ts.transpileModule(node.getText(parsed), { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
     const unrelated = ['prefetchCustomerDataTableRowsIfConfigured', 'runSessionExpiryCheck', 'runPeriodicLicenseCheck', 'refreshViewsOnNewDay', 'sweepRecallHighlights',
         'notifyPeriodicTick', 'syncExpirySchedule', 'noteShopDevice', 'retryZtoShopSweepListener', 'retryZtoTrashModeListener', 'retryZtoSweepLaneListener',
-        'refreshZtoTrashModeMark', 'runScheduledCleanup', 'resumeInterruptedCleanups', 'scheduleZtoStatusSweep', 'scheduleZtoFinalMarks', 'releaseExpiredTrashClaims',
+        'refreshZtoTrashModeMark', 'runScheduledCleanup', 'resumeCleanups', 'scheduleZtoStatusSweep', 'scheduleZtoFinalMarks', 'releaseExpiredTrashClaims',
         'refreshZtoPalmSession', 'probeDatabaseLivenessIfIdle', 'checkPackageCountGuard', 'resyncPush', 'warmZtoLookupProxyNow', 'resumePriceOperations',
         'runShopExpiryLicenseCheck', 'warnUnfinishedRestores', 'settleLandedReceipts'];
     const context = { ...Object.fromEntries(unrelated.map(name => [name, () => {}])), resumePendingScanOperations, document, uiState,

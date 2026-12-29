@@ -5,14 +5,16 @@ import { elapsedSince } from '../core/elapsed';
 import { DB_LISTENER_KEY_HISTORY } from '../core/text';
 import { syncCollectedValueForBarcode } from '../domain/collected';
 import { ledgerMonthTrimmed } from '../domain/ledger';
-import { dbListenerViewIsStale } from './db-listeners';
 import { dbOp, dbOpStalled } from './network';
 import { monthlyRootMutation } from './scan-operation';
 import { txReadServerValue, txRestUrl } from './tx-outcome';
-import { movePriceOperation, priceOperationFromRow, priceOperationMarkerValid, priceOperationOwned, priceOperationProtocol, pricedRow, type PriceOperationHandle, type PriceOperationMarker } from './row-operation-lock';
-import { showToast } from '../core/app-calls';
+import { movePriceOperation, priceOperationFromRow, priceOperationOwned, priceOperationProtocol, pricedRow, type PriceOperationHandle, type PriceOperationMarker } from './row-operation-lock';
+import { tellMoneyOutcome } from '../core/app-calls';
 import type { CaughtFailure } from './backend-types';
 import type { ParcelRow } from '../domain/parcel';
+import { priceOperationMarkerValid } from '../domain/price-marker';
+import { dbListenerViewIsStale } from './listener-health';
+import { failureOf, must } from '../core/check';
 
 type PriceOwner = ReturnType<typeof priceOwner>;
 type OwnPriceOperation = ReturnType<typeof ownPriceOperations>[number];
@@ -68,7 +70,7 @@ export async function commitPriceOperation(handle: PriceOperationHandle, current
             const moved = await movePriceOperation(handle, 'admitted', 'history');
             if (moved) return 'committed';
         } catch (error) {
-            if (dbOpStalled(error) || (error as CaughtFailure)?.txOutcome === 'unknown') return 'unknown';
+            if (dbOpStalled(error) || failureOf(error).txOutcome === 'unknown') return 'unknown';
         }
         const row = await readPriceNode(handle, current, itemPath);
         if (priceOperationOwned(row, handle, 'history')) return 'committed';
@@ -153,7 +155,7 @@ export async function finishPriceOperation(handle: PriceOperationHandle, current
 }
 
 export function withPriceOperationLock<T>(token: string, action: () => Promise<T>, ifAvailable = false): Promise<T | null> {
-    const locks = typeof navigator !== 'undefined' ? navigator.locks as unknown as PriceLocks | undefined : null;
+    const locks = typeof navigator !== 'undefined' ? navigator.locks as PriceLocks | undefined : null;
     const run = async () => {
         if (livePriceTokens.has(token)) return null;
         livePriceTokens.add(token);
@@ -177,7 +179,7 @@ export function ownPriceOperations() {
     if (!uid) return [];
     return (Array.isArray(dataState.scanHistory) ? dataState.scanHistory : [])
         .filter((row) => row && typeof row.id === 'string' && priceOperationMarkerValid(row.pricePending) && row.pricePending.phase !== 'settled' && row.pricePending.actorUid === uid)
-        .map((row) => ({ itemId: row.id as string, marker: row.pricePending as PriceOperationMarker, protocol: priceOperationProtocol(row.pricePending) }));
+        .map((row) => ({ itemId: must(row.id, 'row id'), marker: row.pricePending as PriceOperationMarker, protocol: priceOperationProtocol(row.pricePending) }));
 }
 
 function notePriceOperationsStuck(operations: OwnPriceOperation[]) {
@@ -212,8 +214,8 @@ export async function resumePriceOperations() {
                 return finishPriceOperation(handle, current);
             }, true).catch(() => null);
             if (!current()) return;
-            if (verdict === 'committed') showToast('✅ បានបញ្ចប់ការកែតម្លៃដែលនៅរង់ចាំ (' + operation.marker.code + ')');
-            else if (verdict === 'cancelled' || verdict === 'underflow') showToast('⚠️ ការកែតម្លៃដែលនៅរង់ចាំ (' + operation.marker.code + ') មិនបានរក្សាទុក — តម្លៃកញ្ចប់ និងស្ថិតិប្រាក់នៅដដែល');
+            if (verdict === 'committed') tellMoneyOutcome({ kind: 'price-resumed', code: operation.marker.code });
+            else if (verdict === 'cancelled' || verdict === 'underflow') tellMoneyOutcome({ kind: 'price-not-resumed', code: operation.marker.code });
         }
     } finally {
         if (priceResumeOwner === owner) priceResumeOwner = null;
@@ -233,7 +235,7 @@ export async function settleStuckPriceOperations() {
             const row = await readPriceNode({ db: owner.db, sdk: owner.sdk } as PriceSource, current, PRICE_HISTORY_ROOT + '/' + operation.itemId);
             const handle = priceOperationFromRow(operation.itemId, row);
             if (!handle || handle.marker.token !== operation.marker.token) return null;
-            const phase = ((row as ParcelRow).pricePending as PriceOperationMarker).phase;
+            const phase = (must(row, 'row').pricePending as PriceOperationMarker).phase;
             const protocol = priceOperationProtocol(handle.marker);
             let done = null;
             if (protocol === 'v2') {

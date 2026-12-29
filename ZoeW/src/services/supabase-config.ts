@@ -1,4 +1,5 @@
 import type { BackendConfig } from './backend-types';
+import { quietFailure } from '../core/quiet';
 
 type SupabaseConfigFields = { supabaseUrl?: string; supabaseKey?: string; loginDomain?: string };export const SB_LOGIN_DOMAIN_DEFAULT = 'users.zoew.invalid';
 
@@ -44,7 +45,7 @@ export function canonicalServerUrl(raw: unknown) {
         const url = new URL(text);
         if ((url.protocol === 'https:' || url.protocol === 'http:') && !url.username && !url.password && !url.search && !url.hash
             && (url.pathname === '/' || url.pathname === '')) return url.origin;
-    } catch (e) {}
+    } catch (e) { quietFailure('supabase-config', e); }
     return text.replace(/\/+$/, '');
 }
 

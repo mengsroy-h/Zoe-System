@@ -1,28 +1,40 @@
 import { registerAppCalls } from '../../core/app-calls';
 import { commitNow } from '../flush';
-import { elementOf, videoElement, setFieldValue, attachPalmSignStream } from '../refs';
+import { elementOf, videoElement, setFieldValue, attachPalmSignStream, activeElementIsInModal, activeElementIsTextField, focusFieldAsIs } from '../refs';
 import { setupAuthListener } from '../../features/auth';
 import { checkPinAndOpenConfig } from '../../features/config';
 import { clearCustomerDataTableCache } from '../../features/customer-table';
 import { reportUnsavedRate } from '../../features/exchange-rate';
-import { retryPendingActivation } from '../../features/license';
+import { retryPendingActivation, proceedAfterLogin } from '../../features/license';
 import { warmZtoLookupProxyNow } from '../../features/lookup-api';
 import { refreshShopBoundUi } from '../../features/lookup-config';
 import { lookupFailureCooldownMs } from '../../features/lookup-cooldown';
+import { afterHistorySync } from '../../features/after-history-sync';
+import { probeDatabaseLiveness, renderConnectionStatus } from '../../services/connection';
+import { resumeCleanups } from '../../features/cleanup-resume';
+import { tellMoneyOutcome } from '../../features/money-messages';
 import { applyCurrentFilter } from '../../features/monthly-report';
 import { refreshNotifyView, refreshNotifyRemovedView, invalidateStaleNotifyViews } from '../../features/notifications';
 import { barcodeHoldMs, originProbeAvailable, originProbeHolds } from '../../features/origin-probe';
 import { refreshOpenParcelWindows } from '../../features/parcel-windows';
-import { searchByPhone } from '../../features/phone-suggest';
+import { searchByPhone, hidePhoneSuggestions } from '../../features/phone-suggest';
 import { warnUnfinishedRestores, restoreAwaitsCancellation, resumeBlockedRestoreCancellations, releaseStaleRestoreClaimForPurge } from '../../features/restore';
 import { triggerScanAction } from '../../features/scan-action';
 import { returnCancelledScan } from '../../features/scan-queue';
 import { endSessionUi, explainSessionEnd, runSessionExpiryCheck } from '../../features/session';
 import { noteShopDevice } from '../../features/shop-device';
 import { renderRecentlyDeleted } from '../../features/trash';
-import { resetZtoFinalMarks } from '../../features/zto-final-marks';
+import { resetZtoFinalMarks, scheduleZtoFinalMarks } from '../../features/zto-final-marks';
 import { abandonZtoSignedHolds } from '../../features/zto-signed-hold';
-import { resumeZtoStatusSweep, clearZtoPickupStatusStore, persistZtoImportVerdict, ztoAbandonCleanupIsHeld } from '../../features/zto-status';
+import { resumeZtoStatusSweep, clearZtoPickupStatusStore, persistZtoImportVerdict, ztoAbandonCleanupIsHeld, renderZtoSyncViews, scheduleZtoStatusSweep } from '../../features/zto-status';
+import { lookupAction } from '../action-registry';
+import { clearLookupStatus } from '../../features/auto-lookup';
+import { cancelZtoPalmSign, refreshPalmSignMode } from '../../features/zto-palm-sign';
+import { cancelZtoPalmLogin } from '../../features/zto-palm-login';
+import { cancelLicenseInvitation } from '../../features/license-invitations';
+import { clearSheetImportSession, resetHealthCheck } from '../later-screens';
+import { resetChangePin } from '../../features/pin-change';
+import { resetPushScheduleSession } from '../../features/push';
 import { refreshEntryPagePanels } from '../../ui/entry-list';
 import { refreshCurrentHistoryView, scheduleHistoryViewRefresh } from '../../ui/history-refresh';
 import { showToast, reannounceOrShowToast, refreshLiveToasts, liveSuccessCount, noteConnectionTransition } from '../../ui/toast';
@@ -51,6 +63,11 @@ export function connectAppCalls() {
         refreshShopBoundUi: (...args) => refreshShopBoundUi(...args),
         noteShopDevice: (...args) => noteShopDevice(...args),
         clearCustomerDataTableCache: (...args) => clearCustomerDataTableCache(...args),
+        afterHistorySync: (...args) => afterHistorySync(...args),
+        probeDatabaseLiveness: (...args) => probeDatabaseLiveness(...args),
+        renderConnectionStatus: (...args) => renderConnectionStatus(...args),
+        resumeCleanups: (...args) => resumeCleanups(...args),
+        tellMoneyOutcome: (...args) => tellMoneyOutcome(...args),
         applyCurrentFilter: (...args) => applyCurrentFilter(...args),
         renderRecentlyDeleted: (...args) => renderRecentlyDeleted(...args),
         refreshNotifyView: (...args) => refreshNotifyView(...args),
@@ -75,6 +92,24 @@ export function connectAppCalls() {
         originProbeAvailable: (...args) => originProbeAvailable(...args),
         originProbeHolds: (...args) => originProbeHolds(...args),
         ztoAbandonCleanupIsHeld: (...args) => ztoAbandonCleanupIsHeld(...args),
-        abandonZtoSignedHolds: (...args) => abandonZtoSignedHolds(...args)
+        abandonZtoSignedHolds: (...args) => abandonZtoSignedHolds(...args),
+        lookupAction: (...args) => lookupAction(...args),
+        activeElementIsInModal: (...args) => activeElementIsInModal(...args),
+        activeElementIsTextField: (...args) => activeElementIsTextField(...args),
+        focusFieldAsIs: (...args) => focusFieldAsIs(...args),
+        hidePhoneSuggestions: (...args) => hidePhoneSuggestions(...args),
+        clearLookupStatus: (...args) => clearLookupStatus(...args),
+        cancelZtoPalmSign: (...args) => cancelZtoPalmSign(...args),
+        cancelZtoPalmLogin: (...args) => cancelZtoPalmLogin(...args),
+        cancelLicenseInvitation: (...args) => cancelLicenseInvitation(...args),
+        renderZtoSyncViews: (...args) => renderZtoSyncViews(...args),
+        scheduleZtoStatusSweep: (...args) => scheduleZtoStatusSweep(...args),
+        scheduleZtoFinalMarks: (...args) => scheduleZtoFinalMarks(...args),
+        refreshPalmSignMode: (...args) => refreshPalmSignMode(...args),
+        resetHealthCheck: (...args) => resetHealthCheck(...args),
+        clearSheetImportSession: (...args) => clearSheetImportSession(...args),
+        resetChangePin: (...args) => resetChangePin(...args),
+        resetPushScheduleSession: (...args) => resetPushScheduleSession(...args),
+        proceedAfterLogin: (...args) => proceedAfterLogin(...args)
     });
 }

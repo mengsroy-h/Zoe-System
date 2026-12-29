@@ -13,6 +13,8 @@ import { TX_ROOT_READ_TIMEOUT_MS, txReadServerValue, txRestUrl } from './tx-outc
 import type { DeletedParcelRow, ParcelBarcode } from '../domain/parcel';
 import type { ScanOperation } from '../domain/scan-protocol';
 import type { BackendDatabase, BackendSdk } from './backend-types';
+import { quietFailure } from '../core/quiet';
+import { must } from '../core/check';
 
 type PurgeSource = DeletedParcelRow | null | undefined;
 type PurgeEntry = { slot: string; code: string; registryKey: string; birth: number; scanIntent: string | null };
@@ -21,7 +23,7 @@ type PurgeRead = <T = unknown>(path: string, root?: boolean) => Promise<T | null
 type PurgeMember = { id: string; registryKey: string };
 type PurgeRows = Record<string, DeletedParcelRow | null>;
 
-const integer = (value: unknown, minimum = 0): value is number => Number.isSafeInteger(value) && (value as number) >= minimum && (value as number) <= 9007199254740990;
+const integer = (value: unknown, minimum = 0): value is number => Number.isSafeInteger(value) && value >= minimum && value <= 9007199254740990;
 const legacyNumber = (value: number | null | undefined) => value === undefined || value === null ? 0 : value;
 const text = (value: unknown, maximum: number): value is string => typeof value === 'string' && value.length > 0 && value.length <= maximum;
 
@@ -44,7 +46,7 @@ function sourceBasis(source: PurgeSource): PurgeBasis | null {
             || scan && (typeof barcode.scanIntent !== 'string' || !/^scan_[a-f0-9]{32}$/.test(barcode.scanIntent) || intents.has(barcode.scanIntent))) return null;
         keys.add(registryKey);
         if (scan) intents.add(barcode.scanIntent);
-        entries.push({ slot, code: barcode.code, registryKey, birth, scanIntent: scan ? barcode.scanIntent as string : null });
+        entries.push({ slot, code: barcode.code, registryKey, birth, scanIntent: scan ? must(barcode.scanIntent, 'scan intent') : null });
     }
     if (!entries.length || source.count !== entries.length) return null;
     return { generation, deletedAt: source.deletedAt, rowBirth: legacyNumber(source.createdAt), rowCount: legacyNumber(source.count), scanDate: source.scanDate ?? null, entries };
@@ -80,7 +82,7 @@ export async function purgeTrashWithRegistry(source: PurgeSource, isCurrent = ()
     const sourceId = source.id;
     const read = async <T = unknown>(path: string, root = false): Promise<T | null | undefined> => {
         if (!current()) throw new Error('REGISTRY_PURGE_SESSION');
-        const ref = (owner.sdk as BackendSdk).ref(owner.db as BackendDatabase, path), url = txRestUrl(ref);
+        const ref = must(owner.sdk, 'sdk').ref(owner.db as BackendDatabase, path), url = txRestUrl(ref);
         const value = url ? await txReadServerValue(url, root ? TX_ROOT_READ_TIMEOUT_MS : undefined) : (await dbOp((owner.sdk as BackendSdk).get(ref))).val();
         if (!current()) throw new Error('REGISTRY_PURGE_SESSION');
         return value as T | null | undefined;
@@ -154,7 +156,7 @@ export async function purgeTrashWithRegistry(source: PurgeSource, isCurrent = ()
         if (!current()) return false;
         if (prior !== 'empty') return prior === 'done';
         const owners = await Promise.all(basis.entries.map(entry => read('zoew_barcode_registry/' + entry.registryKey)));
-        if (!current() || owners.some((value, index) => basis.entries[index].scanIntent ? !scanRegistryOwned(value, operations.get(basis.entries[index].scanIntent as string) as ScanOperation) : value !== true && value !== null && value !== undefined)) return false;
+        if (!current() || owners.some((value, index) => basis.entries[index].scanIntent ? !scanRegistryOwned(value, operations.get(basis.entries[index].scanIntent) as ScanOperation) : value !== true && value !== null && value !== undefined)) return false;
         const [history, trash] = await Promise.all([read<PurgeRows>('zoew_scan_history_cod_dod', true), read<PurgeRows>('zoew_recently_deleted_cod_dod', true)]);
         const wanted = new Set(basis.entries.map(entry => entry.registryKey));
         const otherHolder = (rows: PurgeRows | null | undefined, inTrash: boolean) => {
@@ -166,7 +168,7 @@ export async function purgeTrashWithRegistry(source: PurgeSource, isCurrent = ()
         if (otherHolder(history, false) || otherHolder(trash, true) || !current() || sourceHeld(latest)
             || JSON.stringify(sourceBasis(latest)) !== JSON.stringify(basis)
             || Object.keys(latest as DeletedParcelRow).filter(key => key !== 'barcodes').sort().join('/') !== fields.slice().sort().join('/')) return false;
-        try { await dbOp(owner.sdk.update(owner.sdk.ref(owner.db), updates)); } catch (error) {}
+        try { await dbOp(owner.sdk.update(owner.sdk.ref(owner.db), updates)); } catch (error) { quietFailure('registry-purge', error); }
         if (!current()) return false;
         const settled = await receiptState();
         if (!current()) return false;

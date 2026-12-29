@@ -6,6 +6,7 @@ import { getFormattedDate } from '../core/timezone';
 import { readRestoreServerNode } from './server-node';
 import type { DeletedParcelRow, ParcelRow } from '../domain/parcel';
 import type { BackendDatabase, BackendSdk, BackendUpdater } from './backend-types';
+import { quietFailure } from '../core/quiet';
 
 export const SCAN_ROW_CLAIMS_ROOT = 'zoew_scan_row_claims';
 export const SCAN_ROW_CLAIM_WAIT_MS = 3000;
@@ -57,7 +58,7 @@ export async function takeScanRowClaim(sdk: BackendSdk, db: BackendDatabase, key
 
 export async function releaseScanRowClaim(sdk: BackendSdk, db: BackendDatabase, claim: ScanRowClaim | null, current: () => boolean) {
     if (!claim || !claim.mine || !current()) return;
-    try { await swapClaim(sdk, db, claim.key, claim.id, null, current); } catch (error) {}
+    try { await swapClaim(sdk, db, claim.key, claim.id, null, current); } catch (error) { quietFailure('scan-row-claim', error); }
 }
 
 function trashedLocally(id: string) {
@@ -73,7 +74,7 @@ export async function settledScanRow(sdk: BackendSdk, db: BackendDatabase, id: s
             if (!rowOperationActive(row)) return { row };
             await pause(SCAN_ROW_CLAIM_POLL_MS);
         }
-    } catch (error) {}
+    } catch (error) { quietFailure('scan-row-claim', error); }
     return null;
 }
 
@@ -110,7 +111,7 @@ export async function resolveScanRowTarget(sdk: BackendSdk, db: BackendDatabase,
         if (held && held !== claim.id && replaceDepth < 1) {
             return resolveScanRowTarget(sdk, db, { key: claim.key, id: held, mine: false }, fresh, accepts, current, replaceDepth + 1);
         }
-    } catch (error) {}
+    } catch (error) { quietFailure('scan-row-claim', error); }
     return { id: fresh, claim: null };
 }
 

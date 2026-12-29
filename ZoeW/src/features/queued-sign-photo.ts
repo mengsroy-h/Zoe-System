@@ -13,7 +13,7 @@ export async function exportQueuedSignPhoto(id: string, expectedCode: string): P
     const uid = operationAuth?.currentUser?.uid;
     const operationDb = firebaseState.db;
     const generation = firebaseState.authGeneration;
-    const key = securityState.lookupSecretKey as CryptoKey | null;
+    const key = securityState.lookupSecretKey;
     const owns = () => !!shop && !!uid && !!operationDb && !!key && shopScope() === shop
         && firebaseState.auth === operationAuth && firebaseState.auth?.currentUser?.uid === uid && firebaseState.db === operationDb
         && firebaseState.authGeneration === generation && securityState.lookupSecretKey === key

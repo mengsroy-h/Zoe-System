@@ -65,7 +65,7 @@ function buildRunner(appFile) {
         const last = removeSource.indexOf('        const itemToTrash = stripHistoryOnlyMarkers(');
         const event = /const revenue = \{ scanDate: revenueScanDate, cod: itemToTrash.cod, dod: itemToTrash.dod, count: 1 \};/.exec(removeSource);
         const guard = /if \(([^\n]+)\) \{\s*const revenue = \{ scanDate: revenueScanDate/.exec(removeSource);
-        const day = /const revenueScanDate = removal\.claimedParent\.scanDate \|\| getFormattedDate\(\);/.exec(removeSource);
+        const day = /const revenueScanDate = must\(removal\.claimedParent, 'claimedParent'\)\.scanDate \|\| getFormattedDate\(\);/.exec(removeSource);
         if (first < 0 || last <= first || !event || !guard || !day) throw new Error('keyed remove deduction block not found');
         const flip = /current\.barcodes = current\.barcodes\.map\(\(b\) => \(b && codes\.has\(b\.code\) \? \{ \.\.\.b, isDeducted: true \} : b\)\);/.exec(src);
         if (!flip) throw new Error('keyed remove flag flip not found');
@@ -147,7 +147,7 @@ function buildRunner(appFile) {
         ? ['parseTimestampFromId', 'cleanupPartialTrashId'].concat(keyedStyle ? [] : ['ledgerEventToken']).concat(flipStyle ? [] : ['barcodeEntriesOf'])
             .map((n) => fnBody(src, n)).join('\n') + '\n'
         : '';
-    const prelude = moneyHelper + flipHelpers + keyedHelpers + partialIdHelpers + `
+    const prelude = require('./react-view').leafRuntime(src) + '\n' + moneyHelper + flipHelpers + keyedHelpers + partialIdHelpers + `
         var NOW = 1000000;
         function getServerNow() { return NOW; }
         function getFormattedDate() { return '2026-08-19'; }

@@ -14,11 +14,12 @@ import { sessionUserActionAllowed } from '../../../../ZoeW/src/core/session-veri
 import { attachInfoListeners, detachInfoListeners } from '../../../../ZoeW/src/services/connection';
 import { initDatabaseListeners, detachDatabaseListeners, resetDbListenerHealthState } from '../../../../ZoeW/src/services/db-listeners';
 import { clearRememberedSession, runSessionExpiryCheck } from '../../../../ZoeW/src/features/session';
-import { filterDataByDate, filterDataByCustomDate, getFilteredDataByDate } from '../../../../ZoeW/src/ui/more-menu';
+import { filterDataByDate, filterDataByCustomDate } from '../../../../ZoeW/src/features/more-menu';
 import { clearHistory, resetClearHistoryOperationState } from '../../../../ZoeW/src/features/clear-history';
 import { cleanupInFlight, cleanupJournalLive, runAutomaticCleanupRules } from '../../../../ZoeW/src/domain/cleanup';
 import { refTo } from '../../../../ZoeW/src/app/refs';
 import { acceptFixtureSession } from './helpers/accepted-session';
+import { getFilteredDataByDate } from '../../../../ZoeW/src/domain/date-filter';
 
 // វាស់ module ម្ចាស់ និង setup ពិតរបស់ checker។ មិនមែន browser ឬ backend ពិត។
 const ROOT = path.resolve(process.env.BROWSER_SCENARIO_ROOT || '..');

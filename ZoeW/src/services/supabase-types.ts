@@ -96,11 +96,11 @@ export interface PendingWrite {
     done?: Promise<unknown>;
 }
 
-export type SupabaseReplyDoc = { r: string; k: string; v?: unknown; s?: number };
+export type SupabaseReplyDoc = { r: string; k: string; v?: SbNode; s?: number | null };
 
 export type SupabaseWriteReply = { ok?: boolean; conflict?: boolean; now?: unknown; value?: SbNode; docs?: SupabaseReplyDoc[]; seq?: unknown; startSeq?: unknown } | null | undefined;
 
-export type SupabaseRpc = <R>(fn: string, args: Record<string, unknown>, intent?: unknown, unjournaled?: boolean, writeTopic?: string, ownerCurrent?: () => boolean) => Promise<R>;
+export type SupabaseRpc = (fn: string, args: Record<string, unknown>, intent?: unknown, unjournaled?: boolean, writeTopic?: string | null, ownerCurrent?: () => boolean) => Promise<unknown>;
 
 export interface SupabaseSessionView {
     readonly closed: boolean;

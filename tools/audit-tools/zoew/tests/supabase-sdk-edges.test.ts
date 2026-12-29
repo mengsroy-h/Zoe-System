@@ -3,7 +3,7 @@ import { SB_ACCOUNT_BLOCKED_TEXT, SB_LOGIN_DOMAIN_DEFAULT, SB_SESSION_ENDED_TEXT
 import { SB_ACCOUNT_STORAGE_KEY, SB_AUTH_STORAGE_KEY, createModeStorage, createSupabaseTransport } from '../../../../ZoeW/src/services/supabase-transport';
 import { createLocalWriteJournal } from '../../../../ZoeW/src/services/write-journal';
 import { createZoeSupabaseSdk } from '../../../../ZoeW/src/services/supabase-backend';
-import { acceptLocalAuthSession } from '../../../../ZoeW/src/services/local-logout-intent';
+import { acceptLocalAuthSession } from '../../../../ZoeW/src/core/local-logout-intent';
 import { unprovenWriteOwner } from '../../../../ZoeW/src/domain/unproven-write';
 
 /** គែមរបស់ SDK Supabase ដែលគ្មានតេស្តណាចាប់ពេលកូដត្រូវដកចេញ ៖ «មិនចងចាំ» · ហាងបិទពេលកំពុងប្រើ · journal ដើមនៅលើឧបករណ៍ · រក token យឺត = មិនបានផ្ញើ។ */
@@ -51,6 +51,13 @@ describe('«ចងចាំគណនី» ពេលចូលប្រព័ន�
         const at = (key: string) => [local.getItem(key) !== null, temp.getItem(key) !== null];
         expect({ token: at(SB_AUTH_STORAGE_KEY), account: at(SB_ACCOUNT_STORAGE_KEY) }).toEqual({ token: [kept, !kept], account: [kept, !kept] });
     });
+});
+
+it('Leaked password protection បើក ➜ បុគ្គលិកចាស់ដែលពាក្យសម្ងាត់ធ្លាប់លេចធ្លាយនៅតែចូលបាន (Supabase ឆ្លើយ 200 + `weak_password`)', async () => {
+    const { sdk, auth, blocked } = boot({ token: () => json({ ...session(), weak_password: { reasons: ['pwned'], message: 'Password is known to be weak and easy to guess' } }) });
+    await sdk.signInWithEmailAndPassword(auth, 'a', 'pw-123456');
+    expect(auth.currentUser?.uid).toBe('u1');
+    expect(blocked).toEqual([]);
 });
 
 it('ហាងត្រូវបិទពេលកំពុងប្រើ ➜ ការទាញដែលត្រូវបដិសេធពិនិត្យគណនីម្តងទៀត ហើយចាកចេញដោយប្រាប់មូលហេតុ', async () => {

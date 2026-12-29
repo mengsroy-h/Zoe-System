@@ -75,9 +75,9 @@ function bridgeServerClockSuspension(sample: ServerClockSample) {
         if (serverClockBridge !== sample) return;
         serverClockBridge = null;
         if (sample !== serverClockSample || probe !== serverClockSuspension || sample.database !== firebaseState.db || !firebaseState.serverClockTrusted) return;
-        const slept = sleepMs === null ? NaN : sleepMs - (sample.sleepMs as number);
+        const slept = sleepMs === null ? NaN : sleepMs - Number(sample.sleepMs);
         const bridged = Number.isFinite(slept) && slept >= 0
-            ? { ...sample, monotonicMs: sample.monotonicMs - slept, sleepMs: (sample.sleepMs as number) + slept, sleepRead: true } : null;
+            ? { ...sample, monotonicMs: sample.monotonicMs - slept, sleepMs: Number(sample.sleepMs) + slept, sleepRead: true } : null;
         if (bridged && serverClockInterval(bridged, performance.now(), Date.now())) serverClockSample = bridged;
         else invalidateServerClock();
         serverClockIsTrustworthy();
@@ -143,8 +143,8 @@ export function resetServerClock() {
     firebaseState.serverTimeOffsetMs = 0;
 }
 
-export function acceptServerClockOffset(offsetMs: number, sample: ZoeServerTimeSample | null | undefined, initial?: boolean) {
-    if (!Number.isFinite(offsetMs) || (!(sample && Object.isFrozen(sample)) && !serverClockOffsetIsFromServer(offsetMs))) return false;
+export function acceptServerClockOffset(offsetMs: unknown, sample: ZoeServerTimeSample | null | undefined, initial?: boolean) {
+    if (typeof offsetMs !== 'number' || !Number.isFinite(offsetMs) || (!(sample && Object.isFrozen(sample)) && !serverClockOffsetIsFromServer(offsetMs))) return false;
     if (sample !== null && sample !== undefined && (typeof sample !== 'object' || Array.isArray(sample))) return false;
     const uncertaintyMs = sample?.uncertaintyMs === undefined ? 0 : sample.uncertaintyMs;
     if (!Number.isFinite(uncertaintyMs) || uncertaintyMs < 0) return false;

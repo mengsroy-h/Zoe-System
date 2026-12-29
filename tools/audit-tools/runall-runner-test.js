@@ -74,7 +74,7 @@ function fixture(dir, rel, opts) {
         "const log = (w) => fs.appendFileSync(process.env.FX_LOG, w + ' ' + " + name + " + ' ' + Date.now() + ' ' + process.pid + '\\n');",
         "log('start');",
         o.ownedProbe ? "if(!process.env.FX_OWNED_SCOPE){console.log('FAIL missing owned fixture');process.exit(1);}fs.appendFileSync(process.env.FX_LOG+'.owners',JSON.stringify({owner:process.env.FX_OWNED_SCOPE})+'\\n');" : '',
-        o.envProbe ? "fs.writeFileSync(process.env.FX_LOG + '.env', JSON.stringify(Object.keys(process.env).filter((k) => /^RUNALL_(SHARD|ONLY|RESUME)$/.test(k))));" : ''
+        o.envProbe ? "fs.writeFileSync(process.env.FX_LOG + '.env', JSON.stringify(Object.keys(process.env).filter((k) => /^RUNALL_(SHARD|GROUP|ONLY|RESUME)$/.test(k))));" : ''
     ];
     if (o.hang) lines.push('setInterval(() => {}, 1 << 30);');
     else if (o.drain) {
@@ -770,12 +770,12 @@ ok('⛔ RUNALL_SHARD ខុស (0/3 · 4/3 · x/3 · 1/0 · «1/3 x» · 2) ➜ 
 console.log('\n=== ៧ខ. env របស់ checker កូន ៖ គ្មាន RUNALL_SHARD/ONLY/RESUME ===');
 const c7b = newCase([['tools/audit-tools/fx-env.js', { envProbe: true }], ['tools/audit-tools/fx-other.js', {}]]);
 const body7b = 'run "fx-env" node tools/audit-tools/fx-env.js\nrun "fx-other" node tools/audit-tools/fx-other.js';
-const envRun = runHarness(c7b, body7b, { RUNALL_JOBS: '1', RUNALL_SHARD: '1/1', RUNALL_ONLY: 'fx-env' });
+const envRun = runHarness(c7b, body7b, { RUNALL_JOBS: '1', RUNALL_SHARD: '1/1', RUNALL_GROUP: 'code', RUNALL_ONLY: 'fx-env' });
 let childEnv = null;
 try { childEnv = JSON.parse(fs.readFileSync(path.join(c7b, 'fx.log.env'), 'utf8')); } catch (e) {}
 ok('ការជ្រើសនៅដើរ ៖ RUNALL_ONLY=fx-env ➜ រត់តែ fx-env', started(envRun.events).has('tools/audit-tools/fx-env.js')
     && !started(envRun.events).has('tools/audit-tools/fx-other.js'), [...started(envRun.events)]);
-ok('⛔ checker កូនមិនទទួល RUNALL_SHARD · RUNALL_ONLY · RUNALL_RESUME (env)', Array.isArray(childEnv) && childEnv.length === 0, childEnv);
+ok('⛔ checker កូនមិនទទួល RUNALL_SHARD · RUNALL_GROUP · RUNALL_ONLY · RUNALL_RESUME (env)', Array.isArray(childEnv) && childEnv.length === 0, childEnv);
 
 // ═══ ៥. ការរំខាន ➜ បញ្ឈប់ checker ដែលកំពុងរត់ ═══
 async function sectionFive() {
@@ -943,8 +943,8 @@ async function sectionSix() {
 
     // ═══ ៧ខ. matrix ក្នុង audit.yml ↔ ការបែងចែកបញ្ជី **ពិត** ═══
     // ⛔ CI ពេញ = ផ្នែកទាំង N បៃតង ➜ matrix ដែលភ្លេចផ្នែកណាមួយ (ឧ. [1, 2, 3] ជាមួយ «/4») បោះបង់ checker មួយភាគបួនដោយស្ងាត់។
-    // ⛔ GitHub public (CPU ៤) ប្រើ ៥ shard · GitHub ឯកជន/self-hosted (CPU ២) ប្រើ ៤ — matrix ត្រូវផ្គូផ្គងនឹង N ក្នុង
-    //    `RUNALL_SHARD` និង `matrix.n` ក្នុងឈ្មោះ/ផ្នែក; scale run រត់តែផ្នែក 1។
+    // ⛔ browser និង Postgres មាន job ដាច់ដោយឡែក (`RUNALL_GROUP`) ៖ GitHub public (CPU ៤) = code ៤ · browser ៣ · postgres ១;
+    //    ឯកជន/self-hosted (CPU ២) = ២ · ២ · ១; scale run រត់តែ postgres។
     let wf = '';
     try { wf = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'audit.yml'), 'utf8'); } catch (e) { wf = ''; }
     const shardEnv = /RUNALL_SHARD:\s*\$\{\{\s*matrix\.shard\s*\}\}\/\$\{\{\s*matrix\.n\s*\}\}/.test(wf);
@@ -959,24 +959,34 @@ async function sectionSix() {
             });
         } catch (e) { return null; }
     };
-    const expectedMatrix = (n) => Array.from({ length: n }, (_, i) => ({ shard: i + 1, n }));
+    const expectedMatrix = (...sizes) => ['code', 'browser', 'postgres'].flatMap((group, g) => Array.from({ length: sizes[g] }, (_, i) => ({ group, shard: i + 1, n: sizes[g] })));
     const publicMatrix = matrixFor('github', false, false);
     const privateMatrix = matrixFor('github', true, false);
     const selfMatrix = matrixFor('self-hosted', true, false);
     const scalePublic = matrixFor('github', false, true);
     const scaleSelf = matrixFor('self-hosted', true, true);
-    ok('audit.yml ៖ matrix public = 1..5/5 · ឯកជន/self-hosted = 1..4/4 · scale = ផ្នែក 1 តែមួយ',
-        shardEnv && JSON.stringify(publicMatrix) === JSON.stringify(expectedMatrix(5))
-        && JSON.stringify(privateMatrix) === JSON.stringify(expectedMatrix(4))
-        && JSON.stringify(selfMatrix) === JSON.stringify(expectedMatrix(4))
-        && JSON.stringify(scalePublic) === JSON.stringify([{ shard: 1, n: 5 }])
-        && JSON.stringify(scaleSelf) === JSON.stringify([{ shard: 1, n: 4 }])
-        && /^\s*max-parallel:\s*5\s*$/m.test(wf),
+    ok('audit.yml ៖ matrix public = code ៤ · browser ៣ · postgres ១ · ឯកជន/self-hosted = ២ · ២ · ១ · scale = postgres តែមួយ',
+        shardEnv && /RUNALL_GROUP:\s*\$\{\{\s*matrix\.group\s*\}\}/.test(wf)
+        && JSON.stringify(publicMatrix) === JSON.stringify(expectedMatrix(4, 3, 1))
+        && JSON.stringify(privateMatrix) === JSON.stringify(expectedMatrix(2, 2, 1))
+        && JSON.stringify(selfMatrix) === JSON.stringify(expectedMatrix(2, 2, 1))
+        && JSON.stringify(scalePublic) === JSON.stringify([{ group: 'postgres', shard: 1, n: 1 }])
+        && JSON.stringify(scaleSelf) === JSON.stringify([{ group: 'postgres', shard: 1, n: 1 }])
+        && /^\s*max-parallel:\s*8\s*$/m.test(wf),
         { shardEnv, publicMatrix, privateMatrix, selfMatrix, scalePublic, scaleSelf });
-    const N = publicMatrix ? Math.max(...publicMatrix.map((entry) => entry.n)) : 0;
-    const matrix = publicMatrix ? publicMatrix.map((entry) => entry.shard) : [];
-    ok('audit.yml ៖ លេខផ្នែក = 1..N ហើយ N ស្មើ matrix.n ក្នុង RUNALL_SHARD (ឃើញ [' + matrix.join(',') + '] · /' + N + ')',
-        N >= 1 && JSON.stringify(matrix) === JSON.stringify(Array.from({ length: N }, (_, i) => i + 1)), { matrix, N });
+    const matrixGroups = (rows) => {
+        const groups = new Map();
+        for (const row of rows || []) groups.set(row.group, [...(groups.get(row.group) || []), row]);
+        return groups;
+    };
+    const matrixComplete = (rows) => {
+        const groups = matrixGroups(rows);
+        return ['browser', 'code', 'postgres'].join() === [...groups.keys()].sort().join()
+            && [...groups.values()].every((list) => list.every((row, i) => row.shard === i + 1 && row.n === list.length));
+    };
+    ok('audit.yml ៖ ក្រុមទាំង៣ មាន ហើយលេខផ្នែកក្នុងក្រុមនីមួយៗ = 1..n ពេញ (ខ្វះផ្នែក ឬក្រុម ➜ ក្រហម)',
+        [publicMatrix, privateMatrix, selfMatrix].every(matrixComplete)
+        && !matrixComplete((publicMatrix || []).slice(1)) && !matrixComplete((publicMatrix || []).filter((row) => row.group !== 'browser')), publicMatrix);
     const runbook = (() => {
         const rules = path.join(ROOT, '.claude/rules');
         try { return [path.join(ROOT, 'CLAUDE.md'), ...fs.readdirSync(rules).filter((f) => f.endsWith('.md')).sort().map((f) => path.join(rules, f))].map((f) => fs.readFileSync(f, 'utf8')).join('\n'); }
@@ -1239,30 +1249,52 @@ async function sectionSix() {
     const baseFixture = 'F03_APP_DIR="$BASE" runall_owned node ' + EMU + 'registry-purge-atomic-sdk-test.js';
     ok('BASE lost-wrapper mutant ត្រូវបានចាប់ មិនមែនជាការលុប startup guard',
         missingOwned(baseFixture).length === 0 && missingOwned(baseFixture.replace('runall_owned ', '')).length === 1);
-    if (N >= 1 && blockAt !== -1 && listAt !== -1 && listEnd > listAt) {
-        const allJobs = plan.filter((p) => p.kind === 'job').map((p) => p.label);
-        const coverage = [4, 5].map((n) => {
-            const dir2 = path.join(TMP, 'shards-' + n);
+    if (matrixComplete(publicMatrix) && blockAt !== -1 && listAt !== -1 && listEnd > listAt) {
+        const planned = plan.filter((p) => p.kind === 'job');
+        const allJobs = planned.map((p) => p.label);
+        const coverage = [['public', publicMatrix], ['private', privateMatrix]].map(([name, rows]) => {
+            const dir2 = path.join(TMP, 'shards-' + name);
             fs.mkdirSync(dir2, { recursive: true });
             const h2 = path.join(dir2, 'shards.sh');
             fs.writeFileSync(h2, 'cd ' + JSON.stringify(ROOT) + ' || exit 1\npass=0; fail=0; skip=0; partial=0\n' + block + '\n'
                 + runall.slice(listAt, listEnd).replace(/^#@runner-end$/m, '') + '\n'
-                + 'for ((k = 1; k <= ' + n + '; k++)); do RUNALL_SHARD="$k/' + n + '"; runall_select >/dev/null || exit 3; '
-                + 'for i in "${!J_KIND[@]}"; do [ "${J_ST[$i]}" = queue ] && printf \'%s\\t%s\\t%s\\n\' "$k" "${J_LABEL[$i]}" "$RUNALL_SHARD_LOAD"; done; done\nexit 0\n');
+                + rows.map((row) => 'RUNALL_GROUP=' + row.group + '; RUNALL_SHARD=' + row.shard + '/' + row.n + '; runall_select >/dev/null || exit 3; '
+                + 'for i in "${!J_KIND[@]}"; do [ "${J_ST[$i]}" = queue ] && printf \'%s\\t%s\\t%s\\n\' "' + row.group + ' ' + row.shard + '" "${J_LABEL[$i]}" "$RUNALL_SHARD_LOAD"; done').join('\n') + '\nexit 0\n');
             const r2 = cp.spawnSync('bash', [h2], { encoding: 'utf8', timeout: 180000, env: harnessEnv(dir2) });
             const rowsS = String(r2.stdout || '').split('\n').filter(Boolean).map((l) => l.split('\t'));
-            const labels = rowsS.map((x) => x[1]);
-            const loads = [...new Set(rowsS.map((x) => x[0] + ':' + x[2]))].map((x) => Number(x.split(':')[1]));
-            return { n, status: r2.status, labels, loads };
+            const loads = [...new Map(rowsS.map((x) => [x[0], Number(x[2])]))];
+            return { name, status: r2.status, labels: rowsS.map((x) => x[1]), groupOf: new Map(rowsS.map((x) => [x[1], x[0].split(' ')[0]])), loads };
         });
-        ok('⛔ បញ្ជីពិត ៖ N=4 និង N=5 រួមគ្នា = checker ' + allJobs.length + ' គ្មានការជាន់ គ្មានការខ្វះ',
+        ok('⛔ បញ្ជីពិត ៖ ក្រុមទាំង៣ រួមគ្នា = checker ' + allJobs.length + ' គ្មានការជាន់ គ្មានការខ្វះ (public · ឯកជន)',
             coverage.every((c) => c.status === 0 && c.labels.length === allJobs.length
                 && new Set(c.labels).size === c.labels.length && allJobs.every((l) => c.labels.includes(l))),
-            coverage.map((c) => ({ n: c.n, status: c.status, got: c.labels.length, unique: new Set(c.labels).size, want: allJobs.length })));
-        for (const c of coverage) {
-            ok('បញ្ជីពិត N=' + c.n + ' ៖ ទម្ងន់ផ្នែកស្មើគ្នាក្នុង ២០% (' + c.loads.join(' · ') + ')',
-                c.loads.length === c.n && Math.max(...c.loads) <= Math.min(...c.loads) * 1.2, c.loads);
+            coverage.map((c) => ({ name: c.name, status: c.status, got: c.labels.length, unique: new Set(c.labels).size, want: allJobs.length })));
+        for (const c of coverage) for (const group of ['code', 'browser', 'postgres']) {
+            const loads = c.loads.filter(([key]) => key.startsWith(group + ' ')).map(([, load]) => load);
+            ok('បញ្ជីពិត ' + c.name + ' ក្រុម ' + group + ' ៖ ទម្ងន់ផ្នែកស្មើគ្នាក្នុង ២០% (' + loads.join(' · ') + ')',
+                loads.length >= 1 && Math.max(...loads) <= Math.min(...loads) * 1.2, loads);
         }
+        // ⛔ ប្រភពជាអ្នកកំណត់ក្រុម ៖ checker ដែលបើក Postgres ឬ Chromium មិនអាចលេចក្នុង job «code»។
+        const evidenceOf = (job) => {
+            const script = (String(job.command || '').match(/tools\/audit-tools\/[^\s'"\\]+\.m?js/) || [''])[0];
+            let source = ''; try { source = script && fs.readFileSync(path.join(ROOT, script), 'utf8'); } catch (e) { return ''; }
+            return /createPgHarness/.test(source) ? 'postgres' : /chromium\.launch\(/.test(source) ? 'browser' : '';
+        };
+        const misplaced = planned.filter((job) => { const want = evidenceOf(job); return want && job.id !== 'zoew-suite-test' && coverage[0].groupOf.get(job.label) !== want; }).map((job) => job.label);
+        const suiteGroups = allJobs.filter((l) => /^zoew-suite \d\/9/.test(l)).map((l) => coverage[0].groupOf.get(l));
+        ok('⛔ ក្រុមត្រូវតាមប្រភព ៖ Postgres ពិត ➜ postgres · Chromium ➜ browser · suite ២/៨ ➜ browser · ៩ ➜ postgres',
+            misplaced.length === 0 && planned.filter((job) => evidenceOf(job) === 'postgres').length >= 5 && planned.filter((job) => evidenceOf(job) === 'browser').length >= 25
+            && suiteGroups.join() === 'code,browser,code,code,code,code,code,browser,postgres', { misplaced, suiteGroups });
+        // ⛔ ការនាំចូល `--provider=native` មិនបើក Postgres ហើយ fsync ក្នុង ៣ វិនាទី ➜ មិនរត់ក្បែរ Postgres ពិត; បើបើកទាំងពីរ backend ត្រូវចូល postgres។
+        const pairedGroup = (...args) => String(shardProbe('runall_group node tools/audit-tools/emu/import-paired-ci-runner.js ' + args.join(' ')).stdout || '').trim();
+        const nativeImports = allJobs.filter((l) => /^emu\/import-native-/.test(l));
+        ok('⛔ ការនាំចូល Firebase សុទ្ធ ៨ ករណី ➜ code (ដាច់ពី disk របស់ Postgres) · ការនាំចូលទាំងពីរ backend ➜ postgres',
+            nativeImports.length === 8 && coverage.every((c) => nativeImports.every((l) => c.groupOf.get(l) === 'code'))
+            && pairedGroup('--case=I100-palm-mixed', '--provider=native') === 'code'
+            && pairedGroup('--case=I100-palm-mixed', '--provider=both') === 'postgres' && pairedGroup('--case=I100-palm-mixed') === 'postgres',
+            { groups: nativeImports.map((l) => coverage.map((c) => c.groupOf.get(l))), native: pairedGroup('--provider=native'), both: pairedGroup('--provider=both'), bare: pairedGroup() });
+        const badGroup = shardProbe('RUNALL_GROUP=xyz; runall_select');
+        ok('⛔ RUNALL_GROUP ខុស ➜ បដិសេធ មិនរំលង checker ស្ងាត់ៗ', badGroup.status !== 0 && /RUNALL_GROUP/.test(String(badGroup.stdout || '')), badGroup.stdout);
     }
 
     // លំនាំដើម RUNALL_JOBS = CPU ក្នុងព្រំដែន 2–6 (nproc ក្លែងក្នុង PATH)

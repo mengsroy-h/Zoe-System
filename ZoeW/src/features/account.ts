@@ -10,6 +10,7 @@ import { forgetLoginPassword, syncRememberPasswordBox } from './password-memory'
 import { showToast } from '../ui/toast';
 import { canonicalServerUrl } from '../services/supabase-config';
 import type { BackendApp, BackendFunctionResponse } from '../services/backend-types';
+import { failureOf } from '../core/check';
 
 type AccountFunction = (app: BackendApp, body: Record<string, unknown>) => Promise<BackendFunctionResponse>;
 type AccountSdk = { registerAccount: AccountFunction; resetPassword: AccountFunction };
@@ -121,7 +122,7 @@ export async function checkInviteWithServer(invite: string) {
     const app = accountApp();
     if (!app) return 'unknown';
     try {
-        const res = await (firebaseState.fb as unknown as AccountSdk).registerAccount(app, { invite, check: true });
+        const res = await (firebaseState.fb as AccountSdk).registerAccount(app, { invite, check: true });
         const code = res && res.body && typeof res.body.code === 'string' ? res.body.code : '';
         if (code === 'invite-usable') return 'usable';
         if (code === 'invite-invalid') return 'used';
@@ -197,7 +198,7 @@ async function callAccountFunction(kind: AccountKind, body: Record<string, unkno
     const app = accountApp();
     if (!app) return { ok: false, code: 'server-unconfigured' };
     try {
-        const res = kind === 'register' ? await (firebaseState.fb as unknown as AccountSdk).registerAccount(app, body) : await (firebaseState.fb as unknown as AccountSdk).resetPassword(app, body);
+        const res = kind === 'register' ? await (firebaseState.fb as AccountSdk).registerAccount(app, body) : await (firebaseState.fb as AccountSdk).resetPassword(app, body);
         if (res?.status === 429) return { ok: false, code: 'rate-limited' };
         const out: Record<string, unknown> = res && res.body && typeof res.body === 'object' ? res.body : {};
         if (out.code === 'account-outcome-unknown') return { ok: false, code: unknownAccountOutcome(kind) };
@@ -213,7 +214,7 @@ function unknownAccountOutcome(kind: AccountKind) {
 }
 
 function accountCallTimedOut(e: unknown) {
-    return !!e && (e as Error).message === 'timeout';
+    return !!e && failureOf(e).message === 'timeout';
 }
 
 export function openRegisterForm() {

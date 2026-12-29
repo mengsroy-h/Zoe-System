@@ -1,4 +1,3 @@
-import { refreshPalmSignMode } from './zto-palm-sign';
 import { fieldChecked, fieldValue, setFieldChecked, setFieldValue } from '../app/refs';
 import { modalIsOpen } from '../core/modals';
 import { viewState } from '../core/view-state';
@@ -22,6 +21,9 @@ import { showToast } from '../ui/toast';
 import { lookupApiIsPalm, lookupApiIsZto, getLookupApiConfig, ztoTrashModeOf, getZtoTrashMode } from '../services/lookup-mode';
 import type { RefName } from '../app/refs';
 import type { LookupConfig, MaybeLookupConfig } from '../services/lookup-types';
+import { refreshPalmSignMode } from '../core/app-calls';
+import { quietFailure } from '../core/quiet';
+import { failureOf } from '../core/check';
 export { getLookupApiConfig } from '../services/lookup-mode';
 
 export const LOOKUP_URL_KEY_NOTE = '🔒 key របស់ Apps Script រក្សាទុកអ៊ិនគ្រីបក្រោម PIN — URL ខាងលើគ្មាន key · បិទភ្ជាប់ URL ពេញដែលមាន &key=… ដើម្បីប្តូរ';
@@ -100,7 +102,7 @@ async function checkStoredLookupSecret() {
     if (securityState.lookupSecretKey !== key || !modalIsOpen('lookupApiConfigModal') || JSON.stringify(getLookupApiConfig()) !== JSON.stringify(cfg)) return;
     viewState.lookupSecretUnreadable = lost ? lookupModeOf(cfg) : '';
     fillLookupSecretHints(cfg || {});
-    if (!lost || String((cfg as LookupConfig).headerName || '').toLowerCase() !== 'x-zoe-proxy-key') return;
+    if (!lost || String(cfg.headerName || '').toLowerCase() !== 'x-zoe-proxy-key') return;
     viewState.palmProxyKeyOpen = true;
     if (!lookupApiIsPalm(cfg) || viewState.palmLoginBusy) return;
     viewState.palmLoginConnected = false;
@@ -305,7 +307,7 @@ export async function testLookupApiConfig(btnEl?: unknown) {
         if (!current()) return;
         if (testIsZto) {
             let body = String(out.body);
-            try { body = JSON.stringify(JSON.parse(body), null, 2); } catch (_) {}
+            try { body = JSON.stringify(JSON.parse(body), null, 2); } catch (_) { quietFailure('lookup-config', _); }
             viewState.lookupTestResult = "ស្ថានភាព HTTP៖ " + out.res.status + "\n\n" + body;
         } else {
             alert("ស្ថានភាព HTTP៖ " + out.res.status + "\n\nលទ្ធផល JSON (ប្រើដើម្បីដឹងឈ្មោះ Field)៖\n" + String(out.body).substring(0, 1500));
@@ -313,7 +315,7 @@ export async function testLookupApiConfig(btnEl?: unknown) {
     } catch (e) {
         if (!current()) return;
         if (window.ZoeErrors) ZoeErrors.capture(e, { zone: 'lookup', context: 'testLookupApiConfig' });
-        const timedOut = e && (e as Error).message === 'Test API timed out';
+        const timedOut = e && failureOf(e).message === 'Test API timed out';
         const slowNote = testIsZto
             ? "អស់ពេល (Timeout) — មិនទាន់ទទួលបានចម្លើយពី ZTO។ សូមពិនិត្យបណ្ដាញ ហើយសាកល្បងម្ដងទៀត"
             : "អស់ពេល (Timeout) — Google Apps Script ដំបូងអាចយឺត (cold start), សូមសាកល្បងម្តងទៀត ឬពិនិត្យ URL/ការតភ្ជាប់អ៊ីនធឺណិត";

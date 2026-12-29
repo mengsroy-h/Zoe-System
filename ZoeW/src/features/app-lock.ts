@@ -8,17 +8,19 @@ import { APP_LOCK_AWAY_KEY, APP_LOCK_PREF_KEY, APP_LOCK_SESSION_KEY } from '../c
 import { safeFocusScanner } from '../core/timezone';
 import { biometricUnlockPin, clearBiometricRecord, isBiometricEnabled, refreshBiometricUi } from './biometric';
 import { resetClearHistoryOperationState } from './clear-history';
-import { clearCustomerDataTableCache } from './customer-table';
 import { requestPinBeforeConfig, unlockLookupSecretForPin } from './pin';
-import { LOCAL_LOGOUT_UNPERSISTED_TOAST, clearRememberedSession, showLoginModalWithPrefill } from './session';
+import { clearRememberedSession, showLoginModalWithPrefill } from './session';
 import { documentIsHidden } from '../platform/document-io';
 import { forgetStoredLookupSecretKey, verifyStoredPin } from '../services/crypto';
 import { detachDatabaseListeners, resetDbListenerHealthState } from '../services/db-listeners';
-import { localLogoutIntent } from '../services/local-logout-intent';
+import { localLogoutIntent } from '../core/local-logout-intent';
 import { drawerAction } from '../ui/page-nav';
 import { reannounceOrShowToast, releaseHeldToasts, showToast } from '../ui/toast';
-import { loginBackendScope } from '../services/backend-scope';
+import { loginBackendScope } from '../core/backend-scope';
 import { appLockPinIsSet, appLockIsEnabled, appLockShouldArm, noteAppLockExcuse, endAppLockExcuse } from '../services/app-lock-state';
+import { LOCAL_LOGOUT_UNPERSISTED_TOAST } from '../core/text';
+import { clearCustomerDataTableCache } from '../core/app-calls';
+import { must } from '../core/check';
 
 export const APP_LOCK_MAX_FAILS = 5;
 
@@ -194,7 +196,7 @@ export async function verifyAppLockPin() {
     }
     setAppLockBusy(true);
     try {
-        const savedPin = (appLocalStore as Storage).getItem('zoew_security_pin_hash');
+        const savedPin = must(appLocalStore, 'appLocalStore').getItem('zoew_security_pin_hash');
         const verified = savedPin && (await verifyStoredPin(entered, savedPin));
         if (!isCurrent() || safeStoreGet(appLocalStore, 'zoew_security_pin_hash') !== savedPin) return false;
         if (verified) {

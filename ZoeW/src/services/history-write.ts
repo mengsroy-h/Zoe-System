@@ -4,11 +4,14 @@ import { isNativeAndroid } from '../platform/native';
 import { playNativeScanBeep } from '../platform/scan-beep';
 import { dataState, firebaseState, uiState } from '../core/state';
 import { HISTORY_PATCH_QUEUE_MAX, HISTORY_PATCH_RETRY_MAX, pendingHistoryPatches } from '../core/clock';
-import { dropStaleRestoreMarkers, normalizeBarcodesOf } from '../domain/barcode';
+import { normalizeBarcodesOf } from '../domain/barcode';
 import { armLateCommit, dbOp, dbOpStalled } from './network';
 import { transactionDisconnectPending } from './tx-outcome';
 import { refreshCurrentHistoryView, scheduleHistoryViewRefresh, showToast } from '../core/app-calls';
 import type { BackendTransactionResult, CaughtFailure } from './backend-types';
+import { dropStaleRestoreMarkers } from '../domain/restore-markers';
+import { quietFailure, quietly } from '../core/quiet';
+import { failureOf } from '../core/check';
 
 type HistoryMerge = (target: ParcelRow) => ParcelRow | null | undefined;
 type HistoryFields = Record<string, unknown>;
@@ -89,7 +92,7 @@ export function saveSingleHistoryItemToFirebase(item: ParcelRow): Promise<void> 
 
 export function historyPatchErrorIsDisconnect(error: unknown) {
     if (!error) return false;
-    const text = String((error && ((error as { message?: unknown }).message || (error as { code?: unknown }).code)) || error);
+    const text = String((error && (failureOf(error).message || failureOf(error).code)) || error);
     return /disconnect|already deleted/i.test(text);
 }
 
@@ -340,8 +343,8 @@ function resumeBeepContext(ctx: AudioContext) {
 export function primeBeep() {
     try {
         const ctx = beepContext();
-        if (ctx && ctx.state === 'suspended') resumeBeepContext(ctx).catch(() => {});
-    } catch (e) {}
+        if (ctx && ctx.state === 'suspended') resumeBeepContext(ctx).catch(quietly('history-write'));
+    } catch (e) { quietFailure('history-write', e); }
 }
 
 export function playBeep() {
@@ -360,11 +363,11 @@ function playWebBeep() {
         if (ctx.state === 'suspended') {
             resumeBeepContext(ctx).then(() => {
                 if (uiState.globalAudioCtx === ctx) executeBeepSound(ctx);
-            }).catch(() => {});
+            }).catch(quietly('history-write'));
         } else if (ctx.state === 'running') {
             executeBeepSound(ctx);
         }
-    } catch (e) {}
+    } catch (e) { quietFailure('history-write', e); }
 }
 
 export function executeBeepSound(audioCtx: AudioContext) {
@@ -391,5 +394,5 @@ export function executeBeepSound(audioCtx: AudioContext) {
         oscillator.start();
         oscillator.stop(end);
         beepEnds.set(audioCtx, end);
-    } catch (e) {}
+    } catch (e) { quietFailure('history-write', e); }
 }

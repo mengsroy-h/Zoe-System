@@ -33,8 +33,7 @@ function removeToastItem(id: number) {
 }
 
 import { firebaseState } from '../core/state';
-import { dbListenerPendingPaths } from '../core/text';
-import { SESSION_EXPIRED_TOAST, SESSION_SIGNED_OUT_TOAST } from '../features/session';
+import { dbListenerPendingPaths, SESSION_EXPIRED_TOAST, SESSION_SIGNED_OUT_TOAST } from '../core/text';
 
 export const TOAST_LIFETIME_MS = 3000;
 
@@ -60,7 +59,7 @@ export function expireLiveToast(toast: ToastView) {
     const state = liveToastState(key);
     toast.live = null;
     if (!state || state.settled) return false;
-    if (key !== 'network') expiredLiveKeys.add(key as string);
+    if (key && key !== 'network') expiredLiveKeys.add(key);
     const stalled = stalledToastText(state.msg, key);
     if (!stalled) return false;
     toast.msg = toastBackendText(stalled);
@@ -231,7 +230,8 @@ export function startJobToast(text: string) {
             if (!item) return;
             item.show = false;
             uiState.touch();
-            setTimeout(() => removeToastItem(id as number), 300);
+            const closing = item.id;
+            setTimeout(() => removeToastItem(closing), 300);
         }
     };
 }
@@ -326,7 +326,7 @@ export function liveWritePhaseState(head: string): LiveToastState | null {
 export function liveToastState(key: string | null): LiveToastState | null {
     if (key === 'network') {
         if (!signedInForToast()) return null;
-        if ((navigator.onLine as boolean) === false) {
+        if (navigator.onLine === false) {
             return { msg: '⚠️ ឧបករណ៍ក្រៅបណ្ដាញ — លេខដែលអ្នកឃើញអាចមិនទាន់សម័យ', kind: 'warn', settled: false };
         }
         if (!firebaseState.isDatabaseConnected) {
@@ -354,7 +354,7 @@ export function liveToastState(key: string | null): LiveToastState | null {
     if (key === 'signin' && firebaseState.sessionExpiryCheck === 'unverified') {
         return { msg: '⚠️ មិនទាន់ផ្ទៀងផ្ទាត់សុពលភាពវគ្គ — សូមភ្ជាប់អ៊ីនធឺណិត រួចផ្ទៀងផ្ទាត់ម្ដងទៀត', kind: 'warn', settled: false };
     }
-    if ((navigator.onLine as boolean) === false) {
+    if (navigator.onLine === false) {
         return key === 'signin'
             ? { msg: '⚠️ ចូលប្រព័ន្ធរួច តែឧបករណ៍ក្រៅបណ្ដាញ — លេខដែលអ្នកឃើញមិនទាន់សម័យ', kind: 'warn', settled: false }
             : { msg: '⚠️ រក្សាទុក Config រួច តែឧបករណ៍ក្រៅបណ្ដាញ — មិនទាន់ភ្ជាប់ Server ទេ', kind: 'warn', settled: false };

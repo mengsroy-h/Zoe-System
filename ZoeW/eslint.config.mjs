@@ -7,6 +7,14 @@ import reactHooks from 'eslint-plugin-react-hooks';
 
 const REPO = fileURLToPath(new URL('../', import.meta.url));
 
+const LOCKED_WITH_EMPTY_CATCH = [
+    'ZoeW/src/app/behaviors/pull-to-refresh.ts', 'ZoeW/src/app/behaviors/panel-motion.ts',
+    'ZoeW/src/features/zto-list-sync.ts', 'ZoeW/src/features/zto-palm-login.ts',
+    'ZoeW/src/services/zto-shop-sweep.ts', 'ZoeW/src/services/zto-sweep-lane.ts'
+];
+const EMPTY_HANDLER = ':matches(ArrowFunctionExpression, FunctionExpression)[body.type="BlockStatement"][body.body.length=0]';
+const QUIET_ONLY = 'use quietly(zone) from src/core/quiet.ts: an empty rejection handler hides the failure';
+
 export default tseslint.config(
     { ignores: ['**/dist/**', '**/dist-audit/**', '**/node_modules/**', '**/public/**', '**/android/**'] },
 
@@ -62,7 +70,7 @@ export default tseslint.config(
         basePath: REPO,
         files: ['ZoeW/src/app/behaviors/**/*.ts'],
         languageOptions: { globals: { ZoeLicense: 'readonly' } },
-        rules: { 'no-empty': 'off', 'prefer-const': 'off', '@typescript-eslint/no-unused-vars': 'off' }
+        rules: { 'prefer-const': 'off', '@typescript-eslint/no-unused-vars': 'off' }
     },
 
     {
@@ -70,7 +78,26 @@ export default tseslint.config(
         files: ['ZoeW/src/sw/**/*.ts'],
         extends: [js.configs.recommended, ...tseslint.configs.recommended],
         languageOptions: { ecmaVersion: 2023, globals: globals.serviceworker },
-        rules: { '@typescript-eslint/no-explicit-any': 'off', 'no-empty': 'off', '@typescript-eslint/no-unused-vars': 'off' }
+        rules: { '@typescript-eslint/no-explicit-any': 'off', '@typescript-eslint/no-unused-vars': 'off' }
+    },
+
+    {
+        basePath: REPO,
+        files: ['ZoeW/src/**/*.{ts,tsx}'],
+        ignores: ['**/*.d.ts', ...LOCKED_WITH_EMPTY_CATCH],
+        rules: {
+            'no-empty': ['error', { allowEmptyCatch: false }],
+            'no-restricted-syntax': ['error',
+                { selector: `CallExpression[callee.property.name="catch"] > ${EMPTY_HANDLER}.arguments:nth-child(1)`, message: QUIET_ONLY },
+                { selector: `CallExpression[callee.property.name="then"] > ${EMPTY_HANDLER}.arguments:nth-child(2)`, message: QUIET_ONLY }
+            ]
+        }
+    },
+
+    {
+        basePath: REPO,
+        files: LOCKED_WITH_EMPTY_CATCH,
+        rules: { 'no-empty': 'off' }
     },
 
     {

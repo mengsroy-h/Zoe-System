@@ -2,6 +2,7 @@ import { scanState } from '../core/state';
 import { viewState } from '../core/view-state';
 import { resetLiveScanQuality, resetScanConfirm } from './scan-engine';
 import { videoElement } from '../core/app-calls';
+import { quietFailure, quietly } from '../core/quiet';
 
 export function resumeScanVideo() {
     if (!scanState.currentStream || !scanState.isCameraScanning) return;
@@ -9,8 +10,8 @@ export function resumeScanVideo() {
     if (!video) return;
     try {
         const playing = video.play();
-        if (playing && typeof playing.catch === 'function') playing.catch(() => {});
-    } catch (e) {}
+        if (playing && typeof playing.catch === 'function') playing.catch(quietly('camera-stream'));
+    } catch (e) { quietFailure('camera-stream', e); }
 }
 
 export function onScanVideoPause() {
@@ -60,7 +61,7 @@ export function stopCurrentStream() {
     if (scanState.codeReader && typeof scanState.codeReader.reset === 'function') {
         try {
             scanState.codeReader.reset();
-        } catch(e) {}
+        } catch (e) { quietFailure('camera-stream', e); }
     }
 }
 

@@ -11,7 +11,7 @@ import { BiometricLabel } from './shell/BiometricLabel';
 export const SESSION_VERIFICATION_QUIET_MS = 4000;
 
 function SessionVerificationCard({ expired }: { expired: boolean }) {
-    const [settled, setSettled] = useState(() => (navigator.onLine as boolean) === false);
+    const [settled, setSettled] = useState(() => navigator.onLine === false);
     useEffect(() => {
         if (settled) return undefined;
         const settle = () => setSettled(true);

@@ -226,13 +226,19 @@ console.log('\n== ខ. App ដែល ship (bundle client) ==');
     ok(envUse.length >= 2, 'ជាន់អប្បបរមា ៖ រកឃើញការប្រើ env ក្នុង client (ឧ. DEV) ➜ ការវាស់មិនទទេ', envUse.length);
     // ⛔ ឈ្មោះ secret របស់ server មិនត្រូវលេចក្នុងកូដ client (សញ្ញាថាកូដ server/secret ត្រូវបានលាយចូល bundle)
     const SERVER_ONLY = ['SUPABASE_SERVICE_ROLE_KEY', 'ZOE_SECRET_KEY', 'NETLIFY_AUTH_TOKEN', 'ZOE_BACKUP_PASSPHRASE', 'ZOEW_KEYSTORE_PASSWORD', 'ZOEW_KEY_PASSWORD',
-        'VAPID_PRIVATE_KEY', 'FIREBASE_SERVICE_ACCOUNT', 'GOOGLE_APPLICATION_CREDENTIALS', 'ZOE_RELEASES_TOKEN'];
+        'VAPID_PRIVATE_KEY', 'FIREBASE_SERVICE_ACCOUNT', 'GOOGLE_APPLICATION_CREDENTIALS', 'ZOE_RELEASES_TOKEN', 'SENTRY_AUTH_TOKEN'];
     const serverNames = [];
     for (const n of clientFiles) for (const s of SERVER_ONLY) if (TEXT.get(n).indexOf(s) !== -1) serverNames.push(n + ' ➜ ' + s);
     ok(serverNames.length === 0, '⛔ ឈ្មោះ secret របស់ server មិនលេចក្នុងកូដ client', serverNames.join(' · '));
     // ⛔ vite.config ៖ sourcemap បិទ · define តែក្នុងបញ្ជី · គ្មាន envPrefix ពង្រីក (ការពារ env secret ធ្លាក់ចូល bundle)
     const vite = TEXT.get('ZoeW/vite.config.mts') || '';
-    ok(/sourcemap:\s*false/.test(vite), 'vite.config ៖ `sourcemap: false` (bundle ផលិតកម្មគ្មាន .map)');
+    // ⛔ `.map` កើតតែពេលមាន SENTRY_AUTH_TOKEN (ផ្ញើទៅ Sentry) ហើយជា `hidden` (គ្មាន `sourceMappingURL`) ➜ លុបមុន publish (`zoew-source-map-sweep`)
+    //    ការបាត់ token · ការបដិសេធ · ការទទួល វាស់ដោយ build ពិតក្នុង `sentry-source-maps.test.ts`
+    const mapSettings = vite.match(/\bsourcemap\s*:[^\n]*/g) || [];
+    ok(mapSettings.length === 1 && mapSettings[0].trim() === "sourcemap: SENTRY_UPLOAD ? 'hidden' : false,"
+        && /const SENTRY_UPLOAD = sentryUploadForBuild\(process\.env, readAppVersion\(\)\);/.test(vite)
+        && /\.\.\.sentrySourceMapPlugins\(SENTRY_UPLOAD\)/.test(vite),
+        'vite.config ៖ គ្មាន token Sentry ➜ `sourcemap: false`; មាន ➜ `hidden` ហើយលុបមុន publish', mapSettings.join(' · '));
     ok(!/envPrefix\s*:/.test(vite) && !/loadEnv\s*\(/.test(vite), 'vite.config ៖ គ្មាន `envPrefix`/`loadEnv` (env ផ្សេងក្រៅ VITE_* មិនចូល bundle)');
     const DEFINE_ALLOW = ['__APP_VERSION__', '__CACHE_VERSION__', '__FCM_CONFIGURED__', '__CORE_SHELL__', '__OPTIONAL_SHELL__', '__BACKEND_SHELL__', '__ZTO_PALM_EDGE_ORIGIN__'];
     const defineKeys = [];
@@ -596,7 +602,7 @@ console.log('\n== ជ. bundle ផលិតកម្មពិត (vite build ➜ 
 // ⛔ ការវាស់ប្រភពមិនឃើញអ្វីដែល build បញ្ចូល (define · env · plugin · vendor) ➜ build ពិតរាល់ដង (≈ ២ វិនាទី) មិនពឹង `ZoeW/dist` ដែលនៅសល់
 const AUDIT_BRIDGE_MARKERS = ['__auditRebind', 'zoew-audit-rebind'];
 const SERVER_ONLY_IN_BUNDLE = ['SUPABASE_SERVICE_ROLE_KEY', 'ZOE_SECRET_KEY', 'NETLIFY_AUTH_TOKEN', 'ZTO_PROXY_KEY', 'ZTO_PROXY_KEYS', 'ZTO_COOKIE',
-    'VAPID_PRIVATE_KEY', 'ZOEW_KEYSTORE_PASSWORD', 'ZOE_BACKUP_PASSPHRASE', 'ZOE_RELEASES_TOKEN'];
+    'VAPID_PRIVATE_KEY', 'ZOEW_KEYSTORE_PASSWORD', 'ZOE_BACKUP_PASSPHRASE', 'ZOE_RELEASES_TOKEN', 'SENTRY_AUTH_TOKEN'];
 function bundleProblems(files) {
     const p = [];
     for (const f of files) {

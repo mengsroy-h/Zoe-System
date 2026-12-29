@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, statSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { ztoPalmEdgeOriginFromEnv } from './src/platform/zto-palm-edge-origin';
+import { sentrySourceMapPlugins, sentryUploadForBuild } from './scripts/sentry-source-maps';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 
@@ -128,10 +129,11 @@ function auditRebindPlugin(): Plugin {
 }
 
 const AUDIT_BUILD = process.env.VITE_EXPOSE_GLOBALS === '1';
+const SENTRY_UPLOAD = sentryUploadForBuild(process.env, readAppVersion());
 
 export default defineConfig({
     base: './',
-    plugins: [react(), serviceWorkerPlugin(), ...(AUDIT_BUILD ? [auditRebindPlugin()] : [])],
+    plugins: [react(), serviceWorkerPlugin(), ...(AUDIT_BUILD ? [auditRebindPlugin()] : []), ...sentrySourceMapPlugins(SENTRY_UPLOAD)],
     resolve: {
         alias: { '@': path.resolve(ROOT, 'src') }
     },
@@ -148,7 +150,7 @@ export default defineConfig({
         assetsInlineLimit: 0,
         cssCodeSplit: false,
         cssMinify: 'esbuild',
-        sourcemap: false,
+        sourcemap: SENTRY_UPLOAD ? 'hidden' : false,
         modulePreload: { polyfill: false },
         rolldownOptions: {
             output: {

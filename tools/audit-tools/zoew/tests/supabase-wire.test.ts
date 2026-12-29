@@ -19,7 +19,12 @@ describe('មុខអានចម្លើយ Supabase', () => {
         ['null', null], ['អត្ថបទ', 'x'], ['array', []], ['គ្មាន rows', { seq: 1 }], ['rows មិនមែន array', { seq: 1, rows: {} }],
         ['seq ជាអក្សរ', { seq: '1', rows: [] }], ['seq អវិជ្ជមាន', { seq: -1, rows: [] }], ['seq លើសចំនួនគត់សុវត្ថិភាព', { seq: 2 ** 53, rows: [] }],
         ['ជួរគ្មាន key', { seq: 1, rows: [{ r: 'a', v: 1, s: 1 }] }], ['ជួរគ្មាន seq', { seq: 1, rows: [{ r: 'a', k: 'b', v: 1 }] }],
-        ['ជួរ null', { seq: 1, rows: [null] }]
+        ['ជួរ null', { seq: 1, rows: [null] }],
+        ['ជួរជា array', { rows: [['zoew_history', 'a', 1]], seq: 1 }],
+        ['s អវិជ្ជមាន', { rows: [{ r: 'zoew_history', k: 'a', v: {}, s: -1 }], seq: 1 }],
+        ['s មានក្បៀស', { rows: [{ r: 'zoew_history', k: 'a', v: {}, s: 1.5 }], seq: 1 }],
+        ['s លើសចំនួនគត់', { rows: [{ r: 'zoew_history', k: 'a', v: {}, s: JSON.parse('1e999') }], seq: 1 }],
+        ['ជួរទី 2 ខូច', { rows: [{ r: 'zoew_history', k: 'a', v: {}, s: 1 }, { r: 'zoew_history', k: 'b', v: {}, s: '2' }], seq: 2 }]
     ])('pull ៖ %s ➜ bad_response', (_name, value) => {
         expect(code(() => readPullReply(value))).toBe('bad_response');
     });

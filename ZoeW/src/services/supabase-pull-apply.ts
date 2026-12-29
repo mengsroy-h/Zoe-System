@@ -28,7 +28,7 @@ export function createPullApply(live: LiveState, tools: PullTools) {
             live.pullStageAbove = typeof res.head === 'number' && Number.isFinite(res.head) ? Math.max(res.seq, res.head) : res.seq;
         }
         const target = live.pullStage || server;
-        const updates: Array<PullRow & { v: SbNode }> = [];
+        const updates: Array<{ r: string; k: string; v: SbNode; s: number }> = [];
         for (const row of res.rows) {
             let value = row.v === undefined ? null : row.v;
             if (Object.prototype.hasOwnProperty.call(row, 'd')) {
@@ -42,7 +42,7 @@ export function createPullApply(live: LiveState, tools: PullTools) {
                     value = setAt(value, patch.p, patch.v);
                 }
             }
-            updates.push({ ...row, v: value });
+            updates.push({ r: row.r, k: row.k, v: value, s: row.s });
         }
         for (const row of updates) putDocIn(target, row.r, row.k, row.v, row.s);
         if (live.pullStage && !res.more) {

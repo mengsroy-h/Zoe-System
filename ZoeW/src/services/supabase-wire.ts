@@ -19,11 +19,18 @@ export function isReplyDoc(value: unknown): value is SupabaseReplyDoc {
         && (value.s === undefined || value.s === null || typeof value.s === 'number');
 }
 
-function isPullRow(value: unknown): value is PullRow {
-    return isRecord(value) && typeof value.r === 'string' && typeof value.k === 'string' && isSeq(value.s) && (value.v === undefined || isNode(value.v));
+const MAX_SEQ = Number.MAX_SAFE_INTEGER;
+
+type WireRow = { r?: unknown; k?: unknown; s?: unknown } | null | undefined;
+
+function arePullRows(rows: WireRow[]): rows is PullRow[] {
+    for (const row of rows) {
+        if (!row || typeof row.r !== 'string' || typeof row.k !== 'string' || typeof row.s !== 'number' || !(row.s >= 0 && row.s <= MAX_SEQ) || row.s % 1 !== 0) return false;
+    }
+    return true;
 }
 
-const isPullReply = (value: unknown): value is PullReply => isRecord(value) && Array.isArray(value.rows) && isSeq(value.seq) && value.rows.every(isPullRow);
+const isPullReply = (value: unknown): value is PullReply => isRecord(value) && Array.isArray(value.rows) && isSeq(value.seq) && arePullRows(value.rows);
 
 export function readPullReply(value: unknown): PullReply {
     if (!isPullReply(value)) throw unreadable('bad pull response');

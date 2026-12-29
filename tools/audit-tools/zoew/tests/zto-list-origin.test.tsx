@@ -73,6 +73,6 @@ describe('A746 ៖ 📥 បញ្ចូលបញ្ជីរាប់ពេល�
 
 beforeEach(() => {
     resetServerClock();
-    acceptServerClockOffset(1, { epochMs: Date.now(), wallMs: Date.now(), monotonicMs: performance.now() }, false);
+    acceptServerClockOffset(1, { epochMs: Date.now(), wallMs: Date.now(), monotonicMs: performance.now() } as any, false);
 });
 afterEach(() => resetServerClock());

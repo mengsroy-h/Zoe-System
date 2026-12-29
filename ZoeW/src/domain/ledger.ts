@@ -8,7 +8,7 @@ import type { LedgerBucketView, LedgerDeduction, LedgerDeductionInput, LedgerDed
 
 type LedgerValue = number | string | null | undefined;
 type LedgerRecord = LedgerBucketView | null | undefined;
-type LedgerMap = Partial<Record<string, LedgerBucketView>>;
+export type LedgerMap = Partial<Record<string, LedgerBucketView>>;
 type LedgerNode = LedgerBucketView | LedgerMap;
 type LedgerRing = Record<string, number>;
 type LedgerTokens = readonly string[] | null | undefined;

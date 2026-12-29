@@ -320,7 +320,7 @@ it.each(['queued', 'cancelled'])('legacy %s intent៖ unsent recover ដោយ I
     loseFirst = false;
     rejectUncertain = false;
     const row = { v: 1, scope: SCOPE, topic: TOPIC, stage, uncertain: stage === 'cancelled', opId: 'legacy_intent_12345678901234', sentAfter: stage === 'queued' ? 0 : START - 1000, ops: [{ k: 'set', p: ['zoew_settings', 'exchange_rate'], v: 4200 }] };
-    expect(journal.put(row)).toBe(true);
+    expect(journal.put(row as any)).toBe(true);
     const db = open();
     await turn();
     if (stage === 'queued') {
@@ -339,8 +339,8 @@ it('partial discard រាប់តែ durable cancellation និងរក្�
     loseFirst = false;
     rejectUncertain = false;
     const row = { v: 1, writeProtocol: 2, scope: SCOPE, topic: TOPIC, stage: 'unresolved', uncertain: true, opId: 'failed_discard_123456789012', sentAfter: START, ops: [{ k: 'set', p: ['zoew_settings', 'exchange_rate'], v: 4100 }] };
-    expect(journal.put(row)).toBe(true);
-    expect(journal.put({ ...row, opId: 'success_discard_12345678901' })).toBe(true);
+    expect(journal.put(row as any)).toBe(true);
+    expect(journal.put({ ...row, opId: 'success_discard_12345678901' } as any)).toBe(true);
     const db = open();
     await turn();
     expect(db.recoveryState().blocked).toBe(2);
@@ -463,7 +463,7 @@ it('scope ថ្មី blocked ក៏មិនលុប old-scope HOLD ពេល
     rejectUncertain = false;
     const nextScope = 'synthetic-project|other-user';
     const foreign = { v: 1, writeProtocol: 2, scope: nextScope, topic: TOPIC, stage: 'unresolved', opId: 'other_scope_123456789012345', sentAfter: 0, ops: [{ k: 'set', p: ['zoew_settings', 'exchange_rate'], v: 4100 }] };
-    expect(journal.put(foreign)).toBe(true);
+    expect(journal.put(foreign as any)).toBe(true);
     pausePull = true;
     const db = open();
     const outcome = db.set(db.ref('zoew_settings/exchange_rate'), 4180).catch((e: any) => e);
@@ -701,7 +701,7 @@ it('C08 unknown callback ក្រោយ same-ID known-unsent callback មិន
 
 
 it.each([['within',SB_OP_REPLAY_SAFE_MS-1],['expired',SB_OP_REPLAY_SAFE_MS+1]] as const)('C04 legacy queued+uncertain setting evidence %s រក្សា HOLD ដោយមិនផ្ញើ',async(_kind,age)=>{
- const row={v:1,scope:SCOPE,topic:TOPIC,opId:'legacy_uncertain_setting_123456789',stage:'queued',uncertain:true,sentAfter:START,ops:[{k:'set',p:['zoew_settings','exchange_rate'],v:4180}]};expect(journal.put(row)).toBe(true);
+ const row={v:1,scope:SCOPE,topic:TOPIC,opId:'legacy_uncertain_setting_123456789',stage:'queued',uncertain:true,sentAfter:START,ops:[{k:'set',p:['zoew_settings','exchange_rate'],v:4180}]};expect(journal.put(row as any)).toBe(true);
  serverNow=START+age;vi.setSystemTime(serverNow);loseFirst=false;rejectUncertain=false;const db=open();await turn();
  expect(writes,'legacy uncertain evidence cannot be admitted by a new wire protocol').toEqual([]);expect(server).toEqual({});expect(db.recoveryState().blocked).toBeGreaterThan(0);expect(journal.list(SCOPE,TOPIC)).toEqual([row]);
 });

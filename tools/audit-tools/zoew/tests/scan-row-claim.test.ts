@@ -120,17 +120,17 @@ function makeNative() {
         const run: any = raw[name];
         (raw as any)[name] = (ref: any, ...rest: any[]) => traced(name, ref.path, () => run(ref, ...rest));
     }
-    const sdk = withTransactionOutcomeResolution(raw);
-    sdk.getAuth(app); sdk.getDatabase(app);
+    const sdk = withTransactionOutcomeResolution(raw as any);
+    sdk.getAuth(app as any); sdk.getDatabase(app as any);
     Object.assign(firebaseState, { firebaseConfig: app.options, fb: sdk, auth, db, isDatabaseInitialized: true,
         isInitializingFirebase: false, firebaseSdkUnavailable: false, isDatabaseConnected: true,
         serverClockTrusted: true, sessionExpiryCheck: 'live', authLoginOperation: null, dbLivenessProbe: Promise.resolve(null) });
     acceptFixtureSession();
-    firebaseState.dbRefHistory = sdk.ref(db, H);
-    firebaseState.dbRefDailyRevenue = sdk.ref(db, D);
-    firebaseState.dbRefMonthlyRevenue = sdk.ref(db, M);
-    firebaseState.dbRefDailyCollected = sdk.ref(db, 'zoew_daily_collected_cod_dod');
-    firebaseState.dbRefDailyPickup = sdk.ref(db, 'zoew_daily_pickup_cod_dod');
+    firebaseState.dbRefHistory = sdk.ref(db as any, H);
+    firebaseState.dbRefDailyRevenue = sdk.ref(db as any, D);
+    firebaseState.dbRefMonthlyRevenue = sdk.ref(db as any, M);
+    firebaseState.dbRefDailyCollected = sdk.ref(db as any, 'zoew_daily_collected_cod_dod');
+    firebaseState.dbRefDailyPickup = sdk.ref(db as any, 'zoew_daily_pickup_cod_dod');
     const result = { sdk, db, app };
     applications.push(result);
     return result;
@@ -348,13 +348,13 @@ it('A756 ៖ សម្អាត claim ចាស់ ៖ លុបតែ claim ម
     const app = makeNative();
     const keys = ['2026-10-24_o_1', '2026-10-23_c_2', '2026-10-22_o_3', '2026-10-21_o_4', '2026-10-14_c_5', 'junk'];
     for (const key of keys) put(C + '/' + key, 'id_x');
-    expect(await sweepScanRowClaims(app.sdk, app.db, () => false, '2026-10-24'), 'ម៉ោងមិនទុកចិត្ត ឬប្តូរហាង ➜ មិនលុប').toBe(0);
+    expect(await sweepScanRowClaims(app.sdk, app.db as any, () => false, '2026-10-24'), 'ម៉ោងមិនទុកចិត្ត ឬប្តូរហាង ➜ មិនលុប').toBe(0);
     expect(Object.keys(get(C))).toHaveLength(keys.length);
-    expect(await sweepScanRowClaims(app.sdk, app.db, () => true, '2026-10-24')).toBe(2);
+    expect(await sweepScanRowClaims(app.sdk, app.db as any, () => true, '2026-10-24')).toBe(2);
     expect(Object.keys(get(C)).sort()).toEqual(['2026-10-22_o_3', '2026-10-23_c_2', '2026-10-24_o_1', 'junk']);
     put(C + '/2026-10-01_o_9', 'id_x');
-    expect(await sweepScanRowClaims(app.sdk, app.db, () => true, '2026-10-24'), 'ថ្ងៃដដែល ➜ មិនរត់ម្តងទៀត').toBe(0);
-    expect(await sweepScanRowClaims(app.sdk, app.db, () => true, 'bad-date')).toBe(0);
+    expect(await sweepScanRowClaims(app.sdk, app.db as any, () => true, '2026-10-24'), 'ថ្ងៃដដែល ➜ មិនរត់ម្តងទៀត').toBe(0);
+    expect(await sweepScanRowClaims(app.sdk, app.db as any, () => true, 'bad-date')).toBe(0);
 });
 
 it('A756 ៖ ការសម្អាតតាមកាលវិភាគរបស់ App លុប claim ចាស់ពិត · នាឡិកាមិនទាន់ទុកចិត្ត ➜ មិនលុប', async () => {
@@ -376,8 +376,8 @@ it('A756 ៖ key claim ៖ តួអក្សរហាមក្នុង key ត
     expect(scanRowClaimKey('2026-10-24', 'គ្មានលេខ', false)).toBeNull();
     expect(scanRowClaimKey('2026-10-24', '9'.repeat(80), false)).toBeNull();
     expect(scanRowClaimKey('24/10/2026', '012', false)).toBeNull();
-    expect(scanRowClaimsUsable({ __supabase: true, runTransaction() {}, ref() {} })).toBe(false);
-    expect(scanRowClaimsUsable({ runTransaction() {}, ref() {} })).toBe(true);
+    expect(scanRowClaimsUsable({ __supabase: true, runTransaction() {}, ref() {} } as any)).toBe(false);
+    expect(scanRowClaimsUsable({ runTransaction() {}, ref() {} } as any)).toBe(true);
 });
 
 // A1003 ៖ ជួរភ្ញៀវមាននៅលើអេក្រង់រួច តែឧបករណ៍ផ្សេងកំពុងបញ្ចប់ការងារលើវា ➜ រង់ចាំខ្លី ហើយរក្សាទុក។
@@ -407,7 +407,7 @@ it('A1003 ៖ ឧបករណ៍ផ្សេងចាប់ជួរនោះរ
             grabbed = true; put(H + '/id_seen_row/scanPending', OTHER_SCAN);
             setTimeout(() => put(H + '/id_seen_row/scanPending', null), 500);
         }
-        return run(ref, ...rest);
+        return (run as any)(ref, ...rest);
     } }));
     await expect(addOrUpdateEntry(CODE, PHONE, 5, 0, 'B', NOW, 0)).resolves.toBe(true);
     expect(grabbed).toBe(true);

@@ -77,7 +77,7 @@ describe('Firebase ៖ replay ពេលបើក App ត្រជាក់ (គ�
                 return { committed: true, snapshot: { val: () => copy(next) } };
             }
         };
-        const sdk = withTransactionOutcomeResolution(raw); sdk.getAuth(app); sdk.getDatabase(app);
+        const sdk = withTransactionOutcomeResolution(raw as any); sdk.getAuth(app as any); sdk.getDatabase(app as any);
         Object.assign(firebaseState, { firebaseConfig: app.options, fb: sdk, auth, db, isDatabaseInitialized: true, isInitializingFirebase: false,
             firebaseSdkUnavailable: false, isDatabaseConnected: true, serverClockTrusted: true, sessionExpiryCheck: 'live', authLoginOperation: null });
         localStorage.setItem('zoew_firebase_config', JSON.stringify(app.options));

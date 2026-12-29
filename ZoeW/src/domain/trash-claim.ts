@@ -15,7 +15,7 @@ type TrashClaimOwner = ReturnType<typeof trashClaimOwner>;
 type TrashClaimRecord = { itemId: string; token: string; scope?: string; page?: string; locked?: boolean };
 type RowUpdater = ((item: ParcelRow | null) => ParcelRow | null | undefined) & { txOutcomeWitness?: (server: ParcelRow | null) => 'applied' | 'not-applied' | 'unknown' };
 type ClaimedCode = string | undefined;
-type TrashClaimOutcome = { state: 'claimed' | 'busy' | 'idle' | 'none' | 'failed' | 'stale'; codes: ClaimedCode[]; blocked?: boolean; reason?: string; source?: ParcelRow; error?: unknown };
+type TrashClaimOutcome = { state: 'claimed' | 'busy' | 'idle' | 'none' | 'failed' | 'stale'; codes: ClaimedCode[]; blocked?: boolean; reason?: string; source?: ParcelRow | null; error?: unknown };
 
 export function trashClaimPolicy() {
     return { staleMs: 24 * 60 * 60 * 1000, refreshMs: 60 * 60 * 1000, futureMs: 10 * 60 * 1000, storeKey: 'zoew_trash_claims_v2', storeMax: 200 };

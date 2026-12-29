@@ -100,7 +100,7 @@ describe('Firebase ៖ anchor ដែល App បិទកណ្តាលផ្ល
             return Promise.resolve({ committed: v !== undefined, snapshot: { val: () => (v === undefined ? w.get(p) : v) } });
         });
         const later = await verdictOf(second.sdk.set(second.sdk.ref(second.db, 'zoew_settings/exchange_rate'), 4300));
-        return { later, blocked: nativeWriteRecoveryState(second.db).blocked, journalRows: journalRows().length };
+        return { later, blocked: nativeWriteRecoveryState(second.db as any).blocked, journalRows: journalRows().length };
     }
     async function anchorThenCrash(w: any, daily: boolean, locks: boolean, meanwhile?: (run: any) => Promise<void>) {
         vi.stubGlobal('navigator', { ...globalThis.navigator, onLine: true, ...(locks ? { locks: webLocks } : {}) });

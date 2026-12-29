@@ -24,7 +24,7 @@ function lab(update: any) {
     const db = { app };
     const raw = { getAuth: () => auth, getDatabase: () => db, ref: (_db: any, path = '') => ({ toString: () => host + '/' + path }),
         update, set: update, runTransaction: vi.fn(), deleteApp: async () => {} };
-    const sdk = withTransactionOutcomeResolution(raw); sdk.getAuth(app); sdk.getDatabase(app);
+    const sdk = withTransactionOutcomeResolution(raw as any); sdk.getAuth(app as any); sdk.getDatabase(app as any);
     Object.assign(firebaseState, { firebaseConfig: app.options, fb: sdk, auth, db, isDatabaseInitialized: true,
         isInitializingFirebase: false, firebaseSdkUnavailable: false, isDatabaseConnected: true, sessionExpiryCheck: 'live', authLoginOperation: null });
     appLocalStore.setItem('zoew_firebase_config', JSON.stringify(app.options));
@@ -52,16 +52,16 @@ it('a lost acknowledgement whose resend the receipt rule refuses ➜ the write c
         for (const [path, v] of Object.entries(value)) tree[path] = path.startsWith('zoew_write_receipts/') ? { ...(v as any), at: 1 } : v;
         throw denied();
     }));
-    const verdict = await verdictOf(native.sdk.update(native.sdk.ref(native.db, 'zoew_scan_history_cod_dod'), { row1: rowOf('012000111') }));
-    expect({ verdict, rows: records().length, blocked: nativeWriteRecoveryState(native.db).blocked, onServer: tree['zoew_scan_history_cod_dod/row1']?.phone })
+    const verdict = await verdictOf(native.sdk.update(native.sdk.ref(native.db as any, 'zoew_scan_history_cod_dod'), { row1: rowOf('012000111') }));
+    expect({ verdict, rows: records().length, blocked: nativeWriteRecoveryState(native.db as any).blocked, onServer: tree['zoew_scan_history_cod_dod/row1']?.phone })
         .toEqual({ verdict: 'sent', rows: 0, blocked: 0, onServer: '012000111' });
 });
 
 it('control ៖ rules that refuse the receipt (nothing applied) ➜ refused · row dropped · nothing blocked', async () => {
     server();
     const native = lab(vi.fn(async () => { throw denied(); }));
-    const verdict = await verdictOf(native.sdk.update(native.sdk.ref(native.db, 'zoew_scan_history_cod_dod'), { row1: rowOf('012000111') }));
-    expect({ verdict, rows: records().length, blocked: nativeWriteRecoveryState(native.db).blocked }).toEqual({ verdict: 'PERMISSION_DENIED', rows: 0, blocked: 0 });
+    const verdict = await verdictOf(native.sdk.update(native.sdk.ref(native.db as any, 'zoew_scan_history_cod_dod'), { row1: rowOf('012000111') }));
+    expect({ verdict, rows: records().length, blocked: nativeWriteRecoveryState(native.db as any).blocked }).toEqual({ verdict: 'PERMISSION_DENIED', rows: 0, blocked: 0 });
 });
 
 it('control ៖ a receipt of another payload under the same id is never ours ➜ refused', async () => {
@@ -70,14 +70,14 @@ it('control ៖ a receipt of another payload under the same id is never ours ➜
         for (const path of Object.keys(value)) if (path.startsWith('zoew_write_receipts/')) tree[path] = { uid: 'A', at: 1, hash: 'f'.repeat(64) };
         throw denied();
     }));
-    const verdict = await verdictOf(native.sdk.update(native.sdk.ref(native.db, 'zoew_scan_history_cod_dod'), { row1: rowOf('012000111') }));
+    const verdict = await verdictOf(native.sdk.update(native.sdk.ref(native.db as any, 'zoew_scan_history_cod_dod'), { row1: rowOf('012000111') }));
     expect({ verdict, rows: records().length }).toEqual({ verdict: 'PERMISSION_DENIED', rows: 0 });
 });
 
 it('a refusal whose receipt read fails on the network ➜ outcome unknown · the row stays for recovery (never a refusal that rolls back an applied write)', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Failed to fetch'); }));
     const native = lab(vi.fn(async () => { throw denied(); }));
-    const failure = await native.sdk.update(native.sdk.ref(native.db, 'zoew_scan_history_cod_dod'), { row1: rowOf('012000111') }).then(() => null, (e: any) => e);
+    const failure = await native.sdk.update(native.sdk.ref(native.db as any, 'zoew_scan_history_cod_dod'), { row1: rowOf('012000111') }).then(() => null, (e: any) => e);
     expect({ code: failure?.code, txOutcome: failure?.txOutcome, rows: records().length }).toEqual({ code: 'write_outcome_unknown', txOutcome: 'unknown', rows: 1 });
 });
 
@@ -94,11 +94,11 @@ it('a refusal whose receipt was unreadable, then absent once the network returns
         if (sends === 1) throw denied();
         for (const [path, v] of Object.entries(value)) tree[path] = path.startsWith('zoew_write_receipts/') ? { ...(v as any), at: 1 } : v;
     }));
-    const failure = await native.sdk.update(native.sdk.ref(native.db, 'zoew_scan_history_cod_dod'), { row1: rowOf('012000111') }).then(() => null, (e: any) => e);
+    const failure = await native.sdk.update(native.sdk.ref(native.db as any, 'zoew_scan_history_cod_dod'), { row1: rowOf('012000111') }).then(() => null, (e: any) => e);
     expect({ code: failure?.code, rows: records().length }, 'precondition').toEqual({ code: 'write_outcome_unknown', rows: 1 });
     online = true;
-    await native.sdk.retryWriteRecovery(native.db);
-    expect({ sends, onServer: tree['zoew_scan_history_cod_dod/row1'] ?? null, rows: records().length, blocked: nativeWriteRecoveryState(native.db).blocked })
+    await native.sdk.retryWriteRecovery(native.db as any);
+    expect({ sends, onServer: tree['zoew_scan_history_cod_dod/row1'] ?? null, rows: records().length, blocked: nativeWriteRecoveryState(native.db as any).blocked })
         .toEqual({ sends: 1, onServer: null, rows: 0, blocked: 0 });
 });
 
@@ -113,11 +113,11 @@ it('control ៖ the same unreadable refusal whose receipt turns out ours (an ear
         for (const [path, v] of Object.entries(value)) tree[path] = path.startsWith('zoew_write_receipts/') ? { ...(v as any), at: 1 } : v;
         throw denied();
     }));
-    const failure = await native.sdk.update(native.sdk.ref(native.db, 'zoew_scan_history_cod_dod'), { row1: rowOf('012000111') }).then(() => null, (e: any) => e);
+    const failure = await native.sdk.update(native.sdk.ref(native.db as any, 'zoew_scan_history_cod_dod'), { row1: rowOf('012000111') }).then(() => null, (e: any) => e);
     expect({ code: failure?.code, rows: records().length }, 'precondition').toEqual({ code: 'write_outcome_unknown', rows: 1 });
     online = true;
-    await native.sdk.retryWriteRecovery(native.db);
-    expect({ sends, onServer: tree['zoew_scan_history_cod_dod/row1']?.phone, rows: records().length, blocked: nativeWriteRecoveryState(native.db).blocked })
+    await native.sdk.retryWriteRecovery(native.db as any);
+    expect({ sends, onServer: tree['zoew_scan_history_cod_dod/row1']?.phone, rows: records().length, blocked: nativeWriteRecoveryState(native.db as any).blocked })
         .toEqual({ sends: 1, onServer: '012000111', rows: 0, blocked: 0 });
 });
 
@@ -131,7 +131,7 @@ it('control ៖ a row whose send never reached the server (journaled, then the A
     const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(ops)));
     const hash = Array.from(new Uint8Array(bytes), (n) => n.toString(16).padStart(2, '0')).join('');
     expect(records().length, 'precondition').toBe(0);
-    expect(createLocalWriteJournal().put({ v: 1, scope, topic: 'firebase', opId: 'native_resend0000000009', sentAfter: 0, stage: 'sent', queuedAt: getServerNow(), ops, hash }), 'precondition').toBe(true);
-    await native.sdk.retryWriteRecovery(native.db);
+    expect(createLocalWriteJournal().put({ v: 1, scope, topic: 'firebase', opId: 'native_resend0000000009', sentAfter: 0, stage: 'sent', queuedAt: getServerNow(), ops, hash } as any), 'precondition').toBe(true);
+    await native.sdk.retryWriteRecovery(native.db as any);
     expect({ onServer: tree['zoew_scan_history_cod_dod/row9']?.phone, rows: records().length }).toEqual({ onServer: '012000999', rows: 0 });
 });

@@ -254,7 +254,7 @@ describe.each(matrix)('$backend $mode៖ ស្កេន Lookup ទល់នឹ�
         const at = NOW + 3 * HOUR;
         establishTime(at);
         expect(clock.acceptServerClockOffset(0, Object.freeze({ epochMs: at - 1000, estimateEpochMs: at,
-            uncertaintyMs: 2000, wallMs: Date.now(), monotonicMs: performance.now() }), false)).toBe(true);
+            uncertaintyMs: 2000, wallMs: Date.now(), monotonicMs: performance.now() }) as any, false)).toBe(true);
         firebaseState.sessionExpiryCheck = 'live';
         for (const item of [...dataState.scanHistory]) await claimAndCleanupItem(item.id, 'close'); sync();
         expect(codes(H)).toEqual([CODE, SECOND]); expect(codes(T)).toEqual([]); expectMoney(2);

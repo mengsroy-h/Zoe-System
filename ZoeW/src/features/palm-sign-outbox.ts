@@ -13,6 +13,7 @@ import { noteZtoPalmSessionRejected } from './zto-palm-login';
 import { dbOp, fetchWithTimeout } from '../services/network';
 import { PALM_KEY_REFUSED_TEXT, endpoint, failureMessage, headersFor, palmKeyRefused, palmSignConfigKey, palmSignConnectionKey, palmSignConnectionKeyNow, recordPalmSignResult, requestPalmSignWithConfirmation } from '../services/palm-sign-transport';
 import { addSignJob, listSignJobs, openSignJob, PALM_RESERVATION_PROTOCOL, replaceSignJob, sealSignJob, SIGN_OUTBOX_LEASE_MS, signOutboxActivity, type SignJob, type SignRecoveryCheck, type StoredSignJob } from '../services/palm-sign-outbox-store';
+import type { DeletedParcelRow } from '../domain/parcel';
 import type { LifecycleScope } from '../app/lifecycle/scope';
 import { askInApp } from '../ui/ask';
 import { showToast } from '../ui/toast';
@@ -390,7 +391,7 @@ async function checkTrashedParent(op: NonNullable<ReturnType<typeof context>>, v
                 && !item.restoreClaim && !item.restoreClaimId && !item.restoreClaimToken;
             const deleted = await readTrash();
             if (current() && sameTrash(deleted)) {
-                const history = await cleanupHistoryForRecovery(job.itemId, deleted, database);
+                const history = await cleanupHistoryForRecovery(job.itemId, deleted as DeletedParcelRow & { id: string }, database);
                 if (current() && history && !history.some(item => item.barcodes?.some(barcode => barcode.code === job.code))
                     && sameTrash(await readTrash()) && current() && firebaseState.isDatabaseConnected
                     && await retainSignedJob(op, value, { at: Date.now(), signed: true, photoVerified: true, statusChecked: true, signedStatusVerified: true })) {

@@ -18,8 +18,8 @@ export function reportPalmSignRefusal(refusal: PalmSignRefusal) {
     const reason = typeof refusal.reason === 'string' && REASON.test(refusal.reason) ? refusal.reason : undefined;
     const extra: Record<string, unknown> = { zone: 'palm-sign', context: 'palm sign ' + refusal.stage, stage: refusal.stage, code, version: APP_VERSION };
     if (reason) extra.reason = reason;
-    if (Number.isInteger(refusal.status) && refusal.status! >= 100 && refusal.status! < 600) extra.httpStatus = refusal.status;
-    if (Number.isInteger(refusal.attempts) && refusal.attempts! >= 0) extra.attempts = Math.min(refusal.attempts!, 50);
+    if (Number.isInteger(refusal.status) && refusal.status >= 100 && refusal.status < 600) extra.httpStatus = refusal.status;
+    if (Number.isInteger(refusal.attempts) && refusal.attempts >= 0) extra.attempts = Math.min(refusal.attempts, 50);
     const queued = minutesBucket(refusal.queuedMs);
     if (queued !== undefined) extra.queuedMinutes = queued;
     try { errors.capture(new Error('ZTO Palm Sign refused: ' + code + (reason ? ' · ' + reason : '')), extra); } catch {}

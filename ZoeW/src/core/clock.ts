@@ -2,7 +2,9 @@ import { firebaseState } from './state';
 
 export const PICKUP_DATE_KEY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
-export const pendingHistoryPatches = new Map();
+export type PendingHistoryPatch = { fields: Record<string, unknown>; previousFields: Record<string, unknown> | null; successToast: string; attempts: number };
+
+export const pendingHistoryPatches = new Map<string, PendingHistoryPatch>();
 
 export const HISTORY_PATCH_RETRY_MAX = 5;
 
@@ -135,7 +137,7 @@ export function resetServerClock() {
     firebaseState.serverTimeOffsetMs = 0;
 }
 
-export function acceptServerClockOffset(offsetMs, sample, initial) {
+export function acceptServerClockOffset(offsetMs: number, sample: ZoeServerTimeSample | null | undefined, initial?: boolean) {
     if (!Number.isFinite(offsetMs) || (!(sample && Object.isFrozen(sample)) && !serverClockOffsetIsFromServer(offsetMs))) return false;
     if (sample !== null && sample !== undefined && (typeof sample !== 'object' || Array.isArray(sample))) return false;
     const uncertaintyMs = sample?.uncertaintyMs === undefined ? 0 : sample.uncertaintyMs;

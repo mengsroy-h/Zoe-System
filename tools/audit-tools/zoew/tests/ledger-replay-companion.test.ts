@@ -44,13 +44,13 @@ function lab(transaction: any, update: any = vi.fn(async () => {})) {
     const app = { options: { databaseURL: host } }; const auth = { app, currentUser: { uid: 'A', getIdToken: async () => 'fake-token' } }; const db = { app };
     const raw = { getAuth: () => auth, getDatabase: () => db, ref: (_db: any, path = '') => ({ toString: () => host + '/' + path }),
         update, set: update, runTransaction: transaction, deleteApp: async () => {} };
-    const sdk = withTransactionOutcomeResolution(raw); sdk.getAuth(app); sdk.getDatabase(app);
+    const sdk = withTransactionOutcomeResolution(raw as any); sdk.getAuth(app as any); sdk.getDatabase(app as any);
     Object.assign(firebaseState, { firebaseConfig: app.options, fb: sdk, auth, db, isDatabaseInitialized: true,
         isInitializingFirebase: false, firebaseSdkUnavailable: false, isDatabaseConnected: true, serverClockTrusted: true, sessionExpiryCheck: 'live', authLoginOperation: null });
     localStorage.setItem('zoew_firebase_config', JSON.stringify(app.options));
     acceptFixtureSession();
-    firebaseState.dbRefDailyRevenue = sdk.ref(db, 'zoew_daily_revenue_cod_dod');
-    firebaseState.dbRefMonthlyRevenue = sdk.ref(db, MONTHLY);
+    firebaseState.dbRefDailyRevenue = sdk.ref(db as any, 'zoew_daily_revenue_cod_dod');
+    firebaseState.dbRefMonthlyRevenue = sdk.ref(db as any, MONTHLY);
     dataState.dailyRevenueData = { [DAY]: { codDollar: 40, dodDollar: 0, totalCount: 2 } };
     dataState.monthlyRevenueData = { [MONTH]: { codDollar: 40, dodDollar: 0, totalCount: 2 } };
     return { sdk, db, app };
@@ -67,7 +67,7 @@ async function queueDelta(cod: number, companion: any) {
     addRevenueToDailyAndMonthlyRecord(DAY, cod, 0, 0, companion);
     await vi.waitFor(() => expect(records()).toHaveLength(2)); await turn();
     const saved = records();
-    await first.sdk.deleteApp(first.app);
+    await first.sdk.deleteApp(first.app as any);
     return saved;
 }
 
@@ -160,7 +160,7 @@ it('delta ledger ចុះរួច (token ក្នុង ring) តែ barcode 
     expect(second.state.daily.codDollar).toBe(40);
     expect(second.state.months[MONTH].codDollar).toBe(40);
     expect(Object.keys(second.state.daily.ops).some(t => /^op_r/.test(t))).toBe(true);
-    await second.sdk.deleteApp(second.app);
+    await second.sdk.deleteApp(second.app as any);
     saved.forEach((r: any) => localStorage.setItem('zoew_connection_writes_v1:' + encodeURIComponent(r.scope) + ':' + encodeURIComponent(r.topic) + ':' + r.opId, JSON.stringify(r)));
     const third = boot({ [ITEM]: item(10) }, second.state.daily, second.state.months);
     const again = await settle(third);
@@ -188,7 +188,7 @@ it('delta ចុះរួច · barcode ថ្លែងតម្លៃផ្ស�
         const second = boot({ [ITEM]: serverItem }, applied, appliedMonths);
         const out = await settle(second);
         expect({ ...out, writes: second.writes.length, cod: second.state.daily.codDollar }).toEqual({ verdict: 'sent', rows: 0, blocked: 0, deferred: false, writes: 0, cod: 45 });
-        await second.sdk.deleteApp(second.app);
+        await second.sdk.deleteApp(second.app as any);
     }
 });
 
@@ -196,10 +196,10 @@ it('companion អានមិនបាន (បណ្តាញ) ➜ deferred · �
     await queueDelta(5, ledgerDeltaCompanion('item1', 'B1', 15, 0, 10, 0));
     const second = boot({ [ITEM]: new TypeError('Failed to fetch') });
     const pending = settle(second);
-    await vi.waitFor(() => expect(nativeWriteRecoveryState(second.db).deferred).toBe(true));
-    const whileDown = { rows: records().length, blocked: nativeWriteRecoveryState(second.db).blocked, writes: second.writes.length };
+    await vi.waitFor(() => expect(nativeWriteRecoveryState(second.db as any).deferred).toBe(true));
+    const whileDown = { rows: records().length, blocked: nativeWriteRecoveryState(second.db as any).blocked, writes: second.writes.length };
     expect(whileDown).toEqual({ rows: 2, blocked: 0, writes: 0 });
-    await second.sdk.deleteApp(second.app);
+    await second.sdk.deleteApp(second.app as any);
     await Promise.race([pending, new Promise(r => setTimeout(r, 50))]);
 });
 
@@ -217,9 +217,9 @@ it('⛔ ស្កេន item ថ្មីក្រៅបណ្តាញ ➜ relo
         () => new Promise(r => { pendingUpdate.push(r); }));
     addRevenueToDailyAndMonthlyRecord(DAY, 7, 0, 1, ledgerDeltaCompanion('item9', 'B9', 7, 0));
     await vi.waitFor(() => expect(records()).toHaveLength(2)); await turn();
-    first.sdk.update(first.sdk.ref(first.db, 'zoew_scan_history_cod_dod'), { item9: { id: 'item9', phone: '012000999', scanDate: DAY, barcodes: [{ code: 'B9', cod: 7, dod: 0 }] } }).catch(() => {});
+    first.sdk.update(first.sdk.ref(first.db as any, 'zoew_scan_history_cod_dod'), { item9: { id: 'item9', phone: '012000999', scanDate: DAY, barcodes: [{ code: 'B9', cod: 7, dod: 0 }] } }).catch(() => {});
     await vi.waitFor(() => expect(records()).toHaveLength(3)); await turn();
-    await first.sdk.deleteApp(first.app);
+    await first.sdk.deleteApp(first.app as any);
     const server: Record<string, any> = {};
     vi.stubGlobal('fetch', async (url: string) => {
         const p = decodeURIComponent(new URL(String(url)).pathname).replace(/^\/|\.json$/g, '');
@@ -279,7 +279,7 @@ it('control ៖ barcode ដដែលក្នុងធុងសំរាម ត�
         const second = boot({ [ITEM]: item(10), [HISTORY_ROOT]: { item1: item(10) }, [TRASH_ROOT]: trash });
         const out = await settle(second);
         expect({ ...out, writes: second.writes.length, day: second.state.daily.codDollar }).toEqual({ verdict: 'sent', rows: 0, blocked: 0, deferred: false, writes: 0, day: 40 });
-        await second.sdk.deleteApp(second.app);
+        await second.sdk.deleteApp(second.app as any);
     }
 });
 
@@ -288,7 +288,7 @@ it('⛔ កែតម្លៃ ១០ ➜ ១៥ ៖ barcode រំកិលទ�
     const landed = boot({ [ITEM]: { id: 'item1', barcodes: [] }, [HISTORY_ROOT]: {}, [TRASH_ROOT]: movedTo('B1', 15, CREATED, 'remove') });
     const outLanded = await settle(landed);
     expect({ ...outLanded, day: landed.state.daily.codDollar }).toEqual({ verdict: 'sent', rows: 0, blocked: 0, deferred: false, day: 45 });
-    await landed.sdk.deleteApp(landed.app);
+    await landed.sdk.deleteApp(landed.app as any);
     const saved = await queueDelta(5, ledgerDeltaCompanion('item1', 'B1', 15, 0, 10, 0, CREATED));
     const tokens = saved.map((r: any) => r.intent.token);
     const applied = { codDollar: 45, dodDollar: 0, totalCount: 2, op: tokens[0], ops: { op_prior_day: 3, [tokens[0]]: 4 } };
@@ -318,7 +318,7 @@ it('⛔ ច្បាប់ចម្លង ៖ ឫស history និងធុង�
     addRevenueToDailyAndMonthlyRecord(DAY, 7, 0, 1, ledgerDeltaCompanion('item1', 'B8', 7, 0, undefined, undefined, CREATED));
     addRevenueToDailyAndMonthlyRecord(DAY, 9, 0, 1, ledgerDeltaCompanion('item1', 'B9', 9, 0, undefined, undefined, CREATED + 1));
     await vi.waitFor(() => expect(records()).toHaveLength(4)); await turn();
-    await first.sdk.deleteApp(first.app);
+    await first.sdk.deleteApp(first.app as any);
     const trash = { ...movedTo('B8', 7, CREATED), tr2: { ...movedTo('B9', 9, CREATED + 1).tr1, id: 'tr2' } };
     const second = boot({ [ITEM]: item(10), [HISTORY_ROOT]: { item1: item(10) }, [TRASH_ROOT]: trash });
     const reads = countRootReads();

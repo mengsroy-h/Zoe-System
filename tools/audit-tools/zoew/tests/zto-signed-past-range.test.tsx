@@ -116,6 +116,6 @@ describe('ZTO-F1 ៖ ប្រអប់បញ្ជី «ដល់ថ្ងៃ»
 
 beforeEach(() => {
     resetServerClock();
-    acceptServerClockOffset(1, { epochMs: Date.now(), wallMs: Date.now(), monotonicMs: performance.now() }, false);
+    acceptServerClockOffset(1, { epochMs: Date.now(), wallMs: Date.now(), monotonicMs: performance.now() } as any, false);
 });
 afterEach(() => resetServerClock());

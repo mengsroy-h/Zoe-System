@@ -21,7 +21,7 @@ for (const mode of ['logout', 'replacement', 'normal']) {
   it('real Firebase Auth: pending sign-in ownership after ' + mode, async () => {
     const app = apps.initializeApp({ apiKey: 'fake-audit-key', projectId: 'audit-auth' }, 'auth-race-' + mode);
     const auth = native.initializeAuth(app, { persistence: native.inMemoryPersistence });
-    const sdk = withTransactionOutcomeResolution(native);
+    const sdk = withTransactionOutcomeResolution(native as any);
     await auth.authStateReady(); native.connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
     const started = deferred<void>(); const old = deferred<Response>();
     const seen: (string | null)[] = [];
@@ -54,7 +54,7 @@ for (const mode of ['logout', 'replacement', 'normal']) {
 it('real Firebase Auth: a rejected request releases the guard and queue for a subsequent login', async () => {
   const app = apps.initializeApp({ apiKey: 'fake-audit-key', projectId: 'audit-auth' }, 'auth-race-rejected');
   const auth = native.initializeAuth(app, { persistence: native.inMemoryPersistence });
-  const sdk = withTransactionOutcomeResolution(native);
+  const sdk = withTransactionOutcomeResolution(native as any);
   await auth.authStateReady(); native.connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
   fetchResponse = async (url, init) => {
     const body = JSON.parse(String(init.body));

@@ -12,13 +12,15 @@ vi.mock('../../../../ZoeW/src/features/exchange-rate', async () => {
     const { readFileSync } = await import('node:fs'); const { firebaseState } = await import('../../../../ZoeW/src/core/state');
     const { loginBackendScope } = await import('../../../../ZoeW/src/features/login-memory');
     const { localAuthSessionCurrent, localLogoutIntent } = await import('../../../../ZoeW/src/services/local-logout-intent');
-    const src = readFileSync('src/features/exchange-rate.ts', 'utf8');
+    const { default: ts } = await import('typescript');
+    const src = ts.transpileModule(readFileSync('src/features/exchange-rate.ts', 'utf8'), { compilerOptions: { target: ts.ScriptTarget.ESNext } }).outputText;
     const body = src.slice(src.indexOf('export function captureAuthDatabaseGuard('), src.indexOf('export async function saveExchangeRate(')).replace('export ', '');
     return { captureAuthDatabaseGuard: new Function('firebaseState', 'loginBackendScope', 'localAuthSessionCurrent', 'localLogoutIntent',
         body + '; return captureAuthDatabaseGuard;')(firebaseState, loginBackendScope, localAuthSessionCurrent, localLogoutIntent) };
 });
 vi.mock('../../../../ZoeW/src/services/network', async () => {
-    const { readFileSync } = await import('node:fs'); const src = readFileSync('src/services/network.ts', 'utf8');
+    const { readFileSync } = await import('node:fs'); const { default: ts } = await import('typescript');
+    const src = ts.transpileModule(readFileSync('src/services/network.ts', 'utf8'), { compilerOptions: { target: ts.ScriptTarget.ESNext } }).outputText;
     const body = src.slice(src.indexOf('export function withTimeout('), src.indexOf('export const DB_OP_TIMEOUT_MS')).replace('export ', '');
     return { withTimeout: new Function(body + '; return withTimeout;')() };
 });

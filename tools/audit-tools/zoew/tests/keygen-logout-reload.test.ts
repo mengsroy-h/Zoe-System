@@ -104,7 +104,8 @@ it('KeyGen និង ZoeW ប្រើ factory intent ឥរិយាបថដ�
     const tree = ts.createSourceFile('local-logout-intent.ts', canonical, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
     const node = tree.statements.find((statement): statement is ts.FunctionDeclaration => ts.isFunctionDeclaration(statement) && statement.name?.text === 'createLocalLogoutIntentStore')!;
     const start = node.getChildren(tree).find(child => child.kind === ts.SyntaxKind.FunctionKeyword)!.getStart(tree);
-    expect(declarations.get('createLocalLogoutIntentStore')).toBe(canonical.slice(start, node.end));
+    const code = (text: string | undefined) => ts.transpileModule(text!, { compilerOptions: { target: ts.ScriptTarget.ESNext, moduleDetection: ts.ModuleDetectionKind.Legacy, alwaysStrict: false } }).outputText;
+    expect(code(declarations.get('createLocalLogoutIntentStore'))).toBe(code(canonical.slice(start, node.end)));
     expect(declarations.get('LOCAL_LOGOUT_INTENT_PREFIX')).toContain('zoekeygen_local_logout_v1:');
 });
 

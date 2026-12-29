@@ -135,15 +135,15 @@ function makeNative(uid = 'scan-owner') {
         onValue: (ref: any, callback: any) => { listeners.set(ref.path, callback); return () => listeners.delete(ref.path); },
         off: () => {}
     };
-    const sdk = withTransactionOutcomeResolution(raw);
-    sdk.getAuth(app); sdk.getDatabase(app);
+    const sdk = withTransactionOutcomeResolution(raw as any);
+    sdk.getAuth(app as any); sdk.getDatabase(app as any);
     Object.assign(firebaseState, { firebaseConfig: app.options, fb: sdk, auth, db, isDatabaseInitialized: true,
         isInitializingFirebase: false, firebaseSdkUnavailable: false, isDatabaseConnected: true,
         serverClockTrusted: true, sessionExpiryCheck: 'live', authLoginOperation: null, dbLivenessProbe: Promise.resolve(null) });
     acceptFixtureSession();
-    firebaseState.dbRefHistory = sdk.ref(db, H);
-    firebaseState.dbRefDailyRevenue = sdk.ref(db, D);
-    firebaseState.dbRefMonthlyRevenue = sdk.ref(db, M);
+    firebaseState.dbRefHistory = sdk.ref(db as any, H);
+    firebaseState.dbRefDailyRevenue = sdk.ref(db as any, D);
+    firebaseState.dbRefMonthlyRevenue = sdk.ref(db as any, M);
     const result = { sdk, db, app };
     applications.push(result);
     return result;
@@ -330,7 +330,7 @@ it.each(['online', 'database-connected'])('actual %s hook retries with unchanged
         firebaseState.dbRefConnected = firebaseState.fb.ref(firebaseState.db, '.info/connected');
         firebaseState.dbRefServerTimeOffset = firebaseState.fb.ref(firebaseState.db, '.info/serverTimeOffset');
         attachInfoListeners();
-        listeners.get('.info/connected')!(snapshot(native.sdk.ref(native.db, '.info/connected'), true));
+        listeners.get('.info/connected')!(snapshot(native.sdk.ref(native.db as any, '.info/connected'), true));
     }
     await vi.waitFor(() => expect(get('zoew_scan_operations/' + handle.record.id).phase).toBe('cancelled'));
     await flush(); dispose();

@@ -375,7 +375,7 @@ describe('ការកែតម្លៃដែលនៅរង់ចាំ មិ
 
     it('Supabase ៖ ស្រទាប់ផលិតកម្មឆ្លើយស្ថានភាព recovery របស់ adapter · គ្មាន journal ➜ មិនរារាំង', () => {
         const state = { blocked: 1, recovering: false, pending: 2 };
-        const fb = withConnectionOwnership({ __supabase: true }) as any;
+        const fb = withConnectionOwnership({ __supabase: true } as any) as any;
         expect(fb.recoveryState({ recoveryState: () => state })).toBe(state);
         expect(fb.recoveryState({})).toMatchObject({ blocked: 0, recovering: false });
     });

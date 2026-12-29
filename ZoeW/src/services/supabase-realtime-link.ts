@@ -2,7 +2,7 @@ export const SB_REALTIME_RETRY_STEPS_MS = [5000, 15000, 30000, 60000];
 export const SB_SELF_ECHO_GRACE_MS = 200;
 
 type RealtimeTransport = {
-    subscribe: (topic: string, onEvent: (payload: any) => void, onStatus: (status: string) => void) => () => void;
+    subscribe: (topic: string, onEvent: (payload: { seq?: unknown } | null | undefined) => void, onStatus: (status: string) => void) => () => void;
 };
 
 export type RealtimeView = {

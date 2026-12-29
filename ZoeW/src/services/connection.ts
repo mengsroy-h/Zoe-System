@@ -18,6 +18,7 @@ import { retryPendingActivation } from '../features/license';
 import { connectionFlowSnapshot } from './connection-flow';
 import { remindUnfinishedRestoresSoon } from './network';
 import { watchFirebaseWebsocket, firebaseWebsocketIsBlocked, FIREBASE_WEBSOCKET_BLOCKED_TEXT } from './firebase-websocket-observation';
+import type { BackendDatabase, BackendReference, BackendSdk, CaughtFailure } from './backend-types';
 
 export const RECONNECT_FORCE_MIN_GAP_MS = 3000;
 
@@ -149,7 +150,7 @@ export function databaseLivenessProbeAllowed() {
     return !pendingDatabaseViewsAreProgressing();
 }
 
-export function noteDatabaseLinkUnresponsive(reason?) {
+export function noteDatabaseLinkUnresponsive(reason?: string) {
     if (!firebaseState.isDatabaseConnected || (navigator.onLine as boolean) === false) return false;
     if (elapsedSince(firebaseState.lastDbLivenessCycleAt) < DB_LIVENESS_CYCLE_MIN_GAP_MS) return false;
     if (!canCycleDatabaseConnection() || !forceDatabaseReconnect()) return false;
@@ -160,31 +161,31 @@ export function noteDatabaseLinkUnresponsive(reason?) {
     return true;
 }
 
-export function probeDatabaseLiveness(reason?) {
+export function probeDatabaseLiveness(reason?: string): Promise<boolean | null> {
     if (firebaseState.dbLivenessProbe && !dbLivenessWaitOverdue(dbLivenessProbeStartedAt)) return firebaseState.dbLivenessProbe;
     firebaseState.dbLivenessProbe = null;
     if (!databaseLivenessProbeAllowed()) return Promise.resolve(null);
-    const probeDb = firebaseState.db;
-    const probeSdk = firebaseState.fb;
-    const probeConnectionRef = firebaseState.dbRefConnected;
+    const probeDb = firebaseState.db as BackendDatabase;
+    const probeSdk = firebaseState.fb as BackendSdk;
+    const probeConnectionRef = firebaseState.dbRefConnected as BackendReference;
     const probeTransportEpoch = typeof probeSdk.connectionEpoch === 'function' ? probeSdk.connectionEpoch(probeConnectionRef) : null;
     const probeAuthEpoch = firebaseState.authGeneration;
     const generation = firebaseState.infoListenerGeneration;
     const dataGeneration = firebaseState.dbListenerGeneration;
     const pendingAtStart = new Set(dbListenerPendingPaths);
     const startedAt = Date.now();
-    const probe = new Promise((resolve) => {
+    const probe: Promise<boolean | null> = new Promise<boolean | null>((resolve) => {
         const timer = setTimeout(() => resolve(documentIsHidden() || dbLivenessWaitOverdue(startedAt) ? null : false), DB_LIVENESS_PROBE_TIMEOUT_MS);
-        const answered = (alive) => { clearTimeout(timer); resolve(alive); };
-        let started = null;
+        const answered = (alive: boolean | null) => { clearTimeout(timer); resolve(alive); };
+        let started: Promise<unknown> | null = null;
         try { started = probeSdk.get(probeSdk.ref(probeDb, DB_LIVENESS_PROBE_PATH)); } catch (e) { answered(null); return; }
-        Promise.resolve(started).then(() => answered(true), (error) => answered(
+        Promise.resolve(started).then(() => answered(true), (error: CaughtFailure) => answered(
             /^(?:database\/)?permission_denied$/i.test(String(error && (error.code || error.message) || '')) ? true : null
         ));
     }).then((alive) => {
         if (firebaseState.dbLivenessProbe === probe) firebaseState.dbLivenessProbe = null;
         if (firebaseState.db !== probeDb || firebaseState.fb !== probeSdk || firebaseState.infoListenerGeneration !== generation || firebaseState.authGeneration !== probeAuthEpoch) return null;
-        if (probeTransportEpoch !== null && probeSdk.connectionEpoch(probeConnectionRef) !== probeTransportEpoch) return null;
+        if (probeTransportEpoch !== null && (probeSdk as Required<BackendSdk>).connectionEpoch(probeConnectionRef) !== probeTransportEpoch) return null;
         if (alive === null) return null;
         if (alive) {
             firebaseState.lastDbLivenessOkAt = Date.now();
@@ -228,7 +229,7 @@ export function setupConnectionRecovery() {
         clearReconnectWatchdog();
         renderConnectionStatus();
     };
-    const onStorage = (event) => {
+    const onStorage = (event: StorageEvent) => {
         followStoredFirebaseConfig(event);
         if (event.key === null || event.key === PICKUP_JOURNAL_KEY || event.key === CLEANUP_LEGACY_JOURNAL_KEY || event.key?.startsWith(CLEANUP_JOURNAL_KEY) || event.key?.startsWith('zoew_pickup_journal_v2:')) dataState.pickupPendingVersion++;
     };
@@ -285,13 +286,13 @@ export function clearInfoListenerRecovery() {
     infoListenerFailedPaths.clear();
 }
 
-export function noteInfoListenerAlive(pathKey) {
+export function noteInfoListenerAlive(pathKey?: string) {
     if (pathKey) infoListenerFailedPaths.delete(pathKey);
     if (infoListenerFailedPaths.size) return;
     clearInfoListenerRecovery();
 }
 
-export function handleInfoListenerError(err, pathKey) {
+export function handleInfoListenerError(err: unknown, pathKey?: string) {
     if (pathKey) infoListenerFailedPaths.add(pathKey);
     firebaseState.infoListenersFailed = true;
     if (!pathKey || pathKey === INFO_LISTENER_KEY_CONNECTED) firebaseState.isDatabaseConnected = false;
@@ -316,14 +317,14 @@ export function attachInfoListeners() {
     const native = sdk.__supabase !== true;
     let timeSyncPending = false;
     let timeSyncAgain = false;
-    let activationClockSample = null;
-    const retryActivationWithSample = (sample) => {
+    let activationClockSample: ZoeServerTimeSample | null = null;
+    const retryActivationWithSample = (sample: ZoeServerTimeSample) => {
         if (sample === activationClockSample) return;
         activationClockSample = sample;
         void retryPendingActivation();
     };
     const current = () => listenerGeneration === firebaseState.infoListenerGeneration && database === firebaseState.db && sdk === firebaseState.fb;
-    const acceptVerifiedTime = (library) => {
+    const acceptVerifiedTime = (library: ZoeLicenseApi | undefined) => {
         if (!current() || library !== window.ZoeLicense || typeof library?.getServerTimeSample !== 'function'
             || typeof library.getServerTimeGeneration !== 'function') return false;
         const sample = library.getServerTimeSample();
@@ -396,7 +397,7 @@ export function attachInfoListeners() {
         if (!current()) return;
         noteInfoListenerAlive(INFO_LISTENER_KEY_OFFSET);
         if (native) { observeNativeTime(); return; }
-        const val = snap.val();
+        const val = snap.val() as number;
         if (!snap.serverClockSample || !acceptServerClockOffset(val, snap.serverClockSample, false)) return;
         if (typeof window.ZoeLicense?.setServerTimeSample === 'function') window.ZoeLicense.setServerTimeSample(snap.serverClockSample);
         retryActivationWithSample(snap.serverClockSample);

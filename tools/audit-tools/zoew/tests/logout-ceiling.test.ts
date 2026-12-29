@@ -30,7 +30,7 @@ beforeEach(() => {
     Object.assign(uiState, { modalDisplay: {}, modalStack: [], isModalOpen: false, toasts: [] });
     Object.assign(viewState, { loginBusy: false, backendKind: 'firebase' });
     registerModalMeta('loginModal', { noDismiss: true });
-    securityState.lookupSecretKey = { owner: 'A' };
+    securityState.lookupSecretKey = { owner: 'A' } as any;
     securityState.appIsLocked = false;
     viewState.appLockOpen = false;
     appLocalStore.setItem('zoew_login_time', 'A-session');
@@ -62,20 +62,20 @@ describe('ចាកចេញមានពិដាន ដោយមិនអះអ
         const app = {}, db = { app }, auth = { app, currentUser: { uid: 'cross-tab-unresolved' } };
         const set = vi.fn(async () => {});
         const sdk = withConnectionOwnership({ __supabase: true, getAuth: () => auth, getDatabase: () => db,
-            ref: (_db, path) => ({ path }), set });
-        sdk.getAuth(app); sdk.getDatabase(app);
+            ref: (_db, path) => ({ path }), set } as any);
+        sdk.getAuth(app as any); sdk.getDatabase(app as any);
         Object.assign(firebaseState, { auth, db, fb: sdk, isDatabaseInitialized: true, isDatabaseConnected: true, dbListenersFailed: false });
-        expect(acceptLocalAuthSession(auth, 'fb:https://logout.invalid', auth.currentUser)).toBe(true);
-        const reference = sdk.ref(db, 'synthetic-value'), generation = firebaseState.authGeneration;
+        expect(acceptLocalAuthSession(auth as any, 'fb:https://logout.invalid', auth.currentUser as any)).toBe(true);
+        const reference = sdk.ref(db as any, 'synthetic-value'), generation = firebaseState.authGeneration;
         const otherTab = createLocalLogoutIntentStore(appLocalStore, appSessionStore);
         otherTab.note('fb:https://another.invalid', auth.currentUser.uid);
         otherTab.note('fb:https://logout.invalid', 'different-user');
-        await sdk.set(reference, 'unrelated-logout-does-not-block');
+        await sdk.set(reference, 'unrelated-logout-does-not-block' as any);
         expect(set).toHaveBeenCalledTimes(1);
         otherTab.note('fb:https://logout.invalid', auth.currentUser.uid);
         expect(firebaseState.authGeneration).toBe(generation);
         expect(auth.currentUser.uid).toBe('cross-tab-unresolved');
-        await expect(sdk.set(reference, 'same-user-logout-blocks')).rejects.toMatchObject({ code: 'CONNECTION_SCOPE_CHANGED' });
+        await expect(sdk.set(reference, 'same-user-logout-blocks' as any)).rejects.toMatchObject({ code: 'CONNECTION_SCOPE_CHANGED' });
         expect(set).toHaveBeenCalledTimes(1);
     });
 
@@ -105,7 +105,7 @@ describe('ចាកចេញមានពិដាន ដោយមិនអះអ
         expect(connectionFlowSnapshot().canWrite).toBe(false);
         resetServerClock();
         expect(acceptServerClockOffset(0, Object.freeze({ source: 'nonce', generation: 1, monotonicMs: performance.now(),
-            wallMs: Date.now(), epochMs: Date.now(), uncertaintyMs: 0 }), true)).toBe(true);
+            wallMs: Date.now(), epochMs: Date.now(), uncertaintyMs: 0 }) as any, true)).toBe(true);
         await runSessionExpiryCheck();
         expect(getIdTokenResult).not.toHaveBeenCalled();
         expect(connectionFlowSnapshot().canWrite).toBe(false);
@@ -121,19 +121,19 @@ describe('ចាកចេញមានពិដាន ដោយមិនអះអ
         const db = { app };
         const set = vi.fn(async () => {});
         const sdk = withConnectionOwnership({ __supabase: true, getAuth: () => auth, getDatabase: () => db,
-            ref: (_db, path) => ({ path }), set, signOut: () => new Promise<void>(() => {}), off() {} });
-        sdk.getAuth(app); sdk.getDatabase(app);
+            ref: (_db, path) => ({ path }), set, signOut: () => new Promise<void>(() => {}), off() {} } as any);
+        sdk.getAuth(app as any); sdk.getDatabase(app as any);
         Object.assign(firebaseState, { auth, db, fb: sdk, isDatabaseInitialized: true, isDatabaseConnected: true, dbListenersFailed: false });
-        expect(acceptLocalAuthSession(auth, 'fb:https://logout.invalid', auth.currentUser)).toBe(true);
-        const reference = sdk.ref(db, 'synthetic-value');
-        await sdk.set(reference, 'before-logout');
+        expect(acceptLocalAuthSession(auth as any, 'fb:https://logout.invalid', auth.currentUser as any)).toBe(true);
+        const reference = sdk.ref(db as any, 'synthetic-value');
+        await sdk.set(reference, 'before-logout' as any);
         expect(set).toHaveBeenCalledTimes(1);
         const pending = logoutApp();
         await turn();
-        await expect(sdk.set(reference, 'after-logout-start')).rejects.toMatchObject({ code: 'CONNECTION_SCOPE_CHANGED' });
+        await expect(sdk.set(reference, 'after-logout-start' as any)).rejects.toMatchObject({ code: 'CONNECTION_SCOPE_CHANGED' });
         await vi.advanceTimersByTimeAsync(DB_OP_TIMEOUT_MS + 1);
         await pending;
-        await expect(sdk.set(reference, 'after-logout-ceiling')).rejects.toMatchObject({ code: 'CONNECTION_SCOPE_CHANGED' });
+        await expect(sdk.set(reference, 'after-logout-ceiling' as any)).rejects.toMatchObject({ code: 'CONNECTION_SCOPE_CHANGED' });
         expect(set).toHaveBeenCalledTimes(1);
         expect(auth.currentUser.uid).toBe('unresolved-logout-user');
     });
@@ -152,7 +152,7 @@ describe('ចាកចេញមានពិដាន ដោយមិនអះអ
         await turn();
         resetServerClock();
         expect(acceptServerClockOffset(0, Object.freeze({ source: 'nonce', generation: 1, monotonicMs: performance.now(),
-            wallMs: Date.now(), epochMs: Date.now(), uncertaintyMs: 0 }), true)).toBe(true);
+            wallMs: Date.now(), epochMs: Date.now(), uncertaintyMs: 0 }) as any, true)).toBe(true);
         expect(sessionUserActionAllowed('submitLoginForm')).toBe(true);
         await performLogin('synthetic@example.invalid', 'synthetic-password', false, false);
         await turn();
@@ -209,7 +209,7 @@ describe('ចាកចេញមានពិដាន ដោយមិនអះអ
         await turn();
         setPartialBackendFixtureValue(firebaseState, "auth", { currentUser: { uid: 'logout-b' } });
         firebaseState.authGeneration++;
-        securityState.lookupSecretKey = { owner: 'B' };
+        securityState.lookupSecretKey = { owner: 'B' } as any;
         const secret = securityState.lookupSecretKey;
         appLocalStore.setItem('zoew_login_time', 'B-session');
         await vi.advanceTimersByTimeAsync(DB_OP_TIMEOUT_MS + 1);

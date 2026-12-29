@@ -83,7 +83,7 @@ describe('login/logout callbacks own their actual App auth and backend', () => {
     setPartialBackendFixtureValue(auth, "currentUser", user);
     const resumeAcceptedSession = vi.fn(value => {
       expect(value).toBe(auth);
-      expect(localAuthSessionCurrent(auth, loginBackendScope(), user)).toBe(true);
+      expect(localAuthSessionCurrent(auth, loginBackendScope(), user as any)).toBe(true);
     });
     setPartialBackendFixtureValue(firebaseState, "fb", { onAuthStateChanged: (_auth, listener) => { callback = listener; return () => {}; }, resumeAcceptedSession });
     setupAuthListener();
@@ -103,7 +103,7 @@ describe('login/logout callbacks own their actual App auth and backend', () => {
     const resumeAcceptedSession = vi.fn(value => {
       expect(value).toBe(auth);
       expect(localLogoutIntent.blocked(loginBackendScope(), user.uid)).toBe(false);
-      expect(localAuthSessionCurrent(auth, loginBackendScope(), user)).toBe(true);
+      expect(localAuthSessionCurrent(auth, loginBackendScope(), user as any)).toBe(true);
     });
     setPartialBackendFixtureValue(firebaseState, "fb", { setPersistence: async () => {}, signInWithEmailAndPassword: async () => {
       setPartialBackendFixtureValue(auth, "currentUser", user); return { user };
@@ -152,10 +152,10 @@ describe('login/logout callbacks own their actual App auth and backend', () => {
       expect(signInWithEmailAndPassword).toHaveBeenCalledOnce();
       expect(interleaved).toBe(1);
       expect(other.blocked(loginBackendScope(), user.uid)).toBe(false);
-      expect(localAuthSessionCurrent(auth, loginBackendScope(), user)).toBe(false);
+      expect(localAuthSessionCurrent(auth, loginBackendScope(), user as any)).toBe(false);
       publishAuth(user);
       expect(resumeAcceptedSession).not.toHaveBeenCalled();
-      expect(localAuthSessionCurrent(auth, loginBackendScope(), user)).toBe(false);
+      expect(localAuthSessionCurrent(auth, loginBackendScope(), user as any)).toBe(false);
       expect(firebaseState.sessionExpiryCheck).toBe('signed-out');
       expect(localLogoutIntent.blocked(loginBackendScope(), user.uid)).toBe(true);
       expect(resumeAcceptedSession).not.toHaveBeenCalled();
@@ -487,7 +487,7 @@ it('the initial SDK callback cannot adopt a logout acknowledged after listener r
   expect(other.note(scope, user.uid)).toBe(true);
   expect(other.acknowledge(scope, user.uid, other.capture(scope))).toBe(true);
   publish(user);
-  expect(localAuthSessionCurrent(auth, scope, user)).toBe(false);
+  expect(localAuthSessionCurrent(auth, scope, user as any)).toBe(false);
   expect(resume).not.toHaveBeenCalled(); expect(proceedAfterLogin).not.toHaveBeenCalled();
   expect(firebaseState.sessionExpiryCheck).toBe('signed-out');
   expect(localLogoutIntent.blocked(scope, user.uid)).toBe(true);
@@ -502,7 +502,7 @@ it('an initial null callback consumes startup proof before a later legitimate SD
   expect(other.note(scope, user.uid)).toBe(true);
   expect(other.acknowledge(scope, user.uid, other.capture(scope))).toBe(true);
   setPartialBackendFixtureValue(auth, "currentUser", user); publish(user);
-  expect(localAuthSessionCurrent(auth, scope, user)).toBe(true);
+  expect(localAuthSessionCurrent(auth, scope, user as any)).toBe(true);
   expect(resume).toHaveBeenCalledOnce(); expect(proceedAfterLogin).toHaveBeenCalledOnce();
 });
 
@@ -516,7 +516,7 @@ it('owned credential login supersedes startup proof while its initial SDK callba
   expect(other.note(scope, user.uid)).toBe(true);
   expect(other.acknowledge(scope, user.uid, other.capture(scope))).toBe(true);
   await performLogin('owner@example.invalid', 'synthetic-password', false, false); publish(user);
-  expect(localAuthSessionCurrent(auth, scope, user)).toBe(true);
+  expect(localAuthSessionCurrent(auth, scope, user as any)).toBe(true);
   expect(localLogoutIntent.blocked(scope, user.uid)).toBe(false);
 });
 
@@ -529,7 +529,7 @@ it('a changed raw Config cannot refresh a pending initial Auth proof during list
   setupAuthListener();
   appLocalStore.setItem('zoew_firebase_config', JSON.stringify({ ...firebaseState.firebaseConfig, syntheticChanged: true }));
   setupAuthListener(); publish(user);
-  expect(localAuthSessionCurrent(auth, loginBackendScope(), user)).toBe(false);
+  expect(localAuthSessionCurrent(auth, loginBackendScope(), user as any)).toBe(false);
   expect(proceedAfterLogin).not.toHaveBeenCalled();
   expect(firebaseState.sessionExpiryCheck).toBe('signed-out');
 });
@@ -543,6 +543,6 @@ it('an initial unacknowledged logout cannot become implicit admission when a for
   setPartialBackendFixtureValue(firebaseState, "fb", { onAuthStateChanged: (_auth, cb) => { publish = cb; return () => {}; }, resumeAcceptedSession: resume });
   setupAuthListener();
   expect(other.acknowledge(scope, user.uid, other.capture(scope))).toBe(true); publish(user);
-  expect(localAuthSessionCurrent(auth, scope, user)).toBe(false); expect(resume).not.toHaveBeenCalled();
+  expect(localAuthSessionCurrent(auth, scope, user as any)).toBe(false); expect(resume).not.toHaveBeenCalled();
   expect(proceedAfterLogin).not.toHaveBeenCalled(); expect(firebaseState.sessionExpiryCheck).toBe('signed-out');
 });

@@ -50,7 +50,7 @@ it('ផ្ទៀងផ្ទាត់វគ្គពិតរួច ចាប់
 
 function sample() {
     firebaseState.isDatabaseConnected = true;
-    expect(acceptServerClockOffset(-skew, { epochMs: START + elapsed, monotonicMs: 100 + elapsed, wallMs: START + elapsed + skew }, false)).toBe(true);
+    expect(acceptServerClockOffset(-skew, { epochMs: START + elapsed, monotonicMs: 100 + elapsed, wallMs: START + elapsed + skew } as any, false)).toBe(true);
 }
 
 beforeEach(() => {
@@ -154,7 +154,7 @@ it('ខ្វះ token ដែលផ្ទៀងផ្ទាត់ មិនទ�
 
 it('ផ្ទាំងផ្ទៀងផ្ទាត់បាំងទិន្នន័យ រក្សាភស្តុតាងរង់ចាំ ហើយ PIN មិនអាចរំលងបាន', async () => {
     firebaseState.sessionExpiryCheck = 'unverified';
-    pendingHistoryPatches.set('kept', { id: 'kept' });
+    pendingHistoryPatches.set('kept', { id: 'kept' } as any);
     pendingRegistryReleases.set('kept', { id: 'kept' });
     appLocalStore.setItem('zoew_login_time', 'kept');
     mount(<><AppLockScreen /><DocumentEffects /></>);
@@ -319,12 +319,12 @@ it('ការបញ្ជា arm របស់វគ្គចាស់ មិន�
 it.each(['live', 'expired'])('ព្រំដែនវគ្គមិនច្បាស់បិទការប្រើ រហូត sample ស្រស់ផ្ទៀងបាន %s', async expected => {
     token.mockResolvedValue({ authTime: new Date(START - FOUR_HOURS_MS + 500).toISOString() });
     firebaseState.isDatabaseConnected = true;
-    expect(acceptServerClockOffset(0, Object.freeze({ epochMs: START, uncertaintyMs: 1000, monotonicMs: 100, wallMs: START }), false)).toBe(true);
+    expect(acceptServerClockOffset(0, Object.freeze({ epochMs: START, uncertaintyMs: 1000, monotonicMs: 100, wallMs: START }) as any, false)).toBe(true);
     expect(await runSessionExpiryCheck()).toBe(false);
     expect(firebaseState.sessionExpiryCheck).toBe('unverified');
     expect(signOut).not.toHaveBeenCalled();
     const epochMs = expected === 'live' ? START : START + 1000;
-    expect(acceptServerClockOffset(epochMs - START, Object.freeze({ epochMs, uncertaintyMs: 0, monotonicMs: 100, wallMs: START }), false)).toBe(true);
+    expect(acceptServerClockOffset(epochMs - START, Object.freeze({ epochMs, uncertaintyMs: 0, monotonicMs: 100, wallMs: START }) as any, false)).toBe(true);
     expect(await runSessionExpiryCheck()).toBe(expected === 'expired');
     expect(firebaseState.sessionExpiryCheck).toBe(expected);
     expect(signOut).toHaveBeenCalledTimes(expected === 'expired' ? 1 : 0);

@@ -9,8 +9,17 @@ import { dbListenerViewIsStale } from './db-listeners';
 import { dbOp, dbOpStalled } from './network';
 import { monthlyRootMutation } from './scan-operation';
 import { txReadServerValue, txRestUrl } from './tx-outcome';
-import { movePriceOperation, priceOperationFromRow, priceOperationMarkerValid, priceOperationOwned, priceOperationProtocol, pricedRow, type PriceOperationHandle } from './row-operation-lock';
+import { movePriceOperation, priceOperationFromRow, priceOperationMarkerValid, priceOperationOwned, priceOperationProtocol, pricedRow, type PriceOperationHandle, type PriceOperationMarker } from './row-operation-lock';
 import { showToast } from '../ui/toast';
+import type { CaughtFailure } from './backend-types';
+import type { ParcelRow } from '../domain/parcel';
+
+type PriceOwner = ReturnType<typeof priceOwner>;
+type OwnPriceOperation = ReturnType<typeof ownPriceOperations>[number];
+type PriceSource = Pick<PriceOperationHandle, 'db' | 'sdk'>;
+type StoredAmount = Parameters<typeof parseFloat>[0];
+type PriceBucket = { codDollar?: StoredAmount; dodDollar?: StoredAmount };
+type PriceLocks = { request<T>(name: string, options: LockOptions, callback: (lock: unknown) => Promise<T> | null): Promise<T | null> };
 
 export const PRICE_LIVE_LOCK_PREFIX = 'zoew-price-live-';
 export const PRICE_RESUME_GRACE_MS = 60 * 1000;
@@ -23,28 +32,28 @@ const PRICE_HISTORY_ROOT = 'zoew_scan_history_cod_dod';
 export const livePriceTokens = new Set<string>();
 export const priceOperationSeen = new Map<string, number>();
 
-let priceResumeOwner = null;
+let priceResumeOwner: PriceOwner | null = null;
 
-async function readPriceNode(handle: PriceOperationHandle, current: () => boolean, path: string) {
+async function readPriceNode<T = ParcelRow>(handle: PriceSource, current: () => boolean, path: string): Promise<T | null> {
     if (!current()) throw new Error('PRICE_OPERATION_SESSION');
     const ref = handle.sdk.ref(handle.db, path);
     const url = txRestUrl(ref);
     const value = url ? await txReadServerValue(url) : (await dbOp(handle.sdk.get(ref))).val();
     if (!current()) throw new Error('PRICE_OPERATION_SESSION');
-    return value;
+    return value as T | null;
 }
 
-function priceCents(value) {
+function priceCents(value: StoredAmount) {
     return Math.round((parseFloat(value) || 0) * 100);
 }
 
-function incrementSafe(value, delta: number) {
+function incrementSafe(value: StoredAmount, delta: number) {
     const stored = parseFloat(value) || 0;
     const wanted = priceCents(stored) + Math.round(delta * 100);
     return Number.isFinite(stored) && wanted >= 0 && Math.round((stored + delta) * 100) === wanted;
 }
 
-function priceIncrement(value, delta: number) {
+function priceIncrement(value: StoredAmount, delta: number) {
     const stored = parseFloat(value) || 0;
     return priceCents(stored) + Math.round(delta * 100) === 0 ? -stored : delta;
 }
@@ -59,7 +68,7 @@ export async function commitPriceOperation(handle: PriceOperationHandle, current
             const moved = await movePriceOperation(handle, 'admitted', 'history');
             if (moved) return 'committed';
         } catch (error) {
-            if (dbOpStalled(error) || error?.txOutcome === 'unknown') return 'unknown';
+            if (dbOpStalled(error) || (error as CaughtFailure)?.txOutcome === 'unknown') return 'unknown';
         }
         const row = await readPriceNode(handle, current, itemPath);
         if (priceOperationOwned(row, handle, 'history')) return 'committed';
@@ -72,12 +81,12 @@ export async function commitPriceOperation(handle: PriceOperationHandle, current
     const dodDiff = dodCents / 100;
     const monthKey = scanDate.slice(0, 7);
     const buckets = ['zoew_daily_revenue_cod_dod/' + scanDate, 'zoew_monthly_revenue_cod_dod/' + monthKey];
-    const records = await Promise.all(buckets.map((path) => readPriceNode(handle, current, path)));
-    const monthTrimmed = records[1] === null && ledgerMonthTrimmed(await readPriceNode(handle, current, 'zoew_monthly_revenue_cod_dod'), monthKey);
+    const records = await Promise.all(buckets.map((path) => readPriceNode<PriceBucket>(handle, current, path)));
+    const monthTrimmed = records[1] === null && ledgerMonthTrimmed(await readPriceNode<Parameters<typeof ledgerMonthTrimmed>[0]>(handle, current, 'zoew_monthly_revenue_cod_dod'), monthKey);
     const activeBuckets = monthTrimmed ? [{ bucket: buckets[0], record: records[0] }] : buckets.map((bucket, index) => ({ bucket, record: records[index] }));
     if (activeBuckets.some(({ record }) => codCents && !incrementSafe(record?.codDollar, codDiff) || dodCents && !incrementSafe(record?.dodDollar, dodDiff))) return 'underflow';
     const priced = pricedRow(handle);
-    const patch: Record<string, any> = {
+    const patch: Record<string, unknown> = {
         [itemPath + '/barcodes/' + slot + '/cod']: wantCod,
         [itemPath + '/barcodes/' + slot + '/dod']: wantDod,
         [itemPath + '/cod']: priced.cod,
@@ -89,10 +98,10 @@ export async function commitPriceOperation(handle: PriceOperationHandle, current
         if (codCents) patch[bucket + '/codDollar'] = handle.sdk.increment(priceIncrement(record?.codDollar, codDiff));
         if (dodCents) patch[bucket + '/dodDollar'] = handle.sdk.increment(priceIncrement(record?.dodDollar, dodDiff));
     });
-    let failure = null;
+    let failure: CaughtFailure | null = null;
     try {
         await monthlyRootMutation(handle.db, handle.sdk, current, () => dbOp(handle.sdk.update(handle.sdk.ref(handle.db), patch)));
-    } catch (error) { failure = error || new Error('PRICE_COMMIT_FAILED'); }
+    } catch (error) { failure = (error as CaughtFailure) || new Error('PRICE_COMMIT_FAILED'); }
     if (!current()) return 'unknown';
     let row;
     try { row = await readPriceNode(handle, current, itemPath); } catch (readError) { return 'unknown'; }
@@ -105,7 +114,7 @@ export async function commitPriceOperation(handle: PriceOperationHandle, current
 async function phaseOf(handle: PriceOperationHandle, current: () => boolean) {
     const row = await readPriceNode(handle, current, PRICE_HISTORY_ROOT + '/' + handle.itemId);
     for (const [phase, outcome] of [['admitted'], ['history'], ['cancelling'], ['settled', 'committed'], ['settled', 'compensated']] as const) {
-        if (priceOperationOwned(row, handle, phase as any, outcome as any)) return outcome ? phase + ':' + outcome : phase;
+        if (priceOperationOwned(row, handle, phase, outcome)) return outcome ? phase + ':' + outcome : phase;
     }
     return 'elsewhere';
 }
@@ -144,7 +153,7 @@ export async function finishPriceOperation(handle: PriceOperationHandle, current
 }
 
 export function withPriceOperationLock<T>(token: string, action: () => Promise<T>, ifAvailable = false): Promise<T | null> {
-    const locks: any = typeof navigator !== 'undefined' ? (navigator as any).locks : null;
+    const locks = typeof navigator !== 'undefined' ? navigator.locks as unknown as PriceLocks | undefined : null;
     const run = async () => {
         if (livePriceTokens.has(token)) return null;
         livePriceTokens.add(token);
@@ -158,7 +167,7 @@ function priceOwner() {
     return { db: firebaseState.db, sdk: firebaseState.fb, generation: firebaseState.authGeneration, uid: firebaseState.auth?.currentUser?.uid, scope: liveShopScope() };
 }
 
-function priceOwnerCurrent(owner) {
+function priceOwnerCurrent(owner: PriceOwner | null) {
     return !!owner && owner.db === firebaseState.db && owner.sdk === firebaseState.fb && owner.generation === firebaseState.authGeneration
         && owner.uid === firebaseState.auth?.currentUser?.uid && owner.scope === liveShopScope() && !shopScopePending();
 }
@@ -168,10 +177,10 @@ export function ownPriceOperations() {
     if (!uid) return [];
     return (Array.isArray(dataState.scanHistory) ? dataState.scanHistory : [])
         .filter((row) => row && typeof row.id === 'string' && priceOperationMarkerValid(row.pricePending) && row.pricePending.phase !== 'settled' && row.pricePending.actorUid === uid)
-        .map((row) => ({ itemId: row.id, marker: row.pricePending, protocol: priceOperationProtocol(row.pricePending) }));
+        .map((row) => ({ itemId: row.id as string, marker: row.pricePending as PriceOperationMarker, protocol: priceOperationProtocol(row.pricePending) }));
 }
 
-function notePriceOperationsStuck(operations) {
+function notePriceOperationsStuck(operations: OwnPriceOperation[]) {
     const now = Date.now();
     const tokens = new Set<string>(operations.map((operation): string => operation.marker.token));
     for (const token of [...priceOperationSeen.keys()]) if (!tokens.has(token)) priceOperationSeen.delete(token);
@@ -197,7 +206,7 @@ export async function resumePriceOperations() {
         for (const operation of due) {
             if (!current()) return;
             const verdict = await withPriceOperationLock(operation.marker.token, async () => {
-                const row = await readPriceNode({ db: owner.db, sdk: owner.sdk } as any, current, PRICE_HISTORY_ROOT + '/' + operation.itemId);
+                const row = await readPriceNode({ db: owner.db, sdk: owner.sdk } as PriceSource, current, PRICE_HISTORY_ROOT + '/' + operation.itemId);
                 const handle = priceOperationFromRow(operation.itemId, row);
                 if (!handle || handle.marker.token !== operation.marker.token || priceOperationProtocol(handle.marker) !== 'v2') return null;
                 return finishPriceOperation(handle, current);
@@ -221,10 +230,10 @@ export async function settleStuckPriceOperations() {
     for (const operation of operations) {
         if (!current()) break;
         const verdict = await withPriceOperationLock(operation.marker.token, async () => {
-            const row = await readPriceNode({ db: owner.db, sdk: owner.sdk } as any, current, PRICE_HISTORY_ROOT + '/' + operation.itemId);
+            const row = await readPriceNode({ db: owner.db, sdk: owner.sdk } as PriceSource, current, PRICE_HISTORY_ROOT + '/' + operation.itemId);
             const handle = priceOperationFromRow(operation.itemId, row);
             if (!handle || handle.marker.token !== operation.marker.token) return null;
-            const phase = row.pricePending.phase;
+            const phase = ((row as ParcelRow).pricePending as PriceOperationMarker).phase;
             const protocol = priceOperationProtocol(handle.marker);
             let done = null;
             if (protocol === 'v2') {

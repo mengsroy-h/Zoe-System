@@ -817,7 +817,7 @@ export async function saveEditedBarcodePrice() {
     const showServerRow = async () => {
         try {
             const shown = shownRow();
-            const row = await readRestoreServerNode(handle.sdk, handle.db, 'zoew_scan_history_cod_dod/' + handle.itemId);
+            const row = await readRestoreServerNode<ParcelRow>(handle.sdk, handle.db, 'zoew_scan_history_cod_dod/' + handle.itemId);
             if (row) showRow(row, shown);
         } catch (readError) {}
     };
@@ -828,7 +828,7 @@ export async function saveEditedBarcodePrice() {
             if (!current()) return;
             if (!admitted) {
                 const shown = shownRow();
-                const row = await readRestoreServerNode(handle.sdk, handle.db, 'zoew_scan_history_cod_dod/' + handle.itemId);
+                const row = await readRestoreServerNode<ParcelRow>(handle.sdk, handle.db, 'zoew_scan_history_cod_dod/' + handle.itemId);
                 if (!current()) return;
                 if (row?.pricePending?.token === handle.marker.token) { hold(null, 'admission'); return; }
                 showRow(row, shown);

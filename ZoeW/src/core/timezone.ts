@@ -60,7 +60,7 @@ export function formatScanStamp(raw) {
     return parts[2] + ' ' + parts[1];
 }
 
-export function getFormattedDate(d = new Date(getServerNow())) {
+export function getFormattedDate(d: Date | number = new Date(getServerNow())) {
     return getZoneDateKey(d instanceof Date ? d.getTime() : Number(d), 0);
 }
 

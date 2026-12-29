@@ -360,7 +360,7 @@ it.each(['tenant', 'missing'])('purge status %s មិនអាចបំពុ�
     const purge = await retained(2, { queuedAt: old - 1, sentAfter: old });
     const increment = { v: 1, scope, topic, opId: 'operation_old_increment_0001', writeProtocol: 2, stage: 'sent', uncertain: true,
         sentAfter: old, queuedAt: old, ops: [{ k: 'inc', p: ['zoew_settings', 'counter'], d: 1 }] };
-    const journal = createLocalWriteJournal(); journal.put(purge); journal.put(increment);
+    const journal = createLocalWriteJournal(); journal.put(purge); journal.put(increment as any);
     const { db, calls } = await open({ journal, rpc: async (fn: string, args: any) => {
         if (fn !== 'zoe_purge_status_v1') return;
         const proof = await binding(args.p_ops, args.p_op_id, 'unknown', 'none');

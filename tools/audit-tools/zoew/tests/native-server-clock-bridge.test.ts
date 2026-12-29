@@ -292,7 +292,7 @@ it('nonce ស្រស់កែ provider offset ខុស មិនរង់ច�
 
 
 it.each([null, undefined, Object.freeze({}), Object.freeze([]), Object.freeze({ epochMs: 0, wallMs: START, monotonicMs: 1000 }), Object.freeze({ epochMs: START, wallMs: NaN, monotonicMs: 1000 }), Object.freeze({ epochMs: START, wallMs: START, monotonicMs: -1 })])('metadata មិនត្រឹមត្រូវ %s មិនជំនួសច្រក offset សូន្យ', sample => {
-    expect(acceptServerClockOffset(0, sample, false)).toBe(false);
+    expect(acceptServerClockOffset(0, sample as any, false)).toBe(false);
     expect(serverClockIsTrustworthy()).toBe(false);
 });
 
@@ -409,7 +409,7 @@ it('nonce យឺតរក្សា estimate សម្រាប់ timestamp ន�
 
 it.each([null, NaN, Infinity, -1, '1'])('uncertainty មិនត្រឹមត្រូវមិនអាចបើក trust %s', uncertaintyMs => {
     const sample = Object.freeze({ epochMs: START, wallMs: START, monotonicMs: 1000, uncertaintyMs });
-    expect(acceptServerClockOffset(0, sample, false)).toBe(false);
+    expect(acceptServerClockOffset(0, sample as any, false)).toBe(false);
     expect(getServerClockBounds()).toBe(null);
 });
 

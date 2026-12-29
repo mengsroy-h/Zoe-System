@@ -268,7 +268,7 @@ it.each(['untrusted', 'resampled'])('ឯករាជ្យ៖ មិនផ្ញ
     vi.stubGlobal('fetch', vi.fn(async (_url, options) => { posts.push(JSON.parse(options.body)); return reply(); }));
     const work = syncExpirySchedule(true);
     resetServerClock();
-    if (mode === 'resampled') acceptServerClockOffset(0, Object.freeze({ epochMs: Date.now(), uncertaintyMs: 0, wallMs: Date.now(), monotonicMs: performance.now() }), false);
+    if (mode === 'resampled') acceptServerClockOffset(0, Object.freeze({ epochMs: Date.now(), uncertaintyMs: 0, wallMs: Date.now(), monotonicMs: performance.now() }) as any, false);
     pending.resolve('token-a');
     expect(await work).toBe(false);
     expect(posts).toEqual([]);
@@ -282,7 +282,7 @@ it.each(['untrusted', 'resampled'])('ឯករាជ្យ៖ ចម្លើយ
     for (let i = 0; i < 10 && !posts; i++) await Promise.resolve();
     expect(posts).toBe(1);
     resetServerClock();
-    if (mode === 'resampled') acceptServerClockOffset(0, Object.freeze({ epochMs: Date.now(), uncertaintyMs: 0, wallMs: Date.now(), monotonicMs: performance.now() }), false);
+    if (mode === 'resampled') acceptServerClockOffset(0, Object.freeze({ epochMs: Date.now(), uncertaintyMs: 0, wallMs: Date.now(), monotonicMs: performance.now() }) as any, false);
     pending.resolve(reply());
     expect(await work).toBe(false);
     expect(saved().schedSig).toBe('');

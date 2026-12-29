@@ -1,7 +1,7 @@
 import { firebaseState } from './state';
 import { appLocalStore, safeStoreGet, safeStoreSet } from './storage';
 
-export function shopScope() {
+export function shopScope(): string {
     try {
         const raw = safeStoreGet(appLocalStore, 'zoew_firebase_config');
         if (!raw) return '';
@@ -18,7 +18,7 @@ export function shopScope() {
     }
 }
 
-export function liveShopScope() {
+export function liveShopScope(): string {
     const stored = shopScope();
     try {
         const liveDb: any = firebaseState.db;
@@ -27,7 +27,7 @@ export function liveShopScope() {
         if (!live || typeof live !== 'object') return stored;
         const raw = safeStoreGet(appLocalStore, 'zoew_firebase_config') || '';
         const found = /databaseURL"?'?\s*:\s*["']([^"']+)["']/.exec(raw);
-        const key = (url) => String(url || '').trim().replace(/\/+$/, '').toLowerCase();
+        const key = (url: unknown) => String(url || '').trim().replace(/\/+$/, '').toLowerCase();
         if (typeof live.databaseURL === 'string' && live.databaseURL) return found && key(found[1]) === key(live.databaseURL) ? stored : live.databaseURL;
         if (typeof live.supabaseUrl === 'string' && live.supabaseUrl) {
             if (stored && !found) return stored;
@@ -49,7 +49,7 @@ export function shopScopePending() {
             const liveAuth: any = firebaseState.auth;
             const live = (liveDb && liveDb.app && liveDb.app.options) || (liveAuth && liveAuth.app && liveAuth.app.options);
             if (!found || !live || typeof live !== 'object') return false;
-            const key = (url) => String(url || '').trim().replace(/\/+$/, '').toLowerCase();
+            const key = (url: unknown) => String(url || '').trim().replace(/\/+$/, '').toLowerCase();
             return key(live.databaseURL) !== key(found[1]);
         }
         return !!raw && /supabaseUrl"?'?\s*:/.test(raw);
@@ -58,8 +58,8 @@ export function shopScopePending() {
     }
 }
 
-export function sameShop(a, b) {
-    const key = (scope) => String(scope || '').trim().replace(/\/+(#|$)/, '$1').toLowerCase();
+export function sameShop(a: unknown, b: unknown) {
+    const key = (scope: unknown) => String(scope || '').trim().replace(/\/+(#|$)/, '$1').toLowerCase();
     const left = key(a);
     return !!left && left === key(b);
 }

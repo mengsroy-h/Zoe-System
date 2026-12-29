@@ -9,20 +9,21 @@ import { setZtoPickupVerdict, ztoSignedTimeMillis } from '../features/zto-status
 import { ZTO_BRANCH_UNSET_TEXT, palmRefreshHeld, ztoBranchUnsetReason } from '../features/zto-palm-login';
 import { resolveNativeApiUrl, ztoIdentityTargetTrusted } from '../platform/native';
 import { decryptLookupSecret } from './crypto';
+import type { LookupConfig, LookupReply, MaybeLookupConfig, PalmAccount } from './lookup-types';
 
 export const PALM_KEY_REFUSED_TEXT = 'Server មិនទទួលសោភ្ជាប់ ZoeW របស់ទូរស័ព្ទនេះ។ បើក ☰ ➜ API ស្វែងរកអតិថិជន ➜ 🔐 ZTO ហើយវាយ «🔑 សោភ្ជាប់ ZoeW» ម្ដងទៀត។';
 
-export function palmKeyRefused(out) {
+export function palmKeyRefused(out: LookupReply | null | undefined) {
     return out?.res?.status === 401 && !out.body?.code;
 }
 
-export function failureMessage(code: string, reason = '', cfg?) {
+export function failureMessage(code: string, reason = '', cfg?: MaybeLookupConfig) {
     if (code === 'ZTO_AUTH_EXPIRED' && cfg && palmRefreshHeld(cfg)) return ZTO_BRANCH_UNSET_TEXT + ' — Login ZTO នៅរក្សាទុក ហើយដំណើរការវិញដោយខ្លួនឯង។';
     if (ztoBranchUnsetReason({ code, reason })) return ZTO_BRANCH_UNSET_TEXT + '។';
     if (reason === 'palm:no-session') return 'សាខានេះមិនទាន់មាន Login ZTO លើ Server។ សូម Login ZTO ជាមុនសិន។';
     if (reason === 'palm:branch-unknown') return 'សូមភ្ជាប់ Login ZTO របស់សាខានេះជាមុនសិន។';
     if (reason === 'palm:login-rejected') return 'ZTO បដិសេធគណនី ZTO របស់សាខា។ សូម Login ម្ដងទៀត។';
-    const messages = {
+    const messages: Record<string, string> = {
         ZTO_PALM_DISPATCH_REQUIRED: 'ភស្តុតាងចែកចាយត្រូវផ្ទៀងម្ដងទៀត។ ZoeW កំពុងពិនិត្យ ZTO ឡើងវិញ រួចចុច «⬆ ផ្ញើបញ្ជី» ម្ដងទៀត។',
         ZTO_PALM_RELOGIN_REQUIRED: 'សូម Login ZTO ម្ដងទៀត ដើម្បីភ្ជាប់អ្នកចែកចាយ។',
         ZTO_PALM_SIGN_NAME_REQUIRED: 'ZTO គ្មានឈ្មោះអ្នកទទួល។ សូមបញ្ចូលឈ្មោះ រួចផ្ញើម្ដងទៀត។',
@@ -38,9 +39,9 @@ export function failureMessage(code: string, reason = '', cfg?) {
     return messages[code] || 'ផ្ញើទៅ ZTO មិនបាន។ សូមពិនិត្យបណ្ដាញ និងការភ្ជាប់ ZTO។';
 }
 
-const PALM_SESSION_FIELDS = ['palmTokenEnc', 'palmRefreshTokenEnc', 'palmExpiresAt', 'palmLoginAt', 'palmShared'];
+const PALM_SESSION_FIELDS = ['palmTokenEnc', 'palmRefreshTokenEnc', 'palmExpiresAt', 'palmLoginAt', 'palmShared'] as const;
 
-export function palmSignConfigKey(cfg) {
+export function palmSignConfigKey(cfg: MaybeLookupConfig) {
     if (!cfg || typeof cfg !== 'object') return JSON.stringify(cfg ?? null);
     const rest = { ...cfg };
     for (const name of PALM_SESSION_FIELDS) delete rest[name];
@@ -51,7 +52,7 @@ export function palmSignConfigKey(cfg) {
 const CONNECTION_SECRETS_MAX = 8;
 const connectionSecrets = new WeakMap<object, Map<string, string>>();
 
-function connectionSlot(cfg) {
+function connectionSlot(cfg: MaybeLookupConfig) {
     const key = securityState.lookupSecretKey;
     return key && cfg && typeof cfg === 'object' && cfg.headerValueEnc ? { key, enc: JSON.stringify(cfg.headerValueEnc) } : null;
 }
@@ -66,29 +67,29 @@ async function rememberConnectionSecret(slot: { key: object; enc: string }, secr
     connectionSecrets.set(slot.key, known);
 }
 
-export function palmSignConnectionKeyNow(cfg): string | undefined {
+export function palmSignConnectionKeyNow(cfg: MaybeLookupConfig): string | undefined {
     const slot = connectionSlot(cfg);
-    if (!slot || typeof cfg.url !== 'string') return '';
+    if (!slot || typeof (cfg as LookupConfig).url !== 'string') return '';
     const digest = connectionSecrets.get(slot.key)?.get(slot.enc);
     if (digest === undefined) return undefined;
     let base = '';
-    try { const url = new URL(resolveNativeApiUrl(cfg.url), window.location.href); base = url.origin + url.pathname; } catch { return ''; }
-    const site = cfg.palmAccount && typeof cfg.palmAccount.siteCode === 'string' ? cfg.palmAccount.siteCode.trim() : '';
-    return digest ? JSON.stringify(['palm-sign-connection', base, String(cfg.headerName || '').trim().toLowerCase(), digest, site]) : '';
+    try { const url = new URL(resolveNativeApiUrl((cfg as LookupConfig).url), window.location.href); base = url.origin + url.pathname; } catch { return ''; }
+    const site = (cfg as LookupConfig).palmAccount && typeof ((cfg as LookupConfig).palmAccount as PalmAccount).siteCode === 'string' ? ((cfg as LookupConfig).palmAccount as { siteCode: string }).siteCode.trim() : '';
+    return digest ? JSON.stringify(['palm-sign-connection', base, String((cfg as LookupConfig).headerName || '').trim().toLowerCase(), digest, site]) : '';
 }
 
-export async function palmSignConnectionKey(cfg): Promise<string> {
+export async function palmSignConnectionKey(cfg: MaybeLookupConfig): Promise<string> {
     const known = palmSignConnectionKeyNow(cfg);
     if (known !== undefined) return known;
-    try { await rememberConnectionSecret(connectionSlot(cfg)!, await decryptLookupSecret(cfg.headerValueEnc)); } catch { return ''; }
+    try { await rememberConnectionSecret(connectionSlot(cfg) as NonNullable<ReturnType<typeof connectionSlot>>, await decryptLookupSecret((cfg as LookupConfig).headerValueEnc)); } catch { return ''; }
     return palmSignConnectionKeyNow(cfg) ?? '';
 }
 
 
-export async function headersFor(cfg) {
-    const identityHeaders = {};
+export async function headersFor(cfg: LookupConfig) {
+    const identityHeaders: Record<string, string> = {};
     const slot = connectionSlot(cfg);
-    const [headers] = await Promise.all([buildLookupRequestHeaders(cfg), addZtoIdentityHeader(cfg, identityHeaders)]);
+    const [headers]: [Record<string, string>, unknown] = await Promise.all([buildLookupRequestHeaders(cfg), addZtoIdentityHeader(cfg, identityHeaders)]);
     const secret = slot && typeof cfg.headerName === 'string' ? headers[cfg.headerName] : '';
     if (slot && typeof secret === 'string' && secret && securityState.lookupSecretKey === slot.key && palmSignConnectionKeyNow(cfg) === undefined) {
         void rememberConnectionSecret(slot, secret).catch(() => {});
@@ -96,7 +97,7 @@ export async function headersFor(cfg) {
     return { ...headers, ...identityHeaders };
 }
 
-export function endpoint(cfg, action: string) {
+export function endpoint(cfg: LookupConfig, action: string) {
     const target = new URL(resolveNativeApiUrl(cfg.url), window.location.href);
     if (!ztoIdentityTargetTrusted(target.href)) throw new Error('host');
     target.search = '?palm=' + action;
@@ -105,7 +106,9 @@ export function endpoint(cfg, action: string) {
 }
 
 type PalmSignRequest = { barcode: string; stage: string; confirmationToken?: string; [key: string]: unknown };
-type PalmSignReply = { res: { status: number }; body: any };
+type PalmSignWarning = { code?: unknown; uncertain?: unknown; barcode?: unknown; stage?: unknown; message?: unknown; confirmationToken?: unknown };
+type PalmSignReply = { res: { status: number }; body?: PalmSignWarning | null };
+type PalmPhotoProof = { protocol?: unknown; verified?: unknown; barcode?: unknown; requestId?: unknown; originalSHA256?: unknown };
 
 export async function requestPalmSignWithConfirmation<T extends PalmSignReply>(send: (body: PalmSignRequest) => Promise<T>,
     body: PalmSignRequest, current: () => boolean,
@@ -171,15 +174,15 @@ export async function palmOriginalPhotoHash(photo: string) {
     return Array.from(new Uint8Array(hash), (value) => value.toString(16).padStart(2, '0')).join('');
 }
 
-export function palmScanConfirmed(out, code: string, requestId: string) {
+export function palmScanConfirmed(out: LookupReply | null | undefined, code: string, requestId: string) {
     return typeof code === 'string' && !!code && typeof requestId === 'string' && !!requestId
         && out?.res?.ok === true && out.body?.success === true && out.body.barcode === code && out.body.stage === 'receipt'
         && out.body.ztoClosed === true && out.body.requestId === requestId;
 }
 
-export function palmPhotoConfirmed(out, job: { code: string; requestId: string; originalSHA256?: string }) {
+export function palmPhotoConfirmed(out: LookupReply | null | undefined, job: { code: string; requestId: string; originalSHA256?: string }) {
     if (!job || typeof job !== 'object') return false;
-    const proof = out?.body?.photoProof;
+    const proof = out?.body?.photoProof as PalmPhotoProof | null | undefined;
     return palmScanConfirmed(out, job.code, job.requestId) && proof?.protocol === PALM_PHOTO_PROTOCOL && proof.verified === true
         && proof.barcode === job.code && proof.requestId === job.requestId && /^[a-f0-9]{64}$/.test(job.originalSHA256 || '')
         && proof.originalSHA256 === job.originalSHA256;

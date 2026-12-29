@@ -24,7 +24,7 @@ const answers = new Map<string, (source: any, current: () => boolean) => Promise
 const after = (ms: number, value: boolean | null) => () => new Promise<boolean | null>((done) => { setTimeout(() => done(value), ms); });
 const trust = () => {
     resetServerClock();
-    acceptServerClockOffset(0, Object.freeze({ epochMs: Date.now(), estimateEpochMs: Date.now(), uncertaintyMs: 0, wallMs: Date.now(), monotonicMs: performance.now() }), false);
+    acceptServerClockOffset(0, Object.freeze({ epochMs: Date.now(), estimateEpochMs: Date.now(), uncertaintyMs: 0, wallMs: Date.now(), monotonicMs: performance.now() }) as any, false);
     firebaseState.sessionExpiryCheck = 'live';
 };
 const tick = async () => { trust(); void runAutomaticDeletedCleanup(); await vi.advanceTimersByTimeAsync(MINUTE); };

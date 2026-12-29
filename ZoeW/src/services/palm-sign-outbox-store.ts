@@ -88,7 +88,7 @@ export async function openSignJob(row: SignEnvelope, key: CryptoKey): Promise<Si
         || job.restartIntent !== undefined && (!job.restartIntent || typeof job.restartIntent.requestId !== 'string' || !job.restartIntent.requestId
             || job.restartIntent.requestId === job.requestId || !/^[a-f0-9]{64}$/.test(job.restartIntent.originalFingerprint || '') || typeof job.restartIntent.pending !== 'boolean')
         || job.restartHistory !== undefined && (!Array.isArray(job.restartHistory) || job.restartHistory.length > 5
-            || job.restartHistory.some(entry => !entry || typeof entry.requestId !== 'string' || !entry.requestId || !Number.isFinite(entry.at) || entry.at <= 0))
+            || job.restartHistory.some((entry: { requestId?: unknown; at?: number } | null) => !entry || typeof entry.requestId !== 'string' || !entry.requestId || !Number.isFinite(entry.at) || entry.at <= 0))
         || job.autoConfirm !== undefined && typeof job.autoConfirm !== 'boolean'
         || job.verificationRequired !== undefined && typeof job.verificationRequired !== 'boolean'
         || job.recovery !== undefined && (!job.recovery || !Number.isFinite(job.recovery.archivedAt) || job.recovery.archivedAt <= 0
@@ -124,7 +124,7 @@ async function classifySignJobs(owner: string, key: CryptoKey) {
 
 export async function addSignJob(row: SignEnvelope, current: () => boolean, key?: CryptoKey): Promise<boolean> {
     let classified = !!(key && await countSignJobs(row.owner) >= SIGN_OUTBOX_MAX);
-    let known = classified ? await classifySignJobs(row.owner, key!) : { held: new Set<string>(), signed: new Set<string>() };
+    let known = classified ? await classifySignJobs(row.owner, key as CryptoKey) : { held: new Set<string>(), signed: new Set<string>() };
     const attempt = (): Promise<boolean | 'retry'> => {
         let capacityBlocked = false;
         return transact<boolean>('readwrite', (store, result) => {
@@ -155,7 +155,7 @@ export async function addSignJob(row: SignEnvelope, current: () => boolean, key?
     const first = await attempt();
     if (first === 'retry') {
         classified = true;
-        known = await classifySignJobs(row.owner, key!);
+        known = await classifySignJobs(row.owner, key as CryptoKey);
         const second = await attempt();
         return second === true;
     }

@@ -20,27 +20,31 @@ import { attachZtoTrashModeListener, resetZtoTrashMode } from './zto-trash-mode'
 import { attachZtoSweepLaneListener, resetZtoSweepLane } from './zto-sweep-lane';
 import { resumePickupResetOutcomes } from './pickup-reset';
 import { DAILY_ARCHIVE_RETRY_MS, dailyWindowStartKey, notifyDailyArchiveWatchers } from './daily-window';
+import type { BackendDatabase, BackendReference, BackendSdk } from './backend-types';
 
 export const dbListenerReportedFailures = new Set();
 
 let listenersAuthGeneration = -1;
 
 type DailyKind = 'revenue' | 'pickup';
+type DailyView = Partial<Record<string, unknown>>;
+type DailyViews = Record<DailyKind, DailyView | null>;
+type DailySdk = BackendSdk & Required<Pick<BackendSdk, 'query' | 'orderByKey' | 'startAt' | 'endBefore'>>;
 
 const dailyWindow = {
     generation: -1,
-    db: null as any,
+    db: null as BackendDatabase | null,
     authGeneration: -1,
     wanted: false,
     reported: false,
     attempt: 0,
-    recent: { revenue: null, pickup: null } as Record<DailyKind, any>,
-    archive: { revenue: null, pickup: null } as Record<DailyKind, any>,
+    recent: { revenue: null, pickup: null } as DailyViews,
+    archive: { revenue: null, pickup: null } as DailyViews,
     windowOffs: [] as Array<() => void>,
     archiveOffs: [] as Array<() => void>
 };
 
-function dailyQueriesSupported(sdk) {
+function dailyQueriesSupported(sdk: BackendSdk | null) {
     return !!sdk && typeof sdk.query === 'function' && typeof sdk.orderByKey === 'function'
         && typeof sdk.startAt === 'function' && typeof sdk.endBefore === 'function';
 }
@@ -50,7 +54,7 @@ function dropDailyListeners(offs: Array<() => void>) {
 }
 
 function applyDailyView(kind: DailyKind, keepRecent = false) {
-    const current = kind === 'revenue' ? dataState.dailyRevenueData : dataState.dailyPickupData;
+    const current: DailyView = kind === 'revenue' ? dataState.dailyRevenueData : dataState.dailyPickupData;
     const from = firebaseState.dailyWindowFrom;
     let recent = dailyWindow.recent[kind] || {};
     if (keepRecent && from && dailyWindow.recent[kind] && current && typeof current === 'object') {
@@ -58,11 +62,11 @@ function applyDailyView(kind: DailyKind, keepRecent = false) {
         for (const key of Object.keys(current)) if (key >= from) recent[key] = current[key];
     }
     const view = Object.assign({}, dailyWindow.archive[kind] || {}, recent);
-    if (kind === 'revenue') dataState.dailyRevenueData = view;
-    else dataState.dailyPickupData = view;
+    if (kind === 'revenue') dataState.dailyRevenueData = view as typeof dataState.dailyRevenueData;
+    else dataState.dailyPickupData = view as typeof dataState.dailyPickupData;
 }
 
-function failDailyArchive(error) {
+function failDailyArchive(error: unknown) {
     dropDailyListeners(dailyWindow.archiveOffs);
     dailyWindow.attempt++;
     dailyWindow.archive = { revenue: null, pickup: null };
@@ -78,20 +82,20 @@ function failDailyArchive(error) {
     debouncedRenderAfterHistorySync();
 }
 
-function attachDailyArchive(listenerGeneration) {
-    const sdk = firebaseState.fb;
+function attachDailyArchive(listenerGeneration: number) {
+    const sdk = firebaseState.fb as DailySdk;
     const from = firebaseState.dailyWindowFrom;
     dropDailyListeners(dailyWindow.archiveOffs);
     const attempt = ++dailyWindow.attempt;
     dailyWindow.archive = { revenue: null, pickup: null };
     firebaseState.dailyArchiveState = 'pending';
     const owns = () => listenerGeneration === firebaseState.dbListenerGeneration && dailyWindow.generation === listenerGeneration && dailyWindow.attempt === attempt;
-    const refs: Record<DailyKind, any> = { revenue: firebaseState.dbRefDailyRevenue, pickup: firebaseState.dbRefDailyPickup };
+    const refs: Record<DailyKind, BackendReference<DailyView> | null> = { revenue: firebaseState.dbRefDailyRevenue, pickup: firebaseState.dbRefDailyPickup };
     (['revenue', 'pickup'] as DailyKind[]).forEach((kind) => {
         if (!owns()) return;
         if (!refs[kind]) { dailyWindow.archive[kind] = {}; return; }
         try {
-            const off = sdk.onValue(sdk.query(refs[kind], sdk.orderByKey(), sdk.endBefore(from)), (snapshot) => {
+            const off = sdk.onValue(sdk.query(refs[kind] as BackendReference<DailyView>, sdk.orderByKey(), sdk.endBefore(from)), (snapshot) => {
                 if (!owns()) return;
                 dailyWindow.archive[kind] = snapshot.val() || {};
                 applyDailyView(kind, true);
@@ -125,7 +129,7 @@ export function requestDailyArchive() {
     return true;
 }
 
-function beginDailyWindow(listenerGeneration) {
+function beginDailyWindow(listenerGeneration: number) {
     dropDailyListeners(dailyWindow.windowOffs);
     dropDailyListeners(dailyWindow.archiveOffs);
     const sameSession = dailyWindow.db === firebaseState.db && dailyWindow.authGeneration === firebaseState.authGeneration;
@@ -143,11 +147,11 @@ function beginDailyWindow(listenerGeneration) {
     return firebaseState.dailyWindowFrom;
 }
 
-function dailyWindowTarget(ref, from) {
-    return from ? firebaseState.fb.query(ref, firebaseState.fb.orderByKey(), firebaseState.fb.startAt(from)) : ref;
+function dailyWindowTarget<T>(ref: BackendReference<T>, from: string) {
+    return from ? (firebaseState.fb as DailySdk).query(ref, (firebaseState.fb as DailySdk).orderByKey(), (firebaseState.fb as DailySdk).startAt(from)) : ref;
 }
 
-function keepDailyWindowOff(off, from) {
+function keepDailyWindowOff(off: () => void, from: string) {
     if (from && typeof off === 'function') dailyWindow.windowOffs.push(off);
 }
 
@@ -169,7 +173,7 @@ export function detachDatabaseListeners() {
     firebaseState.dailyArchiveFailedAt = 0;
     if (!firebaseState.fb) return;
     [firebaseState.dbRefDailyRevenue, firebaseState.dbRefMonthlyRevenue, firebaseState.dbRefDailyPickup, firebaseState.dbRefDailyCollected, firebaseState.dbRefHistory, firebaseState.dbRefDeleted, firebaseState.dbRefExchangeRate]
-        .forEach((ref) => { if (ref) { try { firebaseState.fb.off(ref); } catch (e) {} } });
+        .forEach((ref) => { if (ref) { try { (firebaseState.fb as BackendSdk).off(ref); } catch (e) {} } });
 }
 
 export function clearDbListenerRecovery() {
@@ -180,11 +184,11 @@ export function clearDbListenerRecovery() {
     firebaseState.dbListenerRecoveryAttempt = 0;
 }
 
-export function dbListenerViewIsStale(pathKey) {
+export function dbListenerViewIsStale(pathKey: string) {
     return dbListenerPendingPaths.has(pathKey) || dbListenerFailedPaths.has(pathKey);
 }
 
-export function anyDbListenerViewIsStale(pathKeys) {
+export function anyDbListenerViewIsStale(pathKeys: readonly string[]) {
     if (!Array.isArray(pathKeys)) return false;
     for (let i = 0; i < pathKeys.length; i++) {
         if (dbListenerViewIsStale(pathKeys[i])) return true;
@@ -192,19 +196,19 @@ export function anyDbListenerViewIsStale(pathKeys) {
     return false;
 }
 
-export function viewIsMeasurable(pathKeys) {
+export function viewIsMeasurable(pathKeys: readonly string[]) {
     return firebaseState.isDatabaseInitialized && !anyDbListenerViewIsStale(pathKeys);
 }
 
-export function emptyViewMessage(pathKeys, emptyText) {
+export function emptyViewMessage(pathKeys: readonly string[], emptyText: string) {
     return viewIsMeasurable(pathKeys) ? emptyText : VIEW_NOT_MEASURABLE_NOTICE;
 }
 
-export function viewCountText(count, pathKeys) {
+export function viewCountText(count: number, pathKeys: readonly string[]) {
     return count || viewIsMeasurable(pathKeys) ? String(count) : VIEW_UNKNOWN_VALUE;
 }
 
-export function noteDbListenerAlive(pathKey) {
+export function noteDbListenerAlive(pathKey: string) {
     const wasPending = dbListenerPendingPaths.delete(pathKey);
     const wasFailed = dbListenerFailedPaths.delete(pathKey);
     if (wasPending || wasFailed) firebaseState.touch();
@@ -275,7 +279,7 @@ export function retryFailedDbListenersNow() {
     attemptDbListenerRecovery();
 }
 
-export function handleDbListenerError(err, pathKey) {
+export function handleDbListenerError(err: (Error & { shopRefused?: boolean }) | null | undefined, pathKey?: string) {
     console.error('Firebase listener error:', err);
     const reportKey = err && err.shopRefused ? 'shop' : (pathKey ? String(pathKey) : '*');
     if (!dbListenerReportedFailures.has(reportKey)) {
@@ -303,7 +307,7 @@ export function initDatabaseListeners() {
     const listenerGeneration = ++firebaseState.dbListenerGeneration;
     dbListenerPendingPaths.clear();
     dbListenerFailedPaths.clear();
-    const listenerRefs = {
+    const listenerRefs: Partial<Record<string, BackendReference | null>> = {
         exchangeRate: firebaseState.dbRefExchangeRate,
         dailyRevenue: firebaseState.dbRefDailyRevenue,
         monthlyRevenue: firebaseState.dbRefMonthlyRevenue,
@@ -324,13 +328,13 @@ export function initDatabaseListeners() {
             if (val && !isNaN(val)) {
                 dataState.exchangeRateObservedVersion++;
                 dataState.exchangeRateRiel = parseParcelNumber(val);
-                try { appLocalStore.setItem('zoew_exchange_rate', dataState.exchangeRateRiel); } catch (e) {}
+                try { (appLocalStore as Storage).setItem('zoew_exchange_rate', dataState.exchangeRateRiel as unknown as string); } catch (e) {}
                 noteDbListenerAlive('exchangeRate');
                 debouncedRenderAfterHistorySync();
             } else if (val === null || val === undefined) {
                 dataState.exchangeRateObservedVersion++;
                 dataState.exchangeRateRiel = 4100;
-                try { appLocalStore.removeItem('zoew_exchange_rate'); } catch (e) {}
+                try { (appLocalStore as Storage).removeItem('zoew_exchange_rate'); } catch (e) {}
                 noteDbListenerAlive('exchangeRate');
                 debouncedRenderAfterHistorySync();
             } else {

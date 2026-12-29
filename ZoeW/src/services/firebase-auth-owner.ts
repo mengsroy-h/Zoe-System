@@ -1,5 +1,9 @@
 import { appSessionStore, safeStoreGet, safeStoreRemove, safeStoreSet } from '../core/storage';
 import { LOGIN_TAB_ONLY_KEY } from '../core/storage-keys';
+import type { BackendAuth, BackendPersistence, BackendSdk, BackendUser, CaughtFailure } from './backend-types';
+
+type FirebaseAuthSdk = BackendSdk & { readonly __authOwnershipResolved?: boolean; readonly indexedDBLocalPersistence?: BackendPersistence };
+type AuthOwner = { generation: number; tail: Promise<void>; tabOnly: boolean };
 
 const AUTH_STORAGE_DB = 'firebaseLocalStorageDb';
 const AUTH_STORAGE_ROWS = 'firebaseLocalStorage';
@@ -22,7 +26,7 @@ const SIGN_IN_FAILURE_TEXT: Record<string, string> = {
     'auth/login-blocked': SESSION_MOVED_TEXT
 };
 
-function signInFailure(error) {
+function signInFailure(error: CaughtFailure) {
     const code = String((error && error.code) || '');
     return Object.assign(new Error(SIGN_IN_FAILURE_TEXT[code] || 'សូមសាកម្តងទៀត' + (code ? ' (' + code + ')' : '')), { code });
 }
@@ -39,7 +43,7 @@ function askAuthStorage(mode: IDBTransactionMode): Promise<'works' | 'refused' |
             };
             open.onsuccess = () => {
                 const db = open.result;
-                const answered = (state) => {
+                const answered = (state: 'works' | 'refused') => {
                     db.close();
                     resolve(state);
                 };
@@ -61,7 +65,7 @@ export async function authStorageAnswers(): Promise<boolean> {
     return await askAuthStorage('readonly') !== 'silent';
 }
 
-function dropSignedOutUser(authInstance, user) {
+function dropSignedOutUser(authInstance: BackendAuth | null | undefined, user: (BackendUser & { _stopProactiveRefresh?: () => void }) | null) {
     if (!authInstance || !user || authInstance.currentUser !== user) return;
     try {
         if (typeof user._stopProactiveRefresh === 'function') user._stopProactiveRefresh();
@@ -69,40 +73,40 @@ function dropSignedOutUser(authInstance, user) {
     } catch (e) {}
 }
 
-export function withFirebaseAuthOwnership(sdk) {
+export function withFirebaseAuthOwnership<Sdk extends FirebaseAuthSdk | null | undefined>(sdk: Sdk): Sdk {
     if (!sdk || typeof sdk.beforeAuthStateChanged !== 'function' || sdk.__authOwnershipResolved) return sdk;
-    const owners = new WeakMap();
-    const ownerFor = (auth) => {
+    const owners = new WeakMap<BackendAuth, AuthOwner>();
+    const ownerFor = (auth: BackendAuth) => {
         let owner = owners.get(auth);
         if (!owner) { owner = { generation: 0, tail: Promise.resolve(), tabOnly: safeStoreGet(appSessionStore, LOGIN_TAB_ONLY_KEY) !== null }; owners.set(auth, owner); }
-        return owner as { generation: number; tail: Promise<void>; tabOnly: boolean };
+        return owner;
     };
     const ended = () => Object.assign(new Error(SESSION_MOVED_TEXT), { code: 'auth/session-ended' });
     return Object.assign({}, sdk, {
         __authOwnershipResolved: true,
-        async setPersistence(auth, persistence) {
+        async setPersistence(auth: BackendAuth, persistence: BackendPersistence) {
             const owner = ownerFor(auth);
             const tabOnly = persistence === sdk.browserSessionPersistence;
             if (!tabOnly && !owner.tabOnly) return;
             const shared = !tabOnly && sdk.indexedDBLocalPersistence && await askAuthStorage('readwrite') === 'works';
             try { await sdk.setPersistence(auth, shared ? sdk.indexedDBLocalPersistence : persistence); }
-            catch (error) { throw signInFailure(error); }
+            catch (error) { throw signInFailure(error as CaughtFailure); }
             owner.tabOnly = tabOnly;
             if (tabOnly) safeStoreSet(appSessionStore, LOGIN_TAB_ONLY_KEY, '1');
             else safeStoreRemove(appSessionStore, LOGIN_TAB_ONLY_KEY);
         },
-        signInWithEmailAndPassword(auth, email, password) {
+        signInWithEmailAndPassword(auth: BackendAuth, email: string, password: string) {
             const owner = ownerFor(auth);
             const epoch = ++owner.generation;
             const task = owner.tail.then(async () => {
                 if (epoch !== owner.generation) throw ended();
-                const off = sdk.beforeAuthStateChanged(auth, (user) => {
+                const off = (sdk.beforeAuthStateChanged as NonNullable<BackendSdk['beforeAuthStateChanged']>)(auth, (user) => {
                     if (user && epoch !== owner.generation) throw ended();
                 });
                 try {
                     return await sdk.signInWithEmailAndPassword(auth, email, password);
                 } catch (error) {
-                    throw signInFailure(error);
+                    throw signInFailure(error as CaughtFailure);
                 } finally {
                     off();
                 }
@@ -110,7 +114,7 @@ export function withFirebaseAuthOwnership(sdk) {
             owner.tail = task.then(() => {}, () => {});
             return task;
         },
-        signOut(auth) {
+        signOut(auth: BackendAuth) {
             ownerFor(auth).generation++;
             const user = auth.currentUser;
             const task = sdk.signOut(auth);

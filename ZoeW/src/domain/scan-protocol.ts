@@ -78,7 +78,7 @@ export function scanOperationValid(value: any): value is ScanOperation {
     return Object.keys(value).every(key => fields.includes(key));
 }
 
-export function scanOperationSame(left: unknown, right: unknown, prepared = true) {
+export function scanOperationSame(left: unknown, right: unknown, prepared = true): left is ScanOperation {
     if (!scanOperationValid(left) || !scanOperationValid(right)) return false;
     const fields: Array<keyof ScanOperation> = ['v', 'id', 'actorUid', 'scope', 'code', 'registryKey', 'birth', 'scanDate', 'month', 'cod', 'dod', 'count', 'monthToken'];
     if (prepared) fields.push('targetId', 'payloadHash', 'phone', 'locker', 'closedAt');

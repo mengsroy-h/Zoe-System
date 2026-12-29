@@ -997,7 +997,7 @@ describe('Supabase ZTO import performance & contention regressions', () => {
             for (const [field, p] of Object.entries({ dbRefHistory: H, dbRefDeleted: T, dbRefDailyRevenue: D, dbRefMonthlyRevenue: M, dbRefDailyPickup: P, dbRefDailyCollected: C })) {
                 (firebaseState as any)[field] = sbFb.ref(db, p);
             }
-            clock.acceptServerClockOffset(0, Object.freeze({ epochMs: NOW, monotonicMs: performance.now(), wallMs: NOW }), false);
+            clock.acceptServerClockOffset(0, Object.freeze({ epochMs: NOW, monotonicMs: performance.now(), wallMs: NOW }) as any, false);
             acceptFixtureSession();
             const oldAt = NOW - ABANDON_AGE_MS - 3600000;
             dataState.scanHistory = Array.from({ length: 6 }, (_, i) => ({

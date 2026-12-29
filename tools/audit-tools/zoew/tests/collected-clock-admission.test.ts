@@ -119,7 +119,7 @@ it('ចន្លោះម៉ោងកាត់អធ្រាត្ររក្�
     const midnight = Date.UTC(2026, 10, 8, 17), old = '2026-11-02';
     vi.setSystemTime(midnight + 500); resetServerClock();
     expect(acceptServerClockOffset(0, Object.freeze({ epochMs: midnight - 500, estimateEpochMs: midnight + 500,
-        uncertaintyMs: 2000, wallMs: Date.now(), monotonicMs: monotonic }), false)).toBe(true);
+        uncertaintyMs: 2000, wallMs: Date.now(), monotonicMs: monotonic }) as any, false)).toBe(true);
     firebaseState.sessionExpiryCheck = 'live';
     tree[H].item1.barcodes[0].closedAt = Date.UTC(2026, 10, 2, 2);
     tree[C] = { [old]: { ONE: { c: 12.5, d: 0 } } }; dataState.dailyCollectedData = clone(tree[C]);

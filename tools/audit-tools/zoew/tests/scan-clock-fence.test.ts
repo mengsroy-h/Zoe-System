@@ -145,15 +145,15 @@ function makeNative() {
         onValue: (ref: any, callback: any) => { listeners.set(ref.path, callback); return () => listeners.delete(ref.path); },
         off: () => {}
     };
-    const sdk = withTransactionOutcomeResolution(raw);
-    sdk.getAuth(app); sdk.getDatabase(app);
+    const sdk = withTransactionOutcomeResolution(raw as any);
+    sdk.getAuth(app as any); sdk.getDatabase(app as any);
     Object.assign(firebaseState, { firebaseConfig: app.options, fb: sdk, auth, db, isDatabaseInitialized: true,
         isInitializingFirebase: false, firebaseSdkUnavailable: false, isDatabaseConnected: true,
         sessionExpiryCheck: 'live', authLoginOperation: null, dbLivenessProbe: Promise.resolve(null) });
     acceptFixtureSession();
-    firebaseState.dbRefHistory = sdk.ref(db, H);
-    firebaseState.dbRefDailyRevenue = sdk.ref(db, D);
-    firebaseState.dbRefMonthlyRevenue = sdk.ref(db, M);
+    firebaseState.dbRefHistory = sdk.ref(db as any, H);
+    firebaseState.dbRefDailyRevenue = sdk.ref(db as any, D);
+    firebaseState.dbRefMonthlyRevenue = sdk.ref(db as any, M);
     const result = { sdk, db, app };
     applications.push(result);
     return result;

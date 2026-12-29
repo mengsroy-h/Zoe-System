@@ -64,7 +64,7 @@ for (const version of [1, 2]) for (const mode of ['receipt', 'absent', 'partial'
     const hash = Array.from(new Uint8Array(await webcrypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(ops)))), value => value.toString(16).padStart(2, '0')).join('');
     const journal = createLocalWriteJournal(), scope = host + '/|user';
     journal.put({ v: 1, scope, topic: 'firebase', opId: 'operation_purge_complete', ops, hash: mode === 'hash' ? '0'.repeat(64) : hash,
-        stage: 'sent', sentAfter: 1, queuedAt: Date.now() - 3 * 86400000 });
+        stage: 'sent', sentAfter: 1, queuedAt: Date.now() - 3 * 86400000 } as any);
     vi.stubGlobal('fetch', async (url: any) => {
         const path = new URL(String(url)).pathname.replace(/^\//, '').replace(/\.json$/, '').split('/');
         return Response.json(path[0] === REGISTRY_RELEASES_ROOT ? actualReceipt(path[1], mode, version) : null);
@@ -74,19 +74,19 @@ for (const version of [1, 2]) for (const mode of ['receipt', 'absent', 'partial'
     const sent = vi.fn(async (_ref: unknown, _patch: Record<string, unknown>) => {});
     const raw = { getAuth: () => auth, getDatabase: () => db, ref: (_db: any, path = '') => ({ toString: () => host + '/' + path }),
         update: sent, set: sent, runTransaction: vi.fn(), deleteApp: async () => {}, get: async () => ({ val: () => null }) };
-    const sdk = withTransactionOutcomeResolution(raw); sdk.getAuth(app); sdk.getDatabase(app);
+    const sdk = withTransactionOutcomeResolution(raw as any); sdk.getAuth(app as any); sdk.getDatabase(app as any);
     Object.assign(firebaseState, { firebaseConfig: app.options, fb: sdk, auth, db, isDatabaseInitialized: true,
         isInitializingFirebase: false, firebaseSdkUnavailable: false, isDatabaseConnected: true, sessionExpiryCheck: 'live', serverClockTrusted: true, serverTimeOffsetMs: 0, authLoginOperation: null });
     appLocalStore.setItem('zoew_firebase_config', JSON.stringify(app.options));
     acceptFixtureSession();
     try {
-        const verdict = await sdk.set(sdk.ref(db, 'zoew_settings/exchange_rate'), 4200).then(() => 'sent', (error: any) => error.code);
+        const verdict = await sdk.set(sdk.ref(db as any, 'zoew_settings/exchange_rate'), 4200).then(() => 'sent', (error: any) => error.code);
         const held = UNREADABLE.includes(mode);
         expect(verdict).toBe(held ? 'write_recovery_pending' : 'sent');
         expect(journal.list(scope, 'firebase')).toHaveLength(held ? 1 : 0);
-        expect(nativeWriteRecoveryState(db).blocked).toBe(held ? 1 : 0);
+        expect(nativeWriteRecoveryState(db as any).blocked).toBe(held ? 1 : 0);
         expect(dispatched(sent), 'purge ចាស់មិនដែលផ្ញើម្ដងទៀត').toEqual(held ? [] : [['zoew_settings/exchange_rate']]);
-    } finally { await sdk.deleteApp(app); }
+    } finally { await sdk.deleteApp(app as any); }
 });
 
 for (const version of [1, 2]) for (const mode of ['receipt', 'absent', 'partial', 'foreign', 'source', 'birth', 'generation', 'consumption', 'extra', 'tenant', 'legacy']) it('Supabase purge restart លើស២៤ម៉ោង v' + version + '/' + mode + ' មិន replay registry null', async () => {
@@ -95,7 +95,7 @@ for (const version of [1, 2]) for (const mode of ['receipt', 'absent', 'partial'
     if (mode === 'extra') ops.push(set('zoew_settings/exchange_rate', 1));
     const journal = createLocalWriteJournal(), topic = mode === 'tenant' ? 'zoe:OLD' : 'zoe:A';
     journal.put({ v: 1, ...(mode === 'legacy' ? {} : { writeProtocol: 2 }), scope: 'project|user', topic, opId: 'operation_purge_complete', ops, stage: 'unresolved',
-        sentAfter: Date.now() - 3 * 86400000, queuedAt: Date.now() - 3 * 86400000 });
+        sentAfter: Date.now() - 3 * 86400000, queuedAt: Date.now() - 3 * 86400000 } as any);
     const writes: any[] = [];
     const calls: string[] = [];
     const db = createSupabaseDatabase({ subscribe: () => () => {}, rpc: async (fn: string, args: any) => {
@@ -127,7 +127,7 @@ it('ការវាស់បញ្ច្រាស៖ នាឡិកាមិន
     const hash = Array.from(new Uint8Array(await webcrypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(ops)))), value => value.toString(16).padStart(2, '0')).join('');
     const journal = createLocalWriteJournal(), scope = host + '/|user';
     journal.put({ v: 1, scope, topic: 'firebase', opId: 'operation_purge_complete', ops, hash: mode === 'hash' ? '0'.repeat(64) : hash,
-        stage: 'sent', sentAfter: 1, queuedAt: Date.now() - 3 * 86400000 });
+        stage: 'sent', sentAfter: 1, queuedAt: Date.now() - 3 * 86400000 } as any);
     vi.stubGlobal('fetch', async (url: any) => {
         const path = new URL(String(url)).pathname.replace(/^\//, '').replace(/\.json$/, '').split('/');
         return Response.json(path[0] === REGISTRY_RELEASES_ROOT ? actualReceipt(path[1], mode, version) : null);
@@ -137,23 +137,23 @@ it('ការវាស់បញ្ច្រាស៖ នាឡិកាមិន
     const sent = vi.fn(async (_ref: unknown, _patch: Record<string, unknown>) => {});
     const raw = { getAuth: () => auth, getDatabase: () => db, ref: (_db: any, path = '') => ({ toString: () => host + '/' + path }),
         update: sent, set: sent, runTransaction: vi.fn(), deleteApp: async () => {}, get: async () => ({ val: () => null }) };
-    const sdk = withTransactionOutcomeResolution(raw); sdk.getAuth(app); sdk.getDatabase(app);
+    const sdk = withTransactionOutcomeResolution(raw as any); sdk.getAuth(app as any); sdk.getDatabase(app as any);
     Object.assign(firebaseState, { firebaseConfig: app.options, fb: sdk, auth, db, isDatabaseInitialized: true,
         isInitializingFirebase: false, firebaseSdkUnavailable: false, isDatabaseConnected: true, sessionExpiryCheck: 'live', serverClockTrusted: false, serverTimeOffsetMs: 0, authLoginOperation: null });
     appLocalStore.setItem('zoew_firebase_config', JSON.stringify(app.options));
     acceptFixtureSession();
     try {
         let settled = false;
-        const pending = sdk.set(sdk.ref(db, 'zoew_settings/exchange_rate'), 4200).then(() => 'sent', (error: any) => error.code).then(value => { settled = true; return value; });
-        for (let i = 0; i < 100 && !nativeWriteRecoveryState(db).deferred; i++) await new Promise(resolve => setTimeout(resolve, 5));
-        expect(nativeWriteRecoveryState(db).deferred).toBe(true);
+        const pending = sdk.set(sdk.ref(db as any, 'zoew_settings/exchange_rate'), 4200).then(() => 'sent', (error: any) => error.code).then(value => { settled = true; return value; });
+        for (let i = 0; i < 100 && !nativeWriteRecoveryState(db as any).deferred; i++) await new Promise(resolve => setTimeout(resolve, 5));
+        expect(nativeWriteRecoveryState(db as any).deferred).toBe(true);
         expect(settled).toBe(false);
         expect(sent).not.toHaveBeenCalled();
         expect(journal.list(scope, 'firebase')).toHaveLength(1);
         firebaseState.serverClockTrusted = true;
         expect(await pending).toBe('sent');
         expect(journal.list(scope, 'firebase')).toEqual([]);
-        expect(nativeWriteRecoveryState(db).blocked).toBe(0);
+        expect(nativeWriteRecoveryState(db as any).blocked).toBe(0);
         expect(dispatched(sent), 'purge ចាស់មិនដែលផ្ញើម្ដងទៀត').toEqual([['zoew_settings/exchange_rate']]);
-    } finally { await sdk.deleteApp(app); }
+    } finally { await sdk.deleteApp(app as any); }
 }, 20000);

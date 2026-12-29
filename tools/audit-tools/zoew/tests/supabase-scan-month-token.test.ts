@@ -59,7 +59,7 @@ function churnMonth() {
     for (let i = 0; i <= LEDGER_OP_RING_MAX; i++) {
         const bucket = getAt(tree, [M, month()]);
         const token = 'op_churn' + String(i).padStart(6, '0');
-        tree = setAt(tree, [M, month()], { ...bucket, op: token, ops: ledgerOpRing(bucket, token) }) || {};
+        tree = setAt(tree, [M, month()], { ...(bucket as any), op: token, ops: ledgerOpRing(bucket as any, token) }) || {};
     }
     docSeq.set(M + '/' + month(), ++seq);
 }
@@ -201,7 +201,7 @@ async function secondSession() {
     const later = await session.db.set(session.db.ref('zoew_settings/exchange_rate'), 4200).then(() => 'sent', (e: any) => e.code || e.message);
     const operation: any = Object.values(tree[OPS] || {})[0];
     return { blocked: session.db.recoveryState().blocked, later, phase: operation?.phase, money: money(), evidence: evidence().length, rows: journalRows().length,
-        registryOwned: getAt(tree, [R, CODE])?.intent === operation?.id };
+        registryOwned: (getAt(tree, [R, CODE]) as any)?.intent === operation?.id };
 }
 
 const BEFORE = [[10, 0, 1], [10, 0, 1]];

@@ -2,7 +2,7 @@ import { TRASH_CONSUMPTIONS_ROOT, trashConsumptionOf, trashConsumptionSame, tras
 import { captureTrashGenerationOwner, readTrashConsumption, trashGenerationOwnerCurrent } from '../services/trash-generation';
 import { rowOperationActive } from '../services/row-operation-lock';
 import type { DeletedParcelRow, ParcelRow } from '../domain/parcel';
-import type { BackendFinalization } from '../services/backend-types';
+import type { BackendDatabase, BackendFinalization, BackendKnownPath, BackendPathValue, BackendSdk } from '../services/backend-types';
 import { modalIsOpen, setModalDisplay } from '../core/modals';
 import { STORAGE_FULL_TEXT, appLocalStore, safeStoreGet, safeStoreSet, storageRefused } from '../core/storage';
 import { liveShopScope, shopScope } from '../core/shop-scope';
@@ -131,7 +131,7 @@ export function restoreLostCodesText(codes) {
 }
 export const RESTORE_RECOVERY_REQUIRED_TEXT = '⚠️ ការស្តារនេះជាប់ (ទិន្នន័យការស្តារមិនត្រូវគ្នា) — បានរាយការណ៍ទៅអ្នកថែទាំ · កញ្ចប់នៅក្នុងធុងសំរាម មិនបូកប្រាក់វិញ។';
 
-export async function cancelBlockedRestore(id, expectedToken?, opts?: { evidenceOnly?: boolean }) {
+export async function cancelBlockedRestore(id: string, expectedToken?: string | null, opts?: { evidenceOnly?: boolean }) {
     if (!/^[a-zA-Z0-9_-]+$/.test(id) || restoreCancellationInFlight.has(id)) return 'pending';
     const api = firebaseState.fb, cancelDb = firebaseState.db, generation = firebaseState.authGeneration, scope = shopScope();
     if (!api || !cancelDb) return 'pending';
@@ -215,11 +215,13 @@ export async function cancelBlockedRestore(id, expectedToken?, opts?: { evidence
     }
 }
 
-export async function readRestoreServerNode(api, readDb, path, budgetMs?) {
+type RestoreServerNode<T, Path extends string> = [T] extends [never] ? Path extends BackendKnownPath ? BackendPathValue<Path> : unknown : T;
+
+export async function readRestoreServerNode<T = never, Path extends string = string>(api: BackendSdk, readDb: BackendDatabase, path: Path, budgetMs?: number): Promise<RestoreServerNode<T, Path> | null> {
     const nodeRef = api.ref(readDb, path);
     const url = txRestUrl(nodeRef);
-    if (url) return txReadServerValue(url, budgetMs);
-    return (await dbOp(api.get(nodeRef))).val();
+    if (url) return txReadServerValue(url, budgetMs) as Promise<RestoreServerNode<T, Path> | null>;
+    return (await dbOp(api.get(nodeRef))).val() as RestoreServerNode<T, Path> | null;
 }
 
 export function restoreRowWithout(item, drop) {
@@ -945,7 +947,7 @@ export async function executeRestoreItem() {
             if (!adoptExpired) {
                 const oldTargetSnap = await dbOp(firebaseState.fb.get(firebaseState.fb.ref(firebaseState.db, `zoew_scan_history_cod_dod/${expiredClaim.targetId}`)));
                 stopIfSwitched();
-                adoptExpired = oldTargetSnap.exists() && oldTargetSnap.val()?.restoreClaimId === restoredId;
+                adoptExpired = oldTargetSnap.exists() && (oldTargetSnap.val() as ParcelRow | null)?.restoreClaimId === restoredId;
             }
             if (adoptExpired) {
                 token = expiredClaim.token;
@@ -1075,7 +1077,7 @@ export function cancelPermanentDelete() {
     openRecentlyDeletedModal();
 }
 
-export async function releaseStaleRestoreClaimForPurge(id, isCurrent = () => true) {
+export async function releaseStaleRestoreClaimForPurge(id: string | null | undefined, isCurrent = () => true) {
     const purgeDb = firebaseState.db, api = firebaseState.fb, generation = firebaseState.authGeneration;
     if (!purgeDb || !api || !id || !/^[a-zA-Z0-9_-]+$/.test(id)) return false;
     const current = () => isCurrent() && firebaseState.db === purgeDb && firebaseState.fb === api && firebaseState.authGeneration === generation;

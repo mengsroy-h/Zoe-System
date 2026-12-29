@@ -26,7 +26,7 @@ beforeEach(() => {
     uiState.toasts = [];
     image.urls = [];
     image.broken = false;
-    scanState.codeReader = { formats: ['Code128'] };
+    scanState.codeReader = { formats: ['Code128'] } as any;
 });
 
 it('QR លេខកញ្ចប់ក្នុងរូប (Code128 ខូច) ➜ triggerScanAction ជាមួយលេខនោះ · reader រូបអាន QR', async () => {

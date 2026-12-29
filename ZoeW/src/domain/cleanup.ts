@@ -8,7 +8,7 @@ import type { TrashConsumption } from './trash-generation';
 import type { TrashGenerationOwner } from '../services/trash-generation';
 import type { BackendDatabase, BackendReference, BackendSdk, BackendSnapshot, BackendTransactionResult } from '../services/backend-types';
 import type { DeletedParcelRow, ParcelBarcode, ParcelRow } from './parcel';
-import type { CollectedMark, LedgerBucketView, PickupContext } from './statistics';
+import type { CollectedMark, LedgerBucketView, LedgerDeductionRecord, PickupContext } from './statistics';
 import { dataState, firebaseState, ztoState } from '../core/state';
 import { captureClockOperation, cleanupClockIsTrustworthy, getServerClockBounds, getServerNow } from '../core/clock';
 import { elapsedSince } from '../core/elapsed';
@@ -1042,7 +1042,7 @@ export function holdCleanupJournalLive(trashIds: readonly (string | null | undef
         release();
         return;
     }
-    void settleLockWithin(pending, LOCK_STALL_RELEASE_MS, 'cleanup live hold').then(release, release);
+    void settleLockWithin(pending as Promise<unknown> | undefined, LOCK_STALL_RELEASE_MS, 'cleanup live hold').then(release, release);
 }
 
 export function withCleanupEntryOwnership(trashId: string, run: () => unknown): Promise<boolean> {
@@ -1376,7 +1376,7 @@ export async function cleanupTrashSlotAdmission(trashItem: CleanupTrash, owner: 
     } catch (error) { return trashGenerationOwnerCurrent(owner) ? 'unreadable' : 'held'; }
     try {
         if (!trashGenerationOwnerCurrent(owner) || !(source === null && !requireSource && trashGenerationOf(trashItem) !== 0 || cleanupTrashLifecycleMatches(source, trashItem)
-            && !rowOperationActive(source) && !['restoreClaim', 'restoreClaimId', 'restoreClaimToken'].some(key => source[key] !== undefined && source[key] !== null))) return 'held';
+            && !rowOperationActive(source) && !(['restoreClaim', 'restoreClaimId', 'restoreClaimToken'] as const).some(key => (source as DeletedParcelRow)[key] !== undefined && (source as DeletedParcelRow)[key] !== null))) return 'held';
     } catch (error) { return 'held'; }
     const confirmed = await readTrashConsumption(trashItem.id, owner);
     if (!confirmed.ok) return lost(confirmed);
@@ -1438,13 +1438,13 @@ async function cleanupCollectedRestoreProven(trashItem: CleanupTrash | null | un
             const trimmed = records[1] === null && ledgerMonthTrimmed(await readRestoreServerNode(owner.sdk, owner.db, 'zoew_monthly_revenue_cod_dod'), month);
             if (!trashGenerationOwnerCurrent(owner) || !records.every((record, index) => {
                 if (index === 1 && trimmed) return true;
-                const proof = record?.ded?.[trashItem.id];
+                const proof = record?.ded?.[trashItem.id] as Partial<LedgerDeductionRecord> | undefined;
                 return proof && typeof proof === 'object' && !Array.isArray(proof) && proof.at === trashItem.deletedAt && proof.back === true
-                    && ['cod', 'dod', 'count'].every(key => typeof proof[key] === 'number' && Number.isFinite(proof[key]) && proof[key] >= 0);
+                    && (['cod', 'dod', 'count'] as const).every(key => typeof proof[key] === 'number' && Number.isFinite(proof[key]) && (proof[key] as number) >= 0);
             })) return false;
         }
         const confirmed = await readTrashConsumption(trashItem.id, owner);
-        return confirmed.ok && trashGenerationOwnerCurrent(owner) && trashConsumptionSame(receipt, confirmed.value) ? { receipt, history } : false;
+        return confirmed.ok && trashGenerationOwnerCurrent(owner) && trashConsumptionSame(receipt, confirmed.value) ? { receipt, history } as CleanupRestoreProof : false;
     } catch (error) { return false; }
 }
 
@@ -1977,7 +1977,7 @@ export async function settlePurgeDeduction(candidate: PurgeCandidate | null | un
     try { journaled = cleanupJournalLive.has(id) || readCleanupJournal().some(entry => entry.trashItem.id === id); } catch (journalError) {}
     if (journaled) return null;
     let item;
-    try { item = await readRestoreServerNode(owner.sdk, owner.db, `zoew_recently_deleted_cod_dod/${id}`); } catch (readError) { return null; }
+    try { item = await readRestoreServerNode(owner.sdk as BackendSdk, owner.db as BackendDatabase, `zoew_recently_deleted_cod_dod/${id}`); } catch (readError) { return null; }
     if (!current() || !item || typeof item !== 'object' || item.deletedAt !== local.deletedAt || item.trashReason !== local.trashReason
         || !Number.isSafeInteger(item.deletedAt) || item.deletedAt <= 0 || !((getServerClockBounds()?.lowerMs ?? NaN) - item.deletedAt > trashRetentionMs(item))
         || item.restoreClaim || itemHasRestoreMarkers(item) || item.clearClaim || rowOperationActive(item)) return null;

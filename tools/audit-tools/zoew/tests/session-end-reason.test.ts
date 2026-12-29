@@ -54,7 +54,7 @@ beforeEach(() => {
         firebaseSdkUnavailable: false, isDatabaseConnected: true, isDatabaseInitialized: true, dbListenersFailed: false });
     setPartialBackendFixtureValue(firebaseState, 'fb', { onAuthStateChanged: (_auth: any, listener: any) => { publish = listener; return () => {}; },
         getIdTokenResult: async () => ({ authTime: new Date().toISOString() }), signOut: async () => { event(null); } });
-    acceptServerClockOffset(0, Object.freeze({ source: 'nonce', generation: 1, monotonicMs: performance.now(), wallMs: Date.now(), epochMs: Date.now(), uncertaintyMs: 0 }), true);
+    acceptServerClockOffset(0, Object.freeze({ source: 'nonce', generation: 1, monotonicMs: performance.now(), wallMs: Date.now(), epochMs: Date.now(), uncertaintyMs: 0 }) as any, true);
     setupAuthListener();
 });
 afterEach(() => { firebaseState.authUnsubscribe?.(); firebaseState.authUnsubscribe = null; unregisterModalMeta('loginModal'); vi.clearAllTimers(); vi.useRealTimers(); });

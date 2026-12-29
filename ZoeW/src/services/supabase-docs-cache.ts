@@ -1,11 +1,14 @@
 import { openIdbStore } from '../core/idb-store';
+type CachedDocs = { v: number; scope: string; tenant: string; cursor: number; docs: Array<[string, string, unknown, number]> };
+type RawCache = { [Field in keyof CachedDocs]?: unknown } | null | undefined;
+type SettleDone = (value: unknown) => boolean;
 
 export const SB_DOCS_CACHE_DB = 'zoew_sb_docs_v1';
 export const SB_DOCS_CACHE_STORE = 'c';
 export const SB_DOCS_CACHE_VERSION = 1;
 export const SB_DOCS_CACHE_TIMEOUT_MS = 3000;
 
-export function docsCacheRecordIsValid(rec, scope) {
+export function docsCacheRecordIsValid(rec: RawCache, scope: unknown): rec is CachedDocs {
     if (!rec || typeof rec !== 'object' || rec.v !== SB_DOCS_CACHE_VERSION || rec.scope !== scope) return false;
     if (typeof rec.tenant !== 'string' || !rec.tenant) return false;
     if (typeof rec.cursor !== 'number' || !Number.isFinite(rec.cursor) || rec.cursor <= 0) return false;
@@ -27,11 +30,11 @@ function docsCacheFactory() {
     }
 }
 
-function docsCacheSettle(run) {
+function docsCacheSettle(run: (done: SettleDone) => void): Promise<unknown> {
     return new Promise((resolve) => {
         let settled = false;
-        let timer = null;
-        const done = (value) => {
+        let timer: ReturnType<typeof setTimeout> | null = null;
+        const done = (value: unknown) => {
             if (settled) return false;
             settled = true;
             if (timer !== null) { try { clearTimeout(timer); } catch (e) {} }
@@ -52,7 +55,7 @@ function docsCacheSettle(run) {
     });
 }
 
-function armDocsCacheDeadline(done) {
+function armDocsCacheDeadline(done: (value: null) => unknown) {
     try {
         setTimeout(() => done(null), SB_DOCS_CACHE_TIMEOUT_MS);
         return true;
@@ -65,17 +68,17 @@ function openDocsCacheDb() {
     return openIdbStore(SB_DOCS_CACHE_DB, SB_DOCS_CACHE_STORE, docsCacheFactory, armDocsCacheDeadline);
 }
 
-function runDocsCache(mode, action) {
+function runDocsCache(mode: IDBTransactionMode, action: (store: IDBObjectStore) => IDBRequest) {
     return docsCacheSettle((done) => {
-        openDocsCacheDb().then((db: any) => {
+        openDocsCacheDb().then((db) => {
             if (!db) { done(null); return; }
-            const finish = (value) => {
+            const finish = (value: unknown) => {
                 try { db.close(); } catch (e) {}
                 done(value);
             };
             try {
                 const tx = db.transaction(SB_DOCS_CACHE_STORE, mode);
-                let result;
+                let result: unknown;
                 tx.oncomplete = () => finish(result === undefined ? true : result);
                 tx.onabort = () => finish(null);
                 tx.onerror = () => finish(null);
@@ -90,9 +93,9 @@ function runDocsCache(mode, action) {
 
 export function createIdbDocsCache() {
     return {
-        load: (scope) => runDocsCache('readonly', (store) => store.get(scope))
-            .then((rec) => (docsCacheRecordIsValid(rec, scope) ? rec : null), () => null),
-        save: (scope, rec) => runDocsCache('readwrite', (store) => {
+        load: (scope: string) => runDocsCache('readonly', (store) => store.get(scope))
+            .then((rec) => (docsCacheRecordIsValid(rec as RawCache, scope) ? rec : null), () => null),
+        save: (scope: string, rec: unknown) => runDocsCache('readwrite', (store) => {
             store.clear();
             return store.put(rec, scope);
         }).then((r) => r !== null, () => false),

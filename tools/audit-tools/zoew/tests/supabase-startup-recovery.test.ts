@@ -35,7 +35,7 @@ function fixture(order: 'pull-first' | 'account-first', options: { noSession?: b
     const state = { setting: options.original ? 4111 : 4100, money: structuredClone(MONEY), effects: options.original ? 1 : 0 };
     const original = options.original ? { v: 1, scope: SCOPE, topic: TOPIC, opId: ORIGINAL_ID, ops: structuredClone(ORIGINAL_OPS),
         writeProtocol: 2, stage: options.original, uncertain: true, sentAfter: Date.now() - 1000, queuedAt: Date.now() - 1000 } : null;
-    if (original) expect(journal.put(original)).toBe(true);
+    if (original) expect(journal.put(original as any)).toBe(true);
     let pulls = 0;
     const replayOnly = (args: any) => {
         if (!original || Object.keys(args).length !== 3 || args.p_expected_tenant !== TENANT || args.p_op_id !== ORIGINAL_ID

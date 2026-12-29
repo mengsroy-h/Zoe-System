@@ -572,6 +572,6 @@ describe('ZTO Palm ៖ ទាញបញ្ជីមកដល់ដូច Cookie',
 
 beforeEach(() => {
     resetServerClock();
-    acceptServerClockOffset(1, { epochMs: Date.now(), wallMs: Date.now(), monotonicMs: performance.now() }, false);
+    acceptServerClockOffset(1, { epochMs: Date.now(), wallMs: Date.now(), monotonicMs: performance.now() } as any, false);
 });
 afterEach(() => resetServerClock());

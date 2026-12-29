@@ -34,7 +34,7 @@ export async function exportQueuedSignPhoto(id: string, expectedCode: string): P
         if (!current()) return;
         const row = rows.find((value) => value.id === id && value.owner === owner);
         if (!row) throw new Error('outbox:missing');
-        const job = await openSignJob(row, key!);
+        const job = await openSignJob(row, key as CryptoKey);
         if (!current()) return;
         if (job.code !== expectedCode || typeof job.photo !== 'string' || !/^[A-Za-z0-9_-]+$/.test(job.code)) throw new Error('outbox:photo');
         const result = await saveOriginalQueuedPhoto(job.photo, 'ZoeW-' + job.code + '-original.jpg', current);

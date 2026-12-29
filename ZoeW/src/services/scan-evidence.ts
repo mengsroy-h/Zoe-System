@@ -77,7 +77,7 @@ export function createScanEvidenceJournal(storage: Storage | null | undefined, v
             if (storage.getItem(key) !== encoded) throw failure('Scan evidence was not persisted');
         } catch (e) { throw failure('Scan evidence was not persisted'); }
     };
-    const validPayload = (row: any) => row && textOf(row.barcode, 256) && Number.isFinite(row.createdAt) && row.createdAt > 0
+    const validPayload = (row: Record<string, unknown> | null) => row && textOf(row.barcode, 256) && Number.isFinite(row.createdAt) && row.createdAt > 0
         && Number.isFinite(row.cod) && row.cod >= 0 && Number.isFinite(row.dod) && row.dod >= 0
         && (row.scanDate === undefined || textOf(row.scanDate, 32)) && (row.itemId === undefined || textOf(row.itemId, 128))
         && (row.mode === undefined || textOf(row.mode, 64))
@@ -126,9 +126,9 @@ export function createScanEvidenceJournal(storage: Storage | null | undefined, v
         const saved = keys().filter((key) => key.startsWith(base) && key !== base + 'terminal'
             && (marker.proof !== 'not-started' || key === base + 'prepared' || key === base + 'claim-pending'));
         try {
-            for (const key of saved) storage!.removeItem(key);
+            for (const key of saved) (storage as Storage).removeItem(key);
             if (keys().some((key) => key.startsWith(base) && key !== base + 'terminal')) return;
-            storage!.removeItem(base + 'terminal');
+            (storage as Storage).removeItem(base + 'terminal');
         } catch (e) {}
     };
     return {
@@ -194,7 +194,7 @@ export function createScanEvidenceJournal(storage: Storage | null | undefined, v
         discard(handle: ScanEvidenceHandle) {
             const base = scopePrefix(handle.scope) + handle.id + ':';
             if (!textOf(handle.id, 128) || handle.id.includes(':')) throw failure('Scan evidence identity invalid');
-            try { for (const key of keys().filter((key) => key.startsWith(base))) storage!.removeItem(key); } catch (e) {}
+            try { for (const key of keys().filter((key) => key.startsWith(base))) (storage as Storage).removeItem(key); } catch (e) {}
             return !keys().some((key) => key.startsWith(base));
         }
     };

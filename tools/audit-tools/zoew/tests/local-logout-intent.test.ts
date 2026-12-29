@@ -15,21 +15,21 @@ function acceptedFixture() {
     appLocalStore.clear(); appSessionStore.clear();
     const user = { uid: 'accepted-session-' + (++sessionNumber) }, auth = { currentUser: null as any };
     auth.currentUser = user;
-    expect(localAuthSessionCurrent(auth, scope, user)).toBe(false);
-    expect(acceptLocalAuthSession(auth, scope, user)).toBe(true);
+    expect(localAuthSessionCurrent(auth as any, scope, user as any)).toBe(false);
+    expect(acceptLocalAuthSession(auth as any, scope, user as any)).toBe(true);
     return { auth, user, other: createLocalLogoutIntentStore(appLocalStore, storage()) };
 }
 
 it('accepted session admission belongs to the actual auth, backend and current UID', () => {
     const { auth, user } = acceptedFixture();
-    expect(localAuthSessionCurrent(auth, scope, user)).toBe(true);
-    expect(localAuthSessionCurrent({ currentUser: user }, scope, user)).toBe(false);
-    expect(localAuthSessionCurrent(auth, 'sb:https://other.supabase.co', user)).toBe(false);
+    expect(localAuthSessionCurrent(auth as any, scope, user as any)).toBe(true);
+    expect(localAuthSessionCurrent({ currentUser: user } as any, scope, user as any)).toBe(false);
+    expect(localAuthSessionCurrent(auth as any, 'sb:https://other.supabase.co', user as any)).toBe(false);
     auth.currentUser = { uid: 'other-uid' };
-    expect(localAuthSessionCurrent(auth, scope, auth.currentUser)).toBe(false);
-    expect(acceptLocalAuthSession(auth, scope, user)).toBe(false);
-    expect(acceptLocalAuthSession(auth, scope, auth.currentUser)).toBe(true);
-    expect(localAuthSessionCurrent(auth, scope, auth.currentUser)).toBe(true);
+    expect(localAuthSessionCurrent(auth as any, scope, auth.currentUser)).toBe(false);
+    expect(acceptLocalAuthSession(auth as any, scope, user as any)).toBe(false);
+    expect(acceptLocalAuthSession(auth as any, scope, auth.currentUser)).toBe(true);
+    expect(localAuthSessionCurrent(auth as any, scope, auth.currentUser)).toBe(true);
 });
 
 it('accepted session cannot be refreshed by an automatic callback after foreign logout and login, even without reading during logout', () => {
@@ -37,20 +37,20 @@ it('accepted session cannot be refreshed by an automatic callback after foreign 
     expect(other.note(scope, user.uid)).toBe(true);
     expect(other.acknowledge(scope, user.uid, other.capture(scope))).toBe(true);
     expect(localLogoutIntent.blocked(scope, user.uid)).toBe(false);
-    expect(localAuthSessionCurrent(auth, scope, user)).toBe(false);
-    expect(acceptLocalAuthSession(auth, scope, user)).toBe(false);
-    expect(localAuthSessionCurrent(auth, scope, user)).toBe(false);
+    expect(localAuthSessionCurrent(auth as any, scope, user as any)).toBe(false);
+    expect(acceptLocalAuthSession(auth as any, scope, user as any)).toBe(false);
+    expect(localAuthSessionCurrent(auth as any, scope, user as any)).toBe(false);
 });
 
 it('owned explicit login accepts the acknowledged intent and preserves pending evidence', () => {
     const { auth, user, other } = acceptedFixture();
     appLocalStore.setItem('synthetic-pending-journal', 'unknown-original-operation');
     expect(other.note(scope, user.uid)).toBe(true);
-    expect(acceptLocalAuthSession(auth, scope, user, true)).toBe(false);
+    expect(acceptLocalAuthSession(auth as any, scope, user as any, true)).toBe(false);
     const captured = localLogoutIntent.capture(scope);
     expect(localLogoutIntent.acknowledge(scope, user.uid, captured)).toBe(true);
-    expect(acceptLocalAuthSession(auth, scope, user, true, captured)).toBe(true);
-    expect(localAuthSessionCurrent(auth, scope, user)).toBe(true);
+    expect(acceptLocalAuthSession(auth as any, scope, user as any, true, captured)).toBe(true);
+    expect(localAuthSessionCurrent(auth as any, scope, user as any)).toBe(true);
     expect(appLocalStore.getItem('synthetic-pending-journal')).toBe('unknown-original-operation');
 });
 
@@ -58,22 +58,22 @@ it('accepted session ignores foreign scope and UID intent revisions', () => {
     const { auth, user, other } = acceptedFixture();
     other.note('sb:https://other.supabase.co', user.uid);
     other.note(scope, 'other-uid');
-    expect(localAuthSessionCurrent(auth, scope, user)).toBe(true);
+    expect(localAuthSessionCurrent(auth as any, scope, user as any)).toBe(true);
 });
 
 it('accepted session requires a new owned credential proof after stored backend configuration changes', () => {
     const { auth, user } = acceptedFixture();
     appLocalStore.setItem('zoew_firebase_config', '{"databaseURL":"https://other.invalid"}');
-    expect(localAuthSessionCurrent(auth, scope, user)).toBe(false);
-    expect(acceptLocalAuthSession(auth, scope, user)).toBe(false);
-    expect(acceptLocalAuthSession(auth, scope, user, true, localLogoutIntent.capture(scope))).toBe(true);
-    expect(localAuthSessionCurrent(auth, scope, user)).toBe(true);
+    expect(localAuthSessionCurrent(auth as any, scope, user as any)).toBe(false);
+    expect(acceptLocalAuthSession(auth as any, scope, user as any)).toBe(false);
+    expect(acceptLocalAuthSession(auth as any, scope, user as any, true, localLogoutIntent.capture(scope))).toBe(true);
+    expect(localAuthSessionCurrent(auth as any, scope, user as any)).toBe(true);
 });
 
 it.each([undefined, null, NaN, {}, []])('accepted session rejects malformed auth identity %s without throwing', auth => {
-    expect(() => acceptLocalAuthSession(auth, scope, undefined)).not.toThrow();
-    expect(acceptLocalAuthSession(auth, scope, undefined)).toBe(false);
-    expect(localAuthSessionCurrent(auth, scope, undefined)).toBe(false);
+    expect(() => acceptLocalAuthSession(auth as any, scope, undefined)).not.toThrow();
+    expect(acceptLocalAuthSession(auth as any, scope, undefined)).toBe(false);
+    expect(localAuthSessionCurrent(auth as any, scope, undefined)).toBe(false);
 });
 
 const circular: any = {}; circular.self = circular;
@@ -179,8 +179,8 @@ it('credential-bound witness cannot adopt a foreign logout acknowledged after it
 
 it.each([null, NaN, {}, [], { ready: true, scope, stores: [] }, { ready: true, scope, stores: [{}, {}] }])('malformed original credential capture %j fails closed without throwing', captured => {
     const tab = createLocalLogoutIntentStore(storage(), storage());
-    expect(() => tab.witness(scope, uid, captured)).not.toThrow();
-    expect(tab.witness(scope, uid, captured)()).toBe(false);
+    expect(() => tab.witness(scope, uid, captured as any)).not.toThrow();
+    expect(tab.witness(scope, uid, captured as any)()).toBe(false);
 });
 
 it('explicit accepted session keeps the original credential capture across the ACK-to-acceptance boundary', () => {
@@ -190,8 +190,8 @@ it('explicit accepted session keeps the original credential capture across the A
     expect(other.note(scope, user.uid)).toBe(true);
     expect(other.acknowledge(scope, user.uid, other.capture(scope))).toBe(true);
     expect(localLogoutIntent.blocked(scope, user.uid)).toBe(false);
-    expect(acceptLocalAuthSession(auth, scope, user, true, captured)).toBe(false);
-    expect(localAuthSessionCurrent(auth, scope, user)).toBe(false);
+    expect(acceptLocalAuthSession(auth as any, scope, user as any, true, captured)).toBe(false);
+    expect(localAuthSessionCurrent(auth as any, scope, user as any)).toBe(false);
 });
 
 it('scope និង UID មិនអាចបិទ ឬសម្អាត intent របស់គណនី/Backend ផ្សេង', () => {

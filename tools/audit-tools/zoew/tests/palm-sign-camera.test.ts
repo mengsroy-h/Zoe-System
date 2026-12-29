@@ -222,7 +222,7 @@ it('📍 រូប Sign មានម៉ោង (Asia/Phnom_Penh) និងកូ�
     const calls: any[] = [];
     const context = new Proxy({}, { get: (_t, key) => (key in ({} as any) ? undefined : (...args: any[]) => calls.push([key, ...args])), set: (_t, key, value) => { calls.push(['set', key, value]); return true; } });
     const canvas = { width: 1280, height: 960, getContext: () => context };
-    expect(stampPalmSignPhoto(canvas, ['2026-10-15 12:03:43', '12.30011, 105.41921'])).toBe(true);
+    expect(stampPalmSignPhoto(canvas as any, ['2026-10-15 12:03:43', '12.30011, 105.41921'])).toBe(true);
     const texts = calls.filter((c) => c[0] === 'fillText');
     expect(texts.map((c) => c[1])).toEqual(['2026-10-15 12:03:43', '12.30011, 105.41921']);
     expect(texts[0][2]).toBeLessThan(canvas.width / 4);
@@ -232,7 +232,7 @@ it('📍 រូប Sign មានម៉ោង (Asia/Phnom_Penh) និងកូ�
     expect(font).toMatch(/^700 \d+(?:\.\d+)?px /);
     expect(Number(/([\d.]+)px/.exec(font)![1])).toBeCloseTo(960 * PALM_SIGN_STAMP_SIZE);
     expect(calls.some((c) => c[0] === 'strokeText')).toBe(false);
-    expect(stampPalmSignPhoto({ width: 10, height: 10, getContext: () => ({ drawImage: () => {} }) }, ['x'])).toBe(false);
+    expect(stampPalmSignPhoto({ width: 10, height: 10, getContext: () => ({ drawImage: () => {} }) } as any, ['x'])).toBe(false);
     expect(stampPalmSignPhoto(null, ['x'])).toBe(false);
 });
 it('📍 ទីតាំង ៖ watch តែពេលផ្ទាំង Sign បើក · បិទ ➜ clearWatch · មិនទាន់អនុញ្ញាត ➜ លើកលែងការចាក់សោ (Android ផ្អាក Activity ពេលសួរ)', async () => {
@@ -492,7 +492,7 @@ it('🖼 font ស្លាកដូច Palm APK ៖ ក្រហមសុទ្�
     const calls: any[] = [];
     const context = new Proxy({}, { get: (_t, k) => k === 'measureText' ? (s: string) => ({ width: s.length * 40 }) : (...a: any[]) => calls.push([k, ...a]),
         set: (_t, k, v) => { calls.push(['set', k, v]); return true; } });
-    expect(stampPalmSignPhoto({ width: 720, height: 1280, getContext: () => context }, ['2026-10-19 09:56:05', '12.30011,105.41921'])).toBe(true);
+    expect(stampPalmSignPhoto({ width: 720, height: 1280, getContext: () => context } as any, ['2026-10-19 09:56:05', '12.30011,105.41921'])).toBe(true);
     expect(calls).toContainEqual(['set', 'fillStyle', '#ff0000']);
     const fonts = calls.filter((c) => c[0] === 'set' && c[1] === 'font').map((c) => c[2]);
     expect(fonts.every((s) => s.startsWith('700 ') && s.includes('ZoePalmStamp'))).toBe(true);

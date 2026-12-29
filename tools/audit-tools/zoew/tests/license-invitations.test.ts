@@ -313,7 +313,7 @@ describe('ការអញ្ជើញឧបករណ៍អតិថិជន', (
         await invitation.submitLicenseInvitation();
         response = () => ({ status: 'approved', requestId, verificationCode, keyString: 'ZOEKEY-synthetic' });
         let guard!: () => boolean;
-        ZoeLicense.activate = vi.fn((_key, _app, current) => { guard = current; return new Promise(() => {}); });
+        ZoeLicense.activate = vi.fn((_key, _app, current) => { guard = current; return new Promise(() => {}); }) as any;
         const task = invitation.submitLicenseInvitation();
         await vi.waitFor(() => expect(guard).toBeTypeOf('function'));
         invitation.cancelLicenseInvitation(); await task;

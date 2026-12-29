@@ -34,7 +34,7 @@ function interval(now: number) {
     vi.spyOn(Date, 'now').mockReturnValue(now); vi.spyOn(performance, 'now').mockReturnValue(1000);
     resetServerClock();
     expect(acceptServerClockOffset(0, Object.freeze({ epochMs: now - 1000, estimateEpochMs: now,
-        uncertaintyMs: 2000, wallMs: now, monotonicMs: 1000 }), false)).toBe(true);
+        uncertaintyMs: 2000, wallMs: now, monotonicMs: 1000 }) as any, false)).toBe(true);
     firebaseState.sessionExpiryCheck = 'live';
 }
 

@@ -14,6 +14,11 @@ import { createBatchRpc } from './supabase-batch-rpc';
 import { createPickupResetRpc } from './supabase-pickup-reset-rpc';
 import { runTransaction } from './supabase-transaction';
 import { createRecoveryState, recoverWrites } from './supabase-write-recovery';
+import type { SbFailure, SbNode, SbOp, SbTree } from './supabase-types';
+
+type SbNodeLike = SbNode | undefined;
+type SnapshotReference = { _db?: unknown; _path?: string[]; key?: string | null } | null | undefined;
+type SbRange = { start: string | null; endBefore: string | null };
 export { SB_REALTIME_RETRY_STEPS_MS, SB_SELF_ECHO_GRACE_MS } from './supabase-realtime-link';
 
 export const INVALID_PATH_RE = /[[\].#$\u0000-\u001F\u007F]/;
@@ -43,7 +48,7 @@ export const SB_REPLAY_REFUSAL_PROOFS = Object.freeze([
     { code: '22023', message: 'invalid_data', detail: 'key' }
 ].map((proof) => Object.freeze(proof)));
 
-export function sbReplayRefusalProvesUnsent(error) {
+export function sbReplayRefusalProvesUnsent(error: unknown): error is SbRpcError {
     return error instanceof SbRpcError && SB_REPLAY_REFUSAL_PROOFS.some((proof) => proof.code === error.code && proof.message === error.message
         && (proof.detail === null || proof.detail === (error.detail || '')));
 }
@@ -52,15 +57,15 @@ export const SB_PURGE_REFUSAL_PROOFS = Object.freeze([
     { code: 'PT409', message: 'purge-source-conflict' }
 ].map((proof) => Object.freeze(proof)));
 
-export function sbPurgeRefusalProvesUnsent(error) {
+export function sbPurgeRefusalProvesUnsent(error: unknown): error is SbRpcError {
     return error instanceof SbRpcError && SB_PURGE_REFUSAL_PROOFS.some((proof) => proof.code === error.code && proof.message === error.message);
 }
 
-const sbLedgerTagged = (value) => !!value && typeof value === 'object' && !Array.isArray(value) && typeof value.op === 'string';
+const sbLedgerTagged = (value: SbNodeLike) => !!value && typeof value === 'object' && !Array.isArray(value) && typeof value.op === 'string';
 
-const sbLedgerIntent = (intent) => !!intent && typeof intent === 'object' && (!!intent.companion || intent.kind === 'revenue-delta' || intent.kind === 'ledger-event');
+const sbLedgerIntent = (intent: { companion?: unknown; kind?: unknown } | null | undefined) => !!intent && typeof intent === 'object' && (!!intent.companion || intent.kind === 'revenue-delta' || intent.kind === 'ledger-event');
 
-const sbLedgerBody = (record) => {
+const sbLedgerBody = (record: SbNodeLike): SbNode => {
     if (!record || typeof record !== 'object' || Array.isArray(record)) return record === undefined ? null : record;
     const body = { ...record };
     delete body.op;
@@ -68,20 +73,20 @@ const sbLedgerBody = (record) => {
     return body;
 };
 
-const sbMonthMoved = (base, next) => canonicalJson(sbLedgerBody(next))
+const sbMonthMoved = (base: SbNodeLike, next: SbNodeLike) => canonicalJson(sbLedgerBody(next))
     !== canonicalJson(sbLedgerBody(base === undefined || base === null ? { codDollar: 0, dodDollar: 0, totalCount: 0 } : base));
 
-export function sbPlainCasRow(row) {
+export function sbPlainCasRow(row: { intent?: unknown; ops: SbOp[] } | null | undefined) {
     return !!row && !row.intent && Array.isArray(row.ops) && row.ops.length > 0 && row.ops.every((op) => op && op.k === 'cas'
         && (!sbLedgerTagged(op.v) || !!op.x && typeof op.x === 'object' && !Array.isArray(op.x) && !sbMonthMoved(op.x, op.v))
         && !(Array.isArray(op.p) && op.p.length === 1 && op.p[0] === 'zoew_monthly_revenue_cod_dod'
-            && op.v && typeof op.v === 'object' && Object.keys(op.v).some((month) => sbLedgerTagged(op.v[month]))
-            && Object.keys(op.v).some((month) => sbMonthMoved(op.x && typeof op.x === 'object' ? op.x[month] : null, op.v[month]))));
+            && op.v && typeof op.v === 'object' && Object.keys(op.v).some((month) => sbLedgerTagged((op.v as SbTree)[month]))
+            && Object.keys(op.v).some((month) => sbMonthMoved(op.x && typeof op.x === 'object' ? op.x[month] : null, (op.v as SbTree)[month]))));
 }
 
 export class SbNetworkError extends Error {
-    unsent: boolean;
-    constructor(message, unsent = false) {
+    unsent: boolean | undefined;
+    constructor(message?: string, unsent = false) {
         super(message);
         this.name = 'SbNetworkError';
         if (unsent) this.unsent = true;
@@ -92,7 +97,7 @@ export class SbRpcError extends Error {
     code: string;
     status: number;
     detail: string;
-    constructor(message, code, status, detail) {
+    constructor(message?: string, code?: string | null, status?: number | null, detail?: string | null) {
         super(message);
         this.name = 'SbRpcError';
         this.code = code || '';
@@ -103,23 +108,23 @@ export class SbRpcError extends Error {
 
 export class SbIncrement {
     delta: number;
-    constructor(delta) {
+    constructor(delta: number) {
         this.delta = delta;
     }
 }
 
-export function parsePath(path) {
+export function parsePath(path: unknown): string[] {
     if (path === undefined || path === null || path === '') return [];
     if (typeof path !== 'string') throw new Error('Invalid path: expected a string');
     if (INVALID_PATH_RE.test(path)) throw new Error('Invalid path "' + path + '": paths must not contain ".", "#", "$", "[", or "]"');
     return path.split('/').filter((s) => s.length > 0);
 }
 
-export function describe(path) {
+export function describe(path: readonly string[]) {
     return '/' + path.join('/');
 }
 
-export function toCanonical(value, where, depth?) {
+export function toCanonical(value: unknown, where: string, depth?: number): SbNode {
     const level = depth || 0;
     if (level > MAX_DEPTH) throw new Error('Value at ' + where + ' is nested too deeply');
     if (value === null) return null;
@@ -128,23 +133,23 @@ export function toCanonical(value, where, depth?) {
     const kind = typeof value;
     if (kind === 'number') {
         if (!Number.isFinite(value)) throw new Error('Value contains NaN or Infinity in property \'' + where + '\'');
-        return value || 0;
+        return value as number || 0;
     }
-    if (kind === 'string' || kind === 'boolean') return value;
+    if (kind === 'string' || kind === 'boolean') return value as string | boolean;
     if (kind !== 'object') throw new Error('Value contains a ' + kind + ' in property \'' + where + '\'');
     const out = Object.create(null);
     for (const key of Object.keys(value)) {
         if (!isValidKey(key)) throw new Error('Invalid key "' + key + '" in property \'' + where + '\'');
-        const child = toCanonical(value[key], where + '/' + key, level + 1);
+        const child = toCanonical((value as Record<string, unknown>)[key], where + '/' + key, level + 1);
         if (child !== null) out[key] = child;
     }
     return Object.keys(out).length ? out : null;
 }
 
-export function exportVal(node) {
+export function exportVal(node: SbNodeLike): unknown {
     if (node === null || typeof node !== 'object') return node === undefined ? null : node;
     const keys = Object.keys(node).sort(nameCompare);
-    const obj = {};
+    const obj: Record<string, unknown> = {};
     let numKeys = 0;
     let maxKey = 0;
     let allIntegerKeys = true;
@@ -157,20 +162,20 @@ export function exportVal(node) {
         else allIntegerKeys = false;
     }
     if (allIntegerKeys && maxKey < 2 * numKeys) {
-        const array = [];
-        for (const key in obj) array[key] = obj[key];
+        const array: unknown[] = [];
+        for (const key in obj) (array as unknown as Record<string, unknown>)[key] = obj[key];
         return array;
     }
     return obj;
 }
 
-export function canonicalJson(node) {
+export function canonicalJson(node: unknown): string {
     if (node === null || typeof node !== 'object') return JSON.stringify(node === undefined ? null : node);
     const keys = Object.keys(node).sort();
-    return '{' + keys.map((k) => JSON.stringify(k) + ':' + canonicalJson(node[k])).join(',') + '}';
+    return '{' + keys.map((k) => JSON.stringify(k) + ':' + canonicalJson((node as Record<string, unknown>)[k])).join(',') + '}';
 }
 
-export function getAt(node, segs) {
+export function getAt(node: SbNodeLike, segs: readonly string[]): SbNode {
     let cur = node;
     for (const s of segs) {
         if (cur === null || typeof cur !== 'object' || !Object.prototype.hasOwnProperty.call(cur, s)) return null;
@@ -179,7 +184,7 @@ export function getAt(node, segs) {
     return cur === undefined ? null : cur;
 }
 
-export function setAt(node, segs, value) {
+export function setAt(node: SbNodeLike, segs: readonly string[], value: SbNode): SbNode {
     if (!segs.length) return value;
     const base = node !== null && typeof node === 'object' ? Object.assign(Object.create(null), node) : Object.create(null);
     const child = setAt(base[segs[0]] === undefined ? null : base[segs[0]], segs.slice(1), value);
@@ -188,28 +193,28 @@ export function setAt(node, segs, value) {
     return Object.keys(base).length ? base : null;
 }
 
-function sameDocNode(a, b) {
+function sameDocNode(a: SbNodeLike, b: SbNodeLike): boolean {
     if (a === b) return true;
     if (a === null || b === null || typeof a !== 'object' || typeof b !== 'object') return false;
     const keys = Object.keys(a);
     return keys.length === Object.keys(b).length && keys.every((key) => sameDocNode(a[key], b[key]));
 }
 
-export function cloneCanonical(node) {
+export function cloneCanonical<T>(node: T): T {
     return node === null || typeof node !== 'object' ? node : JSON.parse(JSON.stringify(node));
 }
 
-export function firebaseLikeError(code, path, reason?) {
+export function firebaseLikeError(code: string, path: readonly string[], reason?: string): SbFailure {
     const text = code === 'permission_denied' ? 'Client doesn\'t have permission to access the desired data.'
         : code === 'disconnect' ? 'The transaction was interrupted by a lost connection.'
             : (reason || 'Unknown Error');
-    const err: any = new Error(code + ' at ' + describe(path) + ': ' + text);
+    const err = new Error(code + ' at ' + describe(path) + ': ' + text) as SbFailure;
     err.code = code.toUpperCase();
     return err;
 }
 
-export function disconnectError() {
-    const err: any = new Error('disconnect');
+export function disconnectError(): SbFailure {
+    const err = new Error('disconnect') as SbFailure;
     err.code = 'DISCONNECT';
     return err;
 }
@@ -227,22 +232,22 @@ export function newOpId() {
     return out;
 }
 
-export function delay(ms) {
+export function delay(ms: number): Promise<unknown> {
     return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-export class SbSnapshot {
-    ref: any;
+export class SbSnapshot<T = unknown> {
+    ref: SbRef | null;
     key: string | null;
-    _node: any;
-    serverClockSample: any;
-    constructor(ref, node) {
-        this.ref = ref;
-        this.key = ref ? ref.key : null;
+    _node: SbNode;
+    serverClockSample: unknown;
+    constructor(ref: SnapshotReference, node: SbNodeLike) {
+        this.ref = ref as SbRef | null;
+        this.key = ref ? ref.key as string | null : null;
         this._node = node === undefined ? null : node;
     }
-    val() {
-        return exportVal(this._node);
+    val(): T | null {
+        return exportVal(this._node) as T | null;
     }
     exportVal() {
         return this.val();
@@ -253,11 +258,11 @@ export class SbSnapshot {
     exists() {
         return this._node !== null;
     }
-    child(path) {
+    child(path: string) {
         const segs = parsePath(path);
         return new SbSnapshot(this.ref ? this.ref.child(path) : null, getAt(this._node, segs));
     }
-    hasChild(path) {
+    hasChild(path: string) {
         return getAt(this._node, parsePath(path)) !== null;
     }
     hasChildren() {
@@ -269,7 +274,7 @@ export class SbSnapshot {
     size() {
         return this.numChildren();
     }
-    forEach(cb) {
+    forEach(cb: (child: SbSnapshot) => boolean | void) {
         if (this._node === null || typeof this._node !== 'object') return false;
         for (const key of Object.keys(this._node).sort(nameCompare)) {
             if (cb(new SbSnapshot(this.ref ? this.ref.child(key) : null, this._node[key])) === true) return true;
@@ -281,7 +286,7 @@ export class SbSnapshot {
 class SbQueryConstraint {
     type: string;
     value: string | null;
-    constructor(type, value) {
+    constructor(type: string, value: string | null) {
         this.type = type;
         this.value = value;
     }
@@ -291,21 +296,21 @@ export function sbOrderByKey() {
     return new SbQueryConstraint('orderByKey', null);
 }
 
-export function sbStartAt(value) {
+export function sbStartAt(value: string) {
     return new SbQueryConstraint('startAt', value);
 }
 
-export function sbEndBefore(value) {
+export function sbEndBefore(value: string) {
     return new SbQueryConstraint('endBefore', value);
 }
 
 class SbQuery {
-    _db: any;
+    _db: unknown;
     _path: string[];
     _start: string | null;
     _endBefore: string | null;
     ref: SbRef;
-    constructor(ref, start, endBefore) {
+    constructor(ref: SbRef, start: string | null, endBefore: string | null) {
         this._db = ref._db;
         this._path = ref._path;
         this._start = start;
@@ -320,7 +325,7 @@ class SbQuery {
     }
 }
 
-export function sbQuery(ref, ...constraints) {
+export function sbQuery(ref: unknown, ...constraints: unknown[]) {
     if (!(ref instanceof SbRef)) throw new Error('query() expects a database reference');
     if (ref._path[0] === '.info') throw new Error('query() on ' + describe(ref._path) + ' is not supported');
     let ordered = false;
@@ -345,11 +350,11 @@ export function sbQuery(ref, ...constraints) {
     return new SbQuery(ref, start, endBefore);
 }
 
-function sbQueryRange(ref) {
+function sbQueryRange(ref: unknown): SbRange | null {
     return ref instanceof SbQuery ? { start: ref._start, endBefore: ref._endBefore } : null;
 }
 
-function sbRangeNode(node, range) {
+function sbRangeNode(node: SbNode, range: SbRange | null): SbNode {
     if (!range) return node;
     if (node === null || typeof node !== 'object') return null;
     const out = Object.create(null);
@@ -364,42 +369,42 @@ function sbRangeNode(node, range) {
 }
 
 class SbRef {
-    _db: any;
+    _db: unknown;
     _path: string[];
     key: string | null;
-    constructor(db, path) {
+    constructor(db: unknown, path: string[]) {
         this._db = db;
         this._path = path;
         this.key = path.length ? path[path.length - 1] : null;
     }
-    get parent() {
+    get parent(): SbRef | null {
         return this._path.length ? new SbRef(this._db, this._path.slice(0, -1)) : null;
     }
-    get root() {
+    get root(): SbRef {
         return new SbRef(this._db, []);
     }
-    child(path) {
+    child(path: string): SbRef {
         if (typeof path !== 'string' || !path.length) throw new Error('Invalid path "' + path + '": paths must be non-empty strings');
         return new SbRef(this._db, this._path.concat(parsePath(path)));
     }
     toString() {
         return 'supabase:' + describe(this._path);
     }
-    isEqual(other) {
+    isEqual(other: { _db?: unknown; _path: string[] } | null | undefined) {
         return !!other && other._db === this._db && describe(other._path) === describe(this._path);
     }
 }
 
-function docKey(root, key) {
+function docKey(root: string, key: string) {
     return root + '/' + key;
 }
 
-export function opDocKeys(op) {
+export function opDocKeys(op: Pick<SbOp, 'p'>) {
     if (op.p.length === 1) return ['#' + op.p[0]];
     return [docKey(op.p[0], op.p[1])];
 }
 
-function keysOverlap(a, b) {
+function keysOverlap(a: readonly string[], b: readonly string[]) {
     for (const x of a) {
         for (const y of b) {
             if (x === y) return true;
@@ -411,11 +416,11 @@ function keysOverlap(a, b) {
     return false;
 }
 
-function applyOpsToDocs(getDoc, ops) {
-    const touched = new Map();
-    const docOf = (root, key) => {
+function applyOpsToDocs(getDoc: (root: string, key: string | null) => SbNode, ops: readonly SbOp[]) {
+    const touched = new Map<string, SbNode>();
+    const docOf = (root: string, key: string): SbNode => {
         const k = docKey(root, key);
-        return touched.has(k) ? touched.get(k) : getDoc(root, key);
+        return touched.has(k) ? touched.get(k) as SbNode : getDoc(root, key);
     };
     for (const op of ops) {
         const root = op.p[0];

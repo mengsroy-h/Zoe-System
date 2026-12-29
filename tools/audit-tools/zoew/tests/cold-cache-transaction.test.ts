@@ -46,7 +46,7 @@ beforeEach(() => {
     server = {}; seen = []; beforeSecondCall = null;
     dataState.scanHistory = []; dataState.deletedItems = [];
     pendingRegistryReleases.clear();
-    coldSdk = withTransactionOutcomeResolution({ ...raw });
+    coldSdk = withTransactionOutcomeResolution({ ...raw } as any);
     coldSdk.getAuth(app); coldSdk.getDatabase(app);
     Object.assign(firebaseState, { firebaseConfig: app.options, fb: coldSdk, auth, db, isDatabaseInitialized: true, isDatabaseConnected: true, serverClockTrusted: true, sessionExpiryCheck: 'live' });
     vi.stubGlobal('fetch', vi.fn(async (url: string) => {
@@ -83,18 +83,18 @@ describe('claim ជួរស្កេន (លេខទូរស័ព្ទដ�
         server['zoew_scan_history_cod_dod/row-gone'] = { id: 'row-gone', closed: true };
         const held = await takeScanRowClaim(coldSdk, db, KEY, 'row-new', current);
         expect(held).toEqual({ key: KEY, id: 'row-gone', mine: false });
-        const first = await resolveScanRowTarget(coldSdk, db, held, 'row-new', (row) => row.closed !== true, current);
+        const first = await resolveScanRowTarget(coldSdk, db, held, 'row-new', (row: any) => row.closed !== true, current);
         expect(first).toEqual({ id: 'row-new', claim: { key: KEY, id: 'row-new', mine: true } });
         server['zoew_scan_history_cod_dod/row-new'] = { id: 'row-new' };
         const other = await takeScanRowClaim(coldSdk, db, KEY, 'row-second', current);
-        expect((await resolveScanRowTarget(coldSdk, db, other, 'row-second', (row) => row.closed !== true, current)).id).toBe('row-new');
+        expect((await resolveScanRowTarget(coldSdk, db, other, 'row-second', (row: any) => row.closed !== true, current)).id).toBe('row-new');
     });
 
     it('ទូរស័ព្ទពីរជំនួស claim ចាស់ដដែលព្រមគ្នា ➜ អ្នកទី ២ ចូលជួររបស់អ្នកទី ១', async () => {
         server[ROW_CLAIM] = 'row-gone';
         server['zoew_scan_history_cod_dod/row-gone'] = { id: 'row-gone', closed: true };
         beforeSecondCall = () => { server[ROW_CLAIM] = 'row-first'; server['zoew_scan_history_cod_dod/row-first'] = { id: 'row-first' }; };
-        const target = await resolveScanRowTarget(coldSdk, db, { key: KEY, id: 'row-gone', mine: false }, 'row-second', (row) => row.closed !== true, current);
+        const target = await resolveScanRowTarget(coldSdk, db, { key: KEY, id: 'row-gone', mine: false }, 'row-second', (row: any) => row.closed !== true, current);
         expect(target.id).toBe('row-first');
         expect(server[ROW_CLAIM]).toBe('row-first');
     });
@@ -103,7 +103,7 @@ describe('claim ជួរស្កេន (លេខទូរស័ព្ទដ�
         server[ROW_CLAIM] = 'row-gone';
         server['zoew_scan_history_cod_dod/row-gone'] = { id: 'row-gone', closed: true };
         beforeSecondCall = () => { delete server[ROW_CLAIM]; };
-        const target = await resolveScanRowTarget(coldSdk, db, { key: KEY, id: 'row-gone', mine: false }, 'row-new', (row) => row.closed !== true, current);
+        const target = await resolveScanRowTarget(coldSdk, db, { key: KEY, id: 'row-gone', mine: false }, 'row-new', (row: any) => row.closed !== true, current);
         expect(target).toEqual({ id: 'row-new', claim: { key: KEY, id: 'row-new', mine: true } });
     });
 });

@@ -11,7 +11,7 @@ const DAILY_SCOPE_PATTERN = /^\d{4}-\d{2}(-\d{2})?$/;
 
 const dailyArchiveWatchers = new Set<() => void>();
 
-export function dailyWindowStartKey(ms) {
+export function dailyWindowStartKey(ms: unknown) {
     if (typeof ms !== 'number' || !Number.isFinite(ms) || ms <= 0) return '';
     const today = getZoneDateKey(ms, 0);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(today)) return '';

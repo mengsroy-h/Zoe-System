@@ -199,6 +199,6 @@ describe('guard ៖ list pull ➜ send-out of a parcel that entered ZoeW before 
 
 beforeEach(() => {
     resetServerClock();
-    acceptServerClockOffset(1, { epochMs: Date.now(), wallMs: Date.now(), monotonicMs: performance.now() }, false);
+    acceptServerClockOffset(1, { epochMs: Date.now(), wallMs: Date.now(), monotonicMs: performance.now() } as any, false);
 });
 afterEach(() => resetServerClock());

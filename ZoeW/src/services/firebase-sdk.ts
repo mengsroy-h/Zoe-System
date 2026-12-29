@@ -41,7 +41,7 @@ export function anyModalIsOpen() {
 
 export function firebaseSdkReloadCount() {
     try {
-        const raw = appSessionStore.getItem(FIREBASE_SDK_RELOAD_KEY);
+        const raw = (appSessionStore as Storage).getItem(FIREBASE_SDK_RELOAD_KEY);
         return parseInt(raw, 10) || 0;
     } catch (e) {
         return FIREBASE_SDK_RELOAD_MAX;
@@ -100,7 +100,7 @@ export function armLateFirebaseSdkListener() {
     }, { once: true });
 }
 
-export function followStoredFirebaseConfig(event) {
+export function followStoredFirebaseConfig(event: Pick<StorageEvent, 'key' | 'newValue'> | null | undefined) {
     if (!event || event.key !== 'zoew_firebase_config' || !event.newValue) return false;
     if (firebaseState.firebaseConfig && event.newValue === JSON.stringify(firebaseState.firebaseConfig)) return false;
     initFirebase();

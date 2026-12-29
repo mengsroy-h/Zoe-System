@@ -2,13 +2,14 @@ import { firebaseState } from '../core/state';
 import { elapsedSince } from '../core/elapsed';
 import { healthDatabaseRead } from '../features/health-database-read';
 import { isSupabaseConfig } from './supabase-config';
+import type { BackendDatabase, BackendSdk } from './backend-types';
 
 export const FIREBASE_WEBSOCKET_WAIT_MS = 20000;
 export const FIREBASE_WEBSOCKET_RECHECK_MS = 30000;
 export const FIREBASE_WEBSOCKET_BLOCKED_TEXT = 'បណ្ដាញនេះបិទ WebSocket — សូមប្តូរ Wi-Fi ឬប្រើ 4G';
 
 type Observation = {
-    database: any; sdk: any; epoch: number; uid: string; url: string;
+    database: BackendDatabase; sdk: BackendSdk; epoch: number; uid: string; url: string;
     connectedOnce: boolean; blocked: boolean; pending: boolean; verifiedAt: number;
     timer: ReturnType<typeof setTimeout> | null; notify: () => void;
 };

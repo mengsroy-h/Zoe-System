@@ -4,6 +4,8 @@ import { rowOperationActive } from './row-operation-lock';
 import { dbOp } from './network';
 import { txReadServerValue, txRestUrl } from './tx-outcome';
 import { getFormattedDate } from '../core/timezone';
+import type { DeletedParcelRow, ParcelRow } from '../domain/parcel';
+import type { BackendDatabase, BackendSdk, BackendUpdater } from './backend-types';
 
 export const SCAN_ROW_CLAIMS_ROOT = 'zoew_scan_row_claims';
 export const SCAN_ROW_CLAIM_WAIT_MS = 3000;
@@ -24,24 +26,24 @@ export function scanRowClaimKey(scanDate: unknown, phone: unknown, closed: boole
     return key.length <= 80 ? key : null;
 }
 
-export function scanRowClaimsUsable(sdk) {
+export function scanRowClaimsUsable(sdk: Partial<BackendSdk> | null | undefined): sdk is BackendSdk {
     return !!sdk && sdk.__supabase !== true && typeof sdk.runTransaction === 'function' && typeof sdk.ref === 'function';
 }
 
-function claimId(value) {
+function claimId(value: unknown) {
     return typeof value === 'string' && CLAIM_ID.test(value) ? value : null;
 }
 
-async function swapClaim(sdk, db, key: string, from: string | null, to: string | null, current: () => boolean) {
+async function swapClaim(sdk: BackendSdk, db: BackendDatabase, key: string, from: string | null, to: string | null, current: () => boolean) {
     if (!current()) return { committed: false, value: undefined };
-    const update: any = (value) => current() && (value === null || value === undefined || value === from) ? to : undefined;
+    const update: BackendUpdater = (value) => current() && (value === null || value === undefined || value === from) ? to : undefined;
     update.txOutcomeWitness = (value) => (to === null ? value === null || value === undefined : value === to) ? 'applied' : null;
     const result = await sdk.runTransaction(sdk.ref(db, SCAN_ROW_CLAIMS_ROOT + '/' + key), update, { applyLocally: false });
     const value = result?.snapshot && typeof result.snapshot.val === 'function' ? result.snapshot.val() : undefined;
     return { committed: result?.committed === true, value };
 }
 
-export async function takeScanRowClaim(sdk, db, key: string | null, fresh: string, current: () => boolean): Promise<ScanRowClaim | null> {
+export async function takeScanRowClaim(sdk: BackendSdk, db: BackendDatabase, key: string | null, fresh: string, current: () => boolean): Promise<ScanRowClaim | null> {
     if (!key || !claimId(fresh) || !scanRowClaimsUsable(sdk) || !current()) return null;
     try {
         const { committed, value } = await swapClaim(sdk, db, key, null, fresh, current);
@@ -53,21 +55,21 @@ export async function takeScanRowClaim(sdk, db, key: string | null, fresh: strin
     }
 }
 
-export async function releaseScanRowClaim(sdk, db, claim: ScanRowClaim | null, current: () => boolean) {
+export async function releaseScanRowClaim(sdk: BackendSdk, db: BackendDatabase, claim: ScanRowClaim | null, current: () => boolean) {
     if (!claim || !claim.mine || !current()) return;
     try { await swapClaim(sdk, db, claim.key, claim.id, null, current); } catch (error) {}
 }
 
 function trashedLocally(id: string) {
-    return (dataState.deletedItems || []).some((item: any) => item && (item.id === id || item.sourceId === id));
+    return (dataState.deletedItems || []).some((item: DeletedParcelRow & { sourceId?: unknown } | null) => item && (item.id === id || item.sourceId === id));
 }
 
 const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-export async function settledScanRow(sdk, db, id: string, patience: { looks: number }, current: () => boolean): Promise<{ row: any } | null> {
+export async function settledScanRow(sdk: BackendSdk, db: BackendDatabase, id: string, patience: { looks: number }, current: () => boolean): Promise<{ row: ParcelRow | null } | null> {
     try {
         while (patience.looks++ < SCAN_ROW_LOOKS_MAX && current()) {
-            const row = await readRestoreServerNode(sdk, db, HISTORY_ROOT + '/' + id);
+            const row = await readRestoreServerNode<ParcelRow>(sdk, db, HISTORY_ROOT + '/' + id);
             if (!rowOperationActive(row)) return { row };
             await pause(SCAN_ROW_CLAIM_POLL_MS);
         }
@@ -75,7 +77,7 @@ export async function settledScanRow(sdk, db, id: string, patience: { looks: num
     return null;
 }
 
-export async function resolveScanRowTarget(sdk, db, claim: ScanRowClaim | null, fresh: string, accepts: (row) => boolean,
+export async function resolveScanRowTarget(sdk: BackendSdk, db: BackendDatabase, claim: ScanRowClaim | null, fresh: string, accepts: (row: ParcelRow) => boolean,
     current: () => boolean, replaceDepth = 0): Promise<{ id: string; claim: ScanRowClaim | null }> {
     if (!claim) return { id: fresh, claim: null };
     if (claim.mine) return { id: claim.id, claim };
@@ -85,7 +87,7 @@ export async function resolveScanRowTarget(sdk, db, claim: ScanRowClaim | null, 
     try {
         while (!stale) {
             if (!current()) return { id: fresh, claim: null };
-            const row = await readRestoreServerNode(sdk, db, HISTORY_ROOT + '/' + claim.id);
+            const row = await readRestoreServerNode<ParcelRow>(sdk, db, HISTORY_ROOT + '/' + claim.id);
             const missing = !row || typeof row !== 'object';
             if (!missing) {
                 if (!accepts(row)) { stale = true; break; }
@@ -121,7 +123,7 @@ export function scanRowClaimCutoffKey(today: string) {
 
 let sweptBefore: string | null = null;
 
-export async function sweepScanRowClaims(sdk, db, current: () => boolean, today: string = getFormattedDate()) {
+export async function sweepScanRowClaims(sdk: BackendSdk | null | undefined, db: BackendDatabase, current: () => boolean, today: string = getFormattedDate()) {
     const cutoff = scanRowClaimCutoffKey(today);
     if (!cutoff || !scanRowClaimsUsable(sdk) || typeof sdk.update !== 'function' || !current()) return 0;
     const url = txRestUrl(sdk.ref(db, SCAN_ROW_CLAIMS_ROOT));

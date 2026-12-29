@@ -38,7 +38,7 @@ function connect() {
     const raw = { getAuth: () => auth, getDatabase: () => db, deleteApp: async () => {}, ref: (_db: any, path = '') => reference(path),
         get: async (ref: any) => snapshot(ref), set: write, update: write, runTransaction: vi.fn(async (ref: any) => ({ committed: false, snapshot: snapshot(ref) })),
         onValue: () => () => {}, off: () => {} };
-    const sdk = withTransactionOutcomeResolution(raw); sdk.getAuth(app); sdk.getDatabase(app);
+    const sdk = withTransactionOutcomeResolution(raw as any); sdk.getAuth(app as any); sdk.getDatabase(app as any);
     Object.assign(firebaseState, { firebaseConfig: app.options, fb: sdk, auth, db, isDatabaseInitialized: true, isInitializingFirebase: false,
         firebaseSdkUnavailable: false, isDatabaseConnected: true, serverClockTrusted: true, sessionExpiryCheck: 'live', authLoginOperation: null });
     firebaseState.authGeneration++;

@@ -46,7 +46,7 @@ it('Android ៖ ប្រព័ន្ធគាំទ្រ qr_code ➜ detector 
         detect = async () => [];
     }
     vi.stubGlobal('BarcodeDetector', FakeDetector);
-    scanState.nativeDetector = { formats: ['code_128'] };
+    scanState.nativeDetector = { formats: ['code_128'] } as any;
     const next = await upgradeNativeDetectorForQr();
     expect(built).toEqual([NATIVE_SCAN_QR_FORMAT_NAMES]);
     expect(scanState.nativeDetector).toBe(next);
@@ -56,7 +56,7 @@ it('Android ៖ ប្រព័ន្ធមិនគាំទ្រ qr_code ឬ 
     class OldDetector { static getSupportedFormats = async () => ['code_128']; constructor() { builds++; } }
     vi.stubGlobal('BarcodeDetector', OldDetector);
     const base = { formats: ['code_128'] };
-    scanState.nativeDetector = base;
+    scanState.nativeDetector = base as any;
     await upgradeNativeDetectorForQr();
     expect(scanState.nativeDetector).toBe(base);
     let release!: (v: string[]) => void;
@@ -64,7 +64,7 @@ it('Android ៖ ប្រព័ន្ធមិនគាំទ្រ qr_code ឬ 
     vi.stubGlobal('BarcodeDetector', SlowDetector);
     const pending = upgradeNativeDetectorForQr();
     const other = { formats: ['code_128'] };
-    scanState.nativeDetector = other;
+    scanState.nativeDetector = other as any;
     release(['code_128', 'qr_code']);
     await pending;
     expect(scanState.nativeDetector).toBe(other);

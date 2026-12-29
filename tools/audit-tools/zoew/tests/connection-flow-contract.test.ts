@@ -69,11 +69,11 @@ function sdkLab() {
     ref: (_db: any, path: string) => ({ database: db, toString: () => path }),
     onValue: (_ref: any, cb: any, fail: any) => { const row = { cb, fail, off: false }; listeners.push(row); return () => { row.off = true; }; },
     commitScanOperations: batch, cleanupPickupBatch: batch,
-    off: () => {}, get: () => new Promise(resolve => { answer = resolve; }), runTransaction: vi.fn() });
-  sdk.getAuth(app); sdk.getDatabase(app); return { sdk, auth, db, listeners, batch, answer: (v: any) => answer(v) };
+    off: () => {}, get: () => new Promise(resolve => { answer = resolve; }), runTransaction: vi.fn() } as any);
+  sdk.getAuth(app as any); sdk.getDatabase(app as any); return { sdk, auth, db, listeners, batch, answer: (v: any) => answer(v) };
 }
 it('the shared SDK facade owns duplicate subscriptions and blocks callbacks after unsubscribe', () => {
-  const l = sdkLab(); const ref = l.sdk.ref(l.db, 'zoew_scan_history_cod_dod'); const seen: any[] = [];
+  const l = sdkLab(); const ref = l.sdk.ref(l.db as any, 'zoew_scan_history_cod_dod'); const seen: any[] = [];
   const callback = (value: any) => seen.push(value);
   const old = l.sdk.onValue(ref, callback); const current = l.sdk.onValue(ref, callback);
   const count = l.listeners.filter(x => !x.off).length;
@@ -82,10 +82,10 @@ it('the shared SDK facade owns duplicate subscriptions and blocks callbacks afte
 });
 it('a refused listener reports its error once and never again after unsubscribe', () => {
   const l = sdkLab(); const errors: any[] = [];
-  const first = l.sdk.onValue(l.sdk.ref(l.db, 'zoew_scan_history_cod_dod'), () => {}, (e: any) => errors.push(e.code));
+  const first = l.sdk.onValue(l.sdk.ref(l.db as any, 'zoew_scan_history_cod_dod'), () => {}, (e: any) => errors.push(e.code));
   l.listeners[0].fail({ code: 'PERMISSION_DENIED' }); l.listeners[0].fail({ code: 'late-duplicate' });
   first();
-  const second = l.sdk.onValue(l.sdk.ref(l.db, 'zoew_recently_deleted_cod_dod'), () => {}, (e: any) => errors.push(e.code));
+  const second = l.sdk.onValue(l.sdk.ref(l.db as any, 'zoew_recently_deleted_cod_dod'), () => {}, (e: any) => errors.push(e.code));
   second(); l.listeners[1].fail({ code: 'after-unsubscribe' });
   expect(errors).toEqual(['PERMISSION_DENIED']);
 });
@@ -104,7 +104,7 @@ it.each(['commitScanOperations', 'cleanupPickupBatch'])('%s carries the live-ses
   expect(l.batch).toHaveBeenCalledTimes(2);
 });
 it('a pending SDK read cannot return the old account snapshot after account replacement', async () => {
-  const l = sdkLab(); const read = l.sdk.get(l.sdk.ref(l.db, 'zoew_scan_history_cod_dod')).then(() => 'published', () => 'ended');
+  const l = sdkLab(); const read = l.sdk.get(l.sdk.ref(l.db as any, 'zoew_scan_history_cod_dod')).then(() => 'published', () => 'ended');
   l.auth.currentUser = { uid: 'B' }; l.answer({ private: 'A' });
   expect(await read).toBe('ended');
 });

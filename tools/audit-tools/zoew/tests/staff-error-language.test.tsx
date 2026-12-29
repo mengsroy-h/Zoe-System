@@ -49,7 +49,7 @@ describe('ចូលគណនីលើហាង Firebase', () => {
         beforeAuthStateChanged: () => () => {}, browserLocalPersistence: { type: 'LOCAL' }, browserSessionPersistence: { type: 'SESSION' },
         setPersistence: async () => { if (fail.persistence) throw fail.persistence; },
         signInWithEmailAndPassword: async () => { throw fail.signIn; }, signOut: async () => {}
-    });
+    } as any);
 
     it.each([
         ['auth/invalid-credential', /ពាក្យសម្ងាត់មិនត្រឹមត្រូវ/], ['auth/wrong-password', /ពាក្យសម្ងាត់មិនត្រឹមត្រូវ/], ['auth/user-not-found', /ពាក្យសម្ងាត់មិនត្រឹមត្រូវ/],
@@ -57,7 +57,7 @@ describe('ចូលគណនីលើហាង Firebase', () => {
         ['auth/network-request-failed', /អ៊ីនធឺណិត/], ['auth/timeout', /អ៊ីនធឺណិត/], ['auth/login-blocked', /ចូលប្រព័ន្ធម្ដងទៀត/],
         ['auth/internal-error', /\(auth\/internal-error\)/]
     ])('%s ➜ ប្រយោគខ្មែរ · កូដនៅដដែលសម្រាប់កូដផ្សេង', async (code, says) => {
-        const refused = await sdk({ signIn: refusal(code) }).signInWithEmailAndPassword({}, 'a@example.test', 'x').catch((e: any) => e);
+        const refused = await sdk({ signIn: refusal(code) }).signInWithEmailAndPassword({} as any, 'a@example.test', 'x').catch((e: any) => e);
         forStaff(refused.message);
         expect(refused.message).toMatch(says);
         expect(refused.code).toBe(code);
@@ -65,14 +65,14 @@ describe('ចូលគណនីលើហាង Firebase', () => {
 
     it('ចូលម្តងទៀតមុនលើកមុនចប់ ➜ លើកមុនបញ្ចប់ដោយសារខ្មែរ (កូដ auth/session-ended នៅដដែល)', async () => {
         const auth = {}, owned = sdk({ signIn: refusal('auth/invalid-credential') });
-        const earlier = owned.signInWithEmailAndPassword(auth, 'a@example.test', 'x').catch((e: any) => e);
-        const later = owned.signInWithEmailAndPassword(auth, 'b@example.test', 'x').catch((e: any) => e);
+        const earlier = owned.signInWithEmailAndPassword(auth as any, 'a@example.test', 'x').catch((e: any) => e);
+        const later = owned.signInWithEmailAndPassword(auth as any, 'b@example.test', 'x').catch((e: any) => e);
         expect([(await earlier).code, (await later).code]).toEqual(['auth/session-ended', 'auth/invalid-credential']);
         forStaff((await earlier).message);
     });
 
     it('កំហុសគ្មានកូដ ➜ នៅតែប្រាប់ជាខ្មែរ', async () => {
-        const refused = await sdk({ signIn: new Error('Cannot read properties of undefined') }).signInWithEmailAndPassword({}, 'a@example.test', 'x').catch((e: any) => e);
+        const refused = await sdk({ signIn: new Error('Cannot read properties of undefined') }).signInWithEmailAndPassword({} as any, 'a@example.test', 'x').catch((e: any) => e);
         forStaff(refused.message);
         expect(refused.message).toMatch(/ម្តងទៀត$/);
     });

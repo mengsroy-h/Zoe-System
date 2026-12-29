@@ -68,7 +68,7 @@ const settle = async () => {
 };
 const trustClock = (offset: number) => {
     resetServerClock();
-    acceptServerClockOffset(offset, { epochMs: NOW, wallMs: Date.now(), monotonicMs: performance.now() }, false);
+    acceptServerClockOffset(offset, { epochMs: NOW, wallMs: Date.now(), monotonicMs: performance.now() } as any, false);
     acceptFixtureSession();
     firebaseState.sessionExpiryCheck = 'live';
 };

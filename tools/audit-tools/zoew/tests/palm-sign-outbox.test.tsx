@@ -2779,7 +2779,7 @@ it.each(['delete-straddle', 'archive-straddle', 'archive-unknown', 'queue-future
     vi.spyOn(performance, 'now').mockReturnValue(1000);
     firebaseState.isDatabaseConnected = true;
     serverClock.resetServerClock();
-    expect(serverClock.acceptServerClockOffset(0, { epochMs: now - 100, estimateEpochMs: now, uncertaintyMs: 200, monotonicMs: 1000, wallMs: now }, false)).toBe(true);
+    expect(serverClock.acceptServerClockOffset(0, { epochMs: now - 100, estimateEpochMs: now, uncertaintyMs: 200, monotonicMs: 1000, wallMs: now } as any, false)).toBe(true);
     const deleting = mode.startsWith('delete');
     const initializing = mode.startsWith('initialize');
     const expiry = mode.endsWith('straddle') ? now - 50 : now - 1000;
@@ -2798,7 +2798,7 @@ it.each(['delete-straddle', 'archive-straddle', 'archive-unknown', 'queue-future
             callbackReached = true;
             await Promise.resolve();
             if (mode.endsWith('session')) firebaseState.authGeneration++;
-            else if (mode.endsWith('bounds')) serverClock.acceptServerClockOffset(0, { epochMs: now - 2000, estimateEpochMs: now, uncertaintyMs: 4000, monotonicMs: 1000, wallMs: now }, false);
+            else if (mode.endsWith('bounds')) serverClock.acceptServerClockOffset(0, { epochMs: now - 2000, estimateEpochMs: now, uncertaintyMs: 4000, monotonicMs: 1000, wallMs: now } as any, false);
             else { serverClock.resetServerClock(); serverClock.acceptServerClockOffset(0, null, false); }
             return replace(previous, next, current);
         });

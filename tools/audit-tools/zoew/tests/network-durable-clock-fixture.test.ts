@@ -75,10 +75,10 @@ it.each([0, 3])('fixture បណ្តាញរក្សាពេល server ក�
     const oldDatabase = firebaseState.db;
     const offline = vi.fn(() => new Promise<void>(() => {}));
     const sdk = { ref: (_db: any, p = '') => 'https://example.test/' + p, get: async () => ({ val: () => null }), update: offline };
-    const recovery = createNativeWriteRecovery(sdk, { currentUser: { uid: 'u' } }, oldDatabase,
-        () => alive && oldDatabase === firebaseState.db, () => {}, () => ({ watch: () => () => {} }));
+    const recovery = createNativeWriteRecovery(sdk as any, { currentUser: { uid: 'u' } } as any, oldDatabase,
+        () => alive && oldDatabase === firebaseState.db, () => {}, (() => ({ watch: () => () => {} })) as any);
     await vi.waitFor(() => expect(nativeWriteRecoveryState(oldDatabase).recovering).toBe(false));
-    void recovery.mutate('set', 'https://example.test/zoew_settings/exchange_rate', { '.sv': { increment: 5 } });
+    void recovery.mutate('set', 'https://example.test/zoew_settings/exchange_rate' as any, { '.sv': { increment: 5 } });
     await vi.waitFor(() => expect(lab.rows).toHaveLength(1));
     const queuedAt = lab.rows[0].queuedAt;
     expect.soft(queuedAt).toBe(START);
@@ -86,8 +86,8 @@ it.each([0, 3])('fixture បណ្តាញរក្សាពេល server ក�
     Date.now = () => wall; wall += 1000; mono += 1000;
     skewSetup(); await bootClock();
     const replay = vi.fn(async () => {});
-    createNativeWriteRecovery({ ...sdk, update: replay }, { currentUser: { uid: 'u' } }, firebaseState.db,
-        () => alive, () => {}, () => ({ watch: () => () => {} }));
+    createNativeWriteRecovery({ ...sdk, update: replay } as any, { currentUser: { uid: 'u' } } as any, firebaseState.db,
+        () => alive, () => {}, (() => ({ watch: () => () => {} })) as any);
     await vi.waitFor(() => expect(nativeWriteRecoveryState(firebaseState.db).recovering).toBe(false));
     console.log(JSON.stringify({ queuedAt, reloadBounds: getServerClockBounds(), recovery: nativeWriteRecoveryState(firebaseState.db), replayCount: replay.mock.calls.length }));
     expect.soft(nativeWriteRecoveryState(firebaseState.db)).toMatchObject({ blocked: 0, deferred: false });
@@ -105,17 +105,17 @@ it('clock fixture ដែលមិនទាន់ sync ស្រស់ មិន�
     expect(getServerClockBounds()).toBeNull();
     const oldDatabase = firebaseState.db;
     const sdk = { ref: (_db: any, p = '') => 'https://example.test/' + p, get: async () => ({ val: () => null }), update: vi.fn(() => new Promise<void>(() => {})) };
-    const api = createNativeWriteRecovery(sdk, { currentUser: { uid: 'u' } }, oldDatabase,
-        () => alive && oldDatabase === firebaseState.db, () => {}, () => ({ watch: () => () => {} }));
+    const api = createNativeWriteRecovery(sdk as any, { currentUser: { uid: 'u' } } as any, oldDatabase,
+        () => alive && oldDatabase === firebaseState.db, () => {}, (() => ({ watch: () => () => {} })) as any);
     await vi.waitFor(() => expect(nativeWriteRecoveryState(oldDatabase).recovering).toBe(false));
-    void api.mutate('set', 'https://example.test/zoew_settings/exchange_rate', { '.sv': { increment: 5 } });
+    void api.mutate('set', 'https://example.test/zoew_settings/exchange_rate' as any, { '.sv': { increment: 5 } });
     await vi.waitFor(() => expect(lab.rows).toHaveLength(1));
     expect(lab.rows[0].queuedAt).toBe(0);
     detachInfoListeners(); firebaseState.db = {} as any; Date.now = () => wall;
     skewSetup(); await bootClock(); expect(lease.current()).toBe(false);
     const replay = vi.fn(async () => {});
-    createNativeWriteRecovery({ ...sdk, update: replay }, { currentUser: { uid: 'u' } }, firebaseState.db,
-        () => alive, () => {}, () => ({ watch: () => () => {} }));
+    createNativeWriteRecovery({ ...sdk, update: replay } as any, { currentUser: { uid: 'u' } } as any, firebaseState.db,
+        () => alive, () => {}, (() => ({ watch: () => () => {} })) as any);
     await vi.waitFor(() => expect(nativeWriteRecoveryState(firebaseState.db).recovering).toBe(false));
     expect(nativeWriteRecoveryState(firebaseState.db)).toMatchObject({ blocked: 1, deferred: false });
     expect(replay).not.toHaveBeenCalled(); expect(lab.rows).toHaveLength(1);

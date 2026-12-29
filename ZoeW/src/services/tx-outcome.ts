@@ -6,6 +6,15 @@ import { withFirebaseAuthOwnership } from './firebase-auth-owner';
 import { captureConnectionOperation, withConnectionOwnership } from './connection-flow';
 import { dailyScopeLoaded } from './daily-window';
 import { assertPickupResetApplied, pickupResetBoundReceipt, pickupResetCasOf, pickupResetReceiptMatches } from '../domain/pickup-reset-proof';
+import type { PickupDayView, PickupResetAppliedReceipt } from '../domain/statistics';
+import type { BackendPickupResetRequest, BackendPickupResetResult, BackendReference, BackendResetOwner, BackendSdk, BackendSnapshot, BackendTransactionResult, BackendUpdater, CaughtFailure } from './backend-types';
+
+type TxOutcome = 'applied' | 'not-applied' | 'unknown';
+type TxResolution = { outcome: TxOutcome; server: unknown; committed?: unknown };
+type TxResolving = { error: CaughtFailure; released: Promise<void> };
+type PickupResetRead = { outcome: TxOutcome; pickupReset: PickupResetAppliedReceipt | null; atBasis: boolean };
+type TxOptions = { applyLocally?: boolean };
+type TxReference = { readonly key?: string | null; readonly parent?: unknown; toString(): string };
 
 export { txDisconnectResolving };
 
@@ -21,11 +30,11 @@ export const TX_OUTCOME_MAX_REFUSALS = 30;
 
 export const TX_OUTCOME_GATE_RELEASE_FAILS = 3;
 
-export const txResolvingPaths = new Map();
+export const txResolvingPaths = new Map<string, Set<TxResolving>>();
 
-export const txOutcomeUnknownReported = new Set();
+export const txOutcomeUnknownReported = new Set<string>();
 
-export function transactionDisconnectPending(promise) {
+export function transactionDisconnectPending(promise: object | null | undefined): CaughtFailure {
     if (!promise || typeof promise !== 'object') return null;
     const direct = txDisconnectResolving.get(promise);
     if (direct) return direct;
@@ -33,12 +42,12 @@ export function transactionDisconnectPending(promise) {
     return source && source.promise && source.promise !== promise ? transactionDisconnectPending(source.promise) : null;
 }
 
-export function transactionOutcomeUnknown(error) {
+export function transactionOutcomeUnknown(error: CaughtFailure) {
     if (!error) return false;
     return /^(?:Error:\s*)?disconnect$/i.test(String(error.message || error).trim());
 }
 
-export function txCloneJson(value) {
+export function txCloneJson<T>(value: T): T | undefined {
     if (value === undefined) return undefined;
     try {
         return JSON.parse(JSON.stringify(value));
@@ -47,26 +56,26 @@ export function txCloneJson(value) {
     }
 }
 
-export function txCanonical(value, depth?) {
+export function txCanonical(value: unknown, depth?: number): unknown {
     const level = depth || 0;
     if (value === null || value === undefined) return null;
     if (typeof value === 'number') return Number.isFinite(value) ? value : null;
     if (typeof value !== 'object') return value;
     if (level > 64) return null;
     const keys = Array.isArray(value) ? value.map((_, i) => String(i)) : Object.keys(value);
-    const out = {};
+    const out: Record<string, unknown> = {};
     keys.sort().forEach((key) => {
-        const next = txCanonical(value[key], level + 1);
+        const next = txCanonical((value as Record<string, unknown>)[key], level + 1);
         if (next !== null) out[key] = next;
     });
     return Object.keys(out).length ? out : null;
 }
 
-export function txSameValue(a, b) {
+export function txSameValue(a: unknown, b: unknown) {
     return JSON.stringify(txCanonical(a)) === JSON.stringify(txCanonical(b));
 }
 
-export function txRestUrl(ref) {
+export function txRestUrl(ref: { toString(): string } | null | undefined) {
     let raw = '';
     try {
         raw = ref && typeof ref.toString === 'function' ? String(ref.toString()) : '';
@@ -99,7 +108,7 @@ export function txRestUrl(ref) {
     return url.toString();
 }
 
-export async function txReadServerValue(restUrl, budgetMs = TX_OUTCOME_READ_TIMEOUT_MS, isCurrent = () => true, signal?: AbortSignal) {
+export async function txReadServerValue(restUrl: string, budgetMs = TX_OUTCOME_READ_TIMEOUT_MS, isCurrent = () => true, signal?: AbortSignal) {
     const startedAt = Date.now();
     const user = firebaseState.auth && firebaseState.auth.currentUser;
     if (!restUrl || !user || typeof user.getIdToken !== 'function' || !isCurrent()) throw new Error('Transaction outcome read unavailable');
@@ -115,18 +124,19 @@ export async function txReadServerValue(restUrl, budgetMs = TX_OUTCOME_READ_TIME
     return out.body === undefined ? null : out.body;
 }
 
-export function txDelay(ms) {
+export function txDelay(ms: number) {
     return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-export function txReadWasRefused(error) {
-    const text = String((error && error.message) || error || '');
+export function txReadWasRefused(error: unknown) {
+    const text = String((error && (error as { message?: unknown }).message) || error || '');
     if (/^Transaction outcome read unavailable$/.test(text)) return true;
     const m = /^HTTP (\d{3})$/.exec(text);
     return !!m && Number(m[1]) < 500;
 }
 
-export async function txResolveOutcome(restUrl, sentValue, priorValue, onStuck?, witness?) {
+export async function txResolveOutcome(restUrl: string, sentValue: unknown, priorValue: unknown, onStuck?: () => void,
+    witness?: BackendUpdater['txOutcomeWitness'] | null): Promise<TxResolution> {
     const capturedAuthGeneration = firebaseState.authGeneration;
     const capturedDb = firebaseState.db;
     const current = () => firebaseState.authGeneration === capturedAuthGeneration && firebaseState.db === capturedDb;
@@ -142,7 +152,7 @@ export async function txResolveOutcome(restUrl, sentValue, priorValue, onStuck?,
             gap = TX_OUTCOME_RETRY_GAP_MS;
             continue;
         }
-        let server;
+        let server: unknown;
         try {
             server = await txReadServerValue(restUrl, TX_OUTCOME_READ_TIMEOUT_MS);
         } catch (e) {
@@ -167,7 +177,7 @@ export async function txResolveOutcome(restUrl, sentValue, priorValue, onStuck?,
     return { outcome: 'unknown', server: undefined };
 }
 
-export function txPathKey(restUrl) {
+export function txPathKey(restUrl: string) {
     if (!restUrl) return '';
     try {
         const url = new URL(restUrl);
@@ -177,10 +187,10 @@ export function txPathKey(restUrl) {
     }
 }
 
-export function txResolvingBlockers(key) {
+export function txResolvingBlockers(key: string): TxResolving[] {
     if (!key) return [];
     const [path, ns] = key.split('|');
-    const out = [];
+    const out: TxResolving[] = [];
     txResolvingPaths.forEach((entry, other) => {
         const [otherPath, otherNs] = other.split('|');
         if (ns !== otherNs) return;
@@ -189,7 +199,7 @@ export function txResolvingBlockers(key) {
     return out;
 }
 
-export function txSnapshotOf(ref, value) {
+export function txSnapshotOf<T>(ref: TxReference | null | undefined, value: T) {
     const frozen = txCloneJson(value === undefined ? null : value);
     return {
         key: ref && typeof ref.key === 'string' ? ref.key : null,
@@ -199,7 +209,7 @@ export function txSnapshotOf(ref, value) {
     };
 }
 
-export function reportTxOutcomeUnknown(restUrl, context = 'runTransactionResolved') {
+export function reportTxOutcomeUnknown(restUrl: string, context = 'runTransactionResolved') {
     let path = String(restUrl || '');
     let origin = '';
     try {
@@ -210,7 +220,7 @@ export function reportTxOutcomeUnknown(restUrl, context = 'runTransactionResolve
     noteTxOutcomeUnknown(origin, path, context);
 }
 
-export function noteTxOutcomeUnknown(scope, path, context) {
+export function noteTxOutcomeUnknown(scope: string | null | undefined, path: string, context: string) {
     const key = String(scope || '') + '|' + path + '#' + Math.floor(Date.now() / 600000);
     if (txOutcomeUnknownReported.has(key)) return;
     if (txOutcomeUnknownReported.size >= 200) txOutcomeUnknownReported.clear();
@@ -218,10 +228,10 @@ export function noteTxOutcomeUnknown(scope, path, context) {
     if (window.ZoeErrors) ZoeErrors.capture(new Error('Transaction outcome unknown after disconnect'), { zone: 'money', context, path });
 }
 
-export function txTrackResolving(key, error) {
+export function txTrackResolving(key: string, error: CaughtFailure) {
     if (!key) return () => {};
-    let open;
-    const entry = { error, released: new Promise<void>((resolve) => { open = resolve; }) };
+    let open: (() => void) | undefined;
+    const entry: TxResolving = { error, released: new Promise<void>((resolve) => { open = resolve; }) };
     let entries = txResolvingPaths.get(key);
     if (!entries) {
         entries = new Set();
@@ -229,7 +239,7 @@ export function txTrackResolving(key, error) {
     }
     entries.add(entry);
     return () => {
-        open();
+        (open as () => void)();
         const live = txResolvingPaths.get(key);
         if (!live) return;
         live.delete(entry);
@@ -239,28 +249,28 @@ export function txTrackResolving(key, error) {
 
 const TX_DAILY_WINDOW_ROOTS = new Set(['zoew_daily_revenue_cod_dod', 'zoew_daily_pickup_cod_dod']);
 
-export function txDailyDayOf(ref) {
-    const keys = [];
-    let node = ref;
+export function txDailyDayOf(ref: unknown) {
+    const keys: string[] = [];
+    let node = ref as { key?: unknown; parent?: unknown } | null | undefined;
     for (let i = 0; node && typeof node === 'object' && i < 64; i++) {
         const key = node.key;
         if (key === null || key === undefined) break;
         keys.unshift(String(key));
-        node = node.parent;
+        node = node.parent as typeof node;
     }
     if (keys.length < 2 || !TX_DAILY_WINDOW_ROOTS.has(keys[0])) return '';
     return /^\d{4}-\d{2}-\d{2}$/.test(keys[1]) ? keys[1] : '';
 }
 
-function txHoldDailyDay(sdk, ref, day = txDailyDayOf(ref)) {
+function txHoldDailyDay(sdk: BackendSdk, ref: BackendReference, day = txDailyDayOf(ref)) {
     return !day || dailyScopeLoaded(day) ? null : txHoldServerValue(sdk, ref);
 }
 
-export function txHoldServerValue(sdk, ref): Promise<() => void> | null {
+export function txHoldServerValue(sdk: BackendSdk, ref: BackendReference): Promise<() => void> | null {
     if (!sdk || typeof sdk.onValue !== 'function') return null;
     const owner = captureConnectionOperation();
     return new Promise<() => void>((resolve, reject) => {
-        let off = null;
+        let off: (() => void) | null = null;
         let released = false;
         let settled = false;
         let unwatch = () => {};
@@ -271,7 +281,7 @@ export function txHoldServerValue(sdk, ref): Promise<() => void> | null {
             off = null;
             try { stop(); } catch (e) {}
         };
-        const finish = (error?) => {
+        const finish = (error?: unknown) => {
             if (settled) return;
             settled = true;
             unwatch();
@@ -294,12 +304,12 @@ export function txHoldServerValue(sdk, ref): Promise<() => void> | null {
     });
 }
 
-export function runTransactionResolved(sdk, ref, updater, options) {
+export function runTransactionResolved(sdk: BackendSdk, ref: BackendReference, updater: BackendUpdater, options?: TxOptions): Promise<BackendTransactionResult> {
     const hold = txHoldDailyDay(sdk, ref);
     if (!hold) return runTransactionLoaded(sdk, ref, updater, options);
-    const source: any = { promise: null };
+    const source: { promise: Promise<unknown> | null } = { promise: null };
     const held = hold.then((release) => {
-        let run;
+        let run: Promise<BackendTransactionResult>;
         try {
             run = runTransactionLoaded(sdk, ref, updater, options);
         } catch (e) {
@@ -314,24 +324,24 @@ export function runTransactionResolved(sdk, ref, updater, options) {
     return held;
 }
 
-function runTransactionLoaded(sdk, ref, updater, options) {
+function runTransactionLoaded(sdk: BackendSdk, ref: BackendReference, updater: BackendUpdater, options?: TxOptions): Promise<BackendTransactionResult> {
     const pathKey = txPathKey(txRestUrl(ref));
     const blockers = txResolvingBlockers(pathKey);
     if (blockers.length) {
-        const waited = Promise.all(blockers.map((b) => b.released)).then(() => runTransactionResolved(sdk, ref, updater, options));
+        const waited: Promise<BackendTransactionResult> = Promise.all(blockers.map((b) => b.released)).then(() => runTransactionResolved(sdk, ref, updater, options));
         txDisconnectResolving.set(waited, blockers[0].error);
         waited.then(() => txDisconnectResolving.delete(waited), () => txDisconnectResolving.delete(waited));
         return waited;
     }
     let ran = false;
-    let sent;
-    let prior;
+    let sent: unknown;
+    let prior: unknown;
     const witness = updater && typeof updater.txOutcomeWitness === 'function' ? updater.txOutcomeWitness : null;
-    let thrown = null;
-    const tracked = (current) => {
+    let thrown: unknown = null;
+    const tracked: BackendUpdater = (current) => {
         thrown = null;
         const before = txCloneJson(current);
-        let result;
+        let result: unknown;
         try {
             result = updater(current);
         } catch (error) {
@@ -343,8 +353,8 @@ function runTransactionLoaded(sdk, ref, updater, options) {
         sent = result === undefined ? undefined : txCloneJson(result);
         return result;
     };
-    if (updater && updater.connectionIntent) (tracked as any).connectionIntent = updater.connectionIntent;
-    let started;
+    if (updater && updater.connectionIntent) tracked.connectionIntent = updater.connectionIntent;
+    let started: Promise<BackendTransactionResult>;
     try {
         started = options === undefined ? sdk.runTransaction(ref, tracked) : sdk.runTransaction(ref, tracked, options);
     } catch (e) {
@@ -355,14 +365,14 @@ function runTransactionLoaded(sdk, ref, updater, options) {
         return result;
     });
     if (updater && updater.txAdvisory === true) {
-        return settled.catch((error) => {
+        return settled.catch((error: CaughtFailure) => {
             if (error && typeof error === 'object' && !/permission[_ ]denied/i.test(String(error.code || error.message))) {
                 try { error.txOutcome = 'not-applied'; } catch (e) {}
             }
             throw error;
         });
     }
-    const outcome = settled.catch((error) => {
+    const outcome: Promise<BackendTransactionResult> = settled.catch((error: CaughtFailure): Promise<BackendTransactionResult> => {
         if (!transactionOutcomeUnknown(error) || !ran || sent === undefined) throw error;
         const restUrl = txRestUrl(ref);
         if (!restUrl) throw error;
@@ -376,11 +386,11 @@ function runTransactionLoaded(sdk, ref, updater, options) {
             txDisconnectResolving.delete(outcome);
             if (resolved.outcome === 'applied') {
                 const committed = 'committed' in resolved ? resolved.committed : resolved.server;
-                return { committed: true, snapshot: txSnapshotOf(ref, committed), txOutcome: 'applied' };
+                return { committed: true, snapshot: txSnapshotOf(ref, committed) as BackendSnapshot, txOutcome: 'applied' };
             }
-            try { error.txOutcome = resolved.outcome; } catch (e) {}
+            try { (error as NonNullable<CaughtFailure>).txOutcome = resolved.outcome; } catch (e) {}
             if (resolved.outcome === 'unknown' && resolved.server === undefined) {
-                try { error.txServerUnread = true; } catch (e) {}
+                try { (error as NonNullable<CaughtFailure>).txServerUnread = true; } catch (e) {}
             }
             if (resolved.outcome === 'unknown') reportTxOutcomeUnknown(restUrl);
             throw error;
@@ -392,31 +402,31 @@ function runTransactionLoaded(sdk, ref, updater, options) {
     return outcome;
 }
 
-export function withTransactionOutcomeResolution(sdk) {
+export function withTransactionOutcomeResolution<Sdk extends BackendSdk | null | undefined>(sdk: Sdk): Sdk {
     if (!sdk || typeof sdk !== 'object' || typeof Proxy !== 'function') return sdk;
     if (typeof sdk.beforeAuthStateChanged === 'function') sdk = withFirebaseAuthOwnership(sdk);
     if (sdk.__txOutcomeResolved) return sdk;
-    const resolved = new Proxy(sdk, {
+    const resolved = new Proxy(sdk as BackendSdk, {
         get(target, prop) {
             if (prop === '__txOutcomeResolved') return true;
-            if (prop === 'executePickupReset') return (ref, request, current, owner) => executeNativePickupReset(target, ref, request, current, owner);
-            if (prop === 'pickupResetStatus') return (ref, request, current, owner) => nativePickupResetStatus(ref, request, current, owner);
+            if (prop === 'executePickupReset') return (ref: BackendReference, request: BackendPickupResetRequest, current: () => boolean, owner: BackendResetOwner) => executeNativePickupReset(target, ref, request, current, owner);
+            if (prop === 'pickupResetStatus') return (ref: BackendReference, request: BackendPickupResetRequest, current: () => boolean, owner: BackendResetOwner) => nativePickupResetStatus(ref, request, current, owner);
             if (prop === 'runTransaction') {
                 if (typeof target.runTransaction !== 'function') return target.runTransaction;
-                return (ref, updater, options) => runTransactionResolved(target, ref, updater, options);
+                return (ref: BackendReference, updater: BackendUpdater, options?: TxOptions) => runTransactionResolved(target, ref, updater, options);
             }
-            return target[prop];
+            return target[prop as keyof BackendSdk];
         }
     });
-    return withConnectionOwnership(resolved);
+    return withConnectionOwnership(resolved) as Sdk;
 }
 
 const resetUnsent = () => Object.assign(new Error('Pickup reset request is unavailable'), { code: 'pickup_reset_invalid', txOutcome: 'not-applied', noRetry: true });
-const resetUnknown = (cause?) => Object.assign(new Error('Pickup reset outcome needs verification'), { code: 'pickup_reset_pending', txOutcome: 'unknown', noRetry: true, cause });
-const resetRefused = (cause?) => Object.assign(new Error('Pickup reset was refused'), { code: 'pickup_reset_refused', txOutcome: 'not-applied', noRetry: true, cause });
+const resetUnknown = (cause?: unknown) => Object.assign(new Error('Pickup reset outcome needs verification'), { code: 'pickup_reset_pending', txOutcome: 'unknown', noRetry: true, cause });
+const resetRefused = (cause?: unknown) => Object.assign(new Error('Pickup reset was refused'), { code: 'pickup_reset_refused', txOutcome: 'not-applied', noRetry: true, cause });
 
-async function nativePickupResetBinding(request, current, owner) {
-    let original;
+async function nativePickupResetBinding(request: BackendPickupResetRequest, current: () => boolean, owner: BackendResetOwner | null | undefined) {
+    let original: BackendPickupResetRequest;
     try { original = JSON.parse(JSON.stringify(request)); } catch (error) { throw resetUnsent(); }
     if (typeof current !== 'function' || !current() || !owner?.tenant || !owner?.actorUid
         || original?.tenant !== owner.tenant || original?.actorUid !== owner.actorUid) throw resetUnsent();
@@ -427,12 +437,12 @@ async function nativePickupResetBinding(request, current, owner) {
     return { original, receipt, cas };
 }
 
-async function nativePickupResetRead(ref, request, current, owner) {
+async function nativePickupResetRead(ref: BackendReference, request: BackendPickupResetRequest, current: () => boolean, owner: BackendResetOwner | null | undefined): Promise<PickupResetRead> {
     try {
         const bound = await nativePickupResetBinding(request, current, owner);
         const url = txRestUrl(ref);
         if (!url || new URL(url).pathname !== '/zoew_daily_pickup_cod_dod/' + bound.cas.day + '.json') return { outcome: 'unknown', pickupReset: null, atBasis: false };
-        const value = await txReadServerValue(url, TX_OUTCOME_READ_TIMEOUT_MS, current);
+        const value = await txReadServerValue(url, TX_OUTCOME_READ_TIMEOUT_MS, current) as PickupDayView | null | undefined;
         if (!current()) return { outcome: 'unknown', pickupReset: null, atBasis: false };
         const receipt = assertPickupResetApplied(value);
         if (receipt && pickupResetReceiptMatches(receipt, bound.receipt)) return { outcome: 'applied', pickupReset: receipt, atBasis: false };
@@ -442,18 +452,19 @@ async function nativePickupResetRead(ref, request, current, owner) {
     } catch (error) { return { outcome: 'unknown', pickupReset: null, atBasis: false }; }
 }
 
-export async function nativePickupResetStatus(ref, request, current, owner) {
+export async function nativePickupResetStatus(ref: BackendReference, request: BackendPickupResetRequest, current: () => boolean, owner: BackendResetOwner | null | undefined) {
     const status = await nativePickupResetRead(ref, request, current, owner);
     return { outcome: status.outcome, pickupReset: status.pickupReset };
 }
 
-export async function executeNativePickupReset(sdk, ref, request, current, owner) {
+export async function executeNativePickupReset(sdk: BackendSdk, ref: BackendReference, request: BackendPickupResetRequest, current: () => boolean,
+    owner: BackendResetOwner | null | undefined): Promise<BackendPickupResetResult> {
     const bound = await nativePickupResetBinding(request, current, owner);
     const url = txRestUrl(ref);
     if (!url || new URL(url).pathname !== '/zoew_daily_pickup_cod_dod/' + bound.cas.day + '.json') throw resetUnsent();
     const hold = txHoldDailyDay(sdk, ref, bound.cas.day);
     const release = hold ? await hold.catch((error) => { throw resetRefused(error); }) : null;
-    let result;
+    let result: BackendTransactionResult;
     let proposed = false;
     try {
         result = await sdk.runTransaction(ref, (value) => {
@@ -465,7 +476,7 @@ export async function executeNativePickupReset(sdk, ref, request, current, owner
         if (release) release();
         const status = await nativePickupResetRead(ref, bound.original, current, owner);
         if (status.outcome === 'applied') return { committed: true, pickupReset: status.pickupReset, txOutcome: 'applied' };
-        const lostReply = error?.txOutcome === 'unknown' || /^(?:disconnect|DISCONNECT)$/.test(String(error?.code || error?.message || ''));
+        const lostReply = (error as CaughtFailure)?.txOutcome === 'unknown' || /^(?:disconnect|DISCONNECT)$/.test(String((error as CaughtFailure)?.code || (error as CaughtFailure)?.message || ''));
         throw status.atBasis && !lostReply ? resetRefused(error) : resetUnknown(error);
     }
     if (release) release();
@@ -476,7 +487,7 @@ export async function executeNativePickupReset(sdk, ref, request, current, owner
         if (!status.atBasis) throw resetUnknown();
         return current() ? { committed: false, snapshot: result.snapshot } : { committed: false };
     }
-    const value = result?.snapshot?.val();
+    const value = result?.snapshot?.val() as PickupDayView | null | undefined;
     if (result?.committed !== true || !value || !pickupResetReceiptMatches(assertPickupResetApplied(value), bound.receipt)
         || value.pickupRevision !== bound.cas.afterRevision || value.pickupResetEpoch !== bound.cas.afterEpoch
         || value.packagesPickedUp !== 0) throw resetUnknown();

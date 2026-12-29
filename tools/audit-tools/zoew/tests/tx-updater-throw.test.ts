@@ -42,7 +42,7 @@ describe('N1 ៖ an updater that throws during the SDK re-run never reaches the 
             if (runs === 2) throw Object.assign(new Error('Ledger operation outcome unknown'), { txOutcome: 'unknown' });
             return { codDollar: (current && current.codDollar || 0) - 1 };
         };
-        const outcome = await runTransactionResolved(sdk, ref, updater, undefined).then(() => 'resolved', (error: any) => error);
+        const outcome = await runTransactionResolved(sdk as any, ref as any, updater, undefined).then(() => 'resolved', (error: any) => error);
         expect(sdk.seen).toEqual(['aborted']);
         expect(outcome).toBeInstanceOf(Error);
         expect(outcome.message).toBe('Ledger operation outcome unknown');
@@ -51,14 +51,14 @@ describe('N1 ៖ an updater that throws during the SDK re-run never reaches the 
 
     it('a throw on the first run is a clean abort too', async () => {
         const sdk = rerunningSdk([{ codDollar: 5 }]);
-        const outcome = await runTransactionResolved(sdk, ref, () => { throw new Error('write_journal_unavailable'); }, undefined).then(() => 'resolved', (error: any) => error);
+        const outcome = await runTransactionResolved(sdk as any, ref as any, () => { throw new Error('write_journal_unavailable'); }, undefined).then(() => 'resolved', (error: any) => error);
         expect(sdk.seen).toEqual(['aborted']);
         expect(outcome.message).toBe('write_journal_unavailable');
     });
 
     it('control: a later re-run that succeeds after an earlier throw commits normally (the error belongs only to the run that threw)', async () => {
         const sdk = rerunningSdk([{ codDollar: 3 }]);
-        const result: any = await runTransactionResolved(sdk, ref, (current: any) => ({ codDollar: current.codDollar + 1 }), undefined);
+        const result: any = await runTransactionResolved(sdk as any, ref as any, (current: any) => ({ codDollar: current.codDollar + 1 }), undefined);
         expect(sdk.seen).toEqual(['committed']);
         expect(result.committed).toBe(true);
     });

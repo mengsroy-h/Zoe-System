@@ -75,7 +75,7 @@ describe('ZTO ៖ បញ្ជាក់សារដែល Server អនុញ្
 
 it.each([undefined, null, NaN, {}, [], { res: {} }])('ភស្តុតាងខូច %j៖ shared validator មិន throw ឬអះអាងជោគជ័យ', value => {
     const job = { code: body().barcode, requestId: body().requestId, originalSHA256: 'a'.repeat(64) };
-    expect(transport.palmScanConfirmed(value, job.code, job.requestId)).toBe(false);
-    expect(transport.palmPhotoConfirmed(value, job)).toBe(false);
-    expect(transport.palmPhotoConfirmed(value, undefined as any)).toBe(false);
+    expect(transport.palmScanConfirmed(value as any, job.code, job.requestId)).toBe(false);
+    expect(transport.palmPhotoConfirmed(value as any, job)).toBe(false);
+    expect(transport.palmPhotoConfirmed(value as any, undefined as any)).toBe(false);
 });

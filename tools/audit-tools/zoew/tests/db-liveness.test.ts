@@ -271,12 +271,12 @@ describe('ការវាស់ភាពរស់តាមជំនាន់ tra
                         callbacks.set(ref.path, callback);
                         return () => callbacks.delete(ref.path);
                     }, off: (ref: { path: string }) => callbacks.delete(ref.path)
-                });
+                } as any);
                 firebaseState.fb = sdk;
-                firebaseState.auth = sdk.getAuth(app);
-                firebaseState.db = sdk.getDatabase(app);
-                firebaseState.dbRefConnected = sdk.ref(db, '.info/connected');
-                firebaseState.dbRefServerTimeOffset = sdk.ref(db, '.info/serverTimeOffset');
+                firebaseState.auth = sdk.getAuth(app as any);
+                firebaseState.db = sdk.getDatabase(app as any);
+                firebaseState.dbRefConnected = sdk.ref(db as any, '.info/connected');
+                firebaseState.dbRefServerTimeOffset = sdk.ref(db as any, '.info/serverTimeOffset');
                 firebaseState.dbListenersFailed = false;
                 firebaseState.isDatabaseInitialized = true;
                 const connected = (value: boolean) => callbacks.get('.info/connected')!({ val: () => value });

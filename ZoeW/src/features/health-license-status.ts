@@ -2,7 +2,7 @@ import { captureConnectionOperation } from '../services/connection-flow';
 import { LICENSE_APP_CODE } from './license';
 
 export interface HealthLicenseStatus {
-    state: 'active' | 'required' | 'unverified';
+    state: 'active' | 'required' | 'unverified' | 'offline-grace-exceeded';
     reason?: string;
     exp?: number;
     daysLeft?: number;
@@ -11,7 +11,7 @@ export interface HealthLicenseStatus {
 export async function healthLicenseStatus(signal?: AbortSignal): Promise<HealthLicenseStatus> {
     const unknown = (reason = 'verify-unavailable'): HealthLicenseStatus => ({ state: 'unverified', reason });
     const licenseApi = window.ZoeLicense;
-    if (!licenseApi || ['activationKeyString', 'verifyKeyString', 'checkOnline', 'getServerNow', 'getServerTimeOffset']
+    if (!licenseApi || (['activationKeyString', 'verifyKeyString', 'checkOnline', 'getServerNow', 'getServerTimeOffset'] as const)
         .some(name => typeof licenseApi[name] !== 'function')) return unknown();
     let ended = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -28,7 +28,7 @@ export async function healthLicenseStatus(signal?: AbortSignal): Promise<HealthL
             if (!current()) return unknown();
             if (!verified || verified.unverified) return unknown();
             if (verified.valid !== true && verified.reason !== 'expired') {
-                return ['format', 'signature', 'app-mismatch'].includes(verified.reason)
+                return ['format', 'signature', 'app-mismatch'].includes(verified.reason as string)
                     ? { state: 'required', reason: verified.reason } : unknown();
             }
             const signed = verified.payload;
@@ -37,7 +37,7 @@ export async function healthLicenseStatus(signal?: AbortSignal): Promise<HealthL
             const online = await licenseApi.checkOnline(LICENSE_APP_CODE, signed.id, { claimSeat: false });
             if (!current()) return unknown();
             if (!online || online.ok !== true) {
-                if (online?.ok === false && ['revoked', 'not-found', 'seat-taken'].includes(online.reason)) {
+                if (online?.ok === false && ['revoked', 'not-found', 'seat-taken'].includes(online.reason as string)) {
                     return { state: 'required', reason: online.reason };
                 }
                 if (online?.ok === false && online.reason === 'expired-server') {

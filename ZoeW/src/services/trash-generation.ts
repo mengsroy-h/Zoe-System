@@ -13,7 +13,7 @@ export function captureTrashGenerationOwner(): TrashGenerationOwner | null {
     const owner = { db: firebaseState.db, sdk: firebaseState.fb, authGeneration: firebaseState.authGeneration,
         uid: firebaseState.auth?.currentUser?.uid, scope: liveShopScope() };
     return owner.db && owner.sdk && typeof owner.uid === 'string' && owner.uid.length > 0 && owner.uid.length <= 2048
-        && typeof owner.scope === 'string' && owner.scope.length > 0 && owner.scope.length <= 2048 ? owner : null;
+        && typeof owner.scope === 'string' && owner.scope.length > 0 && owner.scope.length <= 2048 ? owner as TrashGenerationOwner : null;
 }
 
 export function trashGenerationOwnerCurrent(owner: TrashGenerationOwner | null | undefined) {

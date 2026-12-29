@@ -66,6 +66,7 @@ export interface ParcelBarcode {
     ztoSentOutAt?: number;
     ztoSignedExact?: boolean;
     scanIntent?: string;
+    src?: string;
 }
 
 export interface ParcelRow {

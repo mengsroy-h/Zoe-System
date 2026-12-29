@@ -42,7 +42,7 @@ beforeEach(() => {
     setPartialBackendFixtureValue(firebaseState, "db", {});
     acceptFixtureSession();
     resetServerClock(); firebaseState.isDatabaseConnected = true;
-    acceptServerClockOffset(0, { epochMs: Date.now(), wallMs: Date.now(), monotonicMs: performance.now() }, false);
+    acceptServerClockOffset(0, { epochMs: Date.now(), wallMs: Date.now(), monotonicMs: performance.now() } as any, false);
     firebaseState.sessionExpiryCheck = 'live';
     refTo('appLockPinInput')(document.createElement('input')); registerModalMeta('loginModal', {}); setModalDisplay('loginModal', 'none');
     cryptoCalls.derive.mockReset().mockResolvedValue({ type: 'secret' });

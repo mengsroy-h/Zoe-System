@@ -76,7 +76,7 @@ async function openSupabase(server: ReturnType<typeof fakeServer>) {
     expect(fired).toBe(true);
     const sdk = { ref: (d: any, path: string) => d.ref(path), runTransaction: (ref: any, fn: any) => ref._db.runTransaction(ref, fn) };
     firebaseState.db = db;
-    firebaseState.fb = withTransactionOutcomeResolution(sdk) as any;
+    firebaseState.fb = withTransactionOutcomeResolution(sdk as any) as any;
     firebaseState.authGeneration++;
     return db;
 }

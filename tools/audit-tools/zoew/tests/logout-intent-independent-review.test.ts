@@ -29,7 +29,7 @@ beforeEach(() => {
         firebaseSdkUnavailable: false, isDatabaseConnected: true, isDatabaseInitialized: true, dbListenersFailed: false });
     expect(acceptLocalAuthSession(firebaseState.auth, 'fb:' + config.databaseURL, firebaseState.auth.currentUser)).toBe(true);
     expect(acceptServerClockOffset(0, Object.freeze({ source: 'nonce', generation: 1, monotonicMs: performance.now(),
-        wallMs: Date.now(), epochMs: Date.now(), uncertaintyMs: 0 }), true)).toBe(true);
+        wallMs: Date.now(), epochMs: Date.now(), uncertaintyMs: 0 }) as any, true)).toBe(true);
     firebaseState.sessionExpiryCheck = 'live';
 });
 function logoutFromOtherTab() {
@@ -56,11 +56,11 @@ it('same-origin other-tab logout stops previously attached data listener deliver
     const off = vi.fn();
     const raw = { getAuth: () => auth, getDatabase: () => db, ref: (_db: any, path: string) => ({ path }),
         onValue: (_ref: any, callback: any) => { deliver = callback; return off; } };
-    const sdk = withConnectionOwnership(raw); sdk.getAuth(app); sdk.getDatabase(app);
+    const sdk = withConnectionOwnership(raw as any); sdk.getAuth(app as any); sdk.getDatabase(app as any);
     Object.assign(firebaseState, { fb: sdk, auth, db });
-    expect(acceptLocalAuthSession(auth, 'fb:' + config.databaseURL, auth.currentUser)).toBe(true);
+    expect(acceptLocalAuthSession(auth as any, 'fb:' + config.databaseURL, auth.currentUser as any)).toBe(true);
     const received = vi.fn();
-    const stop = sdk.onValue(sdk.ref(db, 'zoew_scan_history_cod_dod'), received);
+    const stop = sdk.onValue(sdk.ref(db as any, 'zoew_scan_history_cod_dod'), received);
     try {
         deliver({ val: () => 'before-logout' });
         expect(received).toHaveBeenCalledOnce();
@@ -133,7 +133,7 @@ it('a delayed logout storage event cannot cancel an explicit login begun after t
         getIdTokenResult: async () => ({ authTime: new Date().toISOString() })
     });
     resetServerClock();
-    expect(acceptServerClockOffset(0, Object.freeze({ source: 'nonce', generation: 1, monotonicMs: performance.now(), wallMs: Date.now(), epochMs: Date.now(), uncertaintyMs: 0 }), true)).toBe(true);
+    expect(acceptServerClockOffset(0, Object.freeze({ source: 'nonce', generation: 1, monotonicMs: performance.now(), wallMs: Date.now(), epochMs: Date.now(), uncertaintyMs: 0 }) as any, true)).toBe(true);
     firebaseState.sessionExpiryCheck = 'live';
     const { setupAuthListener, performLogin } = await import('../../../../ZoeW/src/features/auth');
     setupAuthListener();

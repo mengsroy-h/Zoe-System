@@ -132,7 +132,7 @@ export async function realWrites(): Promise<Record<string, RealWrite>> {
         state.auth.currentUser.getIdToken = async () => 'fixture';
         Object.assign(evidenceSweep, { at: 0, running: false, owner: null, cursors: {} });
         await take('evidence', () => runEvidenceRetentionSweep(), updates);
-        await take('rowClaims', () => sweepScanRowClaims(rest, state.db, () => true, DAY), updates);
+        await take('rowClaims', () => sweepScanRowClaims(rest as any, state.db, () => true, DAY), updates);
         if (!liveShopScope()) throw new Error('scope');
     } finally { closeBench(); }
     return out;
@@ -175,7 +175,7 @@ export function firebaseLife({ hang = false, server = () => null as any, clock =
     const native = createNativeWriteRecovery(raw, auth, db, () => open, (note: any) => { if (note) notes.push(note); }, () => { throw new Error('No Web Locks fixture'); });
     const journal = createLocalWriteJournal(), scope = HOST + '/|' + UID;
     return { db, rows: () => journal.list(scope, 'firebase'), state: () => nativeWriteRecoveryState(db) as any, sent, notes,
-        attempt: (write) => verdictOf(native.mutate(write.method, ref(db, write.path), write.value, undefined, write.path)),
+        attempt: (write) => verdictOf(native.mutate(write.method, ref(db, write.path) as any, write.value, undefined, write.path)),
         settle: () => until(() => !(nativeWriteRecoveryState(db) as any).recovering), again: () => native.retry(), close: () => { open = false; } };
 }
 

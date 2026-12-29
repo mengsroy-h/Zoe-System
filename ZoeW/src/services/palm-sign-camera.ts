@@ -8,6 +8,9 @@ import { createScratchCanvas, loadScratchFont, loadScratchImage, onDocumentScrol
 import { withTimeout } from './network';
 import { initScanEngine, readCanvasSymbols } from './scan-engine';
 import { nativeScanResults, scanQrReader } from './scan-formats';
+type PalmPosition = { coords?: { latitude?: unknown; longitude?: unknown; accuracy?: unknown } | null; timestamp?: unknown } | null | undefined;
+type ExifEntry = { type: number; count: number; at: number };
+type PalmSignSymbol = { format?: string; text?: unknown; isValid?: boolean };
 
 export const PALM_SIGN_PHOTO_MAX_DIM = 1280;
 
@@ -78,14 +81,14 @@ function setPalmSignLocationStatus(status: PalmSignLocationStatus) {
 
 export const palmSignCameraStart: { settled: Promise<void> } = { settled: Promise.resolve() };
 
-export function notePalmSignPosition(position) {
+export function notePalmSignPosition(position: PalmPosition) {
     const c = position && position.coords;
     const lat = c ? Number(c.latitude) : NaN;
     const lng = c ? Number(c.longitude) : NaN;
     const accuracy = c ? Number(c.accuracy) : NaN;
     if (!isFinite(lat) || !isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return;
     if (isFinite(accuracy) && accuracy > PALM_SIGN_FIX_MAX_ACCURACY_M) return;
-    const taken = Number(position.timestamp);
+    const taken = Number((position as { timestamp?: unknown }).timestamp);
     if (taken > 0 && elapsedSince(taken) > PALM_SIGN_FIX_MAX_AGE_MS) return;
     palmSignLocation.fix = { lat, lng, at: Date.now() };
     setPalmSignLocationStatus('ready');
@@ -128,9 +131,9 @@ export function startPalmSignLocation() {
                 }
                 if (!current() || palmSignLocation.watch !== null) return;
                 const excuse = palmSignLocation.excuse = prompt ? noteAppLockExcuse() : 0;
-                const position = (value) => { endAppLockExcuse(excuse); if (current()) notePalmSignPosition(value); };
+                const position = (value: GeolocationPosition) => { endAppLockExcuse(excuse); if (current()) notePalmSignPosition(value); };
                 let fallback = false;
-                const failed = (error) => {
+                const failed = (error: { code?: number } | null) => {
                     endAppLockExcuse(excuse);
                     if (!current()) return;
                     if (error?.code === 1) {
@@ -205,11 +208,11 @@ export function palmSignStampLines(ms: number, fix: PalmSignFix | null) {
 
 export type PalmSignExif = { time: string; offset: string; lat: number; lng: number };
 
-const EXIF_TYPE_BYTES = { 1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 7: 1, 9: 4, 10: 8, 13: 4 };
+const EXIF_TYPE_BYTES: Record<number, number> = { 1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 7: 1, 9: 4, 10: 8, 13: 4 };
 
 const EXIF_POINTER_TYPES = [4, 13];
 
-export function readPhotoExif(buffer): PalmSignExif {
+export function readPhotoExif(buffer: unknown): PalmSignExif {
     const out = { time: '', offset: '', lat: NaN, lng: NaN };
     try {
         if (buffer instanceof ArrayBuffer) readJpegExif(new DataView(buffer), out);
@@ -242,7 +245,7 @@ function readTiffExif(view: DataView, start: number, end: number, out: PalmSignE
     const u32 = (at: number) => (at >= start && at + 4 <= end ? view.getUint32(at, little) : -1);
     if (u16(start + 2) !== 42) return;
     const entries = (offset: number) => {
-        const map = new Map<number, { type: number; count: number; at: number }>();
+        const map = new Map<number, ExifEntry>();
         const at = start + offset;
         const count = offset > 0 ? u16(at) : -1;
         for (let i = 0; i < Math.min(count, 256); i++) {
@@ -255,7 +258,7 @@ function readTiffExif(view: DataView, start: number, end: number, out: PalmSignE
         }
         return map;
     };
-    const ascii = (entry) => {
+    const ascii = (entry: ExifEntry | undefined) => {
         if (!entry || entry.type !== 2) return '';
         let text = '';
         for (let i = 0; i < Math.min(entry.count, 64); i++) {
@@ -267,7 +270,7 @@ function readTiffExif(view: DataView, start: number, end: number, out: PalmSignE
         }
         return text.trim();
     };
-    const degrees = (entry) => {
+    const degrees = (entry: ExifEntry | undefined) => {
         if (!entry || entry.type !== 5 || entry.count < 3) return NaN;
         let value = 0;
         for (let i = 0; i < 3; i++) {
@@ -316,7 +319,7 @@ export function palmSignExifShot(exif: PalmSignExif) {
 }
 
 export async function palmSignFileStampLines(file: File, source: 'camera' | 'gallery') {
-    let shot = { lines: [], at: 0 };
+    let shot: { lines: string[]; at: number } = { lines: [], at: 0 };
     try {
         shot = palmSignExifShot(readPhotoExif(await file.slice(0, PALM_SIGN_EXIF_READ_BYTES).arrayBuffer()));
     } catch {}
@@ -325,13 +328,13 @@ export async function palmSignFileStampLines(file: File, source: 'camera' | 'gal
     return taken && elapsedSince(taken) > PALM_SIGN_FRESH_SHOT_MS || shot.lines.length > 1 ? shot.lines : undefined;
 }
 
-export function stampPalmSignPhoto(canvas, lines: string[]) {
+export function stampPalmSignPhoto(canvas: HTMLCanvasElement, lines: string[]) {
     try {
         return drawPalmSignStamp(canvas, lines);
     } catch { return false; }
 }
 
-function drawPalmSignStamp(canvas, lines: string[]) {
+function drawPalmSignStamp(canvas: HTMLCanvasElement, lines: string[]) {
     const context = canvas && canvas.getContext ? canvas.getContext('2d') : null;
     if (!context || !canvas.width || !canvas.height || !lines.length) return false;
     const rows = lines.slice(0, 3);
@@ -368,8 +371,8 @@ function drawPalmSignStamp(canvas, lines: string[]) {
     return true;
 }
 
-export function palmSignPickCode(results, match: PalmSignMatch) {
-    const valid = (Array.isArray(results) ? results : []).filter((r) => r && r.isValid !== false && String(r.text || '').trim());
+export function palmSignPickCode(results: unknown, match: PalmSignMatch) {
+    const valid = (Array.isArray(results) ? results as Array<PalmSignSymbol | null> : []).filter((r) => r && r.isValid !== false && String(r.text || '').trim()) as PalmSignSymbol[];
     for (const r of valid) {
         const known = match(String(r.text).trim());
         if (known) return known;
@@ -378,7 +381,7 @@ export function palmSignPickCode(results, match: PalmSignMatch) {
     return linear ? String(linear.text).trim() : '';
 }
 
-function drawScaled(source, width: number, height: number, maxDim: number) {
+function drawScaled(source: CanvasImageSource, width: number, height: number, maxDim: number) {
     const canvas = createScratchCanvas();
     const scale = Math.min(1, maxDim / Math.max(width, height));
     canvas.width = Math.round(width * scale);
@@ -408,12 +411,12 @@ export function palmSignFramePhoto(canvas = frame(), lines?: string[]) {
     return photo.startsWith('data:image/jpeg;base64,') && photo.length <= 1200000 ? photo.split(',')[1] : '';
 }
 
-async function nativeCode(canvas, ms: number, match: PalmSignMatch) {
+async function nativeCode(canvas: HTMLCanvasElement, ms: number, match: PalmSignMatch) {
     if (!scanState.nativeDetector) return '';
     return palmSignPickCode(nativeScanResults(await withTimeout(scanState.nativeDetector.detect(canvas), ms, 'Palm scan timeout')), match);
 }
 
-async function readCode(canvas, deep: boolean, match: PalmSignMatch, ms: number) {
+async function readCode(canvas: HTMLCanvasElement, deep: boolean, match: PalmSignMatch, ms: number) {
     return palmSignPickCode(await withTimeout(readCanvasSymbols(scanQrReader(deep), canvas), ms, 'Palm scan timeout'), match);
 }
 

@@ -143,35 +143,35 @@ describe('monthlyRootMutation ៖ ledger ខែសរសេរម្តងមួ
 
     it('ការងារទី ២ រង់ចាំទី ១ ចប់ · លទ្ធផលត្រឡប់ត្រូវម្ចាស់ · ជួរទទេប្រើឡើងវិញបាន', async () => {
         const db = {}, first = gate(), log: string[] = [];
-        const a = watch(monthlyRootMutation(db, {}, () => true, () => { log.push('a'); return first.promise; }));
-        const b = watch(monthlyRootMutation(db, {}, () => true, async () => { log.push('b'); return 'B'; }));
+        const a = watch(monthlyRootMutation(db as any, {} as any, () => true, () => { log.push('a'); return first.promise; }));
+        const b = watch(monthlyRootMutation(db as any, {} as any, () => true, async () => { log.push('b'); return 'B'; }));
         await flush();
         expect(log).toEqual(['a']);
         first.open('A'); await flush();
         expect(log).toEqual(['a', 'b']);
         expect([a, b]).toEqual([{ value: 'A' }, { value: 'B' }]);
-        const c = watch(monthlyRootMutation(db, {}, () => true, async () => 'C')); await flush();
+        const c = watch(monthlyRootMutation(db as any, {} as any, () => true, async () => 'C')); await flush();
         expect(c).toEqual({ value: 'C' });
     });
 
     it('database ផ្សេង ➜ មិនរង់ចាំគ្នា', async () => {
-        const first = gate(), a = watch(monthlyRootMutation({}, {}, () => true, () => first.promise));
-        const b = watch(monthlyRootMutation({}, {}, () => true, async () => 'B')); await flush();
+        const first = gate(), a = watch(monthlyRootMutation({} as any, {} as any, () => true, () => first.promise));
+        const b = watch(monthlyRootMutation({} as any, {} as any, () => true, async () => 'B')); await flush();
         expect([a, b]).toEqual([{}, { value: 'B' }]);
         first.open(); await flush();
     });
 
     it('ការងារបរាជ័យ ➜ ម្ចាស់ទទួលកំហុស ហើយបន្ទាប់រត់', async () => {
-        const db = {}, a = watch(monthlyRootMutation(db, {}, () => true, async () => { throw new Error('boom'); }));
-        const b = watch(monthlyRootMutation(db, {}, () => true, async () => 'B')); await flush();
+        const db = {}, a = watch(monthlyRootMutation(db as any, {} as any, () => true, async () => { throw new Error('boom'); }));
+        const b = watch(monthlyRootMutation(db as any, {} as any, () => true, async () => 'B')); await flush();
         expect([a, b]).toEqual([{ error: 'boom' }, { value: 'B' }]);
     });
 
     it('ម្ចាស់ប្តូរមុនវេន ➜ មិនរត់ ហើយបន្ទាប់នៅរត់', async () => {
         const db = {}, first = gate(), ran = vi.fn(async () => 'B'); let mine = true;
-        const a = watch(monthlyRootMutation(db, {}, () => true, () => first.promise));
-        const b = watch(monthlyRootMutation(db, {}, () => mine, ran));
-        const c = watch(monthlyRootMutation(db, {}, () => true, async () => 'C'));
+        const a = watch(monthlyRootMutation(db as any, {} as any, () => true, () => first.promise));
+        const b = watch(monthlyRootMutation(db as any, {} as any, () => mine, ran));
+        const c = watch(monthlyRootMutation(db as any, {} as any, () => true, async () => 'C'));
         mine = false; first.open('A'); await flush();
         expect(ran).not.toHaveBeenCalled();
         expect([a, b, c]).toEqual([{ value: 'A' }, { error: 'Monthly mutation wait expired or owner changed' }, { value: 'C' }]);
@@ -179,23 +179,23 @@ describe('monthlyRootMutation ៖ ledger ខែសរសេរម្តងមួ
 
     it('ម្ចាស់ប្តូរក្រោយដល់វេន តែមុនចាប់ផ្តើម ➜ មិនរត់', async () => {
         const ran = vi.fn(async () => 'A'); let asked = 0;
-        const a = watch(monthlyRootMutation({}, {}, () => ++asked < 2, ran)); await flush();
+        const a = watch(monthlyRootMutation({} as any, {} as any, () => ++asked < 2, ran)); await flush();
         expect(ran).not.toHaveBeenCalled();
         expect(a).toEqual({ error: 'Monthly mutation owner changed' });
     });
 
     it('ម្ចាស់ប្តូរកណ្តាលការសរសេរ ➜ លទ្ធផលមិនរាប់', async () => {
         const first = gate(); let mine = true;
-        const a = watch(monthlyRootMutation({}, {}, () => mine, () => first.promise)); await flush();
+        const a = watch(monthlyRootMutation({} as any, {} as any, () => mine, () => first.promise)); await flush();
         mine = false; first.open('A'); await flush();
         expect(a).toEqual({ error: 'Monthly mutation owner changed' });
     });
 
     it('ផុតម៉ោងពេលរង់ចាំ ➜ ដកចេញពីជួរ មិនរត់ក្រោយ', async () => {
         const db = {}, first = gate(), ran = vi.fn(async () => 'B');
-        const a = watch(monthlyRootMutation(db, {}, () => true, () => first.promise));
+        const a = watch(monthlyRootMutation(db as any, {} as any, () => true, () => first.promise));
         vi.advanceTimersByTime(10);
-        const b = watch(monthlyRootMutation(db, {}, () => true, ran)); await flush();
+        const b = watch(monthlyRootMutation(db as any, {} as any, () => true, ran)); await flush();
         vi.advanceTimersByTime(DB_OP_TIMEOUT_MS - 11); await flush();
         expect([a, b]).toEqual([{}, {}]);
         vi.advanceTimersByTime(11); await flush();
@@ -206,9 +206,9 @@ describe('monthlyRootMutation ៖ ledger ខែសរសេរម្តងមួ
 
     it('ការងារទី ១ ជាប់យូរ ៖ ផុតម៉ោងមិនបើកផ្លូវឲ្យទី ២ សរសេរស្របគ្នា', async () => {
         const db = {}, first = gate(), log: string[] = [];
-        watch(monthlyRootMutation(db, {}, () => true, () => { log.push('a'); return first.promise; }));
+        watch(monthlyRootMutation(db as any, {} as any, () => true, () => { log.push('a'); return first.promise; }));
         await flush(); vi.advanceTimersByTime(DB_OP_TIMEOUT_MS); await flush();
-        const b = watch(monthlyRootMutation(db, {}, () => true, async () => { log.push('b'); return 'B'; })); await flush();
+        const b = watch(monthlyRootMutation(db as any, {} as any, () => true, async () => { log.push('b'); return 'B'; })); await flush();
         expect(log).toEqual(['a']);
         first.open('A'); await flush();
         expect([log, b]).toEqual([['a', 'b'], { value: 'B' }]);
@@ -216,9 +216,9 @@ describe('monthlyRootMutation ៖ ledger ខែសរសេរម្តងមួ
 
     it('ការងារទី ១ ផុតម៉ោង ➜ អ្នករង់ចាំដែលមកក្រោយមិនបាត់វេន', async () => {
         const db = {}, first = gate();
-        const a = watch(monthlyRootMutation(db, {}, () => true, () => first.promise)); await flush();
+        const a = watch(monthlyRootMutation(db as any, {} as any, () => true, () => first.promise)); await flush();
         vi.advanceTimersByTime(DB_OP_TIMEOUT_MS - 100);
-        const b = watch(monthlyRootMutation(db, {}, () => true, async () => 'B'));
+        const b = watch(monthlyRootMutation(db as any, {} as any, () => true, async () => 'B'));
         vi.advanceTimersByTime(200); await flush();
         expect([a, b]).toEqual([{ error: 'Monthly mutation timed out' }, {}]);
         first.open('A'); await flush();
@@ -228,7 +228,7 @@ describe('monthlyRootMutation ៖ ledger ខែសរសេរម្តងមួ
     it('ជួរទទេ ➜ បញ្ចប់ស្ងាត់ គ្មានកំហុសលេចក្រៅ', async () => {
         const leaked = vi.fn(); process.on('unhandledRejection', leaked);
         try {
-            const a = watch(monthlyRootMutation({}, {}, () => true, async () => 'A')); await flush();
+            const a = watch(monthlyRootMutation({} as any, {} as any, () => true, async () => 'A')); await flush();
             vi.useRealTimers(); await new Promise(resolve => setTimeout(resolve, 5));
             expect([a, leaked.mock.calls]).toEqual([{ value: 'A' }, []]);
         } finally { process.off('unhandledRejection', leaked); }
@@ -237,8 +237,8 @@ describe('monthlyRootMutation ៖ ledger ខែសរសេរម្តងមួ
     it('រង់ចាំលើសម៉ោងដោយ timer មិនទាន់រត់ ➜ ដល់វេនក៏មិនសរសេរ', async () => {
         const db = {}, first = gate(), ran = vi.fn(async () => 'B'); let now = 1000;
         const clock = vi.spyOn(performance, 'now').mockImplementation(() => now);
-        watch(monthlyRootMutation(db, {}, () => true, () => first.promise));
-        const b = watch(monthlyRootMutation(db, {}, () => true, ran)); await flush();
+        watch(monthlyRootMutation(db as any, {} as any, () => true, () => first.promise));
+        const b = watch(monthlyRootMutation(db as any, {} as any, () => true, ran)); await flush();
         now += DB_OP_TIMEOUT_MS; first.open('A'); await flush();
         expect(ran).not.toHaveBeenCalled();
         expect(b).toEqual({ error: 'Monthly mutation wait expired or owner changed' });
@@ -246,19 +246,19 @@ describe('monthlyRootMutation ៖ ledger ខែសរសេរម្តងមួ
     });
 
     it('ចប់ហើយ ➜ timer ត្រូវបិទ', async () => {
-        watch(monthlyRootMutation({}, {}, () => true, async () => 'A')); await flush();
+        watch(monthlyRootMutation({} as any, {} as any, () => true, async () => 'A')); await flush();
         expect(vi.getTimerCount()).toBe(0);
         let mine = true; const db = {}, first = gate();
-        watch(monthlyRootMutation(db, {}, () => true, () => first.promise)); watch(monthlyRootMutation(db, {}, () => mine, async () => 'B'));
+        watch(monthlyRootMutation(db as any, {} as any, () => true, () => first.promise)); watch(monthlyRootMutation(db as any, {} as any, () => mine, async () => 'B'));
         mine = false; first.open(); await flush();
         expect(vi.getTimerCount()).toBe(0);
     });
 
     it('Supabase ៖ គ្មានជួរ តែម្ចាស់ប្តូរ ➜ មិនរត់', async () => {
         const sdk = { __supabase: true }, db = {}, first = gate(), ran = vi.fn(async () => 'C');
-        const a = watch(monthlyRootMutation(db, sdk, () => true, () => first.promise));
-        const b = watch(monthlyRootMutation(db, sdk, () => true, async () => 'B'));
-        const c = watch(monthlyRootMutation(db, sdk, () => false, ran)); await flush();
+        const a = watch(monthlyRootMutation(db as any, sdk as any, () => true, () => first.promise));
+        const b = watch(monthlyRootMutation(db as any, sdk as any, () => true, async () => 'B'));
+        const c = watch(monthlyRootMutation(db as any, sdk as any, () => false, ran)); await flush();
         expect([a, b, c]).toEqual([{}, { value: 'B' }, { error: 'Monthly mutation owner changed' }]);
         expect(ran).not.toHaveBeenCalled();
         first.open(); await flush();

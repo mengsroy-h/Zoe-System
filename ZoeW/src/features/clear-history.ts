@@ -123,7 +123,7 @@ export async function claimHistoryItemForClear(id, token, owner = captureTrashGe
     const clock = captureClockOperation();
     if (!owner) throw new Error('CLEAR_HISTORY_SESSION_SWITCHED');
     const path = `zoew_scan_history_cod_dod/${id}`;
-    const expected = await readRestoreServerNode(owner.sdk, owner.db, path);
+    const expected = await readRestoreServerNode<ParcelRow>(owner.sdk, owner.db, path);
     if (!trashGenerationOwnerCurrent(owner)) throw new Error('CLEAR_HISTORY_SESSION_SWITCHED');
     if (!expected) throw new Error('CLEAR_HISTORY_MISSING');
     if (rowOperationActive(expected)) throw new Error('ROW_OPERATION_BUSY');

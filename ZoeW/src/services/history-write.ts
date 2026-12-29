@@ -1,5 +1,5 @@
 import { rowOperationActive } from './row-operation-lock';
-import type { ParcelRow } from '../domain/parcel';
+import type { DeletedParcelRow, ParcelRow } from '../domain/parcel';
 import { isNativeAndroid } from '../platform/native';
 import { playNativeScanBeep } from '../platform/scan-beep';
 import { dataState, firebaseState, uiState } from '../core/state';
@@ -9,9 +9,22 @@ import { armLateCommit, dbOp, dbOpStalled } from './network';
 import { transactionDisconnectPending } from './tx-outcome';
 import { refreshCurrentHistoryView, scheduleHistoryViewRefresh } from '../ui/history-refresh';
 import { showToast } from '../ui/toast';
+import type { BackendTransactionResult, CaughtFailure } from './backend-types';
 
-export function freshHistoryItemShell(item) {
-    const shell: any = { barcodes: [] };
+type HistoryMerge = (target: ParcelRow) => ParcelRow | null | undefined;
+type HistoryFields = Record<string, unknown>;
+export type HistoryPatchResult = ParcelRow | boolean | 'queued' | 'pending';
+export interface HistoryPatchOptions {
+    retryOnDisconnect?: boolean;
+    queuedSuccessToast?: string | null;
+    preserveQueuedFields?: boolean;
+    onRowBusy?: () => void;
+    onNotApplied?: () => void;
+    onLateSettled?: (saved: ParcelRow | boolean) => void;
+}
+
+export function freshHistoryItemShell(item: ParcelRow | null | undefined) {
+    const shell: ParcelRow = { barcodes: [] };
     if (!item || typeof item !== 'object') return shell;
     if (item.id !== undefined) shell.id = item.id;
     if (item.phone !== undefined) shell.phone = item.phone;
@@ -19,7 +32,7 @@ export function freshHistoryItemShell(item) {
     return shell;
 }
 
-export function freshHistoryItemFrom(item, mergeFn) {
+export function freshHistoryItemFrom(item: ParcelRow | null | undefined, mergeFn: HistoryMerge) {
     const fresh = mergeFn(freshHistoryItemShell(item));
     if (!fresh || typeof fresh !== 'object') return fresh;
     const only = Array.isArray(fresh.barcodes) && fresh.barcodes.length === 1 ? fresh.barcodes[0] : null;
@@ -28,7 +41,7 @@ export function freshHistoryItemFrom(item, mergeFn) {
     return fresh;
 }
 
-export function mergeBarcodeIntoHistoryItem(id, mergeFn, fallbackItem) {
+export function mergeBarcodeIntoHistoryItem(id: string | undefined, mergeFn: HistoryMerge, fallbackItem: ParcelRow | null | undefined): Promise<ParcelRow | null> {
     if (!firebaseState.db || !firebaseState.fb || !id || !/^[a-zA-Z0-9_-]+$/.test(id)) {
         const err = new Error('Refusing to merge barcode into history item with missing/unsafe id');
         console.error(err.message, id);
@@ -57,7 +70,7 @@ export function mergeBarcodeIntoHistoryItem(id, mergeFn, fallbackItem) {
     });
 }
 
-export function saveSingleHistoryItemToFirebase(item) {
+export function saveSingleHistoryItemToFirebase(item: ParcelRow): Promise<void> {
     if (rowOperationActive(item)) return Promise.reject(new Error('ROW_OPERATION_BUSY'));
     if (!firebaseState.dbRefHistory || !firebaseState.db || !firebaseState.fb) return Promise.reject(new Error('History Firebase reference unavailable'));
     if (!item || !item.id || !/^[a-zA-Z0-9_-]+$/.test(item.id)) {
@@ -75,13 +88,14 @@ export function saveSingleHistoryItemToFirebase(item) {
     });
 }
 
-export function historyPatchErrorIsDisconnect(error) {
+export function historyPatchErrorIsDisconnect(error: unknown) {
     if (!error) return false;
-    const text = String((error && (error.message || error.code)) || error);
+    const text = String((error && ((error as { message?: unknown }).message || (error as { code?: unknown }).code)) || error);
     return /disconnect|already deleted/i.test(text);
 }
 
-export function queueHistoryPatchRetry(itemId, fields, previousFields, successToast, preserveQueuedFields) {
+export function queueHistoryPatchRetry(itemId: string | undefined, fields: HistoryFields | null | undefined, previousFields: HistoryFields | null | undefined,
+    successToast?: string | null, preserveQueuedFields?: boolean) {
     if (!itemId || !fields) return false;
     const existing = pendingHistoryPatches.get(itemId);
     if (existing) {
@@ -124,7 +138,7 @@ export function flushPendingHistoryPatches() {
         dataState.historyPatchFlushInFlight = false;
         scheduleHistoryViewRefresh();
     };
-    const noteAttempt = (itemId, attempts) => {
+    const noteAttempt = (itemId: string, attempts: number) => {
         if (!flushIsCurrent()) return;
         const requeued = pendingHistoryPatches.get(itemId);
         if (requeued) requeued.attempts = attempts;
@@ -141,7 +155,7 @@ export function flushPendingHistoryPatches() {
             else pendingHistoryPatches.set(itemId, entry);
         };
         if (rowOperationActive(target)) { holdBusyPatch(); done(); return; }
-        let started = null;
+        let started: Promise<HistoryPatchResult> | null = null;
         try {
             started = patchHistoryItemFields(target, entry.fields, entry.previousFields, null,
                 { retryOnDisconnect: attempts < HISTORY_PATCH_RETRY_MAX, queuedSuccessToast: entry.successToast, preserveQueuedFields: true, onRowBusy: holdBusyPatch });
@@ -168,7 +182,8 @@ export function flushPendingHistoryPatches() {
     });
 }
 
-export function patchHistoryItemFields(item, fields, previousFields, onServerItem, opts?) {
+export function patchHistoryItemFields(item: ParcelRow, fields: HistoryFields, previousFields: HistoryFields | null | undefined,
+    onServerItem?: ((item: ParcelRow) => void) | null, opts?: HistoryPatchOptions): Promise<HistoryPatchResult> {
     const noteNotApplied = () => {
         if (opts && typeof opts.onNotApplied === 'function') opts.onNotApplied();
         return false;
@@ -186,7 +201,7 @@ export function patchHistoryItemFields(item, fields, previousFields, onServerIte
     const patchIsCurrent = () => patchAuthGeneration === firebaseState.authGeneration && patchDatabase === firebaseState.db;
     const revertUnchangedFields = () => {
         if (!previousFields) return;
-        const revertItem = dataState.scanHistory.find(i => i === item);
+        const revertItem = dataState.scanHistory.find(i => i === item) as HistoryFields | undefined;
         if (!revertItem) return;
         let changed = false;
         Object.keys(previousFields).forEach((key) => {
@@ -198,10 +213,10 @@ export function patchHistoryItemFields(item, fields, previousFields, onServerIte
         });
         if (changed) refreshCurrentHistoryView();
     };
-    const settleLatePatch = (saved) => {
+    const settleLatePatch = (saved: ParcelRow | boolean) => {
         if (opts && typeof opts.onLateSettled === 'function') opts.onLateSettled(saved);
     };
-    const handlePatchFailure = (error) => {
+    const handlePatchFailure = (error: CaughtFailure): HistoryPatchResult => {
         if (!patchIsCurrent()) return false;
         const cause = (dbOpStalled(error) && transactionDisconnectPending(patchTransaction)) || error;
         if (opts && opts.retryOnDisconnect && historyPatchErrorIsDisconnect(cause)
@@ -247,7 +262,7 @@ export function patchHistoryItemFields(item, fields, previousFields, onServerIte
     };
     let serverItemExisted = false;
     let serverRowBusy = false;
-    let patchTransaction;
+    let patchTransaction: Promise<BackendTransactionResult<ParcelRow>> | undefined;
     try {
         patchTransaction = firebaseState.fb.runTransaction(firebaseState.fb.ref<ParcelRow>(firebaseState.db, `zoew_scan_history_cod_dod/${item.id}`), (currentItem) => {
             if (!patchIsCurrent()) return;
@@ -258,14 +273,14 @@ export function patchHistoryItemFields(item, fields, previousFields, onServerIte
             if (currentItem.clearClaim || serverRowBusy) return;
             if (onServerItem) onServerItem(currentItem);
             Object.keys(fields).forEach((key) => {
-                if (fields[key] === null) delete currentItem[key];
-                else currentItem[key] = fields[key];
+                if (fields[key] === null) delete (currentItem as HistoryFields)[key];
+                else (currentItem as HistoryFields)[key] = fields[key];
             });
             serverItemExisted = true;
             return currentItem;
         });
     } catch (error) {
-        return Promise.resolve(handlePatchFailure(error));
+        return Promise.resolve(handlePatchFailure(error as CaughtFailure));
     }
     return dbOp(patchTransaction).then((result) => {
         if (!patchIsCurrent()) return false;
@@ -284,7 +299,7 @@ export function patchHistoryItemFields(item, fields, previousFields, onServerIte
     }, handlePatchFailure);
 }
 
-export function saveSingleDeletedItemToFirebase(item) {
+export function saveSingleDeletedItemToFirebase(item: DeletedParcelRow): Promise<void> {
     if (!firebaseState.dbRefDeleted || !firebaseState.db || !firebaseState.fb) return Promise.reject(new Error('Trash Firebase reference unavailable'));
     if (!item || !item.id || !/^[a-zA-Z0-9_-]+$/.test(item.id)) {
         const err = new Error('Refusing to save deleted item with missing/unsafe id');
@@ -353,7 +368,7 @@ function playWebBeep() {
     } catch (e) {}
 }
 
-export function executeBeepSound(audioCtx) {
+export function executeBeepSound(audioCtx: AudioContext) {
     try {
         if (audioCtx.state !== 'running') return;
         const now = audioCtx.currentTime;

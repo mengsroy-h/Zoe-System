@@ -110,7 +110,7 @@ function useBackend(cfg: Rec, fb: any, kind: 'firebase' | 'supabase' = 'firebase
     firebaseState.auth = { app: { name: 'x', options: firebaseState.firebaseConfig }, currentUser: null } as any;
     setPartialBackendFixtureValue(firebaseState, "db", {}); firebaseState.isDatabaseConnected = true;
     resetServerClock();
-    acceptServerClockOffset(0, { epochMs: Date.now(), wallMs: Date.now(), monotonicMs: performance.now() }, false);
+    acceptServerClockOffset(0, { epochMs: Date.now(), wallMs: Date.now(), monotonicMs: performance.now() } as any, false);
     step(() => { viewState.backendKind = kind; });
 }
 

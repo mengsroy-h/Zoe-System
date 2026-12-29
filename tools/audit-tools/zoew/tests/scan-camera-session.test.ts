@@ -35,8 +35,8 @@ beforeEach(() => {
     scanState.lastScanTime = 0;
     scanState.liveScanRound = 0;
     scanState.scanEngineDown = false;
-    scanState.codeReader = {};
-    scanState.liveScanCodeReader = {};
+    scanState.codeReader = {} as any;
+    scanState.liveScanCodeReader = {} as any;
     scanState.ownCaptureCanvas = canvas;
     scanState.ownCaptureCtx = canvas.getContext();
     scanState.ownQrCanvas = canvas;
@@ -73,7 +73,7 @@ it('ប៊ូតុងពិល និង zoom បង្ហាញតែពេល
     const plain = camera({ zoom: { min: 1, max: 1 } });
     expect(plain.shown).toEqual(['none', 'none', 'none']);
     expect(plain.track.applyConstraints).not.toHaveBeenCalled();
-    expect([scanState.currentVideoTrack === plain.track, scanState.torchOn]).toEqual([true, false]);
+    expect([scanState.currentVideoTrack === plain.track as any, scanState.torchOn]).toEqual([true, false]);
     scanState.currentVideoTrack = null;
 });
 
@@ -81,7 +81,7 @@ describe.each(['ZXing', 'native'] as const)('កាមេរ៉ា %s ៖ លទ
     function installReader(read: ReturnType<typeof vi.fn>) {
         vi.stubGlobal('ZXingWASM', { readBarcodes: read });
         vi.stubGlobal('createImageBitmap', vi.fn(async () => ({ close: vi.fn() })));
-        scanState.nativeDetector = { detect: read };
+        scanState.nativeDetector = { detect: read } as any;
     }
     const result = () => kind === 'native' ? [{ rawValue: CODE, format: 'code_128' }] : [{ text: CODE, format: 'Code128' }];
     const start = () => kind === 'native' ? startFastNativeScan(video) : startZxingVideoScan(video);

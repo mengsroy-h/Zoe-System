@@ -42,7 +42,7 @@ export interface FirebaseState {
     serverClockTrusted: boolean;
     isDatabaseInitialized: boolean;
     dbListenersFailed: boolean;
-    dbListenerRecoveryTimer: any;
+    dbListenerRecoveryTimer: ReturnType<typeof setTimeout> | null;
     dbListenerRecoveryAttempt: number;
     lastDbListenerAttemptAt: number;
     dbListenerOutageNoticeShown: boolean;
@@ -53,13 +53,13 @@ export interface FirebaseState {
     dailyArchiveState: 'idle' | 'pending' | 'ready' | 'failed';
     dailyArchiveFailedAt: number;
     infoListenersFailed: boolean;
-    infoListenerRecoveryTimer: any;
+    infoListenerRecoveryTimer: ReturnType<typeof setTimeout> | null;
     infoListenerRecoveryAttempt: number;
     infoListenerGeneration: number;
-    reconnectWatchdogTimer: any;
+    reconnectWatchdogTimer: ReturnType<typeof setTimeout> | null;
     reconnectWatchdogAttempt: number;
     lastForcedReconnectAt: number;
-    firebaseSdkRetryTimer: any;
+    firebaseSdkRetryTimer: ReturnType<typeof setTimeout> | null;
     firebaseSdkRetryAttempt: number;
     lastFirebaseSdkAttemptAt: number;
     lastFirebaseSdkReloadAt: number;
@@ -161,7 +161,7 @@ export interface DataState {
     deletedCleanupInFlight: boolean;
     cleanupResumeInFlight: boolean;
     cleanupSweepVisited: Set<string>;
-    cleanupSweepTimer: any;
+    cleanupSweepTimer: ReturnType<typeof setTimeout> | null;
     clearHistoryInFlight: boolean;
     recentPhonesOptions: string[];
 }
@@ -192,18 +192,30 @@ export const dataState = createStore<DataState>('dataState', {
 });
 registerStore(dataState);
 
+export type ScanReaderOptions = ReturnType<typeof import('../services/scan-formats').buildReaderOptions> & { reset?: () => void };
+
+export interface ScanDetector {
+    detect(source: CanvasImageSource | ImageData | Blob): Promise<unknown>;
+}
+
+export type ScanVideoTrack = Omit<MediaStreamTrack, 'applyConstraints' | 'getCapabilities' | 'getSettings'> & {
+    applyConstraints(constraints: { advanced: Array<{ focusMode?: string; zoom?: number; torch?: boolean }> }): Promise<void>;
+    getCapabilities?(): { focusMode?: string[]; zoom?: { min: number; max: number; step?: number }; torch?: boolean };
+    getSettings(): { zoom?: number };
+};
+
 export interface ScanState {
-    codeReader: any;
-    liveScanCodeReader: any;
+    codeReader: ScanReaderOptions | null;
+    liveScanCodeReader: ScanReaderOptions | null;
     scanConfirmCode: string;
     scanConfirmCount: number;
     scanConfirmAt: number;
-    scanVideoResumeTimer: any;
-    currentStream: any;
+    scanVideoResumeTimer: ReturnType<typeof setTimeout> | null;
+    currentStream: MediaStream | null;
     isCameraScanning: boolean;
     isCameraStarting: boolean;
     cameraRequestId: number;
-    pendingLoadedMetadataHandler: any;
+    pendingLoadedMetadataHandler: (() => void) | null;
     nativeLoopActive: boolean;
     zxingLoopActive: boolean;
     liveScanWidthIndex: number;
@@ -211,7 +223,7 @@ export interface ScanState {
     lastDecodedVideoTime: number;
     staleFrameStreak: number;
     freshFrameGateUsable: boolean;
-    currentVideoTrack: any;
+    currentVideoTrack: ScanVideoTrack | null;
     torchOn: boolean;
     pendingBarcode: string;
     pendingScanSession: { db: BackendDatabase; auth: number; early?: boolean } | null;
@@ -220,15 +232,15 @@ export interface ScanState {
     phoneModalTyped: boolean;
     lastScannedCode: string;
     lastScanTime: number;
-    nativeDetector: any;
-    ownCaptureCanvas: any;
-    ownCaptureCtx: any;
-    ownQrCanvas: any;
-    ownQrCtx: any;
+    nativeDetector: ScanDetector | null;
+    ownCaptureCanvas: HTMLCanvasElement | null;
+    ownCaptureCtx: CanvasRenderingContext2D | null;
+    ownQrCanvas: HTMLCanvasElement | null;
+    ownQrCtx: CanvasRenderingContext2D | null;
     liveScanRound: number;
     scanEngineDown: boolean;
     scanEngineFailures: number;
-    scanEngineRetryTimer: any;
+    scanEngineRetryTimer: ReturnType<typeof setTimeout> | null;
     scanEngineFailureReported: boolean;
 }
 
@@ -298,7 +310,7 @@ export interface UiState {
     isModalOpen: boolean;
     askQuestion: { text: string; yes: string } | null;
     searchTimer: ReturnType<typeof setTimeout> | null;
-    globalAudioCtx: any;
+    globalAudioCtx: AudioContext | null;
     lastEnteredLocker: string;
     currentAppPage: string;
     panelGlideTokens: number;
@@ -554,7 +566,7 @@ export const scrollThumbState = createStore<ScrollThumbState>('scrollThumbState'
 registerStore(scrollThumbState);
 
 export interface SecurityState {
-    lookupSecretKey: any;
+    lookupSecretKey: CryptoKey | null;
     pinTargetAction: any;
     pinFlowGeneration: number;
     isVerifyingPin: boolean;

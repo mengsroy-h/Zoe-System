@@ -72,7 +72,7 @@ describe('A957 ៖ ការកែតម្លៃ v2 មិនទាន់ចប
 describe('marker ដែលគ្មានភស្តុតាង ➜ «—» ដដែល', () => {
     it('ជួរគ្មាន marker (ទទេ · null · គ្មានជួរ) ➜ តម្លៃមានភស្តុតាងធម្មតា', () => {
         for (const row of [{}, { pricePending: null }, { pricePending: undefined }, null, undefined]) expect(priceValueUnproven(row)).toBe(false);
-        expect(priceValueUnproven({ pricePending: '' })).toBe(true);
+        expect(priceValueUnproven({ pricePending: '' } as any)).toBe(true);
     });
 
     const unproven: [string, any][] = [

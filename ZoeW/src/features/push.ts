@@ -15,10 +15,10 @@ import { dismissNotifyFeed, expiryScheduleTimes, fetchNotifyFeed, openNotifyDraw
 import { shopExpiryScheduleTag } from './shop-expiry';
 import { endAppLockExcuse, noteAppLockExcuse } from './app-lock';
 import { phoneShowsNotifications } from './device-info';
-import type { PushNotificationsPlugin } from '@capacitor/push-notifications';
-import type { PluginListenerHandle } from '@capacitor/core';
 
 type StandaloneNavigator = Navigator & { standalone?: boolean };
+type PushNotificationsPlugin = import('@capacitor/push-notifications').PushNotificationsPlugin;
+type PluginListenerHandle = import('@capacitor/core').PluginListenerHandle;
 type NativePush = { PN: PushNotificationsPlugin };
 type PushReply = { status: number; body: unknown };
 type PushReplyBody = { ok?: unknown; reason?: unknown } | null | undefined;

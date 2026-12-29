@@ -1160,6 +1160,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 - **កំហុសសាក ៨** ៖ ការធៀបឃើញ ៧។ មួយដែលរួច (មិនកត់ម៉ោងបិទលើជួរ) មិនប្តូរលទ្ធផល ព្រោះ `domain/pickup.ts` គណនាម៉ោងនោះឡើងវិញពី barcode ក្នុងជួរ។
 - **⛔ `as` លាក់ការសរសេរពីអ្នកយាម** ៖ `(firebaseState.fb as BackendSdk).update(` មិនត្រូវនឹងគំរូ `fb.update(` ➜ `supabase-update-contract.test.ts` និង `unproven-write-owner.test.ts` លែងឃើញការសរសេរលុយក្នុង `restore.ts`។ ឥឡូវវាអានកូដក្រោយលុប type តាម `plainSource()` · `ask-dialog-scanner.test.tsx` ដែរ។ សាកលាក់ការសរសេរដោយ `as` ➜ ទាំង ៣ ក្រហម។
 - **តេស្តដែលអាន TypeScript ជា JavaScript** ៖ `retry-shared-contract` · `license-clock-recovery` · `keygen-logout-reload` · `setup-lookup` · `sheet-import-protocol.cjs` លុប type មុនធៀប ឬរត់ · `staff-error-language` មើលឆ្លង `as`។ តេស្តផ្សេងប្តូរតែ `as any` លើទិន្នន័យក្លែង។
+- **`android:check` ក្រហមក្នុង CI** ៖ `push.ts` មាន `import type` ពី `@capacitor/…` ហើយ checker ហាម `import … from` ពី plugin native ➜ ប្រើ type `import('@capacitor/…')` ជំនួស។ Checker មិនប្តូរ។
 - **ដែនកំណត់** ៖ `as` លើតម្លៃដែលអាចទទេ មិនការពារពេលរត់ ➜ កូដនៅបោះកំហុសត្រង់កន្លែងដដែលដូចមុន (`as unknown as` មាន ២៦)។ `health-check.ts` ធៀបនឹង `'offline-grace-exceeded'` ដែលគ្មានកូដណាត្រឡប់ ➜ សាខានោះមិនដែលរត់ ហើយទុកដដែល។
 
 ### 2026-12-29 · អ៊ីនធឺណិតដាច់កណ្តាលការងារ ៖ សារខុស ចំនួន «យក» ខុស និងអ្វីដែលនៅសល់ (ZoeW 2.50.326 · A1031–A1038)

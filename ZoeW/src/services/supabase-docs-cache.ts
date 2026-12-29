@@ -1,7 +1,6 @@
 import { openIdbStore } from '../core/idb-store';
 import { quietFailure } from '../core/quiet';
 import { isRecord } from '../core/check';
-import { isNode } from './supabase-node';
 import type { SbNode } from './supabase-types';
 
 export type CachedDocs = { v: number; scope: string; tenant: string; cursor: number; docs: Array<[string, string, SbNode, number]> };
@@ -20,7 +19,7 @@ export function docsCacheRecordIsValid(rec: unknown, scope: unknown): rec is Cac
     for (const d of rec.docs) {
         if (!Array.isArray(d) || d.length !== 4) return false;
         if (typeof d[0] !== 'string' || !d[0] || typeof d[1] !== 'string' || !d[1]) return false;
-        if (d[2] === null || !isNode(d[2])) return false;
+        if (d[2] === null || d[2] === undefined) return false;
         if (typeof d[3] !== 'number' || !Number.isFinite(d[3]) || d[3] <= 0) return false;
     }
     return true;

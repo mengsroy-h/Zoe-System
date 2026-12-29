@@ -593,6 +593,7 @@ export async function saveScanOperation(handle: PendingScanHandle, phone: string
         const stage: BackendUpdater = value => {
             if (!scanMayStartEffect(handle, operation)) return;
             const current = parcelRowOf(value);
+            if (value && !current) return;
             if (scanPendingMatches(current, operation)) return value;
             return stagedScanRow(current, operation, phone, locker, closedAt, handle.record.src) || undefined;
         };

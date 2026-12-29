@@ -277,7 +277,7 @@ jobs:
           if [ -z "$SENTRY_AUTH_TOKEN" ]; then echo "::notice::secret SENTRY_AUTH_TOKEN មិនទាន់មាន ➜ Sentry បង្ហាញកំហុសរបស់ APK នេះជាកូដបង្រួម"; fi
           if [ -z "$SUPABASE_URL" ]; then echo "::warning::GitHub Variable SUPABASE_URL មិនទាន់មាន ➜ APK នេះ ZTO Palm នៅ Netlify ជានិច្ច (មិនទៅ Singapore)"
           elif ! [[ "$(printf '%s' "$SUPABASE_URL" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' | tr 'A-Z' 'a-z')" =~ ^https://[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.supabase\.co/*$ ]]; then echo "::warning::GitHub Variable SUPABASE_URL មិនមែន https://<project>.supabase.co ➜ APK នេះ ZTO Palm នៅ Netlify ជានិច្ច (មិនទៅ Singapore)"; fi
-          npm ci --prefix ZoeW --prefer-offline --no-audit --no-fund
+          env -u SENTRY_AUTH_TOKEN npm ci --prefix ZoeW --prefer-offline --no-audit --no-fund
           npm run android:check --prefix ZoeW
           npm run android:sync --prefix ZoeW
           if find ZoeW/dist ZoeW/android/app/src/main/assets -name '*.map' | grep -q .; then echo "::error::source map នៅក្នុង web របស់ APK ➜ មិន build"; exit 1; fi

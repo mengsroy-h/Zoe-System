@@ -56,7 +56,7 @@ export interface AppCalls {
     releaseStaleRestoreClaimForPurge: (id: string | null | undefined, isCurrent?: () => boolean) => Promise<boolean>;
     barcodeHoldMs: (item: Pick<ParcelRow, 'origins'> | null | undefined, barcode: { code?: unknown } | null | undefined) => number;
     originProbeAvailable: () => boolean;
-    originProbeHolds: (item: ParcelRow | null | undefined, parentCreatedAt: number, now: number, available: boolean) => Set<string>;
+    originProbeHolds: (item: ParcelRow | null | undefined, parentCreatedAt: number, now: number, available: boolean) => Set<string | undefined>;
     ztoAbandonCleanupIsHeld: (ripeAt?: number) => boolean;
     abandonZtoSignedHolds: (item: ParcelRow | null | undefined, itemTimestamp: number, currentTime: number, holdOf?: ((barcode: ParcelBarcode | null | undefined) => number) | null) => Set<unknown>;
     lookupAction: (name: string) => ((...args: unknown[]) => unknown) | null;

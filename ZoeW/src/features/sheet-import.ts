@@ -676,7 +676,7 @@ export async function applySheetImportHeaderRow() {
     try {
         const prepared = await callSheetImportApi('prepare', { headers: sheetImportState.sheetImportHeaders });
         if (generation !== sheetPrepareGeneration) return;
-        sheetImportState.sheetImportSignature = String(prepared.signature);
+        sheetImportState.sheetImportSignature = typeof prepared.signature === 'string' ? prepared.signature : '';
         applySheetImportMapping(prepared.mapping);
         if (prepared.source === 'saved') {
             if (prepared.mode) setFieldValue('siModeSel', prepared.mode);

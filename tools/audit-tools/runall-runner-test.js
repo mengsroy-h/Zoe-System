@@ -1281,10 +1281,10 @@ async function sectionSix() {
             return /createPgHarness/.test(source) ? 'postgres' : /chromium\.launch\(/.test(source) ? 'browser' : '';
         };
         const misplaced = planned.filter((job) => { const want = evidenceOf(job); return want && job.id !== 'zoew-suite-test' && coverage[0].groupOf.get(job.label) !== want; }).map((job) => job.label);
-        const suiteGroups = allJobs.filter((l) => /^zoew-suite \d\/7/.test(l)).map((l) => coverage[0].groupOf.get(l));
-        ok('⛔ ក្រុមត្រូវតាមប្រភព ៖ Postgres ពិត ➜ postgres · Chromium ➜ browser · suite ២/៦ ➜ browser · ៧ ➜ postgres',
+        const suiteGroups = allJobs.filter((l) => /^zoew-suite \d\/9/.test(l)).map((l) => coverage[0].groupOf.get(l));
+        ok('⛔ ក្រុមត្រូវតាមប្រភព ៖ Postgres ពិត ➜ postgres · Chromium ➜ browser · suite ២/៨ ➜ browser · ៩ ➜ postgres',
             misplaced.length === 0 && planned.filter((job) => evidenceOf(job) === 'postgres').length >= 5 && planned.filter((job) => evidenceOf(job) === 'browser').length >= 25
-            && suiteGroups.join() === 'code,browser,code,code,code,browser,postgres', { misplaced, suiteGroups });
+            && suiteGroups.join() === 'code,browser,code,code,code,code,code,browser,postgres', { misplaced, suiteGroups });
         const badGroup = shardProbe('RUNALL_GROUP=xyz; runall_select');
         ok('⛔ RUNALL_GROUP ខុស ➜ បដិសេធ មិនរំលង checker ស្ងាត់ៗ', badGroup.status !== 0 && /RUNALL_GROUP/.test(String(badGroup.stdout || '')), badGroup.stdout);
     }

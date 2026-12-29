@@ -100,7 +100,7 @@ export function originProbeAvailable() {
 }
 
 export function originProbeHolds(item: ParcelRow | null | undefined, parentCreatedAt: number, now: number, available: boolean) {
-    const held = new Set<string>();
+    const held = new Set<string | undefined>();
     if (!item || item.isClosed || !Array.isArray(item.barcodes)) return held;
     const state = originProbeScoped();
     for (let i = 0; i < item.barcodes.length; i++) {
@@ -118,12 +118,12 @@ export function originProbeHolds(item: ParcelRow | null | undefined, parentCreat
         if (state.settled.has(key)) continue;
         const ripe = now > ripeAt;
         if (!available) {
-            if (originSettling(state, key, ripe, ripeAt)) held.add(String(b.code));
+            if (originSettling(state, key, ripe, ripeAt)) held.add(b.code);
             continue;
         }
         const tried = state.tries.get(key);
         if (tried && tried.n >= (ripe ? ORIGIN_PROBE_TRIES_MAX : ORIGIN_PROBE_TRIES_MAX - 1)) continue;
-        if (ripe) held.add(String(b.code));
+        if (ripe) held.add(b.code);
         if (!tried || elapsedSince(tried.at) >= ORIGIN_PROBE_RETRY_MS) enqueueProbe(key, String(b.code));
     }
     return held;

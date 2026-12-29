@@ -28,7 +28,7 @@ const STEP_TIMEOUT_MS = Number(process.env.ZOEWSUITE_STEP_TIMEOUT_MS || 240000);
 const STEPS = ['typecheck', 'lint', 'slot:check', 'purity:check', 'test', 'doc:check', 'android:check',
     'build:only', 'notice:check', 'sw:check', 'smoke', 'native:check', 'theme:check', 'rules:check'];
 const TEST_WORKERS = process.env.ZOEWSUITE_TEST_WORKERS || 'auto';
-// ក្រុម build/browser រក្សាពិដានដាច់ពី Vitest។ ផ្នែក test ប្រាំមួយមិនជាន់គ្នា ៖ កូដ ៤ shard · browser ១ · Postgres ១
+// ក្រុម build/browser រក្សាពិដានដាច់ពី Vitest។ ផ្នែក test ប្រាំបីមិនជាន់គ្នា ៖ កូដ ៦ shard · browser ១ · Postgres ១
 // (`zoew/test-kinds.mjs` ដេរីវេក្រុមពីប្រភព) ➜ CI រត់ browser និង Postgres ក្នុង job ដាច់ដោយឡែក (`RUNALL_GROUP`)។
 // គ្មាន --part នៅរត់ជំហានទាំង១៤ដូចធម្មតា។ ទាំង test និង checker រក្សាពិដានដដែល។
 const PART_GROUPS = [
@@ -38,11 +38,13 @@ const PART_GROUPS = [
     ['test'],
     ['test'],
     ['test'],
+    ['test'],
+    ['test'],
     ['test']
 ];
 const TEST_PARTS = PART_GROUPS.map((steps, index) => steps.includes('test') ? index + 1 : 0).filter(Boolean);
 // ផ្នែក ➜ ក្រុមតេស្ត និង shard របស់វា
-const TEST_SELECTION = { 1: ['code', '1/4'], 3: ['code', '2/4'], 4: ['code', '3/4'], 5: ['code', '4/4'], 6: ['browser', ''], 7: ['postgres', ''] };
+const TEST_SELECTION = { 1: ['code', '1/6'], 3: ['code', '2/6'], 4: ['code', '3/6'], 5: ['code', '4/6'], 6: ['code', '5/6'], 7: ['code', '6/6'], 8: ['browser', ''], 9: ['postgres', ''] };
 function resolveTestWorkers() {
     if (!/^(?:auto|[1-8])$/.test(TEST_WORKERS)) throw new Error('ZOEWSUITE_TEST_WORKERS ត្រូវជា auto ឬ 1–8');
     if (TEST_WORKERS !== 'auto') return Number(TEST_WORKERS);

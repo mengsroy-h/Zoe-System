@@ -159,7 +159,7 @@ it('កន្លែងសរសេរគ្រប់កន្លែងក្ន�
             if (entry.isDirectory()) { walk(full); continue; }
             if (!/\.tsx?$/.test(entry.name) || /supabase-/.test(entry.name)) continue;
             const raw = fs.readFileSync(full, 'utf8');
-            if (!/\.(?:update|set)\(/.test(raw)) continue;
+            if (!/\.(?:update|set)\b/.test(raw)) continue;
             const text = plainSource(raw, full);
             for (const match of text.matchAll(/(?:\b(?:fb|sdk|api)|[a-z](?:Fb|Sdk|Api))\.(?:update|set)\(/g)) {
                 const names = [...text.slice(0, match.index).matchAll(/(?:^|\n)(?:export\s+)?(?:async\s+)?function\s+([A-Za-z0-9_]+)\s*\(/g)];

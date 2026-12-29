@@ -131,7 +131,7 @@ function updateCallers() {
             if (e.isDirectory()) { walk(full); continue; }
             if (!/\.tsx?$/.test(e.name) || /supabase-/.test(e.name)) continue;
             const raw = fs.readFileSync(full, 'utf8');
-            if (!raw.includes('.update(')) continue;
+            if (!raw.includes('.update')) continue;
             const text = plainSource(raw, full);
             const re = /\b(?:fb|sdk|api)\.update\(/g;
             let m;
@@ -171,7 +171,7 @@ describe('SUPABASE-6 ៖ អ្នកហៅ fb.update( គ្រប់កន្�
                 if (!/\.tsx?$/.test(e.name) || /supabase-/.test(e.name)) continue;
                 const relative = path.relative(SRC, full).replace(/\\/g, '/');
                 const raw = overrides[relative] ?? fs.readFileSync(full, 'utf8');
-                if (!raw.includes('.increment(')) continue;
+                if (!raw.includes('.increment')) continue;
                 const text = plainSource(raw, full);
                 for (const m of text.matchAll(/\b(?:fb|sdk|api)\.increment\(/g)) {
                     const fns = [...text.slice(0, m.index).matchAll(/(?:^|\n)(?:export\s+)?(?:async\s+)?function\s+([A-Za-z0-9_]+)\s*\(/g)];

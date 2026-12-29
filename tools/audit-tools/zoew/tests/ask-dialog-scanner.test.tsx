@@ -595,7 +595,7 @@ describe('កូដ App', () => {
     /** `x.confirm(` (ឧ. journal) មិនមែនប្រអប់របស់ browser · `window.confirm(` មែន */
     const calls = (word: string) => files.filter((f) => {
         const raw = readFileSync(path.join(SRC, f), 'utf8');
-        return raw.includes(word + '(') && new RegExp('(^|[^.\\w$])(?:window\\.|globalThis\\.|self\\.)?' + word + '\\(', 'm').test(plainSource(raw, f).replace(/^\s*(?:export\s+)?(?:async\s+)?function\s+\w+/gm, ''));
+        return raw.includes(word) && new RegExp('(^|[^.\\w$])(?:window\\.|globalThis\\.|self\\.)?' + word + '\\(', 'm').test(plainSource(raw, f).replace(/^\s*(?:export\s+)?(?:async\s+)?function\s+\w+/gm, ''));
     });
 
     it('⛔ `confirm()` របស់ browser នៅតែ ៖ ផ្លូវបម្រុងរបស់ `askInApp()` និងការដកដែលមិនមែនមកពីប្រអប់ស្កេន', () => {

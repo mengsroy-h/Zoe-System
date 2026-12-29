@@ -13,6 +13,7 @@ afterAll(trackTimers(globalThis));
  *
  * ⛔ ឯកសារតេស្តដែល mock ផ្នែកខ្លះនៃ App អាចធ្វើឲ្យស្រទាប់ App ទាំងមូលបើកមិនបាន។ ពេលនោះរាល់ការហៅ throw ហើយត្រូវបានកត់ទុក ➜
  *    ឯកសារតេស្តធ្លាក់ ទោះកូដ App លេប error នោះក៏ដោយ។ កែដោយបំពេញ mock (`importOriginal`) មិនមែនដោយបន្ធូរកន្លែងនេះទេ។
+ * ម៉ាស៊ីនរវល់ ➜ ផ្ទុក App ទាំងមូលអាចលើស ១០ វិនាទី (លំនាំដើមរបស់ vitest) ➜ ៦០ វិនាទី។
  */
 const missed = new Set<string>();
 let connectError: unknown;
@@ -30,7 +31,7 @@ beforeAll(async () => {
             }
         }));
     }
-});
+}, 60_000);
 
 afterAll(() => {
     if (missed.size) throw new Error('ការហៅទៅ App ដែលមិនបានចុះឈ្មោះ ៖ ' + [...missed].join(', '), { cause: connectError });

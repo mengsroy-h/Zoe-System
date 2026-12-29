@@ -168,7 +168,7 @@ export function bundleApp(zoew = path.join(REPO, 'ZoeW'), entry = ENTRY, edit = 
         platform: 'browser', target: 'es2022', logLevel: 'silent',
         define: { __APP_VERSION__: '"lab"', __CACHE_VERSION__: '"lab"', __FCM_CONFIGURED__: 'false', 'import.meta.env.VITE_NATIVE_WEB_ORIGIN': '""' } });
     const make = 'createSupabaseSdk((cfg) => createSupabaseTransport(cfg)', code = edit(built.outputFiles[0].text);
-    const toast = /function showToast\(msg\b[^)]*\) \{/, minute = /function startPeriodicTasks\(\w+\) \{/;
+    const toast = /function showToast\d*\(msg\b[^)]*\) \{/, minute = /function startPeriodicTasks\(\w+\) \{/;
     for (const seam of [make, toast, minute]) if (code.split(seam).length !== 2) throw new Error('Lab seam moved ' + seam);
     return new vm.Script(code.replace(make, 'createSupabaseSdk((cfg) => globalThis.__labTransport(cfg)')
         .replace(toast, (head) => head + 'globalThis.__labToast(msg);')

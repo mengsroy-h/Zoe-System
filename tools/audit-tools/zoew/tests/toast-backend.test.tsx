@@ -89,13 +89,13 @@ const literals = Object.values(inventory).flat();
 // ការដក helper នោះចេញទុកសារពិត 28៖ history-write នៅសល់ 10 និងឯកសារផ្សេងទៀត 18។
 // កំណត់តាមឯកសារ ដើម្បីកុំឱ្យសារបន្ថែមនៅទីផ្សេងបាំងការបាត់សារដែលនៅប្រើ។
 const minimumByFile: Record<string, number> = {
-    'domain/collected.ts': 1,
     'domain/pickup.ts': 1,
     'features/clear-history.ts': 1,
     'features/config.ts': 1,
     'features/entry-ops.ts': 8,
     'features/exchange-rate.ts': 3,
     'features/locker-assign.ts': 1,
+    'features/pickup-reset-flow.ts': 1,
     'features/scan-remove.ts': 1,
     'features/stats-modals.ts': 1,
     'services/history-write.ts': 10,

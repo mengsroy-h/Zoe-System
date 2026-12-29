@@ -21,6 +21,7 @@ import type { BackendUser } from '../services/backend-types';
 import { LICENSE_APP_CODE } from '../core/text';
 import { refreshShopBoundUi } from '../core/app-calls';
 import { resumeInterruptedCleanups } from '../domain/cleanup-recovery';
+import { failureOf } from '../core/check';
 
 type PendingActivation = { isCurrent: () => boolean; user: BackendUser | null; generation: number };
 type ActivationRetry = { generation: number; attempt: number; timer: ReturnType<typeof setTimeout> | null };
@@ -251,7 +252,7 @@ export async function submitActivationKey() {
         const result = await withTimeout(ZoeLicense.activate(keyStr, LICENSE_APP_CODE, activationIsCurrent), 30000, 'Activation timed out');
         if (!activationIsCurrent()) return;
         if (!result.valid) {
-            if (!UNREACHED_REASONS.includes(result.reason as string)) setFieldValue('activationKeyInput', '');
+            if (!UNREACHED_REASONS.includes(String(result.reason))) setFieldValue('activationKeyInput', '');
             showToast('⚠️ ' + licenseFailureMessage(result.reason));
             return;
         }
@@ -274,7 +275,7 @@ export async function submitActivationKey() {
         if (!activationIsCurrent()) return;
         console.error('submitActivationKey failed:', e);
         if (window.ZoeErrors) ZoeErrors.capture(e, { context: 'submitActivationKey' });
-        showToast('❌ កំហុសមិនរំពឹងទុក: ' + (e && (e as Error).message ? (e as Error).message : String(e)));
+        showToast('❌ កំហុសមិនរំពឹងទុក: ' + (e && failureOf(e).message ? failureOf(e).message : String(e)));
     } finally {
         viewState.activationBusy = false;
     }

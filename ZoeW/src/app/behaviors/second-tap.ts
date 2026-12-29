@@ -1,5 +1,6 @@
 import { securityState, uiState } from '../../core/state';
 import type { LifecycleScope } from '../../platform/lifecycle-scope';
+import { elementTarget, nodeTarget } from '../../ui/dom-target';
 
 export const SECOND_TAP_MS = 350;
 export const SECOND_TAP_SLOP_PX = 40;
@@ -12,7 +13,7 @@ let layersSeen = '';
 let layersChangedAt = -Infinity;
 
 function pressedPart(target: EventTarget | null): Element | null {
-    const el = target as Element | null;
+    const el = elementTarget(target);
     if (!el || typeof el.closest !== 'function') return null;
     return el.closest('button, a, input, select, textarea, summary, label') || el.closest('.modal') || el;
 }
@@ -25,7 +26,7 @@ function stillUnderFinger(last: Press): boolean {
 function followsPress(last: Press, e: PointerEvent): boolean {
     if (Math.hypot(e.clientX - last.x, e.clientY - last.y) > SECOND_TAP_SLOP_PX) return false;
     if (e.timeStamp - Math.max(last.doneAt, layersChangedAt) > SECOND_TAP_MS) return false;
-    return !last.on.contains(e.target as Node) && !stillUnderFinger(last);
+    return !last.on.contains(nodeTarget(e.target)) && !stillUnderFinger(last);
 }
 
 function notePress(e: PointerEvent): void {
@@ -45,7 +46,7 @@ function forgetPress(): void {
 }
 
 function isStray(target: EventTarget | null): boolean {
-    const node = target as Node | null;
+    const node = nodeTarget(target);
     return !!strayOn && !!node && (strayOn.contains(node) || node.contains(strayOn));
 }
 

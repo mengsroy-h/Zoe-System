@@ -59,6 +59,7 @@ function loadApp(app) {
     if (missing.length) throw new Error(app + ' ខ្វះ៖ ' + missing.join(', '));
     const sandbox = { JSON, String, Object, Array, Error, RegExp, URL, atob, console, __usesSupabase: usesSupabase };
     vm.createContext(sandbox);
+    vm.runInContext(require('./react-view').leafRuntime(src), sandbox);
     vm.runInContext(pieces.join('\n'), sandbox);
     return sandbox;
 }

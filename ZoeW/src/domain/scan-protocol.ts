@@ -1,5 +1,6 @@
 import { canonicalBarcodeRegistryKey } from './barcode-key';
 import type { ParcelBarcode, ParcelRow } from './parcel';
+import { isRecord } from '../core/check';
 export type { ScanPendingMarker } from './parcel';
 
 export const SCAN_OPERATIONS_ROOT = 'zoew_scan_operations';
@@ -45,7 +46,7 @@ export function scanProtocolMoney(value: unknown) {
         && Math.round(value * 100) / 100 === value && scanProtocolInteger(Math.round(value * 100));
 }
 
-export function scanStoredMoney(value: unknown) {
+export function scanStoredMoney(value: unknown): value is number {
     if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) return false;
     const cents = Math.round(value * 100);
     return scanProtocolInteger(cents) && Math.abs(value - cents / 100) <= SCAN_STORED_MONEY_TOLERANCE;
@@ -91,16 +92,15 @@ export function scanRegistryOwner(operation: ScanOperation) {
 
 export function scanRegistryOwned(value: unknown, operation: ScanOperation) {
     const expected: Record<string, unknown> = scanRegistryOwner(operation);
-    return !!value && typeof value === 'object' && !Array.isArray(value)
-        && Object.keys(value).length === Object.keys(expected).length
-        && Object.keys(expected).every(key => (value as Record<string, unknown>)[key] === expected[key]);
+    return isRecord(value) && Object.keys(value).length === Object.keys(expected).length
+        && Object.keys(expected).every(key => value[key] === expected[key]);
 }
 
 export function scanPendingSlot(row: ParcelRow | null | undefined): string | null | undefined {
     const marker = row?.scanPending;
     if (marker === undefined || marker === null) return undefined;
     if (!marker || typeof marker !== 'object' || Array.isArray(marker) || Object.keys(marker).length !== 6
-        || !/^scan_[a-f0-9]{32}$/.test(marker.intent as string) || !scanProtocolText(marker.actorUid, 2048)
+        || typeof marker.intent !== 'string' || !/^scan_[a-f0-9]{32}$/.test(marker.intent) || !scanProtocolText(marker.actorUid, 2048)
         || !scanProtocolText(marker.code, 256) || !scanProtocolInteger(marker.birth, 1)
         || typeof marker.payloadHash !== 'string' || !/^[a-f0-9]{64}$/.test(marker.payloadHash)
         || typeof marker.slot !== 'string' || !/^(0|[1-9][0-9]{0,8})$/.test(marker.slot)) return null;

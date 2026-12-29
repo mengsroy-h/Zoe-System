@@ -59,8 +59,8 @@ function trashStoredSigned(item: DeletedParcelRow) {
 
 function barcodeStoredReturned(barcode: ParcelBarcode, item: DeletedParcelRow) {
     return Number(barcode?.ztoReturnedAt) > 0
-        && (barcode.ztoReturnedAt as number) >= barcodeReturnBasis(barcode, item.createdAt)
-        && (barcode.ztoReturnedAt as number) > Math.max(Number(barcode.ztoSentOutAt) || 0, Number(barcode.ztoMisplacedAt) || 0);
+        && Number(barcode.ztoReturnedAt) >= barcodeReturnBasis(barcode, item.createdAt)
+        && Number(barcode.ztoReturnedAt) > Math.max(Number(barcode.ztoSentOutAt) || 0, Number(barcode.ztoMisplacedAt) || 0);
 }
 
 function trashStoredReturned(item: DeletedParcelRow) {
@@ -76,7 +76,7 @@ function returnScannedLabel(items: DeletedParcelRow[]) {
 function trashTerminalBadgeKind(item: DeletedParcelRow) {
     const decision = trashZtoTerminalDecision(item);
     if (decision) return decision;
-    if (!['palm', 'cookie'].includes(item.trashMode as string)) return item.trashReason === 'returned' && !trashStoredSigned(item) && trashStoredReturned(item) ? 'returned' : '';
+    if (item.trashMode !== 'palm' && item.trashMode !== 'cookie') return item.trashReason === 'returned' && !trashStoredSigned(item) && trashStoredReturned(item) ? 'returned' : '';
     if (trashStoredSigned(item)) return 'signed';
     if (!trashStoredReturned(item)) return '';
     return item.restoreBlocked === true || item.trashMode === 'palm' && item.trashReason === 'pickup' ? 'signed' : 'returned';
@@ -140,7 +140,7 @@ export function buildTrashRowModel(group: TrashGroup, expandedKeys: ReadonlySet<
         count: group.count,
         total: group.total,
         riel: Math.round(group.total * dataState.exchangeRateRiel),
-        singleId: group.items.length === 1 ? group.items[0].id as string : null,
+        singleId: group.items.length === 1 ? group.items[0].id ?? null : null,
         singleBlock: group.items.length === 1 ? trashRestoreBlockOf(group.items[0]) : '',
         singleExplain: group.items.length === 1 ? restoreExplanation(group.items[0]) : '',
         singleHalf: group.items.length === 1 && trashRestoreHalf(group.items[0]),

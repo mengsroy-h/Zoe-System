@@ -18,6 +18,7 @@ import { resumeZtoStatusSweep, noteConnectionTransition, refreshLiveToasts, runS
 import type { BackendDatabase, BackendReference, BackendSdk, CaughtFailure } from './backend-types';
 import { DB_LIVENESS_PROBE_PATH, DB_LIVENESS_PROBE_TIMEOUT_MS } from './listener-health';
 import { quietFailure, quietly } from '../core/quiet';
+import { must } from '../core/check';
 
 export const RECONNECT_FORCE_MIN_GAP_MS = 3000;
 
@@ -161,7 +162,7 @@ export function probeDatabaseLiveness(reason?: string): Promise<boolean | null> 
     firebaseState.dbLivenessProbe = null;
     if (!databaseLivenessProbeAllowed()) return Promise.resolve(null);
     const probeDb = firebaseState.db as BackendDatabase;
-    const probeSdk = firebaseState.fb as BackendSdk;
+    const probeSdk = must(firebaseState.fb, 'fb');
     const probeConnectionRef = firebaseState.dbRefConnected as BackendReference;
     const probeTransportEpoch = typeof probeSdk.connectionEpoch === 'function' ? probeSdk.connectionEpoch(probeConnectionRef) : null;
     const probeAuthEpoch = firebaseState.authGeneration;
@@ -392,8 +393,7 @@ export function attachInfoListeners() {
         if (!current()) return;
         noteInfoListenerAlive(INFO_LISTENER_KEY_OFFSET);
         if (native) { observeNativeTime(); return; }
-        const val = snap.val() as number;
-        if (!snap.serverClockSample || !acceptServerClockOffset(val, snap.serverClockSample, false)) return;
+        if (!snap.serverClockSample || !acceptServerClockOffset(snap.val(), snap.serverClockSample, false)) return;
         if (typeof window.ZoeLicense?.setServerTimeSample === 'function') window.ZoeLicense.setServerTimeSample(snap.serverClockSample);
         retryActivationWithSample(snap.serverClockSample);
         if (firebaseState.sessionExpiryCheck === 'unverified') void runSessionExpiryCheck();

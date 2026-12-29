@@ -6,6 +6,7 @@ import type { LifecycleScope } from '../../platform/lifecycle-scope';
 import { revealUpTo } from './modal-keyboard';
 import { scannerEndsBurst } from './scanner-input';
 import { blurActiveElement, elementOf, focusElementWithoutScroll } from '../refs';
+import { htmlTarget } from '../../ui/dom-target';
 
 const FOCUSABLE = 'input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled]), a[href], summary, [tabindex]:not([tabindex="-1"])';
 const FOCUS_OUTSIDE_LAYER = '.toast-container';
@@ -33,7 +34,7 @@ function focusableIn(layer: HTMLElement): HTMLElement[] {
 }
 
 export function keepFocusInLayer(e: FocusEvent): void {
-    const target = e.target as HTMLElement | null;
+    const target = htmlTarget(e.target);
     const layer = focusTrapLayer();
     if (!layer || !target || typeof target.closest !== 'function' || layer.contains(target) || target.closest(FOCUS_OUTSIDE_LAYER)) return;
     const items = focusableIn(layer);
@@ -50,7 +51,7 @@ function neighbourOf(from: HTMLElement, items: HTMLElement[], backwards: boolean
 
 function finishTabMove(e: KeyboardEvent, layer: HTMLElement, from: HTMLElement): void {
     if (e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || focusTrapLayer() !== layer) return;
-    let now = document.activeElement as HTMLElement | null;
+    let now = htmlTarget(document.activeElement);
     if (now === from && from.firstChild) {
         const next = neighbourOf(from, focusableIn(layer), e.shiftKey);
         if (next && focusElementWithoutScroll(next)) now = next;
@@ -62,7 +63,7 @@ function noteTabDirection(e: KeyboardEvent): void {
     if (e.key !== 'Tab' || e.defaultPrevented || scannerEndsBurst(e)) return;
     tabBackwards = e.shiftKey;
     const layer = focusTrapLayer();
-    const active = document.activeElement as HTMLElement | null;
+    const active = htmlTarget(document.activeElement);
     if (!layer || active?.closest(FOCUS_OUTSIDE_LAYER)) return;
     const items = focusableIn(layer);
     if (active && layer.contains(active) && neighbourOf(active, items, tabBackwards)) {

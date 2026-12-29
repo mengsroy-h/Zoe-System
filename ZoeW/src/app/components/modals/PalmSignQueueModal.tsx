@@ -5,6 +5,7 @@ import { securityState, uiState } from '../../../core/state';
 import { closeModal, openModalHelper } from '../../../ui/modal';
 import { useStoreFields, useStoreValue } from '../../hooks/useStore';
 import { Modal } from './Modal';
+import { elementTarget } from '../../../ui/dom-target';
 
 export function PalmSignQueueButton() {
     const v = useStoreFields(palmSignOutboxState, ['rows', 'recoveryRows', 'message']);
@@ -31,7 +32,7 @@ function SignQueueContents() {
     const retainedView = v.recoveryRows.length > 0 && (retained || !v.rows.length);
     const rows = retainedView ? v.recoveryRows : v.rows;
     return <div className="modal-content palm-sign-content" onClickCapture={event => {
-        if (!(event.target as Element).closest('[data-sign-menu]')) setMenuId(null);
+        if (!elementTarget(event.target)?.closest('[data-sign-menu]')) setMenuId(null);
     }} onKeyDownCapture={event => {
         if (event.key === 'Escape' && menuId !== null) { event.stopPropagation(); setMenuId(null); }
     }}>

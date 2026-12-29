@@ -1,5 +1,6 @@
 import type { SbNode, SbFailure, SupabaseDatabase, SbOp } from './supabase-types';
 import { isValidKey, nameCompare } from '../core/rtdb-key';
+import { fieldsOf } from '../core/check';
 
 export type GetDoc = (root: string, key: string | null) => SbNode;
 
@@ -61,17 +62,16 @@ export function toCanonical(value: unknown, where: string, depth?: number): SbNo
     if (value === null) return null;
     if (value === undefined) throw new Error('Value contains undefined in property \'' + where + '\'');
     if (value instanceof SbIncrement) throw new Error('increment() is only valid at the write location: ' + where);
-    const kind = typeof value;
-    if (kind === 'number') {
+    if (typeof value === 'number') {
         if (!Number.isFinite(value)) throw new Error('Value contains NaN or Infinity in property \'' + where + '\'');
         return value || 0;
     }
-    if (kind === 'string' || kind === 'boolean') return value as string | boolean;
-    if (kind !== 'object') throw new Error('Value contains a ' + kind + ' in property \'' + where + '\'');
-    const out = Object.create(null);
+    if (typeof value === 'string' || typeof value === 'boolean') return value;
+    if (typeof value !== 'object') throw new Error('Value contains a ' + typeof value + ' in property \'' + where + '\'');
+    const fields = fieldsOf(value), out = Object.create(null);
     for (const key of Object.keys(value)) {
         if (!isValidKey(key)) throw new Error('Invalid key "' + key + '" in property \'' + where + '\'');
-        const child = toCanonical((value as Record<string, unknown>)[key], where + '/' + key, level + 1);
+        const child = toCanonical(fields[key], where + '/' + key, level + 1);
         if (child !== null) out[key] = child;
     }
     return Object.keys(out).length ? out : null;
@@ -102,8 +102,8 @@ export function exportVal(node: SbNodeLike): unknown {
 
 export function canonicalJson(node: unknown): string {
     if (node === null || typeof node !== 'object') return JSON.stringify(node === undefined ? null : node);
-    const keys = Object.keys(node).sort();
-    return '{' + keys.map((k) => JSON.stringify(k) + ':' + canonicalJson((node as Record<string, unknown>)[k])).join(',') + '}';
+    const fields = fieldsOf(node);
+    return '{' + Object.keys(node).sort().map((k) => JSON.stringify(k) + ':' + canonicalJson(fields[k])).join(',') + '}';
 }
 
 export function getAt(node: SbNodeLike, segs: readonly string[]): SbNode {

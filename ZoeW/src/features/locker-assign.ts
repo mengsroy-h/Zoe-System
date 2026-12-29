@@ -16,6 +16,7 @@ import type { BackendTransactionResult } from '../services/backend-types';
 import type { ParcelBarcode } from '../domain/parcel';
 import { lockerCodeKey } from '../domain/locker-index';
 import { dbListenerViewIsStale } from '../services/listener-health';
+import { failureOf } from '../core/check';
 
 export function handleLockerScan(code: unknown) {
     const key = lockerCodeKey(code);
@@ -197,7 +198,7 @@ export async function assignLockerToEntry(code: unknown) {
         const result = await withTimeout(writePromise, 12000, 'Save timed out');
         reportResult(result, false);
     } catch (err) {
-        if (err && (err as Error).message === 'Save timed out') {
+        if (err && failureOf(err).message === 'Save timed out') {
             writePromise.then((result) => reportResult(result, true), reportFailure);
             showToast('⏳ កំពុងរក្សាទុកទីតាំង… សូមកុំស្កេន Barcode នេះម្ដងទៀត។');
             return;

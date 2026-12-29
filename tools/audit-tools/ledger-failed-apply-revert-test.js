@@ -193,6 +193,7 @@ function makeSandbox(txPlan, opts) {
     ctx.window = ctx;
     ctx.authGeneration = 0;
     vm.createContext(ctx);
+    vm.runInContext(require('./react-view').leafRuntime(SRC), ctx);
     vm.runInContext(
         fnSrc.getFormattedDate + '\n'
         + fnSrc.ledgerNumber + '\n'

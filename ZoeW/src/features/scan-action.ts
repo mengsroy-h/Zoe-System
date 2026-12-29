@@ -36,7 +36,7 @@ import { SCAN_MONEY_MAX } from '../domain/parcel-number';
 import { warmZtoLookupProxyNow } from '../core/app-calls';
 import type { ScanConfirmationOutcome, ScanReport, ManualScanFill } from '../core/scan-report';
 import { quietFailure, quietly } from '../core/quiet';
-import { failureOf, must } from '../core/check';
+import { must, fieldsOf, failureOf } from '../core/check';
 
 type HeldAnswer = { phone?: unknown; cod?: unknown; dod?: unknown } | null | undefined;
 type ScanFailure = CaughtFailure & { scanReleaseHandled?: boolean; scanSettlement?: Promise<unknown> | null };
@@ -141,22 +141,22 @@ export function triggerScanAction(barcode: unknown, report?: ScanReport, manual?
     if (navigator.vibrate) navigator.vibrate(150);
 
     scanState.pendingBarcode = cleanBarcode;
-    scanState.pendingScanSession = { db: firebaseState.db as BackendDatabase, auth: firebaseState.authGeneration, ...(firebaseState.auth?.currentUser ? {} : { early: true }) };
+    scanState.pendingScanSession = { db: must(firebaseState.db, 'db'), auth: firebaseState.authGeneration, ...(firebaseState.auth?.currentUser ? {} : { early: true }) };
     if (report) scanConfirmationReports.set(scanState.pendingScanSession, report);
     if (manual) queueFillSessions.add(scanState.pendingScanSession);
     scanState.phoneModalTyped = false;
     scanState.pendingScanSource = currentScanSource();
     viewState.scanMoneyLocked = scanState.pendingScanSource === 'zto';
     viewState.modalBarcodeText = cleanBarcode;
-    const filled = manual && (manual.src ? manual.src === scanState.pendingScanSource : !((manual.cod as number) > 0) && !((manual.dod as number) > 0)) ? manual : null;
+    const filled = manual && (manual.src ? manual.src === scanState.pendingScanSource : !(Number(manual.cod) > 0) && !(Number(manual.dod) > 0)) ? manual : null;
     scanState.pendingZtoAnswered = !!filled && filled.src === 'zto';
 
     setFieldValue('modalPhoneInput', manual && manual.phone ? manual.phone : "");
 
     setFieldValue('modalLockerInput', uiState.lastEnteredLocker);
 
-    setFieldValue('modalCodInput', filled && (filled.cod as number) > 0 ? String(filled.cod) : "");
-    setFieldValue('modalDodInput', filled && (filled.dod as number) > 0 ? String(filled.dod) : "");
+    setFieldValue('modalCodInput', filled && Number(filled.cod) > 0 ? String(filled.cod) : "");
+    setFieldValue('modalDodInput', filled && Number(filled.dod) > 0 ? String(filled.dod) : "");
 
     clearLookupStatus();
     openModalHelper('phoneModal');
@@ -204,7 +204,7 @@ export function warnHeldLookupMoney(held: HeldAnswer, barcode: string, cod: numb
     if (!held) return false;
     const heldCod = heldLookupMoneyOf(held.cod);
     const heldDod = heldLookupMoneyOf(held.dod);
-    if (!((heldCod as number) > 0) && !((heldDod as number) > 0)) return false;
+    if (!(Number(heldCod) > 0) && !(Number(heldDod) > 0)) return false;
     if ((heldCod === null || heldCod === cod) && (heldDod === null || heldDod === dod)) return false;
     const shown = (v: number | null) => (v === null ? '—' : String(v));
     const source = ztoLookupConnected() ? 'ZTO' : sheetLookupConnected() ? 'Sheet' : 'Lookup';
@@ -503,9 +503,9 @@ export async function confirmPhone(isSkip = false) {
                 return;
             }
         } catch (saveError) {
-            if (!saveError || (saveError as Error).message !== 'Save timed out') save.lateSave = null;
+            if (!saveError || fieldsOf(saveError).message !== 'Save timed out') save.lateSave = null;
             if (!current()) return;
-            if (saveError && (saveError as Error).message === 'Save timed out') {
+            if (saveError && fieldsOf(saveError).message === 'Save timed out') {
                 followLateSave(save, savePromise, heldAnswer);
                 return;
             }
@@ -642,7 +642,7 @@ export function addOrUpdateEntry(barcode: string, phone: string, cod: number, do
     };
     const settleRejectedSave = (err: unknown, undoView: () => void) => {
         if (!scanIsCurrent()) throw err;
-        if (!err || (err as ScanFailure).txOutcome !== 'unknown') {
+        if (!err || failureOf(err).txOutcome !== 'unknown') {
             undoView();
             return revertRevenueOnSaveFailure(err);
         }
@@ -650,7 +650,7 @@ export function addOrUpdateEntry(barcode: string, phone: string, cod: number, do
         const readDb = firebaseState.db;
         let otherLifecycleSeen = false;
         const scanCopyMoved = (budgetMs?: number) => Promise.all(['zoew_recently_deleted_cod_dod', 'zoew_scan_history_cod_dod']
-            .map((root) => readRestoreServerNode<Record<string, ParcelRow | null>>(readApi as BackendSdk, readDb as BackendDatabase, root, budgetMs)))
+            .map((root) => readRestoreServerNode<Record<string, ParcelRow | null>>(must(readApi, 'readApi'), must(readDb, 'readDb'), root, budgetMs)))
             .then((roots) => {
                 let otherCopy = false;
                 for (const root of roots) {

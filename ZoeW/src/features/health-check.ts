@@ -31,7 +31,7 @@ import type { BackendAccount, BackendAuth } from '../services/backend-types';
 import type { LookupConfig } from '../services/lookup-types';
 import { dbListenerViewIsStale, DB_LIVENESS_PROBE_TIMEOUT_MS } from '../services/listener-health';
 import { quietFailure } from '../core/quiet';
-import { failureOf, must } from '../core/check';
+import { must, failureOf } from '../core/check';
 type UpstreamScan = { count?: unknown; avgMs?: unknown; lastMs?: unknown; timeouts?: unknown } | null | undefined;
 type UpstreamSides<Side> = { palm?: Side; argus?: Side } | null;
 type UpstreamScanSide = { fresh?: UpstreamScan; reused?: UpstreamScan; closes?: unknown; keepAliveSec?: unknown } | null | undefined;
@@ -116,7 +116,7 @@ export const HEALTH_WRITE_SLOW_MS = 5000;
 export function healthDatabaseWriteRow() {
     const flow = connectionFlowSnapshot(); const phase = flow.phase;
     if (phase === 'blocked') return healthRow('warn', databaseHealthLabel(), 'មានការសរសេរមិនទាន់ផ្ទៀងផ្ទាត់ — មិនទាន់អនុវត្តឡើងវិញ ដើម្បីការពារប្រាក់ស្ទួន។ សូមទាញចុះ Refresh ដើម្បីឲ្យ App ផ្ទៀងផ្ទាត់ម្តងទៀត · នៅតែជាប់ ➜ ពិនិត្យទិន្នន័យ រួចលុបវាតាម ☰ ឧបករណ៍ ➜ «លុបការសរសេររង់ចាំ» (PIN)។');
-    if (flow.pendingWrites && firebaseState.isDatabaseConnected && performance.now() - (flow.pendingSince as number) >= HEALTH_WRITE_SLOW_MS) return healthRow('warn', databaseHealthLabel(), 'មានការសរសេរ ' + flow.pendingWrites + ' កំពុងដំណើរការ — សូមរង់ចាំលទ្ធផល។');
+    if (flow.pendingWrites && firebaseState.isDatabaseConnected && performance.now() - Number(flow.pendingSince) >= HEALTH_WRITE_SLOW_MS) return healthRow('warn', databaseHealthLabel(), 'មានការសរសេរ ' + flow.pendingWrites + ' កំពុងដំណើរការ — សូមរង់ចាំលទ្ធផល។');
     return null;
 }
 
@@ -480,7 +480,7 @@ const HEALTH_LOOKUP_PREP_TIMEOUT_MS = 4000;
 const HEALTH_LOOKUP_PREP_TIMEOUT_TEXT = 'ការរៀបចំសោ Lookup លើសពេលកំណត់ — សូមពិនិត្យម្តងទៀត';
 
 function lookupUnreachableText(error: unknown) {
-    const reason = safeLookupReason(error && (error as Error).message);
+    const reason = safeLookupReason(error && failureOf(error).message);
     return 'ភ្ជាប់ទៅ Server មិនបាន' + (reason ? ' — ' + reason : '');
 }
 

@@ -59,7 +59,7 @@ export function expireLiveToast(toast: ToastView) {
     const state = liveToastState(key);
     toast.live = null;
     if (!state || state.settled) return false;
-    if (key !== 'network') expiredLiveKeys.add(key as string);
+    if (key && key !== 'network') expiredLiveKeys.add(key);
     const stalled = stalledToastText(state.msg, key);
     if (!stalled) return false;
     toast.msg = toastBackendText(stalled);
@@ -230,7 +230,8 @@ export function startJobToast(text: string) {
             if (!item) return;
             item.show = false;
             uiState.touch();
-            setTimeout(() => removeToastItem(id as number), 300);
+            const closing = item.id;
+            setTimeout(() => removeToastItem(closing), 300);
         }
     };
 }

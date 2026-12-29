@@ -5,6 +5,7 @@ import { MORE_MENU_FOLLOW_MAX_MS, closeGlobalMoreMenu, moreMenuAnchor, moreMenuO
 import { closeSideDrawer, isSideDrawerOpen } from '../../ui/page-nav';
 import { modalElement } from '../components/modals/Modal';
 import { elementOf } from '../refs';
+import { elementTarget, nodeTarget } from '../../ui/dom-target';
 
 export function topmostModal(): string | null {
     let top: string | null = null;
@@ -45,7 +46,7 @@ export function modalBackdropTarget(target: EventTarget | null): string | null {
 }
 
 export function dismissGlobalMoreMenuOutside(e: Event) {
-    const target = e.target as Element | null;
+    const target = elementTarget(e.target);
     if (target && target.closest) {
         const menu = elementOf('globalMoreMenu');
         if (menu && menu.contains(target)) return;
@@ -60,9 +61,9 @@ let moreMenuInputAt = -Infinity;
 let moreMenuWheelAt = -Infinity;
 
 export function noteMoreMenuInput(event?: Event): void {
-    const target = event ? event.target as Node | null : null;
+    const target = event ? nodeTarget(event.target) : null;
     const menu = elementOf('globalMoreMenu');
-    const anchor = moreMenuAnchor() as Node | null;
+    const anchor = nodeTarget(moreMenuAnchor());
     if (target && target.nodeType === 1 && ((menu && menu.contains(target)) || (anchor && anchor.contains(target)))) return;
     const now = performance.now();
     if (event && event.type === 'wheel') {
@@ -74,10 +75,10 @@ export function noteMoreMenuInput(event?: Event): void {
 }
 
 export function moreMenuScrollDismisses(scrolled: EventTarget | null): boolean {
-    const node = scrolled as Node | null;
+    const node = nodeTarget(scrolled);
     const menu = elementOf('globalMoreMenu');
     if (node && menu && node.nodeType === 1 && menu.contains(node)) return false;
-    const anchor = moreMenuAnchor() as Node | null;
+    const anchor = nodeTarget(moreMenuAnchor());
     if (!anchor || !anchor.isConnected || !node || typeof node.contains !== 'function') return true;
     if (node.contains(anchor)) {
         if (!moreMenuFollowsLayout()) return true;

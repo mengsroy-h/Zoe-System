@@ -14,6 +14,7 @@ import type { DeletedParcelRow, ParcelBarcode } from '../domain/parcel';
 import type { ScanOperation } from '../domain/scan-protocol';
 import type { BackendDatabase, BackendSdk } from './backend-types';
 import { quietFailure } from '../core/quiet';
+import { must } from '../core/check';
 
 type PurgeSource = DeletedParcelRow | null | undefined;
 type PurgeEntry = { slot: string; code: string; registryKey: string; birth: number; scanIntent: string | null };
@@ -45,7 +46,7 @@ function sourceBasis(source: PurgeSource): PurgeBasis | null {
             || scan && (typeof barcode.scanIntent !== 'string' || !/^scan_[a-f0-9]{32}$/.test(barcode.scanIntent) || intents.has(barcode.scanIntent))) return null;
         keys.add(registryKey);
         if (scan) intents.add(barcode.scanIntent);
-        entries.push({ slot, code: barcode.code, registryKey, birth, scanIntent: scan ? barcode.scanIntent as string : null });
+        entries.push({ slot, code: barcode.code, registryKey, birth, scanIntent: scan ? must(barcode.scanIntent, 'scan intent') : null });
     }
     if (!entries.length || source.count !== entries.length) return null;
     return { generation, deletedAt: source.deletedAt, rowBirth: legacyNumber(source.createdAt), rowCount: legacyNumber(source.count), scanDate: source.scanDate ?? null, entries };
@@ -81,7 +82,7 @@ export async function purgeTrashWithRegistry(source: PurgeSource, isCurrent = ()
     const sourceId = source.id;
     const read = async <T = unknown>(path: string, root = false): Promise<T | null | undefined> => {
         if (!current()) throw new Error('REGISTRY_PURGE_SESSION');
-        const ref = (owner.sdk as BackendSdk).ref(owner.db as BackendDatabase, path), url = txRestUrl(ref);
+        const ref = must(owner.sdk, 'sdk').ref(owner.db as BackendDatabase, path), url = txRestUrl(ref);
         const value = url ? await txReadServerValue(url, root ? TX_ROOT_READ_TIMEOUT_MS : undefined) : (await dbOp((owner.sdk as BackendSdk).get(ref))).val();
         if (!current()) throw new Error('REGISTRY_PURGE_SESSION');
         return value as T | null | undefined;

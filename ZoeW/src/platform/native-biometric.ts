@@ -1,5 +1,6 @@
 import { AccessControl, NativeBiometric } from '@capgo/capacitor-native-biometric';
 import { quietly } from '../core/quiet';
+import { failureOf } from '../core/check';
 
 export const NATIVE_BIOMETRIC_SERVER = 'zoew.biometric.pin.v1';
 
@@ -45,8 +46,8 @@ export async function nativeUnlockPin(): Promise<NativeUnlockResult> {
 }
 
 export function nativeUnlockFailure(e: unknown): NativeUnlockResult {
-    const code = String((e && (e as { code?: unknown }).code) || '');
-    const message = String((e && (e as { message?: unknown }).message) || '');
+    const code = String((e && failureOf(e).code) || '');
+    const message = String((e && failureOf(e).message) || '');
     if (code === '21') return { status: 'invalidated' };
     if (code === '0' && /crypto object unavailable|enrollment changed/i.test(message)) return { status: 'invalidated' };
     return { status: 'cancelled' };

@@ -204,7 +204,10 @@ describe('កន្លែងដែលបង្ហាញ `.message` របស់�
             const file = ts.createSourceFile(name, readFileSync(resolve(src, name), 'utf8'), ts.ScriptTarget.Latest, true);
             const raw = (node: ts.Node): boolean => {
                 if (ts.isBinaryExpression(node) && /^[=!]==?$/.test(node.operatorToken.getText())) return false;
-                if (ts.isPropertyAccessExpression(node) && node.name.text === 'message' && /^(?:e|err|error)$/.test(bare(node.expression).getText())) return true;
+                const caught = (one: ts.Expression | undefined) => !!one && /^(?:e|err|error)$/.test(bare(one).getText());
+                const reads = (one: ts.Expression, names: RegExp) => ts.isCallExpression(one) && names.test(one.expression.getText()) && caught(one.arguments[0]);
+                if (ts.isPropertyAccessExpression(node) && node.name.text === 'message' && (caught(node.expression) || reads(bare(node.expression), /^(?:failureOf|fieldsOf)$/))) return true;
+                if (ts.isCallExpression(node) && reads(node, /^failureText$/)) return true;
                 return ts.forEachChild(node, (child) => raw(child) || undefined) === true;
             };
             const visit = (node: ts.Node, owner: string) => {

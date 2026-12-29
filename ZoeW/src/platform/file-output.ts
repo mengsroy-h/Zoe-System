@@ -1,6 +1,7 @@
 import { downloadObjectUrl } from './document-io';
 import { isNativeApp } from './native';
 import { endAppLockExcuse, noteAppLockExcuse } from '../services/app-lock-state';
+import { failureOf } from '../core/check';
 
 export const SHARE_CLOSED_NOTICE = 'ℹ️ ផ្ទាំងចែករំលែកបានបិទ — បើឯកសារមិនទាន់បានរក្សាទុក ឬផ្ញើ សូម Export ម្តងទៀត។';
 
@@ -85,7 +86,7 @@ async function shareNativeFile(filename: string, base64: string): Promise<boolea
         await Share.share({ title: filename, files: [written.uri], dialogTitle: 'រក្សាទុក ឬផ្ញើឯកសារ' });
         return true;
     } catch (e) {
-        const message = String((e && (e as { message?: unknown }).message) || '');
+        const message = String((e && failureOf(e).message) || '');
         if (/cancel/i.test(message)) return false;
         throw e;
     } finally {

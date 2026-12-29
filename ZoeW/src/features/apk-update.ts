@@ -5,6 +5,7 @@ import { isNativeAndroid } from '../platform/native';
 import { withTimeout } from '../services/network';
 import { noteAppLockExcuse } from '../services/app-lock-state';
 import { quietly } from '../core/quiet';
+import { failureOf } from '../core/check';
 type ListenerHandle = { remove?: unknown } | null | undefined;
 type ApkProgress = { version?: unknown; received?: unknown; total?: unknown } | null | undefined;
 interface ApkPlugin {
@@ -58,7 +59,7 @@ function setApkUpdate(patch: Partial<ApkUpdateState>) {
 }
 
 function errorCodeOf(e: unknown): string {
-    const code = e && typeof (e as { code?: unknown }).code === 'string' ? (e as { code: string }).code : '';
+    const code = e && typeof failureOf(e).code === 'string' ? (e as { code: string }).code : '';
     return code || 'failed';
 }
 

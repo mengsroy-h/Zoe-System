@@ -1,4 +1,4 @@
-import type { CleanupRow, CleanupFields, CleanupRevenue, CleanupJournalRecord, CleanupFailure } from './cleanup-types';
+import type { CleanupRow, CleanupRevenue, CleanupJournalRecord, CleanupFailure } from './cleanup-types';
 import { cloneRestoreItem, normalizeBarcodesOf, barcodeEntriesOf, parseTimestampFromId } from './barcode';
 import { trashGenerationOf } from './trash-generation';
 import type { ParcelRow, DeletedParcelRow } from './parcel';
@@ -10,6 +10,7 @@ import { getServerNow } from '../core/clock';
 import { getFormattedDate } from '../core/timezone';
 import { dbOpStalled } from '../services/network';
 import { dbListenerViewIsStale } from '../services/listener-health';
+import { fieldsOf } from '../core/check';
 
 export function trashSlotSharesClaim(occupant: CleanupRow, trashItem: CleanupRow) {
     const codesOf = (item: CleanupRow) => cleanupTrashCodes(item);
@@ -20,8 +21,11 @@ export function trashSlotSharesClaim(occupant: CleanupRow, trashItem: CleanupRow
 }
 
 export function cleanupAdmissionMatches(expected: CleanupRow, current: CleanupRow) {
-    const canonical = (value: unknown): string => value === null || typeof value !== 'object' ? JSON.stringify(value)
-        : '{' + Object.keys(value).filter(key => (value as CleanupFields)[key] !== undefined).sort().map(key => JSON.stringify(key) + ':' + canonical((value as CleanupFields)[key])).join(',') + '}';
+    const canonical = (value: unknown): string => {
+        if (value === null || typeof value !== 'object') return JSON.stringify(value);
+        const fields = fieldsOf(value);
+        return '{' + Object.keys(value).filter(key => fields[key] !== undefined).sort().map(key => JSON.stringify(key) + ':' + canonical(fields[key])).join(',') + '}';
+    };
     const basis = (item: CleanupRow) => {
         if (!item || typeof item !== 'object') return null;
         const copied = cloneRestoreItem(item);

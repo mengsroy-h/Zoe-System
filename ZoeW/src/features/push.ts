@@ -15,6 +15,7 @@ import { phoneShowsNotifications } from './device-info';
 import { endAppLockExcuse, noteAppLockExcuse } from '../services/app-lock-state';
 import { dbListenerViewIsStale } from '../services/listener-health';
 import { quietFailure, quietly } from '../core/quiet';
+import { fieldsOf } from '../core/check';
 
 type StandaloneNavigator = Navigator & { standalone?: boolean };
 type PushNotificationsPlugin = import('@capacitor/push-notifications').PushNotificationsPlugin;
@@ -280,7 +281,7 @@ export function fetchPushConfig(): Promise<{ vapidPublicKey: string; web: boolea
 }
 
 function replyOk(reply: PushReply | null) {
-    return !!(reply && reply.status === 200 && reply.body && (reply.body as NonNullable<PushReplyBody>).ok === true);
+    return !!(reply && reply.status === 200 && reply.body && fieldsOf(reply.body).ok === true);
 }
 
 function statusFromReply(reply: PushReply): PushStatus {

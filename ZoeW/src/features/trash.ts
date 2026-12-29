@@ -174,7 +174,7 @@ export function promptRestoreDeletedItem(id?: string) {
         explainZtoRestoreBlock(block);
         return;
     }
-    uiState.pendingRestoreId = id as string;
+    uiState.pendingRestoreId = id ?? null;
     setModalDisplay('recentlyDeletedModal', 'none');
     openModalHelper('restoreWarningModal');
 }

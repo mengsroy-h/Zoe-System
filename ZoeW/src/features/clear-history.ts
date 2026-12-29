@@ -25,7 +25,7 @@ import type { BackendFinalization, CaughtFailure } from '../services/backend-typ
 import { getFilteredDataByDate } from '../domain/date-filter';
 import { cleanupAdmissionMatches, cleanupTrashLifecycleMatches } from '../domain/cleanup-row';
 import { quietly } from '../core/quiet';
-import { failureOf, must } from '../core/check';
+import { failureOf, fieldsOf, must } from '../core/check';
 type ClearFailure = CaughtFailure & { clearFinalUnknown?: unknown };
 type ClearReceipts = Record<string, { token?: unknown; scope?: unknown }>;
 
@@ -123,7 +123,7 @@ export async function claimHistoryItemForClear(id: string, token: string, owner 
     if (result?.committed === false) forgetClearToken(id, token, owner);
     const acknowledged = result?.committed === true ? result.snapshot?.val() : null;
     if (!trashGenerationOwnerCurrent(owner) || !acknowledged || !clearHistoryClaimValid(acknowledged.clearClaim)
-        || !Object.keys(planned).every(key => (acknowledged.clearClaim as Record<string, unknown>)[key] === (planned as Record<string, unknown>)[key])) throw new Error(status);
+        || !Object.keys(planned).every(key => fieldsOf(acknowledged.clearClaim)[key] === fieldsOf(planned)[key])) throw new Error(status);
     return cloneRestoreItem(acknowledged);
 }
 
@@ -289,7 +289,7 @@ export async function clearHistory() {
                 clearedCount++;
             } catch (error) {
                 if (!clearIsCurrent()) return;
-                const code = error && (error as ClearFailure).message;
+                const code = error && failureOf(error).message;
                 if (code === 'CLEAR_HISTORY_DELETE_PENDING') { unsure = true; break; }
                 if (code === 'ROW_OPERATION_BUSY' || code === 'CLEAR_HISTORY_MISSING' || code === 'CLEAR_HISTORY_IN_PROGRESS' || code === 'RESTORE_IN_PROGRESS' || code === 'CLEAR_HISTORY_CLAIM_LOST') {
                     blockedCount++;

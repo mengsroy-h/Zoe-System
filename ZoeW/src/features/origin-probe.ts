@@ -17,7 +17,7 @@ import type { ParcelRow } from '../domain/parcel';
 import { quietFailure, quietly } from '../core/quiet';
 
 type OriginView = Pick<ParcelRow, 'origins'> | null | undefined;
-type OldestFirst = { readonly size: number; keys(): Iterator<string>; delete(key: string): unknown };
+type OldestFirst = { readonly size: number; keys(): Iterable<string>; delete(key: string): unknown };
 
 export const ORIGIN_PROBE_LEAD_MS = 3 * 24 * 60 * 60 * 1000;
 export const ORIGIN_PROBE_TIMEOUT_MS = 13000;
@@ -59,7 +59,10 @@ export function resetOriginProbe() {
 }
 
 function trimOldest(collection: OldestFirst) {
-    while (collection.size > ORIGIN_KNOWN_MAX) collection.delete(collection.keys().next().value as string);
+    for (const oldest of collection.keys()) {
+        if (collection.size <= ORIGIN_KNOWN_MAX) return;
+        collection.delete(oldest);
+    }
 }
 
 function originProbeScoped() {
@@ -115,12 +118,12 @@ export function originProbeHolds(item: ParcelRow | null | undefined, parentCreat
         if (state.settled.has(key)) continue;
         const ripe = now > ripeAt;
         if (!available) {
-            if (originSettling(state, key, ripe, ripeAt)) held.add(b.code as string);
+            if (originSettling(state, key, ripe, ripeAt)) held.add(String(b.code));
             continue;
         }
         const tried = state.tries.get(key);
         if (tried && tried.n >= (ripe ? ORIGIN_PROBE_TRIES_MAX : ORIGIN_PROBE_TRIES_MAX - 1)) continue;
-        if (ripe) held.add(b.code as string);
+        if (ripe) held.add(String(b.code));
         if (!tried || elapsedSince(tried.at) >= ORIGIN_PROBE_RETRY_MS) enqueueProbe(key, String(b.code));
     }
     return held;

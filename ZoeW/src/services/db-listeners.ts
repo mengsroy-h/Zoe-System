@@ -174,7 +174,7 @@ export function detachDatabaseListeners() {
     firebaseState.dailyArchiveFailedAt = 0;
     if (!firebaseState.fb) return;
     [firebaseState.dbRefDailyRevenue, firebaseState.dbRefMonthlyRevenue, firebaseState.dbRefDailyPickup, firebaseState.dbRefDailyCollected, firebaseState.dbRefHistory, firebaseState.dbRefDeleted, firebaseState.dbRefExchangeRate]
-        .forEach((ref) => { if (ref) { try { (firebaseState.fb as BackendSdk).off(ref); } catch (e) { quietFailure('db-listeners', e); } } });
+        .forEach((ref) => { if (ref) { try { must(firebaseState.fb, 'fb').off(ref); } catch (e) { quietFailure('db-listeners', e); } } });
 }
 
 export function clearDbListenerRecovery() {
@@ -305,7 +305,7 @@ export function initDatabaseListeners() {
             if (val && !isNaN(val)) {
                 dataState.exchangeRateObservedVersion++;
                 dataState.exchangeRateRiel = parseParcelNumber(val);
-                try { must(appLocalStore, 'appLocalStore').setItem('zoew_exchange_rate', dataState.exchangeRateRiel as unknown as string); } catch (e) { quietFailure('db-listeners', e); }
+                try { must(appLocalStore, 'appLocalStore').setItem('zoew_exchange_rate', String(dataState.exchangeRateRiel)); } catch (e) { quietFailure('db-listeners', e); }
                 noteDbListenerAlive('exchangeRate');
                 debouncedRenderAfterHistorySync();
             } else if (val === null || val === undefined) {

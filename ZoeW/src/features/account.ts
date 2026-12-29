@@ -10,6 +10,7 @@ import { forgetLoginPassword, syncRememberPasswordBox } from './password-memory'
 import { showToast } from '../ui/toast';
 import { canonicalServerUrl } from '../services/supabase-config';
 import type { BackendApp, BackendFunctionResponse } from '../services/backend-types';
+import { failureOf } from '../core/check';
 
 type AccountFunction = (app: BackendApp, body: Record<string, unknown>) => Promise<BackendFunctionResponse>;
 type AccountSdk = { registerAccount: AccountFunction; resetPassword: AccountFunction };
@@ -213,7 +214,7 @@ function unknownAccountOutcome(kind: AccountKind) {
 }
 
 function accountCallTimedOut(e: unknown) {
-    return !!e && (e as Error).message === 'timeout';
+    return !!e && failureOf(e).message === 'timeout';
 }
 
 export function openRegisterForm() {

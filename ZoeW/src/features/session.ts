@@ -83,7 +83,8 @@ function sessionVerdictAt(authTimeMs: unknown): SessionVerdict {
 export async function getFirebaseSessionVerdict(user: BackendUser): Promise<SessionVerdict> {
     const owner = sessionExpiryOwner(user);
     try {
-        const tokenResult = await withTimeout((owner.sdk as BackendSdk).getIdTokenResult(user), DB_OP_TIMEOUT_MS, 'Session check stalled');
+        const sessionSdk = must(owner.sdk, 'sdk');
+        const tokenResult = await withTimeout(sessionSdk.getIdTokenResult(user), DB_OP_TIMEOUT_MS, 'Session check stalled');
         if (!owner.current()) return 'unverified';
         const settling = serverClockSettled();
         if (settling) await settling;
@@ -137,7 +138,7 @@ export function forceExpireSession() {
     firebaseState.isDatabaseInitialized = false;
     refreshLiveToasts();
     const isCurrent = () => firebaseState.auth === expiryAuth && firebaseState.fb === expiryFb && loginBackendScope() === expiryScope
-        && (!(expiryAuth as BackendAuth).currentUser || (expiryAuth as BackendAuth).currentUser === expiredUser && firebaseState.authGeneration === expiryGeneration) && !firebaseState.authLoginOperation;
+        && (!must(expiryAuth, 'expiryAuth').currentUser || must(expiryAuth, 'expiryAuth').currentUser === expiredUser && firebaseState.authGeneration === expiryGeneration) && !firebaseState.authLoginOperation;
     const finish = (confirmed: boolean) => {
         if (!isCurrent()) return;
         firebaseState.sessionExpiryCheck = 'signed-out';
@@ -146,7 +147,7 @@ export function forceExpireSession() {
         showLoginModalWithPrefill();
         reannounceOrShowToast(!confirmed && !intentDurable ? LOCAL_LOGOUT_UNPERSISTED_TOAST : SESSION_EXPIRED_TOAST);
     };
-    withTimeout(Promise.resolve().then(() => isCurrent() ? (expiryFb as BackendSdk).signOut(expiryAuth as BackendAuth) : undefined), DB_OP_TIMEOUT_MS, 'Session sign out stalled').then(() => finish(true), () => finish(false));
+    withTimeout(Promise.resolve().then(() => isCurrent() ? (expiryFb as BackendSdk).signOut(must(expiryAuth, 'expiryAuth')) : undefined), DB_OP_TIMEOUT_MS, 'Session sign out stalled').then(() => finish(true), () => finish(false));
 }
 
 export function armSessionExpiryCheck(user: BackendUser | null, generation: number) {

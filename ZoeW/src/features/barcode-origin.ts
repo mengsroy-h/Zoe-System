@@ -7,6 +7,7 @@ import { noteKnownOrigins } from './origin-probe';
 import type { ParcelRow } from '../domain/parcel';
 import type { CaughtFailure } from '../services/backend-types';
 import { barcodeRegistryKey } from '../domain/barcode-key';
+import { failureOf } from '../core/check';
 
 type OriginEntry = { code?: unknown; from?: unknown } | null | undefined;
 type OriginMap = Record<string, string>;
@@ -122,7 +123,7 @@ export async function saveBarcodeOrigins(entries: unknown) {
         } catch (e) {
             if (!current()) return written;
             if (dbOpStalled(e)) return written;
-            if (/permission/i.test(String((e && ((e as Failure).code || (e as Failure).message)) || e))) refused++;
+            if (/permission/i.test(String((e && (failureOf(e).code || (e as Failure).message)) || e))) refused++;
             continue;
         }
         if (!current()) return written;

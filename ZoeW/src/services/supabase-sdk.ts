@@ -8,7 +8,7 @@ import type { BackendAccount, BackendApp, BackendAuth, BackendConfig, BackendPer
 import type { SupabaseApp, SupabaseAuth, SupabaseDatabase, SupabaseEnv, SupabaseReference, SupabaseSdk, SupabaseSession, SupabaseTransport, SupabaseUser } from './supabase-types';
 import { SbNetworkError, SbRpcError, SbIncrement, sbOrderByKey, sbStartAt, sbEndBefore, sbQuery } from './supabase-rtdb-nodes';
 import { quietFailure, quietly } from '../core/quiet';
-import { failureOf, isRecord, must } from '../core/check';
+import { failureOf, fieldsOf, isRecord, must } from '../core/check';
 import { readAccountRow } from './supabase-wire';
 
 type BlockedReason = keyof typeof SB_ACCOUNT_BLOCKED_TEXT;
@@ -50,15 +50,15 @@ export function decodeJwtPayload(token: unknown): TokenClaims {
 
 export function authTimeMsOf(claims: TokenClaims | null | undefined) {
     const amr: unknown[] = Array.isArray(claims && claims.amr) ? must(claims, 'claims').amr as unknown[] : [];
-    const stamps = amr.map((x) => Number(x && (x as { timestamp?: unknown }).timestamp)).filter((n) => Number.isFinite(n) && n > 0);
+    const stamps = amr.map((x) => Number(x && fieldsOf(x).timestamp)).filter((n) => Number.isFinite(n) && n > 0);
     if (stamps.length) return Math.max.apply(null, stamps) * 1000;
     const iat = Number(claims && claims.iat);
     return Number.isFinite(iat) && iat > 0 ? iat * 1000 : NaN;
 }
 
 export function authErrorMessage(error: unknown) {
-    const code = String((error && ((error as NonNullable<AuthFailure>).code || (error as NonNullable<AuthFailure>).error_code)) || '');
-    const status = Number(error && (error as NonNullable<AuthFailure>).status) || 0;
+    const code = String((error && (failureOf(error).code || failureOf(error).error_code)) || '');
+    const status = Number(error && failureOf(error).status) || 0;
     if (error instanceof SbNetworkError || /fetch|network|timeout/i.test(String(error && (error as NonNullable<AuthFailure>).message))) {
         return 'ភ្ជាប់ Server មិនបានទេ — សូមពិនិត្យអ៊ីនធឺណិត ហើយសាកម្តងទៀត';
     }

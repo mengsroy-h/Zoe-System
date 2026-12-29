@@ -23,6 +23,7 @@ import type { LogoutIntentCapture } from '../core/local-logout-intent';
 import { LOCAL_LOGOUT_UNPERSISTED_TOAST } from '../core/text';
 import { applyCurrentFilter, checkPinAndOpenConfig, clearCustomerDataTableCache, renderRecentlyDeleted, proceedAfterLogin } from '../core/app-calls';
 import { quietFailure } from '../core/quiet';
+import { must } from '../core/check';
 
 type InitialLogoutIntent = { scope: string; config: string | null; captured: LogoutIntentCapture };
 type AcceptedLogoutIntent = { user: BackendUser; scope: string; current: () => boolean };
@@ -49,7 +50,7 @@ export async function attemptAuthStorageRecovery(isCurrent = () => true, keepSig
             await withTimeout(Promise.all(dbs
                 .filter((d) => d.name && /firebase/i.test(d.name))
                 .map((d) => new Promise<void>((resolve) => {
-                    const req = indexedDB.deleteDatabase(d.name as string);
+                    const req = indexedDB.deleteDatabase(must(d.name, 'database name'));
                     req.onsuccess = () => resolve();
                     req.onerror = () => resolve();
                     req.onblocked = () => resolve();
@@ -94,7 +95,7 @@ export function setupAuthListener() {
     }
 
     const listenerAuth = firebaseState.auth;
-    const listenerFb = firebaseState.fb as BackendSdk;
+    const listenerFb = must(firebaseState.fb, 'fb');
     const listenerScope = loginBackendScope();
     const listenerConfig = safeStoreGet(appLocalStore, 'zoew_firebase_config');
     let initialIntent = initialAuthLogoutIntents.get(listenerAuth);
@@ -246,7 +247,7 @@ export function performLogin(email: string, password: string, rememberMe: boolea
         return;
     }
     const loginAuth = firebaseState.auth;
-    const loginFb = firebaseState.fb as BackendSdk;
+    const loginFb = must(firebaseState.fb, 'fb');
     const operation = {};
     firebaseState.authLoginOperation = operation;
     const isCurrent = () => firebaseState.authLoginOperation === operation && firebaseState.auth === loginAuth && firebaseState.fb === loginFb && loginBackendScope() === scopeAtLogin && loginBackendIsReady();

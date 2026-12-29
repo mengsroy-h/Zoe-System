@@ -1,17 +1,21 @@
-export type Failure = { readonly [field: string]: unknown };
+export type Fields = { readonly [field: string]: unknown };
 
-const NO_FAILURE: Failure = Object.freeze({});
+const NO_FIELDS: Fields = Object.freeze({});
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
     return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function hasFields(value: unknown): value is Failure {
+function hasFields(value: unknown): value is Fields {
     return value !== null && (typeof value === 'object' || typeof value === 'function');
 }
 
-export function failureOf(error: unknown): Failure {
-    return hasFields(error) ? error : NO_FAILURE;
+export function fieldsOf(value: unknown): Fields {
+    return hasFields(value) ? value : NO_FIELDS;
+}
+
+export function failureOf(error: unknown): Fields {
+    return fieldsOf(error);
 }
 
 export function failureText(error: unknown): string {

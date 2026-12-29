@@ -178,8 +178,8 @@ export function settleRowCloseState<T extends ParcelRow>(item: T, nowFn: () => n
 export function barcodeCloseIsRipe(barcode: CloseView, now: unknown, mode: string = 'local') {
     if (typeof now !== 'number' || !isFinite(now)) return false;
     if (mode === 'palm') {
-        if (!barcode?.isClosed || !barcodeZtoSigned(barcode) || (barcode.ztoSignedAt as number) > now) return false;
-        return now - (barcode.ztoSignedAt as number) >= TWO_HOURS_MS;
+        if (!barcode?.isClosed || !barcodeZtoSigned(barcode) || Number(barcode.ztoSignedAt) > now) return false;
+        return now - Number(barcode.ztoSignedAt) >= TWO_HOURS_MS;
     }
     if (mode === 'cookie') {
         return !!(barcode?.isClosed && typeof barcode.closedAt === 'number' && isFinite(barcode.closedAt)
@@ -231,7 +231,7 @@ export function trashZtoFinalBlock(item: TrashPolicyView) {
     const barcodes = barcodeEntriesOf(item?.barcodes).map(({ barcode }) => barcode).filter(Boolean);
     if (barcodes.some(barcodeZtoSigned)) return 'signed';
     if (item?.trashReason === 'returned' && barcodes.some((b) => barcodeZtoReturned(b)
-        && (b.ztoReturnedAt as number) > Math.max(barcodeZtoMisplaced(b) ? Number(b.ztoMisplacedAt) : 0, barcodeZtoSentOut(b) ? Number(b.ztoSentOutAt) : 0))) return 'returned';
+        && Number(b.ztoReturnedAt) > Math.max(barcodeZtoMisplaced(b) ? Number(b.ztoMisplacedAt) : 0, barcodeZtoSentOut(b) ? Number(b.ztoSentOutAt) : 0))) return 'returned';
     return item?.restoreBlocked === true ? 'signed' : '';
 }
 

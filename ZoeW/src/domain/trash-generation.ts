@@ -1,3 +1,5 @@
+import { fieldsOf } from '../core/check';
+
 export const TRASH_CONSUMPTIONS_ROOT = 'zoew_trash_consumptions';
 export const TRASH_GENERATION_MAX = 9007199254740990;
 export type PurgeMember = { o: number; id: string; p?: string; n?: string };
@@ -53,8 +55,8 @@ function certificateValid(value: Fields): boolean {
             || index && member.p !== ordered[index - 1] || index < ordered.length - 1 && member.n !== ordered[index + 1]) return false;
         ids.add(member.id);
     }
-    return value.first === ordered[0] && keys.every(key => text(key, 768) && ids.has((value.keys as Fields)[key]))
-        && new Set(keys.map(key => (value.keys as Fields)[key])).size === ids.size;
+    const heads = fieldsOf(value.keys);
+    return value.first === ordered[0] && keys.every(key => text(key, 768) && ids.has(heads[key])) && new Set(keys.map(key => heads[key])).size === ids.size;
 }
 
 function sameJson(left: unknown, right: unknown): boolean {

@@ -23,7 +23,7 @@ import { reportPalmSignRefusal } from '../services/palm-sign-report';
 import { lookupApiIsPalm, getLookupApiConfig } from '../services/lookup-mode';
 import type { ParcelBarcode, ParcelRow } from '../domain/parcel';
 import type { LookupConfig, MaybeLookupConfig } from '../services/lookup-types';
-import { failureOf } from '../core/check';
+import { must, fieldsOf, failureOf } from '../core/check';
 
 const pendingPalmSignPhotos = new Map<string, { current: () => boolean }>();
 
@@ -118,7 +118,7 @@ export function openZtoPalmSign(itemId: string, barcode?: string) {
     const take = (row: ParcelRow, code: string) => {
         if (Object.prototype.hasOwnProperty.call(itemOf, code)) return;
         order.push(code);
-        itemOf[code] = row.id as string;
+        itemOf[code] = must(row.id, 'row id');
         dayOf[code] = typeof row.scanDate === 'string' ? row.scanDate : '';
     };
     codes.forEach((code) => take(item as ParcelRow, code as string));
@@ -554,7 +554,7 @@ export function setPalmSignName(value: string) {
 }
 
 function palmSessionLapsed(cfg: MaybeLookupConfig) {
-    return Number(cfg?.palmExpiresAt) > 0 && Number((cfg as LookupConfig).palmExpiresAt) <= getServerNow();
+    return Number(cfg?.palmExpiresAt) > 0 && Number(fieldsOf(cfg).palmExpiresAt) <= getServerNow();
 }
 
 async function renewPalmSignSession(op: ReturnType<typeof operation>) {

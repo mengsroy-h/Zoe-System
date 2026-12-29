@@ -20,6 +20,7 @@ import { isNativeApp, nativeWebOrigin } from '../platform/native';
 import { fetchWithTimeout, linkIsFrugal, withTimeout } from '../services/network';
 import { dbListenerViewIsStale, emptyViewMessage } from '../services/listener-health';
 import { quietFailure, quietly } from '../core/quiet';
+import { fieldsOf } from '../core/check';
 type RawFeed = { items?: unknown } | null | undefined;
 type RawNotice = { id?: unknown; kind?: unknown; title?: unknown; body?: unknown; points?: unknown; version?: unknown; date?: unknown; at?: unknown } | null | undefined;
 
@@ -308,7 +309,7 @@ function cleanText(value: unknown) {
 }
 
 export function sanitizeFeed(raw: unknown): NotifyFeedItem[] | null {
-    const items = raw && Array.isArray((raw as NonNullable<RawFeed>).items) ? (raw as { items: RawNotice[] }).items : null;
+    const items = raw && Array.isArray(fieldsOf(raw).items) ? (raw as { items: RawNotice[] }).items : null;
     if (!items) return null;
     const out: NotifyFeedItem[] = [];
     const ids = new Set();
@@ -316,7 +317,7 @@ export function sanitizeFeed(raw: unknown): NotifyFeedItem[] | null {
         const it = items[i];
         if (!it || typeof it !== 'object') continue;
         const id = cleanText(it.id).slice(0, 80);
-        const kind = NOTIFY_FEED_KINDS.indexOf(it.kind as string) === -1 ? '' : it.kind as string;
+        const kind = NOTIFY_FEED_KINDS.find((known) => known === it.kind) ?? '';
         const title = cleanText(it.title);
         if (!id || !kind || !title || ids.has(id)) continue;
         ids.add(id);
@@ -338,7 +339,7 @@ export function sanitizeSellerNotices(raw: unknown): NotifyFeedItem[] | null {
         const it = (raw as Record<string, RawNotice>)[key];
         if (!it || typeof it !== 'object') continue;
         const id = cleanText(key).slice(0, 80);
-        const kind = NOTIFY_SELLER_KINDS.indexOf(it.kind as string) === -1 ? '' : it.kind as string;
+        const kind = NOTIFY_SELLER_KINDS.find((known) => known === it.kind) ?? '';
         const title = cleanText(it.title).slice(0, NOTIFY_SELLER_TITLE_MAX);
         const at = typeof it.at === 'number' && isFinite(it.at) && it.at > 0 ? it.at : 0;
         if (!id || !kind || !title) continue;

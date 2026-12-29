@@ -6,7 +6,7 @@ import type { BackendAccount, BackendConfig, BackendFunctionResponse } from './b
 import type { SupabaseSession } from './supabase-types';
 import { SbNetworkError, SbRpcError } from './supabase-rtdb-nodes';
 import { quietFailure, quietly } from '../core/quiet';
-import { must } from '../core/check';
+import { failureOf, fieldsOf, must } from '../core/check';
 
 type ModeStore = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 type FetchLike = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
@@ -132,7 +132,7 @@ export function sbFetchWithTimeout(fetchImpl: FetchLike, url: string, init: Requ
         try {
             text = await res.text();
         } catch (e) {
-            throw new SbNetworkError(String((e && (e as Failure).message) || e || 'network'));
+            throw new SbNetworkError(String((e && failureOf(e).message) || e || 'network'));
         }
         return { status: res.status, ok: res.ok, text };
     }, (e) => {
@@ -186,7 +186,7 @@ export function sbRefreshRefusalIsFinal(status: number, text: string) {
 }
 
 export function sbSoftenRefreshAnswer(input: RequestInfo | URL, res: Response) {
-    const url = String(input && (input as Request).url ? (input as Request).url : input);
+    const url = String(input && fieldsOf(input).url ? fieldsOf(input).url : input);
     if (!res || res.ok || url.indexOf('/auth/v1/token') === -1 || url.indexOf('grant_type=refresh_token') === -1) return res;
     return res.text().then((body) => new Response(body, sbRefreshRefusalIsFinal(res.status, body)
         ? { status: res.status, statusText: res.statusText, headers: res.headers }

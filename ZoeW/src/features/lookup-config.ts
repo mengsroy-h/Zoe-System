@@ -23,6 +23,7 @@ import type { RefName } from '../app/refs';
 import type { LookupConfig, MaybeLookupConfig } from '../services/lookup-types';
 import { refreshPalmSignMode } from '../core/app-calls';
 import { quietFailure } from '../core/quiet';
+import { failureOf } from '../core/check';
 export { getLookupApiConfig } from '../services/lookup-mode';
 
 export const LOOKUP_URL_KEY_NOTE = '🔒 key របស់ Apps Script រក្សាទុកអ៊ិនគ្រីបក្រោម PIN — URL ខាងលើគ្មាន key · បិទភ្ជាប់ URL ពេញដែលមាន &key=… ដើម្បីប្តូរ';
@@ -314,7 +315,7 @@ export async function testLookupApiConfig(btnEl?: unknown) {
     } catch (e) {
         if (!current()) return;
         if (window.ZoeErrors) ZoeErrors.capture(e, { zone: 'lookup', context: 'testLookupApiConfig' });
-        const timedOut = e && (e as Error).message === 'Test API timed out';
+        const timedOut = e && failureOf(e).message === 'Test API timed out';
         const slowNote = testIsZto
             ? "អស់ពេល (Timeout) — មិនទាន់ទទួលបានចម្លើយពី ZTO។ សូមពិនិត្យបណ្ដាញ ហើយសាកល្បងម្ដងទៀត"
             : "អស់ពេល (Timeout) — Google Apps Script ដំបូងអាចយឺត (cold start), សូមសាកល្បងម្តងទៀត ឬពិនិត្យ URL/ការតភ្ជាប់អ៊ីនធឺណិត";

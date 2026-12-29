@@ -8,14 +8,14 @@ import { closeModal, openModalHelper } from '../ui/modal';
 import { reannounceOrShowToast, showToast } from '../ui/toast';
 import { endAppLockExcuse, noteAppLockExcuse } from '../services/app-lock-state';
 import { quietFailure } from '../core/quiet';
-import { must } from '../core/check';
+import { failureOf, must } from '../core/check';
 
 export function isInAppBrowser() {
     return /FBAN|FBAV|Instagram|Messenger|MicroMessenger|Line\//i.test(navigator.userAgent);
 }
 
 export function describeCameraError(err: unknown) {
-    const name = err && (err as Error).name;
+    const name = err && failureOf(err).name;
     if (name === 'NotAllowedError' || name === 'PermissionDeniedError') return '🚫 កាមេរ៉ាត្រូវបានបិទសិទ្ធិ! សូមអនុញ្ញាតកាមេរ៉ាក្នុង Browser Settings រួចសាកល្បងម្តងទៀត';
     if (name === 'NotFoundError' || name === 'DevicesNotFoundError') return '🚫 រកមិនឃើញកាមេរ៉ានៅលើឧបករណ៍នេះទេ';
     if (name === 'NotReadableError' || name === 'TrackStartError') return '🚫 កាមេរ៉ាកំពុងប្រើដោយកម្មវិធីផ្សេង — សូមបិទកម្មវិធីនោះសិន';

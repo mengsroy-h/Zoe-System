@@ -92,9 +92,9 @@ function last(day: ResetDay): ResetAttempt | undefined { return day.attempts[day
 
 function journalOf(value: RawResetJournal): ResetJournal | null {
     if (!object(value) || value.v !== 2 || !(['id', 'scope', 'tenant', 'actorUid', 'batchHash'] as const).every(key => text(value[key]))
-        || !['native', 'supabase'].includes(value.backend as string) || !Number.isSafeInteger(value.at) || value.at < 0
+        || !['native', 'supabase'].includes(String(value.backend)) || !Number.isSafeInteger(value.at) || value.at < 0
         || !Array.isArray(value.dates) || !value.dates.length || value.dates.some(day => typeof day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(day))
-        || new Set(value.dates).size !== value.dates.length || !/^[a-f0-9]{64}$/.test(value.batchHash as string)
+        || new Set(value.dates).size !== value.dates.length || !/^[a-f0-9]{64}$/.test(String(value.batchHash))
         || !object(value.owner) || !text(value.owner.token) || typeof value.owner.locked !== 'boolean' || typeof value.owner.ended !== 'boolean'
         || typeof value.complete !== 'boolean' || typeof value.settled !== 'boolean' || !Array.isArray(value.days) || value.days.length !== value.dates.length) return null;
     for (let index = 0; index < value.days.length; index++) {
@@ -106,7 +106,7 @@ function journalOf(value: RawResetJournal): ResetJournal | null {
                 || context.scope !== value.scope || context.batchId !== value.id || context.batchHash !== value.batchHash || context.day !== day.day
                 || !/^[a-f0-9]{64}$/.test(attempt.attemptId) || !['pending', 'applied', 'not-applied', 'lapsed'].includes(attempt.outcome)
                 || attemptIndex + 1 < day.attempts.length && attempt.outcome !== 'not-applied') return null;
-            const expected = pickupResetAppliedReceipt(value.tenant as string, value.actorUid as string, context, attempt.attemptId, attempt.casText,
+            const expected = pickupResetAppliedReceipt(must(value.tenant, 'tenant'), must(value.actorUid, 'actorUid'), context, attempt.attemptId, attempt.casText,
                 value.backend === 'native' ? 'native-day' : 'operation');
             if (!expected || attempt.outcome === 'applied' && !pickupResetReceiptMatches(attempt.receipt, expected)
                 || attempt.outcome !== 'applied' && attempt.receipt !== undefined) return null;

@@ -1,5 +1,5 @@
 import { setZtoPalmRouteFetcher, ztoPalmEdgeTarget } from './zto-palm-route';
-import { must } from '../core/check';
+import { fieldsOf, must } from '../core/check';
 
 type NativeBridge = { isNativePlatform?: () => unknown; getPlatform?: () => unknown };
 type NativeRequestOptions = RequestInit | null | undefined;
@@ -7,7 +7,7 @@ type NativeRequest<Options> = { url: string; options: Options };
 
 function bridge(): NativeBridge | null {
     try {
-        return (window as { Capacitor?: NativeBridge }).Capacitor || null;
+        return fieldsOf(window).Capacitor || null;
     } catch {
         return null;
     }

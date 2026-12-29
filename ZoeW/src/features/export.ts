@@ -46,15 +46,15 @@ export const loadedScriptPromises: Partial<Record<ScriptKey, Promise<void>>> = {
 
 export function exportFailureMessage(e: unknown, file = 'Excel') {
     const failed = '❌ Export ' + file + ' បរាជ័យ! ';
-    if (e && (e as Failure).code === 'SCRIPT_LOAD_TIMEOUT') {
+    if (e && failureOf(e).code === 'SCRIPT_LOAD_TIMEOUT') {
         return failed + "ផ្ទុកឯកសារ Excel យូរពេក (បណ្តាញឆ្លើយមិនចេញ) — សូមសាកម្តងទៀត";
     }
-    if (e && (e as Failure).code === 'SCRIPT_LOAD_FAILED') {
+    if (e && failureOf(e).code === 'SCRIPT_LOAD_FAILED') {
         return failed + (navigator.onLine === false
             ? "ឧបករណ៍ក្រៅបណ្ដាញ ហើយឯកសារ Excel មិនទាន់ចូល cache ទេ"
             : "ផ្ទុកឯកសារ Excel មិនបានទេ — សូម Refresh ទំព័រម្តង");
     }
-    const detail = e && (e as Failure).message ? (e as Failure).message as string : String(e);
+    const detail = e && failureOf(e).message ? (e as Failure).message as string : String(e);
     if (/ENOSPC|no space left/i.test(detail)) return failed + 'ទំហំផ្ទុកពេញ — សូមលុបរូប ឬ App ដែលមិនប្រើ រួចសាកម្តងទៀត។';
     if (/sharing is in progress/i.test(detail)) return failed + 'ផ្ទាំងចែករំលែកមុននៅបើក — សូមបិទវា រួចសាកម្តងទៀត។';
     return failed + detail;

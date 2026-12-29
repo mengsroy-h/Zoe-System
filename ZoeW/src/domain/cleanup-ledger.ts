@@ -18,6 +18,7 @@ import { cleanupHistoryForRecovery } from './cleanup-collected';
 import { cleanupTrashLifecycleMatches, cleanupTrashCodes, cleanupBarcodesBackInHistory, cleanupScanDateOf, cleanupEventAt, cleanupEventAmounts, cleanupReadFailureTransient } from './cleanup-row';
 import { dbListenerViewIsStale } from '../services/listener-health';
 import { quietFailure } from '../core/quiet';
+import { fieldsOf } from '../core/check';
 
 export const CLEANUP_NO_PRIOR: CleanupLedgerPrior = { d: [], m: [] };
 
@@ -63,7 +64,7 @@ async function anchorCleanupLedger(api: BackendSdk, anchorDb: BackendDatabase, d
         return { ...months, [ymKey]: { ...months[ymKey], op: anchor, ops: ledgerOpRing(months[ymKey], anchor) } };
     };
     update.txOutcomeWitness = (server) => {
-        const record = daily ? server : server && typeof server === 'object' ? (server as CleanupLedgerMonths)[ymKey] : null;
+        const record = daily ? server : server && typeof server === 'object' ? fieldsOf(server)[ymKey] : null;
         if (!record || typeof record !== 'object') return null;
         return ledgerTokenSeen(record, anchor) ? 'applied' : 'not-applied';
     };

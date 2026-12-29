@@ -20,7 +20,7 @@ import { showLiveToast, showToast } from '../ui/toast';
 import type { BackendConfig } from '../services/backend-types';
 import type { LookupConfig } from '../services/lookup-types';
 import { quietFailure } from '../core/quiet';
-import { must } from '../core/check';
+import { failureOf, must } from '../core/check';
 
 type SetupLink = Omit<BackendConfig, 'supabaseUrl'> & { supabaseUrl?: string; dsn?: unknown; invite?: unknown; lookup?: ReturnType<typeof normalizeSetupLookup> };
 type SetupLinkResult = { parsed?: SetupLink; error?: 'not-link' | 'bad' };
@@ -263,8 +263,8 @@ export function normalizeFirebaseConfig(raw: unknown): NormalizedConfig {
 }
 
 export function firebaseConfigErrorMessage(err: unknown) {
-    const code = err && (err as ConfigFailure).message ? (err as ConfigFailure).message : '';
-    const missing = err && (err as ConfigFailure).missing ? (err as ConfigFailure).missing as string[] : [];
+    const code = err && failureOf(err).message ? failureOf(err).message : '';
+    const missing = err && failureOf(err).missing ? (err as ConfigFailure).missing as string[] : [];
     if (code === 'EMPTY') return 'សូមបញ្ចូល Firebase Config!';
     const supabaseText = supabaseConfigErrorMessage(code);
     if (supabaseText) return supabaseText;

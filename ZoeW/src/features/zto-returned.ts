@@ -31,7 +31,7 @@ export function ztoReturnedTargets(returned: unknown, dataToScan: DeletedParcelR
         const key = entry && typeof entry.barcode === 'string' ? pickupBarcodeKey(entry.barcode) : '';
         const at = entry && typeof entry.at === 'string' ? ztoScanStampMillis(entry.at) : 0;
         if (!entry || !key || !at || signed.has(key)) continue;
-        if (backAt.has(key) && at <= (backAt.get(key) as number)) continue;
+        if (backAt.has(key) && at <= Number(backAt.get(key))) continue;
         backAt.set(key, at);
         kindOf.set(key, ztoReturnedKindOf(entry));
         problemAt.set(key, typeof entry.problemAt === 'string' ? ztoScanStampMillis(entry.problemAt) : 0);

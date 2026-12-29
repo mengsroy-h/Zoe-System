@@ -871,7 +871,7 @@ async function maintainQueueLifecycle(op: NonNullable<ReturnType<typeof localCon
             if (Number.isFinite(job.signedVerifiedAt) && job.signedVerifiedAt > 0
                 && job.signedCleanupAt === job.signedVerifiedAt + SIGN_CLEANUP_MS
                 && bounds.lowerMs >= job.signedCleanupAt && job.signedCleanupConfirmed === true) {
-                await replaceSignJob(value.row, null, () => ageCurrent(job.signedVerifiedAt as number, SIGN_CLEANUP_MS));
+                await replaceSignJob(value.row, null, () => ageCurrent(Number(job.signedVerifiedAt), SIGN_CLEANUP_MS));
             }
             continue;
         }

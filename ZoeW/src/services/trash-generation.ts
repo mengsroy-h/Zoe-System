@@ -10,10 +10,10 @@ export type TrashGenerationOwner = {
 };
 
 export function captureTrashGenerationOwner(): TrashGenerationOwner | null {
-    const owner = { db: firebaseState.db, sdk: firebaseState.fb, authGeneration: firebaseState.authGeneration,
-        uid: firebaseState.auth?.currentUser?.uid, scope: liveShopScope() };
-    return owner.db && owner.sdk && typeof owner.uid === 'string' && owner.uid.length > 0 && owner.uid.length <= 2048
-        && typeof owner.scope === 'string' && owner.scope.length > 0 && owner.scope.length <= 2048 ? owner as TrashGenerationOwner : null;
+    const ownerDb = firebaseState.db, ownerSdk = firebaseState.fb;
+    const uid = firebaseState.auth?.currentUser?.uid, scope = liveShopScope();
+    return ownerDb && ownerSdk && typeof uid === 'string' && uid.length > 0 && uid.length <= 2048
+        && typeof scope === 'string' && scope.length > 0 && scope.length <= 2048 ? { db: ownerDb, sdk: ownerSdk, authGeneration: firebaseState.authGeneration, uid, scope } : null;
 }
 
 export function trashGenerationOwnerCurrent(owner: TrashGenerationOwner | null | undefined): owner is TrashGenerationOwner {

@@ -10,6 +10,8 @@
  *
  *   ៣. `src/core` មិន import កូដពីស្រទាប់លើវាទាល់តែសោះ (`import type` តាម `CORE_TYPES` ប៉ុណ្ណោះ ព្រោះបាត់ពេល build)។
  *   ៤. វង់ជុំ import មិនធំជាង `LOOPS` ៖ វដ្តចាស់ទទួលយក (`docs/zoew/ARCHITECTURE.md` ផ្នែក ២) តែវដ្តថ្មី ឬរីក ➜ ក្រហម។
+ *   ៥. ចំនួន `as` (មិនរាប់ `as const`) ក្នុងស្រទាប់នីមួយៗមិនលើស `CASTS` ៖ តម្លៃដែលមិនស្គាល់រូបរាង ➜ `src/core/check.ts`
+ *      (`fieldsOf` · `isRecord` · `must`) ឬមុខអាន `src/services/supabase-wire.ts` ដែលពិនិត្យតម្លៃពិត។
  *
  * ⛔ បញ្ជីទាំងនេះរួញបាន តែរីកមិនបាន (`START`)។ របស់ដែលលែងមានក្នុងកូដ ត្រូវលុបចេញពីបញ្ជីក្នុង PR ដដែល។
  *    ប្តូរឈ្មោះ ឬផ្លាស់ទី function ចាស់ ➜ ប្តូរឈ្មោះក្នុងបញ្ជី (ចំនួនដដែល)។
@@ -56,6 +58,8 @@ const CORE_TYPES: Record<string, string[]> = {
     'core/view-state.ts': ['ui/view-types.ts']
 };
 const LOOPS = [42, 4, 4, 3, 2, 2, 2];
+
+const CASTS: Record<string, number> = { app: 65, core: 28, domain: 56, features: 236, platform: 13, services: 219, sw: 3, ui: 3 };
 
 const LAYERS: Record<string, Record<string, Allowed>> = { domain: DOMAIN_UPWARD, services: SERVICES_UPWARD };
 
@@ -261,6 +265,25 @@ function functionVerdict(tree: Tree, allowed = OLD_LONG) {
     return { all, added, stale };
 }
 
+function castsIn(rel: string, text: string): number {
+    let count = 0;
+    const visit = (node: ts.Node) => {
+        if ((ts.isAsExpression(node) || ts.isTypeAssertionExpression(node)) && node.type.getText() !== 'const') count++;
+        ts.forEachChild(node, visit);
+    };
+    visit(parse(rel, text));
+    return count;
+}
+
+function castVerdict(tree: Tree, allowed = CASTS) {
+    const found: Record<string, number> = {};
+    for (const [rel, text] of tree) if (rel.includes('/')) {
+        const layer = rel.slice(0, rel.indexOf('/'));
+        found[layer] = (found[layer] || 0) + castsIn(rel, text);
+    }
+    return { found, over: Object.keys(found).filter((layer) => found[layer] > (allowed[layer] ?? 0)).map((layer) => `src/${layer} = ${found[layer]} (កម្រិត ${allowed[layer] ?? 0})`) };
+}
+
 const realImports = { domain: importVerdict(REAL, 'domain'), services: importVerdict(REAL, 'services') };
 const realFunctions = functionVerdict(REAL);
 
@@ -306,6 +329,14 @@ describe('⛔ ច្បាប់ ៤ ៖ វង់ជុំ import មិនរ�
     it('វដ្តនីមួយៗមិនធំជាង `LOOPS` ហើយគ្មានវដ្តថ្មី', () => {
         const loops = importLoops(REAL);
         expect(loops.map((one) => one.length), 'រួញបាន ➜ បន្ថយ `LOOPS` · រីក ➜ កាត់ import ថ្មី ៖ ' + loops.map((one) => one.join(' · ')).join(' ‖ ')).toEqual(LOOPS);
+    });
+});
+
+describe('⛔ ច្បាប់ ៥ ៖ `as` មិនកើន', () => {
+    it('ស្រទាប់នីមួយៗមិនលើស `CASTS`', () => {
+        const { found, over } = castVerdict(REAL);
+        expect(over, '⛔ ពិនិត្យតម្លៃពិត ៖ `fieldsOf` · `isRecord` · `must` (`src/core/check.ts`) ឬប្រកាស type ត្រង់អថេរ ⛔ កុំដំឡើង `CASTS`').toEqual([]);
+        expect(found.services).toBeGreaterThan(50);
     });
 });
 
@@ -414,6 +445,13 @@ describe('ទិសផ្ទុយ ៖ បំពានច្បាប់លើ�
         expect(importLoops(appended('ui/toast.ts', "import { paid } from '../domain/money';"))).toEqual([['domain/money.ts', 'ui/toast.ts']]);
         expect(importLoops(appended('ui/toast.ts', "import type { paid } from '../domain/money';"))).toEqual([]);
         expect(importLoops(appended('ui/toast.ts', "export const later = () => import('../domain/money');"))).toEqual([]);
+    });
+
+    it('ច្បាប់ ៥ ៖ `as` និង `<T>` ថ្មីត្រូវបានរាប់ · `as const` និងពាក្យ as ក្នុង import មិនរាប់', () => {
+        const over = (text: string) => castVerdict(withFile('domain/clean.ts', text), {}).over;
+        expect(over("import { state as held } from '../core/state';\nexport const total = [held] as const;\n")).toEqual([]);
+        expect(over('export const total = (1 as unknown) as string;\n')).toEqual(['src/domain = 2 (កម្រិត 0)']);
+        expect(over('export const total = <string>probe;\n')).toEqual(['src/domain = 1 (កម្រិត 0)']);
     });
 
     it('ច្បាប់ ១ ៖ ដក import ចាស់ ➜ ធាតុចាស់ត្រូវលុប', () => {

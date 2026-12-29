@@ -21,7 +21,7 @@ import { pickupResetBoundReceipt, pickupResetReceiptMatches, pickupResetCasOf } 
 import type { BackendApp, BackendConfig, BackendSdk } from './backend-types';
 import type { SupabaseEnv, SupabaseSdk } from './supabase-types';
 import { quietFailure, quietly } from '../core/quiet';
-import { must } from '../core/check';
+import { failureOf, must } from '../core/check';
 
 type OwnedApp = [BackendSdk, BackendApp];
 
@@ -192,7 +192,7 @@ export async function initFirebase() {
         setupAuthListener();
         return true;
     } catch (e) {
-        if (e && (e as { code?: unknown }).code === 'SDK_UNAVAILABLE') {
+        if (e && failureOf(e).code === 'SDK_UNAVAILABLE') {
             firebaseState.firebaseSdkUnavailable = true;
             armLateFirebaseSdkListener();
             renderConnectionStatus();

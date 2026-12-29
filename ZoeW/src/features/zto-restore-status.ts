@@ -14,6 +14,7 @@ import { getLookupApiConfig, getZtoTrashMode } from '../services/lookup-mode';
 import type { BackendDatabase, BackendSdk } from '../services/backend-types';
 import type { DeletedParcelRow } from '../domain/parcel';
 import type { LookupConfig } from '../services/lookup-types';
+import { failureOf, must } from '../core/check';
 
 type RawRestorePolicy = { [Field in keyof RestorePolicy]?: unknown } | null;
 type RestoreFailure = { code?: unknown; message?: unknown };
@@ -45,11 +46,11 @@ export async function readRestorePolicy(isCurrent: () => boolean = () => true): 
     try { policy = (await dbOp(api.get(api.ref(policyDatabase, 'zoew_restore_policy/shop')))).val() as RawRestorePolicy; }
     catch (e) {
         if (!current()) throw new Error('RESTORE_SESSION_SWITCHED');
-        throw new Error(/permission[_ ]denied/i.test(String((e && ((e as RestoreFailure).code || (e as RestoreFailure).message)) || e)) ? 'RESTORE_POLICY_UNSET' : 'RESTORE_SHOP_MODE_UNSYNCED');
+        throw new Error(/permission[_ ]denied/i.test(String((e && (failureOf(e).code || (e as RestoreFailure).message)) || e)) ? 'RESTORE_POLICY_UNSET' : 'RESTORE_SHOP_MODE_UNSYNCED');
     }
     if (!current()) throw new Error('RESTORE_SESSION_SWITCHED');
     if (!policy || typeof policy !== 'object' || Array.isArray(policy) || policy.v !== 1
-        || !['local', 'palm', 'cookie'].includes(policy.mode as string) || policy.scope !== scope
+        || !['local', 'palm', 'cookie'].includes(String(policy.mode)) || policy.scope !== scope
         || typeof policy.branch !== 'string' || !(policy.mode === 'local' && policy.branch === '' || /^[A-Za-z0-9_-]{1,32}$/.test(policy.branch))
         || !Number.isSafeInteger(policy.epoch) || policy.epoch < 1 || policy.epoch > 9007199254740990) throw new Error('RESTORE_POLICY_UNSET');
     return policy as RestorePolicy;
@@ -101,7 +102,7 @@ export async function requestRestoreAuthorization(item: DeletedParcelRow | null 
     if (!['allow', 'deny', 'released'].includes(body.kind)) throw new Error('RESTORE_ZTO_UNCONFIRMED');
     let source: DeletedParcelRow | null;
     try {
-        const sourceRef = (api as BackendSdk).ref(proofDatabase as BackendDatabase, `zoew_recently_deleted_cod_dod/${sourceId}`);
+        const sourceRef = must(api, 'api').ref(proofDatabase as BackendDatabase, `zoew_recently_deleted_cod_dod/${sourceId}`);
         const sourceUrl = txRestUrl(sourceRef);
         source = sourceUrl ? await txReadServerValue(sourceUrl, undefined, current) : (await dbOp((api as BackendSdk).get(sourceRef))).val();
     } catch { throw new Error(current() ? 'RESTORE_ZTO_UNVERIFIED' : 'RESTORE_SESSION_SWITCHED'); }

@@ -16,7 +16,7 @@ export const PHONE_SUGGEST_MAX = 12;
 export const RECENT_PHONES_MAX = 300;
 
 export function normalizePhoneDigits(value: unknown) {
-    return latinDigits(value === null || value === undefined ? '' : value as string).replace(/[^0-9]/g, '');
+    return latinDigits(typeof value === 'string' || typeof value === 'number' ? String(value) : '').replace(/[^0-9]/g, '');
 }
 
 export function phoneQueryDigits(query: string | null | undefined) {

@@ -179,7 +179,7 @@ export function ownPriceOperations() {
     if (!uid) return [];
     return (Array.isArray(dataState.scanHistory) ? dataState.scanHistory : [])
         .filter((row) => row && typeof row.id === 'string' && priceOperationMarkerValid(row.pricePending) && row.pricePending.phase !== 'settled' && row.pricePending.actorUid === uid)
-        .map((row) => ({ itemId: row.id as string, marker: row.pricePending as PriceOperationMarker, protocol: priceOperationProtocol(row.pricePending) }));
+        .map((row) => ({ itemId: must(row.id, 'row id'), marker: row.pricePending as PriceOperationMarker, protocol: priceOperationProtocol(row.pricePending) }));
 }
 
 function notePriceOperationsStuck(operations: OwnPriceOperation[]) {

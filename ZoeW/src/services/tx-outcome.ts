@@ -9,7 +9,7 @@ import { assertPickupResetApplied, pickupResetBoundReceipt, pickupResetCasOf, pi
 import type { PickupDayView, PickupResetAppliedReceipt } from '../domain/statistics';
 import type { BackendPickupResetRequest, BackendPickupResetResult, BackendReference, BackendResetOwner, BackendSdk, BackendSnapshot, BackendTransactionResult, BackendUpdater, CaughtFailure } from './backend-types';
 import { quietFailure } from '../core/quiet';
-import { failureOf, must } from '../core/check';
+import { failureOf, fieldsOf, must } from '../core/check';
 
 type TxOutcome = 'applied' | 'not-applied' | 'unknown';
 type TxResolution = { outcome: TxOutcome; server: unknown; committed?: unknown };
@@ -65,9 +65,9 @@ export function txCanonical(value: unknown, depth?: number): unknown {
     if (typeof value !== 'object') return value;
     if (level > 64) return null;
     const keys = Array.isArray(value) ? value.map((_, i) => String(i)) : Object.keys(value);
-    const out: Record<string, unknown> = {};
+    const fields = fieldsOf(value), out: Record<string, unknown> = {};
     keys.sort().forEach((key) => {
-        const next = txCanonical((value as Record<string, unknown>)[key], level + 1);
+        const next = txCanonical(fields[key], level + 1);
         if (next !== null) out[key] = next;
     });
     return Object.keys(out).length ? out : null;
@@ -131,7 +131,7 @@ export function txDelay(ms: number) {
 }
 
 export function txReadWasRefused(error: unknown) {
-    const text = String((error && (error as { message?: unknown }).message) || error || '');
+    const text = String((error && failureOf(error).message) || error || '');
     if (/^Transaction outcome read unavailable$/.test(text)) return true;
     const m = /^HTTP (\d{3})$/.exec(text);
     return !!m && Number(m[1]) < 500;

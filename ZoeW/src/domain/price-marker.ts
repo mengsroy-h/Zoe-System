@@ -12,11 +12,11 @@ const priceValid = (value: unknown): value is number => typeof value === 'number
 
 export function priceOperationMarkerValid(marker: RawPriceMarker): marker is PriceOperationMarker {
     if (!marker || typeof marker !== 'object' || Array.isArray(marker)) return false;
-    if (!/^price_[a-f0-9]{32}$/.test(marker.token as string) || !textBound(marker.actorUid, 2048) || !textBound(marker.code, 2048)
+    if (typeof marker.token !== 'string' || !/^price_[a-f0-9]{32}$/.test(marker.token) || !textBound(marker.actorUid, 2048) || !textBound(marker.code, 2048)
         || typeof marker.slot !== 'string' || !/^(0|[1-9][0-9]{0,8})$/.test(marker.slot)
-        || !birthValid(marker.birth) || !birthValid(marker.rowBirth) || !/^\d{4}-\d{2}-\d{2}$/.test(marker.scanDate as string)
+        || !birthValid(marker.birth) || !birthValid(marker.rowBirth) || typeof marker.scanDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(marker.scanDate)
         || !(['priorCod', 'priorDod', 'wantCod', 'wantDod'] as const).every((key) => priceValid(marker[key]))
-        || !['admitted', 'history', 'cancelling', 'settled'].includes(marker.phase as string)
-        || Object.keys(marker).some((key) => !([...immutableKeys, 'phase', 'outcome'] as string[]).includes(key))) return false;
-    return marker.phase === 'settled' ? ['committed', 'compensated'].includes(marker.outcome as string) : marker.outcome === undefined;
+        || typeof marker.phase !== 'string' || !['admitted', 'history', 'cancelling', 'settled'].includes(marker.phase)
+        || Object.keys(marker).some((key) => key !== 'phase' && key !== 'outcome' && !immutableKeys.some((known) => known === key))) return false;
+    return marker.phase === 'settled' ? marker.outcome === 'committed' || marker.outcome === 'compensated' : marker.outcome === undefined;
 }

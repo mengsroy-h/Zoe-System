@@ -10,6 +10,7 @@ import { localAuthSessionCurrent, localLogoutIntent } from '../core/local-logout
 import { loginBackendScope } from '../core/backend-scope';
 import type { BackendReference, BackendSdk } from '../services/backend-types';
 import type { CaughtFailure } from '../services/backend-types';
+import { must } from '../core/check';
 
 export const EXCHANGE_RATE_MIN = 4000;
 
@@ -117,5 +118,5 @@ export async function reportUnsavedRate(rate: unknown) {
     const sessionIsCurrent = captureAuthDatabaseGuard();
     const saved = await dbOp((firebaseState.fb as BackendSdk).get(firebaseState.dbRefExchangeRate as BackendReference<number>)).then((snapshot) => parseParcelNumber(snapshot.val()) || 4100, () => dataState.exchangeRateRiel);
     if (!sessionIsCurrent() || saved === rate) return;
-    showToast(`⚠️ អត្រាប្រាក់ 1$ = ${(rate as number).toLocaleString()} ៛ ដែលបានកែលើកមុន មិនបានរក្សាទុកទេ — អត្រាបច្ចុប្បន្ន 1$ = ${saved.toLocaleString()} ៛។ សូមកែម្ដងទៀតបើនៅត្រូវការ។`);
+    showToast(`⚠️ អត្រាប្រាក់ 1$ = ${must(rate, 'rate').toLocaleString()} ៛ ដែលបានកែលើកមុន មិនបានរក្សាទុកទេ — អត្រាបច្ចុប្បន្ន 1$ = ${saved.toLocaleString()} ៛។ សូមកែម្ដងទៀតបើនៅត្រូវការ។`);
 }

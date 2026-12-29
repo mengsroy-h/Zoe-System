@@ -73,7 +73,8 @@ for (const app of ['ZoeW', 'ZoeKeyGen']) {
             dispatcherContract(sliceFunction(js, 'act')) &&
             /function onAct\(name, opts\) \{[\s\S]*?\bact\(name, \.\.\.args\);/.test(js));
         const registryBlock = (/const ACTION_REGISTRY = Object\.freeze\(\{([\s\S]*?)\}\);/.exec(js) || [])[1];
-        const registry = new Set([...(registryBlock || '').matchAll(/^\s*([A-Za-z_$][\w$]*),?\s*$/gm)].map((m) => m[1]));
+        // សកម្មភាពរបស់ផ្ទាំងដែលផ្ទុកពេលក្រោយ ៖ `ឈ្មោះ: onSheet('ឈ្មោះ')` — ឈ្មោះទាំងពីរត្រូវដូចគ្នាបេះបិទ
+        const registry = new Set([...(registryBlock || '').matchAll(/^\s*([A-Za-z_$][\w$]*)(?:: on(?:Sheet|Health)\((['"])\1\2\))?,?\s*$/gm)].map((m) => m[1]));
         const drift = [...allowed].filter((a) => !registry.has(a)).concat([...registry].filter((a) => !allowed.has(a)));
         ok(app + ': ACTION_REGISTRY ត្រូវ freeze ហើយស្មើ ACTION_ALLOWLIST (គ្មានច្រកចូលទី ២)',
             registryBlock !== undefined && registry.size > 0 && drift.length === 0, drift);

@@ -24,7 +24,7 @@ export function getLockerPrefix() {
 }
 
 export function clampLockerCount(raw: string | null) {
-    const n = parseInt(raw as string, 10);
+    const n = parseInt(String(raw), 10);
     if (!Number.isFinite(n) || !n) return LOCKER_COUNT_DEFAULT;
     return Math.min(LOCKER_COUNT_MAX, Math.max(LOCKER_COUNT_MIN, n));
 }

@@ -2,7 +2,7 @@ import { cloneCanonical, exportVal, parsePath } from './supabase-rtdb-nodes';
 import type { LedgerJournalIntent } from '../domain/ledger';
 import type { SbNode, SbOp, SupabaseDatabase, SupabaseHooks, SupabaseRules } from './supabase-types';
 import type { WriteJournalIntent, WriteJournalRow } from './write-journal';
-import { must } from '../core/check';
+import { fieldsOf, must } from '../core/check';
 
 type LedgerRules = NonNullable<SupabaseRules['ledgerCompanion']>;
 
@@ -11,7 +11,7 @@ export function createCompanionRows(db: SupabaseDatabase, hooks: SupabaseHooks, 
     const journal = () => must(writeJournal, 'write journal');
 
     const companionRow = (row: WriteJournalRow | null | undefined) => !!(ledgerRules && row && row.intent && typeof row.intent === 'object' && row.intent.kind === 'revenue-delta'
-        && row.intent.companion && typeof row.intent.companion === 'object' && typeof (row.intent.companion as { path?: unknown }).path === 'string'
+        && row.intent.companion && typeof row.intent.companion === 'object' && typeof fieldsOf(row.intent.companion).path === 'string'
         && Array.isArray(row.ops) && row.ops.length === 1 && row.ops[0].k === 'cas');
 
     const standaloneDelta = (intent: WriteJournalIntent | null | undefined) => !!(ledgerRules && intent && typeof intent === 'object' && intent.kind === 'revenue-delta' && !intent.companion);
@@ -35,7 +35,7 @@ export function createCompanionRows(db: SupabaseDatabase, hooks: SupabaseHooks, 
     const companionDecision = (row: WriteJournalRow): LedgerJournalIntent | 'hold' | null => {
         const intent = row.intent as LedgerJournalIntent;
         const op = row.ops[0];
-        let held = intent.companion ? rules().state(exportVal(cloneCanonical(serverValueAt(parsePath((intent.companion as { path: string }).path)))), intent.companion) : 'holds';
+        let held = intent.companion ? rules().state(exportVal(cloneCanonical(serverValueAt(parsePath(fieldsOf(intent.companion).path)))), intent.companion) : 'holds';
         if (held === 'absent' && typeof rules().copy === 'function' && Number(must(intent.companion, 'companion').createdAt) > 0) {
             held = rules().copy(['zoew_scan_history_cod_dod', 'zoew_recently_deleted_cod_dod']
                 .map((root) => exportVal(cloneCanonical(serverValueAt(parsePath(root))))), intent.companion);

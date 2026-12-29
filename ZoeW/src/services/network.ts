@@ -8,7 +8,7 @@ import { safeLookupReason, getLookupApiConfig } from './lookup-mode';
 import { afterHistorySync, probeDatabaseLiveness, showToast, warnUnfinishedRestores } from '../core/app-calls';
 import type { BackendConfig, BackendSdk, CaughtFailure } from './backend-types';
 import { quietFailure } from '../core/quiet';
-import { failureText } from '../core/check';
+import { failureOf, failureText, fieldsOf } from '../core/check';
 export { lookupFailureCooldownMs } from '../core/app-calls';
 
 type Timer = ReturnType<typeof setTimeout> | null;
@@ -101,7 +101,7 @@ export function dbOp<T>(promise: Promise<T>, timeoutMsg?: string): Promise<T> {
 }
 
 export function dbOpStalled(error: unknown) {
-    return !!(error && /stalled/i.test(String((error as { message?: unknown }).message || error)));
+    return !!(error && /stalled/i.test(String(failureOf(error).message || error)));
 }
 
 export function armLateCommit<R extends { committed: boolean }>(promise: Promise<R> | null | undefined, onCommitted: (result: R) => unknown,
@@ -265,8 +265,8 @@ export function fetchWithTimeout<Body = undefined>(url: string, options: FetchOp
 }
 
 export function fetchFailureText(error: unknown) {
-    if (error && (error as { name?: unknown }).name === 'TypeError') return 'ភ្ជាប់មិនបាន — សូមពិនិត្យអ៊ីនធឺណិត ហើយសាកម្តងទៀត (បើអ៊ីនធឺណិតល្អ សូមពិនិត្យ URL)';
-    return String((error && (error as { message?: unknown }).message) || error || '');
+    if (error && failureOf(error).name === 'TypeError') return 'ភ្ជាប់មិនបាន — សូមពិនិត្យអ៊ីនធឺណិត ហើយសាកម្តងទៀត (បើអ៊ីនធឺណិតល្អ សូមពិនិត្យ URL)';
+    return String((error && failureOf(error).message) || error || '');
 }
 
 export function retryAsync<T>(fn: () => Promise<T>, attempts: number, delayMs: number, lease: { current(): boolean } | null = null) {
@@ -294,7 +294,7 @@ export function markLookupTimeoutNoRetry(error: CaughtFailure): never {
 }
 
 export function lookupFailureIsDefinitive(error: unknown) {
-    const code = String(error && (error as LookupFailure).lookupCode || '');
+    const code = String(error && failureOf(error).lookupCode || '');
     if (code === 'ZTO_AUTH_EXPIRED' || code === 'ZTO_AUTH_NOT_CONFIGURED'
         || code === 'ZTO_CONFIG_INVALID' || code === 'ZTO_PROXY_NOT_CONFIGURED' || code === 'ZTO_BARCODE_INVALID') return true;
     return /^HTTP (401|403)$/.test((error as LookupFailure | null | undefined) && failureText(error) || '');
@@ -310,7 +310,7 @@ export function noteSheetScriptVersion(body: LookupBody) {
 export function retryTransientLookupResponse<Reply extends LookupReply>(out: Reply): Reply {
     noteSheetScriptVersion(out && out.body as LookupBody);
     const status = Number(out && out.res && out.res.status);
-    const code = String(out && out.body && (out.body as NonNullable<LookupBody>).code || '');
+    const code = String(out && out.body && fieldsOf(out.body).code || '');
     if (code === 'ZTO_AUTH_NOT_CONFIGURED' || code === 'ZTO_CONFIG_INVALID'
         || code === 'ZTO_PROXY_NOT_CONFIGURED') return out;
     if (code === 'ZTO_TIMEOUT') {

@@ -6,6 +6,7 @@ import { appLocalStore, appSessionStore, safeStoreGet, safeStoreSet } from '../c
 import { ZTO_TRASH_MODE_DEVICE_KEY, ZTO_TRASH_MODE_WITHDRAW_KEY } from '../core/storage-keys';
 import type { BackendDatabase, BackendSdk, CaughtFailure } from './backend-types';
 import { quietFailure, quietly } from '../core/quiet';
+import { must } from '../core/check';
 
 type StoredDevices = Record<string, unknown>;
 type WithdrawIntent = { shop: string; path: string };
@@ -253,7 +254,7 @@ function sendZtoTrashModeWrite(path: string, update: (current: unknown) => numbe
             || !sameShop(scope, shopScope()) || !ztoTrashModeWritable() || clockOperation && !clockOperation.current()) return undefined;
         return update(current);
     }, { txOutcomeWitness: () => 'not-applied', txAdvisory: true });
-    return Promise.resolve().then(() => (sdk as BackendSdk).runTransaction((sdk as BackendSdk).ref(markDb as BackendDatabase, ZTO_TRASH_MODE_PATH + '/' + path), updater))
+    return Promise.resolve().then(() => must(sdk, 'sdk').runTransaction((sdk as BackendSdk).ref(must(markDb, 'markDb'), ZTO_TRASH_MODE_PATH + '/' + path), updater))
         .catch((err) => {
             noteZtoTrashModeRefused(err, markDb, generation, account, op);
             throw err;

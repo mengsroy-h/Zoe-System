@@ -217,7 +217,7 @@ function setPrinter(patch: Partial<typeof labelPrinterState>) {
 }
 
 function errorText(e: unknown): string {
-    const msg = String((e && (e as { message?: unknown }).message) || e || '');
+    const msg = String((e && failureOf(e).message) || e || '');
     if (/cancel/i.test(msg)) return 'បោះបង់ការជ្រើសម៉ាស៊ីន';
     if (/permission|denied|not allowed/i.test(msg)) return '⚠️ App មិនទាន់មានសិទ្ធិ Bluetooth — សូមអនុញ្ញាតក្នុងការកំណត់ទូរស័ព្ទ';
     if (/disabled|not enabled|bluetooth.*off|(adapter|BLE is) not available/i.test(msg)) return '⚠️ Bluetooth បិទ — សូមបើក Bluetooth ហើយភ្ជាប់ម្តងទៀត';

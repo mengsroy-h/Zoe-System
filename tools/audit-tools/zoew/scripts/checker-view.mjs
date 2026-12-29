@@ -368,7 +368,9 @@ export function aliasStateFields(text, stateGroups) {
     });
     const left = [...out.matchAll(aliasRe)].filter((m) => storeOf[m[2]] === m[1]);
     if (left.length) throw new Error('checker-view ៖ `<ឃ្លាំង>.<វាល>` នៅសល់ ' + left.length);
-    return { text: out, count };
+    // `must(fb, 'fb')` = ការអាន `fb` ដដែល + បោះកំហុសដែលមានឈ្មោះពេលវាជា null ➜ checker ឃើញ `fb.update(` ដូចការអានផ្ទាល់
+    const read = out.replace(/(?<![\w$.])must\(([A-Za-z_$][\w$]*), (["'])\1\2\)/g, (m, field) => (storeOf[field] || field === 'appLocalStore' || field === 'appSessionStore' ? field : m));
+    return { text: read, count };
 }
 
 /** ជំនួសតួ function កម្រិតកំពូល `name` ក្នុងអត្ថបទ module (ត្រូវមានពិតម្តងគត់) */

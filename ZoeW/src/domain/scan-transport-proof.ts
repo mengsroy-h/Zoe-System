@@ -1,4 +1,5 @@
 import { SCAN_OPERATIONS_ROOT, SCAN_PENDING_ROOT, scanOperationSame, scanOperationValid, scanRegistryOwner, type ScanOperation } from './scan-protocol';
+import { fieldsOf } from '../core/check';
 
 type ScanTransportIntent = { operation: ScanOperation; kind: 'admit' | 'cancel' | 'finalize' };
 type ScanTransportOp = { k?: unknown; v?: unknown; d?: unknown };
@@ -6,8 +7,8 @@ type ScanTransportOp = { k?: unknown; v?: unknown; d?: unknown };
 function same(value: unknown, expected: unknown): boolean {
     if (value === expected) return true;
     if (!value || !expected || typeof value !== 'object' || typeof expected !== 'object' || Array.isArray(value) !== Array.isArray(expected)) return false;
-    const keys = Object.keys(value);
-    return keys.length === Object.keys(expected).length && keys.every(key => Object.prototype.hasOwnProperty.call(expected, key) && same((value as Record<string, unknown>)[key], (expected as Record<string, unknown>)[key]));
+    const keys = Object.keys(value), left = fieldsOf(value), right = fieldsOf(expected);
+    return keys.length === Object.keys(expected).length && keys.every(key => Object.prototype.hasOwnProperty.call(expected, key) && same(left[key], right[key]));
 }
 
 export function scanTransportIntent(ops: unknown): ScanTransportIntent | null {

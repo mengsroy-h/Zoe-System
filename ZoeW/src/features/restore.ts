@@ -34,7 +34,7 @@ import type { LedgerBucketView, LedgerDeduction, PickupContext, PickupMark } fro
 import type { ActiveRestoreClaim, RestoreClaimTarget } from '../domain/restore-claim';
 import { dbListenerViewIsStale } from '../services/listener-health';
 import { quietFailure, quietly } from '../core/quiet';
-import { failureOf, must } from '../core/check';
+import { failureOf, fieldsOf, must } from '../core/check';
 
 type StoredRestoreClaim = RestoreClaimTarget & { scope?: string; spent?: boolean; finals?: number[] };
 type RestoreFailure = { message?: string; code?: unknown; txOutcome?: unknown; source?: DeletedParcelRow; attestedTerminal?: boolean };
@@ -100,7 +100,7 @@ export function restoreMergeInto(target: ParcelRow, itemToRestore: ParcelRow, re
                     copyRestoredOrigin(target, itemToRestore, restoredBc && restoredBc.code);
                 }
             }
-            else if (target.restoreClaimId === restoredId && addedCodes?.includes(restoredBc.code as string) && !restoredBc.isClosed) existing.restoredAt = restoredBc.restoredAt;
+            else if (target.restoreClaimId === restoredId && restoredBc.code !== undefined && addedCodes?.includes(restoredBc.code) && !restoredBc.isClosed) existing.restoredAt = restoredBc.restoredAt;
         });
     }
     target.count = target.barcodes.length;
@@ -131,10 +131,10 @@ export async function findRestoreTargetId(itemToRestore: DeletedParcelRow) {
     const history = historySnap && historySnap.val();
     if (!history || typeof history !== 'object') return itemToRestore.id;
     const existingClaim = itemToRestore.restoreClaim;
-    const preparedTarget = existingClaim && history[existingClaim.targetId as string];
-    if (preparedTarget && preparedTarget.restoreClaimId === itemToRestore.id && preparedTarget.restoreClaimToken === (existingClaim as RestoreClaimTarget).token) {
+    const preparedTarget = existingClaim?.targetId ? history[existingClaim.targetId] : null;
+    if (existingClaim && preparedTarget && preparedTarget.restoreClaimId === itemToRestore.id && preparedTarget.restoreClaimToken === existingClaim.token) {
         if (rowOperationActive(preparedTarget)) throw new Error('ROW_OPERATION_BUSY');
-        return (existingClaim as RestoreClaimTarget).targetId;
+        return existingClaim.targetId;
     }
     const matchingId = Object.keys(history).find((id) => {
         const candidate = cloneRestoreItem(history[id]);
@@ -206,7 +206,7 @@ export async function cancelBlockedRestore(id: string, expectedToken?: string | 
                 if (!added) { unproven = true; return; }
                 const inserted = new Set(added);
                 settled = true;
-                return restoreRowWithout(item, (b) => inserted.has(b.code as string));
+                return restoreRowWithout(item, (b) => b.code !== undefined && inserted.has(b.code));
             }));
             rowWritten = !!cancelled?.committed;
             if (!current()) return 'pending';
@@ -281,12 +281,13 @@ export async function resumeBlockedRestoreCancellations() {
     for (const id of restoreRecoveryHolds) if (!ids.has(id)) restoreRecoveryHolds.delete(id);
     for (const item of rows) {
         if (!current()) return;
-        if (!restoreAwaitsCancellation(dataState.deletedItems.find(entry => entry?.id === item.id))) continue;
-        const outcome = await cancelBlockedRestore(item.id as string, typeof item.restoreClaim === 'string' ? undefined : (item.restoreClaim as RestoreClaimTarget).token, { evidenceOnly: true });
+        const itemId = item.id;
+        if (!itemId || !restoreAwaitsCancellation(dataState.deletedItems.find(entry => entry?.id === itemId))) continue;
+        const outcome = await cancelBlockedRestore(itemId, typeof item.restoreClaim === 'string' ? undefined : must(item.restoreClaim, 'restoreClaim').token, { evidenceOnly: true });
         if (!current()) return;
-        if (outcome === 'recovery-required' && !restoreRecoveryHolds.has(item.id as string)) {
-            restoreRecoveryHolds.add(item.id as string);
-            if (window.ZoeErrors) ZoeErrors.capture(new Error('Restore held: prepared row cannot be cancelled'), { zone: 'money', context: 'resumeBlockedRestoreCancellations', itemId: item.id, targetId: typeof item.restoreClaim === 'string' ? '' : (item.restoreClaim as RestoreClaimTarget).targetId || '' });
+        if (outcome === 'recovery-required' && !restoreRecoveryHolds.has(itemId)) {
+            restoreRecoveryHolds.add(itemId);
+            if (window.ZoeErrors) ZoeErrors.capture(new Error('Restore held: prepared row cannot be cancelled'), { zone: 'money', context: 'resumeBlockedRestoreCancellations', itemId: item.id, targetId: typeof item.restoreClaim === 'string' ? '' : fieldsOf(item.restoreClaim).targetId || '' });
             showToast(RESTORE_RECOVERY_REQUIRED_TEXT);
         }
     }
@@ -313,7 +314,10 @@ export function warnUnfinishedRestores() {
     const interrupted = half.map((item) => activeRestoreClaims.get(item.id)).filter((claim) => claim !== undefined);
     if (interrupted.length && interruptedRestoreMayFinish(interrupted)) return;
     const claims = half.length ? storedRestoreClaims() : {}, scope = liveShopScope();
-    const mine = half.filter((item) => claims[item.id as string]?.scope === scope && !claims[item.id as string].spent && claims[item.id as string].token === (item.restoreClaim as RestoreClaimTarget).token);
+    const mine = half.filter((item) => {
+        const stored = item.id === undefined ? undefined : claims[item.id];
+        return stored?.scope === scope && !stored.spent && stored.token === item.restoreClaim?.token;
+    });
     const signature = mine.length ? [firebaseState.authGeneration, scope, ...mine.map((item) => item.id).sort()].join('|') : '';
     if (signature === unfinishedRestoreNotice) return;
     unfinishedRestoreNotice = signature;
@@ -326,7 +330,7 @@ export async function rejectBlockedRestore(item: DeletedParcelRow, expectedToken
     const block = trashRestoreBlockOf(item);
     if (!block && !attestedTerminal) return;
     if (block === 'returned' && !expectedToken && !item.restoreClaim && item.restoreBlocked !== true) throw new Error('RESTORE_ZTO_FINAL');
-    const outcome = await cancelBlockedRestore(item.id as string, expectedToken);
+    const outcome = await cancelBlockedRestore(must(item.id, 'trash id'), expectedToken);
     if (outcome === 'recovery-required') throw new Error('RESTORE_RECOVERY_REQUIRED');
     if (outcome !== 'cancelled') throw new Error('RESTORE_CANCEL_PENDING');
     throw new Error('RESTORE_ZTO_FINAL');
@@ -347,8 +351,8 @@ export async function claimDeletedItemForRestore(id: string, token: string, targ
     let replacedClaim = null as { token?: string; targetId?: string } | null;
     let claimStatus = 'ALREADY_RESTORED';
     let claimedTargetId = targetId;
-    const trashRef = (firebaseState.fb as BackendSdk).ref<DeletedParcelRow>(firebaseState.db as BackendDatabase, `zoew_recently_deleted_cod_dod/${id}`);
-    const result = await dbOp((firebaseState.fb as BackendSdk).runTransaction(trashRef, (currentItem) => {
+    const trashRef = must(firebaseState.fb, 'fb').ref<DeletedParcelRow>(must(firebaseState.db, 'db'), `zoew_recently_deleted_cod_dod/${id}`);
+    const result = await dbOp(must(firebaseState.fb, 'fb').runTransaction(trashRef, (currentItem) => {
         claimedItem = null;
         replacedClaim = null;
         claimStatus = 'ALREADY_RESTORED';
@@ -389,7 +393,7 @@ export async function bindRestoreClaimTarget(id: string, token: string, targetId
     const clockOperation = captureClockOperation();
     if (!clockOperation.current()) throw new Error('RESTORE_CLOCK_UNTRUSTED');
     let bound = false;
-    const result = await dbOp((firebaseState.fb as BackendSdk).runTransaction((firebaseState.fb as BackendSdk).ref<DeletedParcelRow>(firebaseState.db as BackendDatabase, `zoew_recently_deleted_cod_dod/${id}`), (currentItem) => {
+    const result = await dbOp(must(firebaseState.fb, 'fb').runTransaction(must(firebaseState.fb, 'fb').ref<DeletedParcelRow>(must(firebaseState.db, 'db'), `zoew_recently_deleted_cod_dod/${id}`), (currentItem) => {
         bound = false;
         if (isCurrent && !isCurrent()) return;
         if (!clockOperation.current()) return;
@@ -410,7 +414,7 @@ export async function applyClaimedRestoreToHistory(targetId: string, sourceId: s
     let targetBusy = false;
     let committedItem = null as ParcelRow | null;
     let lost: string[] = [];
-    const result = await dbOp((firebaseState.fb as BackendSdk).runTransaction((firebaseState.fb as BackendSdk).ref<ParcelRow>(firebaseState.db as BackendDatabase, `zoew_scan_history_cod_dod/${targetId}`), (currentItem) => {
+    const result = await dbOp(must(firebaseState.fb, 'fb').runTransaction(must(firebaseState.fb, 'fb').ref<ParcelRow>(must(firebaseState.db, 'db'), `zoew_scan_history_cod_dod/${targetId}`), (currentItem) => {
         targetChanged = false;
         if (!clockOperation.current()) return;
         if (isCurrent && !isCurrent()) return;
@@ -471,7 +475,7 @@ export function appendRestoreRevenueIncrements(updates: Record<string, unknown>,
     });
     const append = (path: string, amount: number) => {
         const value = Math.round((parseFloat(amount) || 0) * 100) / 100;
-        if (value) updates[path] = (firebaseState.fb as BackendSdk).increment(value);
+        if (value) updates[path] = must(firebaseState.fb, 'fb').increment(value);
     };
     Object.keys(daily).forEach((scanDate) => {
         const delta = daily[scanDate];
@@ -494,8 +498,8 @@ export function restoreAwaitsLedgerView(item: DeletedParcelRow | null | undefine
 
 export async function restoreLedgerKeyFor(item: DeletedParcelRow | null | undefined, trashId: string, revenueDeltas: RestoreRevenueDelta[]) {
     const at = item ? item.deletedAt : null;
-    const needsProof = !!item && (['returned', 'remove'].includes(item.trashReason as string) || item.isFromDeletion === false || (item as { deducted?: unknown }).deducted === true || barcodeEntriesOf(item.barcodes).some(({ barcode }) => barcode?.isDeducted));
-    if (!item || !needsProof && !['returned', 'remove'].includes(item.trashReason as string)) return null;
+    const needsProof = !!item && (item.trashReason === 'returned' || item.trashReason === 'remove' || item.isFromDeletion === false || 'deducted' in item && item.deducted === true || barcodeEntriesOf(item.barcodes).some(({ barcode }) => barcode?.isDeducted));
+    if (!item || !needsProof && item.trashReason !== 'returned' && item.trashReason !== 'remove') return null;
     if (typeof at !== 'number' || !isFinite(at) || at <= 0) {
         if (needsProof) throw new Error('RESTORE_LEDGER_PROOF_REQUIRED');
         return null;
@@ -509,9 +513,9 @@ export async function restoreLedgerKeyFor(item: DeletedParcelRow | null | undefi
     const generation = firebaseState.authGeneration;
     const api = firebaseState.fb;
     const paths = [`zoew_daily_revenue_cod_dod/${scanDate}`, `zoew_monthly_revenue_cod_dod/${scanDate.substring(0, 7)}`];
-    const records = await Promise.all(paths.map(path => readRestoreServerNode<LedgerBucketView>(api as BackendSdk, readDb as BackendDatabase, path)));
+    const records = await Promise.all(paths.map(path => readRestoreServerNode<LedgerBucketView>(must(api, 'api'), must(readDb, 'readDb'), path)));
     if (firebaseState.db !== readDb || firebaseState.authGeneration !== generation) throw new Error('RESTORE_SESSION_SWITCHED');
-    const monthTrimmed = records[1] === null && ledgerMonthTrimmed(await readRestoreServerNode(api as BackendSdk, readDb as BackendDatabase, 'zoew_monthly_revenue_cod_dod'), scanDate.substring(0, 7));
+    const monthTrimmed = records[1] === null && ledgerMonthTrimmed(await readRestoreServerNode(must(api, 'api'), must(readDb, 'readDb'), 'zoew_monthly_revenue_cod_dod'), scanDate.substring(0, 7));
     if (firebaseState.db !== readDb || firebaseState.authGeneration !== generation) throw new Error('RESTORE_SESSION_SWITCHED');
     const entries: (RestoreLedgerEntry | null)[] = records.map(record => {
         const entry = ledgerDedOf(record, trashId);
@@ -602,14 +606,14 @@ export async function finalizeClaimedRestore(sourceId: string, token: string, ta
                 }, action: 'refresh' });
                 if (proof.kind !== 'allow') throw new Error('RESTORE_FINAL_UNKNOWN');
             } catch (error) {
-                if (failureOf(error).message === 'RESTORE_ZTO_FINAL' && failureOf(error).source) await rejectBlockedRestore(failureOf(error).source as DeletedParcelRow, token, (error as RestoreFailure).attestedTerminal);
+                if (failureOf(error).message === 'RESTORE_ZTO_FINAL' && failureOf(error).source) await rejectBlockedRestore(failureOf(error).source as DeletedParcelRow, token, failureOf(error).attestedTerminal === true);
                 throw error;
             }
             stopIfSwitched();
         }
         if (!clockOperation.current()) throw new Error('RESTORE_CLOCK_UNTRUSTED');
         try {
-            await dbOp(followFinalWrite(sourceId, token, (firebaseState.fb as BackendSdk).update((firebaseState.fb as BackendSdk).ref(finalizeDb as BackendDatabase), updates)));
+            await dbOp(followFinalWrite(sourceId, token, must(firebaseState.fb, 'fb').update(must(firebaseState.fb, 'fb').ref(must(finalizeDb, 'finalizeDb')), updates)));
             return;
         } catch (error) {
             const unanswered = !finalWriteRefused(error) || !!lastError && !finalWriteRefused(lastError);
@@ -617,7 +621,7 @@ export async function finalizeClaimedRestore(sourceId: string, token: string, ta
             stopIfSwitched();
             let trashSnapshot;
             try {
-                trashSnapshot = await dbOp((firebaseState.fb as BackendSdk).get((firebaseState.fb as BackendSdk).ref(finalizeDb as BackendDatabase, `zoew_recently_deleted_cod_dod/${sourceId}`)));
+                trashSnapshot = await dbOp(must(firebaseState.fb, 'fb').get(must(firebaseState.fb, 'fb').ref(must(finalizeDb, 'finalizeDb'), `zoew_recently_deleted_cod_dod/${sourceId}`)));
             } catch (readError) {
                 throw unanswered ? finalWriteUnknown(error) : error;
             }
@@ -625,12 +629,12 @@ export async function finalizeClaimedRestore(sourceId: string, token: string, ta
             if (!trashSnapshot.exists()) {
                 try {
                     const [receipt, settled] = await Promise.all([
-                        readRestoreServerNode<Record<string, unknown>>(owner.sdk, finalizeDb as BackendDatabase, `zoew_restore_finalizations/${sourceId}`),
+                        readRestoreServerNode<Record<string, unknown>>(owner.sdk, must(finalizeDb, 'finalizeDb'), `zoew_restore_finalizations/${sourceId}`),
                         readTrashConsumption(sourceId, owner)
                     ]);
                     stopIfSwitched();
                     if (receipt && typeof receipt === 'object' && !Array.isArray(receipt) && Object.keys(receipt).length === 3
-                        && Object.keys(finalization).every(key => receipt[key] === (finalization as Record<string, unknown>)[key])
+                        && Object.keys(finalization).every(key => receipt[key] === fieldsOf(finalization)[key])
                         && settled.ok && trashConsumptionSame(consumption, settled.value)) return;
                 } catch (proofError) { stopIfSwitched(); }
                 throw finalWriteUnknown(error);
@@ -666,14 +670,13 @@ function restoreSourceOf(previewSnap: BackendSnapshot<DeletedParcelRow>, restore
     if (!previewSnap.exists()) throw new Error('ALREADY_RESTORED');
     const previewItem = cloneRestoreItem(previewSnap.val());
     if (!previewItem) throw new Error('ALREADY_RESTORED');
-    previewItem.id = restoredId;
-    return previewItem as RestoreRow;
+    return Object.assign(previewItem, { id: restoredId });
 }
 
 function expiredRestoreClaimOf(previewItem: DeletedParcelRow): RestoreClaimTarget | null {
     const claim = previewItem.restoreClaim;
     return claim && !isActiveRestoreClaim(claim) && typeof claim.token === 'string' && claim.token
-        && typeof claim.targetId === 'string' && RESTORE_SAFE_ID.test(claim.targetId) ? claim as RestoreClaimTarget : null;
+        && typeof claim.targetId === 'string' && RESTORE_SAFE_ID.test(claim.targetId) ? { token: claim.token, targetId: claim.targetId } : null;
 }
 
 async function rejectAppliedRestore(previewItem: DeletedParcelRow, restoredId: string, restoreOwner: TrashGenerationOwner, { token, targetId }: RestoreClaimTarget, stopIfSwitched: () => void) {
@@ -752,7 +755,7 @@ function newerCallMarkOf(itemToRestore: ParcelRow, preparedItem: ParcelRow): Res
 
 function restoredPickupMarksOf(itemToRestore: ParcelRow, preparedItem: ParcelRow, lostCodes: Set<string>) {
     return barcodeEntriesOf(itemToRestore.barcodes).map(({ barcode }) => barcode)
-        .filter((barcode) => barcode && barcode.isClosed && !lostCodes.has(barcode.code as string) && pickupBarcodeKey(barcode.code))
+        .filter((barcode) => barcode && barcode.isClosed && !(barcode.code !== undefined && lostCodes.has(barcode.code)) && pickupBarcodeKey(barcode.code))
         .map((barcode) => ({ key: pickupBarcodeKey(barcode.code), phoneKey: getPickupPhoneKey(preparedItem), closed: true }));
 }
 
@@ -885,7 +888,7 @@ async function resyncAfterFailedRestore(restoredId: string, error: RestoreFailur
     try {
         const historyBeforeRead = dataState.scanHistory;
         const deletedBeforeRead = dataState.deletedItems;
-        const [histSnap, delSnap] = await dbOp(Promise.all([(firebaseState.fb as BackendSdk).get(firebaseState.dbRefHistory as NonNullable<typeof firebaseState.dbRefHistory>), (firebaseState.fb as BackendSdk).get(firebaseState.dbRefDeleted as NonNullable<typeof firebaseState.dbRefDeleted>)]));
+        const [histSnap, delSnap] = await dbOp(Promise.all([must(firebaseState.fb, 'fb').get(firebaseState.dbRefHistory as NonNullable<typeof firebaseState.dbRefHistory>), must(firebaseState.fb, 'fb').get(firebaseState.dbRefDeleted as NonNullable<typeof firebaseState.dbRefDeleted>)]));
         if (!restoreIsCurrent()) return;
         if (dataState.scanHistory === historyBeforeRead) dataState.scanHistory = rawSnapshotToItemList(histSnap.val(), 'history').map(normalizeBarcodesOf);
         if (dataState.deletedItems === deletedBeforeRead) dataState.deletedItems = rawSnapshotToItemList(delSnap.val(), 'deleted').map(normalizeBarcodesOf);
@@ -939,7 +942,7 @@ export async function executeRestoreItem() {
         if (!RESTORE_SAFE_ID.test(restoredId)) throw new Error('Unsafe id during restore');
         const existingClaim = knownRestoreClaimOf(restoredId);
         let token = existingClaim ? existingClaim.token : generateRestoreClaimToken();
-        let targetId = (existingClaim ? existingClaim.targetId : null) as string;
+        let targetId = existingClaim ? existingClaim.targetId : '';
         const previewSnap = await dbOp(firebaseState.fb.get(firebaseState.fb.ref(firebaseState.db, `zoew_recently_deleted_cod_dod/${restoredId}`)));
         const previewItem = restoreSourceOf(previewSnap, restoredId);
         const expiredClaim = existingClaim ? null : expiredRestoreClaimOf(previewItem);
@@ -956,14 +959,14 @@ export async function executeRestoreItem() {
             }
         }
         stopIfSwitched();
-        const consumed = await readTrashConsumption(restoredId, restoreOwner as TrashGenerationOwner);
+        const consumed = await readTrashConsumption(restoredId, must(restoreOwner, 'restoreOwner'));
         if (!consumed.ok || !trashSourceUnconsumed(previewItem, consumed.value)
-            || !trashConsumptionOf(previewItem, 'restore', restoreOwner as TrashGenerationOwner, token, targetId || restoredId)) throw new Error('RESTORE_GENERATION_HOLD');
+            || !trashConsumptionOf(previewItem, 'restore', must(restoreOwner, 'restoreOwner'), token, targetId || restoredId)) throw new Error('RESTORE_GENERATION_HOLD');
         stopIfSwitched();
         if (restoreAwaitsLedgerView(previewItem)) throw new Error('RESTORE_LEDGER_UNSYNCED');
         await rejectBlockedRestore(previewItem);
         if (!targetId) {
-            targetId = await findRestoreTargetId(previewItem) as string;
+            targetId = must(await findRestoreTargetId(previewItem), 'restore target');
             stopIfSwitched();
         }
         saveRestoreClaim(restoredId, { token, targetId });
@@ -982,7 +985,7 @@ export async function executeRestoreItem() {
             }
             throw error;
         }
-        if (authorization.kind === 'already_applied') await rejectAppliedRestore(previewItem, restoredId, restoreOwner as TrashGenerationOwner, { token, targetId }, stopIfSwitched);
+        if (authorization.kind === 'already_applied') await rejectAppliedRestore(previewItem, restoredId, must(restoreOwner, 'restoreOwner'), { token, targetId }, stopIfSwitched);
         stopIfSwitched();
         await rejectBlockedRestore(previewItem);
         if (Array.isArray(previewItem.barcodes)) {
@@ -1013,7 +1016,7 @@ export async function executeRestoreItem() {
         activeRestoreClaims.set(restoredId, { token, targetId });
 
         const claimedSource = cloneRestoreItem(claimed.item);
-        if (!trashConsumptionOf(claimedSource, 'restore', restoreOwner as TrashGenerationOwner, token, targetId)) throw new Error('RESTORE_GENERATION_HOLD');
+        if (!trashConsumptionOf(claimedSource, 'restore', must(restoreOwner, 'restoreOwner'), token, targetId)) throw new Error('RESTORE_GENERATION_HOLD');
         const itemToRestore = claimed.item;
         await rejectBlockedRestore(itemToRestore, token);
         if (restoreAwaitsLedgerView(itemToRestore)) throw new Error('RESTORE_LEDGER_UNSYNCED');
@@ -1041,7 +1044,7 @@ export async function executeRestoreItem() {
         const lostCodes = new Set(prepared.lost || []);
         const closedMarks = restoredPickupMarksOf(itemToRestore, prepared.item, lostCodes);
         const pickupMarks = trashReasonDeducted(claimedSource) ? closedMarks : [];
-        const consumption = trashConsumptionOf(claimedSource, 'restore', restoreOwner as TrashGenerationOwner, token, targetId);
+        const consumption = trashConsumptionOf(claimedSource, 'restore', must(restoreOwner, 'restoreOwner'), token, targetId);
         const finalization = { token, targetId, finalizedAt: getServerNow() };
         const pickupPlan = { targetId, revenueScanDate, consumption, finalization, preparedItem: prepared.item, moneyKept, closedMarks, pickupMarks };
         pickupJournal = bindRestorePickup(pickupJournal, pickupPlan);
@@ -1067,7 +1070,7 @@ export async function executeRestoreItem() {
 }
 
 export function promptPermanentDelete(id?: string) {
-    uiState.pendingPermanentDeleteId = id as string;
+    uiState.pendingPermanentDeleteId = id ?? null;
     setModalDisplay('recentlyDeletedModal', 'none');
     openModalHelper('permanentDeleteWarningModal');
 }

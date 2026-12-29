@@ -39,7 +39,7 @@ import { restoreClaimedItemToScanHistory, awaitReturnedItem, prepareCleanupTrash
 import { remarkCleanupCollectedKept } from '../domain/cleanup-collected';
 import { cleanupAdmissionMatches, cleanupPartialTrashId } from '../domain/cleanup-row';
 import { quietFailure, quietly } from '../core/quiet';
-import { must } from '../core/check';
+import { failureOf, must } from '../core/check';
 
 type RowFailure = { message?: string; txOutcome?: unknown; trashNotSent?: unknown } | null | undefined;
 type RowResult = BackendTransactionResult<ParcelRow> | null | undefined;
@@ -459,7 +459,7 @@ export async function removeSingleBarcode(itemId: string, barcodeCode: string, _
         if (!removeClock.current()) return 'failed';
         removal.preparedEntry = prepareCleanupClaim(itemId, 'remove', null, plannedPartial, removeMode, removal.operation, removal.removalPickupContext);
         removal.shownRow = dataState.scanHistory.find(i => i.id === itemId);
-        const removeTx = (firebaseState.fb as BackendSdk).runTransaction((firebaseState.fb as BackendSdk).ref<ParcelRow>(firebaseState.db as BackendDatabase, `zoew_scan_history_cod_dod/${itemId}`), removalUpdaterOf(removal));
+        const removeTx = must(firebaseState.fb, 'fb').runTransaction((firebaseState.fb as BackendSdk).ref<ParcelRow>(must(firebaseState.db, 'db'), `zoew_scan_history_cod_dod/${itemId}`), removalUpdaterOf(removal));
         let result;
         try {
             result = await dbOp(removeTx);
@@ -484,7 +484,7 @@ export async function removeSingleBarcode(itemId: string, barcodeCode: string, _
         return await finishRemoval(removal, result, false);
     } catch (e) {
         console.error("Error removing single barcode: ", e);
-        if (e && (e as NonNullable<RowFailure>).txOutcome === 'not-applied' && removal.preparedEntry && removeIsCurrent()) clearCleanupJournalEntry(removal.preparedEntry.trashItem.id, removal.preparedEntry.trashItem);
+        if (e && failureOf(e).txOutcome === 'not-applied' && removal.preparedEntry && removeIsCurrent()) clearCleanupJournalEntry(removal.preparedEntry.trashItem.id, removal.preparedEntry.trashItem);
         if (window.ZoeErrors) ZoeErrors.capture(e, { zone: 'money', context: "Error removing single barcode: " });
         refreshCurrentHistoryView();
         showToast(`⚠️ ដកកញ្ចប់ (${barcodeCode}) មិនបានជោគជ័យ! គ្មានការដកដែលបានបញ្ជាក់ទេ — សូម Sync រួចសាកល្បងម្តងទៀត។`);

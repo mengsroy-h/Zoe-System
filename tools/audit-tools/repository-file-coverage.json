@@ -6994,6 +6994,12 @@
     },
     "tools/audit-tools/zoew/tests/supabase-wire-replies.pg.test.ts": {
       "policy": "zoew-self-verification"
+    },
+    "ZoeW/src/ui/dom-target.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/domain/parcel-row.ts": {
+      "policy": "zoew-app"
     }
   }
 }

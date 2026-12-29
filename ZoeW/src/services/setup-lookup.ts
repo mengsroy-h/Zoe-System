@@ -1,4 +1,5 @@
 import { quietFailure } from '../core/quiet';
+import { fieldsOf } from '../core/check';
 
 type RawSetupLookup = { url?: unknown; enabled?: unknown; fastMode?: unknown; headerName?: unknown; phoneField?: unknown; codField?: unknown; dodField?: unknown; secretParam?: unknown; shop?: unknown; keyEnc?: unknown };
 export type SetupLookupMetadata = { url: string; enabled: boolean; fastMode: boolean; headerName: string; phoneField: string; codField: string; dodField: string; secretParam?: 'key'; shop?: string };
@@ -58,7 +59,7 @@ export function lookupSetupCodeText(code: unknown) {
 
 export function normalizeSetupLookup(value: unknown): SetupLookupMetadata & { keyEnc: SetupLookupSeal } {
     const metadata = lookupSetupMetadata(value as RawSetupLookup | null | undefined);
-    const sealed = (value as RawSetupLookup).keyEnc as RawSetupSeal;
+    const sealed = fieldsOf(value).keyEnc as RawSetupSeal;
     if (!sealed || sealed.v !== 2 || sealed.iter !== 300000) throw new Error('bad lookup encryption');
     for (const [name, length] of [['salt', 16], ['iv', 12], ['ct', 0]] as const) {
         const encoded = sealed[name];
@@ -75,7 +76,7 @@ export async function decryptSetupLookup(value: unknown, code: unknown) {
     const normalized = normalizeSetupLookup(value);
     const bytes = (encoded: string) => Uint8Array.from(atob(encoded), c => c.charCodeAt(0));
     const sealed = normalized.keyEnc;
-    const material = await crypto.subtle.importKey('raw', new TextEncoder().encode(code as string), 'PBKDF2', false, ['deriveKey']);
+    const material = await crypto.subtle.importKey('raw', new TextEncoder().encode(String(code)), 'PBKDF2', false, ['deriveKey']);
     const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: bytes(sealed.salt), iterations: sealed.iter }, material, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
     const plaintext = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes(sealed.iv), additionalData: lookupSetupAad(normalized) }, key, bytes(sealed.ct));
     return new TextDecoder().decode(plaintext);

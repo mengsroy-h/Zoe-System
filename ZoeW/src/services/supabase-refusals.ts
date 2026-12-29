@@ -1,6 +1,7 @@
 import { SbRpcError, canonicalJson, firebaseLikeError } from './supabase-rtdb-nodes';
 import type { SbNodeLike } from './supabase-rtdb-nodes';
 import type { SbNode, SbOp, SbTree } from './supabase-types';
+import { failureOf } from '../core/check';
 
 export const SB_REPLAY_REFUSAL_PROOFS = Object.freeze([
     { code: '42501', message: 'permission_denied', detail: null },
@@ -57,5 +58,5 @@ export const rpcFailureToError = (e: unknown, path: string[]) => {
         if (e.code === '42501' || e.status === 401 || e.status === 403) return firebaseLikeError('permission_denied', path);
         return firebaseLikeError(e.message || 'error', path, e.detail);
     }
-    return firebaseLikeError('unknown', path, String((e && (e as Error).message) || e));
+    return firebaseLikeError('unknown', path, String((e && failureOf(e).message) || e));
 };

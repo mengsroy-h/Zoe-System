@@ -17,6 +17,7 @@ import { showToast } from '../ui/toast';
 import type { ParcelBarcode, ParcelRow } from '../domain/parcel';
 import { lockerCodeKey, buildLockerBarcodeIndex } from '../domain/locker-index';
 import { dbListenerViewIsStale } from '../services/listener-health';
+import { must } from '../core/check';
 
 type RemovalTarget = { itemId: string; barcodeCode: string; item: ParcelRow; barcode: ParcelBarcode };
 
@@ -26,7 +27,7 @@ export function findScannedRemovalTarget(code: unknown): RemovalTarget | null {
     for (const item of dataState.scanHistory) {
         if (!item || !item.id) continue;
         const barcode = ensureBarcodeArrayForItem(item).find((entry) => entry && lockerCodeKey(entry.code) === key);
-        if (barcode) return { itemId: item.id, barcodeCode: barcode.code as string, item, barcode };
+        if (barcode) return { itemId: item.id, barcodeCode: must(barcode.code, 'code'), item, barcode };
     }
     return null;
 }

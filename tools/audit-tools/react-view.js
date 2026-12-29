@@ -477,7 +477,12 @@ const storeDefinitions = memoBySource((src) => {
 // `globalThis` ពី IIFE (មិនជាន់ឈ្មោះដែល checker ស្រង់ខ្លួនឯង) · sandbox គ្មាន `console.debug` ➜ កត់ចោល។ ប្រភពហៅវា តែរកវាមិនឃើញ ➜ បោះកំហុស (មិន stub)។
 const LEAF_MODULES = [
     { file: 'src/core/quiet.ts', consts: ['QUIET_KINDS_MAX', 'QUIET_DETAIL_MAX_CHARS', 'quietFailuresSeen'], fns: ['quietFailureKind', 'quietFailure', 'quietly'], give: ['quietFailure', 'quietly'] },
-    { file: 'src/core/check.ts', consts: ['NO_FAILURE'], fns: ['isRecord', 'hasFields', 'failureOf', 'failureText', 'must'], give: ['isRecord', 'failureOf', 'failureText', 'must'] }
+    { file: 'src/core/check.ts', consts: ['NO_FIELDS'], fns: ['isRecord', 'hasFields', 'fieldsOf', 'failureOf', 'failureText', 'must'], give: ['isRecord', 'fieldsOf', 'failureOf', 'failureText', 'must'] },
+    { file: 'src/core/deferred.ts', consts: [], fns: ['deferred'], give: ['deferred'] },
+    { file: 'src/domain/parcel-row.ts', consts: ['isParcelRow'], fns: ['parcelRowOf'], give: ['parcelRowOf'] },
+    { file: 'src/ui/dom-target.ts', consts: [], fns: ['elementTarget', 'htmlTarget', 'nodeTarget'], give: ['elementTarget', 'htmlTarget', 'nodeTarget'],
+        // sandbox គ្មាន DOM ៖ object ណាក៏ចាត់ជាធាតុ (ដូច checker បញ្ជូន object ក្លែង)
+        needs: ['Element', 'HTMLElement', 'Node'].map((name) => 'const ' + name + ' = globalThis.' + name + ' || { [Symbol.hasInstance]: (v) => !!v && typeof v === "object" };').join('\n') }
 ];
 const LEAF_FNS = LEAF_MODULES.flatMap((one) => one.fns);
 const leafCache = new Map();
@@ -486,12 +491,12 @@ function leafRuntime(src) {
     return leafCache.get(src);
 }
 function buildLeafRuntime(src) {
-    return LEAF_MODULES.map(({ file, consts, fns, give }) => {
+    return LEAF_MODULES.map(({ file, consts, fns, give, needs = '' }) => {
         const parts = consts.map((name) => [name, sliceConst(src, name)]).concat(fns.map((name) => [name, sliceFunction(src, name)]));
         const lost = parts.filter((part) => !part[1]).map((part) => part[0]);
         if (lost.length === parts.length && !give.some((name) => new RegExp('\\b' + name + '\\(').test(src))) return '';
         if (lost.length) throw new Error('react-view ៖ រក ' + lost.join(' · ') + ' មិនឃើញ (' + file + ')');
-        return '(() => {\nconst console = globalThis.console && typeof globalThis.console.debug === "function" ? globalThis.console : { debug() {} };\n'
+        return '(() => {\nconst console = globalThis.console && typeof globalThis.console.debug === "function" ? globalThis.console : { debug() {} };\n' + needs + '\n'
             + parts.map((part) => part[1]).join('\n')
             + '\nfor (const [name, real] of Object.entries({ ' + give.join(', ') + ' })) if (typeof globalThis[name] === "undefined") globalThis[name] = real;\n})();';
     }).join('\n');

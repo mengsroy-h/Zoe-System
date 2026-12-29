@@ -34,7 +34,7 @@ import { cleanupInFlight, beginCleanupOperation, releaseCleanupOperation, CLEANU
 import { restoreClaimedItemToScanHistory, awaitReturnedItem, prepareCleanupTrashGeneration, claimCleanupTrashSlot, trashSendTracker } from '../domain/cleanup-trash-slot';
 import { cleanupAdmissionMatches } from '../domain/cleanup-row';
 import { quietFailure } from '../core/quiet';
-import { must } from '../core/check';
+import { failureOf, must } from '../core/check';
 
 type RowFailure = { message?: string; txOutcome?: unknown; trashNotSent?: unknown } | null | undefined;
 type RowResult = BackendTransactionResult<ParcelRow> | null | undefined;
@@ -739,7 +739,7 @@ export async function deleteSingleItem(id: string, opts?: DeletionOptions): Prom
         }
         prepareDeletedTrash(deletion);
         deletion.shownRow = dataState.scanHistory.find(i => i.id === id);
-        const deleteTx = (firebaseState.fb as BackendSdk).runTransaction((firebaseState.fb as BackendSdk).ref<ParcelRow>(firebaseState.db as BackendDatabase, `zoew_scan_history_cod_dod/${id}`), deletionUpdaterOf(deletion));
+        const deleteTx = must(firebaseState.fb, 'fb').runTransaction((firebaseState.fb as BackendSdk).ref<ParcelRow>(firebaseState.db as BackendDatabase, `zoew_scan_history_cod_dod/${id}`), deletionUpdaterOf(deletion));
         let result;
         try {
             result = await dbOp(deleteTx);
@@ -768,7 +768,7 @@ export async function deleteSingleItem(id: string, opts?: DeletionOptions): Prom
         return await finishDeletion(deletion, result, false);
     } catch (e) {
         console.error("Error deleting single item: ", e);
-        if (e && (e as NonNullable<RowFailure>).txOutcome === 'not-applied' && deletion.preparedTrash && deleteIsCurrent()) clearCleanupJournalEntry(deletion.preparedTrash.id, deletion.preparedTrash);
+        if (e && failureOf(e).txOutcome === 'not-applied' && deletion.preparedTrash && deleteIsCurrent()) clearCleanupJournalEntry(deletion.preparedTrash.id, deletion.preparedTrash);
         if (window.ZoeErrors) ZoeErrors.capture(e, { zone: 'data', context: "Error deleting single item: " });
         refreshCurrentHistoryView();
         updateRecentPhonesList();

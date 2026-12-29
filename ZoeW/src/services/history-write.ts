@@ -11,6 +11,7 @@ import { refreshCurrentHistoryView, scheduleHistoryViewRefresh, showToast } from
 import type { BackendTransactionResult, CaughtFailure } from './backend-types';
 import { dropStaleRestoreMarkers } from '../domain/restore-markers';
 import { quietFailure, quietly } from '../core/quiet';
+import { failureOf } from '../core/check';
 
 type HistoryMerge = (target: ParcelRow) => ParcelRow | null | undefined;
 type HistoryFields = Record<string, unknown>;
@@ -91,7 +92,7 @@ export function saveSingleHistoryItemToFirebase(item: ParcelRow): Promise<void> 
 
 export function historyPatchErrorIsDisconnect(error: unknown) {
     if (!error) return false;
-    const text = String((error && ((error as { message?: unknown }).message || (error as { code?: unknown }).code)) || error);
+    const text = String((error && (failureOf(error).message || failureOf(error).code)) || error);
     return /disconnect|already deleted/i.test(text);
 }
 

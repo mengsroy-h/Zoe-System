@@ -120,16 +120,16 @@ async function registryHeldBy(owner: EvidenceOwner, registryKey: unknown, intent
 export async function evidenceRetirable(owner: EvidenceOwner, root: string, key: string, value: EvidenceFields | null | undefined, before: number) {
     if (!EVIDENCE_KEY_RE.test(key) || !value || typeof value !== 'object' || Array.isArray(value)) return false;
     if (root === SCAN_OPERATIONS_ROOT) {
-        if (value.id !== key || (value.phase !== 'committed' && value.phase !== 'cancelled') || !((value.birth as number) < before)) return false;
+        if (value.id !== key || (value.phase !== 'committed' && value.phase !== 'cancelled') || !(Number(value.birth) < before)) return false;
         if (await readEvidenceNode(owner, 'zoew_scan_pending/' + key) !== null) return false;
         return !await registryHeldBy(owner, value.registryKey, key);
     }
     if (root === REGISTRY_RELEASES_ROOT) {
-        if (!((value.deletedAt as number) < before) || typeof value.trashId !== 'string' || !EVIDENCE_KEY_RE.test(value.trashId)) return false;
+        if (!(Number(value.deletedAt) < before) || typeof value.trashId !== 'string' || !EVIDENCE_KEY_RE.test(value.trashId)) return false;
         if (viewHolds(dataState.deletedItems, value.trashId) || await readEvidenceNode(owner, 'zoew_recently_deleted_cod_dod/' + value.trashId) !== null) return false;
         return !await registryHeldBy(owner, value.registryKey, key);
     }
-    if (root !== TRASH_CONSUMPTIONS_ROOT || !((value.deletedAt as number) < before)) return false;
+    if (root !== TRASH_CONSUMPTIONS_ROOT || !(Number(value.deletedAt) < before)) return false;
     if (viewHolds(dataState.scanHistory, key) || viewHolds(dataState.deletedItems, key)) return false;
     for (const holder of ['zoew_recently_deleted_cod_dod/', 'zoew_scan_history_cod_dod/', 'zoew_restore_finalizations/']) {
         if (await readEvidenceNode(owner, holder + key) !== null) return false;
@@ -202,7 +202,7 @@ export async function runEvidenceRetentionSweep() {
                 const candidates: Array<{ key: string; at: number }> = [];
                 for (const [key, value] of page.candidates) {
                     if (!evidenceOwnerCurrent(owner) || !evidenceClockCurrent() || sessionVerificationRequired()) throw new Error('evidence:session');
-                    if (await evidenceRetirable(owner, root, key, value, before)) candidates.push({ key, at: value[field] as number });
+                    if (await evidenceRetirable(owner, root, key, value, before)) candidates.push({ key, at: Number(value[field]) });
                 }
                 removed += await retireEvidence(owner, root, candidates, clock);
                 checkpointEvidence(owner, root, page.after);

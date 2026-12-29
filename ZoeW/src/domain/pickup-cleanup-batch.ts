@@ -19,6 +19,7 @@ import { getShopZtoTrashMode } from '../services/lookup-mode';
 import { cleanupInFlight } from './cleanup-journal';
 import { cleanupPartialTrashId } from './cleanup-row';
 import { dbListenerViewIsStale } from '../services/listener-health';
+import { failureOf } from '../core/check';
 
 export const PICKUP_CLEANUP_BATCH_MAX = 10;
 
@@ -115,7 +116,7 @@ async function settleServerPickupCleanup(call: Promise<BackendPickupCleanupResul
     try {
         out = await dbOp(call, 'Pickup cleanup batch stalled');
     } catch (error) {
-        if (current() && window.ZoeErrors && !(error && (error as { txOutcome?: unknown }).txOutcome === 'not-applied')) window.ZoeErrors.capture(error, { zone: 'data', context: 'runServerPickupCleanup' });
+        if (current() && window.ZoeErrors && !(error && failureOf(error).txOutcome === 'not-applied')) window.ZoeErrors.capture(error, { zone: 'data', context: 'runServerPickupCleanup' });
         return true;
     }
     if (!current()) return true;

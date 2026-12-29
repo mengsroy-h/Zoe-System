@@ -29,7 +29,7 @@ import { getLookupApiConfig } from '../services/lookup-mode';
 import type { BackendDatabase, BackendScanCommitItem, BackendScanCommitResult } from '../services/backend-types';
 import { SCAN_MONEY_MAX } from '../domain/parcel-number';
 import { quietFailure, quietly } from '../core/quiet';
-import { must } from '../core/check';
+import { failureOf, must } from '../core/check';
 
 type SavedQueue = { shop: string; uid: string; codes: unknown[] };
 type EvidenceRefusal = { code?: unknown; reason?: unknown };
@@ -721,7 +721,7 @@ export async function importScanQueue() {
                         claim = await withTimeout(claimPromise, SCAN_QUEUE_ROW_TIMEOUT_MS, 'Barcode claim timed out');
                     } catch (e) {
                         if (current()) releaseLateBarcodeClaim(claimPromise, queuedRow.code, handle);
-                        claim = e && (e as Error).message === 'Barcode claim timed out' ? 'stalled' : 'unknown';
+                        claim = e && failureOf(e).message === 'Barcode claim timed out' ? 'stalled' : 'unknown';
                         if (claim === 'stalled') lateWork = claimPromise;
                     }
                     if (!current()) return 'lost';
@@ -742,7 +742,7 @@ export async function importScanQueue() {
                         settle(queuedRow, status === true || status === false ? 'saved' : 'pending');
                     } catch (e) {
                         if (!current()) return 'lost';
-                        if (e && (e as Error).message === 'Save timed out') {
+                        if (e && failureOf(e).message === 'Save timed out') {
                             lateWork = savePromise;
                             settle(queuedRow, 'pending');
                             armLateWrite(savePromise, () => { if (sessionLive()) refreshCurrentHistoryView(); }, rollback, 'Scan queue import save');

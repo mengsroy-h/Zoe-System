@@ -16,6 +16,7 @@ import type { CollectedAmount, CollectedAmountView, CollectedMark, CollectedMark
 import type { BackendSnapshot } from '../services/backend-types';
 import { dbListenerViewIsStale } from '../services/listener-health';
 import { quietFailure } from '../core/quiet';
+import { failureOf } from '../core/check';
 
 type Stamp = number | string | null | undefined;
 type MoneyView = Pick<ParcelBarcode, 'cod' | 'dod'>;
@@ -249,7 +250,7 @@ export async function reconcileCollectedHistory(itemId: string | undefined, keys
             try {
                 saved = await dbOp(applied.server);
             } catch (error) {
-                if (preserveCollectedDay && error && (error as { message?: unknown }).message === 'set' && attempt + 1 < attemptLimit && isCurrent()) {
+                if (preserveCollectedDay && error && failureOf(error).message === 'set' && attempt + 1 < attemptLimit && isCurrent()) {
                     state = await readCurrentState();
                     continue;
                 }

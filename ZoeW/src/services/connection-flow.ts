@@ -126,7 +126,7 @@ export function withConnectionOwnership<Sdk extends BackendSdk | null | undefine
     const nativeRecovery = (ownerScope: OwnerScope | null | undefined, ownedDb: BackendDatabase | null | undefined) => {
         if (sdk.__supabase || !ownerScope || !ownerScope.auth || ownerScope.auth !== firebaseState.auth || ownedDb !== firebaseState.db || !ownerScope.auth.currentUser) return null;
         const uid = ownerScope.auth.currentUser.uid;
-        if (!ownerScope.recovery || ownerScope.recovery.uid !== uid || !ownerScope.recovery.current()) ownerScope.recovery = createNativeWriteRecovery(sdk, ownerScope.auth, ownedDb as BackendDatabase, capture(ownerScope), (note) => report(note), captureConnectionOperation);
+        if (!ownerScope.recovery || ownerScope.recovery.uid !== uid || !ownerScope.recovery.current()) ownerScope.recovery = createNativeWriteRecovery(sdk, ownerScope.auth, must(ownedDb, 'ownedDb'), capture(ownerScope), (note) => report(note), captureConnectionOperation);
         return ownerScope.recovery;
     };
     const listen = <Value>(ownerScope: OwnerScope | null | undefined, path: string, callback: (value: Value) => void,

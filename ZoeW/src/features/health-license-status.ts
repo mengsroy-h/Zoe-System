@@ -28,7 +28,7 @@ export async function healthLicenseStatus(signal?: AbortSignal): Promise<HealthL
             if (!current()) return unknown();
             if (!verified || verified.unverified) return unknown();
             if (verified.valid !== true && verified.reason !== 'expired') {
-                return ['format', 'signature', 'app-mismatch'].includes(verified.reason as string)
+                return ['format', 'signature', 'app-mismatch'].includes(String(verified.reason))
                     ? { state: 'required', reason: verified.reason } : unknown();
             }
             const signed = verified.payload;
@@ -37,7 +37,7 @@ export async function healthLicenseStatus(signal?: AbortSignal): Promise<HealthL
             const online = await licenseApi.checkOnline(LICENSE_APP_CODE, signed.id, { claimSeat: false });
             if (!current()) return unknown();
             if (!online || online.ok !== true) {
-                if (online?.ok === false && ['revoked', 'not-found', 'seat-taken'].includes(online.reason as string)) {
+                if (online?.ok === false && ['revoked', 'not-found', 'seat-taken'].includes(String(online.reason))) {
                     return { state: 'required', reason: online.reason };
                 }
                 if (online?.ok === false && online.reason === 'expired-server') {

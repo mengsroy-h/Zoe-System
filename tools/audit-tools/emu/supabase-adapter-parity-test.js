@@ -63,7 +63,7 @@ async function bundleAdapter() {
     fs.writeFileSync(entry, "export { createSupabaseSdk, loginEmailFor, SB_ACCOUNT_BLOCKED_TEXT } from " + JSON.stringify(path.join(SRC, 'supabase-sdk.ts')) + ";\n"
         + "export { createSupabaseTransport } from " + JSON.stringify(path.join(SRC, 'supabase-transport.ts')) + ";\n"
         + "export { exportVal, nameCompare } from " + JSON.stringify(path.join(SRC, 'supabase-rtdb.ts')) + ";\n"
-        + "export { acceptLocalAuthSession } from " + JSON.stringify(path.join(SRC, 'local-logout-intent.ts')) + ";\n"
+        + "export { acceptLocalAuthSession } from " + JSON.stringify(path.join(SRC, '../core/local-logout-intent.ts')) + ";\n"
         + "export { appLocalStore } from " + JSON.stringify(path.join(SRC, '../core/storage.ts')) + ";\n"
         + "export { txDisconnectResolving } from " + JSON.stringify(path.join(SRC, 'tx-disconnect.ts')) + ";\n");
     try {

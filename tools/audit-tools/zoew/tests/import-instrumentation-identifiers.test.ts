@@ -69,7 +69,7 @@ describe('ឈ្មោះ binding ក្នុង import harness (compile និ
             [swap(/^ {4}state\d*\.untrack\(running\d*\);\n/m, ''), producer],
             [raw + '\n' + start, producer],
             [swap(/^ {2}\}\)\.catch\(\(\) => \{\n {2}\}\);\n( {2}return running\d*;\n\}\nvar init_supabase_write_recovery)/m, '  });\n$1'), producer],
-            [swap(/(wantSync = true;\n) {4}if \(!syncing\) runSync\(\);/, '$1'), producer]
+            [swap(/(live\d*\.wantSync = true;\n) {4}if \(!live\d*\.syncing\) runSync\(\);/, '$1'), producer]
         ]) expect(() => transform.instrumentRecovery(code)).toThrow(message);
     });
 });

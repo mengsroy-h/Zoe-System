@@ -4635,7 +4635,7 @@
     },
     "tools/audit-tools/emu/import-paired-sdk-test.js": {
       "policy": "import-paired-harness-integrity",
-      "sha256": "4d184db427351ae9a4eb8206be35706abff51a9c06be0c5bf46c7c9bd65320f1"
+      "sha256": "b25f6a43f4d685676be9b241a3a882d56b8a524fa009afc8266fa75e5b6ab680"
     },
     "tools/audit-tools/emu/ledger-revert-emu-test.js": {
       "policy": "guard-1"

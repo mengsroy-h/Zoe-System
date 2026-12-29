@@ -246,6 +246,8 @@ const ACCEPTED = {
 ACCEPTED.ZoeKeyGen = {
     sbPalmRouteSets: 'លំដាប់ការប្តូរផ្លូវ ZTO Palm កើនជានិច្ច (A708); reset អាចឱ្យ Refresh ចាស់មានលេខដូចការប្តូរថ្មី ហើយសរសេរផ្លូវចាស់ជាន់ · ជាលេខ គ្មានទិន្នន័យឬសោ',
     extendTargetId: 'key id only, modal blanked on logout',
+    secureKeyReadsActive: 'ចំនួនការអាន inspect ដែលកំពុងហោះ (លេខរាប់ គ្មានទិន្នន័យ) — readSecureKey() ដកវាវិញក្នុង finally ៖ reset ពេលចាកចេញ អាចឲ្យគណនីបន្ទាប់អានលើស ៤ ក្នុងពេលតែមួយ',
+    keyListRenderTimer: 'timer គូរបញ្ជី Key ឡើងវិញក្នុង 250ms ៖ បាញ់ហើយដាក់ខ្លួនវា null ជានិច្ច ហើយ renderKeyListQuiet() មិនគូរពេលចាកចេញ',
     serverTimeSyncWaiters: 'each waiter has its own timeout and an idempotent finish(); never blocks',
     serverTimeSynced: 'clock sync flag, not user data',
     isDatabaseInitialized: 'boolean ថា SDK ចាប់ផ្ដើមរួច ៖ ZoeKeyGen ប្រើការភ្ជាប់ដដែលរហូតបិទទំព័រ ចូលម្ដងទៀតមិនចាប់ផ្ដើមវាឡើងវិញ',

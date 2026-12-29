@@ -2,7 +2,7 @@
 
 ឧបករណ៍នេះធ្វើជំនួសអ្នកនូវការងារដែលធ្លាប់ចុចដោយដៃក្នុង Firebase Console រាល់ពេលមាន
 អតិថិជនថ្មី ៖ **បង្កើត Project · Realtime Database · ដំឡើង Security Rules · បិទការចុះឈ្មោះ
-សាធារណៈ · បង្កើតគណនី Login របស់បុគ្គលិក** ហើយបញ្ចប់ដោយ **វាស់សុវត្ថិភាពពិត** និងបញ្ចេញ
+សាធារណៈ · កំណត់របៀប 🔄 ស្តារ · បង្កើតគណនី Login របស់បុគ្គលិក** ហើយបញ្ចប់ដោយ **វាស់សុវត្ថិភាពពិត** និងបញ្ចេញ
 Firebase config (បូក Setup Link បើអ្នកចង់)។
 
 ✅ **ឥតគិតថ្លៃ** ៖ អតិថិជននីមួយៗនៅតែមាន Firebase Project **ផ្ទាល់ខ្លួន** លើគម្រោង **Spark**
@@ -13,7 +13,7 @@ Firebase config (បូក Setup Link បើអ្នកចង់)។
 
 ## កំណែ
 
-ឧបករណ៍មូលដ្ឋាន **1.0.2** — **មិន deploy ទេ** ហើយវា **មិនប៉ះ `APP_VERSION` ឬ `CACHE_VERSION` របស់ PWA
+ឧបករណ៍មូលដ្ឋាន **1.0.3** — **មិន deploy ទេ** ហើយវា **មិនប៉ះ `APP_VERSION` ឬ `CACHE_VERSION` របស់ PWA
 ណាមួយឡើយ**។ វាពឹងលើ **`firebase-tools` 16.0.1** (Firebase CLI ផ្លូវការរបស់ Google) ដែលចាក់សោកំណែ
 **ពិតប្រាកដ** ក្នុង [`package.json`](package.json) និង [`package-lock.json`](package-lock.json)
 របស់ថតនេះ។ ⛔ ការឡើងកំណែ `firebase-tools` ត្រូវរត់ checker `firebase-provision-test`
@@ -29,7 +29,7 @@ CLI បច្ចុប្បន្នប្រើ `chokidar` ដែលទទួ�
 | `new-customer.cmd` | អតិថិជនថ្មី ៖ បង្កើតគ្រប់យ៉ាង ➜ វាស់សុវត្ថិភាព ➜ បង្ហាញ config · ពាក្យសម្ងាត់ |
 | `deploy-rules.cmd` | ដំឡើង `firebase-database.rules.min.json` (ឯកសារ Publish ដែលដេរីវេពី `firebase-database.rules.json`) ទៅ **អតិថិជនទាំងអស់** ក្នុងពេលតែមួយ រួចវាស់ឡើងវិញ |
 | `node provision.js user …` | បន្ថែមបុគ្គលិក ឬកំណត់ពាក្យសម្ងាត់ថ្មី (`--reset`) |
-| `node provision.js verify …` | អាន settings/rules និងសាកសុវត្ថិភាព Project មួយ ឬទាំងអស់; sign-up probe អាចបង្កើតគណនីសាកល្បងបើ sign-up នៅបើក ហើយព្យាយាមលុបវាវិញ |
+| `node provision.js verify …` | អាន settings/rules · រាយ Project ដែលខ្វះ policy ស្តារ ឬ `scope` មិនត្រូវ (មិនកែវាទេ) · និងសាកសុវត្ថិភាព Project មួយ ឬទាំងអស់; sign-up probe អាចបង្កើតគណនីសាកល្បងបើ sign-up នៅបើក ហើយព្យាយាមលុបវាវិញ |
 | `node provision.js restore-policy …` | កំណត់របៀប 🔄 ស្តារ របស់អតិថិជន (`zoew_restore_policy/shop` ៖ ZTO Palm · ZTO Cookie · Sheet / គ្មាន ZTO) ដោយមិនសរសេរជាន់ការកែរបស់អ្នកផ្សេង រួចអានត្រឡប់មកវិញ |
 | `node provision.js show …` | បង្ហាញ config និង Setup Link ម្តងទៀត · ម៉ាស៊ីនដែលគ្មាន state របស់ Project នោះ ដាក់ `--branch <លេខសាខា>` ដើម្បីបង្ហាញធាតុ `FIREBASE_PROJECT_IDS` (គ្មានវា ➜ ការព្រមាន ជំនួសធាតុ) |
 | `node provision.js doctor` | ពិនិត្យឧបករណ៍ ៖ Node · `firebase-tools` · ការ Login |
@@ -43,9 +43,10 @@ CLI បច្ចុប្បន្នប្រើ `chokidar` ដែលទទួ�
 4. **Web App** ឈ្មោះ `ZoeW`
 5. **Realtime Database** លំនាំដើម (តំបន់ `asia-southeast1` = សិង្ហបុរី)
 6. **Security Rules** ពី `firebase-database.rules.min.json` របស់ repo ➜ អានត្រឡប់មកវិញ ហើយប្រៀបធៀប
-7. **Authentication** ៖ បើក Email/Password · **បិទ «Enable create (sign-up)»** · **បិទ «Enable delete»** ·
+7. **របៀប 🔄 ស្តារ** (`zoew_restore_policy/shop`) តាម `--restore-mode` ➜ អានត្រឡប់មកវិញ ហើយប្រៀបធៀប។ Database ដែលមាន policy រួច ➜ រក្សាទុកដដែល ហើយប្រាប់ក្នុង `note`
+8. **Authentication** ៖ បើក Email/Password · **បិទ «Enable create (sign-up)»** · **បិទ «Enable delete»** ·
    បើក Email enumeration protection (ស្រេចចិត្ត ៖ បើ Google មិនទទួលវាលនេះ វារាយ `SKIP` ហើយការបិទ sign-up នៅតែអនុវត្ត)
-8. **គណនីបុគ្គលិក** `<ឈ្មោះ>@zoew<លេខសាខា>.com` ជាមួយពាក្យសម្ងាត់ចៃដន្យ ១៤ តួ
+9. **គណនីបុគ្គលិក** `<ឈ្មោះ>@zoew<លេខសាខា>.com` ជាមួយពាក្យសម្ងាត់ចៃដន្យ ១៤ តួ
 
 បន្ទាប់មកវា **វាស់សុវត្ថិភាពដោយផ្ទាល់** ដូចអ្នកវាយប្រហារនឹងធ្វើ ៖
 
@@ -55,6 +56,7 @@ CLI បច្ចុប្បន្នប្រើ `chokidar` ដែលទទួ�
 | **ចុះឈ្មោះដោយ apiKey សាធារណៈ** | ត្រូវបដិសេធ (`ADMIN_ONLY_OPERATION`) — បើចុះឈ្មោះបាន វាលុបគណនីសាកល្បងនោះ ហើយរាយ **FAIL** |
 | Security Rules លើ Database | ដូច `firebase-database.rules.min.json` បេះបិទ |
 | អានទិន្នន័យដោយគ្មាន Login | ត្រូវបដិសេធ |
+| របៀប 🔄 ស្តារ (អានតែប៉ុណ្ណោះ) | មាន policy ត្រឹមត្រូវ · `scope` = URL Database របស់ Project នេះ · សាខាត្រូវគ្នា |
 | Login របស់បុគ្គលិកដែលទើបបង្កើត | ចូលបាន |
 | អានទិន្នន័យក្រោយ Login | អានបាន (App ដើរ) |
 
@@ -75,13 +77,14 @@ CLI បច្ចុប្បន្នប្រើ `chokidar` ដែលទទួ�
 បើក Command Prompt ក្នុងថតនេះ រួចវាយ ៖
 
 ```bat
-new-customer.cmd --branch 881859 --user sok,chan --app-url https://<ZoeW-site-របស់អ្នក>.netlify.app
+new-customer.cmd --branch 881859 --user sok,chan --restore-mode palm --app-url https://<ZoeW-site-របស់អ្នក>.netlify.app
 ```
 
 - `--branch` ៖ លេខសាខា ZTO (លេខឡាតាំង ១ ដល់ ៣២ ខ្ទង់) ➜ អ៊ីមែល `sok@zoew881859.com` · `chan@zoew881859.com`
 - `--user` ៖ ឈ្មោះបុគ្គលិក (បំបែកដោយ comma) ឬអ៊ីមែលពេញ
+- `--restore-mode` ៖ `palm` (ZTO Palm) · `cookie` (ZTO Cookie) · `local` (Sheet / គ្មាន ZTO) ➜ គ្មានវា ឧបករណ៍សួរមុនបង្កើតអ្វីទាំងអស់
 - `--app-url` ៖ ដាក់ **ម្តងគត់** ➜ ឧបករណ៍ចងចាំ ហើយបង្ហាញ **Setup Link** រាល់អតិថិជន
-- ចុចពីរដងលើ `new-customer.cmd` ដោយគ្មានអ្វីក៏បាន ➜ វាសួរលេខសាខា និងឈ្មោះបុគ្គលិក
+- ចុចពីរដងលើ `new-customer.cmd` ដោយគ្មានអ្វីក៏បាន ➜ វាសួរលេខសាខា ឈ្មោះបុគ្គលិក និងរបៀបស្តារ
 
 ពេល Server បញ្ជាក់ថាបង្កើតគណនីបុគ្គលិកម្នាក់រួច វាបង្ហាញ **អ៊ីមែល និងពាក្យសម្ងាត់** ភ្លាម មុនបន្តគណនីបន្ទាប់។ នៅចុងបញ្ចប់ វាបង្ហាញ Firebase config · Setup Link និងលទ្ធផលផ្ទៀងផ្ទាត់។ ការបង្ហាញពាក្យសម្ងាត់មិនមែនជាភស្តុតាងថាការរៀបចំទាំងមូលឆ្លងការផ្ទៀងផ្ទាត់ទេ។
 ⛔ **ពាក្យសម្ងាត់បង្ហាញតែម្តងគត់ ហើយមិនរក្សាទុកក្នុងឯកសារណាទេ** ➜ ចម្លងវាមុនបិទបង្អួច។
@@ -116,7 +119,7 @@ deploy-rules.cmd
 
 ### កំណត់ការស្តាររបស់អតិថិជន (🔄 ស្តារ)
 
-App បើក 🔄 ស្តារ លុះត្រាតែ Database មាន `zoew_restore_policy/shop` ត្រឹមត្រូវ (App · ក្បួន Rules មិនអនុញ្ញាតឲ្យសរសេរវាទេ) ៖
+App បើក 🔄 ស្តារ លុះត្រាតែ Database មាន `zoew_restore_policy/shop` ត្រឹមត្រូវ (App · ក្បួន Rules មិនអនុញ្ញាតឲ្យសរសេរវាទេ)។ `new` កំណត់វាម្តងសម្រាប់ Project ដែលមិនទាន់មាន; ប្តូររបៀប ឬជួសជុលតាម ៖
 
 ```bat
 node provision.js restore-policy --project zoew-881859 --mode palm --yes
@@ -135,7 +138,7 @@ Netlify ក៏ត្រូវការ target របស់ Project នេះដ�
 ដើម្បីឲ្យ `deploy-rules.cmd` ស្គាល់វា និងចាក់សោ sign-up លើវាដែរ ៖
 
 ```bat
-node provision.js new --project-id <project-id-ចាស់> --branch 881859 --adopt
+node provision.js new --project-id <project-id-ចាស់> --branch 881859 --restore-mode palm --adopt
 ```
 
 ⛔ `--adopt` ត្រូវការ ព្រោះ Project នោះមានរួច ៖ ឧបករណ៍មិនយក Project ដែលមានស្រាប់ដោយស្ងាត់ទេ។
@@ -151,6 +154,7 @@ node provision.js new --project-id <project-id-ចាស់> --branch 881859 --a
 | `timed out` | ការងារអាចនៅតែចប់ខាង Google ➜ រត់ពាក្យបញ្ជាដដែលម្តងទៀត |
 | `[FAIL] public sign-up blocked` | sign-up នៅបើក ➜ Console ➜ Authentication ➜ Settings ➜ User actions ➜ ដកធីក **Enable create (sign-up)** ➜ `verify` ម្តងទៀត |
 | `[FAIL] database rules` | `node provision.js rules --project <id>` |
+| `[FAIL] restore policy` | `node provision.js restore-policy --project <id> --mode palm` (ឬ `cookie` · `local`) |
 
 ឯកសារ `state/` ក្នុងថតនេះកត់ Project ដែលឧបករណ៍ស្គាល់ (ដើម្បីបន្តការងារ និង `--all`) ⛔ កុំលុបវា។
 

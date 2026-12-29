@@ -74,7 +74,7 @@ describe('ទំព័រដើម', () => {
     it('ហាងជិតផុត · Key ជិតផុត · ហាងដែលមិនទាន់កំណត់ការស្តារ ➜ រាយតាមអ្វីផុតមុន · ហាងបិទ និង Key ផុតរួចមិនរំខាន', () => {
         signIn();
         expect([text('kgHomeShopText'), text('kgHomeKeyText'), text('kgHomeLiveText'), hidden('kgHomeLiveText'), hidden('kgLiveCard')])
-            .toEqual(['៥ ហាង · ៣ សកម្ម', '៤ Key · អតិថិជន Firebase', '១ ហាងកំពុងប្រើឥឡូវ', false, false]);
+            .toEqual(['៥ ហាង · ៣ សកម្ម', '៤ Key · អតិថិជន Firebase · ១ មិនទាន់ផ្ទៀង', '១ ហាងកំពុងប្រើឥឡូវ', false, false]);
         expect(rows('kgAttentionList')).toEqual([
             ['ហាងគ', 'ផុតកំណត់ ៣ ថ្ងៃមុន (' + date(NOW - 3 * DAY) + ')', 'shop', 't-past', 'sb-extend'],
             ['ហាងខ', 'ផុតក្នុង ២ ថ្ងៃ (' + date(NOW + 2 * DAY) + ')', 'shop', 't-soon', 'sb-extend'],

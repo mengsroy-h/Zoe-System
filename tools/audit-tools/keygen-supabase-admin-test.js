@@ -91,8 +91,8 @@ const HELPER_FNS = [...['keygenIdleStamp', 'keygenIdleElapsed', 'getTrustedServe
     'safeStoreSet', 'lookupSetupBaseUrl', 'escapeHtml', 'copySensitiveText', 'showLoginModalWithPrefill', 'makeQrCode', 'renderQrInto',
     'downloadQrPng', 'saveQrImage', 'seatMetaText',
     // បញ្ជីហាងជាកាត ៖ helper ស្រង់តែពេលមាន ➜ tree មុនកែ (តារាង) នៅវាស់ឥរិយាបថបាន ហើយការអះអាងខាងក្រោមធ្លាក់ពិត (មិនគាំងពេលស្រង់)
-    ...['khmerNumber', 'kgSearchText', 'kgDateText', 'kgDaysLeftText', 'kgSetFilterChips', 'kgAgoText'].filter(n => decls.has(n))];
-const HELPER_VARS = ['SETUP_LINK_URL_KEY', 'QR_MAX_MODULES', 'lookupSetupGeneration', 'secureKeySetup', ...['KG_SOON_MS', 'kgOpenItems'].filter(n => decls.has(n))];
+    ...['khmerNumber', 'kgSearchText', 'kgDateText', 'kgDaysLeftText', 'kgSetFilterChips', 'kgAgoText', 'dropSecureKeyStore'].filter(n => decls.has(n))];
+const HELPER_VARS = ['SETUP_LINK_URL_KEY', 'QR_MAX_MODULES', 'lookupSetupGeneration', 'secureKeySetup', ...['KG_SOON_MS', 'kgOpenItems', 'secureKeyStore'].filter(n => decls.has(n))];
 const REQUIRED_SB = ['sbAdminConfigProblem', 'sbAdminLogin', 'sbAdminLogout', 'sbAdminReset', 'sbAdminRefresh', 'renderSbTenantList', 'sbCreateTenant',
     'sbTenantAction', 'sbIssueInvite', 'sbIssueResetCode', 'copySbInviteLink', 'copySbInviteCode', 'copySbResetCode', 'restoreSbAdminConfig'];
 const missing = REQUIRED_SB.filter((n) => SB_FN_NAMES.indexOf(n) === -1)

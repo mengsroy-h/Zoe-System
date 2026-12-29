@@ -21,7 +21,7 @@ function fixture() {
     hasUncopiedKeypair: () => false, lockKeygenSession() {}, logoutApp: () => calls.push('logout'),
     sbAdminReset() {}, sbAdminRevoke: () => calls.push('revoke'), showToast: text => toasts.push(text) });
   const names = ['elapsedSince', 'keygenIdleStamp', 'keygenIdleElapsed', 'SIGNING_KEY_IDLE_MS', 'KEYGEN_IDLE_LOGOUT_MS', 'SB_ADMIN_IDLE_MS',
-    'expireIdleSigningKey', 'expireIdleKeygenSession', 'expireIdleSbAdmin', 'noteSigningKeyActivity', 'noteKeygenActivity', 'sbAdminActivity', 'khmerMinutes'];
+    'expireIdleSigningKey', 'expireIdleKeygenSession', 'expireIdleSbAdmin', 'noteSigningKeyActivity', 'noteKeygenActivity', 'sbAdminActivity', 'khmerMinutes', 'secureKeyStore', 'dropSecureKeyStore'];
   vm.runInContext(names.filter(name => declarations.has(name)).map(name => declarations.get(name)).join('\n') + `
     var signingPrivateKeyJwk = {synthetic:true}, signingKeySessionKey = {}, isGeneratingKey = false;
     var authButtonIsLoggedIn = true, sbAdminSession = {}, sbAdminBusy = false;

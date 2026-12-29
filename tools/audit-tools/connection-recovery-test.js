@@ -1253,6 +1253,7 @@ testToastAdmissionFixture();
         sliceFnFrom(kg, 'noteInfoListenerAlive') + '\n' +
         sliceFnFrom(kg, 'detachInfoListeners') + '\n' +
         (sliceFnFrom(kg, 'getTrustedServerNow') || '') + '\n' +
+        'function startSecureKeyReads() {}\n' +
         sliceFnFrom(kg, 'attachInfoListeners') + '\n' +
         'this.__probe = () => ({ failed: infoListenersFailed, timer: infoListenerRecoveryTimer, pending: Array.from(infoListenerFailedPaths), connected: isDatabaseConnected, offset: serverTimeOffsetMs, synced: serverTimeSynced });\n';
     try {
@@ -2047,7 +2048,8 @@ testToastAdmissionFixture();
                     'let hasEverConnectedToDatabase = false, networkJustReturned = false;',
                     'let serverTimeSynced = false, serverTimeOffsetMs = 0;',
                     'let firebaseSdkUnavailable = false, sdkUnavailableNoticeShown = false;',
-                    'let keyListSessionGeneration = 0, keyListCache = [], noticeListCache = [];',
+                    'let keyListSessionGeneration = 0, keyListCache = [], noticeListCache = [], secureKeyStore = null;',
+                    sliceFnFrom(KGINIT, 'dropSecureKeyStore') || '',
                     'const FAKE_SDK = { getApps: () => (__existingApp ? [{}] : []), initializeApp: (c) => ({ cfg: c }),',
                     '  deleteApp: () => { __log.authOffAtDelete = !!__log.oldAuthOff; __log.generationAtDelete = authGeneration; __existingApp = false; return Promise.resolve(); },',
                     '  getAuth: () => ({ currentUser: null }), getDatabase: () => ({}), goOnline() {}, goOffline() {}, off() {}, ref: () => ({}),',

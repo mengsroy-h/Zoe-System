@@ -9,7 +9,7 @@ step; App ទាំង ២ deploy ជា Netlify site។ ទិន្នន័�
 | App | តួនាទី | កំណែ |
 |---|---|---|
 | **[ZoeW](ZoeW/README.md)** | App អាជីវកម្មចម្បង — ស្កេន បញ្ចូល គ្រប់គ្រងកញ្ចប់ និងនាំចូល Excel ទៅ Sheet (web/PWA និង App Android) | `2.50.328` |
-| **[ZoeKeyGen](ZoeKeyGen/README.md)** | ឧបករណ៍អ្នកលក់ — បង្កើត និងគ្រប់គ្រង Activation Key · បង្កើតហាង Supabase និងកូដអញ្ជើញ | `2.25.5` |
+| **[ZoeKeyGen](ZoeKeyGen/README.md)** | ឧបករណ៍អ្នកលក់ — បង្កើត និងគ្រប់គ្រង Activation Key · បង្កើតហាង Supabase និងកូដអញ្ជើញ | `2.25.6` |
 
 > 📖 ឯកសារនេះសរសេរតែ **កំណែ · មុខងារ · របៀបប្រើប្រាស់ · ប្រព័ន្ធសុវត្ថិភាព ·
 > អាជ្ញាប័ណ្ណ**។ ប្រវត្តិកំហុស និងហេតុផលនៃការសម្រេចនីមួយៗ ស្ថិតក្នុង
@@ -115,7 +115,7 @@ Rules **អាជីវកម្ម** ទៅអតិថិជនទាំងអ
 
 **អតិថិជនថ្មីដែលជ្រើស Firebase** ត្រូវការ Firebase Project ផ្ទាល់ខ្លួន ៖ អ្នកលក់រត់
 [`tools/firebase-provision/new-customer.cmd`](tools/firebase-provision/README-KH.md) ➜ Project · Database ·
-Rules · ការបិទ sign-up · គណនីបុគ្គលិក បង្កើតដោយពាក្យបញ្ជាតែមួយ ហើយវាបង្ហាញ Firebase Config / Setup Link សម្រាប់ជំហានទី ១។
+Rules · ការបិទ sign-up · របៀបស្តារ · គណនីបុគ្គលិក បង្កើតដោយពាក្យបញ្ជាតែមួយ ហើយវាបង្ហាញ Firebase Config / Setup Link សម្រាប់ជំហានទី ១។
 
 1. បើក URL របស់ site ➜ បញ្ចូល **Firebase Config** ៖ ⚙️ របា Slide ➜ Config។ ឬលឿនជាង — បើក
    **Setup Link / QR** ដែលចេញពី ZoeKeyGen ➜ Config បំពេញស្វ័យប្រវត្តិ

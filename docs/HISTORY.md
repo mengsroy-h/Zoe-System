@@ -102,11 +102,27 @@
 - **Palm protocol ក្នុងប្រវត្តិ git — មិនកំពុងអនុវត្ត**៖ replacement bundle មិនទាន់ផ្ទៀងថាប្រើបាន ហើយមិនមាន rewrite/force-push ក្នុងការងារនេះ។ មុនបន្ត ត្រូវសំណើថ្មីពីម្ចាស់ និង candidate ដែលគ្រប head ចុងក្រោយ ព្រមទាំងផ្ទៀង refs/tree/diff និង exact leases ដើម្បីរក្សា production និង release ចាស់។ GitHub hidden PR refs/cache នៅត្រូវ provider ដោះស្រាយដាច់ដោយឡែក។
 - **សមត្ថភាព — ការសម្រេចម្ចាស់**៖ ពេលអ្នកប្រើកើន ហើយ Firebase · Supabase ឬ Netlify ពេញ ឬមានបន្ទុកច្រើន ម្ចាស់ប្ដូរទៅគម្រោងបង់ប្រាក់ (Blaze · Pro · credit); បច្ចុប្បន្នធ្វើតែភាពត្រឹមត្រូវ គ្មានការប្ដូរកូដដើម្បីសន្សំ egress ឬ invocation។ នៅបើក ៖ ឧបករណ៍ចុះឈ្មោះ Push ជិត ៥០០០ ➜ ម្ចាស់ដាក់ env `PUSH_SUBS_TOTAL_MAX` (≤ ១០០០០០) ហើយ Deploy (`?op=config` ➜ `subsMax`) · ការអានកញ្ចប់បើកម៉ោងម្តង (ត្រូវការសម្រាប់ការរកឃើញស្កេនត្រឡប់ Palm) និងជម្រើស leader សាខា នៅដដែលតាមការសម្រេចនេះ (តំបន់ LOCK)។
 - **2.50.275 លើសេវាពិត**៖ Firebase hosted ៖ បើក App ➜ DevTools Network ឃើញ listener ចំណូល/«យករួច» ប្រចាំថ្ងៃទាញតែ ៣ ខែ · បើកស្ថិតិប្រចាំថ្ងៃ ឬរបាយការណ៍ខែចាស់ ➜ «⏳» រួចលេខពេញ · Supabase ៖ អេក្រង់ដដែល («⏳» រួចលេខពេញ · adapter នៅទាញឯកសារហាងទាំងអស់ដូចមុន ➜ មិនមែនការសន្សំការទាញ) · Netlify ពិត ៖ គណនី ZoeW គ្មានលេខសាខា + ZTO Login (Palm) ➜ សារ «សូមប្រាប់អ្នកលក់ឲ្យកំណត់លេខសាខា» ហើយ Login នៅរក្សាទុក។
+- **🔐 ZoeKeyGen 2.25.6 (A1039 · A1040)**៖ Load Signing Key ➜ «សកម្ម» · «ជិតផុត» ត្រូវនឹង Server · រត់ `node provision.js verify --all`។
 - **📜 លក្ខខណ្ឌប្រើប្រាស់ (2.50.282 · 2.50.301)**៖ iPhone និង Android ពិត ៖ ឧបករណ៍ថ្មី ឬ update ➜ ផ្ទាំងលក្ខខណ្ឌមុន Login · រមូរដល់ចប់ ➜ «យល់ព្រម» ➜ App boot · «មិនយល់ព្រម» ➜ «ចាកចេញ» (APK បង្រួម) · APK ៖ Back ➜ បិទសំណួរ ឬបង្រួម · បើកម្តងទៀត ➜ ផ្ទាំងបង្ហាញម្តងទៀត · ក្រោយយល់ព្រម បើក App លែងឃើញ · Dark mode អានបាន ទាំងម៉ោង និងថ្ម។
 - **ការផ្ទេរ backend តាមជម្រើស**៖ `tools/supabase-migrate/` ប្រើតែពេលអតិថិជន Firebase ចង់ប្ដូរ ហើយត្រូវ dry-run មុន។
 - **Strict mode សកល**៖ ឯកសារជាប់សោ ១២ (ZTO ៧ · កាយវិការ និងរមូរ ៥) និង `src/sw` នៅមិនទាន់ឆ្លង type តឹង ➜ ការដាក់ type លើឯកសារជាប់សោត្រូវការសំណើម្ចាស់គម្រោង មុនបើក global flags។ តំបន់ LOCK គោរពលក្ខខណ្ឌឧបករណ៍ពិតតាម [CLAUDE](../CLAUDE.md); មើល [ផែនការ TypeScript](zoew/TYPESCRIPT.md#២-ផ្លូវតឹងបន្តិចម្តងៗ)។
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
+
+### ZoeKeyGen [2.25.6] — 2026-12-29 · 🔐 Key សុវត្ថិភាពរាប់ និងរំលឹកតាមស្ថានភាពពិត · 🔄 Firebase ថ្មីមានរបៀបស្តារភ្លាម (A1039 · A1040)
+
+**ZoeKeyGen** (`zoekeygen-v177` ➜ `zoekeygen-v178`)។ ⛔ **ZoeW មិនប្រែ**។ គ្មាន rules · SQL · env · Function។ ឧបករណ៍ `tools/firebase-provision` ឡើងទៅ `1.0.3`។
+
+- **`ZoeKeyGen/app.js`** ៖ `keyRowTruth()` ជាប្រភពតែមួយសម្រាប់ចំនួន តម្រង ស្លាក ការរំលឹកលើទំព័រដើម និងថ្ងៃផុតក្នុងប្រអប់ពន្យារ (A1039)។
+- **`ZoeKeyGen/index.html`** ៖ តម្រងថ្មី «មិនទាន់ផ្ទៀង» · ប៊ូតុង 🔄 អានស្ថានភាព Key សុវត្ថិភាពឡើងវិញ។
+- **`tools/firebase-provision/provision.js`** ៖ `new` សួររបៀបស្តារ ហើយសរសេរ `zoew_restore_policy` · `verify` រាយ Project ដែលខ្វះ ឬមិនត្រូវ (A1040)។
+
+#### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
+
+- «សកម្ម» «ជិតផុត» និង «បិទ/ផុត» រាប់ Key សុវត្ថិភាពតាម Server ក្រោយ Load Signing Key។ មុននោះ ឬអានមិនបាន ➜ «មិនទាន់ផ្ទៀង» ជាមួយមូលហេតុ។
+- ទំព័រដើមរំលឹក Key សុវត្ថិភាពដែលជិតផុត ហើយ «⏳ បន្ថែម» ផ្ញើតាមផ្លូវ Key សុវត្ថិភាព។
+- អ្នកយាម ៖ `keygen-secure-states.test.ts` (ថ្មី) · `keygen-key-list.test.ts` · `keygen-home-page.test.ts` · `firebase-provision-test`។
+- **ធ្វើដោយដៃ** ៖ (១) ទាញកូដថ្មី ហើយរត់ `setup.cmd` ក្នុង `tools/firebase-provision` ➜ `node provision.js verify --all` ➜ Project ណា `[FAIL] restore policy` ត្រូវរត់ `restore-policy` ដែលវាបង្ហាញ (២) អតិថិជនថ្មីបន្ថែម `--restore-mode palm`, `cookie` ឬ `local` (ឬឆ្លើយពេលវាសួរ)។
 
 ### ZoeW [2.50.328] — 2026-12-29 · 🧹 ច្បាប់លុយ និងសេវាកម្មលែង import ឡើងលើ (ឥរិយាបថ App មិនប្តូរ)
 
@@ -1170,6 +1186,15 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
 
+### 2026-12-29 · សំណើម្ចាស់គម្រោង ៖ Key សុវត្ថិភាពរាប់មិនត្រូវ និង Firebase ថ្មីគ្មានរបៀបស្តារ (ZoeKeyGen 2.25.6 · A1039 · A1040)
+
+- **A1039 · ZoeKeyGen មិនរាប់ Key សុវត្ថិភាព (Medium)**៖ `keyRowCategory()` ត្រឡប់ `'secure'` សម្រាប់ `seatProtocol` 2 ហើយ Key ថ្មីទាំងអស់ជាប្រភេទនេះ ➜ «សកម្ម» ០ ជានិច្ច គ្មានការរំលឹកពេលជិតផុត ហើយទំព័រដើមប្រាប់ «✅ មិនទាន់មានអ្វីត្រូវធ្វើ»។ កែ ៖ អាន `inspect` ចុះហត្ថលេខា ម្តងមិនលើស ៤ ក្រោយបញ្ជីបង្ហាញរួច ហើយចាំក្នុងឃ្លាំងដែលចងនឹងគណនី Project និង Signing Key។
+  - **ការកែដែលគ្មានចម្លើយ** ៖ Server អាចសរសេរបានដល់ម៉ោងផុតរបស់ពាក្យបញ្ជា (៤៥ វិនាទី) ➜ អានភ្លាមអាចឃើញស្ថានភាពចាស់។ Key នៅ «រង់ចាំបញ្ជាក់ការកែ» ហើយអានវិញក្រោយម៉ោងនោះ + ៥ វិនាទី។
+  - **ការគូរឡើងវិញ** ៖ ចម្លើយច្រើនគូរម្តងក្នុង ២៥០ ms · កំពុងចុច ➜ រង់ចាំលែង · focus នៅប៊ូតុងដដែល។
+  - **លេខវាស់** ៖ តេស្ត ១៤ ធ្លាក់ទាំង ១៤ លើ 2.25.5 ហើយឆ្លងលើ 2.25.6។
+- **A1040 · `provision.js new` មិនសរសេរ `zoew_restore_policy` (Medium)**៖ ហាង Firebase ថ្មីឃើញ 🔒 ពេលស្តារ រហូតដល់អ្នកលក់ចាំរត់ `restore-policy` ហើយ `verify` មិនប្រាប់ថាខ្វះ។ កែ ៖ ជំហាន `restore` ក្រោយ rules ប្រើការសរសេរដដែល (ETag ➜ អានត្រឡប់ ➜ កត់) · មាន policy រួច ➜ រក្សាទុក ទោះខូច · ចម្លើយបាត់ ➜ រត់ម្តងទៀតស្គាល់ policy ដែលបានចូល។ `verify` ប្រើលក្ខខណ្ឌដែល App ទទួល បូកសាខារបស់ Project។
+  - **លេខវាស់** ៖ `firebase-provision-test` ធ្លាក់ ១៥ ចំណុចលើកូដចាស់ · mutation ថ្មី ៤ ក្រហមទាំង ៤។
+
 ### 2026-12-29 · សំណើម្ចាស់គម្រោង ៖ កាត់ import ពីច្បាប់លុយ និងសេវាកម្មឡើងលើ (ZoeW 2.50.328)
 
 - **លេខវាស់** ៖ `src/domain` ១៨ គូឯកសារ (៣៦ ឈ្មោះ) ➜ ០ · `src/services` ៦៥ ➜ ៦ (១០ ឈ្មោះ) · វង់ជុំរត់ពិតធំបំផុត ១២០ ➜ ៧៧ ឯកសារ (នៅក្នុង `src/features`) · វង់ជុំបន្ទាប់ ៣៤ នៅក្នុង domain និង services ខ្លួនឯង។
@@ -2218,7 +2243,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `field-shape-test` | — | ផ្នែក ១ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `firebase-backup-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៩ |
 | `firebase-config-paste-test` | ផ្នែក ២ | ផ្នែក ៣ · ផ្នែក ៧ |
-| `firebase-provision-test` | ផ្នែក ២ | ផ្នែក ៧ · ផ្នែក ៩ |
+| `firebase-provision-test` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៧ · ផ្នែក ៩ |
 | `fluid-type-focus-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `function-surface-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ៤ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `gesture-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
@@ -2545,10 +2570,13 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/keygen-auth-recovery-owner.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/keygen-calendar.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/keygen-connection-recovery.test.ts` | ផ្នែក ២ | — |
+| `tools/audit-tools/zoew/tests/keygen-home-page.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/keygen-invite-zto-link.test.ts` | — | ផ្នែក ៨ |
+| `tools/audit-tools/zoew/tests/keygen-key-list.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/keygen-login-ownership.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/keygen-sb-lock-ownership-fixes.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/keygen-secure-inventory.test.ts` | — | ផ្នែក ៨ |
+| `tools/audit-tools/zoew/tests/keygen-secure-states.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/keygen-setup-link-output.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/keygen-supabase-code-output.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/label-printer.test.ts` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |

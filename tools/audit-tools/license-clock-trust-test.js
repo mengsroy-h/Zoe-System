@@ -65,7 +65,7 @@ function sliceFn(src, name) {
 const STUBBED = new Set([
     'clearInfoListenerRecovery', 'clearReconnectWatchdog', 'retryFailedDbListenersNow',
     'flushPendingHistoryPatches', 'flushPendingRegistryReleases', 'scheduleReconnectWatchdog', 'renderConnectionStatus',
-    'handleInfoListenerError', 'retryPendingRoleCheck', 'runSessionExpiryCheck', 'resumePriceOperations', 'remindUnfinishedRestoresSoon', 'forceDatabaseReconnect', 'retryPendingActivation', 'onValue', 'off', 'val',
+    'handleInfoListenerError', 'retryPendingRoleCheck', 'runSessionExpiryCheck', 'resumePriceOperations', 'remindUnfinishedRestoresSoon', 'forceDatabaseReconnect', 'retryPendingActivation', 'startSecureKeyReads', 'onValue', 'off', 'val',
     'setServerTimeOffset', 'splice', 'forEach', 'catch', 'then', 'get'
 ]);
 
@@ -198,6 +198,7 @@ function buildEnv(app, opts) {
         function resumePriceOperations() {}
         function remindUnfinishedRestoresSoon() {}
         function forceDatabaseReconnect() {}
+        function startSecureKeyReads() {}
         ${collectHelpers(appSrc, body, moduleNames)}
         ${body}
         globalThis.__drive = (connected, offsetValue, offsetOnly) => {

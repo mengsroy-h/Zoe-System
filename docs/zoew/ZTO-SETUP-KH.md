@@ -479,7 +479,7 @@ Firebase Console ➜ **Authentication ➜ Settings ➜ User actions** ៖
 រួចចុច **Save**។
 
 ✅ Project ដែលបង្កើតដោយ [`tools/firebase-provision/`](../../tools/firebase-provision/README-KH.md) ត្រូវបានចាក់សោរួច
-ហើយ **វាស់** ដោយការសាកចុះឈ្មោះពិត ➜ Project ចាស់ ៖ `node provision.js new --project-id <id> --branch <សាខា> --adopt`។
+ហើយ **វាស់** ដោយការសាកចុះឈ្មោះពិត ➜ Project ចាស់ ៖ `node provision.js new --project-id <id> --branch <សាខា> --restore-mode palm|cookie|local --adopt`។
 
 > ⛔ **ហេតុអ្វីវាចាំបាច់** ៖ `apiKey` ចែកទៅគ្រប់ឧបករណ៍តាម Setup Link/QR ➜
 > បើ sign-up បើកចំហ អ្នកណាក៏បង្កើត `x@zoew<សាខា>.com` ដោយខ្លួនឯងបាន។
@@ -626,7 +626,7 @@ where p.mode in ('palm', 'cookie', 'local');
 
 ហាងគ្មាន policy ឃើញ «🔒 ហាងនេះមិនទាន់មានការកំណត់ស្តារ … សូមឱ្យអ្នកគ្រប់គ្រងកំណត់វាជាមុន» ពេលចុច 🔄 ស្តារ។ សាកលើកញ្ចប់សាកល្បងមួយ ៖ លុប ➜ 🔄 ស្តារ ពីឧបករណ៍ដែលភ្ជាប់ ZTO Lookup ➜ ត្រលប់ក្នុង history; កញ្ចប់ «យករួច» ក្នុងហាង Palm នៅ 🔒 ជានិច្ច។
 
-**Firebase**៖ policy របស់ Project នីមួយៗកំណត់ដោយ `node provision.js restore-policy --project <project-id> --mode palm|cookie|local --yes` (ក្នុង [`tools/firebase-provision/`](../../tools/firebase-provision/README-KH.md)) ៖ scope = URL Database (origin) · branch = សាខារបស់ Project · epoch កើន ១ ដោយមិនសរសេរជាន់ការកែរបស់អ្នកផ្សេង។ ផ្ទៀង Project/RTDB instance និងការបិទ self-signup មុនកំណត់ `FIREBASE_PROJECT_IDS` ជា project→branch binding។ ក្នុង Netlify អាចដាក់ secret `ZOE_ZTO_RESTORE_FIREBASE_TARGET_<PROJECT_ID>` ដោយប្ដូរ project ID ជាអក្សរធំ និង `-` ជា `_`; តម្លៃជា JSON ដែលមានតែ `databaseURL` និង `serviceAccount` របស់គម្រោងនោះ។ Service account ត្រូវមាន project ID ត្រូវគ្នា និងសិទ្ធិ Auth read/RTDB ដែលចាំបាច់។ Legacy target តែមួយអាចប្រើ `ZOE_ZTO_RESTORE_FIREBASE_DATABASE_URL` និង `FCM_SERVICE_ACCOUNT` ដែលត្រូវ project ដដែល។ Target ខុស/បាត់ ឬ project មិនមាន branch binding ត្រូវ HOLD; គ្មាន fallback ទៅគម្រោងផ្សេង។ ផ្លូវនេះរត់ក្នុង Netlify ដូច្នេះមិនទាមទារ Firebase Cloud Functions/Blaze ទេ។ ចំនួន target ដែលដាក់បានត្រូវគោរពកម្រិត env/secret storage របស់ deployment; នេះមិនមែនការធានាសមត្ថភាពរាប់រយហាងទេ។
+**Firebase**៖ `new` របស់ឧបករណ៍ខាងក្រោមកំណត់ policy ពេលបង្កើត Project (`--restore-mode`) · `verify` រាយ Project ដែលខ្វះ ឬ scope មិនត្រូវ · ប្តូរវាដោយ `node provision.js restore-policy --project <project-id> --mode palm|cookie|local --yes` (ក្នុង [`tools/firebase-provision/`](../../tools/firebase-provision/README-KH.md)) ៖ scope = URL Database (origin) · branch = សាខារបស់ Project · epoch កើន ១ ដោយមិនសរសេរជាន់ការកែរបស់អ្នកផ្សេង។ ផ្ទៀង Project/RTDB instance និងការបិទ self-signup មុនកំណត់ `FIREBASE_PROJECT_IDS` ជា project→branch binding។ ក្នុង Netlify អាចដាក់ secret `ZOE_ZTO_RESTORE_FIREBASE_TARGET_<PROJECT_ID>` ដោយប្ដូរ project ID ជាអក្សរធំ និង `-` ជា `_`; តម្លៃជា JSON ដែលមានតែ `databaseURL` និង `serviceAccount` របស់គម្រោងនោះ។ Service account ត្រូវមាន project ID ត្រូវគ្នា និងសិទ្ធិ Auth read/RTDB ដែលចាំបាច់។ Legacy target តែមួយអាចប្រើ `ZOE_ZTO_RESTORE_FIREBASE_DATABASE_URL` និង `FCM_SERVICE_ACCOUNT` ដែលត្រូវ project ដដែល។ Target ខុស/បាត់ ឬ project មិនមាន branch binding ត្រូវ HOLD; គ្មាន fallback ទៅគម្រោងផ្សេង។ ផ្លូវនេះរត់ក្នុង Netlify ដូច្នេះមិនទាមទារ Firebase Cloud Functions/Blaze ទេ។ ចំនួន target ដែលដាក់បានត្រូវគោរពកម្រិត env/secret storage របស់ deployment; នេះមិនមែនការធានាសមត្ថភាពរាប់រយហាងទេ។
 
 សម្រាប់ Deploy Preview ត្រូវកំណត់ Lookup URL ទៅ Function នៅ preview origin ដូច App; canonical production URL មិនជំនួស preview Function ទេ។ Android native ប្រើ origin `https://localhost` តាម config របស់ App។ ការប្ដូរ env ត្រូវ redeploy Function ដើម្បីមានប្រសិទ្ធភាព។
 

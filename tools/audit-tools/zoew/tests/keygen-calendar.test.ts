@@ -14,12 +14,12 @@ const fs=require('node:fs'), vm=require('node:vm');
 const root=process.argv[1], probes=JSON.parse(process.argv[2]);
 const source=fs.readFileSync(root+'/ZoeKeyGen/app.js','utf8');
 const ast=require(root+'/ZoeW/node_modules/acorn').parse(source,{ecmaVersion:'latest'});
-const names=['seatSellerContext','seatSellerRow','requireLegacySeat','routeSecureSeatLifecycle','databaseUrlOf','isFirebaseDatabaseHost','fetchWithTimeout','seatMetaText','seatDeviceLabel','escapeHtml','renderKeyList','confirmExtendKey','renderNoticeList','sbTenantState','sbListFocusKey','sbListRestoreFocus','paintSbTenantList','sbDeviceLabel','sbDevicesHtml','sbRestoreScopeBase','sbRestorePolicyOf','sbRestoreProblem','sbRestoreChangedText','sbRestoreHtml','renderSbTenantList','renderSbInviteResult','sbIssueInvite','keyRowCategory','kgSetFilterChips','kgSearchText','kgDateText','kgDaysLeftText','khmerNumber','sbTenantCategory','sbTenantMatches','kgAgoText','sbDeviceAge','sbLiveOf','sbShopActivity','sbActivityText','sbLiveDotHtml','sbActivityNow','sbClockText','renderSbLiveLegend'];
+const names=['seatSellerContext','seatSellerRow','requireLegacySeat','routeSecureSeatLifecycle','databaseUrlOf','isFirebaseDatabaseHost','fetchWithTimeout','seatMetaText','seatDeviceLabel','escapeHtml','renderKeyList','confirmExtendKey','renderNoticeList','sbTenantState','sbListFocusKey','sbListRestoreFocus','paintSbTenantList','sbDeviceLabel','sbDevicesHtml','sbRestoreScopeBase','sbRestorePolicyOf','sbRestoreProblem','sbRestoreChangedText','sbRestoreHtml','renderSbTenantList','renderSbInviteResult','sbIssueInvite','secureKeyStoreNow','isSecureKeyRow','keyRowTruth','keyRowCategory','kgSetFilterChips','kgSearchText','kgDateText','kgDaysLeftText','khmerNumber','sbTenantCategory','sbTenantMatches','kgAgoText','sbDeviceAge','sbLiveOf','sbShopActivity','sbActivityText','sbLiveDotHtml','sbActivityNow','sbClockText','renderSbLiveLegend'];
 const pieces=names.map(name=>{
  const node=ast.body.find(n=>n.type==='FunctionDeclaration'&&n.id.name===name);
  if(!node) throw Error('Missing actual source function: '+name);
  return source.slice(node.start,node.end);
-}).concat(['SB_RESTORE_MODES','KG_SOON_MS','kgOpenItems','keyListFilter','sbTenantFilter','SB_DEVICE_LIVE_MS','SB_DEVICE_RECENT_MS','SB_LIVE_LABELS'].map(name=>{
+}).concat(['SB_RESTORE_MODES','KG_SOON_MS','keyListBodyReady','secureKeyStore','kgOpenItems','keyListFilter','sbTenantFilter','SB_DEVICE_LIVE_MS','SB_DEVICE_RECENT_MS','SB_LIVE_LABELS'].map(name=>{
  const node=ast.body.find(n=>n.type==='VariableDeclaration'&&n.declarations.length===1&&n.declarations[0].id.name===name);
  if(!node) throw Error('Missing actual source constant: '+name);
  return source.slice(node.start,node.end).replace(/^(?:const|let) /,'var ');

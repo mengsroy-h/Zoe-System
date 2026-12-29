@@ -120,7 +120,7 @@ async function run(root, ok) {
             const marker = JSON.stringify({ token: 'synthetic-existing-owner', pid: -1, startedAt: '2000-01-01T00:00:00.000Z' });
             fs.writeFileSync(lockPath(dir), marker);
             const commands = [
-                ['new', '--branch', '881859', '--user', 'third', '--app-url', 'https://fixture.invalid'],
+                ['new', '--branch', '881859', '--user', 'third', '--app-url', 'https://fixture.invalid', '--restore-mode', 'palm'],
                 ['rules', '--project', projectId, '--yes'],
                 userArgs('third'),
                 ['show', '--project', projectId, '--app-url', 'https://fixture.invalid'],
@@ -159,7 +159,7 @@ async function run(root, ok) {
             const dir = stateDir('timed-out-step');
             const file = path.join(dir, projectId + '.json');
             fs.writeFileSync(file, JSON.stringify({ ...seed, steps: Object.fromEntries(
-                ['project', 'firebase', 'apis', 'app', 'database', 'rules', 'auth'].map(name => [name, true])) }));
+                ['project', 'firebase', 'apis', 'app', 'database', 'rules', 'restore', 'auth'].map(name => [name, true])) }));
             const hold = deferred(), deadline = deferred();
             let entered = false;
             const job = invocation(dir, {

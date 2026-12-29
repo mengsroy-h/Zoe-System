@@ -256,6 +256,7 @@ function build(options) {
         'generateLicenseKey',
         'openExtendModal',
         ...(src.indexOf('function refreshExtendPreview(') !== -1 ? ['refreshExtendPreview', 'kgDateText'] : []),
+        ...(src.indexOf('function keyRowTruth(') !== -1 ? ['isSecureKeyRow', 'keyRowTruth'] : []),
         ...(src.indexOf('function readExpiresAtViaRest(') !== -1 ? ['readDatabaseUrlFromConfig', 'isFirebaseDatabaseHost', 'fetchWithTimeout', 'databaseUrlOf', 'readExpiresAtViaRest'] : []),
         'confirmExtendKey',
         'toggleRevokeKey',

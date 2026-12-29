@@ -1,4 +1,4 @@
-const APP_VERSION = '2.25.5';
+const APP_VERSION = '2.25.6';
 
 const appLocalStore = (function () { try { return window.localStorage; } catch (e) { return null; } })();
 const appSessionStore = (function () { try { return window.sessionStorage; } catch (e) { return null; } })();
@@ -1094,6 +1094,7 @@ function attachInfoListeners() {
             serverTimeOffsetMs = window.ZoeLicense.getServerTimeOffset();
             serverTimeSynced = true;
             serverTimeSyncWaiters.splice(0).forEach((fn) => fn());
+            startSecureKeyReads();
         }).catch(() => {});
     }, (err) => {
         if (listenerGeneration !== infoListenerGeneration) return;
@@ -1127,6 +1128,7 @@ async function initFirebase() {
             authGeneration++;
             keyListSessionGeneration++;
             keyListCache = [];
+            dropSecureKeyStore();
             noticeListCache = [];
             detachInfoListeners();
             if (typeof fb.deleteApp === 'function') {
@@ -1507,6 +1509,7 @@ async function tryRestoreSigningKeyFromSession() {
         if (!isSensitiveSessionCurrent(operation, true) || signingKeySessionKey !== sessionKey) return;
         signingPrivateKeyJwk = restoredKeyJwk;
         signingKeyLastUseAt = keygenIdleStamp();
+        startSecureKeyReads();
         updateSigningKeyBadge();
         const cb = document.getElementById('rememberSigningKeyCheckbox');
         if (cb) cb.checked = true;
@@ -1859,6 +1862,9 @@ function showLoginModalWithPrefill() {
     keyListSessionGeneration++;
     keyListRefreshOwner = null;
     keyListCache = [];
+    dropSecureKeyStore();
+    keyListPressed = false;
+    keyListRenderHeld = false;
     const keyListBody = document.getElementById('keyListBody');
     if (keyListBody) keyListBody.innerHTML = '';
     kgOpenItems.shop.clear();
@@ -2456,6 +2462,7 @@ function expireIdleSigningKey() {
     signingPrivateKeyJwk = null;
     signingKeySessionKey = null;
     signingKeyLastUseAt = 0;
+    dropSecureKeyStore();
     updateSigningKeyBadge();
     requestSessionSigningKeyRestoreIfEligible();
     showToast(isPinFlowPending()
@@ -2470,6 +2477,7 @@ function updateSigningKeyBadge() {
     const help = document.getElementById('signingKeyHelp');
     if (help) help.classList.toggle('hidden', !!signingPrivateKeyJwk);
     refreshKgStatus();
+    renderKeyListQuiet();
     const badge = document.getElementById('signingKeyStatusBadge');
     if (!badge) return;
     if (signingPrivateKeyJwk) {
@@ -2534,6 +2542,7 @@ async function loadSigningKey(event) {
         if (!isSensitiveSessionCurrent(operation, true)) return;
         signingPrivateKeyJwk = jwk;
         signingKeyLastUseAt = keygenIdleStamp();
+        startSecureKeyReads();
         if (input) input.value = '';
         updateSigningKeyBadge();
         showToast('✅ Signing Key ត្រូវបាន Load ដោយជោគជ័យ!');
@@ -2560,6 +2569,7 @@ function clearSigningKey(silent) {
     signingPrivateKeyJwk = null;
     signingKeySessionKey = null;
     signingKeyLastUseAt = 0;
+    dropSecureKeyStore();
     const input = document.getElementById('privateKeyInput');
     if (input) input.value = '';
     safeStoreRemove(appSessionStore, SIGNING_KEY_SESSION_STORAGE_KEY);
@@ -3172,6 +3182,11 @@ let keyListCache = [];
 let seatReadFailed = false;
 let keyListSessionGeneration = 0;
 let keyListRefreshOwner = null;
+let keyListBodyReady = false;
+let keyListPressed = false;
+let keyListRenderHeld = false;
+let keyListRenderTimer = null;
+const KEY_LIST_RENDER_DELAY_MS = 250;
 const APP_LABELS = { ZOE: 'ZoeW', ALL: 'ទាំងអស់' };
 const LICENSE_SEAT_SLOT_NAMES = ['d1', 'd2', 'd3', 'd4', 'd5'];
 const LICENSE_SEAT_MAX = LICENSE_SEAT_SLOT_NAMES.length;
@@ -3215,11 +3230,13 @@ function escapeHtml(str) {
     return String(str).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
-async function refreshKeyList() {
+async function refreshKeyList(recheck) {
     const tbody = document.getElementById('keyListBody');
     if (!tbody || !db) return;
     const refreshOwner = {};
     keyListRefreshOwner = refreshOwner;
+    keyListBodyReady = false;
+    if (recheck === true) recheckSecureKeys();
     tbody.innerHTML = '<div class="kg-empty">កំពុងផ្ទុក...</div>';
     const myGeneration = keyListSessionGeneration;
     try {
@@ -3283,6 +3300,7 @@ async function refreshKeyList() {
 
         rows.sort((a, b) => (b.issuedAt || 0) - (a.issuedAt || 0));
         keyListCache = rows;
+        startSecureKeyReads();
         renderKeyList();
     } catch (e) {
         if (myGeneration !== keyListSessionGeneration || keyListRefreshOwner !== refreshOwner) return;
@@ -3337,26 +3355,80 @@ function toggleKgItem(kind, id) {
     if (kind === 'shop') renderSbTenantList(); else renderKeyList();
 }
 
-function keyRowCategory(row, now) {
-    const secure = row.paths.some((p) => row.perApp[p] && row.perApp[p].seatProtocol === 2);
-    if (secure) return 'secure';
-    if (row.revoked || (row.expiresAt && now > row.expiresAt)) return 'off';
-    if (row.expiresAt && row.expiresAt - now <= KG_SOON_MS) return 'soon';
+const SECURE_KEY_LOCKED_TEXT = 'Load Signing Key ដើម្បីពិនិត្យ';
+const SECURE_KEY_WHY = { failed: 'អានមិនបាន', changing: 'រង់ចាំបញ្ជាក់ការកែ', reading: 'កំពុងផ្ទៀង…' };
+
+function isSecureKeyRow(row) {
+    return row.paths.some((p) => row.perApp[p] && row.perApp[p].seatProtocol === 2);
+}
+
+function keyRowTruth(row, store = secureKeyStoreNow()) {
+    if (!isSecureKeyRow(row)) return { secure: false, known: true, staged: false, revoked: !!row.revoked, expiresAt: row.expiresAt };
+    const entry = store ? store.keys.get(row.id) : null;
+    if (!entry || !entry.state) return { secure: true, known: false, why: !store ? SECURE_KEY_LOCKED_TEXT : (entry && SECURE_KEY_WHY[entry.status]) || SECURE_KEY_WHY.reading };
+    return { secure: true, known: true, staged: entry.state.mode !== 'active', revoked: entry.state.revoked, expiresAt: entry.state.licenseExpiresAt };
+}
+
+function keyRowCategory(row, now, truth = keyRowTruth(row)) {
+    if (!truth.known) return 'unverified';
+    if (truth.revoked || (truth.expiresAt && now > truth.expiresAt)) return 'off';
+    if (truth.staged) return 'staged';
+    if (truth.expiresAt && truth.expiresAt - now <= KG_SOON_MS) return 'soon';
     return 'active';
 }
 
 function setKeyFilter(filter) {
-    keyListFilter = ['all', 'active', 'soon', 'off'].indexOf(filter) === -1 ? 'all' : filter;
+    keyListFilter = ['all', 'active', 'soon', 'off', 'unverified'].indexOf(filter) === -1 ? 'all' : filter;
     renderKeyList();
+}
+
+function renderKeyListSoon() {
+    if (keyListRenderTimer) return;
+    keyListRenderTimer = setTimeout(() => {
+        keyListRenderTimer = null;
+        renderKeyListQuiet();
+    }, KEY_LIST_RENDER_DELAY_MS);
+}
+
+function renderKeyListQuiet() {
+    if (!isSignedInUiActive || !keyListCache.length) return;
+    if (keyListPressed) {
+        keyListRenderHeld = true;
+        return;
+    }
+    if (!keyListBodyReady) {
+        refreshKgStatus();
+        return;
+    }
+    const body = document.getElementById('keyListBody');
+    const focusKey = body ? sbListFocusKey(body) : null;
+    renderKeyList();
+    if (body) sbListRestoreFocus(body, focusKey);
+}
+
+function keyListPress(event) {
+    const target = event && event.target;
+    if (target && typeof target.closest === 'function' && target.closest('#keyListBody, #kgAttentionList')) keyListPressed = true;
+}
+
+function keyListRelease() {
+    if (!keyListPressed) return;
+    keyListPressed = false;
+    if (!keyListRenderHeld) return;
+    keyListRenderHeld = false;
+    renderKeyListSoon();
 }
 
 function renderKeyList() {
     const tbody = document.getElementById('keyListBody');
     if (!tbody) return;
+    keyListBodyReady = true;
     const now = getServerNow();
-    const counts = { all: keyListCache.length, active: 0, soon: 0, off: 0 };
+    const store = secureKeyStoreNow();
+    const truths = new Map(keyListCache.map((row) => [row, keyRowTruth(row, store)]));
+    const counts = { all: keyListCache.length, active: 0, soon: 0, off: 0, unverified: 0 };
     keyListCache.forEach((row) => {
-        const category = keyRowCategory(row, now);
+        const category = keyRowCategory(row, now, truths.get(row));
         if (category === 'soon') { counts.soon++; counts.active++; } else if (counts[category] !== undefined) counts[category]++;
     });
     kgSetFilterChips('keyFilterBar', keyListFilter, counts);
@@ -3367,7 +3439,7 @@ function renderKeyList() {
     }
     const query = kgSearchText('keySearchInput');
     const shown = keyListCache.filter((row) => {
-        const category = keyRowCategory(row, now);
+        const category = keyRowCategory(row, now, truths.get(row));
         if (keyListFilter === 'active' && category !== 'active' && category !== 'soon') return false;
         if (keyListFilter !== 'all' && keyListFilter !== 'active' && category !== keyListFilter) return false;
         return !query || String(row.id).toLowerCase().indexOf(query) !== -1 || String(row.note || '').toLowerCase().indexOf(query) !== -1;
@@ -3377,15 +3449,18 @@ function renderKeyList() {
         return;
     }
     tbody.innerHTML = shown.map((row) => {
-        const secure = row.paths.some((p) => row.perApp[p] && row.perApp[p].seatProtocol === 2);
+        const truth = truths.get(row);
+        const secure = truth.secure;
+        const category = keyRowCategory(row, now, truth);
         let statusHtml;
-        if (secure) statusHtml = '<span class="badge badge-scope">🔐 សូមពិនិត្យតាមគ្រប់គ្រងឧបករណ៍សុវត្ថិភាព</span>';
-        else if (row.revoked) statusHtml = '<span class="badge badge-revoked">Revoked</span>';
-        else if (row.expiresAt && now > row.expiresAt) statusHtml = '<span class="badge badge-expired">ផុតកំណត់</span>';
-        else if (row.expiresAt && row.expiresAt - now <= KG_SOON_MS) statusHtml = '<span class="badge badge-expired">' + escapeHtml(kgDaysLeftText(row.expiresAt, now)) + '</span>';
+        if (category === 'unverified') statusHtml = '<span class="badge badge-scope">🔐 មិនទាន់ផ្ទៀង · ' + escapeHtml(truth.why) + '</span>';
+        else if (category === 'staged') statusHtml = '<span class="badge badge-scope">🔐 ត្រៀម · មិនទាន់សកម្ម</span>';
+        else if (truth.revoked) statusHtml = '<span class="badge badge-revoked">Revoked</span>';
+        else if (category === 'off') statusHtml = '<span class="badge badge-expired">ផុតកំណត់</span>';
+        else if (category === 'soon') statusHtml = '<span class="badge badge-expired">' + escapeHtml(kgDaysLeftText(truth.expiresAt, now)) + '</span>';
         else statusHtml = '<span class="badge badge-active">Active</span>';
 
-        const expStr = secure ? 'ពិនិត្យពី Server សុវត្ថិភាព' : row.expiresAt ? kgDateText(row.expiresAt) : '-';
+        const expStr = !truth.known ? 'ពិនិត្យពី Server សុវត្ថិភាព' : truth.expiresAt ? kgDateText(truth.expiresAt) : '-';
 
         let seatHtml;
         if (secure) {
@@ -3512,6 +3587,153 @@ function seatSellerEncode(bytes) {
     return btoa(Array.from(new Uint8Array(bytes), (byte) => String.fromCharCode(byte)).join('')).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
+const SECURE_KEY_READS_MAX = 4;
+const SECURE_KEY_LATE_WRITE_MS = 5000;
+let secureKeyStore = null;
+let secureKeyReadsActive = 0;
+
+function secureKeyStoreNow() {
+    return secureKeyStore && secureKeyStore.current() ? secureKeyStore : null;
+}
+
+function dropSecureKeyStore() {
+    if (secureKeyStore) secureKeyStore.privateKey = null;
+    secureKeyStore = null;
+}
+
+function openSecureKeyStore() {
+    const live = secureKeyStoreNow();
+    if (live) return live;
+    dropSecureKeyStore();
+    const operation = captureSensitiveSession(true);
+    if (!operation || !db || !signingPrivateKeyJwk) return null;
+    const store = { database: db, privateKey: signingPrivateKeyJwk, keys: new Map(), clockWait: false };
+    store.current = () => adminOperationIsCurrent(operation) && db === store.database && !!store.privateKey && signingPrivateKeyJwk === store.privateKey;
+    secureKeyStore = store;
+    return store;
+}
+
+function secureKeyEntry(store, id) {
+    if (!store.keys.has(id)) store.keys.set(id, { status: 'waiting', turn: 0, state: null });
+    return store.keys.get(id);
+}
+
+function recheckSecureKeys() {
+    const store = secureKeyStoreNow();
+    if (!store) return;
+    store.keys.forEach((entry) => { if (entry.status === 'known') entry.status = 'waiting'; });
+}
+
+async function startSecureKeyReads() {
+    const store = openSecureKeyStore();
+    if (!store || store.clockWait) return;
+    const rows = keyListCache.filter(isSecureKeyRow);
+    if (!rows.length) return;
+    rows.forEach((row) => {
+        const entry = secureKeyEntry(store, row.id);
+        if (entry.status === 'failed') entry.status = 'waiting';
+    });
+    if (getTrustedServerNow() === null) {
+        store.clockWait = true;
+        const ready = await waitForServerTimeSync(15000);
+        store.clockWait = false;
+        if (store !== secureKeyStoreNow()) return;
+        if (!ready) {
+            store.keys.forEach((entry) => { if (entry.status === 'waiting') { entry.status = 'failed'; entry.state = null; } });
+            renderKeyListSoon();
+            return;
+        }
+    }
+    pumpSecureKeyReads();
+}
+
+function pumpSecureKeyReads() {
+    const store = secureKeyStoreNow();
+    if (!store || store.clockWait) return;
+    if (getTrustedServerNow() === null) {
+        startSecureKeyReads();
+        return;
+    }
+    keyListCache.forEach((row) => {
+        if (secureKeyReadsActive >= SECURE_KEY_READS_MAX || !isSecureKeyRow(row)) return;
+        const entry = secureKeyEntry(store, row.id);
+        if (entry.status !== 'waiting') return;
+        entry.status = 'reading';
+        readSecureKey(store, row.id, entry, entry.turn);
+    });
+    renderKeyListSoon();
+}
+
+async function readSecureKey(store, id, entry, turn) {
+    secureKeyReadsActive++;
+    const clock = captureKeygenClock();
+    try {
+        await seatSellerInspect(store, id);
+    } catch (e) {
+        if (entry.turn === turn && entry.status === 'reading') {
+            entry.status = keygenClockIsCurrent(clock) ? 'failed' : 'waiting';
+            entry.state = null;
+        }
+    } finally {
+        secureKeyReadsActive--;
+        pumpSecureKeyReads();
+    }
+}
+
+function beginSecureKeyInspect(id) {
+    const store = secureKeyStoreNow();
+    if (!store) return () => {};
+    const entry = secureKeyEntry(store, id);
+    const turn = entry.turn;
+    const seen = entry.state;
+    return (state) => {
+        if (store !== secureKeyStoreNow() || entry.turn !== turn || entry.status === 'changing') return;
+        if (entry.state && entry.state !== seen && state.revision < entry.state.revision) return;
+        const valid = state.revision === 0 ? state.mode === 'staged'
+            : typeof state.revoked === 'boolean' && Number.isSafeInteger(state.licenseExpiresAt) && state.licenseExpiresAt > 0;
+        entry.status = valid ? 'known' : 'failed';
+        entry.state = valid ? { revision: state.revision, mode: state.mode, revoked: state.revoked === true, licenseExpiresAt: state.licenseExpiresAt } : null;
+        renderKeyListSoon();
+    };
+}
+
+function beginSecureKeyChange(id) {
+    const store = secureKeyStoreNow();
+    if (!store) return () => {};
+    const entry = secureKeyEntry(store, id);
+    const change = entry.change = {};
+    entry.turn++;
+    entry.status = 'changing';
+    entry.state = null;
+    renderKeyListSoon();
+    const readAgain = () => {
+        if (store !== secureKeyStoreNow() || (entry.change && entry.change !== change)) return;
+        entry.change = null;
+        entry.turn++;
+        entry.status = 'waiting';
+        pumpSecureKeyReads();
+    };
+    return (response, lateUntil) => {
+        if (response && response.status < 500) {
+            readAgain();
+            return;
+        }
+        const now = getTrustedServerNow();
+        setTimeout(readAgain, (now === null ? 60000 : Math.max(0, lateUntil - now)) + SECURE_KEY_LATE_WRITE_MS);
+    };
+}
+
+async function sendSecureKeyChange(id, lateUntil, send) {
+    const settle = beginSecureKeyChange(id);
+    let out = null;
+    try {
+        out = await send();
+        return out;
+    } finally {
+        settle(out && out.res, lateUntil);
+    }
+}
+
 async function seatSellerCommand(context, id, action, revision, fields = {}) {
     const clock = captureKeygenClock();
     const current = () => context.current() && context.privateKey && signingPrivateKeyJwk === context.privateKey && keygenClockIsCurrent(clock);
@@ -3522,18 +3744,21 @@ async function seatSellerCommand(context, id, action, revision, fields = {}) {
     if (!current()) throw new Error('seat-session-changed');
     const signature = seatSellerEncode(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, new TextEncoder().encode(payload)));
     if (!current() || getTrustedServerNow() >= command.expiresAt) throw new Error('seat-session-changed');
-    const out = await fetchWithTimeout('https://zoew.netlify.app/.netlify/functions/license-seat-stage', {
+    const send = () => fetchWithTimeout('https://zoew.netlify.app/.netlify/functions/license-seat-stage', {
         method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ payload, signature })
     }, 15000, 'Seat outcome unknown', (res) => res.json());
+    const out = await (action === 'inspect' ? send() : sendSecureKeyChange(id, command.expiresAt, send));
     if (!current()) throw new Error('seat-session-changed');
     if (!out.res.ok) throw new Error('seat-outcome-unverified');
     return out.body;
 }
 
 async function seatSellerInspect(context, id) {
+    const land = beginSecureKeyInspect(id);
     const result = await seatSellerCommand(context, id, 'inspect', 0);
     const state = result && result.state;
     if (!state || !Number.isSafeInteger(state.revision) || state.revision < 0 || !['staged', 'active'].includes(state.mode) || !state.seats || typeof state.seats !== 'object') throw new Error('seat-state-invalid');
+    land(state);
     return result;
 }
 
@@ -3671,7 +3896,8 @@ async function licenseInvitationCommand(setup, action, fields = {}) {
     if (!current()) throw new Error('invitation-session');
     const signature = seatSellerEncode(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, new TextEncoder().encode(payload)));
     if (!current() || getTrustedServerNow() >= command.expiresAt) throw new Error('invitation-session');
-    const out = await fetchWithTimeout('https://zoew.netlify.app/.netlify/functions/license-invitations', { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ payload, signature }) }, 15000, 'Invitation outcome unknown', res => res.json());
+    const send = () => fetchWithTimeout('https://zoew.netlify.app/.netlify/functions/license-invitations', { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ payload, signature }) }, 15000, 'Invitation outcome unknown', res => res.json());
+    const out = await (action === 'approve' ? sendSecureKeyChange(setup.id, command.expiresAt, send) : send());
     if (!current()) throw new Error('invitation-unverified');
     if (!out.res.ok) {
         if (out.res.status === 503 && out.body?.reason === 'invitation-disabled') throw new Error('invitation-disabled');
@@ -5473,7 +5699,7 @@ function sbTenantMatches(row, query) {
 function sbListFocusKey(body) {
     const el = typeof document !== 'undefined' ? document.activeElement : null;
     if (!el || el === body || typeof body.contains !== 'function' || !body.contains(el) || !el.dataset || !el.dataset.action) return null;
-    return { tag: el.tagName, action: el.dataset.action, tenant: el.dataset.tenantId || '', user: el.dataset.username || '' };
+    return { tag: el.tagName, action: el.dataset.action, tenant: el.dataset.tenantId || el.dataset.keyId || '', user: el.dataset.username || '' };
 }
 
 function sbListRestoreFocus(body, key) {
@@ -5481,7 +5707,7 @@ function sbListRestoreFocus(body, key) {
     const active = document.activeElement;
     if (active && active !== document.body && active.isConnected !== false) return;
     const match = Array.prototype.find.call(body.querySelectorAll('[data-action]'), (el) => el.tagName === key.tag
-        && el.dataset.action === key.action && (el.dataset.tenantId || '') === key.tenant && (el.dataset.username || '') === key.user);
+        && el.dataset.action === key.action && (el.dataset.tenantId || el.dataset.keyId || '') === key.tenant && (el.dataset.username || '') === key.user);
     if (match && typeof match.focus === 'function') match.focus({ preventScroll: true });
 }
 
@@ -6099,9 +6325,11 @@ function kgAttentionItems() {
             if (problem) items.push({ rank: Infinity, kind: 'shop', id: row.id, action: 'sb-restore', title: row.name, text: 'ការស្តារ ៖ ⚠️ ' + problem, button: '🔄 កំណត់' });
         });
     }
+    const store = secureKeyStoreNow();
     keyListCache.forEach((row) => {
-        if (keyRowCategory(row, now) !== 'soon') return;
-        items.push({ rank: row.expiresAt, kind: 'key', id: row.id, action: 'extend', title: 'Key · ' + (row.note || row.id), text: kgDaysLeftText(row.expiresAt, now) + ' (' + kgDateText(row.expiresAt) + ')', button: '⏳ បន្ថែម' });
+        const truth = keyRowTruth(row, store);
+        if (keyRowCategory(row, now, truth) !== 'soon') return;
+        items.push({ rank: truth.expiresAt, kind: 'key', id: row.id, action: 'extend', title: 'Key · ' + (row.note || row.id), text: kgDaysLeftText(truth.expiresAt, now) + ' (' + kgDateText(truth.expiresAt) + ')', button: '⏳ បន្ថែម' });
     });
     return items.sort((x, y) => x.rank - y.rank).slice(0, 8);
 }
@@ -6151,13 +6379,16 @@ function renderKgHome() {
     }
     renderKgLive(kgLiveShops());
     const keyText = document.getElementById('kgHomeKeyText');
-    if (keyText) keyText.textContent = authButtonIsLoggedIn ? khmerNumber(keyListCache.length) + ' Key · អតិថិជន Firebase' : '—';
+    const store = secureKeyStoreNow();
+    const unverified = authButtonIsLoggedIn ? keyListCache.map((row) => keyRowTruth(row, store)).filter((truth) => !truth.known) : [];
+    if (keyText) keyText.textContent = authButtonIsLoggedIn ? khmerNumber(keyListCache.length) + ' Key · អតិថិជន Firebase' + (unverified.length ? ' · ' + khmerNumber(unverified.length) + ' មិនទាន់ផ្ទៀង' : '') : '—';
     const list = document.getElementById('kgAttentionList');
     if (!list) return;
     const items = kgAttentionItems();
-    list.innerHTML = items.length ? items.map((item) => '<div class="kg-attn"><div class="kg-attn-text"><b>' + escapeHtml(item.title) + '</b><span>' + escapeHtml(item.text) + '</span></div>'
+    const waiting = unverified.length ? '<div class="kg-empty">' + escapeHtml('🔐 ' + khmerNumber(unverified.length) + ' Key មិនទាន់ផ្ទៀងថ្ងៃផុត · ' + unverified[0].why) + '</div>' : '';
+    list.innerHTML = items.map((item) => '<div class="kg-attn"><div class="kg-attn-text"><b>' + escapeHtml(item.title) + '</b><span>' + escapeHtml(item.text) + '</span></div>'
         + '<button type="button" class="btn-mini seat-action-info" data-kg-kind="' + escapeHtml(item.kind) + '" data-kg-id="' + escapeHtml(item.id) + '" data-kg-do="' + escapeHtml(item.action) + '">' + escapeHtml(item.button) + '</button></div>').join('')
-        : '<div class="kg-empty">✅ មិនទាន់មានអ្វីត្រូវធ្វើ</div>';
+        + (waiting || (items.length ? '' : '<div class="kg-empty">✅ មិនទាន់មានអ្វីត្រូវធ្វើ</div>'));
 }
 
 function sbTenantCardOf(id) {
@@ -6353,10 +6584,10 @@ function refreshExtendPreview() {
     if (!preview || !input) return;
     const row = keyListCache.find((r) => r.id === extendTargetId);
     const days = Number(input.value);
-    const secure = !!row && row.paths.some((p) => row.perApp[p] && row.perApp[p].seatProtocol === 2);
+    const truth = row ? keyRowTruth(row) : null;
     let text = '';
-    if (secure) text = 'ℹ️ ថ្ងៃផុតពិតរបស់ Key សុវត្ថិភាពនៅលើ Server សុវត្ថិភាព';
-    else if (row && row.expiresAt && Number.isFinite(days) && days > 0) text = 'ផុតថ្មីប្រមាណ ៖ ' + kgDateText(Math.max(row.expiresAt, getServerNow()) + days * 86400000);
+    if (truth && truth.secure && !truth.expiresAt) text = 'ℹ️ ថ្ងៃផុតពិតរបស់ Key សុវត្ថិភាពនៅលើ Server សុវត្ថិភាព';
+    else if (truth && truth.expiresAt && Number.isFinite(days) && days > 0) text = 'ផុតថ្មីប្រមាណ ៖ ' + kgDateText(Math.max(truth.expiresAt, getServerNow()) + days * 86400000);
     preview.textContent = text;
     preview.classList.toggle('hidden', !text);
     document.querySelectorAll('#extendModal [data-act="setExtendDays"]').forEach((chip) => {
@@ -6406,6 +6637,9 @@ document.addEventListener('DOMContentLoaded', () => {
     ['pointerdown', 'keydown'].forEach((evt) => document.addEventListener(evt, sbListPress, { capture: true, passive: true }));
     ['pointerup', 'pointercancel', 'keyup'].forEach((evt) => document.addEventListener(evt, sbListRelease, { capture: true, passive: true }));
     window.addEventListener('blur', sbListRelease);
+    ['pointerdown', 'keydown'].forEach((evt) => document.addEventListener(evt, keyListPress, { capture: true, passive: true }));
+    ['pointerup', 'pointercancel', 'keyup'].forEach((evt) => document.addEventListener(evt, keyListRelease, { capture: true, passive: true }));
+    window.addEventListener('blur', keyListRelease);
 
     document.addEventListener('visibilitychange', () => {
         if (document.hidden) return;

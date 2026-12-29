@@ -394,7 +394,7 @@ function createFake(tls) {
     }
 
     function startDb(p, name) {
-        const db = { name: name, rules: '{"rules":{".read":false,".write":false}}', puts: [], reads: [], policy: null, policyPuts: [], beforePolicyPut: null };
+        const db = { name: name, rules: '{"rules":{".read":false,".write":false}}', puts: [], reads: [], policy: null, policyPuts: [], beforePolicyPut: null, policyReadStatus: 0, losePolicyReply: false };
         const policyEtag = () => db.policy === null ? 'null_etag' : crypto.createHash('sha1').update(JSON.stringify(db.policy)).digest('base64');
         const srv = https.createServer({ key: tls.key, cert: tls.cert }, (req, res) => {
             let body = '';
@@ -416,6 +416,7 @@ function createFake(tls) {
                 if (u.pathname === '/zoew_restore_policy/shop.json') {
                     if (!authed(req)) return err(res, 401, 'Unauthorized request.');
                     if (req.method === 'GET') {
+                        if (db.policyReadStatus) return err(res, db.policyReadStatus, 'backend error');
                         const headers = { 'content-type': 'application/json' };
                         if (String(req.headers['x-firebase-etag'] || '') === 'true') headers.etag = policyEtag();
                         res.writeHead(200, headers);
@@ -430,6 +431,7 @@ function createFake(tls) {
                             return res.end(JSON.stringify({ error: 'ETag mismatch.' }));
                         }
                         try { db.policy = JSON.parse(body); } catch (e) { return send(res, 400, { error: 'Invalid data; couldn\'t parse JSON object.' }); }
+                        if (db.losePolicyReply) { db.losePolicyReply = false; return err(res, 500, 'reply lost after the write'); }
                         return send(res, 200, db.policy);
                     }
                 }
@@ -667,7 +669,10 @@ function makeEnvironment(fake, deps, caFile, loggedIn) {
     return { base: base, xdg: xdg, cwd: cwd, stateDir: path.join(base, 'state'), deps: deps, caFile: caFile, fake: fake };
 }
 
-function runTool(toolDir, args, env, extra, timeoutMs) {
+// input ៖ ចម្លើយនៅ Terminal ក្លែង (stdin.isTTY) សម្រាប់សំណួររបស់ឧបករណ៍ ⛔ គ្មាន input ➜ stdin បិទ ដូច CI
+function runTool(toolDir, args, env, extra, timeoutMs, input) {
+    const asTty = typeof input === 'string';
+    if (asTty) fs.writeFileSync(path.join(env.base, 'tty.cjs'), 'process.stdin.isTTY = true;\n');
     return new Promise((resolve) => {
         const childEnv = {
             PATH: process.env.PATH || '',
@@ -687,8 +692,9 @@ function runTool(toolDir, args, env, extra, timeoutMs) {
         };
         Object.assign(childEnv, extra || {});
         const started = Date.now();
-        const child = cp.spawn(process.execPath, [path.join(toolDir, 'provision.js')].concat(args),
-            { cwd: env.cwd, env: childEnv, stdio: ['ignore', 'pipe', 'pipe'] });
+        const child = cp.spawn(process.execPath, (asTty ? ['-r', path.join(env.base, 'tty.cjs')] : []).concat(path.join(toolDir, 'provision.js'), args),
+            { cwd: env.cwd, env: childEnv, stdio: [asTty ? 'pipe' : 'ignore', 'pipe', 'pipe'] });
+        if (asTty) child.stdin.end(input);
         let stdout = '';
         let stderr = '';
         child.stdout.on('data', (c) => { stdout += c; });
@@ -732,7 +738,7 @@ function securityLine(stdout, name) {
 
 // ── សេណារីយ៉ូ (t = អ្នកកត់ ៖ ok ធម្មតា ឬស្ងាត់ពេលវាស់ mutation) ─────────────────────────────
 
-const NEW_ARGS = ['new', '--branch', '881859', '--user', 'sok,chan', '--app-url', 'https://zoew.example.app'];
+const NEW_ARGS = ['new', '--branch', '881859', '--user', 'sok,chan', '--app-url', 'https://zoew.example.app', '--restore-mode', 'palm'];
 
 async function scenarioCore(t, ctx, toolDir) {
     const fake = await createFake(ctx.tls).start();
@@ -856,7 +862,7 @@ async function seeded(t, ctx, label, args) {
 }
 
 async function scenarioDrift(t, ctx, toolDir) {
-    const w = await seeded(t, Object.assign({}, ctx, { toolDir }), 'ហ.៣', ['new', '--branch', '881859', '--user', 'sok']);
+    const w = await seeded(t, Object.assign({}, ctx, { toolDir }), 'ហ.៣', ['new', '--branch', '881859', '--user', 'sok', '--restore-mode', 'palm']);
     try {
         if (!w.ok) return;
         const { env, db } = w;
@@ -879,12 +885,15 @@ async function scenarioDrift(t, ctx, toolDir) {
 }
 
 async function scenarioRestorePolicy(t, ctx, toolDir) {
-    const w = await seeded(t, Object.assign({}, ctx, { toolDir }), 'ហ.៨', ['new', '--branch', '881859', '--user', 'sok']);
+    const w = await seeded(t, Object.assign({}, ctx, { toolDir }), 'ហ.៨', ['new', '--branch', '881859', '--user', 'sok', '--restore-mode', 'palm']);
     try {
         if (!w.ok) return;
         const { env, db } = w;
         const origin = new URL(db.url).origin;
         const logOf = () => ((stateOf(env, 'zoew-881859') || {}).restorePolicyLog || []);
+        db.policy = null;
+        db.policyPuts.length = 0;
+        const seededLog = logOf().length;
         const refused = await runTool(toolDir, ['restore-policy', '--project', 'zoew-881859', '--mode', 'palm'], env);
         t('ហ.៨ restore-policy ដោយគ្មាន --yes (non-TTY) ➜ បដិសេធ exit 2 · មិនប៉ះ Database', refused.code === 2 && db.policy === null && db.policyPuts.length === 0);
         for (const bad of [['--mode', 'PALM'], ['--mode', 'manual'], ['--mode', 'palm', '--branch', '99'], ['--mode', 'palm', '--branch', 'abc']]) {
@@ -906,7 +915,7 @@ async function scenarioRestorePolicy(t, ctx, toolDir) {
         const repaired = await runTool(toolDir, ['restore-policy', '--project', 'zoew-881859', '--mode', 'cookie', '--yes'], env);
         t('ហ.៨ policy ខូច (epoch មិនមែនលេខ · scope ផ្សេង) ➜ សរសេរថ្មីពី epoch 1 · scope = origin Database នេះ', repaired.code === 0
             && JSON.stringify(db.policy) === JSON.stringify({ v: 1, mode: 'cookie', scope: origin, branch: '881859', epoch: 1 }), db.policy);
-        const log = logOf();
+        const log = logOf().slice(seededLog);
         t('ហ.៨ state កត់ការប្តូរនីមួយៗ (ពី ➜ ទៅ · ពេល) តែការដែលសរសេរបាន', log.length === 3 && log[0].from === null && log[0].to.mode === 'palm'
             && log[1].from.mode === 'palm' && log[1].to.mode === 'local' && log[2].to.mode === 'cookie' && log.every((e) => !Number.isNaN(Date.parse(e.at))), log);
     } finally {
@@ -914,8 +923,129 @@ async function scenarioRestorePolicy(t, ctx, toolDir) {
     }
 }
 
+function editState(env, id, change) {
+    const file = path.join(env.stateDir, id + '.json');
+    const state = JSON.parse(fs.readFileSync(file, 'utf8'));
+    change(state);
+    fs.writeFileSync(file, JSON.stringify(state));
+}
+
+async function scenarioNewPolicy(t, ctx, toolDir) {
+    const fake = await createFake(ctx.tls).start();
+    const env = makeEnvironment(fake, ctx.deps, ctx.tls.caFile);
+    const base = ['new', '--branch', '881859', '--user', 'sok', '--app-url', 'https://zoew.example.app'];
+    const run = (more, input) => runTool(toolDir, base.concat(more || []), env, null, 0, input);
+    const forgetStep = () => editState(env, 'zoew-881859', (state) => {
+        delete state.steps.restore;
+        delete state.restorePolicyLog;
+    });
+    try {
+        for (const [label, more, input] of [['គ្មាន --restore-mode (non-TTY)', []], ['--restore-mode manual', ['--restore-mode', 'manual']],
+            ['--restore-mode ទទេ', ['--restore-mode']], ['ឆ្លើយខុសនៅ Terminal', [], 'manual\n']]) {
+            const r = await run(more, input);
+            t('ហ.៩ new ' + label + ' ➜ exit 2 ប្រាប់របៀបទាំង ៣ · មិនហៅ Google · គ្មាន state', r.code === 2 && /palm/.test(r.stderr) && /cookie/.test(r.stderr) && /local/.test(r.stderr)
+                && fake.log.length === 0 && !stateOf(env, 'zoew-881859'), { code: r.code, calls: fake.log.length, err: r.stderr });
+            if (!stateOf(env, 'zoew-881859')) continue;
+            t('ហ.៩ ត្រូវការ Project ថ្មីសុទ្ធសម្រាប់ជំហានបន្ទាប់', false, 'new បានបង្កើត Project រួចហើយ');
+            return;
+        }
+        const first = await run([], 'cookie\n');
+        const proj = fake.projects['zoew-881859'];
+        const db = proj && proj.defaultDb ? proj.instances[proj.defaultDb] : null;
+        if (!db) { t('ហ.៩ new ដែលឆ្លើយ cookie ➜ បង្កើត Project + Database', false, first.stderr); return; }
+        const want = { v: 1, mode: 'cookie', scope: new URL(db.url).origin, branch: '881859', epoch: 1 };
+        const same = (value) => JSON.stringify(db.policy) === JSON.stringify(value);
+        t('ហ.៩ new សួររបៀប ➜ policy {v:1 · cookie · scope = origin · សាខា · epoch 1} ដោយ ETag របស់ node ទទេ · វាស់ OK', first.code === 0
+            && /palm/.test(first.stdout) && same(want) && db.policyPuts.length === 1 && db.policyPuts[0].ifMatch === 'null_etag'
+            && securityLine(first.stdout, 'restore policy') === 'OK  ', { code: first.code, policy: db.policy, puts: db.policyPuts, out: first.stdout.slice(-900), err: first.stderr });
+        const st = stateOf(env, 'zoew-881859') || { steps: {} };
+        t('ហ.៩ state កត់ជំហាន restore និងការប្តូរ (ពីទទេ ➜ cookie)', st.steps.restore === true && Array.isArray(st.restorePolicyLog) && st.restorePolicyLog.length === 1
+            && st.restorePolicyLog[0].from === null && st.restorePolicyLog[0].to.mode === 'cookie', st);
+        const again = await run();
+        t('ហ.៩ រត់ម្តងទៀតគ្មាន flag ➜ exit 0 · មិនសួរ · មិនសរសេរ', again.code === 0 && same(want) && db.policyPuts.length === 1, again.stderr + again.stdout.slice(-400));
+        forgetStep();
+        const kept = await run(['--restore-mode', 'palm']);
+        t('ហ.៩ ⛔ policy មានស្រាប់ក្នុង Database (state បាត់ជំហាន) ➜ រក្សា cookie epoch 1 · គ្មាន PUT · ប្រាប់ថារក្សាទុក', kept.code === 0
+            && same(want) && db.policyPuts.length === 1 && /kept/.test(kept.stdout), { code: kept.code, policy: db.policy, puts: db.policyPuts, out: kept.stdout.slice(-900) });
+        if (ctx.quick) return;
+        editState(env, 'zoew-881859', (state) => {
+            delete state.steps.restore;
+            state.restorePolicyLog = [{ at: '2026-01-01T00:00:00.000Z', from: null, to: { mode: 'cookie', branch: '881859', epoch: 1 } }];
+        });
+        const viaCommand = await run();
+        t('ហ.៩ policy ដែល restore-policy ធ្លាប់សរសេរ (មាន log) ➜ មិនតម្រូវ --restore-mode · មិនសរសេរ', viaCommand.code === 0 && same(want) && db.policyPuts.length === 1, viaCommand.stderr);
+        forgetStep();
+        const older = await run();
+        t('ហ.៩ Project ចាស់មិនទាន់មានជំហាននេះ គ្មាន flag (non-TTY) ➜ exit 2 · មិនប៉ះ Database', older.code === 2 && same(want) && db.policyPuts.length === 1, older.stderr);
+        const other = { v: 1, mode: 'local', scope: want.scope, branch: '', epoch: 5 };
+        db.policy = null;
+        db.beforePolicyPut = () => { db.policy = other; };
+        const raced = await run(['--restore-mode', 'palm']);
+        t('ហ.៩ ⛔ Admin ផ្សេងសរសេររវាងការអាន និងការសរសេរ ➜ 412 · រក្សា policy របស់គេ', raced.code === 0 && same(other) && db.policyPuts.length === 2
+            && /kept/.test(raced.stdout), { code: raced.code, policy: db.policy, out: raced.stdout.slice(-600), err: raced.stderr });
+        forgetStep();
+        db.policy = null;
+        db.losePolicyReply = true;
+        const lost = await run(['--restore-mode', 'palm']);
+        const landed = { v: 1, mode: 'palm', scope: want.scope, branch: '881859', epoch: 1 };
+        t('ហ.៩ ចម្លើយបាត់ក្រោយសរសេរចូល ➜ exit 1 · ជំហានមិនរាប់ថាចប់', lost.code === 1 && same(landed) && !(stateOf(env, 'zoew-881859') || { steps: {} }).steps.restore, lost.stderr);
+        const resumed = await run(['--restore-mode', 'cookie']);
+        t('ហ.៩ រត់ម្តងទៀត ➜ ទទួលស្គាល់ policy ដែលចូលរួច · epoch មិនឡើង · គ្មាន PUT ទី ២', resumed.code === 0 && same(landed) && db.policyPuts.length === 3, { code: resumed.code, policy: db.policy, puts: db.policyPuts.length });
+        forgetStep();
+        db.policyReadStatus = 500;
+        const unread = await run(['--restore-mode', 'cookie']);
+        t('ហ.៩ អាន policy មិនបាន ➜ exit 1 · មិនសរសេរទស្សន៍ទាយ', unread.code === 1 && same(landed) && db.policyPuts.length === 3, unread.stderr);
+    } finally {
+        await fake.stop();
+        fs.rmSync(env.base, { recursive: true, force: true });
+    }
+}
+
+async function scenarioVerifyPolicy(t, ctx, toolDir) {
+    const w = await seeded(t, Object.assign({}, ctx, { toolDir }), 'ហ.១០', ['new', '--branch', '881859', '--user', 'sok', '--restore-mode', 'palm']);
+    try {
+        if (!w.ok) return;
+        const { env, db, fake } = w;
+        const good = { v: 1, mode: 'palm', scope: new URL(db.url).origin, branch: '881859', epoch: 1 };
+        const puts = db.policyPuts.length;
+        const verify = async (policy, args) => {
+            db.policy = policy;
+            const r = await runTool(toolDir, ['verify'].concat(args || ['--project', 'zoew-881859']), env);
+            return Object.assign(r, { line: securityLine(r.stdout, 'restore policy'), untouched: db.policyPuts.length === puts && JSON.stringify(db.policy) === JSON.stringify(policy) });
+        };
+        const missing = await verify(null);
+        t('ហ.១០ verify ៖ គ្មាន policy ➜ FAIL · exit 1 · ប្រាប់ពាក្យបញ្ជា restore-policy · មិនសរសេរអ្វី', missing.code === 1 && missing.line === 'FAIL' && missing.untouched
+            && /restore-policy --project zoew-881859/.test(missing.stdout), missing.stdout.slice(-900));
+        const scope = await verify(Object.assign({}, good, { scope: 'https://other-project.firebaseio.com' }));
+        t('ហ.១០ verify ៖ scope របស់ Database ផ្សេង ➜ FAIL · បង្ហាញ scope នោះ · មិនកែ', scope.code === 1 && scope.line === 'FAIL' && scope.untouched
+            && /other-project\.firebaseio\.com/.test(scope.stdout), scope.stdout.slice(-900));
+        if (ctx.quick) return;
+        const slash = await verify(Object.assign({}, good, { scope: good.scope + '/' }));
+        t('ហ.១០ verify ៖ scope លើស «/» (App បដិសេធ) ➜ FAIL', slash.code === 1 && slash.line === 'FAIL' && slash.untouched);
+        for (const [label, bad] of [['សាខាផ្សេង', Object.assign({}, good, { branch: '99' })], ['mode មិនស្គាល់', Object.assign({}, good, { mode: 'manual' })],
+            ['epoch 0', Object.assign({}, good, { epoch: 0 })], ['v 2', Object.assign({}, good, { v: 2 })], ['អក្សរ', 'palm'], ['palm គ្មានសាខា', Object.assign({}, good, { branch: '' })]]) {
+            const r = await verify(bad);
+            t('ហ.១០ verify ៖ policy មិនត្រូវ (' + label + ') ➜ FAIL · មិនកែ', r.code === 1 && r.line === 'FAIL' && r.untouched, r.stdout.slice(-500));
+        }
+        const local = await verify({ v: 1, mode: 'local', scope: good.scope, branch: '', epoch: 7 });
+        t('ហ.១០ verify ៖ local គ្មានសាខា ➜ OK · exit 0', local.code === 0 && local.line === 'OK  ' && local.untouched, local.stdout.slice(-500));
+        db.policyReadStatus = 500;
+        const unread = await verify(good);
+        t('ហ.១០ verify ៖ អាន policy មិនបាន ➜ WARN · exit 3 (មិនថា «ខ្វះ»)', unread.code === 3 && unread.line === 'WARN' && unread.untouched, unread.stdout.slice(-500));
+        db.policyReadStatus = 0;
+        const second = await runTool(toolDir, ['new', '--branch', '7700', '--user', 'sok', '--restore-mode', 'local'], env);
+        const all = await verify(null, ['--all']);
+        const blocks = Object.fromEntries(all.stdout.split(/^== /m).slice(1).map((block) => [block.split(' ')[0], securityLine(block, 'restore policy')]));
+        t('ហ.១០ verify --all ➜ ឈ្មោះ Project ដែលខ្វះ policy · Project ដែលត្រូវនៅ OK', second.code === 0 && all.code === 1
+            && blocks['zoew-881859'] === 'FAIL' && blocks['zoew-7700'] === 'OK  ' && all.untouched, blocks);
+        t('ហ.១០ verify មិនដែលសរសេរលើ policy', fake.log.filter((e) => e.method !== 'GET' && e.path.indexOf('/zoew_restore_policy') === 0).length === puts + 1);
+    } finally {
+        await w.done();
+    }
+}
+
 async function scenarioUsers(t, ctx, toolDir) {
-    const w = await seeded(t, Object.assign({}, ctx, { toolDir }), 'ហ.៤', ['new', '--branch', '881859', '--user', 'sok,chan']);
+    const w = await seeded(t, Object.assign({}, ctx, { toolDir }), 'ហ.៤', ['new', '--branch', '881859', '--user', 'sok,chan', '--restore-mode', 'palm']);
     try {
         if (!w.ok) return;
         const { env, proj } = w;
@@ -935,7 +1065,7 @@ async function scenarioUsers(t, ctx, toolDir) {
 }
 
 async function scenarioUnmeasured(t, ctx, toolDir) {
-    const w = await seeded(t, Object.assign({}, ctx, { toolDir }), 'ហ.៥', ['new', '--branch', '881859', '--user', 'sok']);
+    const w = await seeded(t, Object.assign({}, ctx, { toolDir }), 'ហ.៥', ['new', '--branch', '881859', '--user', 'sok', '--restore-mode', 'palm']);
     try {
         if (!w.ok) return;
         const { env, fake } = w;
@@ -953,7 +1083,7 @@ async function scenarioNotLoggedIn(t, ctx, toolDir) {
     const fake = await createFake(ctx.tls).start();
     const env = makeEnvironment(fake, ctx.deps, ctx.tls.caFile, false);
     try {
-        const r = await runTool(toolDir, ['new', '--branch', '881859', '--user', 'sok'], env);
+        const r = await runTool(toolDir, ['new', '--branch', '881859', '--user', 'sok', '--restore-mode', 'palm'], env);
         t('ច.១ មិនទាន់ Login ➜ exit 1 ប្រាប់ឲ្យ Login · គ្មានការហៅ Google', r.code === 1 && /Not logged in/.test(r.stderr) && fake.log.length === 0, r.stderr);
         const d = await runTool(toolDir, ['doctor'], env);
         t('ច.១ doctor ៖ ពិនិត្យ library ឆ្លង · រាយថាមិនទាន់ Login (exit 1)', d.code === 1 && /library check  : ok/.test(d.stdout) && /logged in      : NO/.test(d.stdout));
@@ -968,11 +1098,11 @@ async function scenarioResume(t, ctx, toolDir) {
     fake.knobs.failOnce.push({ method: 'POST', re: /\/webApps$/, status: 400 });
     const env = makeEnvironment(fake, ctx.deps, ctx.tls.caFile);
     try {
-        const first = await runTool(toolDir, ['new', '--branch', '7700', '--user', 'sok'], env);
+        const first = await runTool(toolDir, ['new', '--branch', '7700', '--user', 'sok', '--restore-mode', 'palm'], env);
         const st = stateOf(env, 'zoew-7700');
         t('ឆ.១ ធ្លាក់ត្រង់ Web App ➜ exit 1 · state ចងចាំជំហានមុន (project · firebase · apis)', first.code === 1 && !!st
             && st.steps.project && st.steps.firebase && st.steps.apis && !st.steps.app, first.stderr + first.stdout.slice(-400));
-        const second = await runTool(toolDir, ['new', '--branch', '7700', '--user', 'sok'], env);
+        const second = await runTool(toolDir, ['new', '--branch', '7700', '--user', 'sok', '--restore-mode', 'palm'], env);
         const proj = fake.projects['zoew-7700'];
         t('ឆ.១ រត់ម្តងទៀត ➜ បន្តរហូតចប់ · Project/App តែមួយ', second.code === 0 && fake.count('POST', /^\/v1\/projects$/) === 1
             && !!proj && proj.apps.length === 1, second.stdout.slice(-600));
@@ -988,12 +1118,12 @@ async function scenarioIds(t, ctx, toolDir) {
     fake.projects['shop-taken-1'] = { id: 'shop-taken-1', owner: 'other', apps: [], instances: {}, users: {}, auth: { config: defaultAuthConfig() } };
     const env = makeEnvironment(fake, ctx.deps, ctx.tls.caFile);
     try {
-        const r = await runTool(toolDir, ['new', '--branch', '4242', '--user', 'sok'], env);
+        const r = await runTool(toolDir, ['new', '--branch', '4242', '--user', 'sok', '--restore-mode', 'palm'], env);
         const ids = Object.keys(fake.projects).filter((id) => fake.projects[id].owner === 'owner');
         t('ជ.១ ID ដេរីវេមានគេយក ➜ បច្ច័យ ៤ តួ · state ផ្លាស់ឈ្មោះ', r.code === 0 && ids.length === 1 && /^zoew-4242-[a-z0-9]{4}$/.test(ids[0])
             && !!stateOf(env, ids[0]) && !fs.existsSync(path.join(env.stateDir, 'zoew-4242.json')), ids.concat([r.stdout.slice(-400)]));
         const before = fake.log.length;
-        const x = await runTool(toolDir, ['new', '--branch', '5555', '--project-id', 'shop-taken-1', '--user', 'sok'], env);
+        const x = await runTool(toolDir, ['new', '--branch', '5555', '--project-id', 'shop-taken-1', '--user', 'sok', '--restore-mode', 'palm'], env);
         const after = fake.log.slice(before);
         t('ជ.២ --project-id មានគេយក ➜ exit 2 · គ្មាន addFirebase/App', x.code === 2 && !after.some((e) => /addFirebase|webApps/.test(e.path)), x.stderr);
     } finally {
@@ -1006,7 +1136,7 @@ async function scenarioAdopt(t, ctx, toolDir) {
     const fake = await createFake(ctx.tls).start();
     const env = makeEnvironment(fake, ctx.deps, ctx.tls.caFile);
     try {
-        const seed = await runTool(toolDir, ['new', '--branch', '1234', '--user', 'sok'], env);
+        const seed = await runTool(toolDir, ['new', '--branch', '1234', '--user', 'sok', '--restore-mode', 'palm'], env);
         fs.rmSync(env.stateDir, { recursive: true, force: true });
         const proj = fake.projects['zoew-1234'];
         const creates = fake.count('POST', /^\/v1\/projects$/);
@@ -1015,10 +1145,10 @@ async function scenarioAdopt(t, ctx, toolDir) {
             return;
         }
         const putsBefore = proj.instances[proj.defaultDb].puts.length;
-        const refused = await runTool(toolDir, ['new', '--branch', '1234', '--user', 'sok'], env);
+        const refused = await runTool(toolDir, ['new', '--branch', '1234', '--user', 'sok', '--restore-mode', 'palm'], env);
         t('ឈ.១ Project មានស្រាប់ គ្មាន state គ្មាន --adopt ➜ exit 2 · មិនប៉ះ rules', seed.code === 0 && refused.code === 2
             && /--adopt/.test(refused.stderr) && proj.instances[proj.defaultDb].puts.length === putsBefore, refused.stderr);
-        const adopted = await runTool(toolDir, ['new', '--branch', '1234', '--adopt'], env);
+        const adopted = await runTool(toolDir, ['new', '--branch', '1234', '--adopt', '--restore-mode', 'palm'], env);
         t('ឈ.២ --adopt ➜ exit 0 · មិនបង្កើត Project ថ្មី · Database ដដែល · គណនីចាស់មិនប៉ះ', adopted.code === 0
             && fake.count('POST', /^\/v1\/projects$/) === creates && Object.keys(proj.instances).length === 1
             && Object.keys(passwordsFrom(adopted.stdout)).length === 0, adopted.stdout.slice(-700));
@@ -1033,7 +1163,7 @@ async function scenarioLockdownIgnored(t, ctx, toolDir) {
     fake.knobs.ignoreMask.add('client.permissions.disabledUserSignup');
     const env = makeEnvironment(fake, ctx.deps, ctx.tls.caFile);
     try {
-        const r = await runTool(toolDir, ['new', '--branch', '3030', '--user', 'sok'], env);
+        const r = await runTool(toolDir, ['new', '--branch', '3030', '--user', 'sok', '--restore-mode', 'palm'], env);
         const st = stateOf(env, 'zoew-3030');
         t('ញ.១ server មិនអនុវត្ត disabledUserSignup ➜ ជំហាន auth ធ្លាក់ (did not stick) · គណនីមិនទាន់បង្កើត',
             r.code === 1 && /did not stick/.test(r.stderr) && !!st && !st.steps.auth && !st.steps.users, r.stderr);
@@ -1053,7 +1183,7 @@ async function scenarioSlow(t, ctx, toolDir) {
     fake.knobs.neverFinishCreate = true;
     const env = makeEnvironment(fake, ctx.deps, ctx.tls.caFile);
     try {
-        const r = await runTool(toolDir, ['new', '--branch', '6060', '--user', 'sok'], env, { ZOE_PROVISION_STEP_TIMEOUT_MS: '1500' }, 12000);
+        const r = await runTool(toolDir, ['new', '--branch', '6060', '--user', 'sok', '--restore-mode', 'palm'], env, { ZOE_PROVISION_STEP_TIMEOUT_MS: '1500' }, 12000);
         const st = stateOf(env, 'zoew-6060');
         t('ដ.១ ការបង្កើត Project មិនចប់ ➜ tool ចេញក្នុងពិដាន (timed out) · state ចងចាំ pendingProject', r.code === 1 && !r.killed && r.ms < 15000
             && /timed out/.test(r.stderr) && !!st && st.pendingProject === 'zoew-6060', { code: r.code, ms: r.ms, err: r.stderr });
@@ -1061,17 +1191,17 @@ async function scenarioSlow(t, ctx, toolDir) {
         t('ដ.១ timeout រក្សា local lock សម្រាប់ការផ្ទៀងមុនសង្គ្រោះ', fs.existsSync(stateLock));
         fake.knobs.neverFinishCreate = false;
         const beforeRetry = fake.log.length;
-        const blocked = await runTool(toolDir, ['new', '--branch', '6060', '--user', 'sok'], env);
+        const blocked = await runTool(toolDir, ['new', '--branch', '6060', '--user', 'sok', '--restore-mode', 'palm'], env);
         t('ដ.១ retry មុនសង្គ្រោះបដិសេធមុន API', blocked.code === 2 && fake.log.length === beforeRetry);
         // child ដើមបាន close ហើយ; server ក្លែងបញ្ជាក់ Project ដែលបង្កើតមុន។ សាកតែការសង្គ្រោះដោយដៃ។
         t('ដ.១ server ក្លែងមាន Project ដើមមុនដោះ lock', !!fake.projects['zoew-6060']);
         if (fs.existsSync(stateLock)) fs.unlinkSync(stateLock);
-        const r2 = await runTool(toolDir, ['new', '--branch', '6060', '--user', 'sok'], env);
+        const r2 = await runTool(toolDir, ['new', '--branch', '6060', '--user', 'sok', '--restore-mode', 'palm'], env);
         t('ដ.២ ⛔ យឺតតែជោគជ័យ ➜ រត់ម្តងទៀតទទួលស្គាល់ Project ខ្លួនឯង ដោយគ្មាន --adopt · គ្មានការបង្កើតទី ២',
             r2.code === 0 && fake.count('POST', /^\/v1\/projects$/) === 1, r2.stderr + r2.stdout.slice(-500));
 
         fake.knobs.createConflictButCreates = true;
-        const r3 = await runTool(toolDir, ['new', '--branch', '6161', '--user', 'sok'], env);
+        const r3 = await runTool(toolDir, ['new', '--branch', '6161', '--user', 'sok', '--restore-mode', 'palm'], env);
         const mine = Object.keys(fake.projects).filter((id) => /^zoew-6161/.test(id));
         t('ដ.៣ ⛔ 409 លើ Project ដែលការហៅរបស់យើងទើបបង្កើត ➜ មិនបោះបង់ហើយបង្កើតទី ២ (zoew-6161-xxxx)', r3.code === 0
             && JSON.stringify(mine) === JSON.stringify(['zoew-6161']), mine);
@@ -1087,13 +1217,13 @@ async function scenarioAuthInit(t, ctx, toolDir) {
     fake.knobs.servicesEnabledOnCreate = true;
     const env = makeEnvironment(fake, ctx.deps, ctx.tls.caFile);
     try {
-        const r = await runTool(toolDir, ['new', '--branch', '9090', '--user', 'sok'], env);
+        const r = await runTool(toolDir, ['new', '--branch', '9090', '--user', 'sok', '--restore-mode', 'palm'], env);
         const proj = fake.projects['zoew-9090'];
         t('ឋ.១ Authentication មិនទាន់ initialize (404) ➜ ផ្លូវ provisioning ផ្លូវការ ➜ PATCH ម្តងទៀត ➜ exit 0',
             r.code === 0 && fake.provisionCalls === 1 && !!proj && proj.auth.config.client.permissions.disabledUserSignup === true, r.stderr + r.stdout.slice(-600));
         fake.knobs.authInitOnCreate = true;
         fake.knobs.rejectMask.add('emailPrivacyConfig.enableImprovedEmailPrivacy');
-        const r2 = await runTool(toolDir, ['new', '--branch', '9191', '--user', 'sok'], env);
+        const r2 = await runTool(toolDir, ['new', '--branch', '9191', '--user', 'sok', '--restore-mode', 'palm'], env);
         const p2 = fake.projects['zoew-9191'];
         t('ឋ.២ server បដិសេធវាលស្រេចចិត្ត (enumeration protection) ➜ PATCH វាលចាំបាច់ម្តងទៀត ➜ sign-up នៅតែបិទ · exit 0 · រាយ SKIP',
             r2.code === 0 && !!p2 && p2.auth.config.client.permissions.disabledUserSignup === true
@@ -1131,12 +1261,17 @@ const MUTATIONS = [
     { name: 'restore-policy មិនបង្កើន epoch', file: 'provision.js',
         from: '    const policy = restorePolicyFor(url, mode, branch, restorePolicyEpoch(current.value) + 1);', to: '    const policy = restorePolicyFor(url, mode, branch, 1);', scenario: 'restore' },
     { name: 'restore-policy scope ជា URL ដើម (មិនមែន origin)', file: 'provision.js',
-        from: "    return { v: 1, mode: mode, scope: new URL(databaseUrl).origin,", to: "    return { v: 1, mode: mode, scope: databaseUrl + '/',", scenario: 'restore' }
+        from: "    return { v: 1, mode: mode, scope: new URL(databaseUrl).origin,", to: "    return { v: 1, mode: mode, scope: databaseUrl + '/',", scenario: 'restore' },
+    { name: 'new សរសេរជាន់ policy ដែលមានស្រាប់', file: 'provision.js', from: '    if (current.value === null) {\n        if (!mode)', to: '    if (mode || current.value === null) {\n        if (!mode)', scenario: 'newpolicy' },
+    { name: 'new មិនតម្រូវរបៀបមុនបង្កើត Project', file: 'provision.js', from: "const restoreMode = flagMode || (policyKnown ? '' : ", to: "const restoreMode = flagMode || (true ? '' : ", scenario: 'newpolicy' },
+    { name: 'verify មិនប្រៀបធៀប scope', file: 'provision.js', from: '    if (value.scope !== scope) return', to: '    if (false) return', scenario: 'verifypolicy' },
+    { name: 'verify រាយ policy ដែលខ្វះថា ok', file: 'provision.js', from: "return 'missing';", to: "return '';", scenario: 'verifypolicy' }
 ];
 
 const SCENARIOS = {
     core: scenarioCore, drift: scenarioDrift, users: scenarioUsers, lockdown: scenarioLockdownIgnored, adopt: scenarioAdopt,
-    slow: scenarioSlow, authinit: scenarioAuthInit, restore: scenarioRestorePolicy
+    slow: scenarioSlow, authinit: scenarioAuthInit, restore: scenarioRestorePolicy,
+    newpolicy: scenarioNewPolicy, verifypolicy: scenarioVerifyPolicy
 };
 const JOBS = (() => {
     const asked = parseInt(process.env.FBPROVISION_JOBS || '', 10);
@@ -1345,7 +1480,8 @@ async function partialUserHandoff() {
                     readProjectEntries: projectEntriesParser() };
                 console.log('\n── ខ. ឥរិយាបថ ៖ CLI ពិត + firebase-tools ' + pin['firebase-tools'] + ' ពិត ទល់ Google ក្លែង (HTTPS) ──');
                 const fns = [scenarioCore, scenarioDrift, scenarioUsers, scenarioUnmeasured, scenarioNotLoggedIn, scenarioResume,
-                    scenarioIds, scenarioAdopt, scenarioLockdownIgnored, scenarioSlow, scenarioAuthInit, scenarioRestorePolicy];
+                    scenarioIds, scenarioAdopt, scenarioLockdownIgnored, scenarioSlow, scenarioAuthInit, scenarioRestorePolicy,
+                    scenarioNewPolicy, scenarioVerifyPolicy];
                 const recorded = await pool(fns, JOBS, async (fn) => {
                     const rec = [];
                     try {

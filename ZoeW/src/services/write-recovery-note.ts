@@ -1,5 +1,5 @@
 import type { BackendRecoveryNote } from './backend-types';
-import { renderConnectionStatus } from './connection';
+import { renderConnectionStatus } from '../core/app-calls';
 import { reportUnsavedAdjustment } from './manual-adjust';
 import { reportUnsavedRate } from '../core/app-calls';
 

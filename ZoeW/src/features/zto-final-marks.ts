@@ -5,12 +5,12 @@ import { elapsedSince } from '../core/elapsed';
 import { shopScopePending } from '../core/shop-scope';
 import { ZTO_SIGNED_REOPEN_TEXT } from '../core/text';
 import { barcodeEntriesOf, barcodeReturnBasis, barcodeSignBasis, barcodeZtoMisplaced, barcodeZtoReturned, barcodeZtoSentOut, barcodeZtoSigned, itemHasRestoreMarkers, normalizeBarcodesOf, stampTrashPolicy, trashZtoFinalBlock } from '../domain/barcode';
-import { trashRetentionMs } from '../domain/cleanup';
 import { pickupBarcodeKey } from '../domain/pickup';
 import { dbOp, dbOpStalled } from '../services/network';
 import { showToast } from '../ui/toast';
 import { captureZtoSession, loadZtoPickupStatusOnce, getZtoPickupVerdict, ztoVerdictCandidate } from './zto-status';
 import type { DeletedParcelRow, ParcelBarcode, ParcelRow } from '../domain/parcel';
+import { trashRetentionMs } from '../domain/trash-reason';
 
 export type ZtoReturnedMark = { at: number; noted: number; notedPending?: boolean; kind: string };
 type ZtoFinalWish = { signed?: number; signedExact?: boolean; returned?: number; misplaced?: boolean; sentOut?: number };

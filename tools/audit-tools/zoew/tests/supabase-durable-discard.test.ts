@@ -5,7 +5,7 @@ import { saveExchangeRate } from '../../../../ZoeW/src/features/exchange-rate';
 import { refTo } from '../../../../ZoeW/src/app/refs';
 import { discardPendingWrites } from '../../../../ZoeW/src/features/pending-writes';
 import { connectionFlowSnapshot } from '../../../../ZoeW/src/services/connection-flow';
-import { DB_LIVENESS_PROBE_TIMEOUT_MS } from '../../../../ZoeW/src/services/connection';
+import { DB_LIVENESS_PROBE_TIMEOUT_MS } from '../../../../ZoeW/src/services/listener-health';
 import { DB_OP_TIMEOUT_MS } from '../../../../ZoeW/src/services/network';
 import { firebaseState, uiState, dataState } from '../../../../ZoeW/src/core/state';
 import { appLocalStore } from '../../../../ZoeW/src/core/storage';

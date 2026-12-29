@@ -3,10 +3,9 @@ import { modalIsOpen } from '../core/modals';
 import { getServerNow } from '../core/clock';
 import { elapsedSince } from '../core/elapsed';
 import { appLocalStore } from '../core/storage';
-import { DB_LISTENER_KEYS, DB_LISTENER_KEY_DAILY_COLLECTED, DB_LISTENER_KEY_DAILY_REVENUE, DB_LISTENER_KEY_DELETED, DB_LISTENER_KEY_HISTORY, DB_LISTENER_KEY_MONTHLY_REVENUE, VIEW_NOT_MEASURABLE_NOTICE, VIEW_UNKNOWN_VALUE, dbListenerFailedPaths, dbListenerPendingPaths } from '../core/text';
+import { DB_LISTENER_KEYS, DB_LISTENER_KEY_DAILY_COLLECTED, DB_LISTENER_KEY_DAILY_REVENUE, DB_LISTENER_KEY_DELETED, DB_LISTENER_KEY_HISTORY, DB_LISTENER_KEY_MONTHLY_REVENUE, dbListenerFailedPaths, dbListenerPendingPaths } from '../core/text';
 import { generateUniqueId, normalizeBarcodesOf, parseTimestampFromId } from '../domain/barcode';
 import { parseParcelNumber } from '../domain/parcel-number';
-import { runAutomaticDeletedCleanup } from '../domain/cleanup';
 import { flushPendingRegistryReleases } from '../domain/registry';
 import { DB_LISTENER_PROGRESS_GRACE_MS, DB_LISTENER_RETRY_MIN_GAP_MS, LISTENER_RECOVERY_STEPS_MS, clearInfoListenerRecovery, clearReconnectWatchdog, renderConnectionStatus } from './connection';
 import { debouncedRenderAfterHistorySync } from './network';
@@ -19,6 +18,8 @@ import { RECENT_PHONES_MAX, collectPhoneSuggestions } from '../domain/phone-matc
 import { rawSnapshotToItemList } from '../domain/snapshot-rows';
 import { invalidateStaleNotifyViews, refreshNotifyRemovedView, renderRecentlyDeleted, liveSuccessCount, refreshLiveToasts, showToast } from '../core/app-calls';
 import type { BackendDatabase, BackendReference, BackendSdk } from './backend-types';
+import { runAutomaticDeletedCleanup } from '../domain/trash-purge';
+export { anyDbListenerViewIsStale, dbListenerViewIsStale, emptyViewMessage, viewCountText, viewIsMeasurable } from './listener-health';
 
 export const dbListenerReportedFailures = new Set();
 
@@ -180,30 +181,6 @@ export function clearDbListenerRecovery() {
         firebaseState.dbListenerRecoveryTimer = null;
     }
     firebaseState.dbListenerRecoveryAttempt = 0;
-}
-
-export function dbListenerViewIsStale(pathKey: string) {
-    return dbListenerPendingPaths.has(pathKey) || dbListenerFailedPaths.has(pathKey);
-}
-
-export function anyDbListenerViewIsStale(pathKeys: readonly string[]) {
-    if (!Array.isArray(pathKeys)) return false;
-    for (let i = 0; i < pathKeys.length; i++) {
-        if (dbListenerViewIsStale(pathKeys[i])) return true;
-    }
-    return false;
-}
-
-export function viewIsMeasurable(pathKeys: readonly string[]) {
-    return firebaseState.isDatabaseInitialized && !anyDbListenerViewIsStale(pathKeys);
-}
-
-export function emptyViewMessage(pathKeys: readonly string[], emptyText: string) {
-    return viewIsMeasurable(pathKeys) ? emptyText : VIEW_NOT_MEASURABLE_NOTICE;
-}
-
-export function viewCountText(count: number, pathKeys: readonly string[]) {
-    return count || viewIsMeasurable(pathKeys) ? String(count) : VIEW_UNKNOWN_VALUE;
 }
 
 export function noteDbListenerAlive(pathKey: string) {

@@ -11,7 +11,6 @@ import { RESTORE_IN_PROGRESS_CLOSE_TEXT, TRASH_CLAIM_CLOSE_TEXT, TRASH_FINAL_CON
 import { getFormattedDate } from '../core/timezone';
 import { applyBarcodeCloseState, barcodeEntriesOf, barcodeZtoSigned, itemHasRestoreMarkers, normalizeBarcodesOf, rowCodes, stampBarcodeCloser, stampTrashPolicy, stripHistoryOnlyMarkers, trashEntryIsFinal } from '../domain/barcode';
 import { deviceCloserKey } from './device-info';
-import { awaitReturnedItem, CLEANUP_STAGE_SLOT, cleanupAdmissionMatches, prepareCleanupTrashGeneration, cleanupInFlight, beginCleanupOperation, releaseCleanupOperation, clearCleanupJournalEntry, claimCleanupTrashSlot, trashSendTracker, markCleanupJournalLive, noteCleanupJournalEntry, patchCleanupJournalEntry, readCleanupJournal, restoreClaimedItemToScanHistory } from '../domain/cleanup';
 import { healPickupKeysLeftRow, holdCollectedSettle, reapplyPickupMarks, reconcileCollectedHistory, revertPickupMarks } from '../domain/collected';
 import { beginTrashClaim, claimTrashBarcodes, trashClaimOwned } from '../domain/trash-claim';
 import { collectPickupMarks, getPickupPhoneKey, markPickupBarcodes, pickupBarcodeKey, pickupIntentTracker, preparePickupClose, failPickupClose } from '../domain/pickup';
@@ -25,12 +24,15 @@ import { closeModal, openModalHelper } from '../ui/modal';
 import { showToast } from '../ui/toast';
 import { getManualZtoTrashMode } from '../services/lookup-mode';
 import { noteAppLockExcuse } from '../services/app-lock-state';
-import type { CleanupOperation } from '../domain/cleanup';
 import type { PickupApplied, PickupMark } from '../domain/statistics';
 import type { BackendDatabase, BackendSdk, BackendTransactionResult } from '../services/backend-types';
 import type { HistoryPatchResult } from '../services/history-write';
 import type { TrashGenerationOwner } from '../services/trash-generation';
 import { applyCurrentFilter } from '../core/app-calls';
+import type { CleanupOperation } from '../domain/cleanup-types';
+import { cleanupInFlight, beginCleanupOperation, releaseCleanupOperation, CLEANUP_STAGE_SLOT, readCleanupJournal, noteCleanupJournalEntry, patchCleanupJournalEntry, clearCleanupJournalEntry, markCleanupJournalLive } from '../domain/cleanup-journal';
+import { restoreClaimedItemToScanHistory, awaitReturnedItem, prepareCleanupTrashGeneration, claimCleanupTrashSlot, trashSendTracker } from '../domain/cleanup-trash-slot';
+import { cleanupAdmissionMatches } from '../domain/cleanup-row';
 
 type RowFailure = { message?: string; txOutcome?: unknown; trashNotSent?: unknown } | null | undefined;
 type RowResult = BackendTransactionResult<ParcelRow> | null | undefined;

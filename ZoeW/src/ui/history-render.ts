@@ -3,8 +3,8 @@ import { viewState } from '../core/view-state';
 import { dataState } from '../core/state';
 import { DB_LISTENER_KEY_HISTORY } from '../core/text';
 import { isAndroidDevice } from '../platform/native';
-import { viewCountText } from '../services/db-listeners';
 import { renderZtoSyncViews, scheduleZtoStatusSweep, scheduleZtoFinalMarks } from '../core/app-calls';
+import { viewCountText } from '../services/listener-health';
 
 export const HISTORY_PAGE_ROWS = 50;
 

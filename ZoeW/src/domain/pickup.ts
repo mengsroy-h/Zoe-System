@@ -7,12 +7,9 @@ import { CLEANUP_JOURNAL_KEY, CLEANUP_LEGACY_JOURNAL_KEY, PICKUP_JOURNAL_KEY } f
 import { DB_LISTENER_KEY_DELETED, DB_LISTENER_KEY_HISTORY } from '../core/text';
 import { captureClockOperation, getServerClockBounds, getServerNow } from '../core/clock';
 import { getFormattedDate, getZoneDateKey } from '../core/timezone';
-import { CLEANUP_LEDGER_RETRY_MAX, cleanupJournalEntryKey, cleanupJournalStorageKeys, readCleanupJournal } from './cleanup';
 import { DAILY_COLLECTED_KEEP_DAYS, collectedDayOfStamp, collectedRetentionCutoffKey, commitCollectedMarks, reconcileCollectedHistory } from './collected';
 import { applyBarcodeCloseState, barcodeEntriesOf, barcodeSignIdentity, barcodeZtoSigned, generateUniqueId, itemHasRestoreMarkers, latestBarcodeCloseStamp, normalizeBarcodesOf, restorePendingCode } from './barcode';
-import { barcodeRegistryKey } from './registry';
 import { trashReasonDeducted } from './trash-reason';
-import { dbListenerViewIsStale } from '../services/db-listeners';
 import { dailyScopeLoaded } from '../services/daily-window';
 import { NATIVE_RECEIPT_RETENTION_MS } from '../services/native-write-recovery';
 import { LOCK_STALL_RELEASE_MS, dbOp, settleLockWithin } from '../services/network';
@@ -26,6 +23,9 @@ import type { DeletedParcelRow, ParcelBarcode, ParcelRow, PickupTransition } fro
 import type { PickupApplied, PickupContext, PickupDayView, PickupFence, PickupMark, PickupOwner, PickupPreviousMark, PickupRestoreGuard } from './statistics';
 import type { TrashConsumption } from './trash-generation';
 import { dropStaleRestoreMarkers } from './restore-markers';
+import { CLEANUP_LEDGER_RETRY_MAX, cleanupJournalStorageKeys, cleanupJournalEntryKey, readCleanupJournal } from './cleanup-journal';
+import { dbListenerViewIsStale } from '../services/listener-health';
+import { barcodeRegistryKey } from './barcode-key';
 
 type PickupRow = DeletedParcelRow | null | undefined;
 type PickupRows = readonly PickupRow[] | null | undefined;

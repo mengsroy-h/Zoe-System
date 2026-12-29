@@ -16,6 +16,7 @@ import { remindUnfinishedRestoresSoon } from './network';
 import { watchFirebaseWebsocket, firebaseWebsocketIsBlocked, FIREBASE_WEBSOCKET_BLOCKED_TEXT } from './firebase-websocket-observation';
 import { resumeZtoStatusSweep, noteConnectionTransition, refreshLiveToasts, runSessionExpiryCheck, retryPendingActivation } from '../core/app-calls';
 import type { BackendDatabase, BackendReference, BackendSdk, CaughtFailure } from './backend-types';
+import { DB_LIVENESS_PROBE_PATH, DB_LIVENESS_PROBE_TIMEOUT_MS } from './listener-health';
 
 export const RECONNECT_FORCE_MIN_GAP_MS = 3000;
 
@@ -36,10 +37,6 @@ export const CONNECTING_GRACE_ATTEMPTS = 3;
 export const DB_LISTENER_RETRY_MIN_GAP_MS = 3000;
 
 export const DB_LISTENER_PROGRESS_GRACE_MS = 20000;
-
-export const DB_LIVENESS_PROBE_PATH = 'zoew_barcode_registry/__zoew_liveness__';
-
-export const DB_LIVENESS_PROBE_TIMEOUT_MS = 10000;
 
 export const DB_LIVENESS_IDLE_MS = 55000;
 

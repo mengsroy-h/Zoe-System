@@ -17,8 +17,8 @@ import { markShopExpirySeen, refreshShopExpiryView, type ShopExpiryNotice } from
 import { trashDisplayReasonOf } from './trash';
 import { trashReasonOf } from '../domain/trash-reason';
 import { isNativeApp, nativeWebOrigin } from '../platform/native';
-import { dbListenerViewIsStale, emptyViewMessage } from '../services/db-listeners';
 import { fetchWithTimeout, linkIsFrugal, withTimeout } from '../services/network';
+import { dbListenerViewIsStale, emptyViewMessage } from '../services/listener-health';
 type RawFeed = { items?: unknown } | null | undefined;
 type RawNotice = { id?: unknown; kind?: unknown; title?: unknown; body?: unknown; points?: unknown; version?: unknown; date?: unknown; at?: unknown } | null | undefined;
 

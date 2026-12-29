@@ -8,13 +8,13 @@ import { scanConfirmedBarcodes, scanPendingSlot } from './scan-protocol';
 import { barcodeEntriesOf } from './barcode';
 import { statsMoney } from './ledger';
 import { admitPickupKeysClosedAgain, applyPickupMarksInMemory, capturePickupContext, commitPickupMarks, markPickupBarcodes, pickupAddClockNow, pickupBarcodeKey, pickupCopyMarks, pickupKeyAddedSince, pickupTruthMarks, readPickupTruthViews } from './pickup';
-import { dbListenerViewIsStale } from '../services/db-listeners';
 import { armLateWrite, dbOp, dbOpStalled } from '../services/network';
 import { txReadServerValue, txRestUrl } from '../services/tx-outcome';
 import { showToast } from '../core/app-calls';
 import type { ParcelBarcode, ParcelRow } from './parcel';
 import type { CollectedAmount, CollectedAmountView, CollectedMark, CollectedMarkBatch, PickupApplied, PickupMark } from './statistics';
 import type { BackendSnapshot } from '../services/backend-types';
+import { dbListenerViewIsStale } from '../services/listener-health';
 
 type Stamp = number | string | null | undefined;
 type MoneyView = Pick<ParcelBarcode, 'cod' | 'dod'>;

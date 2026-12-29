@@ -3,7 +3,6 @@ import { openModalIds } from '../core/modals';
 import { viewState } from '../core/view-state';
 import { firebaseState, uiState } from '../core/state';
 import { safeFocusScanner } from '../core/timezone';
-import { resumeInterruptedCleanups } from '../domain/cleanup';
 import { updateAuthButton } from './auth';
 import { prefetchCustomerDataTableRowsIfConfigured } from './customer-table';
 import { captureAuthDatabaseGuard } from './exchange-rate';
@@ -21,6 +20,7 @@ import { resumeLicenseInvitation, restoreLicenseInvitationIntent } from './licen
 import type { BackendUser } from '../services/backend-types';
 import { LICENSE_APP_CODE } from '../core/text';
 import { refreshShopBoundUi } from '../core/app-calls';
+import { resumeInterruptedCleanups } from '../domain/cleanup-recovery';
 
 type PendingActivation = { isCurrent: () => boolean; user: BackendUser | null; generation: number };
 type ActivationRetry = { generation: number; attempt: number; timer: ReturnType<typeof setTimeout> | null };

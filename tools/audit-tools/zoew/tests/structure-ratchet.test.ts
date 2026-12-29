@@ -55,7 +55,7 @@ const CORE_TYPES: Record<string, string[]> = {
     'core/state.ts': ['domain/parcel.ts', 'domain/phone-match.ts', 'domain/statistics.ts', 'features/customer-table.ts', 'services/backend-types.ts', 'ui/view-types.ts'],
     'core/view-state.ts': ['ui/view-types.ts']
 };
-const LOOPS = [43, 31, 3, 2];
+const LOOPS = [43, 4, 4, 3, 2, 2, 2];
 
 const LAYERS: Record<string, Record<string, Allowed>> = { domain: DOMAIN_UPWARD, services: SERVICES_UPWARD };
 

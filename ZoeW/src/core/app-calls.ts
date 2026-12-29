@@ -29,6 +29,10 @@ export interface AppCalls {
     noteShopDevice: () => Promise<boolean>;
     clearCustomerDataTableCache: () => void;
     applyCurrentFilter: () => void;
+    afterHistorySync: () => void;
+    resumeInterruptedCleanups: () => Promise<void>;
+    probeDatabaseLiveness: (reason?: string) => Promise<boolean | null>;
+    renderConnectionStatus: () => void;
     renderRecentlyDeleted: () => void;
     refreshNotifyView: () => void;
     refreshNotifyRemovedView: () => void;
@@ -126,6 +130,10 @@ export const checkPinAndOpenConfig: AppCalls['checkPinAndOpenConfig'] = (...args
 export const refreshShopBoundUi: AppCalls['refreshShopBoundUi'] = (...args) => appCall('refreshShopBoundUi')(...args);
 export const noteShopDevice: AppCalls['noteShopDevice'] = (...args) => appCall('noteShopDevice')(...args);
 export const clearCustomerDataTableCache: AppCalls['clearCustomerDataTableCache'] = (...args) => appCall('clearCustomerDataTableCache')(...args);
+export const afterHistorySync: AppCalls['afterHistorySync'] = (...args) => appCall('afterHistorySync')(...args);
+export const probeDatabaseLiveness: AppCalls['probeDatabaseLiveness'] = (...args) => appCall('probeDatabaseLiveness')(...args);
+export const renderConnectionStatus: AppCalls['renderConnectionStatus'] = (...args) => appCall('renderConnectionStatus')(...args);
+export const resumeInterruptedCleanups: AppCalls['resumeInterruptedCleanups'] = (...args) => appCall('resumeInterruptedCleanups')(...args);
 export const applyCurrentFilter: AppCalls['applyCurrentFilter'] = (...args) => appCall('applyCurrentFilter')(...args);
 export const renderRecentlyDeleted: AppCalls['renderRecentlyDeleted'] = (...args) => appCall('renderRecentlyDeleted')(...args);
 export const refreshNotifyView: AppCalls['refreshNotifyView'] = (...args) => appCall('refreshNotifyView')(...args);

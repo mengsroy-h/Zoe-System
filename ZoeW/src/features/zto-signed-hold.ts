@@ -1,9 +1,9 @@
-import type { CleanupHoldOf } from '../domain/cleanup';
 import { memoBarcodeHold } from '../domain/cleanup';
 import { elapsedSince } from '../core/elapsed';
 import { barcodeAbandonIsRipe, barcodeSignBasis } from '../domain/barcode';
 import { ZTO_STATUS_TTL_MS, loadZtoPickupStatusOnce, ztoAutoCloseEnabled, getZtoPickupVerdict, ztoVerdictCandidate } from './zto-status';
 import type { ParcelRow } from '../domain/parcel';
+import type { CleanupHoldOf } from '../domain/cleanup-types';
 
 export function abandonZtoSignedHolds(item: ParcelRow | null | undefined, itemTimestamp: number, currentTime: number, holdOf?: CleanupHoldOf | null) {
     const held = new Set<string | undefined>();

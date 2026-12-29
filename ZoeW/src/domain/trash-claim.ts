@@ -5,10 +5,10 @@ import { appLocalStore, safeStoreGet, safeStoreRemove, safeStoreSet } from '../c
 import { liveShopScope, shopScopePending } from '../core/shop-scope';
 import { barcodeEntriesOf, ensureBarcodeArrayForItem, itemHasRestoreMarkers, normalizeBarcodesOf, stripTrashClaim } from './barcode';
 import { dbOp, dbOpStalled } from '../services/network';
-import { dbListenerViewIsStale } from '../services/db-listeners';
 import { DB_LISTENER_KEY_HISTORY } from '../core/text';
 import type { BackendDatabase, BackendSdk } from '../services/backend-types';
 import type { ParcelBarcode, ParcelRow } from './parcel';
+import { dbListenerViewIsStale } from '../services/listener-health';
 
 type ClaimView = Pick<ParcelBarcode, 'trashClaim' | 'trashClaimAt'> | null | undefined;
 type TrashClaimOwner = ReturnType<typeof trashClaimOwner>;

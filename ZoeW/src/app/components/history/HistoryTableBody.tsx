@@ -4,7 +4,6 @@ import { dataState, firebaseState, uiState } from '../../../core/state';
 import { getServerNow } from '../../../core/clock';
 import { sessionVerificationRequired, sessionUserActionAllowed } from '../../../core/session-verification';
 import { parseTimestampFromId } from '../../../domain/barcode';
-import { emptyViewMessage } from '../../../services/db-listeners';
 import { DB_LISTENER_KEY_HISTORY } from '../../../core/text';
 import { useStore, useStoreFields } from '../../hooks/useStore';
 import { act, onAct } from '../../actions';
@@ -14,6 +13,7 @@ import { HistoryRow } from './HistoryRow';
 import { ReadingPlace, browserKeepsReadingPlace } from './ReadingPlace';
 import { elementOf, setElementScrollTop } from '../../refs';
 import { FOUR_HOURS_MS } from '../../../domain/time-limits';
+import { emptyViewMessage } from '../../../services/listener-health';
 
 const TWENTY_FOUR_HOURS_MS = 24 * 60 * 60 * 1000;
 

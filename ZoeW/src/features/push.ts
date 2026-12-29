@@ -8,12 +8,12 @@ import { sameShop, shopScope } from '../core/shop-scope';
 import { DB_LISTENER_KEY_HISTORY, LICENSE_APP_CODE } from '../core/text';
 import { isNativeAndroid } from '../platform/native';
 import { installedDisplay } from '../platform/orientation';
-import { dbListenerViewIsStale } from '../services/db-listeners';
 import { fetchWithTimeout, withTimeout } from '../services/network';
 import { dismissNotifyFeed, expiryScheduleTimes, fetchNotifyFeed, openNotifyDrawer } from './notifications';
 import { shopExpiryScheduleTag } from './shop-expiry';
 import { phoneShowsNotifications } from './device-info';
 import { endAppLockExcuse, noteAppLockExcuse } from '../services/app-lock-state';
+import { dbListenerViewIsStale } from '../services/listener-health';
 
 type StandaloneNavigator = Navigator & { standalone?: boolean };
 type PushNotificationsPlugin = import('@capacitor/push-notifications').PushNotificationsPlugin;

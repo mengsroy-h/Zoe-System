@@ -8,7 +8,6 @@ import { dataState, firebaseState, uiState } from '../core/state';
 import { captureClockOperation, getServerNow } from '../core/clock';
 import { formatScanStamp, getFormattedDate } from '../core/timezone';
 import { applyBarcodeCloseState, claimBarcodeCloser, barcodeEntriesOf, barcodeSignBasis, barcodeSignIdentity, barcodeZtoSigned, ensureBarcodeArrayForItem, latestBarcodeCloseStamp, itemHasRestoreMarkers, settleRemovedRow, settleRowCloseState, stampBarcodeCloser, stampTrashPolicy, stripHistoryOnlyMarkers, recalcItemMoneyFromBarcodes } from '../domain/barcode';
-import { awaitReturnedItem, cleanupAdmissionMatches, cleanupPartialTrashId, prepareCleanupTrashGeneration, CLEANUP_STAGE_COLLECTED, CLEANUP_STAGE_FLIP, CLEANUP_STAGE_MOVED, cleanupInFlight, beginCleanupOperation, releaseCleanupOperation, clearCleanupJournalEntry, claimCleanupTrashSlot, trashSendTracker, deductCleanupRevenue, holdCleanupJournalLive, markCleanupJournalStage, patchCleanupJournalEntry, prepareCleanupClaim, remarkCleanupCollectedKept, restoreClaimedItemToScanHistory, settleCleanupDeduction } from '../domain/cleanup';
 import { collectedMarksFor, healPickupKeysLeftRow, holdCollectedSettle, markCollectedRevenue, reapplyPickupMarks, reconcileCollectedHistory, revertPickupMarks } from '../domain/collected';
 import { capturePickupContext, getPickupPhoneKey, markPickupBarcodes, pickupBarcodeKey, pickupIntentTracker, preparePickupClose, failPickupClose } from '../domain/pickup';
 import { beginTrashClaim, claimTrashBarcodes, trashClaimOwned } from '../domain/trash-claim';
@@ -30,10 +29,15 @@ import type { DeletedParcelRow, ParcelBarcode, ParcelRow } from '../domain/parce
 import { moneyEditBlockText, ztoLookupConnected, ZTO_MONEY_LOCK_TEXT } from './data-source';
 import { readRestoreServerNode } from '../services/server-node';
 import { getManualZtoTrashMode } from '../services/lookup-mode';
-import type { CleanupJournalEntry, CleanupOperation } from '../domain/cleanup';
 import type { PickupApplied, PickupContext, PickupMark } from '../domain/statistics';
 import type { BackendDatabase, BackendSdk, BackendTransactionResult } from '../services/backend-types';
 import type { TrashGenerationOwner } from '../services/trash-generation';
+import type { CleanupOperation, CleanupJournalEntry } from '../domain/cleanup-types';
+import { cleanupInFlight, beginCleanupOperation, releaseCleanupOperation, CLEANUP_STAGE_MOVED, CLEANUP_STAGE_FLIP, CLEANUP_STAGE_COLLECTED, markCleanupJournalStage, patchCleanupJournalEntry, clearCleanupJournalEntry, holdCleanupJournalLive } from '../domain/cleanup-journal';
+import { deductCleanupRevenue, settleCleanupDeduction } from '../domain/cleanup-ledger';
+import { restoreClaimedItemToScanHistory, awaitReturnedItem, prepareCleanupTrashGeneration, claimCleanupTrashSlot, trashSendTracker, prepareCleanupClaim } from '../domain/cleanup-trash-slot';
+import { remarkCleanupCollectedKept } from '../domain/cleanup-collected';
+import { cleanupAdmissionMatches, cleanupPartialTrashId } from '../domain/cleanup-row';
 
 type RowFailure = { message?: string; txOutcome?: unknown; trashNotSent?: unknown } | null | undefined;
 type RowResult = BackendTransactionResult<ParcelRow> | null | undefined;

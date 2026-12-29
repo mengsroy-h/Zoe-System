@@ -6,7 +6,6 @@ import { createStore, registerStore } from '../core/store';
 import { dataState, firebaseState, securityState } from '../core/state';
 import { shopScope } from '../core/shop-scope';
 import { barcodeSignIdentity, barcodeZtoSigned } from '../domain/barcode';
-import { cleanupHistoryForRecovery, cleanupPartialTrashId } from '../domain/cleanup';
 import { noteZtoPalmSessionRejected } from './zto-palm-login';
 import { dbOp, fetchWithTimeout } from '../services/network';
 import { PALM_KEY_REFUSED_TEXT, endpoint, failureMessage, headersFor, palmKeyRefused, palmSignConfigKey, palmSignConnectionKey, palmSignConnectionKeyNow, recordPalmSignResult, requestPalmSignWithConfirmation } from '../services/palm-sign-transport';
@@ -24,6 +23,8 @@ import { reportPalmSignRefusal } from '../services/palm-sign-report';
 import { lookupApiIsPalm, getLookupApiConfig } from '../services/lookup-mode';
 import type { LookupConfig, LookupReplyBody } from '../services/lookup-types';
 import type { BackendDatabase } from '../services/backend-types';
+import { cleanupHistoryForRecovery } from '../domain/cleanup-collected';
+import { cleanupPartialTrashId } from '../domain/cleanup-row';
 
 type SignReply = { res: { status: number; ok: boolean }; body?: LookupReplyBody | null };
 type MaybeSignReply = SignReply | null | undefined;

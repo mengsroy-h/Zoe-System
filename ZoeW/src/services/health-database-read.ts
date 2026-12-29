@@ -1,10 +1,10 @@
 import { firebaseState } from '../core/state';
 import { appLocalStore, safeStoreGet } from '../core/storage';
-import { DB_LIVENESS_PROBE_PATH, DB_LIVENESS_PROBE_TIMEOUT_MS } from './connection';
 import { captureConnectionOperation } from './connection-flow';
 import { withTimeout } from './network';
 import { isSupabaseConfig } from './supabase-config';
 import { txReadServerValue, txRestUrl } from './tx-outcome';
+import { DB_LIVENESS_PROBE_PATH, DB_LIVENESS_PROBE_TIMEOUT_MS } from './listener-health';
 
 export async function healthDatabaseRead(signal?: AbortSignal): Promise<boolean | null> {
     const operation = captureConnectionOperation();

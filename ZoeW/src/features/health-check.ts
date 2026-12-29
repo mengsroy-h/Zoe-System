@@ -18,8 +18,6 @@ import { addPalmSessionHeader, addZtoIdentityHeader, lookupApiIsAppsScript } fro
 import { SHOP_EXPIRY_PAY_TEXT, shopExpiryDaysLeft } from './shop-expiry';
 import { ZTO_BRANCH_UNSET_TEXT, palmRefreshHeld, ztoBranchUnsetReason } from './zto-palm-login';
 import { decryptLookupSecret } from '../services/crypto';
-import { DB_LIVENESS_PROBE_TIMEOUT_MS } from '../services/connection';
-import { dbListenerViewIsStale } from '../services/db-listeners';
 import { fetchWithTimeout, withTimeout } from '../services/network';
 import { openModalHelper } from '../ui/modal';
 import { captureConnectionOperation, connectionFlowSnapshot } from '../services/connection-flow';
@@ -31,6 +29,7 @@ import { firebaseWebsocketIsBlocked, FIREBASE_WEBSOCKET_BLOCKED_TEXT } from '../
 import { lookupApiIsPalm, lookupApiIsZto, safeLookupReason, getLookupApiConfig } from '../services/lookup-mode';
 import type { BackendAccount, BackendAuth } from '../services/backend-types';
 import type { LookupConfig } from '../services/lookup-types';
+import { dbListenerViewIsStale, DB_LIVENESS_PROBE_TIMEOUT_MS } from '../services/listener-health';
 type UpstreamAnswers = NonNullable<UpstreamScan>;
 type UpstreamScan = { count?: unknown; avgMs?: unknown; lastMs?: unknown; timeouts?: unknown } | null | undefined;
 type UpstreamSides<Side> = { palm?: Side; argus?: Side } | null;

@@ -10,13 +10,15 @@ import type { ParcelBarcode, ParcelRow } from './parcel';
 import { pickupBarcodeKey } from './pickup';
 import type { CollectedDayView } from './statistics';
 import { trashClaimHeldByOther } from './trash-claim';
-import { claimAndCleanupItem, cleanupInFlight, cleanupPartialTrashId } from './cleanup';
+import { claimAndCleanupItem } from './cleanup';
 import type { BackendPickupCleanupItem, BackendPickupCleanupResult } from '../services/backend-types';
-import { dbListenerViewIsStale } from '../services/db-listeners';
 import { dbOp } from '../services/network';
 import { rowOperationActive } from '../services/row-operation-lock';
 import { captureTrashGenerationOwner, trashGenerationOwnerCurrent } from '../services/trash-generation';
 import { getShopZtoTrashMode } from '../services/lookup-mode';
+import { cleanupInFlight } from './cleanup-journal';
+import { cleanupPartialTrashId } from './cleanup-row';
+import { dbListenerViewIsStale } from '../services/listener-health';
 
 export const PICKUP_CLEANUP_BATCH_MAX = 10;
 

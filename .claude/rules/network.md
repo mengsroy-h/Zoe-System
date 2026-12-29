@@ -1,6 +1,6 @@
 ---
 paths:
-  - "ZoeW/src/services/{connection,connection-flow,network,db-listeners,daily-window,firebase-init,firebase-sdk,firebase-websocket-observation,firebase-auth-owner,health-database-read,supabase-rtdb,supabase-server-clock,supabase-realtime-link,supabase-transaction,supabase-write-recovery,supabase-transport,supabase-sdk,supabase-backend,backend-types}.ts"
+  - "ZoeW/src/services/{connection,connection-flow,network,db-listeners,listener-health,daily-window,firebase-init,firebase-sdk,firebase-websocket-observation,firebase-auth-owner,health-database-read,supabase-rtdb,supabase-server-clock,supabase-realtime-link,supabase-transaction,supabase-write-recovery,supabase-transport,supabase-sdk,supabase-backend,backend-types}.ts"
   - "ZoeW/src/platform/{sdk-listener-owner,boot-clock,lifecycle-scope}.ts"
   - "ZoeW/src/core/{app-calls,version,clock,elapsed,timezone,session-verification,state,store,shop-scope,storage,idb-store,backend-scope,local-logout-intent}.ts"
   - "ZoeW/src/sw/**"
@@ -8,7 +8,7 @@ paths:
   - "ZoeW/src/app/lifecycle/**"
   - "ZoeW/src/app/behaviors/health-live.ts"
   - "ZoeW/src/app/components/health/**"
-  - "ZoeW/src/features/{auth,config,session,health-check,health-rows,health-advice,health-license-status,pending-writes}.ts"
+  - "ZoeW/src/features/{after-history-sync,auth,config,session,health-check,health-rows,health-advice,health-license-status,pending-writes}.ts"
   - "ZoeW/{index.html,vite.config.mts,scripts/**,public/**}"
   - "ZoeKeyGen/{sw.js,app.js}"
 ---

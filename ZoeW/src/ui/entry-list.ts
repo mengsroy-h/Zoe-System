@@ -7,9 +7,9 @@ import { getFormattedDate } from '../core/timezone';
 import type { ParcelRow } from '../domain/parcel';
 import { parseTimestampFromId } from '../domain/barcode';
 import { parseParcelNumber } from '../domain/parcel-number';
-import { viewCountText } from '../services/db-listeners';
 import { phoneHasDigits, phoneQueryDigits, PHONE_QUERY_PATTERN } from '../domain/phone-match';
 import { buildLockerBarcodeIndex } from '../domain/locker-index';
+import { viewCountText } from '../services/listener-health';
 
 const LIST_NO_MATCH_TEXT = 'រកមិនឃើញកញ្ចប់ដែលត្រូវនឹងការស្វែងរកនេះទេ';
 

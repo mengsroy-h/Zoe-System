@@ -8,7 +8,7 @@ import { statsMoney, statsPositive } from '../domain/ledger';
 import { countPickedUpCustomers } from '../domain/pickup';
 import { updateDailyScheduleStats } from './daily-stats';
 import { beginPdfPrint, collectedValueIsMeasurable, collectedValueOf, exportFailureMessage, forceSheetTextCells, loadScriptOnce, pickupStatsAreMeasurable, uncollectedValueByDate } from './export';
-import { emptyViewMessage, requestDailyArchive } from '../services/db-listeners';
+import { requestDailyArchive } from '../services/db-listeners';
 import { dailyArchiveNote, dailyScopeLoaded, watchDailyArchive } from '../services/daily-window';
 import { renderHistory } from '../ui/history-render';
 import { closeModal, openModalHelper } from '../ui/modal';
@@ -17,6 +17,7 @@ import { SHARE_CLOSED_NOTICE, saveWorkbook } from '../platform/file-output';
 import type { LedgerBucketView, PickupDayView } from '../domain/statistics';
 import { MONTHLY_REPORT_UNKNOWN, monthlyReportRiel, collectedMoneyText, collectedRielText } from '../ui/money-text';
 import { getFilteredDataByDate } from '../domain/date-filter';
+import { emptyViewMessage } from '../services/listener-health';
 
 export type MonthlyReportDay = {
     date: string;

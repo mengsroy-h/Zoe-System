@@ -9,7 +9,6 @@ import { ensureBarcodeArrayForItem } from '../domain/barcode';
 import { collectItemBarcodes } from '../domain/registry';
 import { removeSingleBarcode } from './barcode-ops';
 import { isValidLockerName, openLockerPicker, updateActiveLockerLabel } from './locker';
-import { dbListenerViewIsStale } from '../services/db-listeners';
 import { playBeep } from '../services/history-write';
 import { LOCK_STALL_RELEASE_MS, settleLockWithin } from '../services/network';
 import { renderEntryList, renderLockerList } from '../ui/entry-list';
@@ -17,6 +16,7 @@ import { closeModal, openModalHelper } from '../ui/modal';
 import { showToast } from '../ui/toast';
 import type { ParcelBarcode, ParcelRow } from '../domain/parcel';
 import { lockerCodeKey, buildLockerBarcodeIndex } from '../domain/locker-index';
+import { dbListenerViewIsStale } from '../services/listener-health';
 
 type RemovalTarget = { itemId: string; barcodeCode: string; item: ParcelRow; barcode: ParcelBarcode };
 

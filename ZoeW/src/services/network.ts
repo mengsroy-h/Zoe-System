@@ -1,18 +1,11 @@
 import { modalIsOpen } from '../core/modals';
 import { addPreconnectHint } from '../platform/document-io';
-import { firebaseState, lookupState, uiState, ztoState } from '../core/state';
-import { CLEANUP_SWEEP_BATCH, resumeInterruptedCleanups, runAutomaticCleanupRules } from '../domain/cleanup';
-import { resumePickupIntents } from '../domain/pickup';
-import { updateRecentPhonesList } from './db-listeners';
+import { firebaseState, lookupState, uiState } from '../core/state';
 import { elapsedSince } from '../core/elapsed';
 import { nativeFunctionRequest } from '../platform/native';
-import { probeDatabaseLiveness } from './connection';
 import { captureConnectionOperation } from './connection-flow';
-import { warnPendingScans } from './scan-pending';
-import { resumePendingScanOperations } from './scan-operation';
-import { resumePriceOperations } from './price-operation';
 import { safeLookupReason, getLookupApiConfig } from './lookup-mode';
-import { refreshEntryPagePanels, refreshCurrentHistoryView, showToast, refreshNotifyView, refreshOpenParcelWindows, warnUnfinishedRestores } from '../core/app-calls';
+import { afterHistorySync, probeDatabaseLiveness, showToast, warnUnfinishedRestores } from '../core/app-calls';
 import type { BackendConfig, BackendSdk, CaughtFailure } from './backend-types';
 export { lookupFailureCooldownMs } from '../core/app-calls';
 
@@ -79,21 +72,7 @@ export function debounce<Args extends unknown[]>(fn: (...args: Args) => unknown,
     };
 }
 
-export const debouncedRenderAfterHistorySync = debounce(() => {
-    if (!(typeof ztoState.ztoListSyncInFlight === 'boolean' && ztoState.ztoListSyncInFlight)) {
-        runAutomaticCleanupRules(CLEANUP_SWEEP_BATCH);
-        resumeInterruptedCleanups();
-        resumePickupIntents();
-        resumePendingScanOperations();
-        resumePriceOperations();
-    } else warnPendingScans();
-    warnUnfinishedRestores();
-    refreshCurrentHistoryView();
-    updateRecentPhonesList();
-    refreshEntryPagePanels();
-    refreshNotifyView();
-    refreshOpenParcelWindows();
-}, 120);
+export const debouncedRenderAfterHistorySync = debounce(() => afterHistorySync(), 120);
 
 export const RECONNECT_REMINDER_DELAY_MS = 1000;
 

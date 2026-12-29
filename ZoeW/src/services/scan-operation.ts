@@ -8,7 +8,6 @@ import { trashSourceUnconsumed, TRASH_CONSUMPTIONS_ROOT } from '../domain/trash-
 import { collectedDayOfStamp, collectedRetentionCutoffKey, reconcileCollectedHistory } from '../domain/collected';
 import { capturePickupContext, commitPickupMarks, getPickupPhoneKey, pickupBarcodeKey } from '../domain/pickup';
 import { captureClockOperation, cleanupClockIsTrustworthy, getServerClockBounds } from '../core/clock';
-import { barcodeRegistryKey } from '../domain/registry';
 import { SCAN_LEDGER_MAX_MONEY, SCAN_OPERATIONS_ROOT, SCAN_PENDING_ROOT, scanLedgerIncrementSafe, scanOperationSame, scanOperationValid, scanPendingMatches, scanStoredMoney,
     scanRegistryOwned, scanRegistryOwner, type ScanOperation } from '../domain/scan-protocol';
 import { createScanEvidenceJournal, type ScanEvidencePayload, type ScanEvidenceRecord } from './scan-evidence';
@@ -26,6 +25,7 @@ import type { BackendDatabase, BackendScanCommitItem, BackendScanCommitItemResul
 import type { DeletedParcelRow, ParcelBarcode, ParcelRow } from '../domain/parcel';
 import type { CollectedAmountView, LedgerBucketView, LedgerTotals } from '../domain/statistics';
 import type { LedgerMap } from '../domain/ledger';
+import { barcodeRegistryKey } from '../domain/barcode-key';
 
 type RecoveryOwner = { db: BackendDatabase; sdk: BackendSdk; auth: number; scope: string; active: boolean; again?: boolean };
 type HeldRow = DeletedParcelRow | null | undefined;

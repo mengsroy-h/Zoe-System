@@ -8,12 +8,13 @@ import { parseParcelNumber } from '../domain/parcel-number';
 import { priceValueUnproven } from '../services/row-operation-lock';
 import { getFilterTargetDateKey, pickupStatsAreMeasurable, pickupStatsScope } from './export';
 import { dailyScopeLoaded } from '../services/daily-window';
-import { requestDailyArchive, viewIsMeasurable } from '../services/db-listeners';
+import { requestDailyArchive } from '../services/db-listeners';
 import { stopCurrentStream, showCameraClosedBox } from '../services/camera-stream';
 import type { ParcelRow } from '../domain/parcel';
 import type { LedgerBucketView, PickupDayView } from '../domain/statistics';
 import { MONTHLY_REPORT_UNKNOWN } from '../ui/money-text';
 import { triggerScanAction } from '../core/app-calls';
+import { viewIsMeasurable } from '../services/listener-health';
 export { stopCurrentStream, showCameraClosedBox } from '../services/camera-stream';
 
 export function updateDailyScheduleStats(filteredList: ParcelRow[], isSearchScoped = false) {

@@ -1,12 +1,12 @@
 import { dataState, uiState } from '../core/state';
 import { DB_LISTENER_KEY_HISTORY } from '../core/text';
-import { cleanupInFlight } from '../domain/cleanup';
-import { dbListenerViewIsStale } from '../services/db-listeners';
 import { viewListModalShowing } from '../services/network';
 import { closeModal } from '../ui/modal';
 import { showToast } from '../ui/toast';
 import { openViewListModal } from './barcode-ops';
 import { refreshScannedRemovalPreview } from './scan-remove';
+import { cleanupInFlight } from '../domain/cleanup-journal';
+import { dbListenerViewIsStale } from '../services/listener-health';
 
 export function refreshOpenParcelWindows() {
     refreshScannedRemovalPreview();

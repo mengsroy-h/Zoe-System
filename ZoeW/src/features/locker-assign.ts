@@ -7,7 +7,6 @@ import { DB_LISTENER_KEY_HISTORY, sanitizePhoneNumber } from '../core/text';
 import { safeFocusScanner } from '../core/timezone';
 import { barcodeEntriesOf, normalizeBarcodesOf } from '../domain/barcode';
 import { findLockerOccupant, getEntryCurrentLocker, isValidLockerName, lockerErrorFeedback, lockerSuccessFeedback, openLockerPicker } from './locker';
-import { dbListenerViewIsStale } from '../services/db-listeners';
 import { withTimeout } from '../services/network';
 import { renderLockerList } from '../ui/entry-list';
 import { refreshCurrentHistoryView } from '../ui/history-refresh';
@@ -16,6 +15,7 @@ import { showToast } from '../ui/toast';
 import type { BackendTransactionResult } from '../services/backend-types';
 import type { ParcelBarcode } from '../domain/parcel';
 import { lockerCodeKey } from '../domain/locker-index';
+import { dbListenerViewIsStale } from '../services/listener-health';
 
 export function handleLockerScan(code: unknown) {
     const key = lockerCodeKey(code);

@@ -10,10 +10,10 @@ import { REGISTRY_RELEASES_ROOT } from '../domain/registry-purge-proof';
 import { SCAN_OPERATIONS_ROOT } from '../domain/scan-protocol';
 import { TRASH_CONSUMPTIONS_ROOT } from '../domain/trash-generation';
 import { connectionFlowSnapshot } from './connection-flow';
-import { dbListenerViewIsStale } from './db-listeners';
 import { dbOp } from './network';
 import { txReadServerValue, txRestUrl } from './tx-outcome';
 import type { BackendAuth, BackendDatabase, BackendSdk } from './backend-types';
+import { dbListenerViewIsStale } from './listener-health';
 
 type EvidenceFields = Record<string, unknown> & { id?: unknown; phase?: unknown; birth?: number; deletedAt?: number; trashId?: unknown; registryKey?: unknown };
 type EvidenceDoc = { r?: unknown; k: string; v: EvidenceFields };

@@ -5,7 +5,6 @@ import { elapsedSince } from '../core/elapsed';
 import { DB_LISTENER_KEY_HISTORY } from '../core/text';
 import { syncCollectedValueForBarcode } from '../domain/collected';
 import { ledgerMonthTrimmed } from '../domain/ledger';
-import { dbListenerViewIsStale } from './db-listeners';
 import { dbOp, dbOpStalled } from './network';
 import { monthlyRootMutation } from './scan-operation';
 import { txReadServerValue, txRestUrl } from './tx-outcome';
@@ -14,6 +13,7 @@ import { showToast } from '../core/app-calls';
 import type { CaughtFailure } from './backend-types';
 import type { ParcelRow } from '../domain/parcel';
 import { priceOperationMarkerValid } from '../domain/price-marker';
+import { dbListenerViewIsStale } from './listener-health';
 
 type PriceOwner = ReturnType<typeof priceOwner>;
 type OwnPriceOperation = ReturnType<typeof ownPriceOperations>[number];

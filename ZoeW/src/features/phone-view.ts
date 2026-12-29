@@ -3,7 +3,6 @@ import { DB_LISTENER_KEY_HISTORY, VIEW_NOT_MEASURABLE_NOTICE, normalizeStoredPho
 import { getFormattedDate } from '../core/timezone';
 import { viewState } from '../core/view-state';
 import { hapticScan } from '../platform/haptics';
-import { dbListenerViewIsStale } from '../services/db-listeners';
 import { playBeep } from '../services/history-write';
 import { attemptAutoLookup, type LookupSink } from './auto-lookup';
 import { isPinFlowPending } from './config';
@@ -11,6 +10,7 @@ import { autoPrintPhoneLabel, resetLabelPrinterSession } from './label-printer';
 import { requestPinBeforeConfig } from './pin';
 import { scanQueueActive, scanQueueState } from './scan-queue';
 import type { DeletedParcelRow, ParcelBarcode, ParcelRow } from '../domain/parcel';
+import { dbListenerViewIsStale } from '../services/listener-health';
 
 export const PHONE_VIEW_RECENT_MAX = 3;
 export const PHONE_VIEW_TAIL_DIGITS = 4;

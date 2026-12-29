@@ -11,7 +11,7 @@ import { SHOP_DEVICE_LABEL_MAX, refreshShopDeviceDirectory, setShopDeviceLabel, 
 import { addRevenueToDailyAndMonthlyRecord, correctDailyLedgerToActual, correctRevenueLedgerToActual, statsMoney } from '../domain/ledger';
 import { collectedValueIsMeasurable, collectedValueOf, uncollectedValueByDate } from './export';
 import { statsCount } from './monthly-report';
-import { dbListenerViewIsStale, emptyViewMessage, requestDailyArchive } from '../services/db-listeners';
+import { requestDailyArchive } from '../services/db-listeners';
 import { dailyArchiveNote, dailyScopeLoaded, watchDailyArchive } from '../services/daily-window';
 import { commitManualAdjustment } from '../services/manual-adjust';
 import { askInApp } from '../ui/ask';
@@ -21,6 +21,7 @@ import { buildCollectedCardItem, buildStatCardItem } from '../ui/modal-stack';
 import { showToast } from '../ui/toast';
 import { moneyEditBlockText } from './data-source';
 import { SCAN_MONEY_MAX } from '../domain/parcel-number';
+import { dbListenerViewIsStale, emptyViewMessage } from '../services/listener-health';
 
 export function isMonthKeyRetained(ymKey: string) {
     const keys = new Set(Object.keys(dataState.monthlyRevenueData));

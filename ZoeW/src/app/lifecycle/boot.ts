@@ -3,7 +3,7 @@ import { renderAppVersionLabels } from '../../core/actions';
 import { APP_VERSION } from '../../core/version';
 import { elapsedSince } from '../../core/elapsed';
 import { safeFocusScanner } from '../../core/timezone';
-import { resumeInterruptedCleanups, runScheduledCleanup } from '../../domain/cleanup';
+import { runScheduledCleanup } from '../../domain/cleanup';
 import { releaseExpiredTrashClaims } from '../../domain/trash-claim';
 import { initAppLock, setAppLockPinFocusOptions } from '../../features/app-lock';
 import { initBiometricUi } from '../../features/biometric';
@@ -64,6 +64,7 @@ import { oncePerPage, type LifecycleScope } from '../../platform/lifecycle-scope
 import { listenThemeChanges } from '../../ui/theme';
 import { listenPinHashChanges } from '../../features/pin-change';
 import { setupPalmSignOutbox } from '../../features/palm-sign-outbox';
+import { resumeInterruptedCleanups } from '../../domain/cleanup-recovery';
 
 export function bootApplication(scope: LifecycleScope): void {
     bootShell(scope);

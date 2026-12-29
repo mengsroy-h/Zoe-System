@@ -4,7 +4,7 @@ import { drawerAction } from '../ui/page-nav';
 import { askInApp } from '../ui/ask';
 import { showToast } from '../ui/toast';
 import { withTimeout } from '../services/network';
-import { DB_LIVENESS_PROBE_TIMEOUT_MS, renderConnectionStatus } from '../services/connection';
+import { renderConnectionStatus } from '../services/connection';
 import { connectionFlowSnapshot } from '../services/connection-flow';
 import { resolveRetainedScanEvidence } from '../services/scan-operation';
 import { pendingScanScope, retainedPendingScans, SCAN_EVIDENCE_EXIT_LABEL } from '../services/scan-pending';
@@ -12,6 +12,7 @@ import { ownPriceOperations, settleStuckPriceOperations } from '../services/pric
 import { PRICE_EXIT_LABEL } from '../core/text';
 import { viewState } from '../core/view-state';
 import type { BackendSdk } from '../services/backend-types';
+import { DB_LIVENESS_PROBE_TIMEOUT_MS } from '../services/listener-health';
 
 export const PENDING_WRITES_DISCARD_PATHS_MAX = 20;
 

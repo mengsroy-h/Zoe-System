@@ -1,11 +1,11 @@
 import type { ParcelRow } from './parcel';
 import { firebaseState, dataState } from '../core/state';
 import { rowOperationActive } from '../services/row-operation-lock';
-import { dbListenerViewIsStale } from '../services/db-listeners';
 import { DB_LISTENER_KEY_DELETED } from '../core/text';
 import { activeRestoreClaims } from './restore-claim';
 import { dbOp, dbOpStalled } from '../services/network';
 import { itemHasRestoreMarkers } from './barcode';
+import { dbListenerViewIsStale } from '../services/listener-health';
 
 export const staleRestoreMarkerSweeps = new Set<string | undefined>();
 

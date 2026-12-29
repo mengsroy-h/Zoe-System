@@ -1,6 +1,5 @@
 import { allocateTrashGeneration, captureTrashGenerationOwner, readTrashConsumption, trashGenerationOwnerCurrent, type TrashGenerationOwner } from '../services/trash-generation';
 import { trashSourceUnconsumed } from '../domain/trash-generation';
-import { cleanupAdmissionMatches, cleanupTrashLifecycleMatches } from '../domain/cleanup';
 import { rowOperationActive } from '../services/row-operation-lock';
 import { appLocalStore, safeStoreGet, safeStoreSet } from '../core/storage';
 import { liveShopScope } from '../core/shop-scope';
@@ -24,6 +23,7 @@ import { getManualZtoTrashMode } from '../services/lookup-mode';
 import type { DeletedParcelRow, ParcelRow } from '../domain/parcel';
 import type { BackendFinalization, CaughtFailure } from '../services/backend-types';
 import { getFilteredDataByDate } from '../domain/date-filter';
+import { cleanupAdmissionMatches, cleanupTrashLifecycleMatches } from '../domain/cleanup-row';
 type ClearFailure = CaughtFailure & { clearFinalUnknown?: unknown };
 type ClearReceipts = Record<string, { token?: unknown; scope?: unknown }>;
 

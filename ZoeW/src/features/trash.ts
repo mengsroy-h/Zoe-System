@@ -6,13 +6,13 @@ import { DB_LISTENER_KEY_DELETED, latinDigits, searchText } from '../core/text';
 import { trashReasonOf } from '../domain/trash-reason';
 export { trashReasonOf } from '../domain/trash-reason';
 import { DELETED_LIST_MAX_ROWS, expandedTrashGroups } from './locker';
-import { emptyViewMessage } from '../services/db-listeners';
 import { closeModal, openModalHelper } from '../ui/modal';
 import { explainZtoRestoreBlock, trashItemMisplaced, trashItemSentOut, trashRestoreBlockOf } from './zto-final-marks';
 import { phoneHasDigits, phoneQueryDigits, PHONE_QUERY_PATTERN } from '../domain/phone-match';
 import type { DeletedParcelRow, ParcelRow } from '../domain/parcel';
 import type { TrashReason } from '../domain/trash-reason';
 import type { TrashFilter, TrashGroup } from './trash-rows';
+import { emptyViewMessage } from '../services/listener-health';
 
 export const TRASH_PAGE_ROWS = 20;
 

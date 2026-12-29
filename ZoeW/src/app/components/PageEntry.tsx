@@ -3,7 +3,6 @@ import { firebaseState, scanState, uiState } from '../../core/state';
 import { DB_LISTENER_KEY_HISTORY } from '../../core/text';
 import { viewState, type EntryMode } from '../../core/view-state';
 import { BLANK_VIDEO_POSTER, applyCameraZoomFromSlider } from '../../services/camera';
-import { emptyViewMessage } from '../../services/db-listeners';
 import { onAct } from '../actions';
 import { useStore, useStoreFields, useStoreValue } from '../hooks/useStore';
 import { refTo } from '../refs';
@@ -16,6 +15,7 @@ import { MemoLockerListTableBody } from './entry/LockerListTableBody';
 import { PhoneViewCard } from './entry/PhoneViewCard';
 import { panelSectionClass } from './shell/panel-classes';
 import { ScanQueueStrip } from './modals/ScanQueueModal';
+import { emptyViewMessage } from '../../services/listener-health';
 
 const MODES: ReadonlyArray<{ mode: EntryMode; id: string; label: string; extra?: string }> = [
     { mode: 'parcel', id: 'modeParcelBtn', label: '📦 បញ្ចូលកញ្ចប់' },

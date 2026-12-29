@@ -1,12 +1,12 @@
 import { rowOperationActive } from '../services/row-operation-lock';
 import { dataState, firebaseState, ztoState } from '../core/state';
 import { itemHasRestoreMarkers } from '../domain/barcode';
-import { barcodeRegistryKey } from '../domain/registry';
 import { ORIGIN_COUNTRIES, ORIGIN_TEXT_MAX, itemStoredOrigin, originCountry, originText } from '../domain/origin-hold';
 import { dbOp, dbOpStalled } from '../services/network';
 import { noteKnownOrigins } from './origin-probe';
 import type { ParcelRow } from '../domain/parcel';
 import type { CaughtFailure } from '../services/backend-types';
+import { barcodeRegistryKey } from '../domain/barcode-key';
 
 type OriginEntry = { code?: unknown; from?: unknown } | null | undefined;
 type OriginMap = Record<string, string>;

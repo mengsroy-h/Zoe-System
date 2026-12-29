@@ -4,7 +4,6 @@ import { sessionVerificationRequired } from '../core/session-verification';
 import { dataState } from '../core/state';
 import { pickupPendingSummary, readPickupJournal } from '../domain/pickup';
 import { connectionFlowSnapshot } from '../services/connection-flow';
-import { dbListenerViewIsStale } from '../services/db-listeners';
 import { captureTrashGenerationOwner, trashGenerationOwnerCurrent, type TrashGenerationOwner } from '../services/trash-generation';
 import { clearClearHistoryFinalization, noteClearReceipt, storedClearReceipts } from './clear-history';
 import { restoreInFlight, saveRestoreClaim, storedRestoreClaims } from './restore';
@@ -12,6 +11,7 @@ import { readRestoreServerNode } from '../services/server-node';
 import { activeRestoreClaims, clearRestoreFinalization } from '../domain/restore-claim';
 import type { BackendFinalization } from '../services/backend-types';
 import type { ParcelRow } from '../domain/parcel';
+import { dbListenerViewIsStale } from '../services/listener-health';
 
 type StoredReceipt = { token?: unknown; scope?: unknown; finals?: unknown[] };
 type OwedReceipt = StoredReceipt & { token: string };

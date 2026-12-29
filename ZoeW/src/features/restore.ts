@@ -18,7 +18,7 @@ import { ledgerDedOf, ledgerMonthTrimmed } from '../domain/ledger';
 import { TRASH_WRITE_SLOW_NOTICE_MS } from '../domain/time-limits';
 import { openRecentlyDeletedModal, renderRecentlyDeleted } from './trash';
 import { trashReasonDeducted } from '../domain/trash-reason';
-import { dbListenerViewIsStale, updateRecentPhonesList } from '../services/db-listeners';
+import { updateRecentPhonesList } from '../services/db-listeners';
 import { purgeTrashWithRegistry } from '../services/registry-purge';
 import { connectionFlowSnapshot } from '../services/connection-flow';
 import { dbOp, notifyIfSlow } from '../services/network';
@@ -32,6 +32,7 @@ import { activeRestoreClaims, isActiveRestoreClaim, clearRestoreFinalization } f
 import { rawSnapshotToItemList } from '../domain/snapshot-rows';
 import type { LedgerBucketView, LedgerDeduction, PickupContext, PickupMark } from '../domain/statistics';
 import type { ActiveRestoreClaim, RestoreClaimTarget } from '../domain/restore-claim';
+import { dbListenerViewIsStale } from '../services/listener-health';
 
 type StoredRestoreClaim = RestoreClaimTarget & { scope?: string; spent?: boolean; finals?: number[] };
 type RestoreFailure = { message?: string; code?: unknown; txOutcome?: unknown; source?: DeletedParcelRow; attestedTerminal?: boolean };

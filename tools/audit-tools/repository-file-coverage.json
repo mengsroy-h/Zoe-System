@@ -6913,6 +6913,36 @@
     },
     "ZoeW/src/services/supabase-write-queue.ts": {
       "policy": "zoew-supabase-adapter"
+    },
+    "ZoeW/src/domain/cleanup-collected.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/domain/cleanup-journal.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/domain/cleanup-ledger.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/domain/cleanup-recovery.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/domain/cleanup-row.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/domain/cleanup-trash-slot.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/domain/cleanup-types.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/domain/trash-purge.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/features/after-history-sync.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/services/listener-health.ts": {
+      "policy": "zoew-app"
     }
   }
 }

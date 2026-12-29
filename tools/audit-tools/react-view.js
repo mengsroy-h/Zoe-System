@@ -77,8 +77,13 @@ function scanEvidenceRuntime(root, src) {
 // so lock and journal assertions cannot accidentally inspect a disconnected copy.
 // ⛔ module ដែលបំបែកជាឯកសារតូចៗ ៖ fixture នៅហៅឈ្មោះ module មេ ➜ ផ្នែករបស់វាចូល closure ដដែល ដូចមុនបំបែក (state ឯកជនតែមួយច្បាប់ ·
 // `expose` ស្វែងរកក្នុងផ្នែកទាំងអស់)។ fixture ដែលរាយផ្នែកដោយផ្ទាល់ ➜ មិនផ្ទុកស្ទួន។
+const CLEANUP_PARTS = ['trash-reason', 'cleanup-row', 'cleanup-journal', 'cleanup-ledger', 'cleanup-trash-slot', 'cleanup-collected', 'cleanup-recovery', 'trash-purge'];
 const MODULE_PARTS = {
-    'src/services/row-operation-lock.ts': ['src/domain/price-marker.ts']
+    'src/services/row-operation-lock.ts': ['src/domain/price-marker.ts'],
+    'src/domain/cleanup.ts': CLEANUP_PARTS.map((name) => 'src/domain/' + name + '.ts'),
+    'src/domain/registry.ts': ['src/domain/barcode-key.ts'],
+    'src/services/db-listeners.ts': ['src/services/listener-health.ts'],
+    'src/services/connection.ts': ['src/services/listener-health.ts']
 };
 
 function moduleRuntime(root, src, modulePaths) {

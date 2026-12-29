@@ -48,6 +48,15 @@ export const DB_LIVENESS_RESUME_HIDDEN_MS = 30000;
 
 export const DB_LIVENESS_CYCLE_MIN_GAP_MS = 30000;
 
+export const DB_LIVENESS_SLEEP_GRACE_MS = 5000;
+
+let dbLivenessProbeStartedAt = 0;
+
+function dbLivenessWaitOverdue(startedAt: number) {
+    const waited = elapsedSince(startedAt);
+    return Number.isFinite(waited) && waited > DB_LIVENESS_PROBE_TIMEOUT_MS + DB_LIVENESS_SLEEP_GRACE_MS;
+}
+
 export function connectionLooksOnline() {
     return firebaseState.isDatabaseConnected && (navigator.onLine as boolean) !== false && !firebaseState.dbListenersFailed;
 }
@@ -151,7 +160,8 @@ export function noteDatabaseLinkUnresponsive(reason?) {
 }
 
 export function probeDatabaseLiveness(reason?) {
-    if (firebaseState.dbLivenessProbe) return firebaseState.dbLivenessProbe;
+    if (firebaseState.dbLivenessProbe && !dbLivenessWaitOverdue(dbLivenessProbeStartedAt)) return firebaseState.dbLivenessProbe;
+    firebaseState.dbLivenessProbe = null;
     if (!databaseLivenessProbeAllowed()) return Promise.resolve(null);
     const probeDb = firebaseState.db;
     const probeSdk = firebaseState.fb;
@@ -161,8 +171,9 @@ export function probeDatabaseLiveness(reason?) {
     const generation = firebaseState.infoListenerGeneration;
     const dataGeneration = firebaseState.dbListenerGeneration;
     const pendingAtStart = new Set(dbListenerPendingPaths);
+    const startedAt = Date.now();
     const probe = new Promise((resolve) => {
-        const timer = setTimeout(() => resolve(false), DB_LIVENESS_PROBE_TIMEOUT_MS);
+        const timer = setTimeout(() => resolve(documentIsHidden() || dbLivenessWaitOverdue(startedAt) ? null : false), DB_LIVENESS_PROBE_TIMEOUT_MS);
         const answered = (alive) => { clearTimeout(timer); resolve(alive); };
         let started = null;
         try { started = probeSdk.get(probeSdk.ref(probeDb, DB_LIVENESS_PROBE_PATH)); } catch (e) { answered(null); return; }
@@ -184,6 +195,7 @@ export function probeDatabaseLiveness(reason?) {
         return false;
     });
     firebaseState.dbLivenessProbe = probe;
+    dbLivenessProbeStartedAt = startedAt;
     return probe;
 }
 

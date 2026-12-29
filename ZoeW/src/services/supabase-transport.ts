@@ -1,10 +1,10 @@
 import { createLifecycleScope } from '../platform/lifecycle-scope';
 import { createWithWindowListenerOwner } from '../platform/sdk-listener-owner';
 import { createClient } from '@supabase/supabase-js';
-import { SbNetworkError, SbRpcError } from './supabase-rtdb';
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import type { BackendAccount, BackendConfig, BackendFunctionResponse } from './backend-types';
 import type { SupabaseSession } from './supabase-types';
+import { SbNetworkError, SbRpcError } from './supabase-rtdb-nodes';
 
 type ModeStore = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 type FetchLike = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;

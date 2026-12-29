@@ -1,4 +1,4 @@
-import { SbIncrement, SbNetworkError, SbRpcError, createSupabaseDatabase, sbEndBefore, sbOrderByKey, sbQuery, sbStartAt } from './supabase-rtdb';
+import { createSupabaseDatabase } from './supabase-rtdb';
 import { createIdbDocsCache } from './supabase-docs-cache';
 import { createLocalWriteJournal } from './write-journal';
 import { SB_LOGIN_DOMAIN_DEFAULT, isSupabaseConfig } from './supabase-config';
@@ -6,6 +6,7 @@ import { documentIsHidden, onDocumentVisibilityChange } from '../platform/docume
 import { SESSION_ENDED_TEXT as SB_SESSION_ENDED_TEXT, localAuthSessionCurrent, localLogoutIntent } from '../core/local-logout-intent';
 import type { BackendAccount, BackendApp, BackendAuth, BackendConfig, BackendPersistence, BackendPickupCleanupItem, BackendPickupResetRequest, BackendQueryConstraint, BackendReference, BackendScanCommitItem, BackendSnapshot, BackendUser } from './backend-types';
 import type { SupabaseApp, SupabaseAuth, SupabaseDatabase, SupabaseEnv, SupabaseReference, SupabaseSdk, SupabaseSession, SupabaseTransport, SupabaseUser } from './supabase-types';
+import { SbNetworkError, SbRpcError, SbIncrement, sbOrderByKey, sbStartAt, sbEndBefore, sbQuery } from './supabase-rtdb-nodes';
 
 type BlockedReason = keyof typeof SB_ACCOUNT_BLOCKED_TEXT;
 type AuthFailure = { code?: unknown; error_code?: unknown; status?: unknown; message?: unknown } | null | undefined;

@@ -1,5 +1,5 @@
 import type { SupabaseReplyDoc as ReplyDoc, SupabaseRpc, SupabaseSessionView } from './supabase-types';
-import { SbNetworkError, SbRpcError, cloneCanonical, disconnectError, exportVal } from './supabase-rtdb';
+import { SbNetworkError, SbRpcError, exportVal, cloneCanonical, disconnectError } from './supabase-rtdb-nodes';
 
 type BatchItem = { opId?: unknown };
 type BatchReply = { ok: unknown; seq: number; startSeq: number; now?: number; docs: ReplyDoc[]; results: Array<{ status: string; opId: unknown }> };

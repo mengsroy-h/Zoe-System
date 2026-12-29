@@ -6859,6 +6859,60 @@
     },
     "ZoeW/src/ui/money-text.ts": {
       "policy": "zoew-app"
+    },
+    "ZoeW/src/services/supabase-companion.ts": {
+      "policy": "zoew-supabase-adapter"
+    },
+    "ZoeW/src/services/supabase-db-reads.ts": {
+      "policy": "zoew-supabase-adapter"
+    },
+    "ZoeW/src/services/supabase-db-session.ts": {
+      "policy": "zoew-supabase-adapter"
+    },
+    "ZoeW/src/services/supabase-db-writes.ts": {
+      "policy": "zoew-supabase-adapter"
+    },
+    "ZoeW/src/services/supabase-doc-view.ts": {
+      "policy": "zoew-supabase-adapter"
+    },
+    "ZoeW/src/services/supabase-journal-rpc.ts": {
+      "policy": "zoew-supabase-adapter"
+    },
+    "ZoeW/src/services/supabase-limits.ts": {
+      "policy": "zoew-supabase-adapter"
+    },
+    "ZoeW/src/services/supabase-live.ts": {
+      "policy": "zoew-supabase-adapter"
+    },
+    "ZoeW/src/services/supabase-pull-apply.ts": {
+      "policy": "zoew-supabase-adapter"
+    },
+    "ZoeW/src/services/supabase-purge-rpc.ts": {
+      "policy": "zoew-supabase-adapter"
+    },
+    "ZoeW/src/services/supabase-refusals.ts": {
+      "policy": "zoew-supabase-adapter"
+    },
+    "ZoeW/src/services/supabase-rtdb-nodes.ts": {
+      "policy": "zoew-supabase-adapter"
+    },
+    "ZoeW/src/services/supabase-session-wait.ts": {
+      "policy": "zoew-supabase-adapter"
+    },
+    "ZoeW/src/services/supabase-sync-timers.ts": {
+      "policy": "zoew-supabase-adapter"
+    },
+    "ZoeW/src/services/supabase-sync.ts": {
+      "policy": "zoew-supabase-adapter"
+    },
+    "ZoeW/src/services/supabase-write-locks.ts": {
+      "policy": "zoew-supabase-adapter"
+    },
+    "ZoeW/src/services/supabase-write-outcome.ts": {
+      "policy": "zoew-supabase-adapter"
+    },
+    "ZoeW/src/services/supabase-write-queue.ts": {
+      "policy": "zoew-supabase-adapter"
     }
   }
 }

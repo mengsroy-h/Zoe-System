@@ -27,7 +27,7 @@ const SRC = APP + '/src/';
 const MAX_LINES = 200;
 const RELEASE_LINES = 150;
 const UPPER_LAYER = /^(app|features|ui)\//;
-const START = { domain: { files: 0, imports: 0, names: 0 }, services: { files: 1, imports: 5, names: 9 }, functions: 23 };
+const START = { domain: { files: 0, imports: 0, names: 0 }, services: { files: 1, imports: 5, names: 9 }, functions: 21 };
 
 type Allowed = Record<string, { names: string[]; why: string }>;
 
@@ -55,11 +55,9 @@ const CORE_TYPES: Record<string, string[]> = {
     'core/state.ts': ['domain/parcel.ts', 'domain/phone-match.ts', 'domain/statistics.ts', 'features/customer-table.ts', 'services/backend-types.ts', 'ui/view-types.ts'],
     'core/view-state.ts': ['ui/view-types.ts']
 };
-const LOOPS = [43, 31, 5, 3, 2];
+const LOOPS = [43, 31, 3, 2];
 
 const LAYERS: Record<string, Record<string, Allowed>> = { domain: DOMAIN_UPWARD, services: SERVICES_UPWARD };
-
-const RTDB = 'services/supabase-rtdb.ts › createSupabaseDatabase';
 
 const OLD_LONG: Record<string, string> = {
     'app/behaviors/chrome-autohide.ts › setupChromeAutoHide': 'តំបន់ហាម (`forbidden-zone-lock`)',
@@ -76,8 +74,6 @@ const OLD_LONG: Record<string, string> = {
     'features/zto-list-sync.ts › importZtoListRows': 'តំបន់ ZTO ចាក់សោ (`zto-lock`)',
     'features/zto-status.ts › runZtoStatusSweep': 'តំបន់ ZTO ចាក់សោ (`zto-lock`)',
     'services/native-write-recovery.ts › createNativeWriteRecovery': 'closure នៃ journal សង្គ្រោះ Firebase',
-    [RTDB]: 'closure នៃអាដាប់ទ័រ Supabase ទាំងមូល',
-    [RTDB + ' › enqueueWrite']: 'ខាងក្នុង ៖ ជួរសរសេរ',
     'services/supabase-transaction.ts › runTransaction': 'transaction របស់ Supabase',
     'services/supabase-transaction.ts › runTransaction › run': 'ខាងក្នុង ៖ តួរបស់ transaction',
     'services/supabase-write-recovery.ts › recoverWrites': 'សង្គ្រោះការសរសេររបស់ Supabase',

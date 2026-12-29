@@ -1,7 +1,7 @@
 import type { PickupResetAppliedReceipt, PickupResetCas, pickupResetBoundReceipt, pickupResetCasOf, pickupResetReceiptMatches } from '../domain/pickup-reset-proof';
 import type { SupabaseReplyDoc as ReplyDoc, SupabaseRpc, SupabaseSessionView } from './supabase-types';
-import { SbNetworkError, SbRpcError, SbSnapshot, canonicalJson, cloneCanonical, describe, firebaseLikeError, opDocKeys, toCanonical } from './supabase-rtdb';
 import type { PendingWrite, SbNode, SbOp } from './supabase-types';
+import { SbNetworkError, SbRpcError, describe, toCanonical, canonicalJson, cloneCanonical, firebaseLikeError, SbSnapshot, opDocKeys } from './supabase-rtdb-nodes';
 
 type ResetGate = { seq: number; since: number; keys: string[]; ops: SbOp[]; overlay: boolean; scope: string | null; topic: string; done?: Promise<void> };
 

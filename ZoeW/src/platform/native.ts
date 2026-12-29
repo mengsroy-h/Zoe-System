@@ -1,8 +1,12 @@
 import { setZtoPalmRouteFetcher, ztoPalmEdgeTarget } from './zto-palm-route';
 
-function bridge(): any {
+type NativeBridge = { isNativePlatform?: () => unknown; getPlatform?: () => unknown };
+type NativeRequestOptions = RequestInit | null | undefined;
+type NativeRequest<Options> = { url: string; options: Options };
+
+function bridge(): NativeBridge | null {
     try {
-        return (window as any).Capacitor || null;
+        return (window as { Capacitor?: NativeBridge }).Capacitor || null;
     } catch {
         return null;
     }
@@ -20,7 +24,7 @@ export function isNativeApp(): boolean {
 export function isNativeAndroid(): boolean {
     try {
         const cap = bridge();
-        return isNativeApp() && typeof cap.getPlatform === 'function' && cap.getPlatform() === 'android';
+        return isNativeApp() && typeof (cap as NativeBridge).getPlatform === 'function' && (cap as { getPlatform(): unknown }).getPlatform() === 'android';
     } catch {
         return false;
     }
@@ -29,7 +33,7 @@ export function isNativeAndroid(): boolean {
 export function isAndroidDevice(): boolean {
     if (isNativeAndroid()) return true;
     try {
-        const nav: any = window.navigator;
+        const nav: Navigator & { userAgentData?: { platform?: unknown } } = window.navigator;
         const platform = nav.userAgentData && typeof nav.userAgentData.platform === 'string' ? nav.userAgentData.platform : '';
         if (platform) return platform === 'Android';
         return /Android/i.test(String(nav.userAgent || ''));
@@ -39,7 +43,7 @@ export function isAndroidDevice(): boolean {
 }
 
 export function pullToRefreshSupported(): boolean {
-    return (window.navigator as any).standalone === true || isNativeAndroid();
+    return window.navigator.standalone === true || isNativeAndroid();
 }
 
 export function drawsOwnScrollThumb(): boolean {
@@ -58,7 +62,7 @@ export const NATIVE_QUERY_HEADER = 'X-Zoe-Query';
 
 const NATIVE_QUERY_MAX = 2048;
 
-export function nativeFunctionRequest(url: string, options: any, routeFetcher?: Parameters<typeof setZtoPalmRouteFetcher>[0]): { url: string; options: any } {
+export function nativeFunctionRequest<Options extends NativeRequestOptions>(url: string, options: Options, routeFetcher?: Parameters<typeof setZtoPalmRouteFetcher>[0]): NativeRequest<Options> {
     const target = resolveNativeApiUrl(url);
     const unchanged = { url: target, options };
     try {
@@ -71,14 +75,14 @@ export function nativeFunctionRequest(url: string, options: any, routeFetcher?: 
     }
 }
 
-function moveQueryToHeader(target: string, options: any): { url: string; options: any } | null {
+function moveQueryToHeader<Options extends NativeRequestOptions>(target: string, options: Options): NativeRequest<Options> | null {
     if (!isNativeApp() || typeof target !== 'string') return null;
     const origin = nativeWebOrigin();
     if (!origin || !target.startsWith(origin + '/.netlify/functions/')) return null;
     return queryToHeader(target, options);
 }
 
-function queryToHeader(target: string, options: any): { url: string; options: any } | null {
+function queryToHeader<Options extends NativeRequestOptions>(target: string, options: Options): NativeRequest<Options> | null {
     const method = String((options && options.method) || 'GET').toUpperCase();
     if (method !== 'GET') return null;
     const headers = options && options.headers;
@@ -98,7 +102,7 @@ export function nativeWebOrigin(): string {
     return raw.replace(/\/+$/, '');
 }
 
-export function ztoIdentityTargetTrusted(rawUrl): boolean {
+export function ztoIdentityTargetTrusted(rawUrl: unknown): boolean {
     let target: URL;
     try { target = new URL(String(rawUrl || ''), window.location.href); } catch { return false; }
     if (!rawUrl || !/^https?:$/.test(target.protocol)) return false;

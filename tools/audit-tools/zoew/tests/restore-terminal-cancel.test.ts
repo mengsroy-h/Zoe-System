@@ -487,12 +487,12 @@ describe('🗑️ row actions for a restore claim', () => {
     it('a frozen claim keeps 🔒 (never ⏳🔄) · a claim on a restorable item marks the row ⏳🔄', () => {
         prepared(undefined);
         const held = at(`${T}/source`); held.id = 'source';
-        const model = buildTrashRowModel({ key: 'k', reason: 'remove', phone: '012', items: [held], codes: ['77130500000012'], count: 1, total: 7, deletedAt: held.deletedAt }, new Set());
+        const model = buildTrashRowModel({ key: 'k', reason: 'remove', phone: '012', items: [held], codes: ['77130500000012'], count: 1, total: 7, deletedAt: held.deletedAt } as any, new Set());
         expect(model.singleBlock).not.toBe(''); expect(model.singleHalf).toBe(false);
         expect(trashRestoreHalf(held), 'a frozen claim is held, not half-restored').toBe(false);
         const half = { ...held, restoreBlocked: undefined };
         expect(trashRestoreHalf(half), 'MX-2 ៖ a claim on a restorable item marks the row ⏳🔄').toBe(true);
-        expect(buildTrashRowModel({ key: 'k', reason: 'remove', phone: '012', items: [half], codes: ['77130500000012'], count: 1, total: 7, deletedAt: held.deletedAt }, new Set()).singleHalf).toBe(true);
+        expect(buildTrashRowModel({ key: 'k', reason: 'remove', phone: '012', items: [half], codes: ['77130500000012'], count: 1, total: 7, deletedAt: held.deletedAt } as any, new Set()).singleHalf).toBe(true);
     });
 });
 

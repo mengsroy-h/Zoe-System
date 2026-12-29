@@ -12,8 +12,9 @@ import { readCameraCapture, releaseCameraCaptures } from '../../../platform/capt
 import { BLANK_VIDEO_POSTER } from '../../../services/camera';
 
 type CodeView = { tone: string; text: string };
+type SignCodesView = Pick<typeof palmSignState, 'results' | 'dispatchResults' | 'photos' | 'selectedCodes' | 'checking' | 'checked' | 'busy' | 'warnings' | 'dispatching'>;
 
-function codeView(code: string, v, confirming: boolean): CodeView {
+function codeView(code: string, v: SignCodesView, confirming: boolean): CodeView {
     const result: PalmSignResult | undefined = v.results.find((row) => row.code === code);
     const dispatch: PalmSignResult | undefined = v.dispatchResults.find((row) => row.code === code);
     const photo = !!v.photos[code];

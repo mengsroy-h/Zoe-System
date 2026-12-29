@@ -1,3 +1,5 @@
+import type { MoreMenuItem } from './view-types';
+import type { RefName } from '../app/refs';
 import { commitNow } from '../app/flush';
 import { elementSize, fieldValue, rectOfElement, setFieldValue } from '../app/refs';
 import { dataState, uiState } from '../core/state';
@@ -15,6 +17,10 @@ import { openManualAdjustModal } from '../features/stats-modals';
 import { openRecentlyDeletedModal } from '../features/trash';
 import { moneyEditBlockText } from '../features/data-source';
 import { showToast } from './toast';
+
+type MenuAnchor = Element | null | undefined;
+type MenuEvent = { stopPropagation(): void } | null | undefined;
+type AnchorRect = Pick<DOMRect, 'top' | 'bottom' | 'left' | 'right'>;
 
 const moreMenuOpening: { anchor: unknown; at: number; width: number; viewport: string } = { anchor: null, at: 0, width: 0, viewport: '' };
 
@@ -63,17 +69,17 @@ export function moreMenuResetPickup() { requestPinBeforeResetPickup(); closeGlob
 
 export function moreMenuClearHistory() { requestPinBeforeClearHistory(); closeGlobalMoreMenu(); }
 
-export function moreMenuViewList(id?) { openViewListModal(id); closeGlobalMoreMenu(); }
+export function moreMenuViewList(id?: string) { openViewListModal(id); closeGlobalMoreMenu(); }
 
-export function moreMenuEditPhone(id?) { requestEditPhone(id); closeGlobalMoreMenu(); }
+export function moreMenuEditPhone(id?: string) { requestEditPhone(id); closeGlobalMoreMenu(); }
 
-export function moreMenuDelete(id?) { deleteSingleItem(id); closeGlobalMoreMenu(); }
+export function moreMenuDelete(id?: string) { deleteSingleItem(id as string); closeGlobalMoreMenu(); }
 
 export const MORE_MENU_FOLLOW_QUIET_MS = 1500;
 
 export const MORE_MENU_FOLLOW_MAX_MS = 3000;
 
-export function showGlobalMoreMenu(btn, event, items) {
+export function showGlobalMoreMenu(btn: MenuAnchor, event: MenuEvent, items: MoreMenuItem[]) {
     if (event) event.stopPropagation();
     const rect = rectOfElement(btn);
     if (!rect) return;
@@ -88,7 +94,7 @@ export function showGlobalMoreMenu(btn, event, items) {
     followMoreMenuAnchor(btn, rect, size);
 }
 
-export function moreMenuPlacement(rect, size: { width: number; height: number }) {
+export function moreMenuPlacement(rect: AnchorRect, size: { width: number; height: number }) {
     const menuHeight = size.height;
     const menuWidth = size.width;
     const windowHeight = window.innerHeight;
@@ -109,7 +115,7 @@ export function moreMenuPlacement(rect, size: { width: number; height: number })
     return { top: topPos, left: leftPos };
 }
 
-export function positionMenuSafely(menuName, rect) {
+export function positionMenuSafely(menuName: RefName, rect: AnchorRect) {
     uiState.moreMenuPosition = { top: 0, left: 0 };
     const size = elementSize(menuName);
     uiState.moreMenuPosition = moreMenuPlacement(rect, size);
@@ -117,7 +123,7 @@ export function positionMenuSafely(menuName, rect) {
     return size;
 }
 
-function followMoreMenuAnchor(btn, rect, size: { width: number; height: number }) {
+function followMoreMenuAnchor(btn: MenuAnchor, rect: AnchorRect, size: { width: number; height: number }) {
     if (typeof requestAnimationFrame !== 'function') return;
     const openedAt = moreMenuOpening.at;
     let shown = rect;
@@ -140,7 +146,7 @@ function followMoreMenuAnchor(btn, rect, size: { width: number; height: number }
     requestAnimationFrame(step);
 }
 
-export function toggleHeaderMoreDropdown(btn?, event?) {
+export function toggleHeaderMoreDropdown(btn?: MenuAnchor, event?: MenuEvent) {
     showGlobalMoreMenu(btn, event, [
         { label: '📤 Export Data', action: 'moreMenuExport' },
         { label: '📈 របាយការណ៍អាជីវកម្មប្រចាំខែ', action: 'moreMenuMonthlyReport' },
@@ -152,19 +158,19 @@ export function toggleHeaderMoreDropdown(btn?, event?) {
     ]);
 }
 
-export function toggleMoreDropdown(btn?, event?, id?) {
+export function toggleMoreDropdown(btn?: MenuAnchor, event?: MenuEvent, id?: string) {
     const item = dataState.scanHistory.find(i => i.id === id);
-    const items = [];
+    const items: MoreMenuItem[] = [];
     if (item && item.barcodes && item.barcodes.length > 0) {
-        items.push({ label: '💵 កែតម្លៃកញ្ចប់', action: 'moreMenuViewList', args: [id] });
+        items.push({ label: '💵 កែតម្លៃកញ្ចប់', action: 'moreMenuViewList', args: [id as string] });
     }
-    items.push({ label: '✏️ កែលេខទូរស័ព្ទ', action: 'moreMenuEditPhone', args: [id] });
-    items.push({ label: '🗑️ លុប', action: 'moreMenuDelete', args: [id], cls: 'delete-opt' });
+    items.push({ label: '✏️ កែលេខទូរស័ព្ទ', action: 'moreMenuEditPhone', args: [id as string] });
+    items.push({ label: '🗑️ លុប', action: 'moreMenuDelete', args: [id as string], cls: 'delete-opt' });
     showGlobalMoreMenu(btn, event, items);
 }
 
-export function filterDataByDate(mode?) {
-    uiState.currentFilterMode = mode;
+export function filterDataByDate(mode?: string) {
+    uiState.currentFilterMode = mode as string;
     uiState.customFilterDate = '';
     setFieldValue('customDateInput', '');
 
@@ -181,7 +187,7 @@ export function filterDataByCustomDate() {
     applyCurrentFilter();
 }
 
-export function restoreDateFilter(mode, date) {
+export function restoreDateFilter(mode: string, date: string) {
     if (uiState.currentFilterMode === mode && uiState.customFilterDate === date) return;
     uiState.currentFilterMode = mode;
     uiState.customFilterDate = date;

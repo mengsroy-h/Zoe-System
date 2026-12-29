@@ -34,20 +34,20 @@ export function longFrameThresholdMs() {
     return Math.max(PERF_LONG_FRAME_FLOOR_MS, Math.round(displayFrameBudgetMs() * PERF_LONG_FRAME_FACTOR));
 }
 
-export function clampDisplayHz(hz) {
+export function clampDisplayHz(hz: number) {
     if (!isFinite(hz) || hz <= 0) return DISPLAY_HZ_MIN;
     return Math.max(DISPLAY_HZ_MIN, Math.min(DISPLAY_HZ_MAX, Math.round(hz)));
 }
 
-function medianGap(gaps) {
+function medianGap(gaps: number[]) {
     const sorted = gaps.slice().sort((a, b) => a - b);
     return sorted[sorted.length >> 1];
 }
 
-export function sampleFramePace(done) {
-    const gaps = [];
+export function sampleFramePace(done: (longFrameRatio: number) => void) {
+    const gaps: number[] = [];
     let last = 0;
-    function tick(timestamp) {
+    function tick(timestamp: number) {
         if (last && timestamp > last) gaps.push(timestamp - last);
         last = timestamp;
         if (gaps.length < PERF_SAMPLE_FRAMES) { requestAnimationFrame(tick); return; }
@@ -68,7 +68,7 @@ export function deviceIsHighRefresh() {
     return uiState.displayHzPeak >= HIGH_REFRESH_HZ;
 }
 
-export function noteDisplayHzPeak(hz) {
+export function noteDisplayHzPeak(hz: number) {
     if (!isFinite(hz) || hz <= 0) return;
     const next = clampDisplayHz(hz);
     if (next <= uiState.displayHzPeak) return;
@@ -84,9 +84,9 @@ export function sampleScrollHz() {
     if (elapsedSince(scrollHzSampler.lastAt) < SCROLL_HZ_GAP_MS) return;
     scrollHzSampler.sampling = true;
     scrollHzSampler.lastAt = Date.now();
-    const gaps = [];
+    const gaps: number[] = [];
     let last = 0;
-    const tick = (timestamp) => {
+    const tick = (timestamp: number) => {
         if (last && timestamp > last) gaps.push(timestamp - last);
         last = timestamp;
         if (gaps.length < DISPLAY_HZ_SAMPLES) {

@@ -1,5 +1,6 @@
 import { sheetImportStrictMoney, sheetImportMoneyDecimalMark, validateSheetImportDelimitedBytes } from './sheet-import-validation';
 import { uiState } from '../core/state';
+import type { SheetWorkbook } from '../ui/view-types';
 import { emptySheetImportView, type SheetImportView } from '../app/components/sheet/model';
 function patchSheetImportView(patch: Partial<SheetImportView>) {
     uiState.sheetImportView = Object.assign({}, uiState.sheetImportView || emptySheetImportView(), patch);
@@ -644,7 +645,7 @@ export async function handleSheetImportFile(file: File | null | undefined) {
         const options = sheetImportReadOptions(sheetImportBytes);
         if (delimiter) options.FS = delimiter;
         sheetImportState.sheetImportWorkbook = readSheetImportWorkbook(sheetImportBytes, options);
-        const names = sheetImportState.sheetImportWorkbook.SheetNames || [];
+        const names = (sheetImportState.sheetImportWorkbook as SheetWorkbook).SheetNames || [];
         if (!names.length) throw new Error('ឯកសារនេះគ្មាន tab ទេ');
         patchSheetImportView({ sheetNames: names, sheetValue: names[0] || '' });
         setSheetImportMsg('siFileMsg', 'អាន «' + file.name + '» រួចរាល់', 'ok');

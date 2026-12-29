@@ -24,7 +24,9 @@ export function ztoPalmRouteSourcesFor(edgeOrigin: string): string[] {
 const ROUTE_SOURCES = ztoPalmRouteSourcesFor(ZTO_PALM_EDGE_ORIGIN);
 
 type RouteEntry = { route: string; at: number };
-type RouteFetcher = (url: string, options: any, ms: number, timeoutMsg: string, readBody: (res: Response) => any) => Promise<any>;
+type RouteRequest = Omit<RequestInit, 'headers'> & { headers?: Record<string, string>; scope?: 'page' };
+type RouteFetcher = (url: string, options: RouteRequest, ms: number, timeoutMsg: string, readBody: (res: Response) => unknown) => Promise<{ body?: unknown } | null | undefined>;
+type RouteReply = { v?: unknown; route: string; origin?: unknown };
 
 let inFlight: Promise<string> | null = null;
 let failedAt = 0;
@@ -77,10 +79,10 @@ function rememberZtoPalmRoute(route: string): void {
     safeStoreSet(appLocalStore, ZTO_PALM_ROUTE_STORE_KEY, JSON.stringify(entry));
 }
 
-function routeOfReply(body: any, fromEdge: boolean): string {
-    if (!body || typeof body !== 'object' || body.v !== 1 || ROUTES.indexOf(body.route) === -1) return '';
-    if (body.route !== 'edge' || fromEdge) return body.route;
-    const origin = ztoPalmEdgeOriginFromEnv(body.origin);
+function routeOfReply(body: unknown, fromEdge: boolean): string {
+    if (!body || typeof body !== 'object' || (body as RouteReply).v !== 1 || ROUTES.indexOf((body as RouteReply).route) === -1) return '';
+    if ((body as RouteReply).route !== 'edge' || fromEdge) return (body as RouteReply).route;
+    const origin = ztoPalmEdgeOriginFromEnv((body as RouteReply).origin);
     return origin && origin === ZTO_PALM_EDGE_ORIGIN ? 'edge' : 'netlify';
 }
 

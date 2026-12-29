@@ -2,25 +2,29 @@ import { securityState, uiState } from '../core/state';
 import { sessionVerificationRequired } from '../core/session-verification';
 import { viewState } from '../core/view-state';
 import { documentIsHidden } from '../platform/document-io';
+import type { ToastKind, ToastView } from './view-types';
+
+type ToastRef = number | { id: number } | null | undefined;
+type LiveToastState = { msg: string; kind: ToastKind; settled: boolean };
 
 let toastSeq = 0;
-const toastTimers = new Map();
-const heldToastDelays = new Map();
+const toastTimers = new Map<number, ReturnType<typeof setTimeout>>();
+const heldToastDelays = new Map<number, number>();
 
-function toastItem(ref): any {
+function toastItem(ref: ToastRef): ToastView | null {
     if (ref === null || ref === undefined) return null;
-    const id = typeof ref === 'object' ? (ref as any).id : ref;
+    const id = typeof ref === 'object' ? ref.id : ref;
     const list = uiState.toasts;
     for (let i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
     return null;
 }
 
-function clearToastTimer(id) {
+function clearToastTimer(id: number) {
     const t = toastTimers.get(id);
     if (t) { clearTimeout(t); toastTimers.delete(id); }
 }
 
-function removeToastItem(id) {
+function removeToastItem(id: number) {
     clearToastTimer(id);
     heldToastDelays.delete(id);
     const next = uiState.toasts.filter((t) => t.id !== id);
@@ -42,21 +46,21 @@ export const TOAST_STALLED_MS = 5000;
 
 export const TOAST_STALLED_SUFFIX = ' — យូរជាងធម្មតា App នៅព្យាយាមបន្ត';
 
-const expiredLiveKeys = new Set();
+const expiredLiveKeys = new Set<string>();
 
-export function stalledToastText(msg, key?) {
+export function stalledToastText(msg: unknown, key?: string | null) {
     const text = String(msg || '');
     if (text.indexOf('🔄') !== 0) return '';
     return '⚠️' + text.slice('🔄'.length).replace(/\.\.\.$|…$/, '') + TOAST_STALLED_SUFFIX
         + (key === 'config' ? ' (សូមពិនិត្យ Config ឬអ៊ីនធឺណិត)' : '');
 }
 
-export function expireLiveToast(toast) {
+export function expireLiveToast(toast: ToastView) {
     const key = toast.live;
     const state = liveToastState(key);
     toast.live = null;
     if (!state || state.settled) return false;
-    if (key !== 'network') expiredLiveKeys.add(key);
+    if (key !== 'network') expiredLiveKeys.add(key as string);
     const stalled = stalledToastText(state.msg, key);
     if (!stalled) return false;
     toast.msg = toastBackendText(stalled);
@@ -70,13 +74,13 @@ export function expireLiveToast(toast) {
 
 export const TOAST_CLASSES = { info: 'toast-info', success: 'toast-success', warn: 'toast-warn', error: 'toast-error' };
 
-export const TOAST_KIND_MARKS = [
+export const TOAST_KIND_MARKS: [ToastKind, string[]][] = [
     ['error', ['❌', '⛔', '🚫']],
     ['warn', ['⚠️', '⏱️']],
     ['success', ['✅', '🎉', '🔓']]
 ];
 
-export function toastKindOf(msg) {
+export function toastKindOf(msg: unknown): ToastKind {
     const text = String(msg === null || msg === undefined ? '' : msg).trim();
     for (let i = 0; i < TOAST_KIND_MARKS.length; i++) {
         const marks = TOAST_KIND_MARKS[i][1];
@@ -87,7 +91,7 @@ export function toastKindOf(msg) {
     return 'info';
 }
 
-export function paintToast(el, msg, kind) {
+export function paintToast(el: ToastRef, msg: string, kind: ToastKind) {
     const item = toastItem(el);
     if (!item) return;
     msg = toastBackendText(msg);
@@ -96,11 +100,11 @@ export function paintToast(el, msg, kind) {
     uiState.touch();
 }
 
-function toastsUnseen(item?) {
+function toastsUnseen(item?: ToastView) {
     return securityState.appIsLocked || sessionVerificationRequired() || documentIsHidden() && !item?.momentary;
 }
 
-export function armToastDismiss(el, delay) {
+export function armToastDismiss(el: ToastRef, delay: number) {
     const item = toastItem(el);
     if (!item) return;
     clearToastTimer(item.id);
@@ -135,10 +139,10 @@ export function releaseHeldToasts(refresh = true) {
     }
 }
 
-export function dropOldestToast(_container?) {
+export function dropOldestToast(_container?: unknown) {
     const list = uiState.toasts;
     const order = ['success', 'info', 'warn', 'error'];
-    let victim = null;
+    let victim: ToastView | null = null;
     for (let k = 0; k < order.length && !victim; k++) {
         for (let i = 0; i < list.length; i++) {
             if (list[i].live !== null || list[i].job || list[i].kind !== order[k]) continue;
@@ -154,19 +158,19 @@ export function dropOldestToast(_container?) {
 
 export const TOAST_BACKEND_WORD = /\bFirebase\b(?!\s*(?:Config|Console|៖))/g;
 
-export function toastBackendText(msg) {
+export function toastBackendText(msg: string) {
     if (typeof msg !== 'string' || viewState.backendKind !== 'supabase') return msg;
     return msg.replace(TOAST_BACKEND_WORD, 'Supabase');
 }
 
-export function showToast(msg, kind?, momentary = false) {
+export function showToast(msg: string, kind?: ToastKind | null, momentary = false) {
     msg = toastBackendText(msg);
     while (uiState.toasts.length >= 4) dropOldestToast();
     const id = ++toastSeq;
     uiState.toasts = uiState.toasts.concat([{
         id: id,
         msg: msg,
-        kind: TOAST_CLASSES[kind] ? kind : toastKindOf(msg),
+        kind: TOAST_CLASSES[kind as ToastKind] ? kind as ToastKind : toastKindOf(msg),
         show: false,
         live: null,
         momentary: momentary
@@ -181,7 +185,7 @@ export function showToast(msg, kind?, momentary = false) {
     return id;
 }
 
-export function settleLiveToast(el, momentary = false) {
+export function settleLiveToast(el: ToastRef, momentary = false) {
     const item = toastItem(el);
     if (!item) return;
     item.live = null;
@@ -190,7 +194,7 @@ export function settleLiveToast(el, momentary = false) {
     armToastDismiss(item.id, TOAST_LIFETIME_MS);
 }
 
-export function reannounceOrShowToast(msg) {
+export function reannounceOrShowToast(msg: string) {
     msg = toastBackendText(msg);
     const list = uiState.toasts;
     for (let i = 0; i < list.length; i++) {
@@ -203,19 +207,19 @@ export function reannounceOrShowToast(msg) {
     return showToast(msg);
 }
 
-export function startJobToast(text) {
-    let id = null;
+export function startJobToast(text: string) {
+    let id: number | null = null;
     let ended = false;
     const draw = () => {
         if (toastItem(id)) { paintToast(id, text, 'info'); return; }
         id = showToast(text, 'info');
-        toastItem(id).job = true;
+        (toastItem(id) as ToastView).job = true;
         clearToastTimer(id);
         heldToastDelays.delete(id);
     };
     const delay = setTimeout(draw, JOB_TOAST_DELAY_MS);
     return {
-        step(next) {
+        step(next: string) {
             text = next;
             if (id !== null && !ended) draw();
         },
@@ -227,7 +231,7 @@ export function startJobToast(text) {
             if (!item) return;
             item.show = false;
             uiState.touch();
-            setTimeout(() => removeToastItem(id), 300);
+            setTimeout(() => removeToastItem(id as number), 300);
         }
     };
 }
@@ -238,7 +242,7 @@ export function liveSuccessCount() {
     return liveSuccessAnnounced;
 }
 
-export function showLiveToast(key) {
+export function showLiveToast(key: string) {
     expiredLiveKeys.delete(key);
     const state = liveToastState(key);
     if (!state) return null;
@@ -280,7 +284,7 @@ function signedInForToast() {
     return !!(firebaseState.auth && firebaseState.auth.currentUser) && firebaseState.sessionExpiryCheck !== 'expired' && firebaseState.sessionExpiryCheck !== 'signed-out';
 }
 
-export function noteConnectionTransition(prev, next) {
+export function noteConnectionTransition(prev: string | null, next: string | null) {
     if (!signedInForToast()) {
         networkToastEpisode = false;
         connectionWasOnline = next === 'online';
@@ -305,7 +309,7 @@ export function noteConnectionTransition(prev, next) {
     }
 }
 
-export function liveWritePhaseState(head) {
+export function liveWritePhaseState(head: string): LiveToastState | null {
     const phase = viewState.connectionPhase;
     if (phase === 'blocked') {
         return { msg: '⚠️ ' + head + ' តែមានការសរសេរមិនទាន់ផ្ទៀងផ្ទាត់ — សូមពិនិត្យទិន្នន័យ ឬលុបវាតាម ☰ ឧបករណ៍', kind: 'warn', settled: true };
@@ -319,7 +323,7 @@ export function liveWritePhaseState(head) {
     return null;
 }
 
-export function liveToastState(key) {
+export function liveToastState(key: string | null): LiveToastState | null {
     if (key === 'network') {
         if (!signedInForToast()) return null;
         if ((navigator.onLine as boolean) === false) {

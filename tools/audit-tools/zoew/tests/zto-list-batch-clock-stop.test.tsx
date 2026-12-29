@@ -95,7 +95,7 @@ describe('guard ៖ Supabase batch import stops between chunks', () => {
         const rows = [];
         for (let i = 0; i < 9; i++) rows.push(row('ZTBATCH0000' + i));
         ztoState.ztoListSyncResult = { rows, signedRows: [], from: '2026-10-03', to: '2026-10-06', total: rows.length,
-            signedState: 'ok', returned: [], signed: [], palm: false, verifiedAt: NOW, verifiedServerAt: NOW };
+            signedState: 'ok', returned: [], signed: [], palm: false, verifiedAt: NOW, verifiedServerAt: NOW } as any;
         await importZtoListRows();
         expect(h.commits, 'precondition: first chunk of 8 committed').toBe(1);
         expect({ inFlight: ztoState.ztoListSyncInFlight, note: String(viewState.ztoListSyncNote).slice(0, 18),

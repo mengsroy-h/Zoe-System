@@ -579,7 +579,7 @@ export async function applyBarcodeCloseChange(itemId: string, barcodeCode: strin
         const allClosedLocal = (freshItem.barcodes as ParcelBarcode[]).every(b => b.isClosed);
         freshItem.isClosed = allClosedLocal;
         if (!allClosedLocal) delete freshItem.closedAt;
-        else if (!(localUnchanged && itemWasClosedLocal)) freshItem.closedAt = latestBarcodeCloseStamp(freshItem, pickupJournal.closeTime());
+        else if (!(localUnchanged && itemWasClosedLocal)) freshItem.closedAt = latestBarcodeCloseStamp(freshItem, pickupJournal.closeTime() as number);
         if (desiredClosed) {
             delete freshItem.callMark;
             delete freshItem.callMarkTime;
@@ -716,7 +716,7 @@ export async function applyBarcodeCloseChange(itemId: string, barcodeCode: strin
             const allClosed = currentItem.barcodes.every(bc => bc.isClosed);
             currentItem.isClosed = allClosed;
             if (allClosed) {
-                if (!(stateUnchanged && itemWasClosed)) currentItem.closedAt = latestBarcodeCloseStamp(currentItem, pickupJournal.closeTime());
+                if (!(stateUnchanged && itemWasClosed)) currentItem.closedAt = latestBarcodeCloseStamp(currentItem, pickupJournal.closeTime() as number);
             } else delete currentItem.closedAt;
             if (desiredClosed) {
                 delete currentItem.callMark;

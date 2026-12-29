@@ -15,7 +15,7 @@ import { showLoginModalWithPrefill } from '../features/session';
 import { closeModal, openModalHelper } from '../ui/modal';
 import { drawerAction } from '../ui/page-nav';
 
-export function submitLoginForm(event?) {
+export function submitLoginForm(event?: { preventDefault(): void }) {
     if (event) event.preventDefault();
     loginWithFirebase();
 }
@@ -49,7 +49,7 @@ export function openDrawerGroupKeys() {
     return String(raw).split(',').map((k) => k.trim()).filter(Boolean);
 }
 
-export function rememberDrawerGroups(keys) {
+export function rememberDrawerGroups(keys: string[]) {
     safeStoreSet(appLocalStore, DRAWER_GROUP_KEY, keys.join(','));
 }
 
@@ -57,7 +57,7 @@ export const DRAWER_GROUP_TOGGLES: Record<string, ReadonlyArray<'ztoAutoCloseVis
     drawerGroupZto: ['ztoAutoCloseVisible', 'ztoListSyncDrawerVisible']
 };
 
-export function drawerGroupIsEmpty(group) {
+export function drawerGroupIsEmpty(group: string) {
     const keys = DRAWER_GROUP_TOGGLES[group];
     if (!keys) return false;
     for (let i = 0; i < keys.length; i++) {
@@ -66,7 +66,7 @@ export function drawerGroupIsEmpty(group) {
     return true;
 }
 
-export function applyDrawerGroupState(group, open) {
+export function applyDrawerGroupState(group: string, open: boolean) {
     const at = viewState.drawerGroupsOpen.indexOf(group);
     if (open && at === -1) viewState.drawerGroupsOpen = viewState.drawerGroupsOpen.concat([group]);
     else if (!open && at !== -1) viewState.drawerGroupsOpen = viewState.drawerGroupsOpen.filter((g) => g !== group);
@@ -77,7 +77,7 @@ export function refreshDrawerGroups() {
     viewState.drawerGroupsOpen = openDrawerGroupKeys().filter((key) => !drawerGroupIsEmpty(key));
 }
 
-export function toggleDrawerGroup(group?) {
+export function toggleDrawerGroup(group?: string) {
     if (!group) return;
     const open = openDrawerGroupKeys();
     const at = open.indexOf(group);

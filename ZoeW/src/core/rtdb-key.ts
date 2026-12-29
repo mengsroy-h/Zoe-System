@@ -2,7 +2,7 @@ export const INVALID_KEY_RE = /[[\].#$/\u0000-\u001F\u007F]/;
 const INTEGER_REGEXP = /^-?(0*)\d{1,10}$/;
 const MAX_KEY_BYTES = 768;
 
-export function utf8Length(text) {
+export function utf8Length(text: string) {
     let n = 0;
     for (let i = 0; i < text.length; i++) {
         const c = text.charCodeAt(i);
@@ -14,11 +14,11 @@ export function utf8Length(text) {
     return n;
 }
 
-export function isValidKey(key) {
+export function isValidKey(key: unknown) {
     return typeof key === 'string' && key.length > 0 && !INVALID_KEY_RE.test(key) && utf8Length(key) <= MAX_KEY_BYTES;
 }
 
-export function tryParseInt(str) {
+export function tryParseInt(str: string) {
     const first = str.charCodeAt(0);
     if (first > 57 || first < 45) return null;
     if (INTEGER_REGEXP.test(str)) {
@@ -28,7 +28,7 @@ export function tryParseInt(str) {
     return null;
 }
 
-export function nameCompare(a, b) {
+export function nameCompare(a: string, b: string) {
     if (a === b) return 0;
     const ai = tryParseInt(a);
     const bi = tryParseInt(b);

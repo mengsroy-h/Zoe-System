@@ -134,7 +134,7 @@ function typeBack(el: HTMLInputElement | null, text: string): void {
     const before = el && typeof el.value === 'string' ? el.value : '';
     if (!typeIntoElement(el, text)) return;
     const last = scanBurst.typed && scanBurst.typed.el === el && scanBurst.typed.value === before ? scanBurst.typed : { text: '', before };
-    scanBurst = { ...scanBurst, typed: { el, text: last.text + text, value: el!.value, before: last.before } };
+    scanBurst = { ...scanBurst, typed: { el, text: last.text + text, value: (el as HTMLInputElement).value, before: last.before } };
 }
 
 function tellCutScan(run: ScanBurst): void {
@@ -349,7 +349,7 @@ function guardScannerKey(e: KeyboardEvent, at: number, kind: GuardKind): void {
     } else if (!ch) {
         if (!guardedRunIsScan()) guardedRun = null;
     } else if (!e.repeat && guardedRunGoesOn(at)) {
-        const run = guardedRun!;
+        const run = guardedRun as GuardedRun;
         const quick = at - run.at <= SCANNER_KEY_GAP_MS;
         if (run.cut || run.el !== el) e.preventDefault();
         guardedRun = { ...run, text: run.text + ch, at, quick: run.quick + (quick ? 1 : 0), paused: run.paused || !quick };
@@ -667,7 +667,7 @@ export function setupHardwareScanner() {
     document.addEventListener('keydown', noteScannerKeyDown, true);
     document.addEventListener('click', noteScannerClick, true);
     document.addEventListener('click', (e) => {
-        const clickTarget = e.target as any;
+        const clickTarget = e.target as Element;
         if (scannerFieldKeepsFocus() && !pageTextIsSelected() && clickTarget.tagName !== 'INPUT' && clickTarget.tagName !== 'TEXTAREA' && clickTarget.tagName !== 'SELECT' && clickTarget.tagName !== 'BUTTON' && clickTarget.tagName !== 'A') {
             focusFieldAsIs('hwScannerInput');
         }

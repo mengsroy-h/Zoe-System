@@ -929,7 +929,7 @@ describe('ជួរ «📥» ៖ ការចូលជួរ · បណ្តា�
         securityState.lookupSecretKey = key;
         closeModal('pinSetupModal');
         expect(securityState.pinFlowGeneration).toBe(generation);
-        securityState.pinTargetAction();
+        (securityState.pinTargetAction as any)();
         await settle(80);
         expect(scanQueueState.locked).toBe(false);
         expect(scanQueueRowCounts(scanQueueState.rows)).toEqual({ found: 2, missing: 0, looking: 0 });
@@ -959,7 +959,7 @@ describe('ជួរ «📥» ៖ ការចូលជួរ · បណ្តា�
         expect(asking(), 'ផ្ទាំង PIN កំពុងបើក ➜ មិនបើកស្ទួន').toBe(1);
         securityState.lookupSecretKey = key;
         closeModal('pinSetupModal');
-        securityState.pinTargetAction();
+        (securityState.pinTargetAction as any)();
         await settle(80);
         expect(scanQueueState.locked).toBe(false);
         expect([row(A1)?.state, row(A2)?.state]).toEqual(['found', 'found']);

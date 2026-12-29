@@ -69,7 +69,7 @@ afterEach(() => {
 it('ចេញពី App ➜ កត់ម៉ោងសម្រាប់សោ · ត្រឡប់មក ➜ ចាក់សោវិញ និងពិនិត្យវគ្គ · ថយក្រោយនៅទំព័រដើម ➜ លាក់ App', async () => {
     const away = vi.spyOn(appLock, 'noteAppLockAway').mockImplementation(() => {});
     const back = vi.spyOn(appLock, 'relockAppAfterAway').mockImplementation(() => {});
-    const expiry = vi.spyOn(session, 'runSessionExpiryCheck').mockImplementation(() => {});
+    const expiry = vi.spyOn(session, 'runSessionExpiryCheck').mockImplementation((() => {}) as any);
     const probe = vi.spyOn(clock, 'setServerClockSuspensionProbe');
     await start();
     expect(probe).toHaveBeenLastCalledWith(expect.any(Function));

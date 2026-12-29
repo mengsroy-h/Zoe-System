@@ -1,11 +1,12 @@
 import { dataState, lookupState, uiState, ztoState } from '../core/state';
 import { viewState, type ScanRemoveTextId } from '../core/view-state';
+import type { SheetImportView } from '../ui/view-types';
 import { emptySheetImportView } from './components/sheet/model';
 import { REF_NAMES, setFieldValue, type RefName } from './refs';
 
 export const REACT_OWNED_IDS: readonly string[] = ["historyTableBody","entryListTableBody","lockerListTableBody","trashSummaryBox","deletedTableBody","monthlyReportBody","dailyStatsContainer","collectedStatsContainer","customerDataTableBody","healthCheckList","barcodeListContainer","lockerGrid","menuContentContainer","phoneSuggestBox","recentPhonesList","ztoSyncBanner","ztoSyncList","ztoListSyncBody","pdfExportPrintArea","toastContainer","siConfigSummary","siConfigMsg","siFileMsg","siMapMsg","siActionMsg","siClearMsg","siChips","siPreviewBody","monthlyReportMonthSel","lockerListFilter","siSheetSel","siMapBarcode","siMapDod","siMapCod","siMapPhone"];
 
-function sheetPatch(patch: any) {
+function sheetPatch(patch: Partial<SheetImportView>) {
     uiState.sheetImportView = Object.assign({}, uiState.sheetImportView || emptySheetImportView(), patch);
 }
 

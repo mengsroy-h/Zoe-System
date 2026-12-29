@@ -181,7 +181,7 @@ export function armSessionExpiryCheck(user: BackendUser | null, generation: numb
     return true;
 }
 
-export function runSessionExpiryCheck() {
+export function runSessionExpiryCheck(): Promise<boolean> {
     if (firebaseState.sessionExpiryCheckInFlight || firebaseState.sessionExpiryCheck === 'pending' || firebaseState.sessionExpiryCheck === 'expired' || firebaseState.sessionExpiryCheck === 'signed-out') return Promise.resolve(false);
     if (!firebaseState.auth || !firebaseState.auth.currentUser) return Promise.resolve(false);
     const settling = serverClockSettled();

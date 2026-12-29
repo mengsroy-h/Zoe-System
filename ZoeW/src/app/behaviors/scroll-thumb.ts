@@ -1,4 +1,4 @@
-import { scrollThumbState, uiState } from '../../core/state';
+import { scrollThumbState, uiState, type ScrollThumbView } from '../../core/state';
 import { drawsOwnScrollThumb } from '../../platform/native';
 import { isSideDrawerOpen } from '../../ui/page-nav';
 import { renderNow } from '../flush';
@@ -9,12 +9,15 @@ export const SCROLL_THUMB_MIN_PX = 24;
 export const SCROLL_THUMB_IDLE_MS = 900;
 export const SCROLL_THUMB_MOVE_PX = 1;
 
-function pxOf(value) {
+type ThumbBand = { top: number; bottom: number };
+type ThumbRect = ThumbBand & { right: number };
+
+function pxOf(value: unknown) {
     const n = parseFloat(String(value || ''));
     return Number.isFinite(n) && n > 0 ? n : 0;
 }
 
-export function scrollThumbBand(rect, viewportHeight, overlayOpen, chromeTop, chromeBottom, hiddenBottom = 0) {
+export function scrollThumbBand(rect: ThumbRect | null | undefined, viewportHeight: number, overlayOpen: boolean, chromeTop: number, chromeBottom: number, hiddenBottom = 0): ThumbBand | null {
     if (!rect || !(viewportHeight > 0)) return null;
     let top = Math.max(rect.top, 0);
     let bottom = Math.min(rect.bottom - Math.max(0, Number(hiddenBottom) || 0), viewportHeight);
@@ -29,7 +32,7 @@ export function scrollThumbBand(rect, viewportHeight, overlayOpen, chromeTop, ch
 
 const CLIPS_Y = new Set(['auto', 'scroll', 'hidden', 'clip']);
 
-export function scrollerVisibleRect(el, rect) {
+export function scrollerVisibleRect(el: Element, rect: ThumbRect): ThumbRect {
     let top = rect.top;
     let bottom = rect.bottom;
     for (let node = el.parentElement; node && node !== document.body && node !== document.documentElement; node = node.parentElement) {
@@ -48,7 +51,7 @@ export function scrollerVisibleRect(el, rect) {
     return { top, bottom, right: rect.right };
 }
 
-export function scrollThumbGeometry(rect, band, scrollTop, scrollHeight, clientHeight, pixelRatio = 1) {
+export function scrollThumbGeometry(rect: ThumbRect | null | undefined, band: ThumbBand | null | undefined, scrollTop: number, scrollHeight: number, clientHeight: number, pixelRatio = 1) {
     const range = scrollHeight - clientHeight;
     if (!rect || !band || !(range > 1) || !(clientHeight > 0)) return null;
     const track = band.bottom - band.top;
@@ -62,14 +65,14 @@ export function scrollThumbGeometry(rect, band, scrollTop, scrollHeight, clientH
     };
 }
 
-export function scrollerMoved(rect, now) {
+export function scrollerMoved(rect: ThumbRect | null | undefined, now: ThumbRect | null | undefined) {
     if (!rect) return false;
     if (!now) return true;
     return Math.abs(now.top - rect.top) > SCROLL_THUMB_MOVE_PX || Math.abs(now.bottom - rect.bottom) > SCROLL_THUMB_MOVE_PX
         || Math.abs(now.right - rect.right) > SCROLL_THUMB_MOVE_PX;
 }
 
-function verticalScroller(el) {
+function verticalScroller(el: Element | null): el is Element {
     if (!el || el.nodeType !== 1) return false;
     const overflowY = window.getComputedStyle(el).overflowY;
     return overflowY === 'auto' || overflowY === 'scroll';
@@ -77,22 +80,22 @@ function verticalScroller(el) {
 
 export function setupScrollThumb() {
     if (!drawsOwnScrollThumb()) return false;
-    const lastTop = new WeakMap();
-    let pending = null;
-    let frame = null;
-    let idleTimer = null;
-    let view = null;
-    let tracked = null;
-    let trackedRect = null;
-    let watchFrame = null;
+    const lastTop = new WeakMap<Element, number>();
+    let pending: Element | null = null;
+    let frame: number | null = null;
+    let idleTimer: ReturnType<typeof setTimeout> | null = null;
+    let view: ScrollThumbView | null = null;
+    let tracked: Element | null = null;
+    let trackedRect: ThumbRect | null = null;
+    let watchFrame: number | null = null;
 
-    const publish = (next) => {
+    const publish = (next: ScrollThumbView) => {
         view = next;
         scrollThumbState.view = next;
         renderNow(scrollThumbState);
     };
 
-    const hide = (cut?) => {
+    const hide = (cut?: boolean) => {
         if (idleTimer !== null) clearTimeout(idleTimer);
         idleTimer = null;
         if (watchFrame !== null) cancelAnimationFrame(watchFrame);
@@ -140,7 +143,7 @@ export function setupScrollThumb() {
     };
 
     document.addEventListener('scroll', (event) => {
-        const target = event.target && (event.target as any).nodeType === 1 ? event.target : null;
+        const target = event.target && (event.target as Node).nodeType === 1 ? event.target as Element : null;
         if (!target) return;
         pending = target;
         if (frame !== null) return;

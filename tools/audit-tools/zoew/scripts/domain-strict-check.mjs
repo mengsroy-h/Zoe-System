@@ -1,8 +1,8 @@
 /**
- * ⛔ `src/domain` (ច្បាប់លុយ) · `src/services` · `src/features` ឆ្លង type តឹងម្តងមួយឯកសារ (សំណើម្ចាស់គម្រោង)។
+ * ⛔ កូដ App ទាំងអស់ក្នុង `STRICT_DIRS` (រួមថតរង និង `.tsx`) ឆ្លង type តឹងម្តងមួយឯកសារ (សំណើម្ចាស់គម្រោង)។
  *
  * ឯកសារខ្លះទាញ import រាប់រយឯកសារ ➜ ដាក់ក្នុង `tsconfig.domain-strict.json` ត្រង់ៗ នឹងរាប់កំហុសរបស់ App ទាំងមូល។
- * ឧបករណ៍នេះបើកជម្រើសតឹងដដែល (អានពី tsconfig នោះ) តែ **រាប់កំហុសតែក្នុងឯកសារដែលជ្រើស** ៖ គ្រប់ឯកសារក្នុងថតទាំងបី (`STRICT_DIRS`)
+ * ឧបករណ៍នេះបើកជម្រើសតឹងដដែល (អានពី tsconfig នោះ) តែ **រាប់កំហុសតែក្នុងឯកសារដែលជ្រើស** ៖ គ្រប់ឯកសារក្នុង `STRICT_DIRS`
  * លើកលែង `PENDING` ➜ ឯកសារថ្មីត្រូវតឹងដោយស្វ័យប្រវត្តិ។ `PENDING` រួញបាន តែរីកមិនបាន ៖ ឯកសារដែលលែងមានកំហុសត្រូវដកចេញ ⛔ កុំបន្ថែមឈ្មោះចូល។
  *
  * ⛔ `any` · `!` · `@ts-ignore` លាក់កំហុសជំនួសឲ្យការកែវា ➜ ក្រហមដែរ។ `ANY_ALLOWED` ជាចំនួន `any` ចាស់ដែលមានហេតុ ៖ រួញបាន តែរីកមិនបាន។
@@ -19,14 +19,21 @@ const ts = createRequire(path.join(HERE, '../../../../ZoeW/package.json'))('type
 const posix = (file) => file.replace(/\\/g, '/');
 const APP = posix(path.resolve(HERE, '../../../../ZoeW'));
 const SRC = APP + '/src/';
-export const STRICT_DIRS = ['domain', 'services', 'features'];
+export const STRICT_DIRS = ['app', 'core', 'domain', 'features', 'platform', 'services', 'ui'];
 const CONFIG = posix(path.resolve(HERE, '../tsconfig.domain-strict.json'));
 const STRICT_FLAGS = ['strictNullChecks', 'noImplicitAny', 'useUnknownInCatchVariables'];
 
 const ZTO_LOCKED = 'តំបន់ចាក់សោ ZTO (CLAUDE.md «Locked zone — ZTO» · tests/zto-lock.test.ts) ៖ កែតែពេលម្ចាស់គម្រោងស្នើផ្ទាល់';
 
+const GESTURE_LOCKED = 'តំបន់ហាម PTR · ចលនាផ្ទាំង · រមូរ (CLAUDE.md «Forbidden zone» · tests/forbidden-zone-lock.test.ts) ៖ កែតែពេលម្ចាស់គម្រោងស្នើផ្ទាល់';
+
 /** ឈ្មោះ ➜ ហេតុផល។ @type {Record<string, string>} */
 export const PENDING = {
+    'app/behaviors/chrome-autohide': GESTURE_LOCKED,
+    'app/behaviors/panel-motion': GESTURE_LOCKED,
+    'app/behaviors/phone-search': GESTURE_LOCKED,
+    'app/behaviors/pull-to-refresh': GESTURE_LOCKED,
+    'ui/page-nav': GESTURE_LOCKED,
     'services/zto-shop-sweep': ZTO_LOCKED,
     'services/zto-sweep-lane': ZTO_LOCKED,
     'features/auto-lookup': ZTO_LOCKED,
@@ -37,6 +44,7 @@ export const PENDING = {
 };
 
 export const ANY_ALLOWED = {
+    'app/components/zto/model': { count: 1, why: ZTO_LOCKED },
     'domain/registry-purge-proof': { count: 1, why: 'registryPurgeReceiptValid() ពិនិត្យរូបរាងទិន្នន័យឆៅដោយខ្លួនឯង' },
     'domain/scan-protocol': { count: 2, why: 'scanOperationValid() ពិនិត្យរូបរាងដោយខ្លួនឯង · scanConfirmedBarcodes() ឲ្យ features/export.ts អានចំនួនប្រាក់' }
 };
@@ -65,15 +73,24 @@ function hiddenErrors(source) {
     return found;
 }
 
-/** `overlay` ៖ អត្ថបទជំនួសតាមឈ្មោះ `ថត/ឯកសារ` (`null` = គ្មានឯកសារ) · `parsed` ៖ ឯកសារដែល parse រួច ប្រើរួមគ្នារវាងការរត់។ */
+const nameOf = (file) => file.replace(/\.tsx?$/, '');
+
+/** `overlay` ៖ អត្ថបទជំនួសតាមឈ្មោះ `ថត/ឯកសារ` (`null` = គ្មានឯកសារ · ឯកសារថ្មីជា `.ts` បើឈ្មោះគ្មាន `.tsx`) · `parsed` ៖ ឯកសារដែល parse រួច ប្រើរួមគ្នារវាងការរត់។ */
 export function inspectDomainStrict({ overlay = {}, pending = PENDING, anyAllowed = ANY_ALLOWED, options = strictOptions(), parsed = new Map() } = {}) {
-    const names = new Set(STRICT_DIRS.flatMap((dir) => fs.readdirSync(SRC + dir).filter((file) => file.endsWith('.ts')).map((file) => dir + '/' + file.slice(0, -3))));
-    for (const [name, text] of Object.entries(overlay)) if (text === null) names.delete(name); else names.add(name);
+    const files = new Map(STRICT_DIRS.flatMap((dir) => fs.readdirSync(SRC + dir, { recursive: true }).map((file) => dir + '/' + posix(file))
+        .filter((file) => /\.tsx?$/.test(file)).map((file) => [nameOf(file), file])));
+    const texts = new Map();
+    for (const [key, text] of Object.entries(overlay)) {
+        const name = nameOf(key);
+        texts.set(name, text);
+        if (text === null) files.delete(name); else if (!files.has(name)) files.set(name, key === name ? name + '.ts' : key);
+    }
+    const names = new Set(files.keys());
     const chosen = [...names].filter((name) => !Object.hasOwn(pending, name)).sort();
     const problems = [];
     for (const flag of STRICT_FLAGS) if (options[flag] !== true) problems.push(`tsconfig.domain-strict.json មិនបើក ${flag}`);
     for (const [name, why] of Object.entries(pending)) {
-        if (!names.has(name)) problems.push(`PENDING មាន ${name} តែ src/${name}.ts គ្មាន ➜ លុបចេញពីបញ្ជី`);
+        if (!names.has(name)) problems.push(`PENDING មាន ${name} តែឯកសារ src/${name} គ្មាន ➜ លុបចេញពីបញ្ជី`);
         if (!why) problems.push(`PENDING មាន ${name} តែគ្មានហេតុផល`);
     }
     for (const name of Object.keys(anyAllowed)) if (!chosen.includes(name)) problems.push(`ANY_ALLOWED មាន ${name} តែវាមិនមែនឯកសារដែលពិនិត្យ`);
@@ -81,7 +98,7 @@ export function inspectDomainStrict({ overlay = {}, pending = PENDING, anyAllowe
     // ⛔ ការកំណត់ខុស ➜ លទ្ធផល type គ្មានន័យ ៖ ប្រាប់ភ្លាម មុន compile។
     if (problems.length) return { chosen, problems };
 
-    const textOf = (file) => file.startsWith(SRC) ? overlay[file.slice(SRC.length, -3)] : undefined;
+    const textOf = (file) => file.startsWith(SRC) ? texts.get(nameOf(file.slice(SRC.length))) : undefined;
     const host = ts.createCompilerHost(options, true);
     const readSource = host.getSourceFile.bind(host);
     const exists = host.fileExists.bind(host);
@@ -94,26 +111,26 @@ export function inspectDomainStrict({ overlay = {}, pending = PENDING, anyAllowe
         return parsed.get(file);
     };
     const types = ts.sys.readDirectory(APP + '/src/types', ['.ts']);
-    const program = ts.createProgram([...[...names].map((name) => SRC + name + '.ts'), ...types], options, host);
+    const program = ts.createProgram([...[...files.values()].map((file) => SRC + file), ...types], options, host);
     for (const issue of [...program.getOptionsDiagnostics(), ...program.getGlobalDiagnostics()]) problems.push(ts.flattenDiagnosticMessageText(issue.messageText, ' '));
     for (const name of chosen) {
-        const source = program.getSourceFile(SRC + name + '.ts');
-        if (!source) { problems.push(`អាន src/${name}.ts មិនបាន`); continue; }
+        const source = program.getSourceFile(SRC + files.get(name));
+        if (!source) { problems.push(`អាន src/${files.get(name)} មិនបាន`); continue; }
         for (const issue of [...program.getSyntacticDiagnostics(source), ...program.getSemanticDiagnostics(source)]) {
             const { line } = source.getLineAndCharacterOfPosition(issue.start ?? 0);
-            problems.push(`src/${name}.ts:${line + 1} TS${issue.code} ${ts.flattenDiagnosticMessageText(issue.messageText, ' ')}`);
+            problems.push(`src/${files.get(name)}:${line + 1} TS${issue.code} ${ts.flattenDiagnosticMessageText(issue.messageText, ' ')}`);
         }
         const hidden = hiddenErrors(source);
-        hidden.other.forEach((spot) => problems.push(`src/${name}.ts:${spot.line} ${spot.what} លាក់កំហុស type ➜ ដាក់ type ឬពិនិត្យតម្លៃជំនួស`));
+        hidden.other.forEach((spot) => problems.push(`src/${files.get(name)}:${spot.line} ${spot.what} លាក់កំហុស type ➜ ដាក់ type ឬពិនិត្យតម្លៃជំនួស`));
         const allowed = anyAllowed[name]?.count || 0;
-        if (hidden.any.length > allowed) problems.push(`src/${name}.ts បន្ទាត់ ${hidden.any.map((spot) => spot.line).join(', ')} ៖ any ${hidden.any.length} (អនុញ្ញាត ${allowed}) ➜ ប្រើ unknown ឬ interface`);
-        if (hidden.any.length < allowed) problems.push(`src/${name}.ts នៅសល់ any ${hidden.any.length} ➜ បន្ថយ ANY_ALLOWED ពី ${allowed}`);
+        if (hidden.any.length > allowed) problems.push(`src/${files.get(name)} បន្ទាត់ ${hidden.any.map((spot) => spot.line).join(', ')} ៖ any ${hidden.any.length} (អនុញ្ញាត ${allowed}) ➜ ប្រើ unknown ឬ interface`);
+        if (hidden.any.length < allowed) problems.push(`src/${files.get(name)} នៅសល់ any ${hidden.any.length} ➜ បន្ថយ ANY_ALLOWED ពី ${allowed}`);
     }
     // ⛔ ឯកសារក្នុង PENDING ដែលលែងមានកំហុស ➜ ដកចេញ (បញ្ជីរួញ) មិនមែនទុកវាឲ្យធូរវិញ។
     for (const name of Object.keys(pending)) {
-        const source = program.getSourceFile(SRC + name + '.ts');
+        const source = program.getSourceFile(SRC + files.get(name));
         const hidden = source && hiddenErrors(source);
-        if (source && !hidden.any.length && !hidden.other.length && !program.getSemanticDiagnostics(source).length) problems.push(`src/${name}.ts តឹងរួច ➜ លុបចេញពី PENDING`);
+        if (source && !hidden.any.length && !hidden.other.length && !program.getSemanticDiagnostics(source).length) problems.push(`src/${files.get(name)} តឹងរួច ➜ លុបចេញពី PENDING`);
     }
     return { chosen, problems };
 }

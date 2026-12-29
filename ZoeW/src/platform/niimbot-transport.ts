@@ -7,7 +7,7 @@ export type LabelPrinterSupport = 'native' | 'web' | 'none';
 export function labelPrinterSupport(): LabelPrinterSupport {
     if (isNativeAndroid()) return 'native';
     try {
-        const bt = (window.navigator as any).bluetooth;
+        const bt = (window.navigator as { bluetooth?: { requestDevice?: unknown } }).bluetooth;
         return bt && typeof bt.requestDevice === 'function' ? 'web' : 'none';
     } catch {
         return 'none';

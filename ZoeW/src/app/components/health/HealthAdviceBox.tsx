@@ -9,16 +9,18 @@ const HEALTH_ADVICE_CLASSES = {
     info: 'health-advice health-info'
 };
 
+type HealthLevel = keyof typeof HEALTH_ADVICE_CLASSES;
+
 export function HealthAdviceBox() {
     useStore(uiState);
     const advice = uiState.healthAdvice;
     if (!advice) return null;
-    const known = !!HEALTH_ICONS[advice.level];
+    const known = !!HEALTH_ICONS[advice.level as HealthLevel];
     return (
-        <div id="healthAdvice" className={HEALTH_ADVICE_CLASSES[advice.level] || HEALTH_ADVICE_CLASSES.info}>
+        <div id="healthAdvice" className={HEALTH_ADVICE_CLASSES[advice.level as HealthLevel] || HEALTH_ADVICE_CLASSES.info}>
             <div className="health-advice-head">
                 <span className="health-ico">💡</span>
-                <span>{(known ? HEALTH_ICONS[advice.level] : HEALTH_ICONS.info) + ' ' + advice.title}</span>
+                <span>{(known ? HEALTH_ICONS[advice.level as HealthLevel] : HEALTH_ICONS.info) + ' ' + advice.title}</span>
             </div>
             {advice.steps.length ? (
                 <ol className="health-advice-steps">

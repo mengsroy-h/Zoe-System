@@ -167,7 +167,7 @@ describe('nativeFunctionRequest ៖ ច្រកតែមួយរបស់ fetc
         const post = { method: 'POST', headers: { 'X-Zoe-Proxy-Key': 'k' }, body: '{"a":1}' };
         expect(nativeFunctionRequest(FN + '?palm=sign', post)).toEqual({ url: EDGE + '?palm=sign', options: post });
         const warm = { method: 'OPTIONS', cache: 'no-store' };
-        expect(nativeFunctionRequest(FN + '?palm=1', warm)).toEqual({ url: EDGE + '?palm=1', options: warm });
+        expect(nativeFunctionRequest(FN + '?palm=1', warm as any)).toEqual({ url: EDGE + '?palm=1', options: warm });
     });
 
     it('ផ្លូវ netlify ➜ web មិនប្តូរអ្វីទាំងអស់', () => {

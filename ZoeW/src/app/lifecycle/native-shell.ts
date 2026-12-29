@@ -32,7 +32,7 @@ export function setupNativeShell(scope: LifecycleScope): void {
             scope.onDispose(() => { handle.remove().catch(() => {}); });
         })));
         if (scope.disposed) return;
-        const { SystemBars, SystemBarsStyle, SystemBarType } = core as any;
+        const { SystemBars, SystemBarsStyle, SystemBarType } = core;
         if (!SystemBars) return;
         let applied = '';
         let appliedNav = '';

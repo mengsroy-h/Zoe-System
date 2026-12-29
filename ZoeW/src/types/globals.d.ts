@@ -6,7 +6,7 @@
 
 declare global {
     interface ZoeErrorsApi {
-        init?(appName: string, release: string): Promise<unknown>;
+        init(appName: string, release: string): Promise<unknown>;
         capture(error: unknown, context?: Record<string, unknown>): void;
         redactUrl?(value: string): string;
         redactEvent?(value: unknown): unknown;

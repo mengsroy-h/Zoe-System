@@ -1,9 +1,10 @@
 import { uiState } from '../../../core/state';
 import { useStore } from '../../hooks/useStore';
 import { SHEET_IMPORT_CHIP_CLASSES, SHEET_IMPORT_MSG_CLASSES } from '../../../features/sheet-import';
+import type { SheetImportView } from '../../../ui/view-types';
 import { emptySheetImportView } from './model';
 
-function view(): any {
+function view(): SheetImportView {
     return uiState.sheetImportView || emptySheetImportView();
 }
 
@@ -11,7 +12,7 @@ function Msg({ host }: { host: string }) {
     useStore(uiState);
     const m = view().msgs[host];
     if (!m || !m.text) return null;
-    return <div className={(SHEET_IMPORT_MSG_CLASSES as any)[m.kind] || SHEET_IMPORT_MSG_CLASSES.warn}>{m.text}</div>;
+    return <div className={SHEET_IMPORT_MSG_CLASSES[m.kind as keyof typeof SHEET_IMPORT_MSG_CLASSES] || SHEET_IMPORT_MSG_CLASSES.warn}>{m.text}</div>;
 }
 
 export function SiConfigMsg() { return <Msg host="siConfigMsg" />; }
@@ -36,8 +37,8 @@ export function SiChips() {
     useStore(uiState);
     return (
         <>
-            {view().chips.map((c: any, i: number) => (
-                <span key={i} className={(SHEET_IMPORT_CHIP_CLASSES as any)[c.kind] || 'si-chip'}>{c.text}</span>
+            {view().chips.map((c, i) => (
+                <span key={i} className={SHEET_IMPORT_CHIP_CLASSES[c.kind as keyof typeof SHEET_IMPORT_CHIP_CLASSES] || 'si-chip'}>{c.text}</span>
             ))}
         </>
     );

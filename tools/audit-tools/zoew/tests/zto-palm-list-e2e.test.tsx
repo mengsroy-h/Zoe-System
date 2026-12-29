@@ -292,7 +292,7 @@ const ARRIVED = ['KH1000000001', 'KH1000000002', 'KH1000000003', 'KH1000000004',
 function rowsByCode() {
     const result = ztoState.ztoListSyncResult;
     const map = new Map<string, any>();
-    for (const row of result ? result.rows : []) map.set(row.barcode, row);
+    for (const row of (result ? result.rows : []) as any[]) map.set(row.barcode, row);
     return map;
 }
 

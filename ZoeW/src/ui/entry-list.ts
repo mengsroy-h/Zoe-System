@@ -4,6 +4,7 @@ import { dataState, uiState } from '../core/state';
 import { getServerNow } from '../core/clock';
 import { DB_LISTENER_KEY_HISTORY, sanitizePhoneNumber, searchText } from '../core/text';
 import { getFormattedDate } from '../core/timezone';
+import type { ParcelRow } from '../domain/parcel';
 import { parseTimestampFromId } from '../domain/barcode';
 import { parseParcelNumber } from '../domain/parcel-number';
 import { ENTRY_LIST_MAX_ROWS, LOCKER_LIST_MAX_ROWS, buildLockerBarcodeIndex } from '../features/locker';
@@ -68,15 +69,15 @@ export function renderEntryList() {
     uiState.touch();
 }
 
-export function getItemLockerSummary(item) {
-    const lockers = [];
+export function getItemLockerSummary(item: ParcelRow): string[] {
+    const lockers: string[] = [];
     (Array.isArray(item.barcodes) ? item.barcodes : []).forEach((b) => {
         if (b && b.locker && b.locker !== 'N/A' && lockers.indexOf(b.locker) === -1) lockers.push(b.locker);
     });
     return lockers;
 }
 
-export function getItemLatestLockerTs(item) {
+export function getItemLatestLockerTs(item: ParcelRow): number {
     let ts = 0;
     if (Array.isArray(item.barcodes)) item.barcodes.forEach((b) => { if (b && b.lockerUpdatedAt) ts = Math.max(ts, parseFloat(b.lockerUpdatedAt) || 0); });
     if (item.lockerUpdatedAt) ts = Math.max(ts, parseFloat(item.lockerUpdatedAt) || 0);
@@ -89,8 +90,8 @@ export function getItemLatestLockerTs(item) {
 export function renderLockerList() {
     const search = fieldValue('lockerListSearchInput').trim().toLowerCase();
 
-    const allLockers = new Set();
-    let assigned = [];
+    const allLockers = new Set<string>();
+    let assigned: { item: ParcelRow; lockers: string[]; ts: number }[] = [];
     dataState.scanHistory.forEach((it) => {
         if (!it) return;
         const lockers = getItemLockerSummary(it);

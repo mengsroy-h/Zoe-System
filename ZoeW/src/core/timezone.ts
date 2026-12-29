@@ -6,11 +6,14 @@ export const APP_TIME_ZONE = 'Asia/Phnom_Penh';
 
 export const APP_TIME_ZONE_OFFSET_MINUTES = 420;
 
-export function appZoneParts(ms) {
+type ZoneParts = Record<'year' | 'month' | 'day' | 'hour' | 'minute' | 'second', string>;
+type ZoneFormatMemo = { zoneFormat?: { ctor: typeof Intl.DateTimeFormat; fmt: Intl.DateTimeFormat } };
+
+export function appZoneParts(ms: unknown): ZoneParts {
     const at = typeof ms === 'number' ? ms : Number(ms);
     try {
-        const parts: any = {};
-        const memo: any = appZoneParts;
+        const parts: Partial<Record<Intl.DateTimeFormatPartTypes, string>> = {};
+        const memo = appZoneParts as ZoneFormatMemo;
         if (!memo.zoneFormat || memo.zoneFormat.ctor !== Intl.DateTimeFormat) {
             memo.zoneFormat = {
                 ctor: Intl.DateTimeFormat,
@@ -24,7 +27,7 @@ export function appZoneParts(ms) {
         memo.zoneFormat.fmt.formatToParts(at).forEach((p) => { if (p.type !== 'literal') parts[p.type] = p.value; });
         if (parts.year && parts.month && parts.day) {
             if (parts.hour === '24') parts.hour = '00';
-            return parts;
+            return parts as ZoneParts;
         }
     } catch (e) {}
     const shifted = new Date(at + APP_TIME_ZONE_OFFSET_MINUTES * 60000);
@@ -38,7 +41,7 @@ export function appZoneParts(ms) {
     };
 }
 
-export function getZoneDateKey(ms, dayOffset) {
+export function getZoneDateKey(ms: unknown, dayOffset: number) {
     const parts = appZoneParts(ms);
     const base = Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day));
     const shifted = new Date(base + (dayOffset || 0) * 86400000);
@@ -47,12 +50,12 @@ export function getZoneDateKey(ms, dayOffset) {
         + String(shifted.getUTCDate()).padStart(2, '0');
 }
 
-export function getFormattedClockTime(ms) {
+export function getFormattedClockTime(ms: unknown) {
     const parts = appZoneParts(ms);
     return parts.hour + ':' + parts.minute + ':' + parts.second;
 }
 
-export function formatScanStamp(raw) {
+export function formatScanStamp(raw: unknown) {
     const text = String(raw === undefined || raw === null ? '' : raw).trim();
     if (!text) return '';
     const parts = text.match(/^(\d{1,2}:\d{2}(?::\d{2})?)\s*\((\d{4}-\d{2}-\d{2})\)$/);
@@ -64,7 +67,7 @@ export function getFormattedDate(d: Date | number = new Date(getServerNow())) {
     return getZoneDateKey(d instanceof Date ? d.getTime() : Number(d), 0);
 }
 
-export function appZoneWallClockToMillis(year, month, day, hour, minute, second) {
+export function appZoneWallClockToMillis(year: number, month: number, day: number, hour: number, minute: number, second: number) {
     const probe = Date.UTC(year, month - 1, day, hour, minute, second);
     if (!isFinite(probe)) return 0;
     const parts = appZoneParts(probe);
@@ -74,7 +77,7 @@ export function appZoneWallClockToMillis(year, month, day, hour, minute, second)
     return probe - (shown - probe);
 }
 
-export function ztoScanStampMillis(raw) {
+export function ztoScanStampMillis(raw: unknown) {
     const text = String(raw === undefined || raw === null ? '' : raw).trim();
     const parts = text.match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?/);
     if (!parts) return 0;

@@ -52,7 +52,7 @@ export async function fetchCustomerDataTableRows(force?: boolean, wantFresh?: bo
 
     const isFresh = lookupState.customerDataTableRows && (elapsedSince(lookupState.customerDataTableFetchedAt) < CUSTOMER_TABLE_CACHE_MS - CUSTOMER_TABLE_TICK_SLACK_MS);
     if (!force && isFresh) {
-        renderCustomerDataTableStatus(lookupState.customerDataTableRows);
+        renderCustomerDataTableStatus(lookupState.customerDataTableRows as CustomerRow[]);
         filterCustomerDataTable();
         return;
     }
@@ -246,7 +246,7 @@ export function seedCustomerTableFromImport(rows: unknown, mode: string, rowsAft
     const keep = proof && proof.keep ? proof.keep : null;
     const writerAdded = proof && Number.isFinite(proof.added) ? proof.added as number : null;
     const hadTable = mode !== 'replace' && Array.isArray(lookupState.customerDataTableRows);
-    const base: CustomerRow[] = hadTable ? lookupState.customerDataTableRows : [];
+    const base: CustomerRow[] = hadTable ? lookupState.customerDataTableRows as CustomerRow[] : [];
     const baseComplete = hadTable && !lookupState.customerTableIsPartial;
     const merged: CustomerRow[] = [];
     const index = Object.create(null);

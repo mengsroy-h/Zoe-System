@@ -44,8 +44,8 @@ export async function nativeUnlockPin(): Promise<NativeUnlockResult> {
 }
 
 export function nativeUnlockFailure(e: unknown): NativeUnlockResult {
-    const code = String((e && (e as any).code) || '');
-    const message = String((e && (e as any).message) || '');
+    const code = String((e && (e as { code?: unknown }).code) || '');
+    const message = String((e && (e as { message?: unknown }).message) || '');
     if (code === '21') return { status: 'invalidated' };
     if (code === '0' && /crypto object unavailable|enrollment changed/i.test(message)) return { status: 'invalidated' };
     return { status: 'cancelled' };

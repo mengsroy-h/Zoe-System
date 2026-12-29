@@ -27,11 +27,14 @@
 ការពិនិត្យ `null` សកលសម្រាប់ App ឬការចូលប្រើ DOM ទេ។
 
 ពាក្យបញ្ជាដដែលរត់ `tools/audit-tools/zoew/scripts/domain-strict-check.mjs` ផង។ វាអានជម្រើសតឹងពី tsconfig ខាងលើ
-ហើយរាប់កំហុសតែក្នុង `src/domain` · `src/services` · `src/features` ➜ ឯកសារដែល import រាប់រយឯកសារ ក៏ពិនិត្យបានដោយមិនរាប់កំហុសរបស់ App ទាំងមូល ៖
+ហើយរាប់កំហុសក្នុង `src/app` · `src/core` · `src/domain` · `src/features` · `src/platform` · `src/services` · `src/ui` (រួមថតរង និង `.tsx`) លើកលែងតែឯកសារក្នុង `PENDING` ៖
 
-- **គ្រប់ឯកសារ** ក្នុងថតទាំង ៣ ត្រូវតឹង ➜ ឯកសារថ្មីត្រូវតឹងដោយស្វ័យប្រវត្តិ។
-- បញ្ជីលើកលែង `PENDING` មានតែឯកសារ ZTO ជាប់សោ ៧ ៖ `zto-list-sync` · `zto-status` · `zto-palm-login` · `auto-lookup` · `lookup-api` · `zto-shop-sweep` · `zto-sweep-lane`។
-  ការដាក់ type ប្តូរ sha256 របស់វា ➜ ត្រូវការសំណើម្ចាស់គម្រោង ([CLAUDE](../../CLAUDE.md) «Locked zone — ZTO»)។ បញ្ជីនេះរួញបាន ⛔ ហាមបន្ថែមឈ្មោះ។
+- **គ្រប់ឯកសារ** ក្នុងថតទាំង ៧ ត្រូវតឹង ➜ ឯកសារថ្មីត្រូវតឹងដោយស្វ័យប្រវត្តិ។
+- បញ្ជីលើកលែង `PENDING` មានតែឯកសារជាប់សោ ១២ ៖
+  - ZTO ៧ ៖ `zto-list-sync` · `zto-status` · `zto-palm-login` · `auto-lookup` · `lookup-api` · `zto-shop-sweep` · `zto-sweep-lane`
+  - កាយវិការ និងរមូរ ៥ ៖ `pull-to-refresh` · `panel-motion` · `chrome-autohide` (`src/app/behaviors`) · `phone-search` · `page-nav`
+
+  ការដាក់ type ប្តូរ sha256 របស់វា ➜ ត្រូវការសំណើម្ចាស់គម្រោង ([CLAUDE](../../CLAUDE.md) «Locked zone — ZTO» · «Forbidden zone»)។ បញ្ជីនេះរួញបាន ⛔ ហាមបន្ថែមឈ្មោះ។
 - `any` ថ្មី · សញ្ញា `!` · `@ts-ignore` ក្នុងឯកសារដែលពិនិត្យ ➜ ក្រហម។ `ANY_ALLOWED` កត់ `any` ដែលមានហេតុ ហើយចំនួនវាក៏រីកមិនបានដែរ។
 
 `ParcelRow`, `DeletedParcelRow` និង `ParcelBarcode` ក្នុង `src/domain/parcel.ts` ជា interface
@@ -56,8 +59,8 @@ Ports ទាំងនេះមិនបញ្ជាក់ថា reference រប
 
 `src/ui/view-types.ts` ភ្ជាប់ `UiState` ទៅ interfaces របស់ consumers ដើម សម្រាប់ history,
 locker, trash, reports, labels និង dialogs។ Raw setup payload នៅជា `unknown` មុន validation។
-`src/app`, `src/ui`, `src/core` និង `src/platform` នៅមិនទាន់ចូលក្នុងការពិនិត្យតឹងទេ ➜ type នៅព្រំដែននោះ
-មិនបញ្ជាក់ថាអ្នកហៅបានពិនិត្យតម្លៃទទេរួចឡើយ។
+ឯកសារជាប់សោទាំង ១២ នៅក្រៅការពិនិត្យតឹង ➜ អនុគមន៍ដែលវានាំចេញអាចទទួល ឬត្រឡប់ `any`
+ដូច្នេះអ្នកហៅត្រូវដាក់ type លើលទ្ធផលរបស់វា។
 
 ### ការបម្លែង type ដោយ `as`
 
@@ -80,7 +83,7 @@ locker, trash, reports, labels និង dialogs។ Raw setup payload នៅជ�
 TypeScript គ្មាន pragma `@ts-strict-check-null` សម្រាប់បើកការត្រួតពិនិត្យនេះតាមឯកសារទេ។
 ប្រើ tsconfig ដាច់ដោយឡែកសម្រាប់ពិនិត្យវិសាលភាពដែលជ្រើស ហើយពិនិត្យ dependency របស់វាផង។
 
-១. ជ្រើស module មួយក្នុងថតដែលនៅសល់ (`src/core` · `src/ui` · `src/platform` · `src/app`) ហើយបន្ថែមថតនោះទៅ `STRICT_DIRS`
+១. អ្វីដែលនៅសល់ ៖ ឯកសារជាប់សោក្នុង `PENDING` (ត្រូវការសំណើម្ចាស់គម្រោង) និង `src/sw` ដែលនៅក្រៅ `STRICT_DIRS`
 ២. ការចូលប្រើ DOM មាន type រួចហើយ ៖ `elementOf<T>()` ក្នុង `src/app/refs.ts` ត្រឡប់ `T | null` ➜ កូដដែលប្រើវា
    ត្រូវពិនិត្យ `null` ពេលប្រើ (មើលផ្នែក ៣); `strictNullChecks: false` មិនធានាថាអ្នកហៅទាំងអស់បានពិនិត្យរួចទេ
 ៣. ប្រើ models និង public SDK/view contracts ដែលមានស្រាប់សម្រាប់ implementation ខាងក្នុង។

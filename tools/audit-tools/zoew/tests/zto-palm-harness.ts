@@ -368,7 +368,7 @@ export function teardownWorld() {
 export function pulledRows() {
     const result = ztoState.ztoListSyncResult;
     const map = new Map<string, any>();
-    for (const row of result ? result.rows : []) map.set(row.barcode, row);
+    for (const row of (result ? result.rows : []) as any[]) map.set(row.barcode, row);
     return map;
 }
 

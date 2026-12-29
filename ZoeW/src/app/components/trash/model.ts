@@ -1,3 +1,5 @@
+import type { DeletedParcelRow, ParcelBarcode } from '../../../domain/parcel';
+import type { TrashGroup } from '../../../features/trash';
 import { dataState } from '../../../core/state';
 import { TRASH_FILTER_META, trashGroupInFilter, trashItemTotals, trashItemCodes } from '../../../features/trash';
 import { TRASH_REASON_META } from '../../../domain/trash-reason';
@@ -53,36 +55,36 @@ export interface TrashView {
 
 export { trashRestoreHalf };
 
-function trashStoredSigned(item) {
+function trashStoredSigned(item: DeletedParcelRow) {
     return barcodeEntriesOf(item.barcodes).some(({ barcode }) => barcodeZtoSigned(barcode));
 }
 
-function barcodeStoredReturned(barcode, item) {
+function barcodeStoredReturned(barcode: ParcelBarcode, item: DeletedParcelRow) {
     return Number(barcode?.ztoReturnedAt) > 0
-        && barcode.ztoReturnedAt >= barcodeReturnBasis(barcode, item.createdAt)
-        && barcode.ztoReturnedAt > Math.max(Number(barcode.ztoSentOutAt) || 0, Number(barcode.ztoMisplacedAt) || 0);
+        && (barcode.ztoReturnedAt as number) >= barcodeReturnBasis(barcode, item.createdAt)
+        && (barcode.ztoReturnedAt as number) > Math.max(Number(barcode.ztoSentOutAt) || 0, Number(barcode.ztoMisplacedAt) || 0);
 }
 
-function trashStoredReturned(item) {
+function trashStoredReturned(item: DeletedParcelRow) {
     return barcodeEntriesOf(item.barcodes).some(({ barcode }) => barcodeStoredReturned(barcode, item));
 }
 
-function returnScannedLabel(items) {
+function returnScannedLabel(items: DeletedParcelRow[]) {
     const barcodes = items.flatMap(item => barcodeEntriesOf(item.barcodes).map(({ barcode }) => ({ barcode, item })));
     const scanned = barcodes.filter(({ barcode, item }) => barcodeStoredReturned(barcode, item)).length;
     return 'ZTO ស្កេនត្រឡប់រួច' + (scanned < barcodes.length ? ' ' + scanned + '/' + barcodes.length : '');
 }
 
-function trashTerminalBadgeKind(item) {
+function trashTerminalBadgeKind(item: DeletedParcelRow) {
     const decision = trashZtoTerminalDecision(item);
     if (decision) return decision;
-    if (!['palm', 'cookie'].includes(item.trashMode)) return item.trashReason === 'returned' && !trashStoredSigned(item) && trashStoredReturned(item) ? 'returned' : '';
+    if (!['palm', 'cookie'].includes(item.trashMode as string)) return item.trashReason === 'returned' && !trashStoredSigned(item) && trashStoredReturned(item) ? 'returned' : '';
     if (trashStoredSigned(item)) return 'signed';
     if (!trashStoredReturned(item)) return '';
     return item.restoreBlocked === true || item.trashMode === 'palm' && item.trashReason === 'pickup' ? 'signed' : 'returned';
 }
 
-function terminalBadges(items): TrashTerminalBadge[] {
+function terminalBadges(items: DeletedParcelRow[]): TrashTerminalBadge[] {
     const rows = Array.isArray(items) ? items : [];
     return (['signed', 'returned'] as const).flatMap(kind => {
         const matching = rows.filter(item => trashTerminalBadgeKind(item) === kind
@@ -94,13 +96,13 @@ function terminalBadges(items): TrashTerminalBadge[] {
     });
 }
 
-function restoreExplanation(item) {
+function restoreExplanation(item: DeletedParcelRow) {
     const block = trashRestoreBlockOf(item);
     return (block === 'signed' || block === 'palm') && trashTerminalBadgeKind(item) === 'signed'
         && !trashStoredSigned(item) ? 'decision-signed' : block;
 }
 
-export function buildTrashSummaryModel(groups: any[], query: string, filter = ''): TrashSummaryModel {
+export function buildTrashSummaryModel(groups: TrashGroup[], query: string, filter = ''): TrashSummaryModel {
     const deducted = { total: 0, count: 0 };
     const kept = { total: 0, count: 0 };
     groups.forEach((group) => {
@@ -119,12 +121,12 @@ export function buildTrashSummaryModel(groups: any[], query: string, filter = ''
         grandTotal: shown ? shown.total : Math.round((deducted.total + kept.total) * 100) / 100,
         grandCount: shown ? shown.count : deducted.count + kept.count,
         groupCount: shown ? groups.filter((group) => trashGroupInFilter(group, filter)).length : groups.length,
-        scopeNote: shown ? TRASH_FILTER_META[filter].note + (query ? ' · ' + scope : '') : scope,
+        scopeNote: shown ? TRASH_FILTER_META[filter as keyof typeof TRASH_FILTER_META].note + (query ? ' · ' + scope : '') : scope,
         filter: shown ? filter : ''
     };
 }
 
-export function buildTrashRowModel(group: any, expandedKeys: Set<any>): TrashRowModel {
+export function buildTrashRowModel(group: TrashGroup, expandedKeys: ReadonlySet<string>): TrashRowModel {
     const meta = TRASH_REASON_META[group.reason] || TRASH_REASON_META.delete;
     const expanded = expandedKeys.has(group.key);
     const whenText = [group.scanDate, group.time].filter(Boolean).join(' ') || 'មិនស្គាល់ពេល';
@@ -140,7 +142,7 @@ export function buildTrashRowModel(group: any, expandedKeys: Set<any>): TrashRow
         count: group.count,
         total: group.total,
         riel: Math.round(group.total * dataState.exchangeRateRiel),
-        singleId: group.items.length === 1 ? group.items[0].id : null,
+        singleId: group.items.length === 1 ? group.items[0].id as string : null,
         singleBlock: group.items.length === 1 ? trashRestoreBlockOf(group.items[0]) : '',
         singleExplain: group.items.length === 1 ? restoreExplanation(group.items[0]) : '',
         singleHalf: group.items.length === 1 && trashRestoreHalf(group.items[0]),
@@ -149,10 +151,10 @@ export function buildTrashRowModel(group: any, expandedKeys: Set<any>): TrashRow
         groupHalf: group.items.length > 1 && group.items.some(trashRestoreHalf),
         itemCount: group.items.length,
         subRows: expanded && group.items.length > 1
-            ? group.items.map((item: any) => {
+            ? group.items.map((item) => {
                 const totals = trashItemTotals(item);
                 return {
-                    id: item.id,
+                    id: item.id as string,
                     codes: trashItemCodes(item),
                     count: totals.count,
                     total: Math.round((totals.cod + totals.dod) * 100) / 100,

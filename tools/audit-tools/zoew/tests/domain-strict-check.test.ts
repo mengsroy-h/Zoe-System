@@ -16,6 +16,7 @@ const swap = (name: string, from: string, to: string) => {
     return { [name]: text.replace(from, to) };
 };
 const ZTO_LOCKED = ['features/auto-lookup', 'features/lookup-api', 'features/zto-list-sync', 'features/zto-palm-login', 'features/zto-status', 'services/zto-shop-sweep', 'services/zto-sweep-lane'];
+const GESTURE_LOCKED = ['app/behaviors/chrome-autohide', 'app/behaviors/panel-motion', 'app/behaviors/phone-search', 'app/behaviors/pull-to-refresh', 'ui/page-nav'];
 const inspect = (options = {}) => (inspectDomainStrict({ parsed, ...options }) as { chosen: string[]; problems: string[] });
 
 /** ករណីនីមួយៗ compile គម្រោងពិតម្តង ➜ ពិដានលំនាំដើម ៥ វិនាទី តឹងពេកលើម៉ាស៊ីន CI ដែលរត់តេស្តច្រើនស្របគ្នា។ */
@@ -23,12 +24,13 @@ describe('domain-strict-check', { timeout: 60000 }, () => {
     it('កូដបច្ចុប្បន្ន ៖ គ្មានបញ្ហា · បញ្ជីលើកលែង និង any ចាស់រួញបានតែរីកមិនបាន', () => {
         const { chosen, problems } = inspect();
         expect(problems).toEqual([]);
-        expect(chosen).toEqual(expect.arrayContaining(['domain/cleanup', 'domain/collected', 'domain/ledger', 'domain/pickup', 'domain/registry', 'services/scan-operation', 'services/write-journal', 'features/package-count-guard']));
+        expect(chosen).toEqual(expect.arrayContaining(['domain/cleanup', 'domain/collected', 'domain/ledger', 'domain/pickup', 'domain/registry', 'services/scan-operation', 'services/write-journal', 'features/package-count-guard',
+            'core/clock', 'core/state', 'platform/native', 'ui/toast', 'ui/chrome-autohide', 'app/behaviors/panels', 'app/lifecycle/boot', 'app/components/trash/model', 'app/components/history/HistoryTableBody']));
         const pending = PENDING as Record<string, string>;
         expect(chosen.filter((name) => name.startsWith('domain/'))).toHaveLength(readdirSync(path.resolve(__dirname, '../../../../ZoeW/src/domain')).filter((file) => file.endsWith('.ts')).length);
-        expect(Object.keys(pending).filter((name) => !ZTO_LOCKED.includes(name))).toEqual([]);
-        for (const why of Object.values(pending)) expect(why).toContain('ZTO');
-        expect(Object.values(ANY_ALLOWED as Record<string, { count: number }>).reduce((sum, entry) => sum + entry.count, 0)).toBeLessThanOrEqual(3);
+        expect(Object.keys(pending).filter((name) => ![...ZTO_LOCKED, ...GESTURE_LOCKED].includes(name))).toEqual([]);
+        for (const [name, why] of Object.entries(pending)) expect(why).toContain(ZTO_LOCKED.includes(name) ? 'tests/zto-lock.test.ts' : 'tests/forbidden-zone-lock.test.ts');
+        expect(Object.values(ANY_ALLOWED as Record<string, { count: number }>).reduce((sum, entry) => sum + entry.count, 0)).toBeLessThanOrEqual(4);
     });
 
     it.each([
@@ -40,7 +42,12 @@ describe('domain-strict-check', { timeout: 60000 }, () => {
         ['លាក់ដោយ @ts-ignore', swap('domain/origin-hold', 'export function originText(raw: unknown)', '// @ts-ignore\nexport function originText(raw)'), '@ts-ignore'],
         ['ឯកសារ domain ថ្មីមិនតឹង', { 'domain/brand-new': 'export const twice = (value) => value * 2;\n' }, 'src/domain/brand-new.ts:1 TS7006'],
         ['ឯកសារ services ថ្មីមិនតឹង', { 'services/brand-new': 'export const twice = (value) => value * 2;\n' }, 'src/services/brand-new.ts:1 TS7006'],
-        ['ឯកសារ features ថ្មីមិនតឹង', { 'features/brand-new': 'export const twice = (value) => value * 2;\n' }, 'src/features/brand-new.ts:1 TS7006']
+        ['ឯកសារ features ថ្មីមិនតឹង', { 'features/brand-new': 'export const twice = (value) => value * 2;\n' }, 'src/features/brand-new.ts:1 TS7006'],
+        ['ឯកសារ core ថ្មីមិនតឹង', { 'core/brand-new': 'export const twice = (value) => value * 2;\n' }, 'src/core/brand-new.ts:1 TS7006'],
+        ['ឯកសារ platform ថ្មីមិនតឹង', { 'platform/brand-new': 'export const twice = (value) => value * 2;\n' }, 'src/platform/brand-new.ts:1 TS7006'],
+        ['ឯកសារ ui ថ្មីមិនតឹង', { 'ui/brand-new': 'export const twice = (value) => value * 2;\n' }, 'src/ui/brand-new.ts:1 TS7006'],
+        ['ឯកសារ .tsx ថ្មីក្នុងថតរងមិនតឹង', { 'app/components/zto/brand-new.tsx': 'export const Label = ({ text }) => <b>{text}</b>;\n' }, 'src/app/components/zto/brand-new.tsx:1 TS7031'],
+        ['ឯកសារ .tsx ចាស់លាក់ដោយ !', swap('app/hooks/useStore', '(prev as Snapshot<Pick<S, K>>).value[k]', 'prev!.value[k]'), 'src/app/hooks/useStore.ts:58 សញ្ញា ! (non-null)']
     ])('%s ➜ ក្រហម', (_name, overlay, expected) => {
         const { problems } = inspect({ overlay });
         expect(problems.join('\n')).toContain(expected);

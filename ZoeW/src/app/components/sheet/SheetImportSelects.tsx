@@ -1,13 +1,14 @@
 import { uiState } from '../../../core/state';
 import { useStore } from '../../hooks/useStore';
 import { act } from '../../actions';
+import type { SheetImportView } from '../../../ui/view-types';
 import { emptySheetImportView } from './model';
 
-function view(): any {
+function view(): SheetImportView {
     return uiState.sheetImportView || emptySheetImportView();
 }
 
-function setView(patch: any) {
+function setView(patch: Partial<SheetImportView>) {
     uiState.sheetImportView = Object.assign({}, view(), patch);
 }
 
@@ -36,7 +37,7 @@ function MapSelect({ id }: { id: string }) {
                 act('renderSheetImportPreview');
             }}>
             {cfg.filled ? <option value="-1">— មិនប្រើ —</option> : null}
-            {cfg.options.map((o: any) => <option value={o.value} key={o.value}>{o.label}</option>)}
+            {cfg.options.map((o) => <option value={o.value} key={o.value}>{o.label}</option>)}
         </select>
     );
 }

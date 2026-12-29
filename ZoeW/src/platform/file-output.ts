@@ -4,7 +4,7 @@ import { isNativeApp } from './native';
 
 export const SHARE_CLOSED_NOTICE = 'ℹ️ ផ្ទាំងចែករំលែកបានបិទ — បើឯកសារមិនទាន់បានរក្សាទុក ឬផ្ញើ សូម Export ម្តងទៀត។';
 
-export function saveWorkbook(wb: any, filename: string): Promise<boolean> | void {
+export function saveWorkbook(wb: unknown, filename: string): Promise<boolean> | void {
     if (!isNativeApp()) {
         XLSX.writeFile(wb, filename, { bookSST: true });
         return;
@@ -85,7 +85,7 @@ async function shareNativeFile(filename: string, base64: string): Promise<boolea
         await Share.share({ title: filename, files: [written.uri], dialogTitle: 'រក្សាទុក ឬផ្ញើឯកសារ' });
         return true;
     } catch (e) {
-        const message = String((e && (e as any).message) || '');
+        const message = String((e && (e as { message?: unknown }).message) || '');
         if (/cancel/i.test(message)) return false;
         throw e;
     } finally {

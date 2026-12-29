@@ -351,7 +351,7 @@ export function scheduleZtoFinalMarks() {
 export function resetZtoFinalMarks() {
     ztoFinalRun = null;
     ztoState.ztoFinalInFlight = false;
-    clearTimeout(ztoState.ztoFinalTimer);
+    clearTimeout(ztoState.ztoFinalTimer as ReturnType<typeof setTimeout>);
     ztoState.ztoFinalTimer = null;
     ztoState.ztoFinalRefusedDb = null;
     ztoState.ztoFinalRefusedAt = 0;

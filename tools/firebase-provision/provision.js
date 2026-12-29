@@ -33,7 +33,7 @@ const PASSWORD_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz2345
 const PASSWORD_LENGTH = 14;
 const PROBE_PASSWORD_LENGTH = 24;
 const ID_SUFFIX_TRIES = 3;
-const STEPS = ['project', 'firebase', 'apis', 'app', 'database', 'rules', 'auth', 'users'];
+const STEPS = ['project', 'firebase', 'apis', 'app', 'database', 'rules', 'restore', 'auth', 'users'];
 const EXIT = { OK: 0, FAIL: 1, USAGE: 2, UNMEASURED: 3 };
 
 function envMs(name, fallback, min, max) {
@@ -380,7 +380,7 @@ async function stepUsers(state, emails, passwords, notes) {
     }
 }
 
-async function runSteps(state, opts, emails, rules) {
+async function runSteps(state, opts, emails, rules, restoreMode) {
     const passwords = {};
     const notes = [];
     const done = state.steps;
@@ -406,6 +406,7 @@ async function runSteps(state, opts, emails, rules) {
             if (!rulesMatch(remote, rules)) throw new Error('Rules read back from the database differ from ' + path.basename(rules.file));
             state.rulesSha256 = crypto.createHash('sha256').update(rules.canonical).digest('hex');
         },
+        restore: () => stepRestore(state, restoreMode, notes),
         auth: () => api.lockDownAuth(state.projectId, state.appId),
         users: () => stepUsers(state, emails, passwords, notes)
     };
@@ -508,6 +509,7 @@ async function verifyProject(state, rules, passwords) {
     if (!databaseURL) {
         add('database rules', 'unmeasured', 'no database found');
         add('anonymous read denied', 'unmeasured', 'no database found');
+        add('restore policy', 'unmeasured', 'no database found');
     } else {
         try {
             const remote = await api.readRules(databaseURL);
@@ -523,6 +525,14 @@ async function verifyProject(state, rules, passwords) {
             else add('anonymous read denied', 'unmeasured', 'HTTP ' + res.status);
         } catch (e) {
             add('anonymous read denied', 'unmeasured', api.messageOf(e));
+        }
+        try {
+            const policy = (await api.readRestorePolicy(databaseURL)).value;
+            const problem = restorePolicyProblem(policy, databaseURL, state.branch);
+            add('restore policy', problem ? 'fail' : 'ok', problem
+                ? problem + ' (run: restore-policy --project ' + id + ' --mode palm|cookie|local)' : restorePolicyText(policy));
+        } catch (e) {
+            add('restore policy', 'unmeasured', api.messageOf(e));
         }
     }
 
@@ -629,6 +639,7 @@ function projectIdsEntry(state) {
 }
 
 async function cmdNew(opts) {
+    const flagMode = opts['restore-mode'] === undefined ? '' : restoreModeOf(flagText(opts, 'restore-mode'));
     const settings = loadSettings();
     const branch = flagText(opts, 'branch') || await ask('ZTO branch code (digits): ');
     if (!BRANCH_RE.test(branch)) throw new UsageError('--branch must be digits (the ZTO branch code)');
@@ -661,11 +672,13 @@ async function cmdNew(opts) {
         throw new UsageError('Project ' + state.projectId + ' belongs to branch ' + state.branch + ', not ' + branch);
     }
     state.emailPrefix = state.emailPrefix || prefix;
+    const policyKnown = state.steps.restore || (Array.isArray(state.restorePolicyLog) && state.restorePolicyLog.length > 0);
+    const restoreMode = flagMode || (policyKnown ? '' : restoreModeOf(await ask('How does this shop restore parcels? palm, cookie or local (local = without ZTO): ')));
 
     const who = await api.login();
     say('Logged in as ' + who);
     say('Setting up ' + state.projectId + ' for branch ' + branch + ' ...');
-    const { passwords, notes } = await runSteps(state, opts, emails, rules);
+    const { passwords, notes } = await runSteps(state, opts, emails, rules, restoreMode);
     state.complete = true;
     saveState(state);
     const check = await verifyProject(state, rules, passwords);
@@ -760,6 +773,57 @@ function restorePolicyFor(databaseUrl, mode, branch, epoch) {
     return { v: 1, mode: mode, scope: new URL(databaseUrl).origin, branch: mode === 'local' ? '' : branch, epoch: epoch };
 }
 
+function restoreModeOf(text) {
+    const mode = text.toLowerCase();
+    if (RESTORE_MODES.indexOf(mode) === -1) throw new UsageError('Pass --restore-mode palm, cookie or local (local = restore without ZTO)');
+    return mode;
+}
+
+function restorePolicyText(policy) {
+    return policy.mode + ' (branch ' + (policy.branch || '-') + ', epoch ' + policy.epoch + ', scope ' + policy.scope + ')';
+}
+
+function restorePolicyProblem(value, databaseUrl, branch) {
+    if (value === null || value === undefined) return 'missing';
+    if (typeof value !== 'object' || Array.isArray(value) || value.v !== 1 || RESTORE_MODES.indexOf(value.mode) === -1
+        || !Number.isSafeInteger(value.epoch) || value.epoch < 1 || value.epoch > RESTORE_EPOCH_MAX + 1) return 'not a valid policy';
+    const scope = new URL(databaseUrl).origin;
+    if (value.scope !== scope) return 'scope is ' + JSON.stringify(value.scope) + ', expected ' + scope;
+    if (value.mode === 'local' && value.branch === '') return '';
+    if (typeof value.branch !== 'string' || !/^[A-Za-z0-9_-]{1,32}$/.test(value.branch)) return 'branch is not valid';
+    return value.mode !== 'local' && branch && value.branch !== branch ? 'branch is ' + value.branch + ', expected ' + branch : '';
+}
+
+async function putRestorePolicy(state, url, mode, branch, current) {
+    const policy = restorePolicyFor(url, mode, branch, restorePolicyEpoch(current.value) + 1);
+    const written = await api.withDeadline(api.writeRestorePolicy(url, policy, current.etag), STEP_TIMEOUT_MS, 'write restore policy');
+    if (written.changed) return null;
+    const back = await api.withDeadline(api.readRestorePolicy(url), STEP_TIMEOUT_MS, 'read back restore policy');
+    if (canonicalJson(back.value) !== canonicalJson(policy)) throw new Error('The restore policy read back differs from the policy written');
+    const previous = current.value && typeof current.value === 'object' ? { mode: current.value.mode, epoch: current.value.epoch } : null;
+    state.restorePolicyLog = (Array.isArray(state.restorePolicyLog) ? state.restorePolicyLog : [])
+        .concat([{ at: new Date().toISOString(), from: previous, to: { mode: policy.mode, branch: policy.branch, epoch: policy.epoch } }])
+        .slice(-RESTORE_LOG_MAX);
+    return policy;
+}
+
+async function stepRestore(state, mode, notes) {
+    const url = await databaseUrlOf(state);
+    let current = await api.readRestorePolicy(url);
+    if (current.value === null) {
+        if (!mode) throw new UsageError('Project ' + state.projectId + ' has no restore policy. Pass --restore-mode palm, cookie or local');
+        const policy = await putRestorePolicy(state, url, mode, state.branch, current);
+        if (policy) {
+            say('      restore policy = ' + restorePolicyText(policy) + ' - written and read back');
+            return;
+        }
+        current = await api.readRestorePolicy(url);
+        if (current.value === null) throw new Error('The restore policy changed meanwhile; nothing was written');
+    }
+    const kept = restorePolicyProblem(current.value, url, state.branch) ? 'the restore policy found in the database' : 'restore policy ' + restorePolicyText(current.value);
+    notes.push('kept ' + kept + '. To change it: node provision.js restore-policy --project ' + state.projectId + ' --mode palm|cookie|local');
+}
+
 async function cmdRestorePolicy(opts) {
     const id = flagText(opts, 'project').toLowerCase();
     if (!PROJECT_ID_RE.test(id)) throw new UsageError('Pass --project <id>');
@@ -780,25 +844,13 @@ async function cmdRestorePolicy(opts) {
     await api.login();
     const url = await api.withDeadline(databaseUrlOf(state), STEP_TIMEOUT_MS, 'find database');
     const current = await api.withDeadline(api.readRestorePolicy(url), STEP_TIMEOUT_MS, 'read restore policy');
-    const policy = restorePolicyFor(url, mode, branch, restorePolicyEpoch(current.value) + 1);
-    const written = await api.withDeadline(api.writeRestorePolicy(url, policy, current.etag), STEP_TIMEOUT_MS, 'write restore policy');
-    if (written.changed) {
+    const policy = await putRestorePolicy(state, url, mode, branch, current);
+    if (!policy) {
         say('  [FAIL] the restore policy changed meanwhile; nothing was written. Run the command again.');
         return EXIT.FAIL;
     }
-    const back = await api.withDeadline(api.readRestorePolicy(url), STEP_TIMEOUT_MS, 'read back restore policy');
-    if (canonicalJson(back.value) !== canonicalJson(policy)) {
-        say('  [FAIL] read-back differs from the policy written');
-        return EXIT.FAIL;
-    }
-    if (loadState(id)) {
-        const previous = current.value && typeof current.value === 'object' ? { mode: current.value.mode, epoch: current.value.epoch } : null;
-        state.restorePolicyLog = (Array.isArray(state.restorePolicyLog) ? state.restorePolicyLog : [])
-            .concat([{ at: new Date().toISOString(), from: previous, to: { mode: policy.mode, branch: policy.branch, epoch: policy.epoch } }])
-            .slice(-RESTORE_LOG_MAX);
-        saveState(state);
-    }
-    say('  [OK  ] ' + id + ' restore policy = ' + mode + ' (branch ' + (policy.branch || '-') + ', epoch ' + policy.epoch + ', scope ' + policy.scope + ') - written and read back');
+    if (loadState(id)) saveState(state);
+    say('  [OK  ] ' + id + ' restore policy = ' + restorePolicyText(policy) + ' - written and read back');
     return EXIT.OK;
 }
 
@@ -918,8 +970,8 @@ function help() {
         '',
         '  node provision.js login                       sign in to Google (once)',
         '  node provision.js doctor                      check the tool',
-        '  node provision.js new --branch 881859 --user sok,chan [--app-url https://...]',
-        '        [--project-id id] [--region asia-southeast1] [--adopt]',
+        '  node provision.js new --branch 881859 --user sok,chan --restore-mode palm|cookie|local',
+        '        [--app-url https://...] [--project-id id] [--region asia-southeast1] [--adopt]',
         '  node provision.js rules --all | --project id[,id] [--yes] [--dry-run] [--verify]',
         '  node provision.js user --project id --user name [--reset]',
         '  node provision.js verify --all | --project id[,id]',

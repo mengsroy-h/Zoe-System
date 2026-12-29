@@ -177,7 +177,7 @@ describe('បញ្ជីឧបករណ៍សុវត្ថិភាពរប�
         const ctx = vm.createContext({ document });
         const listStart = source.indexOf('const KG_SOON_MS') !== -1 ? source.indexOf('const KG_SOON_MS') : source.indexOf('function renderKeyList(');
         vm.runInContext(source.slice(listStart, source.indexOf('function seatSellerContext(')), ctx);
-        Object.assign(ctx, { refreshKgStatus: () => {}, keyListCache: [{ id: keyId, paths: ['ZOE'], perApp: { ZOE: { seatProtocol: 2 } }, scope: 'ZOE', seatDevices: [] }], getServerNow: () => 1, APP_LABELS: { ZOE: 'ZoeW' }, escapeHtml: (text: string) => text });
+        Object.assign(ctx, { refreshKgStatus: () => {}, secureKeyStoreNow: () => null, keyListCache: [{ id: keyId, paths: ['ZOE'], perApp: { ZOE: { seatProtocol: 2 } }, scope: 'ZOE', seatDevices: [] }], getServerNow: () => 1, APP_LABELS: { ZOE: 'ZoeW' }, escapeHtml: (text: string) => text });
         ctx.renderKeyList();
         expect(document.querySelector('[data-action="secure-inventory"]')?.getAttribute('data-key-id')).toBe(keyId);
         expect(document.querySelector('[data-act="openSetupSeatInventory"]')).not.toBeNull();

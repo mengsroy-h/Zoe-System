@@ -77,7 +77,7 @@ async function build(publicData, metaData, seatData) {
     vm.runInContext([realDecl(src, 'APP_LABELS'), realDecl(src, 'LICENSE_SEAT_SLOT_NAMES'),
         realDecl(src, 'LICENSE_SEAT_MAX')].join('\n'), ctx);
     // បញ្ជីជាកាត ៖ ថេរ · តម្រង · កាតបើក ស្រង់ពីកូដ ship ពិត (មិនចម្លង)
-    vm.runInContext(['KG_SOON_MS', 'kgOpenItems', 'keyListFilter'].filter((n) => new RegExp('^(?:const|let) ' + n + ' = ', 'm').test(src)).map((n) => realDecl(src, n)).join('\n'), ctx);
+    vm.runInContext(['KG_SOON_MS', 'kgOpenItems', 'keyListFilter', 'keyListBodyReady', 'secureKeyStore', 'SECURE_KEY_LOCKED_TEXT', 'SECURE_KEY_WHY'].filter((n) => new RegExp('^(?:const|let) ' + n + ' = ', 'm').test(src)).map((n) => realDecl(src, n)).join('\n'), ctx);
     vm.runInContext(`
         var keyListCache = [];
         var keyListSessionGeneration = 0;
@@ -86,9 +86,10 @@ async function build(publicData, metaData, seatData) {
         function getServerNow() { return 0; }
         function renderKeyListStub() { __log.rendered = keyListCache; }
         function refreshKgStatus() {}
+        function startSecureKeyReads() {}
     `, ctx);
     vm.runInContext(sliceFns(src, ['seatLimitOf', 'seatDevicesOf', 'refreshKeyList', 'renderKeyList', 'escapeHtml']
-        .concat(['keyRowCategory', 'kgSearchText', 'kgSetFilterChips', 'kgDateText', 'kgDaysLeftText', 'khmerNumber'].filter((n) => src.includes('function ' + n + '(')))
+        .concat(['secureKeyStoreNow', 'isSecureKeyRow', 'keyRowTruth', 'keyRowCategory', 'kgSearchText', 'kgSetFilterChips', 'kgDateText', 'kgDaysLeftText', 'khmerNumber'].filter((n) => src.includes('function ' + n + '(')))
         .concat(SEAT_META_FNS.filter((n) => src.includes('function ' + n + '(')))), ctx);
     vm.runInContext('const __origRender = renderKeyList;', ctx);
     await vm.runInContext('refreshKeyList()', ctx);

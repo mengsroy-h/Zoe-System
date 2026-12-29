@@ -21,18 +21,18 @@ beforeEach(() => {
 afterEach(() => { delete (window as any).ZoeLicense; document.body.innerHTML = ''; });
 
 describe('KeyGen ៖ បញ្ជី Key', () => {
-    it('ចំនួនលើតម្រងរាប់ Key តាមស្ថានភាពពិត ៖ Key ជិតផុតនៅតែសកម្ម ហើយ Key ឧបករណ៍សុវត្ថិភាពមិនចូលតម្រងណា', () => {
+    it('ចំនួនលើតម្រងរាប់ Key តាមស្ថានភាពពិត ៖ Key ជិតផុតនៅតែសកម្ម ហើយ Key ឧបករណ៍សុវត្ថិភាពដែលមិនទាន់អាន ចូលតែ «មិនទាន់ផ្ទៀង»', () => {
         expect(run('KG_SOON_MS')).toBeGreaterThan(2 * DAY);
-        expect(chips()).toEqual({ all: '៥', active: '២', soon: '១', off: '២' });
+        expect(chips()).toEqual({ all: '៥', active: '២', soon: '១', off: '២', unverified: '១' });
         expect(chosen()).toEqual([['all', true, 'true']]);
         expect(shown()).toEqual(['GOOD', 'SOON', 'PAST', 'CLOSED', 'SEATS']);
     });
 
-    it.each([['active', ['GOOD', 'SOON']], ['soon', ['SOON']], ['off', ['PAST', 'CLOSED']], ['all', ['GOOD', 'SOON', 'PAST', 'CLOSED', 'SEATS']]])('តម្រង «%s» បង្ហាញតែ Key ក្នុងក្រុមនោះ ហើយប៊ូតុងតែមួយសម្គាល់ថាជ្រើស', (filter, ids) => {
+    it.each([['active', ['GOOD', 'SOON']], ['soon', ['SOON']], ['off', ['PAST', 'CLOSED']], ['unverified', ['SEATS']], ['all', ['GOOD', 'SOON', 'PAST', 'CLOSED', 'SEATS']]])('តម្រង «%s» បង្ហាញតែ Key ក្នុងក្រុមនោះ ហើយប៊ូតុងតែមួយសម្គាល់ថាជ្រើស', (filter, ids) => {
         run(`setKeyFilter('off'); setKeyFilter('${filter}');`);
         expect(shown()).toEqual(ids);
         expect(chosen()).toEqual([[filter, true, 'true']]);
-        expect([...document.querySelectorAll('#keyFilterBar [aria-pressed="false"]')]).toHaveLength(3);
+        expect([...document.querySelectorAll('#keyFilterBar [aria-pressed="false"]')]).toHaveLength(4);
     });
 
     it('Key ដែល Server សុវត្ថិភាពគ្រប់គ្រង ➜ មិនបង្ហាញថាផុត ឬសកម្មតាមបញ្ជីចាស់', () => {
@@ -102,7 +102,7 @@ describe('KeyGen ៖ បញ្ជី Key និងការកែ ពី Server'
         await run('refreshKeyList()');
         expect(shown()).toEqual([NEW, MID, OLD]);
         expect(text()).toMatch(/ថ្មី[\s\S]*កណ្តាល[\s\S]*ចាស់/);
-        expect(chips()).toEqual({ all: '៣', active: '២', soon: '១', off: '១' });
+        expect(chips()).toEqual({ all: '៣', active: '២', soon: '១', off: '១', unverified: '០' });
         ctx.sdk.get.mockRejectedValue(new Error('permission_denied'));
         await run('refreshKeyList()');
         expect(text()).toBe('មិនអាចផ្ទុកទិន្នន័យបានទេ');

@@ -1253,6 +1253,7 @@ testToastAdmissionFixture();
         sliceFnFrom(kg, 'noteInfoListenerAlive') + '\n' +
         sliceFnFrom(kg, 'detachInfoListeners') + '\n' +
         (sliceFnFrom(kg, 'getTrustedServerNow') || '') + '\n' +
+        'function startSecureKeyReads() {}\n' +
         sliceFnFrom(kg, 'attachInfoListeners') + '\n' +
         'this.__probe = () => ({ failed: infoListenersFailed, timer: infoListenerRecoveryTimer, pending: Array.from(infoListenerFailedPaths), connected: isDatabaseConnected, offset: serverTimeOffsetMs, synced: serverTimeSynced });\n';
     try {
@@ -2047,9 +2048,10 @@ testToastAdmissionFixture();
                     'let hasEverConnectedToDatabase = false, networkJustReturned = false;',
                     'let serverTimeSynced = false, serverTimeOffsetMs = 0;',
                     'let firebaseSdkUnavailable = false, sdkUnavailableNoticeShown = false;',
-                    'let keyListSessionGeneration = 0, keyListCache = [], noticeListCache = [];',
+                    'let keyListSessionGeneration = 0, keyListCache = [], noticeListCache = [], secureKeyStore = { privateKey: "fixture" };',
+                    sliceFnFrom(KGINIT, 'dropSecureKeyStore') || '',
                     'const FAKE_SDK = { getApps: () => (__existingApp ? [{}] : []), initializeApp: (c) => ({ cfg: c }),',
-                    '  deleteApp: () => { __log.authOffAtDelete = !!__log.oldAuthOff; __log.generationAtDelete = authGeneration; __existingApp = false; return Promise.resolve(); },',
+                    '  deleteApp: () => { __log.authOffAtDelete = !!__log.oldAuthOff; __log.generationAtDelete = authGeneration; __log.secureStoreAtDelete = secureKeyStore; __existingApp = false; return Promise.resolve(); },',
                     '  getAuth: () => ({ currentUser: null }), getDatabase: () => ({}), goOnline() {}, goOffline() {}, off() {}, ref: () => ({}),',
                     '  onAuthStateChanged: (a, cb) => (() => {}) };',
                     'function waitForFirebaseSDK() { return new Promise((res) => { __releaseSdk(() => res(FAKE_SDK)); }); }',
@@ -2102,6 +2104,8 @@ testToastAdmissionFixture();
             ok('ZoeKeyGen Reconfig ៖ បានចូលផ្លូវលុប App ចាស់ពិត', 'authOffAtDelete' in kgReconfig.log, kgReconfig.log);
             ok('⛔ ZoeKeyGen Reconfig ៖ listener auth ចាស់ត្រូវផ្តាច់ ហើយជំនាន់ auth ឡើង មុន deleteApp',
                 kgReconfig.log.authOffAtDelete === true && kgReconfig.log.generationAtDelete > 0, kgReconfig.log);
+            ok('⛔ ZoeKeyGen Reconfig ៖ ស្ថានភាព Key សុវត្ថិភាពរបស់ Project ចាស់ត្រូវបោះ មុន deleteApp',
+                kgReconfig.log.secureStoreAtDelete === null, kgReconfig.log);
 
             // ⛔ ពិដាន ៨ វិ. របស់ `setupAuthListener()` (មិនដែលឮ auth ➜ លុប IndexedDB Firebase + reload) ត្រូវជារបស់ listener **បច្ចុប្បន្ន** ៖
             //    ការហៅលើកទី ២ (Config ថ្មី) មុន auth ឆ្លើយ ➜ ពិដានចាស់ត្រូវលុប បើអត់វាផ្ទុះលើ admin ដែលចូលរួច ➜ ចាកចេញ + reload

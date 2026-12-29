@@ -12,11 +12,11 @@ const source = fs.readFileSync(path.join(root, 'tools/firebase-provision/provisi
 const wrapper = fs.readFileSync(path.join(root, 'tools/firebase-provision/deploy-rules.cmd'), 'utf8');
 const commands = [...wrapper.matchAll(/^node provision\.js ([^\r\n]+)$/gm)].map(match => match[1]);
 
-function fixture(options: { cancelled?: boolean; deployFailure?: boolean; signupOpen?: boolean; unmeasured?: boolean } = {}) {
+function fixture(options: { cancelled?: boolean; deployFailure?: boolean; signupOpen?: boolean; unmeasured?: boolean; noPolicy?: boolean } = {}) {
     const events: string[] = [];
     const states = [{ projectId: 'fixture-one' }, { projectId: 'fixture-two' }];
     const context = vm.createContext({
-        events, path, STEP_TIMEOUT_MS: 1000, DEFAULT_RULES_FILE: 'fixture.rules.json',
+        events, path, URL, RESTORE_MODES: ['palm', 'cookie', 'local'], RESTORE_EPOCH_MAX: 1000, STEP_TIMEOUT_MS: 1000, DEFAULT_RULES_FILE: 'fixture.rules.json',
         EXIT: { OK: 0, FAIL: 1, USAGE: 2, UNMEASURED: 3 },
         UsageError: Error, PROJECT_ID_RE: /^[a-z][a-z0-9-]{4,28}[a-z0-9]$/,
         EMAIL_PREFIX_DEFAULT: 'zoew', PASSWORD_ALPHABET: 'fixture', PROBE_PASSWORD_LENGTH: 24,
@@ -36,7 +36,7 @@ function fixture(options: { cancelled?: boolean; deployFailure?: boolean; signup
             },
             readRules: async (id: string) => { events.push('read:' + id); return '{}'; },
             webConfigOf: async (id: string) => { events.push('verify:' + id); return { apiKey: 'synthetic-key' }; },
-            findDatabase: async () => ({ databaseUrl: 'fixture-database' }),
+            findDatabase: async () => ({ databaseUrl: 'https://fixture-database.invalid' }),
             readAuthConfig: async () => ({}), lockdownGaps: () => [],
             publicSignUp: async () => {
                 events.push('signup-probe');
@@ -45,10 +45,12 @@ function fixture(options: { cancelled?: boolean; deployFailure?: boolean; signup
                         : { status: 400, code: 'ADMIN_ONLY_OPERATION' };
             },
             deleteUser: async () => { events.push('delete-probe'); return true; },
+            readRestorePolicy: async () => ({ etag: 'fixture', value: options.noPolicy ? null
+                : { v: 1, mode: 'local', scope: 'https://fixture-database.invalid', branch: '', epoch: 1 } }),
             databaseRead: async () => ({ status: 401 }), messageOf: (error: Error) => error.message
         }
     });
-    const names = ['parseArgs', 'flagText', 'targetStates', 'cmdRules', 'cmdVerify', 'verifyProject', 'reportVerify'];
+    const names = ['parseArgs', 'flagText', 'targetStates', 'cmdRules', 'cmdVerify', 'verifyProject', 'reportVerify', 'restorePolicyProblem', 'restorePolicyText'];
     vm.runInContext(names.map(name => {
         const body = sliceFunction(source, name);
         if (!body) throw new Error('Missing production function: ' + name);
@@ -102,7 +104,7 @@ it.each([
 });
 
 it.each([
-    [{ signupOpen: true }, 1], [{ unmeasured: true }, 3]
+    [{ signupOpen: true }, 1], [{ unmeasured: true }, 3], [{ noPolicy: true }, 1]
 ])('Rules wrapper ៖ រក្សា verification exit status (%j)', async (options, code) => {
     const test = fixture(options);
     expect(await test.run(['--yes'])).toBe(code);

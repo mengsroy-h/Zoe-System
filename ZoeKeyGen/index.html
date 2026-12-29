@@ -268,7 +268,7 @@
     <div class="app-card" data-tab="key">
         <div class="card-header">
             <div class="card-title">📋 Key ទាំងអស់</div>
-            <button class="btn-mini" data-act="refreshKeyList">🔄 Refresh</button>
+            <button class="btn-mini" data-act="refreshKeyList" data-args='[true]'>🔄 Refresh</button>
         </div>
         <div class="kg-search-row">
             <input type="search" id="keySearchInput" class="kg-search" placeholder="🔎 ស្វែងរកចំណាំ · ID" autocomplete="off" spellcheck="false" data-act="renderKeyList" data-on="input">
@@ -277,6 +277,7 @@
                 <button type="button" class="kg-filter" data-filter="active" data-act="setKeyFilter" data-args='["active"]'>សកម្ម <span id="keyFilterCountActive">0</span></button>
                 <button type="button" class="kg-filter" data-filter="soon" data-act="setKeyFilter" data-args='["soon"]'>ជិតផុត <span id="keyFilterCountSoon">0</span></button>
                 <button type="button" class="kg-filter" data-filter="off" data-act="setKeyFilter" data-args='["off"]'>ផុត · បិទ <span id="keyFilterCountOff">0</span></button>
+                <button type="button" class="kg-filter" data-filter="unverified" data-act="setKeyFilter" data-args='["unverified"]'>មិនទាន់ផ្ទៀង <span id="keyFilterCountUnverified">0</span></button>
             </div>
         </div>
         <div class="kg-list" id="keyListBody">

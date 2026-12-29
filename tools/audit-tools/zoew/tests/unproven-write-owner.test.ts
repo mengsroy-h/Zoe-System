@@ -15,7 +15,7 @@ import { plainSource } from './helpers/plain-source';
  */
 const OWNERS: Record<string, string> = {
     collected: 'collected', collectedDays: 'collected', rate: 'rate', sweep: 'sweep', evidence: 'evidence', rowClaims: 'evidence',
-    cleanupMonth: 'cleanup', cleanupDay: 'cleanup',
+    binRow: 'cleanup', cleanupMonth: 'cleanup', cleanupDay: 'cleanup',
     purge: 'purge', purgeLarge: 'purge', scanAdmit: 'scan', scanCancel: 'scan', scanFinal: 'scan', price: 'price', restore: 'restore', restoreDrop: 'restore', clear: 'clear',
     historyRow: '', statsAdjust: '', statsBoth: ''
 };
@@ -67,6 +67,7 @@ const NEAR: [string, string, (rows: any[]) => unknown][] = [
     ['sweep', 'តម្លៃមិនមែនលេខ', rows => { rows[0].v = 'now'; }],
     ['sweep', 'ការកំណត់ផ្សេង', rows => { rows[0].p[1] = 'zto_trash_mode'; }],
     ['rate', 'តម្លៃមិនមែនលេខ', rows => { rows[0].v = '4200'; }],
+    ['binRow', 'ជួរឈ្មោះផ្សេង', rows => { rows[0].v.id = 'other'; }],
     ['clear', 'គ្មាន token', rows => { delete op(rows, 'zoew_clear_history_finalizations', 'row_c').v.token; }],
     ['price', 'ជួរផ្សេង', set([HIST, 'other', 'cod'], 5)],
     ['price', 'field ផ្សេងនៃជួរ', set([HIST, 'row_p', 'count'], 5)],
@@ -113,6 +114,14 @@ it('ការលុបចេញពីធុងសំរាម ៖ ក្រុ�
     const old = (await journaled('firebase', writes.purge))[0].ops.filter((row: any) => row.p[0] === 'zoew_barcode_registry' || row.p[0] === 'zoew_registry_releases');
     for (const row of old) if (row.v) { row.v.v = 1; delete row.v.generation; }
     expect(unprovenWriteOwner([{ k: 'set', p: [BIN, 'row_g'], v: null }, ...old])).toBe('purge');
+});
+
+it.each(['cleanupMonth', 'cleanupDay'])('ការដាក់លុយវិញដែលកំណែ ≤ 2.50.329 ទុកកណ្តាលទី (%s) ➜ journal សម្អាតសម្រេច មិនចាក់សោទូរស័ព្ទ', async (name) => {
+    const [{ ops, intent }] = await journaled('firebase', writes[name]);
+    const token = ledgerEventToken(intent.trashId, intent.at, 'u'), rows = JSON.parse(JSON.stringify(ops));
+    (intent.bucket === 'daily' ? rows[0].v : rows[0].v[intent.key]).op = token;
+    expect(unprovenWriteOwner(rows, { ...intent, mode: 'undo', token })).toBe('cleanup');
+    expect(unprovenWriteOwner(rows, { ...intent, mode: 'undo', token: ledgerEventToken('other', intent.at, 'u') })).toBe('');
 });
 
 it('ប្រតិបត្តិការ ledger ៖ មានអ្នកសម្រេចតែពេលឈ្មោះព្រឹត្តិការណ៍ ធុង និង token ត្រូវគ្នាទាំងអស់', async () => {
@@ -171,5 +180,5 @@ it('កន្លែងសរសេរគ្រប់កន្លែងក្ន�
     expect([...found].sort()).toEqual(Object.keys(SITES).sort());
     const samples = Object.values(SITES).flat().filter(name => name !== 'transport' && name !== 'legacy');
     expect(samples.every(name => name in OWNERS)).toBe(true);
-    expect(Object.keys(OWNERS).filter(name => !samples.includes(name)).sort()).toEqual(['cleanupDay', 'cleanupMonth', 'statsAdjust']);
+    expect(Object.keys(OWNERS).filter(name => !samples.includes(name)).sort()).toEqual(['binRow', 'cleanupDay', 'cleanupMonth', 'statsAdjust']);
 });

@@ -13,7 +13,7 @@ import { BIRTH } from './helpers/scan-operation-bench';
  * (journal របស់មុខងារ · ដំណាក់លើ Server · ជុំសម្អាតបន្ទាប់) ត្រូវដកចេញ **ដោយមិនផ្ញើម្ដងទៀតឡើយ**។
  * ជួរដែលគ្មាននរណាសម្រេច (ជួរប្រវត្តិទាំងមូល · ការកែស្ថិតិដោយដៃ) នៅតែរក្សាការចាក់សោ។
  */
-const MINUTE = 60000, HOUR = 3600000, PLAIN = ['collected', 'collectedDays', 'rate', 'sweep', 'evidence', 'rowClaims', 'purge', 'scanAdmit', 'scanCancel', 'scanFinal', 'price', 'restore', 'restoreDrop', 'clear'];
+const MINUTE = 60000, HOUR = 3600000, PLAIN = ['collected', 'collectedDays', 'rate', 'sweep', 'evidence', 'rowClaims', 'binRow', 'purge', 'scanAdmit', 'scanCancel', 'scanFinal', 'price', 'restore', 'restoreDrop', 'clear'];
 const HELD = ['historyRow', 'statsAdjust', 'statsBoth'];
 const LEDGER = ['cleanupMonth', 'cleanupDay'];
 const next: RealWrite = { method: 'set', path: 'zoew_settings/zto_trash_mode', value: 'auto' }, REFUSED = 'not-applied:write_recovery_pending';

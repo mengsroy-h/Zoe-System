@@ -78,6 +78,8 @@ export async function realWrites(): Promise<Record<string, RealWrite>> {
         await take('sweep', () => markZtoShopSweep(BIRTH));
 
         await take('historyRow', () => saveSingleHistoryItemToFirebase(parcel('row_h')));
+        // ⛔ ទម្រង់ដែលតែកំណែ ≤ 2.50.329 សរសេរ (ច្បាប់ចម្លងធុងសំរាមទាំងជួរ) ៖ ទូរស័ព្ទដែល update កណ្តាលការងារនៅមានវា
+        out.binRow = { method: 'update', path: T, value: { row_b: binRow('row_b') } };
 
         const handle = bench.start();
         await take('scanAdmit', () => claimScanOperation(handle, CODE), updates);

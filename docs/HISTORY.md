@@ -118,7 +118,7 @@
 
 - បើក App វិញក្រោយទូរស័ព្ទដេក ៖ App មិនផ្តាច់ការភ្ជាប់ ហើយមិនផ្ញើ Sentry «Database link unresponsive» ពីការរង់ចាំដែលចាប់ផ្តើមមុនដេកទៀតទេ។ ការពិនិត្យពេលភ្ញាក់ (`resume`) សួរ Server ថ្មីភ្លាម។ Socket ងាប់ពិតក្រោយភ្ញាក់ ➜ ផ្តាច់ និងភ្ជាប់ឡើងវិញដូចមុន។
 - App នៅ background ពេលការរង់ចាំផុត ➜ មិនផ្តាច់ ៖ ការពិនិត្យពេលបើក App វិញ (លាក់ ≥ ៣០ វិនាទី) ឬជុំ ៦០ វិនាទី វាស់ម្តងទៀត។
-- អ្នកយាម ៖ `tools/audit-tools/zoew/tests/db-liveness.test.ts` (+៥ ៖ ៤ ធ្លាក់លើកូដចាស់ · មួយការពារកុំឲ្យ timer យឺតបន្តិចបាត់ការផ្តាច់)។
+- អ្នកយាម ៖ `tools/audit-tools/zoew/tests/db-liveness.test.ts` (+៦ ៖ ៤ ធ្លាក់លើកូដចាស់ · ២ ការពារកុំឲ្យ timer យឺតបន្តិច ឬនាឡិកាឧបករណ៍ថយក្រោយ បាត់ការផ្តាច់)។
 - **សកម្មភាពដោយដៃ** ៖ គ្មាន rules · SQL · env។ Android APK ផ្ទុក bundle web ក្នុងខ្លួន ➜ ទូរស័ព្ទ Android ទទួលការកែនេះនៅ APK Release បន្ទាប់។
 
 ### ZoeW [2.50.324] — 2026-12-28 · 📦 ការលុបកញ្ចប់ និងការស្កេនចូល បំបែកជាផ្នែកតូចៗ (ឥរិយាបថដដែល)
@@ -1118,7 +1118,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 ### 2026-12-29 · «Database link unresponsive» ពេលទូរស័ព្ទភ្ញាក់ពីដេក (A1032 · ZoeW 2.50.325)
 
 - **A1032 · probe ភាពរស់ដែលចាប់ផ្តើមមុនដេក ផ្តាច់ការភ្ជាប់ពេលភ្ញាក់ (Low · សារខុស · លុយ និងកញ្ចប់ត្រូវ · backend ទាំង ២)**៖ Sentry `JAVASCRIPT-REACT-1X` (Android APK · 2.50.324 · 03:59:45 UTC) ៖ breadcrumbs សកម្មដល់ 03:47:50 · fetch បរាជ័យ 03:48:04 · គ្មានអ្វី ១១ នាទី · កំហុសចេញ ២៩ ms ក្រោយ App ភ្ញាក់។ log Supabase (អានតែប៉ុណ្ណោះ) ៖ សំណើមុនដេកឆ្លើយ 200 ទាំងអស់ · ពេលភ្ញាក់ចរាចរណ៍ត្រឡប់មកភ្លាម ➜ Server មិនដាច់។ `JAVASCRIPT-REACT-22` (iPhone · 2026-12-24) ក៏ភ្ញាក់ពីដេកដូចគ្នា (A1006)។ មូលហេតុ ៖ `setTimeout` ១០ វិនាទីរបស់ `probeDatabaseLiveness()` រាប់ពេលទូរស័ព្ទដេក ➜ timer ហួសពេលផុតភ្លាមពេលភ្ញាក់ ➜ `false` ➜ `noteDatabaseLinkUnresponsive()` · ការពិនិត្យ `resume` យក probe ចាស់ដដែល (`firebaseState.dbLivenessProbe`)។ កែ ៖ timer ផុតពេល `documentIsHidden()` ឬ `elapsedSince(startedAt)` លើស `DB_LIVENESS_PROBE_TIMEOUT_MS + DB_LIVENESS_SLEEP_GRACE_MS` ➜ `null` · probe ហួសពេលបែបនោះត្រូវជំនួសដោយ round trip ថ្មី។
-- **អ្នកយាម A1032** ៖ `tools/audit-tools/zoew/tests/db-liveness.test.ts` (+៥ ៖ ដេកកណ្តាល probe ➜ គ្មានការផ្តាច់ · socket ងាប់ពិតក្រោយភ្ញាក់ ➜ ផ្តាច់ម្តង · ភ្ញាក់ពេល probe ចាស់មិនទាន់ឆ្លើយ ➜ round trip ថ្មី · background ពេលផុត ➜ គ្មានការផ្តាច់ · timer យឺតក្នុង grace ➜ នៅផ្តាច់)។ ធ្លាក់ ៤ លើកូដចាស់។
+- **អ្នកយាម A1032** ៖ `tools/audit-tools/zoew/tests/db-liveness.test.ts` (+៦ ៖ ដេកកណ្តាល probe ➜ គ្មានការផ្តាច់ · socket ងាប់ពិតក្រោយភ្ញាក់ ➜ ផ្តាច់ម្តង · ភ្ញាក់ពេល probe ចាស់មិនទាន់ឆ្លើយ ➜ round trip ថ្មី · background ពេលផុត ➜ គ្មានការផ្តាច់ · នាឡិកាថយក្រោយ ➜ round trip តែមួយ ហើយនៅផ្តាច់ · timer យឺតក្នុង grace ➜ នៅផ្តាច់)។ ធ្លាក់ ៤ លើកូដចាស់។ ការពិនិត្យជុំទី ២ ៖ នាឡិកាថយក្រោយ (`elapsedSince()` ➜ `Infinity`) ធ្លាប់ចាត់ទុកជាការដេក ➜ ការហៅនីមួយៗបើក round trip ថ្មី ➜ ឥឡូវគិតតែរយៈពេលវាស់បាន (`Number.isFinite`)។
 - **មិនទាន់វាស់** ៖ ឧបករណ៍ពិត (Android APK · iPhone PWA) ដេក ១០ នាទីកណ្តាលការរង់ចាំ ➜ Sentry មិនទទួល «Database link unresponsive»។ `dbOp()` (១៥ វិនាទី) ក៏រាប់ពេលដេកដែរ ប៉ុន្តែវាត្រឹមតែបើក probe ថ្មី ដែលឥឡូវសួរ Server ពិត ➜ ទុកដដែល។
 
 ### 2026-12-28 · បំបែក function វែង ទី ៣ និងទី ៤ ៖ `deleteSingleItem()` · `confirmPhone()` (ZoeW 2.50.324)

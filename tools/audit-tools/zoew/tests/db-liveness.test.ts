@@ -366,6 +366,16 @@ describe('ទូរស័ព្ទដេកកណ្តាលការវាស�
         } finally { hidden.mockRestore(); }
     });
 
+    it('នាឡិកាឧបករណ៍ថយក្រោយកណ្តាល probe ➜ មិនមែនការដេក ➜ ការហៅស្របគ្នានៅ round trip តែមួយ ហើយ timeout នៅផ្តាច់', async () => {
+        const calls = install(never);
+        const running = probeDatabaseLiveness('stall');
+        vi.setSystemTime(Date.now() - SLEEP_MS);
+        expect(probeDatabaseLiveness('save')).toBe(running);
+        expect(calls.get).toEqual([DB_LIVENESS_PROBE_PATH]);
+        await vi.advanceTimersByTimeAsync(DB_LIVENESS_PROBE_TIMEOUT_MS);
+        expect({ verdict: await running, cycles: calls.goOffline }).toEqual({ verdict: false, cycles: 1 });
+    });
+
     it('timer យឺតបន្តិច (ក្នុង DB_LIVENESS_SLEEP_GRACE_MS) ➜ នៅជា socket ងាប់ ➜ ផ្តាច់', async () => {
         const calls = install(never);
         const running = probeDatabaseLiveness('stall');

@@ -53,7 +53,8 @@ export const DB_LIVENESS_SLEEP_GRACE_MS = 5000;
 let dbLivenessProbeStartedAt = 0;
 
 function dbLivenessWaitOverdue(startedAt: number) {
-    return elapsedSince(startedAt) > DB_LIVENESS_PROBE_TIMEOUT_MS + DB_LIVENESS_SLEEP_GRACE_MS;
+    const waited = elapsedSince(startedAt);
+    return Number.isFinite(waited) && waited > DB_LIVENESS_PROBE_TIMEOUT_MS + DB_LIVENESS_SLEEP_GRACE_MS;
 }
 
 export function connectionLooksOnline() {

@@ -127,7 +127,7 @@
 #### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
 
 - អ្នកប្រើមិនឃើញអ្វីប្តូរទេ លើកលែង App បើកជាមួយឯកសារតូចជាង។
-- អ្នកយាមថ្មី ៖ `structure-ratchet.test.ts` ច្បាប់ ៣–៦ · `supabase-wire.test.ts` · `supabase-wire-replies.pg.test.ts` · `money-messages.test.ts` · `sentry-source-maps.test.ts` · eslint បដិសេធ `catch` ទទេ។
+- អ្នកយាមថ្មី ៖ `structure-ratchet.test.ts` ច្បាប់ ៣–៧ · `supabase-wire.test.ts` · `supabase-wire-replies.pg.test.ts` · `money-messages.test.ts` · `sentry-source-maps.test.ts` · eslint បដិសេធ `catch` ទទេ។
 - **ធ្វើដោយដៃ** (ស្រេចចិត្ត) ៖ ដាក់ secret `SENTRY_AUTH_TOKEN` (Sentry Organization Token) ក្នុង Netlify site ZoeW (scope Builds) និង GitHub Environment `android-signing` ➜ Sentry បង្ហាញឈ្មោះឯកសារ និងបន្ទាត់ពិត។
 
 ### ZoeKeyGen [2.25.6] — 2026-12-29 · 🔐 Key សុវត្ថិភាពរាប់ និងរំលឹកតាមស្ថានភាពពិត · 🔄 Firebase ថ្មីមានរបៀបស្តារភ្លាម (A1039 · A1040)

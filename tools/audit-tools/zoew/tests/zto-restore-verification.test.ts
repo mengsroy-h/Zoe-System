@@ -153,6 +153,14 @@ it('policy ក្នុង DB មាន scope ខុសពី URL របស់ F
     expect(grant()).toBeNull();
 });
 
+it.each([[['cookie']], [['local']], ['COOKIE'], [null], [1]])('policy mode %j មិនមែនពាក្យដែលស្គាល់ ➜ បដិសេធ (⛔ កុំបំប្លែងទៅអក្សរមុនប្រៀបធៀប)', async (mode) => {
+    fixture.set('zoew_restore_policy/shop', { v: 1, mode, scope: liveShopScope(), branch: '12345', epoch: 1 });
+    installProvider(vi.fn(() => { throw new Error('invalid mode must stop before transport'); }));
+    await expect(verify(source())).rejects.toThrow('RESTORE_POLICY_UNSET');
+    expect(fetch).not.toHaveBeenCalled();
+    expect(grant()).toBeNull();
+});
+
 it('policy epoch 9007199254740991 មិនមានសុពលភាព ហើយមិនអនុញ្ញាត HTTP ឬ claim', async () => {
     fixture.set('zoew_restore_policy/shop', { v: 1, mode: 'cookie', scope: liveShopScope(), branch: '12345', epoch: 9007199254740991 });
     installProvider(vi.fn(() => { throw new Error('invalid epoch must stop before transport'); }));

@@ -14,6 +14,7 @@
  *      (`fieldsOf` · `isRecord` · `must`) ឬមុខអាន `src/services/supabase-wire.ts` ដែលពិនិត្យតម្លៃពិត។
  *   ៦. កូដលុយមិនបង្ហាញសារដោយខ្លួនឯង ៖ `src/domain/**` និង `MONEY_SERVICES` ត្រឡប់លទ្ធផល ឬរាយ `MoneyOutcome`
  *      (`src/core/money-outcome.ts`)។ អក្សរដែលអ្នកប្រើឃើញនៅ `src/features/money-messages.ts` តែមួយកន្លែង។
+ *   ៧. ការពិនិត្យពាក្យដែលស្គាល់ប្រៀបធៀបតម្លៃផ្ទាល់ (`===` · `.some((known) => known === v)`) ៖ `[…].includes(String(v))` ឲ្យ `['palm']` ឆ្លងជា `'palm'`។
  *
  * ⛔ បញ្ជីទាំងនេះរួញបាន តែរីកមិនបាន (`START`)។ របស់ដែលលែងមានក្នុងកូដ ត្រូវលុបចេញពីបញ្ជីក្នុង PR ដដែល។
  *    ប្តូរឈ្មោះ ឬផ្លាស់ទី function ចាស់ ➜ ប្តូរឈ្មោះក្នុងបញ្ជី (ចំនួនដដែល)។
@@ -303,6 +304,11 @@ function messageVerdict(tree: Map<string, string>) {
     return found;
 }
 
+function looseWordVerdict(tree: Map<string, string>) {
+    return [...tree].flatMap(([rel, text]) => [...text.matchAll(/\.includes\(\s*(?:String\(|`\$\{)/g)]
+        .map((hit) => `src/${rel}:${text.slice(0, hit.index).split('\n').length}`));
+}
+
 const realImports = { domain: importVerdict(REAL, 'domain'), services: importVerdict(REAL, 'services') };
 const realFunctions = functionVerdict(REAL);
 
@@ -363,6 +369,12 @@ describe('⛔ ច្បាប់ ៦ ៖ កូដលុយត្រឡប់ល
     it('`src/domain` និង `MONEY_SERVICES` គ្មានការហៅ toast', () => {
         expect(MONEY_SERVICES.filter((rel) => !REAL.has(rel)), 'ប្តូរឈ្មោះឯកសារ ➜ ប្តូរក្នុងបញ្ជី').toEqual([]);
         expect(messageVerdict(REAL), '⛔ ត្រឡប់លទ្ធផលទៅអ្នកហៅ ឬ `tellMoneyOutcome({ kind })` ហើយដាក់អក្សរក្នុង `src/features/money-messages.ts`').toEqual([]);
+    });
+});
+
+describe('⛔ ច្បាប់ ៧ ៖ ពាក្យដែលស្គាល់ប្រៀបធៀបដោយផ្ទាល់', () => {
+    it('គ្មាន `.includes(String(…))` ក្នុង `src`', () => {
+        expect(looseWordVerdict(REAL), '⛔ ប្រើ `===` ឬ `.some((known) => known === v)` ៖ ការបំប្លែងទៅអក្សរឲ្យ array មួយធាតុឆ្លង').toEqual([]);
     });
 });
 
@@ -488,6 +500,11 @@ describe('ទិសផ្ទុយ ៖ បំពានច្បាប់លើ�
         ['services/history-write.ts', "import { showToast } from '../core/app-calls';\nshowToast('x');\n", []]
     ])('ច្បាប់ ៦ ៖ %s ហៅ toast ➜ ក្រហម (សេវាទូទៅមិនជាប់)', (rel, source, found) => {
         expect(messageVerdict(new Map([[rel, source]]))).toEqual(found);
+    });
+
+    it('ច្បាប់ ៧ ៖ `.includes(String(v))` ក្រហម · ការប្រៀបធៀបផ្ទាល់បៃតង', () => {
+        expect(looseWordVerdict(new Map([['features/new.ts', "\nif (!['palm', 'cookie'].includes(String(v.mode))) stop();\n"]]))).toEqual(['src/features/new.ts:2']);
+        expect(looseWordVerdict(new Map([['features/new.ts', "if (!WORDS.some((known) => known === v.mode) || ids.includes(v.id)) stop();\n"]]))).toEqual([]);
     });
 
     it('ច្បាប់ ១ ៖ ដក import ចាស់ ➜ ធាតុចាស់ត្រូវលុប', () => {

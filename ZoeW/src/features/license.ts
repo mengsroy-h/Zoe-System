@@ -252,7 +252,7 @@ export async function submitActivationKey() {
         const result = await withTimeout(ZoeLicense.activate(keyStr, LICENSE_APP_CODE, activationIsCurrent), 30000, 'Activation timed out');
         if (!activationIsCurrent()) return;
         if (!result.valid) {
-            if (!UNREACHED_REASONS.includes(String(result.reason))) setFieldValue('activationKeyInput', '');
+            if (!UNREACHED_REASONS.some((known) => known === result.reason)) setFieldValue('activationKeyInput', '');
             showToast('⚠️ ' + licenseFailureMessage(result.reason));
             return;
         }

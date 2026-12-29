@@ -71,6 +71,7 @@ locker, trash, reports, labels និង dialogs។ Raw setup payload នៅជ�
 |---|---|
 | ចម្លើយ RPC របស់ Supabase | មុខអានក្នុង `src/services/supabase-wire.ts` ៖ រូបរាងខុស ➜ `bad_response` (លទ្ធផល «មិនស្គាល់» ដែល journal ទុកផ្ទៀង) ⛔ មិនមែន «ទទេ» |
 | អាន field ពីតម្លៃ `unknown` | `isRecord(v)` · `fieldsOf(v)` ក្នុង `src/core/check.ts` |
+| ពាក្យដែលស្គាល់ | `v === 'palm'` ឬ `WORDS.some((known) => known === v)` ⛔ មិន `.includes(String(v))` (`['palm']` ឆ្លង) |
 | កំហុសដែលចាប់បាន | `failureOf(e)` (field) · `failureText(e)` (អក្សរ) |
 | តម្លៃដែលអាចទទេ តែត្រូវមាន | `must(v, 'ឈ្មោះ')` ៖ បោះ `TypeError` ដែលប្រាប់ឈ្មោះ ⛔ មិនប្រើពេលកូដចាស់ទទួល `null` បាន |
 | ជួរកញ្ចប់ពីឃ្លាំង | `parcelRowOf(v)` ក្នុង `src/domain/parcel-row.ts` |

@@ -92,7 +92,7 @@ function last(day: ResetDay): ResetAttempt | undefined { return day.attempts[day
 
 function journalOf(value: RawResetJournal): ResetJournal | null {
     if (!object(value) || value.v !== 2 || !(['id', 'scope', 'tenant', 'actorUid', 'batchHash'] as const).every(key => text(value[key]))
-        || !['native', 'supabase'].includes(String(value.backend)) || !Number.isSafeInteger(value.at) || value.at < 0
+        || value.backend !== 'native' && value.backend !== 'supabase' || !Number.isSafeInteger(value.at) || value.at < 0
         || !Array.isArray(value.dates) || !value.dates.length || value.dates.some(day => typeof day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(day))
         || new Set(value.dates).size !== value.dates.length || !/^[a-f0-9]{64}$/.test(String(value.batchHash))
         || !object(value.owner) || !text(value.owner.token) || typeof value.owner.locked !== 'boolean' || typeof value.owner.ended !== 'boolean'

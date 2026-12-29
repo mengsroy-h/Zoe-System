@@ -50,7 +50,7 @@ export async function readRestorePolicy(isCurrent: () => boolean = () => true): 
     }
     if (!current()) throw new Error('RESTORE_SESSION_SWITCHED');
     if (!policy || typeof policy !== 'object' || Array.isArray(policy) || policy.v !== 1
-        || !['local', 'palm', 'cookie'].includes(String(policy.mode)) || policy.scope !== scope
+        || policy.mode !== 'local' && policy.mode !== 'palm' && policy.mode !== 'cookie' || policy.scope !== scope
         || typeof policy.branch !== 'string' || !(policy.mode === 'local' && policy.branch === '' || /^[A-Za-z0-9_-]{1,32}$/.test(policy.branch))
         || !Number.isSafeInteger(policy.epoch) || policy.epoch < 1 || policy.epoch > 9007199254740990) throw new Error('RESTORE_POLICY_UNSET');
     return policy as RestorePolicy;

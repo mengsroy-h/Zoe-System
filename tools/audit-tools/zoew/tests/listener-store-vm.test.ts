@@ -26,6 +26,7 @@ it.each(['connection-state-fuzz-test.js', 'registry-release-test.js'])('%s ៖ l
     try {
         fs.mkdirSync(path.join(ROOT, 'ZoeW'));
         fs.writeFileSync(path.join(ROOT, 'ZoeW/audit-module-views.json'), JSON.stringify(views));
+        fs.writeFileSync(path.join(ROOT, 'ZoeW/app.js'), SRC);
         const checkerSource = fs.readFileSync(path.resolve('../tools/audit-tools', checker), 'utf8');
         const fuzz = checker === 'connection-state-fuzz-test.js';
         const name = fuzz ? 'makeWorld' : 'makeCtx';
@@ -39,7 +40,7 @@ it.each(['connection-state-fuzz-test.js', 'registry-release-test.js'])('%s ៖ l
             return body;
         };
         const factory = vm.runInNewContext('(' + factorySource + ')', {
-            SRC, ROOT, vm, moduleRuntime, memoryStorage, queueMicrotask, setTimeout, clearTimeout, console,
+            SRC, ROOT, vm, require: createRequire(path.resolve('../tools/audit-tools', checker)), moduleRuntime, memoryStorage, queueMicrotask, setTimeout, clearTimeout, console,
             FNS: names, sliceFn, fnSrc: Object.fromEntries(names.map(fn => [fn, sliceFn(fn)])),
             registryAuthRuntime: localAuthRuntime(ROOT, SRC)
         });

@@ -38,7 +38,7 @@ function appIndex(root) {
         }
     };
     const placed = Object.entries(views).map(([file, text]) => ({ file, text, at: source.indexOf(text) }));
-    if (!placed.length || placed.some(({ at }) => at < 0)) throw new Error('app-sandbox ៖ ទិដ្ឋភាពម៉ូឌុលមិនត្រូវនឹង app.js');
+    if (!placed.length || placed.some(({ at }) => at < 0)) throw new Error('app-sandbox ៖ ទិដ្ឋភាពម៉ូឌុលមិនត្រូវនឹងកូដដែល build');
     let end = 0;
     for (const { file, text, at } of placed.sort((a, b) => a.at - b.at)) {
         read(STATE, source.slice(end, at));

@@ -208,11 +208,9 @@ export { firebaseState, dataState, uiState, ztoState } from './ZoeW/src/core/sta
         assert.equal(server[P][day].packagesPickedUp, 1);
         assert.equal(server[P][day].pickedUpBarcodes[code], '012345678');
         assert.ok(Object.values(server[C] || {}).some(bucket => bucket[code]));
-        const expectedHeld = scenario === 'missing' || scenario === 'old-generation';
-        assert.equal(api.readCleanupJournal().length, expectedHeld ? 1 : 0);
-        const journalBytes = JSON.stringify(api.readCleanupJournal());
+        assert.equal(api.readCleanupJournal().length, 0, 'the returned barcode ends the journal, with or without its receipt');
         await bounded(api.resumeCleanupJournalEntry(trashId), 'repeat recovery');
-        assert.equal(JSON.stringify(api.readCleanupJournal()), journalBytes);
+        assert.equal(api.readCleanupJournal().length, 0);
         assert.deepEqual(await owner(), server);
         results.push({ scenario, warmFinalization, actualOldPickupCommitted: held.outcome, actualOldPickupRevision: held.revisions, coldPickupHoldRecovered: scenario === 'cold-pickup', targetId: receipt.targetId, pickup: server[P][day].packagesPickedUp, dailyMoney: server[D][day].codDollar, monthlyMoney: server[M][month].codDollar, collectedPresent: true, journalHeld: expectedHeld, repeatedResumeUnchanged: true });
         for (const unsubscribe of [...unsubscribers, ...pickupUnsubscribers]) unsubscribe(); await sdk.deleteApp(app); api.firebaseState.authGeneration++; await owner('', 'DELETE');

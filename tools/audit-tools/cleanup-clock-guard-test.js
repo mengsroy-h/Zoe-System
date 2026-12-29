@@ -184,6 +184,7 @@ function buildWorld(opts) {
         'function flushPendingHistoryPatches() {}',
         'function flushPendingRegistryReleases() {}',
         'function resumePriceOperations() {}',
+        'function remindUnfinishedRestoresSoon() {}',
         'let pendingRegistryReleases = new Map();',
         'let registryReleaseFlushInFlight = false;',
         'function scheduleReconnectWatchdog() {}',

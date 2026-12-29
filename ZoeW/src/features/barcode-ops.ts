@@ -7,7 +7,7 @@ import { domText, viewState } from '../core/view-state';
 import { dataState, firebaseState, uiState } from '../core/state';
 import { captureClockOperation, getServerNow } from '../core/clock';
 import { formatScanStamp, getFormattedDate } from '../core/timezone';
-import { applyBarcodeCloseState, claimBarcodeCloser, barcodeEntriesOf, barcodeSignBasis, barcodeSignIdentity, barcodeZtoSigned, ensureBarcodeArrayForItem, latestBarcodeCloseStamp, itemHasRestoreMarkers, settleRowCloseState, stampBarcodeCloser, stampTrashPolicy, stripHistoryOnlyMarkers, recalcItemMoneyFromBarcodes } from '../domain/barcode';
+import { applyBarcodeCloseState, claimBarcodeCloser, barcodeEntriesOf, barcodeSignBasis, barcodeSignIdentity, barcodeZtoSigned, ensureBarcodeArrayForItem, latestBarcodeCloseStamp, itemHasRestoreMarkers, settleRemovedRow, settleRowCloseState, stampBarcodeCloser, stampTrashPolicy, stripHistoryOnlyMarkers, recalcItemMoneyFromBarcodes } from '../domain/barcode';
 import { awaitReturnedItem, cleanupAdmissionMatches, cleanupPartialTrashId, prepareCleanupTrashGeneration, CLEANUP_STAGE_COLLECTED, CLEANUP_STAGE_FLIP, CLEANUP_STAGE_MOVED, cleanupInFlight, beginCleanupOperation, releaseCleanupOperation, clearCleanupJournalEntry, claimCleanupTrashSlot, trashSendTracker, deductCleanupRevenue, holdCleanupJournalLive, markCleanupJournalStage, patchCleanupJournalEntry, prepareCleanupClaim, remarkCleanupCollectedKept, restoreClaimedItemToScanHistory, settleCleanupDeduction } from '../domain/cleanup';
 import { collectedMarksFor, healPickupKeysLeftRow, holdCollectedSettle, markCollectedRevenue, reapplyPickupMarks, reconcileCollectedHistory, revertPickupMarks } from '../domain/collected';
 import { capturePickupContext, getPickupPhoneKey, markPickupBarcodes, pickupBarcodeKey, pickupIntentTracker, preparePickupClose, failPickupClose } from '../domain/pickup';
@@ -215,14 +215,7 @@ function removalTrashOf(removal) {
     itemToTrash.dod = parseFloat(removedBc.dod) || 0;
     itemToTrash.price = Math.round((itemToTrash.cod + itemToTrash.dod) * 100) / 100;
     itemToTrash.barcode = removedBc.code;
-    itemToTrash.locker = removedBc.locker || "N/A";
-    itemToTrash.time = removedBc.time || claimedParent.time;
-    itemToTrash.isClosed = removedBc.isClosed || false;
-    if (itemToTrash.isClosed) {
-        itemToTrash.closedAt = latestBarcodeCloseStamp(itemToTrash, 0) || claimedParent.closedAt || preparedEntry.trashItem.deletedAt;
-    } else {
-        delete itemToTrash.closedAt;
-    }
+    settleRemovedRow(itemToTrash);
     return itemToTrash;
 }
 

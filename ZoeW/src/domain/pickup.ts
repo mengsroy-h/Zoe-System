@@ -920,7 +920,7 @@ function pickupClosePlanState(entry: PickupJournalEntry, item: PickupRow): Picku
 function pickupCloseAddsNothingAdmitted(entry: PickupJournalEntry): entry is PickupPlannedEntry & PickupAdmittedEntry {
     const allowed = entry.allowedAddKeys;
     return pickupClosePlanValid(entry) && entry.protocol !== 3 && entry.closePlan.desiredClosed === true && entry.transitionKnown !== true
-        && entry.pickupDone !== true && Array.isArray(allowed)
+        && Array.isArray(allowed)
         && !entry.closePlan.targets.some((target) => target.closed !== true && allowed.includes(target.key));
 }
 
@@ -1678,7 +1678,7 @@ export async function resumePickupIntents() {
                 }
                 const transitionUnknown = stored.transitionKnown !== true && (!resetChanged || stored.closePlan !== undefined);
                 if (transitionUnknown) patchPickupJournalEntry(stored.id, { hold: 'recovery-pending' });
-                else if (!restore && !resetChanged && stored.outcome !== 'not-applied' && stored.closePlan?.desiredClosed === false) {
+                else if (!restore && !resetChanged && stored.closePlan?.desiredClosed === false) {
                     const admitted = admitPickupKeysClosedAgain(stored.id, stored.keys, truth.history, truth.trash);
                     if (admitted?.allowedAddKeys) stored = { ...admitted, allowedAddKeys: admitted.allowedAddKeys };
                 }

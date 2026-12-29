@@ -16,6 +16,7 @@ import { resumePriceOperations } from './price-operation';
 import { runSessionExpiryCheck } from '../features/session';
 import { retryPendingActivation } from '../features/license';
 import { connectionFlowSnapshot } from './connection-flow';
+import { remindUnfinishedRestoresSoon } from './network';
 import { watchFirebaseWebsocket, firebaseWebsocketIsBlocked, FIREBASE_WEBSOCKET_BLOCKED_TEXT } from './firebase-websocket-observation';
 
 export const RECONNECT_FORCE_MIN_GAP_MS = 3000;
@@ -381,6 +382,7 @@ export function attachInfoListeners() {
             flushPendingRegistryReleases();
             resumePendingScanOperations();
             resumePriceOperations();
+            remindUnfinishedRestoresSoon();
         } else if ((navigator.onLine as boolean) !== false) {
             scheduleReconnectWatchdog();
         }

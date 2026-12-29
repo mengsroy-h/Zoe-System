@@ -106,8 +106,8 @@ const MUTATIONS = [
     {
         // ⛔ ថ្នាក់ ៖ ការដកវិញលែងស្តារ **ស្ថានភាពដើម** ➜ ការដកវិញក្លាយជា no-op។
         name: 'ស្ថិតិយក ៖ ការដកវិញមិនស្តារស្ថានភាពដើម',
-        from: '            const current = changed ? truth.get(p.key) || p : p;',
-        to: '            const current = requested || p;'
+        from: '        const current = truth.get(p.key) || p;',
+        to: '        const current = (applied.marks || []).find((mark) => mark.key === p.key) || p;'
     },
     {
         name: 'transaction ដែលបដិសេធ `disconnect` ចាត់ទុកជា «មិនបានអនុវត្ត» (wrapper បិទ ➜ ដកលុយ ២ ដង)',

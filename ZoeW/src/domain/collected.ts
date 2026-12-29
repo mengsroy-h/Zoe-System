@@ -478,6 +478,8 @@ export function revertPickupMarks(applied: PickupApplied | null | undefined, tru
             const views = await readPickupTruthViews();
             if (rollbackDb !== firebaseState.db || rollbackGeneration !== firebaseState.authGeneration) return null;
             const marks = pickupTruthMarks(applied.scanDate, previous.map((mark) => mark.key), views.history, views.trash);
+            const opened = new Set((applied.marks || []).filter((mark) => !mark.closed).map((mark) => mark.key));
+            admitPickupKeysClosedAgain(fence.intent, marks.filter((mark) => mark.closed && opened.has(mark.key)).map((mark) => mark.key), views.history, views.trash);
             const reverted = revertPickupMarks({ ...applied, context: fence, compareRevision: true }, marks);
             return reverted ? reverted.commit : null;
         }).catch(() => null);
@@ -485,16 +487,12 @@ export function revertPickupMarks(applied: PickupApplied | null | undefined, tru
     }
     const truth = new Map<string, PickupMark>();
     (Array.isArray(truthMarks) ? truthMarks : []).forEach((mark) => { if (mark && mark.key) truth.set(mark.key, mark); });
-    const wanted = new Map<string, PickupMark>();
-    (applied.marks || []).forEach((mark) => { if (mark && mark.key) wanted.set(mark.key, mark); });
     const marks = previous.map((p) => {
         if (p.unknown === true) {
             const found = truth.get(p.key);
             return found ? { key: p.key, phoneKey: found.phoneKey, closed: !!found.closed } : null;
         }
-        const requested = wanted.get(p.key);
-        const changed = requested && (!!requested.closed !== !!p.closed || requested.closed && requested.phoneKey !== p.phoneKey);
-        const current = changed ? truth.get(p.key) || p : p;
+        const current = truth.get(p.key) || p;
         return { key: p.key, phoneKey: current.phoneKey, closed: !!current.closed };
     }).filter((mark): mark is PickupMark => Boolean(mark));
     if (!marks.length) return Object.assign({}, applied, { commit: Promise.resolve(null), pickupCommit: undefined, marks: undefined, reverted: true });

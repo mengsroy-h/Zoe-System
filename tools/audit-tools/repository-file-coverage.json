@@ -2740,6 +2740,12 @@
     "tools/audit-tools/zoew/tests/delete-interruptions-supabase.test.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/clear-interruptions-firebase.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/clear-interruptions-supabase.test.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/scan-interruptions-firebase.test.ts": {
       "policy": "zoew-self-verification"
     },
@@ -2747,6 +2753,15 @@
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/restore-delete-gap.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/restore-outcome-told.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/toggle-two-phones.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/landed-receipts.test.ts": {
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/second-tap-browser.test.ts": {
@@ -6666,6 +6681,9 @@
       "policy": "zoew-self-verification"
     },
     "ZoeW/src/features/data-source.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/features/landed-receipts.ts": {
       "policy": "zoew-app"
     },
     "ZoeW/src/features/sheet-list-pull.ts": {

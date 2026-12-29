@@ -222,6 +222,7 @@ const ACCEPTED = {
         serverClockRefresh: 'callback ដែល SDK ដាក់សម្រាប់សួរម៉ោងម៉ាស៊ីនមេ',
         deletedCleanupInFlight: 'សោ purge ៖ ម្ចាស់ផ្ទៀង db · SDK · generation · uid · scope ហើយជុំបន្ទាប់ដោះសោរបស់ម្ចាស់ចាស់',
         deletedCleanupOwner: 'ម្ចាស់ purge ៖ deletedCleanupCurrent() បដិសេធម្ចាស់នៃ session ចាស់',
+        landedReceiptsSettling: 'សោលុបបង្កាន់ដៃ ដោះក្នុង finally ៖ គ្រប់ការរង់ចាំមានពិដាន ហើយម្ចាស់ផ្ទៀង db · uid · scope',
         biometricUnlockInFlight: 'សោប៊ូតុងក្រយៅដៃ ដោះក្នុង finally',
         ztoWarmupAt: 'ម៉ោងដាស់ Function ZTO ចុងក្រោយ',
         ztoWarmupInFlight: 'សោដាស់ Function ZTO ដោះក្នុង finally',

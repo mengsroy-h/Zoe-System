@@ -16,7 +16,7 @@ import { appLocalStore, safeStoreGet, safeStoreRemove, safeStoreSet } from '../c
 import { CLEANUP_JOURNAL_KEY } from '../core/storage-keys';
 import { DB_LISTENER_KEY_DAILY_REVENUE, DB_LISTENER_KEY_DELETED, DB_LISTENER_KEY_HISTORY } from '../core/text';
 import { getFormattedDate } from '../core/timezone';
-import { settleRowCloseState, stripTrashClaim, barcodeAbandonIsRipe, barcodeCloseIsRipe, barcodeReturnCounts, barcodeSignBasis, itemAbandonRipeAt, barcodeEntriesOf, cloneRestoreItem, ensureBarcodeArrayForItem, itemHasRestoreMarkers, normalizeBarcodesOf, parseTimestampFromId, restorePendingCode, stampTrashPolicy, stripHistoryOnlyMarkers, recalcItemMoneyFromBarcodes } from './barcode';
+import { settleRemovedRow, settleRowCloseState, stripTrashClaim, barcodeAbandonIsRipe, barcodeCloseIsRipe, barcodeReturnCounts, barcodeSignBasis, itemAbandonRipeAt, barcodeEntriesOf, cloneRestoreItem, ensureBarcodeArrayForItem, itemHasRestoreMarkers, normalizeBarcodesOf, parseTimestampFromId, restorePendingCode, stampTrashPolicy, stripHistoryOnlyMarkers, recalcItemMoneyFromBarcodes } from './barcode';
 import { collectedDayOfStamp, collectedMarkValueOf, collectedMarksFor, collectedRetentionCutoffKey, collectedSettleHeld, markCollectedRevenue, reconcileCollectedHistory, runAutomaticCollectedCleanup } from './collected';
 import { commitLedgerEventStep, ledgerDedOf, ledgerEventToken, ledgerMonthTrimmed, ledgerOpRing, ledgerRecordTokens, ledgerTokenSeen } from './ledger';
 import type { LedgerAmounts } from './ledger';
@@ -1525,6 +1525,7 @@ export function prepareCleanupClaim(id: string, reason: string, whole: DeletedPa
         trashItem.barcode = trashItem.barcodes[0]?.code || trashItem.barcode;
         trashItem.isClosed = trashItem.barcodes.length > 0 && trashItem.barcodes.every(b => b.isClosed);
     }
+    if (reason === 'remove') settleRemovedRow(trashItem);
     stripHistoryOnlyMarkers(trashItem);
     stampTrashPolicy(trashItem, mode);
     const owedBarcodes = reason === 'remove' && Array.isArray(trashItem.barcodes) ? trashItem.barcodes.filter(b => b && b.isDeducted !== true) : null;

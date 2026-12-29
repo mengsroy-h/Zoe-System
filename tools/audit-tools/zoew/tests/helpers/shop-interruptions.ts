@@ -1,11 +1,12 @@
 /**
- * ការងារលុយមួយ (ស្តារ · ដក · លុប · ស្កេនចូល) ពេលមានរឿងរំខាននៅ «គ្រប់» ការហៅ server ៖
+ * ការងារលុយមួយ (ស្តារ · ដក · លុប · លុបប្រវត្តិ · ស្កេនចូល) ពេលមានរឿងរំខាននៅ «គ្រប់» ការហៅ server ៖
  *   · អ៊ីនធឺណិតដាច់ មុន ឬក្រោយ server ទទួល · ខ្លី ឬយូរជាងពិដានរង់ចាំរបស់ App
  *   · App បិទ មុន ឬក្រោយ server ទទួល ➜ បើកវិញលើទិន្នន័យទូរស័ព្ទដដែល
  *   · ប្តូរហាង (project) ឬប្តូរគណនី កណ្តាលទី ➜ ត្រឡប់មកវិញ
  *   · ឧបករណ៍ទី 2 ធ្វើការដដែលព្រមគ្នា ឬបន្តការងារដែលឧបករណ៍ទី 1 ទុកចោល
  *   · លេខទូរស័ព្ទរបស់កញ្ចប់គោលដៅប្តូរ
- * លក្ខខណ្ឌ ៖ ប្រាក់ប្តូរតែម្តង · barcode នៅកន្លែងតែមួយ · «យករួច» ត្រូវ · ហាងផ្សេងមិនប៉ះ · ចុងក្រោយការងារចប់។
+ * លក្ខខណ្ឌ ៖ ប្រាក់ប្តូរតែម្តង · barcode នៅកន្លែងតែមួយ · «យករួច» ត្រូវ · ហាងផ្សេងមិនប៉ះ · ចុងក្រោយការងារចប់ ហើយសភាពទាំងមូល
+ * (ជួរអតិថិជន · ធុងសំរាម · បង្កាន់ដៃលើ Server · អ្វីដែលទូរស័ព្ទចាំ) ដូចពេលគ្មានរំខាន · ការងារដែលចប់ហើយ App មិនប្រាប់ថាបរាជ័យ។
  */
 import { afterEach, describe, expect, it } from 'vitest';
 import { type Backend, type Fault, type FaultKind, type Job, ROOTS, type ShopLab, bundleApp } from './shop-lab';
@@ -20,6 +21,8 @@ const HOW: [FaultKind, string, number?][] = [
 
 /** ការងារដែលដាក់ barcode ចូលធុងសំរាម ➜ សារពេលកន្លែងនោះមានកញ្ចប់ផ្សេងរួច។ */
 const SLOT_TAKEN: Partial<Record<keyof typeof TASKS, string>> = { remove: 'ការដកកំពុងរង់ចាំការផ្ទៀងជំនាន់ធុងសំរាម', delete: 'ការលុបកំពុងរង់ចាំការផ្ទៀងជំនាន់ធុងសំរាម' };
+
+const FAILURE = / toast .*(បរាជ័យ|មិនបានជោគជ័យ|មិនបានទេ|ត្រឡប់ដើមវិញ)/;
 
 /** រាល់តេស្តរត់កញ្ចប់ពេញម្តងក្នុងមួយការហៅ server ➜ ម៉ាស៊ីន CI យឺតត្រូវការពេលច្រើនជាងលំនាំដើម។ */
 const LONG = 120_000;
@@ -38,7 +41,8 @@ export function interruptions(name: keyof typeof TASKS, backend: Backend) {
     describe.each(Object.keys(task.scenes))(`${backend} · %s ➜ ${task.title}`, (title) => {
         const settled = { ...task.scenes[title].after, half: 0 };
         let scene: Prepared;
-        const ready = async () => { scene ||= await prepareScene(backend, task, title, script); expect(scene.calls).toBeGreaterThan(name === 'scan' && backend === 'supabase' ? 0 : name === 'delete' ? 7 : 8); };
+        const same = (note: string) => expect(lab!.whole(), note + '\n' + lab!.trace.map((line) => line.slice(0, 300)).join('\n')).toEqual(scene.whole);
+        const ready = async () => { scene ||= await prepareScene(backend, task, title, script); expect(scene.calls).toBeGreaterThan(name === 'scan' && backend === 'supabase' ? 0 : { delete: 7, clear: 5 }[name as string] ?? 8); };
 
         it.each(HOW)('%s ៖ %s', async (how, _title, downMs = 4000) => {
             await ready();
@@ -58,8 +62,10 @@ export function interruptions(name: keyof typeof TASKS, backend: Backend) {
                 if (how === 'account') await device.moveTo('account', 'u1');
                 await lab.run(16000 + downMs);
                 singlePlace(`ការហៅ ${call} (ក្រោយត្រឡប់)`);
+                if (how.startsWith('cut') && !scene.left(device)) expect(lab.trace.filter((line) => FAILURE.test(line)), `ការហៅ ${call} ចប់ហើយ តែប្រាប់ថាបរាជ័យ`).toEqual([]);
                 await finishTask(scene, device);
                 must(lab.books(), settled, lab, `ការហៅ ${call}`);
+                same(`ការហៅ ${call}`);
                 for (const other of ['b', 'a-u2']) if (lab.shops.has(other)) must(lab.books(other), other === 'b' ? untouched : { history: [], trash: [], daily: null, monthly: null }, lab, `ការហៅ ${call} ហាង ${other}`);
                 lab.close();
             }
@@ -78,6 +84,7 @@ export function interruptions(name: keyof typeof TASKS, backend: Backend) {
                 if (name === 'restore') must(lab.books(), money, lab, `ការហៅ ${call} (ឧបករណ៍ទី 1 មិនទាន់បើកវិញ)`);
                 await finishTask(scene, await lab.reopen(gone));
                 must(lab.books(), settled, lab, `ការហៅ ${call} (ឧបករណ៍ទី 1 បើកវិញ)`);
+                same(`ការហៅ ${call} (ឧបករណ៍ទី 1 បើកវិញ)`);
                 lab.close();
             }
         }, LONG);

@@ -157,6 +157,7 @@ function run({ handshakeMs, networkUpAt, serverUpAt, connectedFromStart, ladder,
         flushPendingHistoryPatches: () => {},
         flushPendingRegistryReleases: () => {},
         resumePriceOperations: () => {},
+        remindUnfinishedRestoresSoon: () => {},
         requestServerClockRefresh: () => {}
     };
     vm.createContext(ctx);

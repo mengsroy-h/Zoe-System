@@ -91,7 +91,7 @@ pickedUpPhones   = count per value        ← derived mirror
   reopen, malformed/legacy plan or previously admitted changing target supplies no such cancellation proof. Two exceptions (owner
   decisions). First: a fresh recovery replay of a valid close plan that meets a basis conflict, while a changing target is still at its
   exact plan basis (prior receipt included), no barcode carries this intent's receipt and no changing target holds an admitted key, proves the
-  atomic history CAS never landed ➜ the entry retires with no history or pickup write once the collected mirror of each changing target now open answers `true` (A745) (`pickupClosePlanNeverLanded()`);
+  atomic history CAS never landed ➜ the entry retires with no history or pickup write once the collected mirror of each changing target now open answers `true` (A745) (`pickupClosePlanNeverLanded()`), its day write done (`pickupDone`) or not;
   a plan whose targets all keep their basis stays replayable (a network failure never retires it).
 - Second, in recovery when no complete own receipt group and no replay settles a valid close or reopen plan (`transitionKnown` not true; a close whose changing targets hold no admitted
   key) and its own row is not in the plan's `before` state: every changing target is settled by itself from what the server holds (`pickupPlanSettled()`; owner decisions A625 · A740 · A742).
@@ -135,7 +135,7 @@ pickedUpPhones   = count per value        ← derived mirror
   ⛔ never reintroduce delta arithmetic on pickup stats.
 - Barcode key = `barcodeRegistryKey(code)`. The server verdict beats the local view (`reapplyPickupMarks()` writes it and
   removes local marks it excludes). A failed write never rolls memory back — toast and let the next snapshot heal.
-- A rejected close and pickup-intent recovery read history/trash from the server before reconciling pickup marks; unreadable data retains the intent. An unchanged mark preserves Reset instead of resurrecting older closed barcodes.
+- A rejected close and pickup-intent recovery read history/trash from the server before reconciling pickup marks; unreadable data retains the intent. The fresh server view decides every key of the operation, changed or not (`revertPickupMarks()`) ⛔ never the previous local value: another device may have closed the barcode since (two phones closing and reopening one row offline left the day at 0). Reset stays: a key this operation opened is added back only through `admitPickupKeysClosedAgain()`, live and in recovery (also after a refused reopen); a refused close adds none (`tools/audit-tools/zoew/tests/toggle-two-phones.test.ts` · `collected-mirror-durable.test.ts`).
 - A pickup-day write the rules refuse (`permission_denied`, either backend) counts `commitTries` on its journal entry; at `CLEANUP_LEDGER_RETRY_MAX` the entry holds `recovery-pending`, reports Sentry `zone: 'data'` once and tries again only every `PICKUP_COMMIT_REFUSED_RETRY_MS`; a committed write clears the count. Other failures retry uncounted ⛔ never a refused write re-sent on every listener event, never a refusal that drops the entry.
 - A phone edit must reassign only barcode identities already counted in that day's pickup record; changing an owner must not
   create a missing key or restore a Reset count. Scan merges change nothing. Its journal entry (`existingOnly`, no `closePlan`) carries the wanted `phoneKey` and always

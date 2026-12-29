@@ -5,7 +5,7 @@ import { type Backend, type Device, type Job, LAB_DAY, LAB_NOW, ROOTS, ShopLab }
 
 export type Books = ReturnType<ShopLab['books']>;
 export type Scene = { codes: string[]; ready: (device: Device) => Promise<void>; held: Partial<Books>; after: Partial<Books>; scan?: boolean; phone?: string };
-export type Prepared = { lab: ShopLab; calls: number; start: (device: Device) => Job; left: (device: Device) => boolean };
+export type Prepared = { lab: ShopLab; calls: number; whole: ReturnType<ShopLab['whole']>; start: (device: Device) => Job; left: (device: Device) => boolean };
 /** ការងារមួយរបស់បុគ្គលិក ៖ ឆាក · របៀបចុចលើទិន្នន័យដែលឆាកបង្កើត · ពេលណានៅសល់ត្រូវធ្វើ។ */
 export type Task = { title: string; scenes: Record<string, Scene>; on: (lab: ShopLab, scene: Scene) => Pick<Prepared, 'start' | 'left'> };
 
@@ -47,6 +47,11 @@ const DELETE_SCENES: Record<string, Scene> = {
         held: { history: ['C1', 'C2'], trash: [], ...FULL, pickup: ['C1'], picked: 1 }, after: { history: [], trash: ['C1', 'C2'], ...FULL, pickup: ['C1'], picked: 1 } }
 };
 
+const CLEAR_SCENES: Record<string, Scene> = {
+    'ថ្ងៃនេះមានកញ្ចប់មួយ យករួចមួយ barcode': { codes: ['C1', 'C2'], ready: close,
+        held: { history: ['C1', 'C2'], trash: [], ...FULL, pickup: ['C1'], picked: 1 }, after: { history: [], trash: ['C1', 'C2'], ...FULL, pickup: ['C1'], picked: 1 } }
+};
+
 const SCANNED = { daily: [105, 21, 11], monthly: [105, 21, 11] };
 const SCAN_SCENES: Record<string, Scene> = {
     'អតិថិជនថ្មី': { codes: ['C1'], phone: '0960003333', ready: async () => {},
@@ -76,6 +81,7 @@ export const TASKS = {
         start: (device) => device.start('remove C1', scene.scan ? scanned : (app) => app.removeSingleBarcode(ROW, 'C1')), left: (device) => inRow(device, 'C1')
     }) },
     delete: { title: 'លុប', scenes: DELETE_SCENES, on: () => ({ start: (device) => device.start('delete', (app) => app.deleteSingleItem(ROW)), left: (device) => !!device.shop.raw(`${ROOTS.history}/${ROW}`) }) },
+    clear: { title: 'លុបប្រវត្តិ', scenes: CLEAR_SCENES, on: () => ({ start: (device) => device.start('clear', (app) => app.clearHistory()), left: (device) => !!device.shop.raw(`${ROOTS.history}/${ROW}`) }) },
     scan: { title: 'ស្កេនចូល', scenes: SCAN_SCENES, on: (_lab, scene) => ({
         start: (device) => device.start('scan C3', (app) => scanIn(app, 'C3', scene.phone!, '5', '1', (text) => device.lab.say(device, text))),
         left: (device) => !JSON.stringify(device.shop.raw(ROOTS.history) || {}).includes('"code":"C3"')
@@ -118,11 +124,13 @@ export async function prepareScene(backend: Backend, task: Task, title: string, 
     await scene.ready(maker);
     maker.kill();
     must(lab.books(), { ...scene.held, half: 0 }, lab, title);
-    const made: Prepared = { lab, calls: 0, ...task.on(lab, scene) }, plain = fromScene(made, script, 1), device = await plain.open('A');
+    const made: Prepared = { lab, calls: 0, whole: lab.whole(), ...task.on(lab, scene) }, plain = fromScene(made, script, 1), device = await plain.open('A');
     await plain.finish(made.start(device));
     made.calls = device.calls;
     await plain.run(60000);
     must(plain.books(), { ...scene.after, half: 0 }, plain, title);
+    made.whole = plain.whole();
+    if (made.whole.receipts.length || made.whole.kept.length) throw new Error(`${title} សល់ភស្តុតាងដោយគ្មានរំខាន ៖ ${JSON.stringify(made.whole)}`);
     plain.close();
     return made;
 }

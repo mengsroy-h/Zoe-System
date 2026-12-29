@@ -29,6 +29,8 @@ import { restoreLookupSecretKey } from '../../services/crypto';
 import { updateRecentPhonesList } from '../../services/db-listeners';
 import { resumePendingScanOperations } from '../../services/scan-operation';
 import { resumePriceOperations } from '../../services/price-operation';
+import { settleLandedReceipts } from '../../features/landed-receipts';
+import { warnUnfinishedRestores } from '../../features/restore';
 import { initFirebase } from '../../services/firebase-init';
 import { initNotifications, NOTIFY_FEED_INTERVAL_MS, notifyPeriodicTick } from '../../features/notifications';
 import { loadDeviceInfo } from '../../features/device-info';
@@ -201,6 +203,8 @@ function startPeriodicTasks(scope: LifecycleScope): void {
         resumeInterruptedCleanups();
         resumePendingScanOperations();
         resumePriceOperations();
+        warnUnfinishedRestores();
+        void settleLandedReceipts();
         scheduleZtoStatusSweep();
         scheduleZtoFinalMarks();
         refreshZtoPalmSession();

@@ -394,7 +394,7 @@ function createFake(tls) {
     }
 
     function startDb(p, name) {
-        const db = { name: name, rules: '{"rules":{".read":false,".write":false}}', puts: [], reads: [], policy: null, policyPuts: [], beforePolicyPut: null, policyReadStatus: 0, losePolicyReply: false };
+        const db = { name: name, rules: '{"rules":{".read":false,".write":false}}', puts: [], reads: [], policy: null, policyPuts: [], beforePolicyPut: null, policyReadStatus: 0, losePolicyReply: false, afterPolicyPut: null };
         const policyEtag = () => db.policy === null ? 'null_etag' : crypto.createHash('sha1').update(JSON.stringify(db.policy)).digest('base64');
         const srv = https.createServer({ key: tls.key, cert: tls.cert }, (req, res) => {
             let body = '';
@@ -431,6 +431,7 @@ function createFake(tls) {
                             return res.end(JSON.stringify({ error: 'ETag mismatch.' }));
                         }
                         try { db.policy = JSON.parse(body); } catch (e) { return send(res, 400, { error: 'Invalid data; couldn\'t parse JSON object.' }); }
+                        if (db.afterPolicyPut) { const change = db.afterPolicyPut; db.afterPolicyPut = null; change(); }
                         if (db.losePolicyReply) { db.losePolicyReply = false; return err(res, 500, 'reply lost after the write'); }
                         return send(res, 200, db.policy);
                     }
@@ -967,6 +968,14 @@ async function scenarioNewPolicy(t, ctx, toolDir) {
         const kept = await run(['--restore-mode', 'palm']);
         t('ហ.៩ ⛔ policy មានស្រាប់ក្នុង Database (state បាត់ជំហាន) ➜ រក្សា cookie epoch 1 · គ្មាន PUT · ប្រាប់ថារក្សាទុក', kept.code === 0
             && same(want) && db.policyPuts.length === 1 && /kept/.test(kept.stdout), { code: kept.code, policy: db.policy, puts: db.policyPuts, out: kept.stdout.slice(-900) });
+        forgetStep();
+        db.policy = null;
+        db.afterPolicyPut = () => { db.policy = Object.assign({}, db.policy, { mode: 'local', branch: '' }); };
+        const differs = await run(['--restore-mode', 'cookie']);
+        t('ហ.៩ អានត្រឡប់មកវិញខុសពីអ្វីដែលសរសេរ ➜ exit 1 · ជំហានមិនរាប់ថាចប់', differs.code === 1 && /read back/.test(differs.stderr) && db.policyPuts.length === 2
+            && !(stateOf(env, 'zoew-881859') || { steps: {} }).steps.restore, { code: differs.code, err: differs.stderr });
+        db.policy = want;
+        db.policyPuts.length = 1;
         if (ctx.quick) return;
         editState(env, 'zoew-881859', (state) => {
             delete state.steps.restore;
@@ -1263,6 +1272,7 @@ const MUTATIONS = [
     { name: 'restore-policy scope ជា URL ដើម (មិនមែន origin)', file: 'provision.js',
         from: "    return { v: 1, mode: mode, scope: new URL(databaseUrl).origin,", to: "    return { v: 1, mode: mode, scope: databaseUrl + '/',", scenario: 'restore' },
     { name: 'new សរសេរជាន់ policy ដែលមានស្រាប់', file: 'provision.js', from: '    if (current.value === null) {\n        if (!mode)', to: '    if (mode || current.value === null) {\n        if (!mode)', scenario: 'newpolicy' },
+    { name: 'policy មិនប្រៀបធៀបក្រោយអានត្រឡប់មកវិញ', file: 'provision.js', from: 'if (canonicalJson(back.value) !== canonicalJson(policy)) throw', to: 'if (false) throw', scenario: 'newpolicy' },
     { name: 'new មិនតម្រូវរបៀបមុនបង្កើត Project', file: 'provision.js', from: "const restoreMode = flagMode || (policyKnown ? '' : ", to: "const restoreMode = flagMode || (true ? '' : ", scenario: 'newpolicy' },
     { name: 'verify មិនប្រៀបធៀប scope', file: 'provision.js', from: '    if (value.scope !== scope) return', to: '    if (false) return', scenario: 'verifypolicy' },
     { name: 'verify រាយ policy ដែលខ្វះថា ok', file: 'provision.js', from: "return 'missing';", to: "return '';", scenario: 'verifypolicy' }

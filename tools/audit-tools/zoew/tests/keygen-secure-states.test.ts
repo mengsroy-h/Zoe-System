@@ -358,6 +358,87 @@ describe('ZoeKeyGen ៖ Key សុវត្ថិភាពតាមស្ថា�
         for (const name of ['LIVE', 'SOON']) expect(badge(keyId(name))).toContain('មិនទាន់ផ្ទៀង');
     });
 
+    it.each([
+        ['ដកសោ', 'clearSigningKey(true)'],
+        ['សោទុកចោលយូរ', 'signingKeyLastUseAt = keygenIdleStamp(); signingKeyLastUseAt.mono -= 3600000; signingKeyLastUseAt.wall -= 3600000; expireIdleSigningKey()'],
+        ['ចេញពីគណនី', 'showLoginModalWithPrefill()']
+    ])('%s ➜ លទ្ធផល និងសោឯកជនមិននៅសល់ក្នុងសតិ', async (_label, leave) => {
+        seed({ LIVE: [secureRow(), state()] });
+        await signIn();
+        await loadKey();
+        await settled();
+        run('globalThis.kept = secureKeyStore');
+        expect(ctx.kept.privateKey).toBeTruthy();
+        run(leave);
+        expect([run('secureKeyStore'), ctx.kept.privateKey]).toEqual([null, null]);
+    });
+
+    it('គណនីប្តូរក្រោម App ដោយមិនឆ្លងការចាកចេញ ➜ លទ្ធផលរបស់គណនីមុនមិនបង្ហាញ', async () => {
+        seed({ SOON: [secureRow(), state({ licenseExpiresAt: NOW + DAY })] });
+        await signIn();
+        await loadKey();
+        await settled();
+        await vi.waitFor(() => expect(reminders()).toHaveLength(1));
+        run("auth.currentUser = { uid: 'other', email: 'other@example.com' }; renderKeyList(); refreshKgStatus();");
+        expect([chips().active, chips().unverified, reminders()]).toEqual(['០', '១', []]);
+    });
+
+    it('ចម្លើយចាស់មកក្រោយការបិទ ខណៈការអានថ្មីមិនទាន់ឆ្លើយ ➜ នៅ «មិនទាន់ផ្ទៀង» មិនត្រឡប់ទៅ «Active»', async () => {
+        const id = keyId('LIVE');
+        seed({ LIVE: [secureRow(), state()] });
+        const old = later(), fresh = later();
+        let reads = 0;
+        gate = async (command, answer) => {
+            if (command.action !== 'inspect') return answer();
+            const turn = ++reads, out = await answer();
+            await (turn === 1 ? old.promise : turn > 3 ? fresh.promise : null);
+            return out;
+        };
+        await signIn();
+        await loadKey();
+        await vi.waitFor(() => expect(live).toBe(1));
+        run(`globalThis.change = seatSellerCommand(seatSellerContext(), '${id}', 'configure', 3, { maxDevices: 1, licenseExpiresAt: ${NOW + 90 * DAY}, revoked: true })`);
+        reads = 3;
+        await ctx.change;
+        await vi.waitFor(() => expect(inspected()).toBe(2));
+        old.done();
+        await vi.waitFor(() => expect(live).toBe(1));
+        run('renderKeyList()');
+        expect(badge(id)).toContain('មិនទាន់ផ្ទៀង');
+        fresh.done();
+        await vi.waitFor(() => expect(badge(id)).toBe('Revoked'));
+    });
+
+    it('ការអានពីរស្របគ្នា ៖ ចម្លើយជំនាន់ចាស់ដែលមកក្រោយ មិនជាន់ជំនាន់ថ្មី', async () => {
+        const id = keyId('LIVE');
+        seed({ LIVE: [secureRow(), state()] });
+        const old = later();
+        let first = true;
+        gate = async (_command, answer) => { const out = await answer(); if (first) { first = false; await old.promise; } return out; };
+        await signIn();
+        await loadKey();
+        await vi.waitFor(() => expect(live).toBe(1));
+        stage.set('ZOE/' + id, state({ revision: 9, revoked: true }));
+        await run(`openSecureSeatInventory('${id}')`);
+        await vi.waitFor(() => expect(badge(id)).toBe('Revoked'));
+        old.done();
+        await vi.waitFor(() => expect(live).toBe(0));
+        run('renderKeyList()');
+        expect([badge(id), chips().off]).toEqual(['Revoked', '១']);
+    });
+
+    it('ស្ដារ Signing Key ដែលបានចងចាំ ➜ ចាប់ផ្តើមអានដោយខ្លួនឯង', async () => {
+        seed({ LIVE: [secureRow(), state()] });
+        await signIn();
+        const key = await webcrypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+        const iv = webcrypto.getRandomValues(new Uint8Array(12));
+        const data = await webcrypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(JSON.stringify(jwk)));
+        ctx.remembered = key;
+        run(`signingKeySessionKey = remembered; appSessionStore.setItem(SIGNING_KEY_SESSION_STORAGE_KEY, '${JSON.stringify({ iv: Array.from(iv), data: Array.from(new Uint8Array(data)) })}');`);
+        await run('tryRestoreSigningKeyFromSession()');
+        await vi.waitFor(() => expect(badge(keyId('LIVE'))).toBe('Active'));
+    });
+
     it('បិទប្រអប់ PIN ពេលកំពុងអាន មិនបោះលទ្ធផល', async () => {
         seed({ LIVE: [secureRow(), state()] });
         const slow = later();

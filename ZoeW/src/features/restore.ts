@@ -14,6 +14,7 @@ import { canonicalBarcodeRegistryKey } from '../domain/barcode-key';
 import { barcodeEntriesOf, barcodeZtoSigned, cloneRestoreItem, generateUniqueId, normalizeBarcodesOf, recalcItemMoneyFromBarcodes, restoreAddedCodesOf } from '../domain/barcode';
 import { healPickupKeysLeftRow, reconcileCollectedHistory } from '../domain/collected';
 import { capturePickupContext, getPickupPhoneKey, markPickupBarcodes, pickupBarcodeKey, pickupIntentTracker } from '../domain/pickup';
+import { settlePickupBeforeMove } from '../domain/pickup-heal';
 import { ledgerDedOf, ledgerMonthTrimmed } from '../domain/ledger';
 import { TRASH_WRITE_SLOW_NOTICE_MS } from '../domain/time-limits';
 import { openRecentlyDeletedModal, renderRecentlyDeleted } from './trash';
@@ -541,7 +542,7 @@ export async function restoreLedgerKeyFor(item: DeletedParcelRow | null | undefi
             return;
         }
         revenueDeltas.push({ scanDate, bucket, cod: entry.back ? 0 : entry.cod, dod: entry.back ? 0 : entry.dod, count: entry.back ? 0 : entry.count });
-        keys.push({ path: `${paths[i]}/ded/${trashId}`, value: { at, cod: entry.cod, dod: entry.dod, count: entry.count, back: true, ...(entry.undo ? { undo: true } : {}) } });
+        keys.push({ path: `${paths[i]}/ded/${trashId}`, value: { at, cod: entry.cod, dod: entry.dod, count: entry.count, back: true } });
     });
     return keys;
 }
@@ -995,6 +996,8 @@ export async function executeRestoreItem() {
         const moneyKept = !trashReasonDeducted(previewItem);
         const previewPickupKeys = closedPickupKeysOf(previewItem);
         if (previewPickupKeys.length) {
+            if (moneyKept) await settlePickupBeforeMove(previewItem, restoreIsCurrent);
+            stopIfSwitched();
             pickupJournal = pickupIntentTracker(restoreIsCurrent, targetId, 'restore');
             pickupContext = await pickupJournal.prepare(previewItem.scanDate || getFormattedDate(), previewPickupKeys, moneyKept);
             if (!pickupContext || !pickupJournal.start()) {
@@ -1147,7 +1150,8 @@ export async function executePermanentDelete() {
         openRecentlyDeletedModal();
         const released = await releaseStaleRestoreClaimForPurge(id, current);
         if (!current()) return;
-        if (!released) throw new Error('REGISTRY_PURGE_HOLD');
+        if (!released || !await settlePickupBeforeMove(source, current)) throw new Error('REGISTRY_PURGE_HOLD');
+        if (!current()) return;
         const done = await notifyIfSlow(purgeTrashWithRegistry(source), TRASH_WRITE_SLOW_NOTICE_MS,
             '⏳ កំពុងផ្ទៀងការលុប និងសិទ្ធិ Barcode… ទិន្នន័យនៅរង់ចាំរហូតដល់មានភស្តុតាង។');
         if (!current()) return;

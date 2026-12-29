@@ -40,7 +40,7 @@ export type CleanupCollected = { closed: ParcelBarcode[]; kept: Map<string | und
 
 export type CleanupPickupContext = PickupContext & { resetCancelled?: boolean };
 
-export type CleanupUpdater = { (current: ParcelRow | null): ParcelRow | null | undefined; txOutcomeWitness?: (server: ParcelRow | null) => 'applied' | 'not-applied' };
+export type CleanupUpdater = { (current: ParcelRow | null): ParcelRow | null | undefined; txOutcomeWitness?: (server: ParcelRow | null) => 'applied' | 'not-applied' | 'unknown' };
 
 export type CleanupRestoreProof = { receipt: TrashConsumption; history: Record<string, ParcelRow> };
 
@@ -60,10 +60,14 @@ export interface CleanupOperation {
     journal: Map<string, CleanupJournalOwner>;
     scope: string;
     journalId: string;
+    claim?: string;
     deletedAt: number;
     trashGeneration: number | null;
     trashTargetId: string | null;
 }
+
+export type CleanupStanding = { state: 'wait' | 'ours' | 'empty' | 'replaced'; occupant?: CleanupRow; receipt?: undefined }
+    | { state: 'purged' | 'restored'; receipt: TrashConsumption; occupant?: undefined };
 
 export type CleanupSlotPlan = Pick<CleanupOperation, 'deletedAt' | 'trashGeneration' | 'trashTargetId'> & { clock?: CleanupOperation['clock'] };
 
@@ -82,11 +86,13 @@ export interface CleanupJournalRecord {
     actorUid?: string;
     journalId?: string;
     journalAt?: number;
+    claim?: string;
+    fenced?: boolean;
+    nowhere?: { since: number; seen: number };
     stage?: string;
     revenue?: CleanupRevenue | null;
     ledger?: string;
     prior?: CleanupLedgerPrior;
-    uprior?: CleanupLedgerPrior;
     tries?: number;
     collectedTries?: number;
     outcome?: string;

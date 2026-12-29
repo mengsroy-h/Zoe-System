@@ -4,7 +4,7 @@
 // នេះជា **មេរៀន 2.23.1 (`db-stall-guard-test.js`) ដែលវិលមកតាមទ្វារផ្សេង**។
 // ឯកសារនោះស្កេនតែ `await fb.<dataOp>(…)` **ដោយផ្ទាល់** ➜ ការហៅតាមរយៈ
 // helper (`await purgeTrashWithRegistry(…)` · `await retryAsync(() =>
-// saveSingleDeletedItemToFirebase(…))`) **រអិលកាត់ទាំងស្រុង**។
+// claimCleanupTrashSlot(…))`) **រអិលកាត់ទាំងស្រុង**។
 // `CLAUDE.md` កត់ត្រាចន្លោះនោះទុករួច (ផ្នែក «ច. ការសរសេរធុងសំរាមដែលព្យួរ»)
 // ហើយក៏សរសេរទុកដែរថា **ការកត់ត្រាមិនមែនជាការអនុវត្តទេ** (ច្បាប់ទី ១៣) ➜
 // ឯកសារនេះជាឧបករណ៍ដែលចាក់សោវា។
@@ -274,6 +274,7 @@ globalThis.__notifyIfSlow = notifyIfSlow;
         }
     };
     ctx.__setFb(fbImpl);
+    require('./app-sandbox.cjs').completeSandbox(ctx, ROOT);
     return { ctx, log, server: () => clone(server), releaseLateWrites: () => { later.splice(0).forEach((r) => r()); } };
 }
 
@@ -448,7 +449,7 @@ async function testClockAdmissionFixture() {
         ok('parse ម៉ូឌុលពិតទាំងអស់បាន (parse error = ការធ្លាក់)', !!modules);
         if (modules) {
             // រាល់ `await` លើការសរសេរធុងសំរាម ត្រូវរុំដោយ `notifyIfSlow(`
-            const WRITE_HELPERS = ['saveSingleDeletedItemToFirebase', 'deleteSingleDeletedItemFromFirebase', 'claimCleanupTrashSlot'];
+            const WRITE_HELPERS = ['claimCleanupTrashSlot'];
             const manualOwners = ['saveRemovalTrash', 'saveDeletedTrash'];
             const awaited = [];
             for (const part of modules) {
@@ -473,7 +474,6 @@ async function testClockAdmissionFixture() {
                 }
             })(part.ast, []);
             }
-            ok('ជាន់អប្បបរមា ៖ រកឃើញ await លើការសរសេរធុងសំរាម >= ៣', awaited.length >= 3, awaited.length);
             ok('⛔ ដក និងលុបត្រូវបានវាស់លើទ្វារសរសេរ trash ពិត', manualOwners.every((owner) => awaited.some((a) => a.owner === owner)), awaited);
             ok('ការដករង់ចាំការសរសេរធុងសំរាមមុនប៉ះលុយ', /await saveRemovalTrash\(removal, itemToTrash, trashWrite\);\s*if \(trashWrite\.saved\) \{/.test(extractFn(src, 'finishRemoval') || ''));
             ok('ការលុបរង់ចាំការសរសេរធុងសំរាម មុនប្រកាសជោគជ័យ', /await saveDeletedTrash\(deletion, removed, trashWrite\);\s*if \(!trashWrite\.saved\) return 'failed';/.test(extractFn(src, 'finishDeletion') || ''));

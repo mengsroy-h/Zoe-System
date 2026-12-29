@@ -8,7 +8,7 @@ import { normalizeBarcodesOf, cloneRestoreItem, barcodeEntriesOf, stripTrashClai
 import { getServerNow, captureClockOperation } from '../core/clock';
 import { captureConnectionOperation } from '../services/connection-flow';
 import { markCleanupJournalLive, cleanupJournalLive, releaseCleanupJournalLive, clearCleanupJournalEntry, CLEANUP_STAGE_FLIP, CLEANUP_STAGE_LEDGER, CLEANUP_LEDGER_KEYED, CLEANUP_STAGE_SLOT, noteCleanupJournalEntry, readCleanupJournal, cleanupJournalScope } from './cleanup-journal';
-import { trashGenerationOf, trashSourceUnconsumed, trashConsumptionValid, trashConsumptionSame } from './trash-generation';
+import { trashGenerationOf, trashSourceUnconsumed, trashConsumptionSame } from './trash-generation';
 import { captureTrashGenerationOwner, trashGenerationOwnerCurrent, readTrashConsumption, allocateTrashGeneration } from '../services/trash-generation';
 import { readRestoreServerNode } from '../services/server-node';
 import type { TrashConsumption } from './trash-generation';
@@ -116,26 +116,6 @@ export async function cleanupTrashSlotAdmission(trashItem: CleanupTrash, owner: 
     const confirmed = await readTrashConsumption(trashItem.id, owner);
     if (!confirmed.ok) return lost(confirmed);
     return trashGenerationOwnerCurrent(owner) && trashSourceUnconsumed(trashItem, confirmed.value) ? 'ok' : 'held';
-}
-
-export async function cleanupTrashUnconsumed(trashItem: CleanupTrash, owner: CleanupOwner = captureTrashGenerationOwner(), requireSource = false) {
-    return await cleanupTrashSlotAdmission(trashItem, owner, requireSource) === 'ok';
-}
-
-export async function cleanupTrashPurged(trashItem: CleanupTrash, owner: CleanupOwner = captureTrashGenerationOwner()) {
-    if (!owner || !trashGenerationOwnerCurrent(owner)) return false;
-    const consumption = await readTrashConsumption(trashItem?.id, owner);
-    const receipt = consumption.ok ? consumption.value : null;
-    return trashGenerationOwnerCurrent(owner) && trashConsumptionValid(receipt) && receipt.kind === 'purge' && receipt.sourceId === trashItem.id
-        && receipt.generation === trashGenerationOf(trashItem) && receipt.deletedAt === trashItem.deletedAt;
-}
-
-export async function cleanupTrashRestored(trashItem: CleanupTrash, owner: CleanupOwner = captureTrashGenerationOwner()) {
-    if (!owner || !trashGenerationOwnerCurrent(owner)) return false;
-    const consumption = await readTrashConsumption(trashItem?.id, owner);
-    const receipt = consumption.ok ? consumption.value : null;
-    return trashGenerationOwnerCurrent(owner) && trashConsumptionValid(receipt) && receipt.kind === 'restore' && receipt.sourceId === trashItem.id
-        && receipt.generation === trashGenerationOf(trashItem) && receipt.deletedAt === trashItem.deletedAt && receipt.rowBirth === (trashItem.createdAt ?? 0);
 }
 
 export async function cleanupCollectedRestoreProven(trashItem: CleanupTrash | null | undefined, owner: CleanupOwner, expectedReceipt?: TrashConsumption, entry?: CleanupJournalRecord): Promise<CleanupRestoreProof | false> {
@@ -260,7 +240,7 @@ export function prepareCleanupClaim(id: string, reason: string, whole: DeletedPa
     if (owedBarcodes) recalcItemMoneyFromBarcodes(owed);
     const deduct = reason === 'abandon' || (reason === 'remove' && owed.count !== 0);
     const entry: CleanupJournalRecord = { id, reason, journalAt: getServerNow(), stage: CLEANUP_STAGE_SLOT, trashItem,
-        ...(operation?.journalId ? { journalId: operation.journalId } : {}),
+        ...(operation?.journalId ? { journalId: operation.journalId } : {}), ...(operation?.claim ? { claim: operation.claim } : {}),
         revenue: deduct ? { scanDate: cleanupScanDateOf(trashItem), cod: owed.cod, dod: owed.dod, count: owed.count } : null };
     if (cleanupDropsMirror(entry) && barcodeEntriesOf(trashItem.barcodes).some(({ barcode }) => barcode?.isClosed && barcode.code)) {
         if (!pickupContext || !pickupContextIsCurrent(pickupContext) || pickupContext.date !== cleanupScanDateOf(trashItem)) throw new Error('PICKUP_CONTEXT_REQUIRED');

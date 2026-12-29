@@ -173,7 +173,7 @@ function build(opts) {
     if (o.lookupInFlight) vm.runInContext('if (typeof autoLookupInFlight.set === "function") autoLookupInFlight.set("BC100001", {}); else autoLookupInFlight.add("BC100001");', ctx);
     if (o.lookupQueued) vm.runInContext('autoLookupQueueRetries.set("BC100001", { timer: null, armedAt: 0 });', ctx);
     if (o.lookupWaitingPin) vm.runInContext('pendingLookupUnlockBarcode = "BC100001";', ctx);
-    return ctx;
+    return require('./app-sandbox.cjs').completeSandbox(ctx, ROOT);
 }
 
 // ⛔ scenario ដែលត្រឡប់ promise ត្រូវ **រង់ចាំ** — បើអត់ ការអះអាងខាងក្នុង

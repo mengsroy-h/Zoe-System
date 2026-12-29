@@ -254,6 +254,7 @@ function buildRuntime(over) {
     if (ctx.firebaseConfig && ctx.appLocalStore) vm.runInContext(
         'if (loginBackendScope() && !acceptLocalAuthSession(auth, loginBackendScope(), auth.currentUser)) throw new Error("Health fixture requires its declared SDK actor");', ctx);
     if (o.backend) vm.runInContext('viewState.backendKind = ' + JSON.stringify(o.backend) + ';', ctx);
+    require('./app-sandbox.cjs').completeSandbox(ctx, ROOT);
     // ⛔ ជួរ (model) ➜ markup ដដែលនឹងអ្វីដែល `HealthCheckList` គូរ (class · រូប · ស្លាក · ព័ត៌មាន) ➜ ការអះអាងលើ
     //    អត្ថបទដែលអ្នកប្រើឃើញ នៅដដែល។ ខ្សែអក្សរ (App ចាស់) ឆ្លងកាត់ត្រង់ៗ។
     const api = {};

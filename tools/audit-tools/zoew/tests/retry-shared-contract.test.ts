@@ -56,7 +56,7 @@ it('គ្រប់ caller ក្នុង ZoeW ចាប់ម្ចាស់�
         }
     }
     walkDir(path.join(root, 'src'));
-    expect(calls.length).toBeGreaterThanOrEqual(10);
+    expect(calls.length).toBeGreaterThanOrEqual(9);
     expect(new Set(calls).size).toBeGreaterThanOrEqual(6);
 });
 

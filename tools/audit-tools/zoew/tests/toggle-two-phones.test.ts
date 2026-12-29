@@ -84,4 +84,82 @@ describe.each<Backend>(['firebase', 'supabase'])('%s', (backend) => {
             lab.close();
         }
     }, LONG);
+
+    /** ទូរស័ព្ទទី 1 ដាច់មុន ឬក្រោយការបិទ ឬបើករបស់វាដល់ Server · ទូរស័ព្ទទី 2 បិទ (បើនៅបើក) រួចលុប ហើយដាច់រវាង «ចេញពីបញ្ជី» និង «ចូលធុង» ➜ ពេលទូរស័ព្ទទី 1 ត្រឡប់ កញ្ចប់មិននៅកន្លែងណាសោះ។ */
+    const moving = Object.keys(CLOSE).flatMap((close) => ['បិទ', 'បើក'].flatMap((asked) => (['cut-before', 'cut-after'] as const).map((how) => [close, asked, how, ''] as const)));
+    it.each([...moving, ...(['cut-before', 'cut-after'] as const).map((how) => ['ទាំងបញ្ជី', 'បិទ', how, ' ក្រោយដក C1'] as const)])('%s ៖ %s ដាច់ខ្សែ (%s) ហើយកញ្ចប់កំពុងផ្លាស់ចូលធុង%s', async (close, asked, how, removed) => {
+        const scene = await prepareScene(backend, TOGGLE, TITLE, script), reopen = asked === 'បើក';
+        const press: (app: Device['app']) => unknown = !reopen ? CLOSE[close] : close === 'ទាំងបញ្ជី' ? CLOSE[close] : (app) => app.applyBarcodeCloseChange(ROW, 'C1', false, { showModal: false });
+        let between = 0, refused = 0;
+        for (const call of [3, 4, 5, 6]) for (const leaving of every(12)) {
+            lab = fromScene(scene, script, call * 100 + leaving);
+            const first = await lab.open('A'), second = await lab.open('B');
+            if (reopen) { await lab.finish(second.start('close', CLOSE[close])); await lab.run(5000); }
+            lab.downMs = 40000;
+            lab.faults = [{ device: 'A', call, how }];
+            const waits = first.start(asked, press);
+            await lab.run(3000);
+            if (!closedCodes(lab).length) { await lab.finish(second.start('close', CLOSE[close])); await lab.run(3000); }
+            if (removed) { await lab.finish(second.start('ដក', (app) => app.removeSingleBarcode(ROW, 'C1'))); await lab.run(3000); }
+            lab.faults = [{ device: 'B', call: leaving, how: 'cut-before' }];
+            const away = second.start('លុប', (app) => app.deleteSingleItem(ROW));
+            await lab.run(12000);
+            const held = lab.books();
+            if (!held.history.length && !held.trash.includes('C2')) between++;
+            await lab.finish(waits);
+            await lab.finish(away);
+            await lab.run(400000);
+            const note = `ការហៅ ${call} · លុបដាច់នៅ ${leaving}`, books = lab.books();
+            must(books, removed ? { daily: [93, 18, 9], monthly: [93, 18, 9] } : { ...MONEY }, lab, note);
+            const rows = [ROOTS.history, ROOTS.trash].flatMap((root) => Object.values((lab!.shop('a').raw(root) || {}) as Record<string, { trashReason?: string; barcodes: Record<string, { code: string; isClosed?: boolean }> }>));
+            const closed = rows.filter((row) => row.trashReason !== 'remove').flatMap((row) => Object.values(row.barcodes)).filter((barcode) => barcode.isClosed).map((barcode) => barcode.code).sort();
+            must(books, { pickup: closed, picked: closed.length }, lab, note);
+            expect(books.collected, note).toEqual(closed);
+            expect(waiting('A'), note).toEqual([]);
+            const told = lab.trace.filter((line) => line.split(' ').slice(1, 3).join(' ') === 'A toast');
+            const undone = told.some((line) => line.includes('ត្រូវបានត្រឡប់ដើមវិញ')), unproven = told.some((line) => line.includes('មិនទាន់បញ្ជាក់ស្ថានភាពនេះ'));
+            if (undone || unproven) refused++;
+            if (undone) expect(told.filter((line) => line.includes('ស្ថានភាពបានរក្សាទុក') || line.includes('មិនទាន់បញ្ជាក់ស្ថានភាពនេះ')), note + ' · សារពីរផ្ទុយគ្នា').toEqual([]);
+            lab.close();
+        }
+        if (backend === 'firebase' || how === 'cut-before') expect(refused, 'ករណីដែលអេក្រង់ប្រាប់ថាមិនបានរក្សាទុក').toBeGreaterThan(0);
+        else expect(refused, 'Supabase ផ្ញើ op ដដែលម្តងទៀត ➜ ដឹងថាចុះរួច').toBe(0);
+        expect(between, 'ករណីដែលកញ្ចប់មិននៅកន្លែងណា').toBeGreaterThan(0);
+    }, LONG);
+
+    /** App របស់ទូរស័ព្ទទី 1 បិទក្រោយបញ្ជីបិទ តែមុនរាប់ «យករួច» · ភ្ញាក់ម្តងទៀតមួយម៉ោងក្រោយ ពេលទូរស័ព្ទទី 2 កំពុងផ្លាស់កញ្ចប់ចូលធុង ➜ ការរង់ចាំរាប់ពីពេលដែលវារកកញ្ចប់មិនឃើញ មិនមែនពីពេលចុចបិទ។ */
+    it.each(Object.keys(CLOSE))('%s ៖ ទូរស័ព្ទទី 1 ភ្ញាក់មួយម៉ោងក្រោយ ហើយកញ្ចប់កំពុងផ្លាស់ចូលធុង', async (close) => {
+        const scene = await prepareScene(backend, TOGGLE, TITLE, script);
+        let between = 0;
+        for (const leaving of every(12)) {
+            lab = fromScene(scene, script, leaving);
+            let first = await lab.open('A');
+            const second = await lab.open('B'), seen: string[] = [];
+            lab.faults = every(12).map((call) => ({ device: 'A', call, how: 'meanwhile' as const, meanwhile: () => { if (!first.dead && closedCodes(lab!).length) first.kill(); } }));
+            await lab.finish(first.start('បិទ', CLOSE[close]));
+            expect([first.dead, closedCodes(lab).length > 0, lab.books().picked], 'លក្ខខណ្ឌមុន ៖ បញ្ជីបិទ តែមិនទាន់រាប់').toEqual([true, true, 0]);
+            await lab.run(3600000);
+            lab.downMs = 6 * 60000;
+            lab.faults = [{ device: 'B', call: leaving, how: 'cut-before' }];
+            const away = second.start('លុប', (app) => app.deleteSingleItem(ROW));
+            await lab.run(20000);
+            const gap = !lab.books().history.length && !lab.books().trash.length;
+            first = await lab.reopen(first);
+            await lab.run(150000);
+            if (gap) { between++; seen.push(...waiting('A')); }
+            await lab.finish(away);
+            await lab.run(600000);
+            const note = `លុបដាច់នៅ ${leaving}`, books = lab.books();
+            must(books, { ...MONEY }, lab, note);
+            expect([...books.history, ...books.trash].sort(), note + ' · barcode មួយនៅកន្លែងតែមួយ').toEqual(['C1', 'C2']);
+            const closed = [ROOTS.history, ROOTS.trash].flatMap((root) => Object.values((lab!.shop('a').raw(root) || {}) as Record<string, { barcodes: Record<string, { code: string; isClosed?: boolean }> }>))
+                .flatMap((row) => Object.values(row.barcodes)).filter((barcode) => barcode.isClosed).map((barcode) => barcode.code).sort();
+            must(books, { pickup: closed, picked: closed.length }, lab, note);
+            expect(books.collected, note).toEqual(closed);
+            expect(waiting('A'), note).toEqual([]);
+            if (gap) expect(seen.length, note + ' · រង់ចាំពេលរកមិនឃើញ').toBeGreaterThan(0);
+            lab.close();
+        }
+        expect(between, 'ករណីដែលកញ្ចប់មិននៅកន្លែងណា').toBeGreaterThan(0);
+    }, LONG);
 });

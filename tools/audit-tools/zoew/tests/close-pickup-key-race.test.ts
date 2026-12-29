@@ -1246,3 +1246,56 @@ it.each([['row', true, PHONE], ['one', true, PHONE], ['row', false, PHONE], ['on
     consistentDay();
     expect(pickup.readPickupJournal()).toEqual([]);
 });
+
+/** ការមើលក្រោយការសរសេរ ឃើញថាថ្ងៃខុសពីជួរ ➜ ការជួសជុលដាច់ខ្សែ ឬ App បិទ ➜ App ដែលបើកវិញត្រូវធ្វើវាឱ្យចប់ (ទោះការសរសេរដំបូងចប់ហើយ)។ */
+async function repairCutAfter(act: () => void, run: () => Promise<any>) {
+    await pickup.capturePickupContext(DAY);
+    let writes = 0, acted = false;
+    lab.txGate = (path: string) => (path === PICKUP + '/' + DAY && ++writes > 2 ? new Promise<void>(() => {}) : null);
+    lab.getGate = (path: string) => { if (path === PICKUP + '/' + DAY && writes === 2 && !acted) { acted = true; act(); } return null; };
+    void run();
+    await sleep(80);
+    expect([acted, writes], 'លក្ខខណ្ឌមុន ៖ ការជួសជុលចាប់ផ្ដើម ហើយដាច់').toEqual([true, 3]);
+    expect(pickup.readPickupJournal().length, 'លក្ខខណ្ឌមុន ៖ កំណត់ត្រានៅសល់').toBe(1);
+    lab.txGate = null;
+    lab.getGate = null;
+}
+const dropKeyLate = (code: string) => {
+    const owners = { ...ownersOf() };
+    delete owners[key(code)];
+    const metadata = pickup.pickupMetadata(dayOf());
+    setAt(PICKUP + '/' + DAY, pickup.buildPickupRecordFromSet(owners, { revision: metadata.revision + 1, epoch: metadata.epoch }));
+};
+
+it.each([['row', ['ZZX0001', 'ZZX0002']], ['one', ['ZZX0001']]])('ការបើកវិញយឺតរបស់ឧបករណ៍ផ្សេងលុប key ក្រោយការបិទ (%s) ហើយការជួសជុលដាច់ ➜ App ដែលបើកវិញដាក់ key មកវិញ', async (mode, counted) => {
+    seedItem('x1', ['ZZX0001', 'ZZX0002'], []);
+    loadViewsFromServer();
+    await repairCutAfter(() => dropKeyLate('ZZX0001'), () => (mode === 'row' ? toggleCloseStatus('x1') : toggleIndividualBarcodeClose('x1', 'ZZX0001')));
+    expect(ownersOf(), 'លក្ខខណ្ឌមុន ៖ key បាត់').toEqual(mode === 'row' ? { [key('ZZX0002')]: PHONE } : {});
+    await restartAndResume();
+    expect(ownersOf()).toEqual(Object.fromEntries((counted as string[]).map((code) => [key(code), PHONE])));
+    consistentDay();
+    expect(pickup.readPickupJournal()).toEqual([]);
+});
+
+it('ការកែលេខ ៖ ឧបករណ៍ផ្សេងដាក់លេខចាស់លើ key ហើយការជួសជុលដាច់ ➜ App ដែលបើកវិញដាក់លេខថ្មី', async () => {
+    seedItem('x2', ['ZZX0101'], ['ZZX0101']);
+    loadViewsFromServer();
+    const metadata = () => pickup.pickupMetadata(dayOf());
+    await repairCutAfter(() => setAt(PICKUP + '/' + DAY, pickup.buildPickupRecordFromSet({ [key('ZZX0101')]: PHONE }, { revision: metadata().revision + 1, epoch: metadata().epoch })), () => editPhone('x2', OTHER_PHONE));
+    expect([getAt(HISTORY + '/x2').phone, ownersOf()], 'លក្ខខណ្ឌមុន').toEqual([OTHER_PHONE, { [key('ZZX0101')]: PHONE }]);
+    await restartAndResume();
+    expect(ownersOf()).toEqual({ [key('ZZX0101')]: OTHER_PHONE });
+    consistentDay();
+    expect(pickup.readPickupJournal()).toEqual([]);
+});
+
+it('ការជួសជុលដាច់ រួច Reset ➜ App ដែលបើកវិញមិននាំ key ចាស់មកវិញ', async () => {
+    seedItem('x3', ['ZZX0201'], []);
+    loadViewsFromServer();
+    await repairCutAfter(() => dropKeyLate('ZZX0201'), () => toggleCloseStatus('x3'));
+    resetOnOtherDevice();
+    await restartAndResume();
+    expect(ownersOf()).toEqual({});
+    expect(pickup.readPickupJournal()).toEqual([]);
+});

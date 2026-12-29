@@ -10,7 +10,7 @@ import { formatScanStamp, getFormattedDate } from '../core/timezone';
 import { applyBarcodeCloseState, claimBarcodeCloser, barcodeEntriesOf, barcodeSignBasis, barcodeSignIdentity, barcodeZtoSigned, ensureBarcodeArrayForItem, latestBarcodeCloseStamp, itemHasRestoreMarkers, settleRemovedRow, settleRowCloseState, stampBarcodeCloser, stampTrashPolicy, stripHistoryOnlyMarkers, recalcItemMoneyFromBarcodes } from '../domain/barcode';
 import { collectedMarksFor, healPickupKeysLeftRow, holdCollectedSettle, markCollectedRevenue, reapplyPickupMarks, reconcileCollectedHistory, revertPickupMarks } from '../domain/collected';
 import { capturePickupContext, getPickupPhoneKey, markPickupBarcodes, pickupBarcodeKey, pickupIntentTracker, preparePickupClose, failPickupClose } from '../domain/pickup';
-import { beginTrashClaim, claimTrashBarcodes, trashClaimOwned } from '../domain/trash-claim';
+import { beginTrashClaim, claimTrashBarcodes, trashClaimOwned, trashMoveWitness } from '../domain/trash-claim';
 import { clearScannedRemovalInFlight } from './scan-remove';
 import { TRASH_WRITE_SLOW_NOTICE_MS } from '../domain/time-limits';
 import { armLateCommit, dbOp, dbOpStalled, notifyIfSlow, retryAsync, viewListModalShowing } from '../services/network';
@@ -33,18 +33,18 @@ import type { PickupApplied, PickupContext, PickupMark } from '../domain/statist
 import type { BackendDatabase, BackendSdk, BackendTransactionResult } from '../services/backend-types';
 import type { TrashGenerationOwner } from '../services/trash-generation';
 import type { CleanupOperation, CleanupJournalEntry } from '../domain/cleanup-types';
-import { cleanupInFlight, beginCleanupOperation, releaseCleanupOperation, CLEANUP_STAGE_MOVED, CLEANUP_STAGE_FLIP, CLEANUP_STAGE_COLLECTED, markCleanupJournalStage, patchCleanupJournalEntry, clearCleanupJournalEntry, holdCleanupJournalLive } from '../domain/cleanup-journal';
+import { cleanupInFlight, beginCleanupOperation, releaseCleanupOperation, CLEANUP_STAGE_MOVED, CLEANUP_STAGE_FLIP, CLEANUP_STAGE_COLLECTED, markCleanupJournalStage, patchCleanupJournalEntry, clearCleanupJournalEntry, holdCleanupJournalLive, cleanupClaimJournaled } from '../domain/cleanup-journal';
 import { deductCleanupRevenue, settleCleanupDeduction } from '../domain/cleanup-ledger';
 import { restoreClaimedItemToScanHistory, awaitReturnedItem, prepareCleanupTrashGeneration, claimCleanupTrashSlot, trashSendTracker, prepareCleanupClaim } from '../domain/cleanup-trash-slot';
 import { remarkCleanupCollectedKept } from '../domain/cleanup-collected';
 import { cleanupAdmissionMatches, cleanupPartialTrashId } from '../domain/cleanup-row';
 import { quietFailure, quietly } from '../core/quiet';
 import { failureOf, must } from '../core/check';
-import { CLOSE_REVERTED_TEXT } from './money-messages';
+import { CLOSE_REVERTED_TEXT, CLOSE_UNPROVEN_TEXT } from './money-messages';
 
 type RowFailure = { message?: string; txOutcome?: unknown; trashNotSent?: unknown } | null | undefined;
 type RowResult = BackendTransactionResult<ParcelRow> | null | undefined;
-type RowUpdater = { (current: ParcelRow | null): ParcelRow | null | undefined; txOutcomeWitness?: (server: ParcelRow | null) => 'applied' | 'not-applied' };
+type RowUpdater = { (current: ParcelRow | null): ParcelRow | null | undefined; txOutcomeWitness?: (server: ParcelRow | null) => 'applied' | 'not-applied' | 'unknown' };
 type RemovalTrash = DeletedParcelRow & { id: string };
 type RemovalClaim = ReturnType<typeof beginTrashClaim>;
 type RemovalClock = ReturnType<typeof captureClockOperation>;
@@ -167,7 +167,7 @@ function openRemoval(itemId: string, barcodeCode: string, removeClock: RemovalCl
     const removeGeneration = firebaseState.authGeneration;
     const removeMode = getManualZtoTrashMode();
     const removeIsCurrent = () => trashGenerationOwnerCurrent(generationOwner) && firebaseState.db === removeDb && firebaseState.authGeneration === removeGeneration;
-    const trashClaim = beginTrashClaim(itemId);
+    const trashClaim = beginTrashClaim(itemId, cleanupClaimJournaled);
     return {
         itemId, barcodeCode, removeClock, confirmedScanToken, generationOwner, removeDb, removeMode, removeIsCurrent,
         trashClaim, claimToken: trashClaim.token, settleClaim: trashClaim.settle,
@@ -212,7 +212,6 @@ function takeBarcodeFromRow(removal: Removal, currentItem: ParcelRow | null | un
 }
 
 function removalUpdaterOf(removal: Removal) {
-    const { barcodeCode, claimToken } = removal;
     const durableRemoveUpdater: RowUpdater = (currentItem) => {
         if (!removal.removeIsCurrent()) return;
         if (!removal.removeClock.current()) { removal.claimedBarcode = null; removal.claimedWhole = null; return; }
@@ -220,8 +219,7 @@ function removalUpdaterOf(removal: Removal) {
         const next = takeBarcodeFromRow(removal, currentItem);
         return next;
     };
-    durableRemoveUpdater.txOutcomeWitness = (server) => (barcodeEntriesOf(server && server.barcodes)
-        .some(({ barcode }) => barcode && barcode.code === barcodeCode && barcode.trashClaim === claimToken) ? 'not-applied' : 'applied');
+    durableRemoveUpdater.txOutcomeWitness = trashMoveWitness(removal.claimToken, () => [removal.claimedBarcode]);
     return durableRemoveUpdater;
 }
 
@@ -317,7 +315,7 @@ function saveRemovalTrash(removal: Removal, itemToTrash: RemovalTrash, trashWrit
 
 async function finishRemoval(removal: Removal, result: RowResult, late: boolean) {
     const { itemId, barcodeCode, removeIsCurrent, removeDb, settleClaim } = removal;
-    settleClaim(!!(result && result.committed && removal.claimedBarcode));
+    if (result && result.committed && removal.claimedBarcode) settleClaim(true);
     if (!removeIsCurrent()) {
         if (removal.claimedBarcode) noteRemoveSessionSwitch(removal, removal.preparedEntry && removal.preparedEntry.trashItem.id);
         return 'stale';
@@ -358,7 +356,7 @@ async function finishRemoval(removal: Removal, result: RowResult, late: boolean)
             const deduction = await deductCleanupRevenue(itemId, itemToTrash, revenue);
             if (deduction !== 'deducted' || !removeIsCurrent()) return 'pending';
             markCleanupJournalStage(itemToTrash.id, CLEANUP_STAGE_FLIP, itemToTrash);
-            if (!(await settleCleanupDeduction(itemId, itemToTrash, revenue, false))) return 'pending';
+            if (!(await settleCleanupDeduction(itemToTrash))) return 'pending';
         }
         const needsCollectedCheck = !!removal.claimedBarcode.isClosed;
         if (collectedSaved === true && pickupSaved === true) {
@@ -386,11 +384,11 @@ function armLateRemoval(removal: Removal, removeTx: Promise<BackendTransactionRe
         try {
             await finishRemoval(removal, late, true);
         } finally {
+            settleClaim(false);
             releaseRemoval(removal);
             if (confirmedScanToken) clearScannedRemovalInFlight(itemId, barcodeCode, confirmedScanToken);
         }
     }, (lateErr, lateResult) => {
-        settleClaim(false);
         try {
             if (!removeIsCurrent()) return;
             if ((lateErr && lateErr.txOutcome === 'not-applied' || !lateErr && lateResult?.committed === false) && removal.preparedEntry) clearCleanupJournalEntry(removal.preparedEntry.trashItem.id, removal.preparedEntry.trashItem);
@@ -400,6 +398,7 @@ function armLateRemoval(removal: Removal, removeTx: Promise<BackendTransactionRe
                 : `⚠️ ដកកញ្ចប់ (${barcodeCode}) មិនបានជោគជ័យ! គ្មានការដកដែលបានបញ្ជាក់ទេ — សូម Sync រួចសាកល្បងម្តងទៀត។`);
             if (lateErr && window.ZoeErrors) ZoeErrors.capture(lateErr, { zone: 'money', context: 'removeSingleBarcode late transaction failed', itemId });
         } finally {
+            settleClaim(false);
             releaseRemoval(removal);
             if (confirmedScanToken) clearScannedRemovalInFlight(itemId, barcodeCode, confirmedScanToken);
         }
@@ -440,7 +439,7 @@ export async function removeSingleBarcode(itemId: string, barcodeCode: string, _
     const { trashClaim, claimToken, settleClaim, removeIsCurrent, generationOwner, removeMode } = removal;
     let pendingRemoval = false;
     try {
-        removal.operation = beginCleanupOperation(itemId);
+        removal.operation = beginCleanupOperation(itemId, claimToken);
         await trashClaim.start();
         removal.removalPickupContext = await capturePickupContext(must(item, 'item').scanDate || getFormattedDate());
         if (!removeIsCurrent()) return 'stale';
@@ -624,7 +623,7 @@ export async function applyBarcodeCloseChange(itemId: string, barcodeCode: strin
             }
         }
         if (pickupApplied) {
-            const reverted = revertPickupMarks(pickupApplied, null, true);
+            const reverted = revertPickupMarks(pickupApplied);
             pickupJournal.note(reverted);
             pickupApplied = null;
         }
@@ -661,7 +660,7 @@ export async function applyBarcodeCloseChange(itemId: string, barcodeCode: strin
     const releaseSettle = desiredClosed ? holdCollectedSettle(itemId) : () => {};
     const healCollectedAfterFailure = (error: { txOutcome?: unknown } | null | undefined) => {
         if (!error || error.txOutcome === 'not-applied' || !closeIsCurrent()) { releaseSettle(); return undefined; }
-        const healed = reconcileCollectedHistory(itemId, [pickupBarcodeKey(barcodeCode)].filter(Boolean));
+        const healed = reconcileCollectedHistory(itemId, [pickupBarcodeKey(barcodeCode)].filter(Boolean), undefined, undefined, true);
         void healed.finally(releaseSettle);
         return healed;
     };
@@ -739,9 +738,8 @@ export async function applyBarcodeCloseChange(itemId: string, barcodeCode: strin
             if (lateResult) return settleBarcodeClose(lateResult, true);
             if (!closeIsCurrent()) { releaseSettle(); pickupJournal.finish(); return; }
             revertBarcodeCloseLocally();
-            if (lateErr?.txOutcome === 'not-applied') pickupJournal.cancel();
-            pickupJournal.finish(healCollectedAfterFailure(lateErr));
-            showToast(`⚠️ បរាជ័យក្នុងការ Save ស្ថានភាព (${barcodeCode}) ទៅ Firebase! ស្ថានភាពត្រូវបានត្រឡប់ដើមវិញ។`);
+            showToast(failPickupClose(pickupJournal, lateErr, healCollectedAfterFailure)
+                ? `⚠️ បរាជ័យក្នុងការ Save ស្ថានភាព (${barcodeCode}) ទៅ Firebase! ស្ថានភាពត្រូវបានត្រឡប់ដើមវិញ។` : CLOSE_UNPROVEN_TEXT);
             if (lateErr && window.ZoeErrors) ZoeErrors.capture(lateErr, { zone: 'money', context: 'toggleIndividualBarcodeClose late transaction failed' });
         }, 'toggleIndividualBarcodeClose')) {
             showToast(`⏳ បណ្តាញឆ្លើយមិនចេញ — ស្ថានភាព (${barcodeCode}) នឹងធ្វើបច្ចុប្បន្នភាពពេលបណ្តាញត្រឡប់មកវិញ។`);
@@ -750,8 +748,7 @@ export async function applyBarcodeCloseChange(itemId: string, barcodeCode: strin
         console.error("Error toggling barcode close: ", error);
         if (window.ZoeErrors) ZoeErrors.capture(error, { zone: 'money', context: "Error toggling barcode close: " });
         revertBarcodeCloseLocally();
-        failPickupClose(pickupJournal, error as RowFailure, healCollectedAfterFailure);
-        showToast(CLOSE_REVERTED_TEXT);
+        showToast(failPickupClose(pickupJournal, error as RowFailure, healCollectedAfterFailure) ? CLOSE_REVERTED_TEXT : CLOSE_UNPROVEN_TEXT);
         return false;
     }
 }

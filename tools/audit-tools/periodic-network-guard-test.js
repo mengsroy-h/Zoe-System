@@ -178,6 +178,7 @@ const SEAT_ENROLLMENT_DECL = (source.match(/(?:^|\n)[ \t]*(let seatEnrollmentOpe
                 + '\nthis.sessionCheck = runSessionExpiryCheck;'
                 + ' this.activate = submitActivationKey;'
                 + ' this.flag = () => sessionExpiryCheck;', armCtx);
+            require('./app-sandbox.cjs').completeSandbox(armCtx, ROOT);
 
             // probe ទិសផ្ទុយ ៖ ខណៈ `'pending'` ច្រកទ្វារ **ត្រូវ** ទប់ (ការរចនា)
             await armCtx.sessionCheck();
@@ -270,6 +271,7 @@ const SEAT_ENROLLMENT_DECL = (source.match(/(?:^|\n)[ \t]*(let seatEnrollmentOpe
         vm.runInContext(authRuntime.code, context);
         authRuntime.seed(context, fixtureConfig);
         vm.runInContext('let licenseRecheckInFlight = false;\n' + PENDING_ACTIVATION_DECL + '\n' + SEAT_ENROLLMENT_DECL + '\n' + activationFunctions, context);
+        require('./app-sandbox.cjs').completeSandbox(context, ROOT);
         return { context, effects, reads, activations, timers, element };
     }
     const changes = {

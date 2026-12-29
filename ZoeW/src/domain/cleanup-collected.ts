@@ -1,14 +1,12 @@
-import type { CleanupTrash, CleanupOwner, CleanupJournalRecord, CleanupCurrent, CleanupCollected, CleanupRow, CleanupPickupContext } from './cleanup-types';
+import type { CleanupTrash, CleanupJournalRecord, CleanupCurrent, CleanupCollected, CleanupRow, CleanupPickupContext } from './cleanup-types';
 import type { BackendDatabase, BackendSnapshot } from '../services/backend-types';
 import type { TrashConsumption } from './trash-generation';
 import type { ParcelRow, DeletedParcelRow } from './parcel';
 import { firebaseState, dataState } from '../core/state';
-import { captureTrashGenerationOwner, trashGenerationOwnerCurrent } from '../services/trash-generation';
-import { cleanupCollectedRestoreProven, claimCleanupTrashSlot } from './cleanup-trash-slot';
-import { dbOp, retryAsync } from '../services/network';
-import { trashGenerationOf } from './trash-generation';
+import { captureTrashGenerationOwner } from '../services/trash-generation';
+import { cleanupCollectedRestoreProven } from './cleanup-trash-slot';
+import { dbOp } from '../services/network';
 import { DB_LISTENER_KEY_HISTORY, DB_LISTENER_KEY_DELETED } from '../core/text';
-import { captureConnectionOperation } from '../services/connection-flow';
 import { barcodeEntriesOf, restorePendingCode } from './barcode';
 import { trashReasonOf } from './trash-reason';
 import { patchCleanupJournalEntry, cleanupJournalScopeMismatch, readCleanupJournal, cleanupJournalClaimMatches, clearCleanupJournalEntry, CLEANUP_STAGE_COLLECTED, CLEANUP_LEDGER_RETRY_MAX } from './cleanup-journal';
@@ -16,8 +14,9 @@ import { capturePickupContext, pickupContextIsCurrent, pickupBarcodeKey, getPick
 import type { CollectedMark } from './statistics';
 import { collectedMarksFor, markCollectedRevenue, collectedRetentionCutoffKey, collectedDayOfStamp, reconcileCollectedHistory } from './collected';
 import { getServerClockBounds, getServerNow } from '../core/clock';
-import { trashSlotSharesClaim, cleanupTrashLifecycleMatches, cleanupBarcodesBackInHistory, cleanupScanDateOf, cleanupDropsMirror } from './cleanup-row';
+import { trashSlotSharesClaim, cleanupScanDateOf, cleanupDropsMirror } from './cleanup-row';
 import { dbListenerViewIsStale } from '../services/listener-health';
+import { readRestoreServerNode } from '../services/server-node';
 
 export async function cleanupHistoryForRecovery(sourceId: unknown, trashItem?: CleanupTrash | null, db?: BackendDatabase | null, restoreReceipt?: TrashConsumption): Promise<ParcelRow[] | null> {
     if (typeof sourceId !== 'string' || !/^[a-zA-Z0-9_-]+$/.test(sourceId)) return null;
@@ -33,23 +32,18 @@ export async function cleanupHistoryForRecovery(sourceId: unknown, trashItem?: C
         return Object.entries(proof.history).map(([id, value]) => ({ ...value, id }));
     }
     try {
-        const readNode = <T>(path: string): Promise<BackendSnapshot<T>> => {
-            const recoverySdk = firebaseState.fb;
-            if (!recoverySdk || !recoveryDatabase) throw new TypeError('CLEANUP_HISTORY_BACKEND_MISSING');
-            return dbOp(recoverySdk.get(recoverySdk.ref<T>(recoveryDatabase, path)));
-        };
-        const snap = await readNode<ParcelRow>(`zoew_scan_history_cod_dod/${sourceId}`);
+        const recoverySdk = firebaseState.fb;
+        if (!recoverySdk || !recoveryDatabase) throw new TypeError('CLEANUP_HISTORY_BACKEND_MISSING');
+        const readNode = <T>(path: string) => readRestoreServerNode<T>(recoverySdk, recoveryDatabase, path);
+        const source = await readNode<ParcelRow>(`zoew_scan_history_cod_dod/${sourceId}`);
         if (!current()) return null;
-        const source = snap.exists() ? snap.val() : null;
         const fresh = new Map<string | undefined, ParcelRow | null>([[sourceId, source]]);
         if (trashItem && typeof trashItem.id === 'string' && /^[a-zA-Z0-9_-]+$/.test(trashItem.id) && !trashSlotSharesClaim(source, trashItem)) {
-            const finalSnap = await readNode<{ targetId?: unknown }>(`zoew_restore_finalizations/${trashItem.id}`);
+            const targetId = (await readNode<{ targetId?: unknown }>(`zoew_restore_finalizations/${trashItem.id}`))?.targetId;
             if (!current()) return null;
-            const targetId = finalSnap.exists() ? finalSnap.val()?.targetId : null;
             if (typeof targetId === 'string' && /^[a-zA-Z0-9_-]+$/.test(targetId)) {
-                const target = await readNode<ParcelRow>(`zoew_scan_history_cod_dod/${targetId}`);
+                fresh.set(targetId, await readNode<ParcelRow>(`zoew_scan_history_cod_dod/${targetId}`));
                 if (!current()) return null;
-                fresh.set(targetId, target.exists() ? target.val() : null);
             }
         }
         const history = dataState.scanHistory.filter((item) => item && !fresh.has(item.id));
@@ -57,42 +51,6 @@ export async function cleanupHistoryForRecovery(sourceId: unknown, trashItem?: C
         return history;
     } catch (readErr) {
         return null;
-    }
-}
-
-export async function resolveCleanupSlot(trashItem: CleanupTrash, sourceId?: string, owner: CleanupOwner = captureTrashGenerationOwner()): Promise<'wait' | 'ours' | 'elsewhere' | 'claimed'> {
-    if (!owner) return 'wait';
-    const slotDb = owner.db;
-    const slotIsCurrent = () => trashGenerationOwnerCurrent(owner);
-    let existing = null;
-    try {
-        const snap = await dbOp(owner.sdk.get(owner.sdk.ref(slotDb, `zoew_recently_deleted_cod_dod/${trashItem.id}`)));
-        existing = snap.exists() ? snap.val() : null;
-    } catch (readErr) {
-        return 'wait';
-    }
-    if (!slotIsCurrent()) return 'wait';
-    if (!existing && trashGenerationOf(trashItem) === 0) return 'wait';
-    if (existing && cleanupTrashLifecycleMatches(existing, trashItem)) return 'ours';
-    if (existing && existing.deletedAt === trashItem.deletedAt) return 'wait';
-    if (existing && trashSlotSharesClaim(existing, trashItem)) return 'elsewhere';
-    if (dbListenerViewIsStale(DB_LISTENER_KEY_HISTORY) || dbListenerViewIsStale(DB_LISTENER_KEY_DELETED)) return 'wait';
-    let history: ParcelRow[] | null = dataState.scanHistory;
-    if (sourceId !== undefined) {
-        history = await cleanupHistoryForRecovery(sourceId, trashItem, slotDb);
-        if (!history || !slotIsCurrent()) return 'wait';
-    }
-    if (history.some((item) => item && trashSlotSharesClaim(item, trashItem))) return 'elsewhere';
-    if (dataState.deletedItems.some((item) => item && item.id !== trashItem.id && trashSlotSharesClaim(item, trashItem))) return 'elsewhere';
-    const back = cleanupBarcodesBackInHistory(trashItem, history);
-    if (back === null) return 'wait';
-    if (back) return 'elsewhere';
-    try {
-        const claimed = await retryAsync(() => (slotIsCurrent() ? claimCleanupTrashSlot(trashItem, undefined, undefined, owner) : Promise.reject(Object.assign(new Error('Cleanup session changed'), { noRetry: true }))), 3, 1500, captureConnectionOperation());
-        if (!slotIsCurrent()) return 'wait';
-        return claimed ? 'claimed' : 'elsewhere';
-    } catch (claimErr) {
-        return 'wait';
     }
 }
 

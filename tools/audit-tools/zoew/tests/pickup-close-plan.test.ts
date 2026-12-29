@@ -800,8 +800,9 @@ it.each(['rollback', 'reset', 'context'])('original abort ជាមួយ %s ម
             if (historyAborted && kind === 'rollback') throw new Error('rollback unavailable');
             return transact(ref, updater);
         }
-        expect(updater(get(ref.path))).toBeDefined(); delete tree[HISTORY].target;
-        expect(updater(null)).toBeUndefined(); historyAborted = true;
+        expect(updater(get(ref.path))).toBeDefined();
+        tree.zoew_recently_deleted_cod_dod = { deleted: { ...clone(tree[HISTORY].target), trashReason: 'delete', isFromDeletion: true } };
+        delete tree[HISTORY].target; expect(updater(null)).toBeUndefined(); historyAborted = true;
         if (kind === 'reset') tree[PICKUP][DAY] = pickupResetRecord(tree[PICKUP][DAY]);
         if (kind === 'context') firebaseState.authGeneration++;
         return { committed: false, snapshot: { val: () => null } };

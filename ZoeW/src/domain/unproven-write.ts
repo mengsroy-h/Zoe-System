@@ -26,7 +26,7 @@ function ledgerEventOwner(ops: WriteOp[], intent: Fields): UnprovenWriteOwner {
     const op = ops.length === 1 ? ops[0] : null;
     const daily = intent.bucket === 'daily';
     return pathOf(op) === (daily ? DAILY_ROOT + '/' + intent.key : MONTHLY_ROOT) && op?.k === 'cas' && intent.kind === 'ledger-event' && (daily || intent.bucket === 'monthly')
-        && intent.token === ledgerEventToken(intent.trashId, intent.at, intent.mode === 'undo' ? 'u' : 'd')
+        && intent.token === ledgerEventToken(intent.trashId, intent.at, 'd')
         && ledgerJournalRecord(op.v, intent)?.op === intent.token ? 'cleanup' : '';
 }
 
@@ -67,7 +67,6 @@ export function unprovenWriteOwner(ops: unknown, intent?: unknown): UnprovenWrit
     const first = rows.find((op) => op.p[0] === HISTORY_ROOT || op.p[0] === TRASH_ROOT);
     const itemId = first ? first.p[1] : '';
     const trashed = put(TRASH_ROOT + '/' + itemId);
-    if (rows.length === 1 && plain(trashed) && trashed.id === itemId) return 'cleanup';
     const cleared = put('zoew_clear_history_finalizations/' + itemId);
     if (rows.length === 3 && plain(cleared) && typeof cleared.token === 'string' && plain(trashed) && put(HISTORY_ROOT + '/' + itemId) === null) return 'clear';
     return put(HISTORY_ROOT + '/' + itemId + '/pricePending/phase') === 'history'

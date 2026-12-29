@@ -1,5 +1,6 @@
 import { acceptFixtureSession } from './helpers/accepted-session';
 import { cleanupServerRead } from './helpers/cleanup-server-read';
+import { resumeAfterHold } from './helpers/cleanup-hold';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { dataState, firebaseState, uiState } from '../../../../ZoeW/src/core/state';
 import { getServerNow } from '../../../../ZoeW/src/core/clock';
@@ -131,7 +132,8 @@ function install(reason: 'abandon' | 'close', occupant: 'delete' | 'returned' | 
         [HISTORY]: { [ID]: clone(item) },
         [TRASH]: { [ID]: clone(old) },
         [DAILY]: { [DAY]: { codDollar: 100, dodDollar: 0, totalCount: 10 } },
-        [MONTHLY]: { [MONTH]: { codDollar: 100, dodDollar: 0, totalCount: 10 } }
+        [MONTHLY]: { [MONTH]: { codDollar: 100, dodDollar: 0, totalCount: 10 } },
+        zoew_barcode_registry: { A: true, C: true }
     };
     const options = { databaseURL: FIREBASE_HOST };
     firebaseState.db = { name: 'test-db', app: { options } } as any;
@@ -266,7 +268,7 @@ describe('cleanup of an item recreated under an id whose trash slot holds anothe
             expect(readCleanupJournal()).toHaveLength(1);
             return;
         }
-        expect(await resumeCleanupJournalEntry(trashItem.id)).toBe('restored');
+        expect(await resumeAfterHold(trashItem.id)).toBe('restored');
         await flush();
         const copies = trashCopiesOf('C');
         expect(copies.length).toBe(1);
@@ -299,7 +301,7 @@ describe('cleanup of an item recreated under an id whose trash slot holds anothe
             expect(readCleanupJournal()).toHaveLength(1);
             return;
         }
-        expect(await resumeCleanupJournalEntry(trashItem.id)).toBe('restored');
+        expect(await resumeAfterHold(trashItem.id)).toBe('restored');
         await flush();
         expect(trashCopiesOf('C').length).toBe(1);
         expect(trashCopiesOf('C')[0].barcodes[0].isDeducted).toBe(true);

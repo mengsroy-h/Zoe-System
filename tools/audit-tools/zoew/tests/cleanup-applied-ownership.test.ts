@@ -1,6 +1,8 @@
 import { setPartialBackendFixtureValue } from './helpers/backend-fixture';
 import { acceptFixtureSession } from './helpers/accepted-session';
 import { cleanupServerRead } from './helpers/cleanup-server-read';
+import { resumeAfterHold } from './helpers/cleanup-hold';
+import { canonicalBarcodeRegistryKey } from '../../../../ZoeW/src/domain/barcode-key';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { dataState, firebaseState, uiState, ztoState } from '../../../../ZoeW/src/core/state';
 import { getServerNow, resetServerClock } from '../../../../ZoeW/src/core/clock';
@@ -382,7 +384,10 @@ describe('automatic cleanup whose claim reply was lost (txOutcome applied) decid
         setAt(HISTORY + '/' + ID, null);
         dataState.scanHistory = [];
         slotEntry(item, generation);
-        expect(await resumeCleanupJournalEntry(ID)).toBe(generation === 1 ? 'restored' : '');
+        if (generation === 1) {
+            setAt('zoew_barcode_registry/' + canonicalBarcodeRegistryKey(item.barcodes[0].code), true);
+            expect(await resumeAfterHold(ID)).toBe('restored');
+        } else expect(await resumeCleanupJournalEntry(ID)).toBe('');
         await flush();
         if (generation === 1) expect(getAt(TRASH + '/' + ID).barcodes[0].isDeducted).toBe(true);
         else expect(getAt(TRASH + '/' + ID)).toBeNull();

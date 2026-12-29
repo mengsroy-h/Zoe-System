@@ -8,6 +8,7 @@ async function cleanupPurgeOwnerContract(source, currentSource) {
     let calls = 0;
     let settled = 0;
     let released = 0;
+    let counted = 0;
     let lease = true;
     let trusted = true;
     let now = 10000;
@@ -33,6 +34,13 @@ async function cleanupPurgeOwnerContract(source, currentSource) {
         purgeDeductionWaitKey: () => 'checker-purge',
         releaseCleanupLedgerKeys: async () => { released++; },
         settlePurgeDeduction: async (_candidate, _owner, current) => { settled++; probe(current); return '2026-09-22'; },
+        // «យករួច» របស់ច្បាប់ចម្លងត្រូវបញ្ជាក់មុនវាបាត់ (`settlePickupBeforeMove`) ⛔ ក្រោយលុបចោលគ្មានអ្វីបញ្ជាក់ទៀតទេ។
+        settlePickupBeforeMove: async (candidate, current) => {
+            counted++;
+            if (calls || JSON.stringify(candidate) !== JSON.stringify(item)) valid = false;
+            probe(current);
+            return true;
+        },
         purgeTrashWithRegistry: async (candidate, current) => {
             calls++;
             if (JSON.stringify(candidate) !== JSON.stringify(item)) valid = false;
@@ -77,7 +85,7 @@ async function cleanupPurgeOwnerContract(source, currentSource) {
         vm.createContext(context);
         const work = vm.runInContext(currentSource + '\n' + source + '\nrunAutomaticDeletedCleanup();', context, { timeout: 1000 });
         const completed = await Promise.race([Promise.resolve(work).then(() => true), new Promise(resolve => { timer = setTimeout(() => resolve(false), 1000); })]);
-        return completed && valid && calls === 2 && settled === 1 && released === 0
+        return completed && valid && calls === 2 && settled === 1 && released === 0 && counted === 1
             && data.deletedItems.length === 0 && !data.deletedCleanupInFlight && context.deletedCleanupOwner === null;
     } catch (_) { return false; }
     finally { clearTimeout(timer); }

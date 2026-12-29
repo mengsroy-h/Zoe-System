@@ -209,7 +209,7 @@ const deleteFn = sliceFn(APP, 'deleteSingleItem');
 const queuePatchFn = sliceFn(APP, 'queueHistoryPatchRetry');
 const flushPatchFn = sliceFn(APP, 'flushPendingHistoryPatches');
 const saveHistoryFn = sliceFn(APP, 'saveSingleHistoryItemToFirebase');
-const saveTrashFn = sliceFn(APP, 'saveSingleDeletedItemToFirebase');
+const trashSlotFn = sliceFn(APP, 'claimCleanupTrashSlot');
 
 ok('អត្រាប្រាក់៖ success ចងក្រោយ dbOp និងមាន late-write outcome',
     /^\s*async function saveExchangeRate/.test(rateFn) && /await dbOp\(/.test(rateFn) && /armLateWrite\(/.test(rateFn));
@@ -242,9 +242,9 @@ ok('លុបកញ្ចប់៖ outer failure មិនអះអាង rollba
     /មិនអាចបញ្ជាក់ថាទិន្នន័យបានផ្លាស់ប្តូរឡើយ/.test(deleteFn));
 ok('offline call-mark៖ queue រក្សា success toast រហូតដល់ reconnect commit',
     /successToast/.test(queuePatchFn) && /entry\.successToast[\s\S]*showToast/.test(flushPatchFn));
-ok('history/trash helper៖ ref អវត្តមានត្រូវ reject មិនមែន resolve ជោគជ័យ',
+ok('history/trash helper៖ ref ឬម្ចាស់វគ្គអវត្តមានត្រូវ reject មិនមែន resolve ជោគជ័យ',
     /!dbRefHistory[\s\S]{0,180}Promise\.reject/.test(saveHistoryFn) &&
-    /!dbRefDeleted[\s\S]{0,180}Promise\.reject/.test(saveTrashFn));
+    /if \(!owner \|\| admission !== 'ok'\) throw /.test(trashSlotFn));
 
 async function runRateSessionChecks() {
     const names = ['saveExchangeRate', 'dbOp', 'dbOpStalled', 'withTimeout', 'armLateWrite'];

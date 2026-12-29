@@ -13,7 +13,7 @@ const APPS = ['ZoeW'];
 
 const MEMORY_ARRAYS = ['scanHistory', 'deletedItems'];
 
-const HISTORY_SINKS = ['saveSingleHistoryItemToFirebase', 'saveSingleDeletedItemToFirebase', 'claimCleanupTrashSlot'];
+const HISTORY_SINKS = ['saveSingleHistoryItemToFirebase', 'claimCleanupTrashSlot'];
 
 const WRITE_PATHS = ['zoew_scan_history_cod_dod', 'zoew_recently_deleted_cod_dod'];
 

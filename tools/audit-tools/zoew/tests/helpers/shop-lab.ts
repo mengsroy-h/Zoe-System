@@ -5,6 +5,7 @@
  *     ខ្សែដាច់ ➜ transaction ដែលផ្ញើរួច = «disconnect» · set/update/get ផ្ញើម្តងទៀតពេលខ្សែមកវិញ (ដូច SDK ពិត)។
  *   · Supabase ៖ `createSupabaseSdk` ពិត លើ transport ក្លែង · RPC មាន op id ដូច server ពិត (ផ្ញើពីរដង = អនុវត្តម្តង)។
  *     `zoe_scan_commit_v3` (ស្កេនចូល) ធ្វើតាមជំហាន 1–6 នៃ `private.zoe_scan_commit_item_v1` សម្រាប់កញ្ចប់មិនទាន់យក · ជំហានណាធ្លាក់ = ត្រឡប់ទាំងអស់។
+ *     លុបចោលពិត និងសម្អាត «យករួច» ➜ `shop-lab-rpc.ts`។
  *   · ការសរសេរទាំងអស់ឆ្លង `firebase-database.rules.json` ពិត (ប្រភពច្បាប់របស់ backend ទាំងពីរ)។
  * ⛔ ម៉ាស៊ីនវាយតម្លៃច្បាប់ខាងក្រោមជាការធ្វើត្រាប់ ➜ ច្បាប់ពិតវាស់លើ emulator និង PostgreSQL ក្នុង `tools/audit-tools/emu/`។
  */
@@ -13,6 +14,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import vm from 'node:vm';
+import { ServerRefusal, cleanupPickup, purge } from './shop-lab-rpc';
 
 export type Backend = 'firebase' | 'supabase';
 export type FaultKind = 'cut-before' | 'cut-after' | 'close-before' | 'close-after' | 'project' | 'account' | 'meanwhile';
@@ -26,7 +28,13 @@ export const LAB_DAY = '2026-09-20';
 
 const REPO = path.resolve(__dirname, '../../../../..');
 const clone = (value: Json) => value === undefined ? undefined : JSON.parse(JSON.stringify(value));
-const rng = (seed: number) => () => ((seed = Math.imul(seed ^ seed >>> 15, 1 | seed)) ^ (seed += Math.imul(seed ^ seed >>> 7, 61 | seed)), ((seed ^ seed >>> 14) >>> 0) / 4294967296);
+/** mulberry32 ៖ សភាពជាលេខរាប់ ➜ លំដាប់នៃទូរស័ព្ទពីរមិនរួមគ្នា (រួមគ្នា ➜ op id ដូចគ្នា ហើយ Server ឆ្លើយ «ធ្លាប់ទទួល» ចំពោះការងារផ្សេង)។ */
+const rng = (seed: number) => () => {
+    seed = seed + 0x6D2B79F5 | 0;
+    let mixed = Math.imul(seed ^ seed >>> 15, 1 | seed);
+    mixed = mixed + Math.imul(mixed ^ mixed >>> 7, 61 | mixed) ^ mixed;
+    return ((mixed ^ mixed >>> 14) >>> 0) / 4294967296;
+};
 const segments = (at: string) => String(at || '').split('/').filter(Boolean);
 const dig = (node: Json, segs: string[]): Json => segs.reduce((value, key) => value && typeof value === 'object' && Object.hasOwn(value, key) ? value[key] : null, node);
 
@@ -155,11 +163,15 @@ export class Shop {
 
 const ENTRY = `import { connectAppCalls } from './src/app/lifecycle/app-calls'; connectAppCalls();
 export * from './src/core/state'; export { getServerNow } from './src/core/clock'; export { liveShopScope } from './src/core/shop-scope';
-export { initFirebase } from './src/services/firebase-init'; export { performLogin } from './src/features/auth'; export { executeRestoreItem, restoreInFlight } from './src/features/restore';
-export { removeSingleBarcode, applyBarcodeCloseChange } from './src/features/barcode-ops'; export { deleteSingleItem, toggleCloseStatus } from './src/features/entry-ops'; export { confirmScannedRemoval } from './src/features/scan-remove'; export { clearHistory } from './src/features/clear-history';
+export { initFirebase } from './src/services/firebase-init'; export { performLogin } from './src/features/auth'; export { executePermanentDelete, executeRestoreItem, restoreInFlight } from './src/features/restore';
+export { removeSingleBarcode, applyBarcodeCloseChange } from './src/features/barcode-ops'; export { deleteSingleItem, openEditModal, saveEditedPhone, toggleCloseStatus } from './src/features/entry-ops'; export { confirmScannedRemoval } from './src/features/scan-remove'; export { clearHistory } from './src/features/clear-history';
 export { confirmPhone, triggerScanAction } from './src/features/scan-action'; export { refTo } from './src/app/refs'; export { viewState } from './src/core/view-state'; export { resumePickupIntents, readPickupJournal } from './src/domain/pickup';
 export { claimAndCleanupItem, cleanupInFlight, cleanupJournalLive, readCleanupJournal, resumeInterruptedCleanups } from './src/domain/cleanup';
 export { createSupabaseSdk, SbNetworkError, SbRpcError } from './src/services/supabase-sdk'; export { createLifecycleScope } from './src/platform/lifecycle-scope'; export { bootApplication } from './src/app/lifecycle/boot'; export { setupConnectionRecovery } from './src/services/connection';`;
+
+/** ឈ្មោះដែលអ្នកតេស្តសុំពី App ៖ ឈ្មោះដែលឯកសារប្រភពគ្មាន = `undefined` ស្ងាត់ៗ ➜ ការងារនោះមិនរត់សោះ តែតេស្តនៅបៃតង។ */
+const WANTED = new WeakMap<vm.Script, string[]>();
+const wantedNames = (entry: string) => [...entry.matchAll(/export \{([^}]*)\} from/g)].flatMap((found) => found[1].split(',')).map((name) => name.trim().split(/\s+as\s+/).pop()!).filter(Boolean);
 
 /** ចង App ពីថតមួយ (`ZoeW/`) ➜ អ្នកប្រៀបធៀបអាចចងកូដចាស់ និងកូដថ្មីដាច់ពីគ្នា។ */
 export function bundleApp(zoew = path.join(REPO, 'ZoeW'), entry = ENTRY, edit = (code: string) => code) {
@@ -170,9 +182,11 @@ export function bundleApp(zoew = path.join(REPO, 'ZoeW'), entry = ENTRY, edit = 
     const make = 'createSupabaseSdk((cfg) => createSupabaseTransport(cfg)', code = edit(built.outputFiles[0].text);
     const toast = /function showToast\d*\(msg\b[^)]*\) \{/, minute = /function startPeriodicTasks\(\w+\) \{/;
     for (const seam of [make, toast, minute]) if (code.split(seam).length !== 2) throw new Error('Lab seam moved ' + seam);
-    return new vm.Script(code.replace(make, 'createSupabaseSdk((cfg) => globalThis.__labTransport(cfg)')
+    const script = new vm.Script(code.replace(make, 'createSupabaseSdk((cfg) => globalThis.__labTransport(cfg)')
         .replace(toast, (head) => head + 'globalThis.__labToast(msg);')
         .replace(minute, (head) => 'globalThis.__labMinute = (scope) => startPeriodicTasks(scope);' + head) + ';globalThis.APP=APP;');
+    WANTED.set(script, wantedNames(entry));
+    return script;
 }
 
 export type Job = { done: boolean; device: Device; error: Json; value: Json };
@@ -189,7 +203,7 @@ export class ShopLab {
     downMs = 4000;
     /** Wi-Fi នៅភ្ជាប់ តែគ្មានអ៊ីនធឺណិត ៖ App មិនទទួលសញ្ញាដាច់ ឬភ្ជាប់វិញទេ។ */
     silentLink = false;
-    /** Server Supabase ដែលមិនទាន់មាន RPC ស្កេន ➜ App ស្កេនតាមផ្លូវដូច Firebase។ */
+    /** Server Supabase ដែលមិនទាន់មាន RPC ស្កេន និង RPC សម្អាត «យករួច» ➜ App ធ្វើតាមផ្លូវដូច Firebase។ */
     oldServer = false;
     readonly random: () => number;
     private timers = new Map<number, Timer>();
@@ -272,6 +286,7 @@ export class Device {
     private window: Json;
     private flights = new Set<Flight>();
     private waiting: (() => void)[] = [];
+    private outage = 0;
     linkEvents = new Set<() => void>();
     private life: number;
     constructor(readonly lab: ShopLab, readonly name: string, public account: string, public shopName: string) {
@@ -299,12 +314,16 @@ export class Device {
         this.up = false;
         for (const flight of [...this.flights]) { this.flights.delete(flight); flight.drop(); }
         if (!this.lab.silentLink) for (const tell of this.linkEvents) tell();
-        this.later(this.lab.downMs, () => {
-            this.up = true;
-            this.lab.say(this, 'link up');
-            if (!this.lab.silentLink) for (const tell of this.linkEvents) tell();
-            for (const go of this.waiting.splice(0)) go();
-        });
+        const outage = ++this.outage;
+        this.later(this.lab.downMs, () => { if (outage === this.outage) this.raise(); });
+    }
+    /** ខ្សែត្រឡប់មកវិញឥឡូវនេះ (`drop()` លើកវាដោយខ្លួនឯងក្រោយ `downMs`)។ */
+    raise() {
+        if (this.up || this.dead) return;
+        this.up = true;
+        this.lab.say(this, 'link up');
+        if (!this.lab.silentLink) for (const tell of this.linkEvents) tell();
+        for (const go of this.waiting.splice(0)) go();
     }
     /** App បិទការភ្ជាប់ចាស់ ➜ សំណើដែលកំពុងផ្ញើបាត់ចម្លើយ (server អាចទទួលរួច)។ */
     cutOff() { for (const flight of [...this.flights]) if (!flight.alive()) { this.flights.delete(flight); flight.drop(); } }
@@ -405,6 +424,8 @@ export class Device {
         vm.runInContext('Math.random=__random', Object.assign(context, { __random: random }));
         lab.script.runInContext(context);
         this.app = context.APP;
+        const absent = (WANTED.get(lab.script) || []).filter((name) => this.app[name] === undefined);
+        if (absent.length) throw new Error('Lab entry names what the app does not export: ' + absent.join(' · '));
         if (lab.backend === 'firebase') w.firebaseSDK = firebaseSdk(this);
         const started = { done: false };
         this.app.initFirebase().then(() => { started.done = true; });
@@ -429,6 +450,8 @@ export class Device {
         return job;
     }
     restore(id: string) { return this.start('restore ' + id, (app) => { app.uiState.pendingRestoreId = id; return app.executeRestoreItem(); }); }
+    /** ✖️ លុបចោលពិត (ក្រោយបញ្ជាក់)។ */
+    purge(id: string) { return this.start('purge ' + id, (app) => { app.uiState.pendingPermanentDeleteId = id; return app.executePermanentDelete(); }); }
 }
 
 /** SDK Firebase ក្លែង ៖ អ្វីដែល App ហៅ ដូច SDK ពិត (transaction សាកក្នុង cache មុន · listener កម្រិតថ្ងៃ)។ */
@@ -457,7 +480,8 @@ function firebaseSdk(device: Device): Json {
     };
     const send = (ref: Json, kind: string, sent: Json, apply: () => Json, lost: Json) => device.exchange(kind, ref.path, sent, guarded(apply), lost, () => !ref.app.closed);
     const uidOf = (ref: Json) => ref.app.auth?.currentUser?.uid || '';
-    const makeRef = (app: Json, at: string, limits?: Json) => ({ app, path: segments(at).join('/'), key: segments(at).pop() || null, limits, toString: () => app.options.databaseURL + '/' + segments(at).join('/') });
+    const makeRef = (app: Json, at: string, limits?: Json): Json => ({ app, path: segments(at).join('/'), key: segments(at).pop() || null, limits, toString: () => app.options.databaseURL + '/' + segments(at).join('/'),
+        get parent() { return segments(at).length ? makeRef(app, segments(at).slice(0, -1).join('/')) : null; } });
     const limit = (row: Json) => row;
     const sdk: Json = {
         browserLocalPersistence: { type: 'LOCAL' }, browserSessionPersistence: { type: 'SESSION' },
@@ -541,6 +565,8 @@ function commitScan(shop: Shop, actorUid: string, item: Json): Json {
         if (known.phase !== 'admitted' || at('zoew_scan_pending', opId) !== actorUid || claimed && canonical(claimed) !== canonical(owner)) return said('in_progress');
     } else if (claimed) return said('taken', { reason: 'registry' });
     for (const root of [ROOTS.history, ROOTS.trash]) for (const row of Object.values(at(root) || {}) as Json[]) if (Object.values(row.barcodes || {}).some((barcode: Json) => barcode.code === code)) return said('taken', { reason: 'holder' });
+    const months = [...new Set([...Object.keys(at(ROOTS.monthly) || {}), month])].sort().reverse();
+    if (!months.slice(0, 3).includes(month)) return said('held', { reason: 'month_not_kept' });
     const rows = Object.entries(at(ROOTS.history) || {}) as [string, Json][];
     const found = phone === 'គ្មានលេខ' ? undefined : rows.filter(([, row]) => row.phone === phone && row.scanDate === scanDate && row.isClosed !== true).sort(([x], [y]) => x < y ? -1 : 1)[0];
     const targetId = found ? found[0] : item.newTargetId, row = found?.[1], list = Object.values(row?.barcodes || {}) as Json[];
@@ -557,7 +583,7 @@ function commitScan(shop: Shop, actorUid: string, item: Json): Json {
         known ? [] : [[['zoew_scan_operations', opId], base], [['zoew_scan_pending', opId], actorUid]],
         claimed ? [] : [[['zoew_barcode_registry', registryKey], owner]],
         [[['zoew_scan_operations', opId], prepared]],
-        [[[ROOTS.monthly, month], { ...bucket, op: monthToken, ops: Object.fromEntries([[monthToken, (ring[0]?.[1] || 1) + 1], ...ring].slice(0, 12)) }]],
+        [[[ROOTS.monthly, month], { ...bucket, op: monthToken, ops: Object.fromEntries([[monthToken, (ring[0]?.[1] || 1) + 1], ...ring].slice(0, 12)) }], ...months.slice(3).map((key) => [[ROOTS.monthly, key], null] as [string[], Json])],
         [[[ROOTS.history, targetId], staged]],
         [[['zoew_scan_operations', opId], { ...prepared, phase: 'committed' }], [['zoew_scan_pending', opId], null], [[ROOTS.history, targetId, 'scanPending'], null], [['zoew_barcode_registry', registryKey], owner],
             ...[[ROOTS.daily, scanDate], [ROOTS.monthly, month]].flatMap((book) => [[[...book, 'codDollar'], plus(cod)], [[...book, 'dodDollar'], plus(dod)], [[...book, 'totalCount'], plus(1)]] as [string[], Json][])]
@@ -585,22 +611,27 @@ function supabaseTransport(device: Device, cfg: Json): Json {
         if (fn === 'zoe_find_barcode_holders') return { now, docs: docs((key) => (key.startsWith(ROOTS.history + '/') || key.startsWith(ROOTS.trash + '/')) && !!shop.docs.get(key)!.v && JSON.stringify(shop.docs.get(key)!.v).includes(args.p_code)) };
         if (fn === 'zoe_write_v2') {
             if (args.p_expected_tenant !== 'tenant-' + shop.name) throw new SbRpcError('tenant-mismatch', 'PT409', 409, '');
-            const seen = shop.ops.get(args.p_op_id);
-            if (seen) return { ...clone(seen), replayed: true, now };
+            const seen = shop.ops.get(args.p_op_id), sent = canonical(args.p_ops);
+            if (seen && seen.sent !== sent) throw new Error('Lab op id used by two different writes ' + args.p_op_id);
+            if (seen) { const { sent: _sent, ...reply } = seen; return { ...clone(reply), replayed: true, now }; }
             for (const op of args.p_ops) if (op.k === 'cas' && canonical(shop.raw(op.p.join('/'))) !== canonical(normal(op.x))) return { ok: false, conflict: true, value: clone(shop.raw(op.p.join('/'))), now };
             const startSeq = shop.seq;
             try {
                 const written = shop.write(caller, args.p_ops.map((op: Json) => [op.p, op.k === 'inc' ? { '.sv': { increment: op.d } } : op.v ?? null]));
                 const reply = { ok: true, seq: shop.seq, startSeq, now, docs: written };
-                shop.ops.set(args.p_op_id, { ok: true, seq: shop.seq, docs: written.map(({ r, k, s }) => ({ r, k, s })) });
+                shop.ops.set(args.p_op_id, { ok: true, seq: shop.seq, docs: written.map(({ r, k, s }) => ({ r, k, s })), sent });
                 return reply;
             } catch (e) { throw e instanceof Refused ? new SbRpcError(e.message, '42501', 403, '') : e; }
         }
-        if (fn === 'zoe_scan_commit_v3' && !lab.oldServer) {
+        if ((fn === 'zoe_scan_commit_v3' || fn === 'zoe_pickup_cleanup_v1') && !lab.oldServer) {
             if (args.p_expected_tenant !== 'tenant-' + shop.name) throw new SbRpcError('tenant-mismatch', 'PT409', 409, '');
-            const startSeq = shop.seq;
-            const results = args.p_items.map((item: Json) => { try { return commitScan(shop, caller, item); } catch (e: Json) { if (!(e instanceof Refused)) throw e; return { opId: item.opId, status: 'failed', code: '42501', message: e.message }; } });
+            const startSeq = shop.seq, one = (item: Json) => fn === 'zoe_scan_commit_v3' ? commitScan(shop, caller, item) : cleanupPickup(shop, caller, item, now);
+            const results = args.p_items.map((item: Json) => { try { return one(item); } catch (e: Json) { if (!(e instanceof Refused)) throw e; return { opId: item.opId, status: 'failed', code: '42501', message: e.message }; } });
             return { ok: true, startSeq, seq: shop.seq, now, docs: docs((key) => shop.docs.get(key)!.s > startSeq).sort((x, y) => x.s - y.s), results };
+        }
+        if (fn === 'zoe_purge_execute_v1' || fn === 'zoe_purge_status_v1') {
+            try { return purge(shop, caller, args, now, fn === 'zoe_purge_execute_v1'); }
+            catch (e: Json) { throw e instanceof ServerRefusal ? new SbRpcError(e.message, e.code, e.status, '') : e instanceof Refused ? new SbRpcError(e.message, '42501', 403, '') : e; }
         }
         throw new SbRpcError('missing ' + fn, 'PGRST202', 404, '');
     };

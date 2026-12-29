@@ -82,7 +82,7 @@ function sliceFn(name) {
     return null;
 }
 
-const protocolRuntime = moduleRuntime(ROOT, SRC, ['src/domain/barcode-key.ts', 'src/services/row-operation-lock.ts', 'src/domain/trash-generation.ts', 'src/services/trash-generation.ts', 'src/core/storage-keys.ts', 'src/core/shop-scope.ts', { path: 'src/domain/pickup-reset-proof.ts', expose: ['assertPickupResetApplied', 'preservePickupResetApplied'] }, 'src/domain/pickup.ts', { path: 'src/domain/restore-claim.ts', expose: ['clearRestoreFinalization'] }]);
+const protocolRuntime = moduleRuntime(ROOT, SRC, ['src/domain/barcode-key.ts', { path: 'src/domain/barcode.ts', expose: ['barcodeEntriesOf', 'itemHasRestoreMarkers', 'restorePendingCode'] }, { path: 'src/domain/trash-reason.ts', expose: ['trashReasonDeducted'] }, 'src/services/row-operation-lock.ts', 'src/domain/trash-generation.ts', 'src/services/trash-generation.ts', 'src/core/storage-keys.ts', 'src/core/shop-scope.ts', { path: 'src/domain/pickup-reset-proof.ts', expose: ['assertPickupResetApplied', 'preservePickupResetApplied'] }, 'src/domain/pickup.ts', { path: 'src/domain/restore-claim.ts', expose: ['clearRestoreFinalization'] }]);
 
 console.log('\n=== ០. ជាន់អប្បបរមា (checker នេះត្រូវអាចធ្លាក់បាន) ===');
 ok('ZoeW/src/** មិនទទេ (>= 4000 បន្ទាត់)', SRC.split('\n').length >= 4000, SRC.split('\n').length);
@@ -639,9 +639,11 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
     }
     {
         // ⛔ ទិសផ្ទុយ ១ ៖ សតិ និង server ស៊ីគ្នា ➜ ការបើក/revert ត្រូវពិតប្រាកដ
+        // (ការបើកដែល Server បដិសេធ ៖ កញ្ចប់ទាំង ៥ នៅបិទក្នុងប្រវត្តិ Server)
         const seedSet = { T1: '0970008508', T2: '0970008508', T3: '0970008508', T4: '0970008508', T5: '0970008508' };
         const ctx = makeSandbox({
-            zoew_daily_pickup_cod_dod: { [DATE]: { packagesPickedUp: 5, pickedUpPhones: { '0970008508': 5 }, pickedUpBarcodes: { ...seedSet } } }
+            zoew_daily_pickup_cod_dod: { [DATE]: { packagesPickedUp: 5, pickedUpPhones: { '0970008508': 5 }, pickedUpBarcodes: { ...seedSet } } },
+            zoew_scan_history_cod_dod: { T: { phone: '0970008508', scanDate: DATE, isClosed: true, barcodes: Object.keys(seedSet).map((code) => ({ code, isClosed: true })) } }
         });
         ctx.dailyPickupData[DATE] = { packagesPickedUp: 5, pickedUpPhones: { '0970008508': 5 }, pickedUpBarcodes: { ...seedSet } };
         vm.runInContext('globalThis.__applied = markPickupBarcodes("' + DATE + '", [mark("T1","0970008508",false), mark("T2","0970008508",false)])', ctx);

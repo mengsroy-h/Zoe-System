@@ -18,6 +18,7 @@ import { DB_OP_TIMEOUT_MS, withTimeout } from '../services/network';
 import { purgeTrashWithRegistry } from '../services/registry-purge';
 import { cleanupScanDateOf } from './cleanup-row';
 import { quietFailure } from '../core/quiet';
+import { settlePickupBeforeMove } from './pickup-heal';
 
 type PurgeOwner = { db: typeof firebaseState.db; sdk: typeof firebaseState.fb; generation?: number; uid: string | undefined; scope: string };
 
@@ -163,6 +164,7 @@ export async function runAutomaticDeletedCleanup() {
             try {
                 done = await withTimeout(Promise.resolve().then(async () => {
                     if (candidate.staleClaim && !await releaseStaleRestoreClaimForPurge(candidate.id, candidateCurrent)) return false;
+                    if (!await settlePickupBeforeMove(candidate.source, candidateCurrent)) return false;
                     if (!current() || sessionVerificationRequired()) return null;
                     const purged = await purgeTrashWithRegistry(candidate.source, candidateCurrent);
                     if (purged !== null || !current() || !await settlePurgeDeduction(candidate, owner, candidateCurrent) || !current()) return purged;

@@ -4,11 +4,13 @@ import { cleanupServerRead } from './helpers/cleanup-server-read';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { liveShopScope } from '../../../../ZoeW/src/core/shop-scope';
 import { dataState, firebaseState, uiState } from '../../../../ZoeW/src/core/state';
 import { getServerNow } from '../../../../ZoeW/src/core/clock';
 import { dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
 import { cleanupHistoryForRecovery, cleanupInFlight, cleanupJournalLive, markCleanupJournalLive, noteCleanupJournalEntry, readCleanupJournal, releaseCleanupJournalLive, resumeCleanupJournalEntry, resumeInterruptedCleanups } from '../../../../ZoeW/src/domain/cleanup';
 import { trashRestoreBlockOf } from '../../../../ZoeW/src/features/zto-final-marks';
+import { trashConsumptionOf } from '../../../../ZoeW/src/domain/trash-generation';
 
 // ⛔ ការបន្តការសម្អាតដែលត្រូវរំខាន (`resumeCleanupJournalEntry()`) ពិនិត្យ scope របស់ journal តែនៅដើម ៖ ការចាកចេញ/ប្តូរ Config **កណ្តាលផ្លូវ**
 //    (ក្រោយការអានធុងសំរាម · ក្រោយជំហាន ledger ខែ · ក្រោយការរកឃើញ slot) មិនត្រូវឲ្យជំហានបន្ទាប់សរសេរធុងសំរាម ឬកាត់ប្រាក់ក្នុងហាងថ្មីទេ
@@ -71,7 +73,7 @@ function setAt(path: string, value: any) {
 }
 function makeRef(db: any, path = '') {
     const p = split(path).join('/');
-    return { db, path: p, key: split(p).pop() || null, toString: () => URL_A + '/' + p };
+    return { db, path: p, key: split(p).pop() || null, toString: () => (db === DB_B ? URL_B : URL_A) + '/' + p };
 }
 function snap(ref: any, value: any) {
     return { key: ref && ref.key, ref, val: () => clone(value), exists: () => value !== null && value !== undefined };
@@ -136,7 +138,8 @@ async function install(stage: string, trashPresent: boolean, extra: any = {}, mo
     const trashItem = trashItemOf();
     lab.store = {
         [DAILY]: { [DAY]: { codDollar: 100, dodDollar: 0, totalCount: 10 } },
-        [MONTHLY]: { [MONTH]: { codDollar: 100, dodDollar: 0, totalCount: 10 } }
+        [MONTHLY]: { [MONTH]: { codDollar: 100, dodDollar: 0, totalCount: 10 } },
+        zoew_barcode_registry: { C: true }
     };
     if (trashPresent) lab.store[TRASH] = { [ID]: clone(trashItem) };
     firebaseState.fb = makeFb() as any;
@@ -161,9 +164,15 @@ async function install(stage: string, trashPresent: boolean, extra: any = {}, mo
     dataState.dailyPickupData = {};
     dataState.dailyCollectedData = {};
     noteCleanupJournalEntry(Object.assign({ id: ID, reason: 'abandon', journalAt: trashItem.deletedAt, stage, trashItem,
-        revenue: { scanDate: DAY, cod: 7, dod: 0, count: 1 } }, extra));
+        revenue: { scanDate: DAY, cod: 7, dod: 0, count: 1 }, nowhere: { since: getServerNow() - 11 * 60000, seen: getServerNow() - 1000 } }, extra));
     return trashItem;
 }
+/** ការអាន Server (REST) នៃផ្លូវមួយរបស់ហាងមួយ រង់ចាំច្រកសិន */
+function gateReads(waits: (url: string) => Promise<void> | null) {
+    const read = cleanupServerRead(getAt, (path) => lab.hook?.({ kind: 'get', path }));
+    vi.stubGlobal('fetch', vi.fn(async (input: any, init?: any) => { await waits(decodeURIComponent(String(input))); return read(input, init); }));
+}
+const trashReadOf = (url: string, root: string, id: string) => url.startsWith(root + '/' + TRASH + '/' + id + '.json');
 const writesTo = (db: any) => lab.writes.filter((w) => w.db === db).map((w) => w.path);
 const switchOnce = (when: (info: { kind: string; path: string }) => boolean) => {
     let done = false;
@@ -201,13 +210,11 @@ describe('resume ការសម្អាតដែលត្រូវរំខា
         const oldGate = new Promise<void>(resolve => { releaseOld = resolve; });
         const newGate = new Promise<void>(resolve => { releaseNew = resolve; });
         const entered = new Set();
-        const sdk = firebaseState.fb as any;
-        const get = sdk.get;
-        sdk.get = async (ref: any) => {
-            if (ref.path === TRASH + '/' + ID && ref.db === DB_A) { entered.add('A'); await oldGate; }
-            if (ref.path === TRASH + '/' + nextId && ref.db === DB_B) { entered.add('B'); await newGate; }
-            return get(ref);
-        };
+        gateReads((url) => {
+            if (trashReadOf(url, URL_A, ID)) { entered.add('A'); return oldGate; }
+            if (trashReadOf(url, URL_B, nextId)) { entered.add('B'); return newGate; }
+            return null;
+        });
         const first = resumeInterruptedCleanups();
         let second: ReturnType<typeof resumeInterruptedCleanups> | undefined;
         try {
@@ -241,12 +248,11 @@ describe('resume ការសម្អាតដែលត្រូវរំខា
         let release = () => {};
         const gate = new Promise<void>(resolve => { release = resolve; });
         let reading = false;
-        const sdk = firebaseState.fb as any;
-        const get = sdk.get;
-        sdk.get = async (ref: any) => {
-            if (ref.path === TRASH + '/' + ID && ref.db === DB_A) { reading = true; await gate; }
-            return get(ref);
-        };
+        gateReads((url) => {
+            if (!trashReadOf(url, URL_A, ID)) return null;
+            reading = true;
+            return gate;
+        });
         const recovering = resumeInterruptedCleanups();
         try {
             await vi.waitFor(() => expect(reading).toBe(true));
@@ -314,16 +320,19 @@ describe('resume ការសម្អាតដែលត្រូវរំខា
         expect({ daily: getAt(DAILY), monthly: getAt(MONTHLY) }).toEqual(beforeMoney);
     });
 
-    it.each([['moved', false], ['slot', false], ['ledger', false], ['moved', true], ['slot', true], ['ledger', true]] as const)('peer Restore មុន recovery អាន trash ចុងក្រោយ · stage=%s · merge target=%s · view ចាស់ ➜ មិនស្តារ trash ឬកាត់ប្រាក់វិញ', async (stage, merged) => {
-        const trash = await install(stage, stage === 'slot', stage === 'ledger' ? { ledger: 'keyed' } : {});
+    it.each([['moved', false], ['slot', false], ['ledger', false], ['moved', true], ['slot', true], ['ledger', true]] as const)('peer Restore មុន recovery អាន trash ចុងក្រោយ · stage=%s · merge target=%s · view ចាស់ ➜ មិនស្តារ trash ឬកាត់ប្រាក់វិញ · journal ចប់', async (stage, merged) => {
+        const trash: any = await install(stage, stage === 'slot', stage === 'ledger' ? { ledger: 'keyed' } : {});
         const targetId = merged ? ID + '_peer' : ID;
+        /** អ្វីៗដែលការស្តារពិតសរសេរក្នុងការសរសេរតែមួយ ៖ ជួរប្រវត្តិ · ធុងបាត់ · receipt · បង្កាន់ដៃ ledger ទាំងពីរ (ដករួច បូកវិញរួច ➜ ១០០) */
         const restore = () => {
             const restored = { ...clone(trash), restoredAt: getServerNow() };
             restored.barcodes = restored.barcodes.map((b: any) => ({ ...b, restoredAt: restored.restoredAt, isDeducted: false }));
-            delete restored.deletedAt; delete restored.trashReason; delete restored.isFromDeletion;
+            delete restored.deletedAt; delete restored.trashReason; delete restored.isFromDeletion; delete restored.trashGeneration;
             restored.id = targetId;
             setAt(HISTORY + '/' + targetId, restored); setAt(TRASH + '/' + ID, null);
             setAt('zoew_restore_finalizations/' + ID, { token: 'peer_restore_token', targetId, finalizedAt: getServerNow() });
+            setAt('zoew_trash_consumptions/' + ID, trashConsumptionOf(trash, 'restore', { uid: 'u1', scope: liveShopScope() }, 'peer_restore_token', targetId));
+            for (const path of [DAILY + '/' + DAY, MONTHLY + '/' + MONTH]) setAt(path + '/ded/' + ID, { at: trash.deletedAt, cod: 7, dod: 0, count: 1, back: true });
         };
         if (stage === 'moved') restore();
         else {
@@ -333,19 +342,14 @@ describe('resume ការសម្អាតដែលត្រូវរំខា
             };
         }
         dataState.scanHistory = []; dataState.deletedItems = [];
-        await resumeCleanupJournalEntry(ID);
-        expect(getAt(TRASH + '/' + ID)).toBeNull();
-        expect(getAt(HISTORY + '/' + targetId).barcodes[0].code).toBe('C');
-        expect(getAt(DAILY + '/' + DAY).codDollar).toBe(100);
-        expect(getAt(MONTHLY + '/' + MONTH).codDollar).toBe(100);
-        if (stage === 'ledger') {
-            expect(readCleanupJournal()).toHaveLength(1);
-            expect(readCleanupJournal()[0].stage).toBe('ledger');
+        for (let pass = 0; pass < 3; pass++) {
             await resumeCleanupJournalEntry(ID);
-            expect(readCleanupJournal()).toHaveLength(1);
-            expect(getAt(DAILY + '/' + DAY).codDollar).toBe(100);
-            expect(getAt(MONTHLY + '/' + MONTH).codDollar).toBe(100);
-        } else expect(readCleanupJournal()).toEqual([]);
+            expect(getAt(TRASH + '/' + ID)).toBeNull();
+            expect(getAt(HISTORY + '/' + targetId).barcodes[0].code).toBe('C');
+            expect([getAt(DAILY + '/' + DAY).codDollar, getAt(MONTHLY + '/' + MONTH).codDollar]).toEqual([100, 100]);
+            if (pass) expect(readCleanupJournal()).toEqual([]);
+        }
+        expect(lab.writes).toEqual([]);
     });
 
     it.each([undefined, null, NaN, {}, []])('recovery source id មិនត្រឹមត្រូវ %s ➜ រង់ចាំ និងមិនប៉ះ backend', async (id) => {
@@ -443,15 +447,15 @@ describe('resume ការសម្អាតដែលត្រូវរំខា
         second.id = ID + '_2'; second.trashItem.id = second.id;
         second.trashItem.barcode = 'D'; second.trashItem.barcodes[0].code = 'D';
         noteCleanupJournalEntry(second);
-        const sdk = firebaseState.fb as any;
-        const get = sdk.get;
+        setAt('zoew_barcode_registry/D', true);
         let reading = false;
         let release = () => {};
         const gate = new Promise<void>((resolve) => { release = resolve; });
-        sdk.get = async (ref: any) => {
-            if (ref.path === TRASH + '/' + second.id) { reading = true; await gate; }
-            return get(ref);
-        };
+        gateReads((url) => {
+            if (!trashReadOf(url, URL_A, second.id)) return null;
+            reading = true;
+            return gate;
+        });
         const recovering = resumeInterruptedCleanups();
         await vi.waitFor(() => expect(reading).toBe(true));
         releaseCleanupJournalLive(ID);
@@ -501,7 +505,7 @@ describe('resume ការសម្អាតដែលត្រូវរំខា
 
     it('៤. stage moved ៖ ប្តូរទៅហាង B ក្រោយសរសេរធុងសំរាមឡើងវិញក្នុង A ➜ មិនកាត់ប្រាក់ក្នុង B · journal នៅសម្រាប់ A', async () => {
         await install('moved', false);
-        switchOnce((i) => i.kind === 'update' && i.path === TRASH + '/' + ID);
+        switchOnce((i) => i.kind === 'tx' && i.path === TRASH + '/' + ID);
         await resumeCleanupJournalEntry(ID);
         await new Promise((resolve) => setTimeout(resolve, 50));
         expect(writesTo(DB_A)).toEqual([TRASH + '/' + ID]);

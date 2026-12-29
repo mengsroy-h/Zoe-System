@@ -66,8 +66,7 @@ function ledgerDedOf(record, trashId) {
             cod: Math.max(0, ledgerNumber(entry.cod)),
             dod: Math.max(0, ledgerNumber(entry.dod)),
             count: Math.max(0, ledgerNumber(entry.count)),
-            back: entry.back === true,
-            undo: entry.undo === true
+            back: entry.back === true
         };
     }
 

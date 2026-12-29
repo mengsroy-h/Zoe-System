@@ -210,6 +210,12 @@ const ledger = () => getAt(DAILY + '/' + DAY) || {};
 const month = () => getAt(MONTHLY + '/' + MONTH) || {};
 const money = () => ({ day: [ledger().codDollar, ledger().totalCount], month: [month().codDollar, month().totalCount] });
 const journalStage = () => (readCleanupJournal()[0] || {}).stage;
+/** ការអាន Server (REST) ឆ្លើយតាមទិន្នន័យពេលនោះ · `after` រត់ក្រោយការអាននីមួយៗ ➜ ឧបករណ៍ផ្សេងធ្វើការចន្លោះការអានពីរ */
+const serverReads = (after?: (path: string) => void) => vi.stubGlobal('fetch', async (url: string) => {
+    const path = decodeURIComponent(new URL(url).pathname).replace(/^\/|\.json$/g, ''), value = getAt(path);
+    after?.(path);
+    return new Response(JSON.stringify(value), { status: 200 });
+});
 const trashFlags = (id = ID) => ((getAt(TRASH + '/' + id) || {}).barcodes || []).map((b: any) => b.isDeducted);
 
 beforeEach(() => {
@@ -225,7 +231,7 @@ beforeEach(() => {
     dataState.cleanupResumeInFlight = false;
     (window as any).ZoeErrors = { capture: vi.fn() };
     vi.stubGlobal('confirm', () => true);
-    vi.stubGlobal('fetch', async (url: string) => new Response(JSON.stringify(getAt(new URL(url).pathname.replace(/\.json$/, ''))), { status: 200 }));
+    serverReads();
     firebaseState.authGeneration++;
 });
 
@@ -487,20 +493,21 @@ describe('ការស្តារ ៖ បូកវិញតាមសោ · ម�
             expect(journalStage(), stage).toBe(stage);
             let raced = 0;
             const land = () => { raced++; lab.store = clone(restored); syncLocalViewsFromServer(); };
-            const get = firebaseState.fb.get;
-            const stages: string[] = [];
+            const ledgerWrites: string[] = [];
             lab.beforeTx = (path) => {
                 if (stage === 'flip' && !raced && path === TRASH + '/' + ID) land();
-                if (path === DAILY + '/' + DAY) stages.push(String(journalStage()));
+                if (path === DAILY + '/' + DAY || path === MONTHLY) ledgerWrites.push(path);
             };
-            if (stage === 'ledger') firebaseState.fb.get = async (ref: any) => { if (!raced && ref.path === TRASH + '/' + ID) land(); return get(ref); };
+            if (stage === 'ledger') serverReads((path) => { if (!raced && path === TRASH + '/' + ID) land(); });
             const outcome = await resumeCleanupJournalEntry(ID);
             await flush();
-            firebaseState.fb.get = get;
+            serverReads();
             expect(raced, stage).toBe(1);
-            expect(stages, stage).toEqual(['undo']);
             expect(outcome, stage).toBe('');
             expect(money(), stage).toEqual({ day: [100, 10], month: [100, 10] });
+            await resumeCleanupJournalEntry(ID);
+            await flush();
+            expect(ledgerWrites, stage + ' ៖ receipt នៃការស្តារឆ្លើយគ្រប់ ➜ មិនសរសេរ ledger ទៀត').toEqual([]);
             expect(readCleanupJournal(), stage).toEqual([]);
             for (let attempt = 0; attempt < 2; attempt++) await resumeCleanupJournalEntry(ID);
             expect(money(), stage).toEqual({ day: [100, 10], month: [100, 10] });
@@ -508,67 +515,27 @@ describe('ការស្តារ ៖ បូកវិញតាមសោ · ម�
         }
     }, 20000);
 
-    it('១០គ. ធុងសំរាមបាត់ដោយគ្មាន receipt · កញ្ចប់ត្រឡប់ក្នុងប្រវត្តិ ➜ ការដកដែលចុះរួចបូកវិញម្តង · ដាច់កណ្តាលក៏បន្តពីកន្លែងចាស់', async () => {
-        for (const cut of ['none', 'monthly', 'daily', 'refused'] as const) {
-            seed([expiredItem()]);
-            lab.plan = { flip: 'hang' };
-            claimAndCleanupItem(ID, 'abandon');
-            await flush();
-            reloadPage();
-            const back: any = clone(expiredItem());
-            back.barcodes[0].restoredAt = getServerNow();
-            lab.beforeTx = (path) => {
-                if (path !== TRASH + '/' + ID) return;
-                lab.beforeTx = null;
-                setAt(TRASH + '/' + ID, null);
-                setAt(HISTORY + '/' + ID, back);
-                syncLocalViewsFromServer();
-                if (cut === 'refused') lab.plan = { monthly: 'reject' };
-                else if (cut !== 'none') lab.plan = { [cut]: 'applyHang' };
-            };
-            const first = resumeCleanupJournalEntry(ID);
-            await flush();
-            if (cut !== 'none') {
-                expect(journalStage(), cut).toBe('undo');
-                if (cut === 'refused') expect(money(), cut).toEqual({ day: [100, 10], month: [90, 9] });
-                reloadPage();
-                await resumeCleanupJournalEntry(ID);
-                await flush();
-            } else {
-                expect(await first).toBe('');
-            }
-            expect(money(), cut).toEqual({ day: [100, 10], month: [100, 10] });
-            expect(readCleanupJournal(), cut).toEqual([]);
-            expect(getAt(DAILY + '/' + DAY + '/ded/' + ID), cut).toMatchObject({ back: true, undo: true, cod: 10, count: 1 });
-            for (let attempt = 0; attempt < 2; attempt++) await resumeCleanupJournalEntry(ID);
-            expect(money(), cut).toEqual({ day: [100, 10], month: [100, 10] });
-            localStorage.clear();
-        }
-    }, 20000);
-
-    it('១០ឃ. ធុងសំរាមបាត់លើ server តែបញ្ជីក្នុងឧបករណ៍នៅបង្ហាញវា ➜ មិនទាន់សម្រេច · journal នៅ · មិនប៉ះលុយ', async () => {
+    it.each(['flip', 'ledger'] as const)('១០គ. stage %s · ធុងសំរាមបាត់ដោយគ្មាន receipt · កញ្ចប់រស់នៅក្នុងប្រវត្តិ (កែដោយដៃក្នុង Console) ➜ មិនទាយលុយ · journal ចប់ · ប្រាប់ Sentry ម្តង', async (stage) => {
         seed([expiredItem()]);
-        lab.plan = { flip: 'hang' };
+        lab.plan = stage === 'flip' ? { flip: 'hang' } : { daily: 'applyHang' };
         claimAndCleanupItem(ID, 'abandon');
         await flush();
         reloadPage();
-        const stale = clone(getAt(TRASH + '/' + ID));
-        const back: any = clone(expiredItem());
+        expect(journalStage()).toBe(stage);
+        const stale = clone(getAt(TRASH + '/' + ID)), back: any = clone(expiredItem());
         back.barcodes[0].restoredAt = getServerNow();
-        lab.beforeTx = (path) => {
-            if (path !== TRASH + '/' + ID) return;
-            lab.beforeTx = null;
-            setAt(TRASH + '/' + ID, null);
-            setAt(HISTORY + '/' + ID, back);
-            syncLocalViewsFromServer();
-            dataState.deletedItems = [stale];
-        };
-        const first = resumeCleanupJournalEntry(ID);
-        await flush();
-        await first;
-        expect(readCleanupJournal().map((entry) => entry.trashItem.id), 'បញ្ជីមិនទាន់តាមទាន់ ➜ journal នៅ').toEqual([ID]);
+        setAt(TRASH + '/' + ID, null);
+        setAt(HISTORY + '/' + ID, back);
+        syncLocalViewsFromServer();
+        dataState.deletedItems = [stale];
+        const before = clone(lab.store);
+        for (let attempt = 0; attempt < 3; attempt++) { await resumeCleanupJournalEntry(ID); await flush(); }
+        expect(lab.store).toEqual(before);
         expect(money()).toEqual({ day: [90, 9], month: [90, 9] });
-    });
+        expect(readCleanupJournal()).toEqual([]);
+        const told = (window as any).ZoeErrors.capture.mock.calls.filter(([, extra]: any[]) => extra?.itemId === ID && extra.zone === 'data');
+        expect(told.map(([error]: any[]) => error.message)).toEqual(['Cleanup journal retired: trash replaced']);
+    }, 20000);
 
     it('📍 ខុសទីតាំង ស្តារបាន ➜ បូក ១០ វិញ · ភស្តុតាងត្រឡប់ (`ztoReturnedAt` · `ztoMisplacedAt`) មិនតាមចូលបញ្ជី ➜ ត្រឡប់ ZTO ពិតក្រោយមក 🔒 ម្តងទៀត', async () => {
         seed([expiredItem()]);
@@ -781,7 +748,7 @@ describe('ភស្តុតាងមុន ledger ត្រូវអាន serv
         await claimAndCleanupItem(ID, 'abandon'); await flush();
         expect(money()).toEqual({ day: [100, 10], month: [100, 10] });
         expect(journalStage()).toBe('moved');
-        vi.stubGlobal('fetch', async (url: string) => new Response(JSON.stringify(getAt(new URL(url).pathname.replace(/\.json$/, ''))), { status: 200 }));
+        serverReads();
         await resumeCleanupJournalEntry(ID); await flush();
         expect(money()).toEqual({ day: [90, 9], month: [90, 9] });
         expect(readCleanupJournal()).toEqual([]);
@@ -877,7 +844,7 @@ describe('A967 ៖ ហាងរវល់ ៖ ការដកដាច់កណ�
         for (let i = 0; i < count; i++) for (const bucket of ['daily', 'monthly'] as const) {
             const value = bucket === 'daily' ? ledger() : getAt(MONTHLY);
             const next = ledgerJournalUpdate(value, { kind: 'ledger-event', keyed: true, bucket, key: bucket === 'daily' ? DAY : MONTH, trashId: 'id_o' + i,
-                at: otherAt + i, mode: 'deduct', token: ledgerEventToken('id_o' + i, otherAt + i, 'd'), amounts: { cod: 0, dod: 0, count: 0 }, prior: null });
+                at: otherAt + i, token: ledgerEventToken('id_o' + i, otherAt + i, 'd'), amounts: { cod: 0, dod: 0, count: 0 }, prior: null });
             setAt(bucket === 'daily' ? DAILY + '/' + DAY : MONTHLY, next);
         }
     }
@@ -939,19 +906,15 @@ describe('A967 ៖ ហាងរវល់ ៖ ការដកដាច់កណ�
         back.barcodes[0].restoredAt = getServerNow();
         removalsAfterwards(); scansAfterwards();
         syncLocalViewsFromServer();
-        const fb: any = firebaseState.fb;
-        const realGet = fb.get;
         let returned = 0;
-        fb.get = async (ref: any) => {
-            if (ref.path === TRASH + '/' + ID && getAt(ref.path)) {
-                returned++;
-                setAt(TRASH + '/' + ID, null);
-                setAt(HISTORY + '/' + ID, back);
-                syncLocalViewsFromServer();
-            }
-            return realGet(ref);
-        };
-        expect(await resumeCleanupJournalEntry(ID)).toBe(''); await flush();
+        serverReads((path) => {
+            if (path !== 'zoew_trash_consumptions/' + ID || returned) return;
+            returned++;
+            setAt(TRASH + '/' + ID, null);
+            setAt(HISTORY + '/' + ID, back);
+            syncLocalViewsFromServer();
+        });
+        for (let attempt = 0; attempt < 3; attempt++) { await resumeCleanupJournalEntry(ID); await flush(); }
         expect(returned).toBe(1);
         expect(money()).toEqual({ day: [100, 10], month: [100, 10] });
         expect(readCleanupJournal()).toEqual([]);

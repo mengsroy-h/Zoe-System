@@ -1,7 +1,7 @@
 /**
  * ⛔ journal សម្អាត (Delete · សម្អាតកញ្ចប់យករួច) ជាប់នៅ stage `slot`/`moved` ៖ ធុងសំរាមចុះលើ server រួច តែ App ស្លាប់មុនលុប journal ➜
  *    ឧបករណ៍ផ្សេងស្តារធុងសំរាមនោះ (receipt `restore` ក្នុង zoew_trash_consumptions)។
- *    ច្បាប់ (resumeCleanupJournalEntry · cleanupTrashRestored) ៖ receipt ស្តារត្រូវនឹង generation · deletedAt · rowBirth ➜ journal ចូលនិវត្តន៍ ·
+ *    ច្បាប់ (resumeCleanupJournalEntry · cleanupTrashStanding) ៖ receipt ស្តារត្រូវនឹង generation · deletedAt · rowBirth ➜ journal ចូលនិវត្តន៍ ·
  *    លុយមិនប្រែ · reload ម្តងហើយម្តងទៀតមិនដក/បូកស្ទួន។ ករណី ១–៥ ៖ ការដករបស់ Remove · abandon · pickup · Delete ត្រឹមត្រូវ និងតែម្តង។
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

@@ -256,7 +256,7 @@ it('A698 ៖ ស្ថានភាពមុនមិនដឹង ហើយរក
     const context = pickup.capturePickupContext(OLD);
     const applied = { scanDate: OLD, context, marks: [{ key: key('ZZW0031'), phoneKey: PHONE, closed: false }],
         previous: [{ key: key('ZZW0031'), phoneKey: null, closed: false, unknown: true }] };
-    const reverted = revertPickupMarks(applied, null, true);
+    const reverted = revertPickupMarks(applied);
     expect(await reverted?.commit).toBeNull();
     expect(getAt(PICKUP + '/' + OLD), 'key មិនត្រូវលុប ឬប្តូរ').toEqual(before);
 });

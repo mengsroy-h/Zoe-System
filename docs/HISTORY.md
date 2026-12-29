@@ -109,6 +109,25 @@
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
 
+### ZoeW [2.50.330] — 2026-12-30 · 💰 អ៊ីនធឺណិតដាច់កណ្តាលការដក លុប ឬបិទ ➜ លុយកាត់តែម្តង និង «យករួច» ត្រូវ ទោះទូរស័ព្ទត្រឡប់មកយឺត (A1041–A1051)
+
+**ZoeW** (`zoew-v593` ➜ `zoew-v594`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ គ្មាន rules · SQL · Function ថ្មី។
+
+- **`src/domain/cleanup-recovery.ts`** · **`src/domain/cleanup-standing.ts`** (ថ្មី) ៖ ការដក លុប ឬសម្អាតដែលដាច់ បញ្ចប់តាមភស្តុតាង Server ៖ សោ `trashClaim` · ច្បាប់ចម្លងក្នុងធុង · បង្កាន់ដៃលុបចោល · ទីតាំង barcode ឥឡូវ។ ធុងទទេតែឯង លែងមានន័យថា «ការងាររបស់យើង» (A1041 · A1045 · A1047)។
+- **`src/domain/trash-claim.ts`** `trashMoveWitness()` ៖ ចម្លើយបាត់ ➜ «ចុះរួច» តែពេលគ្មាននរណាអាចយកសោទៅបាន ហើយ barcode មិននៅក្នុងជួរ (A1042)។
+- **`src/domain/pickup-heal.ts`** · **`src/features/pickup-self-heal.ts`** (ថ្មី) ៖ រៀងរាល់នាទី App ធៀប «យករួច» ជាមួយបញ្ជី និងធុងសំរាមដែលមានស្រាប់លើទូរស័ព្ទ ហើយកែចំនួនដែលខុសជាប់គ្នា ៥ នាទី។ ការលុបអចិន្ត្រៃយ៍ និងការស្តារ ផ្ទៀង «យករួច» របស់កញ្ចប់នោះមុន (A1043 · A1044)។
+- **`src/domain/pickup.ts`** ៖ ការបិទដែលគ្មានអ្វីនៅសល់ត្រូវប្តូរ ចប់ខ្លួនឯង (A1048) · `failPickupClose()` ប្រាប់ថា «ត្រឡប់ដើមវិញ» តែពេលត្រឡប់ពិត (A1046 · A1049)។
+- **ដកចេញ** ៖ ផ្លូវ undo នៃការសម្អាត និងអ្នកសរសេរធុងសំរាមដែលគ្មានអ្នកហៅ (`resolveCleanupSlot()` · `saveSingleDeletedItemToFirebase()` …)។
+
+#### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
+
+- «ដក» ដាច់កណ្តាលទី ហើយទូរស័ព្ទនោះត្រឡប់មកវិញក្រោយលើស ២៤ ម៉ោង ➜ លុយ និងចំនួនកាត់តែម្តង។ មុននេះ កញ្ចប់ដែលទូរស័ព្ទផ្សេងបានដក ឬត្រឡប់រួច អាចកាត់ម្តងទៀត។
+- ទូរស័ព្ទបិទកណ្តាលការ «បិទ» ហើយមិនត្រឡប់មកវិញ ➜ ទូរស័ព្ទផ្សេងកែ «យករួច» ឲ្យត្រូវក្នុងប្រហែល ៥–៦ នាទី។ មុននេះ ខ្វះ ឬលើសជារៀងរហូត។
+- Server បដិសេធការបិទ ➜ App ត្រឡប់ដើមវិញពិត។ មុននេះ App ប្រាប់ថាត្រឡប់ រួចបិទកញ្ចប់ដោយខ្លួនឯងប្រហែល ១ នាទីក្រោយ។
+- Server មិនទាន់បញ្ជាក់ ➜ សារថ្មី «⏳ Server មិនទាន់បញ្ជាក់ស្ថានភាពនេះ» ជំនួស «ត្រឡប់ដើមវិញ»។
+- អ្នកយាមថ្មី ៖ `tools/audit-tools/zoew/tests/cleanup-journal-ends-firebase.test.ts` និង `tools/audit-tools/zoew/tests/cleanup-journal-ends-supabase.test.ts` (៤៨) · `tools/audit-tools/zoew/tests/pickup-self-heal-firebase.test.ts` និង `tools/audit-tools/zoew/tests/pickup-self-heal-supabase.test.ts` (៤៦) · `tools/audit-tools/zoew/tests/close-journal-ends.test.ts` (២០) · `tools/audit-tools/zoew/tests/pickup-heal-idle.test.ts` (៦) · ករណីថ្មីក្នុង `toggle-two-phones` · `close-pickup-key-race` · `cleanup-deduct-order` · `ledger-event-once`។
+- គ្មានជំហានដោយដៃ ៖ rules · SQL · env · Edge Function នៅដដែល។
+
 ### ZoeW [2.50.329] — 2026-12-30 · 🧹 កូដងាយថែទាំជាងមុន ៩ ជំហាន · ឯកសារចាប់ផ្តើមតូចជាង (ឥរិយាបថ App មិនប្តូរ)
 
 **ZoeW** (`zoew-v592` ➜ `zoew-v593`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ គ្មាន rules · SQL · Function ថ្មី។ លុយ barcode «យករួច» និងសារដែលអ្នកប្រើឃើញនៅដដែល។
@@ -1206,6 +1225,26 @@ iPhone ៖ ផ្ទាំង Sign លេចមកដោយរលាយ (មិ�
 App បិទ ឬបណ្តាញដាច់ពេលការសម្អាតស្វ័យប្រវត្តិទើបចាប់ផ្តើមលើថ្ងៃ ឬខែដែលគ្មាន ring ➜ បើកវិញ ការស្កេន និងការរក្សាទុកដំណើរការធម្មតា (មុននេះ ៖ ហាង Firebase ពេលឧបករណ៍ផ្សេងស្កេនថ្ងៃនោះមុនបើកវិញ ឬឧបករណ៍គ្មាន Web Locks ➜ រាល់ការសរសេរ «រង់ចាំផ្ទៀងផ្ទាត់» រហូតម្ចាស់ចុច ☰ ឧបករណ៍ ➜ «លុបការសរសេររង់ចាំ» · ហាង Supabase ៖ ការផ្ញើម្តងទៀតត្រូវបដិសេធ ឬបើកវិញក្រោយ ២៤ ម៉ោងហើយថ្ងៃនោះប្រែ ➜ ដូចគ្នា)។ អ្នកយាម ៖ `tools/audit-tools/zoew/tests/cleanup-anchor-recovery.test.ts` (ថ្មី ១៣ ករណី · `cleanupLedgerPrior()` · `commitDailyRevenueDelta()` ពិត · Firebase `withTransactionOutcomeResolution` + native write recovery · Supabase adapter ពិត) ៖ `main` `d91ae18` FAIL ៦ · វិធី `txAdvisory` (`ad6b0cb`) FAIL ៧ លើ ១១ ករណីដំបូង · ក្រោយកែ 13/13។ សកម្មភាពដោយដៃ ៖ គ្មាន។ ជួរ anchor ដែល 2.50.264 កត់រួចលើឧបករណ៍សាកល្បង មានរាងដូចគ្នា ➜ បើក 2.50.265 ម្តង ➜ recovery ដោះស្រាយដោយខ្លួនឯង។ ករណីដែលនៅសល់ (ការសរសេរ ledger ផ្សេងគណនាលើ anchor ហើយ anchor មិនដែលចុះ ហើយឧបករណ៍ផ្សេងប្តូរថ្ងៃនោះមុនបើកវិញ) នៅ HOLD ដូចមុន ➜ «លុបការសរសេររង់ចាំ»។
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
+
+### 2026-12-30 · Audit លុយ barcode និងធុងសំរាម ៖ ទូរស័ព្ទដែលដាច់កណ្តាលទី ហើយត្រឡប់មកយឺត (ZoeW 2.50.330 · A1041–A1051)
+
+រាល់កំហុសត្រូវធ្វើឡើងវិញលើ `main` ដែលមិនទាន់កែ (`0e14c817`) តាម function ដែល App ហៅពិត លើ Firebase និង Supabase មុនកែ។
+
+- **A1041 · «ដក» ដែលដាច់ កាត់លុយម្តងទៀតក្រោយ ២៤ ម៉ោង (High · លុយ · backend ទាំង ២)** ៖ ទូរស័ព្ទ ក ចុច «ដក» ហើយដាច់ចំពេលផ្ញើការផ្លាស់ចេញពីប្រវត្តិ (ការហៅ Server ទី ៥ ក្នុង ១៧)។ ក្រោយ ២៤ ម៉ោង សោរបស់វាផុត ➜ ទូរស័ព្ទ ខ ធ្វើឲ្យ barcode នោះចប់តាមផ្លូវផ្សេង (ត្រឡប់ស្វ័យប្រវត្តិ ៧ ថ្ងៃ · បិទរួចដក · លុប · សម្អាតក្រោយយក) ហើយច្បាប់ចម្លងក្នុងធុងត្រូវលុបចោល។ ពេល ក ត្រឡប់មកវិញ `resolveCleanupSlot()` ឃើញធុងទទេ ➜ បង្កើតច្បាប់ចម្លងក្លែង ហើយកាត់ម្តងទៀត។
+  - **លេខវាស់** ៖ COD 30 · DOD 4 · កញ្ចប់ 2 ➜ 23 · 2 · 1 (ត្រូវនៅ 30 · 4 · 2 ក្រោយការដករបស់ ខ) · កើតរាល់ដងនៅចំណុចដាច់នោះ · ការសរសេរដដែលឆ្លង RTDB emulator (rules ពិត) និង PostgreSQL ពិត (migration ទាំងអស់)។
+  - **កែ** ៖ កំណត់ហេតុកាន់សោ `claim` ➜ សោនៅលើជួរ = មិនទាន់ផ្លាស់ · បាត់ពេលគ្មាននរណាអាចយក = ផ្លាស់រួច · ក្រៅពីនេះ ធុងសំរាម បង្កាន់ដៃលុបចោល និងទីតាំង barcode ជាអ្នកសម្រេច ⛔ មិនមែនធុងទទេ។
+- **A1042 · ផ្លូវទី ២ នៃការកាត់ពីរដង (High · លុយ · backend ទាំង ២)** ៖ App បើកចោលគ្មានអ៊ីនធឺណិតលើស ២៤ ម៉ោងខណៈការផ្លាស់មិនទាន់ផ្ញើ ➜ ទូរស័ព្ទផ្សេងដោះសោ ➜ `txOutcomeWitness` អានថា «សោបាត់ = ចុះរួច» ➜ ច្បាប់ចម្លងក្នុងធុង និងការកាត់លុយ ខណៈកញ្ចប់នៅក្នុងបញ្ជី។ រកឃើញដោយថ្ងៃធ្វើការចៃដន្យ (Supabase `1033` · `1405` · `5227`)។ កែ ៖ `trashMoveWitness()` ហើយ `txResolveOutcome()` ស្តាប់អ្នកសាក្សីមុនការធៀបតម្លៃ។
+- **A1043 · «យករួច» ខុសជារៀងរហូត ពេលទូរស័ព្ទបិទកណ្តាលការ «បិទ» ហើយមិនត្រឡប់មកវិញ (Medium · ចំនួន)** ៖ ខ្វះ ១ នៅ ១១ ក្នុង ២២ ចំណុចដាច់ លើ backend ទាំង ២។ កែ ៖ ទូរស័ព្ទណាដែលបើក កែតាមជួរពិត (អានពី Server មុនសរសេរ · ធៀប `pickupRevision`)។ ថ្ងៃដែលបាន Reset មិនត្រូវប៉ះ លើកលែង barcode មានបង្កាន់ដៃនៃ Reset នោះ។
+- **A1044 · «យករួច» ខុសក្រោយលុបអចិន្ត្រៃយ៍ ឬស្តារ ពេលទូរស័ព្ទដែលដាច់ត្រឡប់មកយឺត (Medium · ចំនួន)** ៖ Firebase ២៧ ក្នុង ១៩៨ · Supabase ២៣ ក្នុង ១៩៨។ ក្រោយកែ ៖ ០ ក្នុង ៧៩២។
+- **A1045 · កញ្ចប់បាត់បណ្តោះអាសន្នរវាងប្រវត្តិ និងធុងសំរាម រាប់រង់ចាំពីពេលខុស (Low · ត្រូវដាច់ ២ ដង)** ៖ រង់ចាំ ១០ នាទី រាប់ពីអាយុកំណត់ហេតុ ➜ ទូរស័ព្ទដែលត្រឡប់ក្រោយច្រើនម៉ោងមិនរង់ចាំទេ ➜ «យករួច» ខ្វះ។ Firebase ១០ ក្នុង ៩២ · Supabase ១០ ក្នុង ៨៨ ➜ ០។ កែ ៖ រាប់ពីពេលដែលរកមិនឃើញដំបូង (`inFlightAt`)។
+- **A1046 · សារពីរផ្ទុយគ្នាក្រោយបិទមិនបាន (Low · សារ)** ៖ «ត្រឡប់ដើមវិញ» រួច «បានរក្សាទុក» · ត្រូវដាច់ ២ ដង · ០ ក្នុង ១៧១២ ករណីដាច់ម្តង។
+- **A1047 · កំណត់ហេតុសម្អាតមិនចេះចប់ (Low)** ៖ ច្បាប់ចម្លងដែលត្រូវស្តារ លុបចោល ឬជំនួសរួច ➜ ទូរស័ព្ទព្យាយាមរៀងរាល់ជុំជារៀងរហូត (លុយត្រូវ)។ កែ ៖ ចប់ដោយមិនប៉ះលុយ។
+- **A1048 · កំណត់ហេតុ «យករួច» មិនចេះចប់ (Low)** ៖ «បើកវិញ» លើ barcode ដែលបើកស្រាប់ ហើយជួរនោះផ្លាស់ទីក្រោយ ➜ `pickupPlanSettled()` ត្រឡប់ `false` ជានិច្ច ព្រោះគ្មានអ្វីត្រូវប្តូរ។ ១៧ លំដាប់ចៃដន្យជាប់ ➜ ០។
+- **A1049 · Server បដិសេធការបិទ ➜ App ប្រាប់ថាត្រឡប់ រួចបិទខ្លួនឯង (Medium · សារ និងស្ថានភាព)** ៖ rules បដិសេធម្តង (`permission_denied`) ➜ កំណត់ហេតុនៅរស់ ហើយចាក់ផែនការម្តងទៀតប្រហែល ១ នាទីក្រោយ។ កែ ៖ បដិសេធ = មិនបានចុះ ➜ បោះបង់កំណត់ហេតុ។ ស្ថានភាពមិនដឹង ➜ `CLOSE_UNPROVEN_TEXT`។
+- **A1050 · អតិថិជនរាប់ពីរដងក្រោយលុបអចិន្ត្រៃយ៍ (កូដខុស តែធ្វើឲ្យកើតមិនបាន)** ៖ កូនសោ `'__item_' + id` ក្នុង `pickupEndedMarks()` ខុសទម្រង់។ ០ ក្នុងប្រហែល ២៧០ ថ្ងៃចៃដន្យធ្ងន់។ កែ ១ បន្ទាត់។
+- **A1051 · ឧបករណ៍វាស់ខុសពីរ** ៖ (១) checker លុយដែលស្រង់ function តាមបញ្ជីឈ្មោះ ឈប់ពាក់កណ្តាលទីដោយ `ReferenceError` ដែលកូដ App លេប ហើយនៅបៃតង ➜ `app-sandbox.cjs` បំពេញ declaration ពិត។ (២) `shop-lab.ts` ៖ ref របស់ Firebase ខ្វះ `.parent` ➜ ថ្ងៃក្រៅបង្អួចមិនដែលកាន់តម្លៃ Server ហើយបញ្ជីលុយហាក់ជាប់ (seed `1410`) ខណៈ App ត្រូវ។
+- **ព្រំដែនដែលទទួលស្គាល់** ៖ ទូរស័ព្ទពីរងាប់ទាំងពីររវាងការផ្លាស់ និងច្បាប់ចម្លងក្នុងធុង ឆ្ងាយគ្នាលើស ២៤ ម៉ោង។
+- **នៅបើក** ៖ ការព្រមាន «ចំនួនកញ្ចប់ថ្ងៃ … មិនត្រូវគ្នា» ខុស ២ ករណី (ក្រោយកែចំនួនដោយដៃ · ក្រោយលុបអចិន្ត្រៃយ៍នូវកញ្ចប់ដែល «លុប» មុនយក) ត្រូវការ rules និង migration ➜ PR បន្ទាប់។
 
 ### 2026-12-29 · សំណើម្ចាស់គម្រោង ៖ Key សុវត្ថិភាពរាប់មិនត្រូវ និង Firebase ថ្មីគ្មានរបៀបស្តារ (ZoeKeyGen 2.25.6 · A1039 · A1040)
 
@@ -2487,6 +2526,8 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/cleanup-foreign-slot.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/cleanup-journal-cap.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/cleanup-journal-claim-race.test.ts` | — | ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/cleanup-journal-ends-firebase.test.ts` | ផ្នែក ១ | — |
+| `tools/audit-tools/zoew/tests/cleanup-journal-ends-supabase.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/cleanup-journal-restored-retire.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/cleanup-ledger-key.test.ts` | ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/cleanup-remove-flip-sweep.test.ts` | — | ផ្នែក ៩ |
@@ -2496,6 +2537,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/clear-history-foreign-slot.test.ts` | ផ្នែក ១ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/clear-interruptions-firebase.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/clear-interruptions-supabase.test.ts` | ផ្នែក ១ | — |
+| `tools/audit-tools/zoew/tests/close-journal-ends.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/close-late-answer.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/close-pickup-key-race.test.ts` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/close-restamp-idempotent.test.ts` | ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
@@ -2733,6 +2775,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/pickup-close-plan.test.ts` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/pickup-context-creation-race.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/pickup-day-lane.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
+| `tools/audit-tools/zoew/tests/pickup-heal-idle.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/pickup-interrupted-close.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/pickup-old-day-revert.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/pickup-pending-replay.test.ts` | — | ផ្នែក ៩ |
@@ -2744,6 +2787,8 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/pickup-reset-pending.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/pickup-reset-session.test.ts` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/pickup-resume-owner.test.ts` | — | ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/pickup-self-heal-firebase.test.ts` | ផ្នែក ១ | — |
+| `tools/audit-tools/zoew/tests/pickup-self-heal-supabase.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/pickup-stats-measurable.test.ts` | ផ្នែក ១ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/pickup-transition-proof.test.ts` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/pickup-transition-rules.test.ts` | — | ផ្នែក ៩ |

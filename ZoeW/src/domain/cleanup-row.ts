@@ -3,13 +3,9 @@ import { cloneRestoreItem, normalizeBarcodesOf, barcodeEntriesOf, parseTimestamp
 import { trashGenerationOf } from './trash-generation';
 import type { ParcelRow, DeletedParcelRow } from './parcel';
 import { ledgerEventToken } from './ledger';
-import { dataState } from '../core/state';
-import { DB_LISTENER_KEY_HISTORY, DB_LISTENER_KEY_DELETED } from '../core/text';
-import { TWO_HOURS_MS } from './time-limits';
 import { getServerNow } from '../core/clock';
 import { getFormattedDate } from '../core/timezone';
 import { dbOpStalled } from '../services/network';
-import { dbListenerViewIsStale } from '../services/listener-health';
 import { fieldsOf } from '../core/check';
 
 export function trashSlotSharesClaim(occupant: CleanupRow, trashItem: CleanupRow) {
@@ -58,15 +54,6 @@ export function cleanupTrashCodes(trashItem: CleanupRow) {
         if (barcode && barcode.code) codes.add(barcode.code);
     });
     return codes;
-}
-
-export function cleanupBarcodesBackInHistory(trashItem: DeletedParcelRow, history: readonly CleanupRow[] = dataState.scanHistory) {
-    if (dbListenerViewIsStale(DB_LISTENER_KEY_HISTORY) || dbListenerViewIsStale(DB_LISTENER_KEY_DELETED)) return null;
-    const codes = cleanupTrashCodes(trashItem);
-    if (!codes.size) return false;
-    const since = (parseFloat(trashItem.deletedAt) || 0) - TWO_HOURS_MS;
-    return history.some((item) => item && barcodeEntriesOf(item.barcodes).some(({ barcode }) => barcode
-        && codes.has(barcode.code) && (parseFloat(barcode.restoredAt) || 0) >= since));
 }
 
 export function cleanupScanDateOf(trashItem: Pick<DeletedParcelRow, 'deletedAt' | 'scanDate'> | null | undefined): string {

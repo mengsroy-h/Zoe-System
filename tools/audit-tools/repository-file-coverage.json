@@ -951,6 +951,16 @@
       ],
       "evidence": "Suite រត់ trusted issuer និង HMAC/RPC លើ PostgreSQL ពិត; emulator guard ផ្ទៀង source freeze, actor/lifecycle/expiry, target projection និង financial/replay assertions ដោយប្រើ actual adapter និង RTDB។",
       "limitation": "Provider/Auth transport ក្នុង local fixtures មានការធ្វើត្រាប់ច្បាស់លាស់; ភស្តុតាងនេះមិនជំនួស live target configuration/deploy ឬ atomic transaction ជាមួយ ZTO ទេ។"
+    },
+    "audit-app-sandbox": {
+      "category": "behavior",
+      "guards": [
+        "tools/audit-tools/cleanup-interrupt-atomicity-test.js",
+        "tools/audit-tools/tx-outcome-test.js",
+        "tools/audit-tools/late-commit-test.js"
+      ],
+      "evidence": "checker ទាំងនេះរត់កូដ App ពិតក្នុង vm ដែល completeSandbox() បំពេញ declaration ដែលបញ្ជីឈ្មោះខ្វះ ហើយអះអាងលុយ ធុងសំរាម និង journal ចុងក្រោយ ➜ ឈ្មោះដែលបំពេញមិនបាន ឬខុសម៉ូឌុល ធ្វើឲ្យសេណារីយ៉ូធ្លាក់។",
+      "limitation": "បំពេញតែឈ្មោះដែលខ្វះ; stub ដែល checker ផ្តល់ខ្លួនឯងនៅឈ្នះ ហើយត្រូវពិនិត្យក្នុង checker នោះ។"
     }
   },
   "files": {
@@ -3091,10 +3101,31 @@
     "tools/audit-tools/zoew/tests/helpers/shop-interruptions.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/helpers/shop-lab-rpc.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/helpers/shop-lab.ts": {
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/helpers/shop-late-return.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/helpers/shop-pickup-heal.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/cleanup-journal-ends-firebase.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/cleanup-journal-ends-supabase.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/helpers/shop-journal-ends.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/helpers/shop-pickup-truth.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/helpers/cleanup-hold.ts": {
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/helpers/shop-scenes.ts": {
@@ -6593,7 +6624,13 @@
     "ZoeW/src/domain/package-count-guard.ts": {
       "policy": "zoew-app"
     },
+    "ZoeW/src/domain/pickup-heal.ts": {
+      "policy": "zoew-app"
+    },
     "ZoeW/src/features/package-count-guard.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/features/pickup-self-heal.ts": {
       "policy": "zoew-app"
     },
     "tools/audit-tools/zoew/tests/cleanup-trash-unreadable.test.ts": {
@@ -6603,6 +6640,12 @@
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/package-count-guard.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/pickup-self-heal-firebase.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/pickup-self-heal-supabase.test.ts": {
       "policy": "zoew-self-verification"
     },
     "ZoeW/src/app/components/entry/LabelPrinterBar.tsx": {
@@ -7014,6 +7057,18 @@
       "policy": "zoew-app"
     },
     "tools/audit-tools/zoew/tests/money-messages.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/app-sandbox.cjs": {
+      "policy": "audit-app-sandbox"
+    },
+    "ZoeW/src/domain/cleanup-standing.ts": {
+      "policy": "zoew-app"
+    },
+    "tools/audit-tools/zoew/tests/close-journal-ends.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/pickup-heal-idle.test.ts": {
       "policy": "zoew-self-verification"
     }
   }

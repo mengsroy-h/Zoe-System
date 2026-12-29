@@ -95,8 +95,7 @@ function messageLiterals(source: string) {
 const inventory = Object.fromEntries(sources.map(({ name, source }) => [name, name === MONEY_MESSAGES ? messageLiterals(source) : toastLiterals(source)]));
 // រាប់សារពិតទាំងអស់ រួមទាំងសារថ្មីក្រៅបញ្ជីអប្បបរមាខាងក្រោម។
 const literals = Object.values(inventory).flat();
-// ព្រំដែនចាស់ 30 រួមមាន toast 2 ក្នុង deleteSingleDeletedItemFromFirebase ដែលគ្មានអ្នកហៅ។
-// ការដក helper នោះចេញទុកសារពិត 28៖ history-write នៅសល់ 10 និងឯកសារផ្សេងទៀត 18។
+// ជាន់អប្បបរមារាប់តែសាររបស់ helper ដែលមានអ្នកហៅ (helper ដែលដកចេញ ៖ បញ្ជី `retired` ខាងក្រោម)។
 // កំណត់តាមឯកសារ ដើម្បីកុំឱ្យសារបន្ថែមនៅទីផ្សេងបាំងការបាត់សារដែលនៅប្រើ។
 const minimumByFile: Record<string, number> = {
     'features/clear-history.ts': 1,
@@ -108,8 +107,9 @@ const minimumByFile: Record<string, number> = {
     'features/pickup-reset-flow.ts': 1,
     'features/scan-remove.ts': 1,
     'features/stats-modals.ts': 1,
-    'services/history-write.ts': 10,
+    'services/history-write.ts': 8,
 };
+const minimumTotal = Object.values(minimumByFile).reduce((sum, count) => sum + count, 0);
 function inventoryDeficits(found: Record<string, string[]>) {
     return Object.entries(minimumByFile).flatMap(([file, minimum]) => {
         const actual = found[file]?.length ?? 0;
@@ -145,10 +145,10 @@ describe('toast ៖ ឈ្មោះ backend តាម Config សកម្ម', (
             'Firebase',
         ]);
     });
-    it('ជាន់អប្បបរមាតាមឯកសារ ៖ សារ Firebase ពិតយ៉ាងតិច 28 ក្រោយដក helper គ្មានអ្នកហៅ', () => {
-        expect(Object.values(minimumByFile).reduce((sum, count) => sum + count, 0)).toBe(28);
+    it('ជាន់អប្បបរមាតាមឯកសារ ៖ សារ Firebase ពិតមិនថយក្រោមផលបូកនៃបញ្ជី', () => {
+        expect(minimumTotal).toBe(26);
         expect(inventoryDeficits(inventory)).toEqual([]);
-        expect(literals.length).toBeGreaterThanOrEqual(28);
+        expect(literals.length).toBeGreaterThanOrEqual(minimumTotal);
     });
 
     it('បាត់សារដែលនៅប្រើមួយក្នុងឯកសារណាមួយ ត្រូវបរាជ័យ ទោះបន្ថែមសារនៅទីផ្សេងក៏ដោយ', () => {
@@ -163,7 +163,7 @@ describe('toast ៖ ឈ្មោះ backend តាម Config សកម្ម', (
     });
 
     it('helper ដែលដកចេញមិនមានសល់ក្នុង src ហើយមិនត្រូវបានរាប់បន្ថែមជាសារ toast', () => {
-        const retired = new Set(['deleteSingleDeletedItemFromFirebase', 'purgeDeletedItemsQuietly']);
+        const retired = new Set(['deleteSingleDeletedItemFromFirebase', 'purgeDeletedItemsQuietly', 'saveSingleDeletedItemToFirebase']);
         const references: string[] = [];
         for (const { name, source } of sources) {
             const file = ts.createSourceFile(name, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);

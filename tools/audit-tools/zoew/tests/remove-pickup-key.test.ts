@@ -386,6 +386,8 @@ it('⛔ ស្តារ ៖ ការដាក់ key ព្យួរ ➜ ទំ
     expect(pickupJournal()).toEqual([]);
 });
 
+/** receipt របស់យើងលែងមាន ឬកញ្ចប់រស់នៅកន្លែងផ្សេង ➜ គ្មានអ្វីនៅជំពាក់ ➜ journal ចប់ · កំពុងមានអ្នកកាន់ ឬភស្តុតាងផ្ទុយគ្នា ➜ រង់ចាំ */
+const heldProofs = ['scope', 'duplicate', 'clear-claim-false', 'barcode-claim-zero', 'busy-at-holder'];
 it.each(['exact', 'missing', 'generation', 'birth', 'time', 'scope', 'duplicate', 'target-birth', 'target-missing', 'different-target-stale-view', 'clear-claim-false', 'barcode-claim-zero', 'target-changed-after-proof', 'barcode-disappears-at-holder', 'birth-changes-at-holder', 'busy-at-holder'] as const)('⛔ ឧបករណ៍ ២ ៖ Remove → Restore · consumption %s · mirror recovery មិនប៉ះប្រាក់', async (proof) => {
     seedItem('p7', ['M5P0071', 'M5P0072'], ['M5P0071']);
     loadViewsFromServer();
@@ -459,7 +461,7 @@ it.each(['exact', 'missing', 'generation', 'birth', 'time', 'scope', 'duplicate'
     await waitForState(() => expect(cleanup.cleanupJournalLive.has(trash.id)).toBe(false));
     await resumeDoors();
     if (proof === 'target-changed-after-proof' || proof.endsWith('-at-holder')) expect(roots, 'mutation boundary was entered').toBeGreaterThan(0);
-    expect(cleanupJournal()).toHaveLength(proof === 'exact' || proof === 'different-target-stale-view' ? 0 : 1);
+    expect(cleanupJournal()).toHaveLength(heldProofs.includes(proof) ? 1 : 0);
     expect([getAt(DAILY), getAt(MONTHLY)], 'mirror recovery never repeats money').toEqual(moneyBefore);
     expect(pickupKeys(), 'Barcode បិទក្នុងប្រវត្តិ ➜ key នៅ').toEqual([key('M5P0071')]);
     expect(pickupCount()).toBe(1);

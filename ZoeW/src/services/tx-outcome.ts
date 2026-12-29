@@ -164,14 +164,15 @@ export async function txResolveOutcome(restUrl: string, sentValue: unknown, prio
             continue;
         }
         if (!current()) break;
-        if (txSameValue(server, sentValue)) return { outcome: 'applied', server };
-        if (txSameValue(server, priorValue)) return { outcome: 'not-applied', server };
         let witnessed = null;
         try {
             witnessed = typeof witness === 'function' ? witness(server, priorValue) : null;
         } catch (e) {
             witnessed = null;
         }
+        if (witnessed === 'unknown') return { outcome: 'unknown', server };
+        if (txSameValue(server, sentValue)) return { outcome: 'applied', server };
+        if (txSameValue(server, priorValue)) return { outcome: 'not-applied', server };
         if (witnessed === 'applied') return { outcome: 'applied', server, committed: sentValue };
         if (witnessed === 'not-applied') return { outcome: 'not-applied', server };
         return { outcome: 'unknown', server };

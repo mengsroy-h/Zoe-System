@@ -173,6 +173,7 @@ function makeEnv(opts) {
         'initBiometricUi', 'capturePinFlow', 'keepLookupKeyInUse', 'unlockLookupSecretForPin', 'completePinUnlock',
         'noteAppLockExcuse', 'endAppLockExcuse'
     ].forEach((n) => vm.runInContext(sliceFn(src, n), ctx));
+    require('./app-sandbox.cjs').completeSandbox(ctx, ROOT);
     return { ctx, sandbox, log, els, store, prfKey };
 }
 

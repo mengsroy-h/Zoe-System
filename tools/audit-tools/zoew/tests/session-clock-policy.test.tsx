@@ -295,7 +295,7 @@ it('hardware និងចម្លើយកាមេរ៉ា/រូបភាព
 it('ជួរស្កេនរង់ចាំផ្ទៀងផ្ទាត់ដោយមិនរំលង Barcode ហើយបន្តក្រោយសុពលភាពត្រឡប់', () => {
     sample(); firebaseState.sessionExpiryCheck = 'live';
     const trigger = vi.spyOn(scanAction, 'triggerScanAction').mockImplementation(barcode => {
-        scanState.pendingBarcode = barcode;
+        scanState.pendingBarcode = barcode as any;
         uiState.isModalOpen = true;
     });
     uiState.isModalOpen = true;

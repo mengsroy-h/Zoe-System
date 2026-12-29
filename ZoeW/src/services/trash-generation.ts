@@ -16,7 +16,7 @@ export function captureTrashGenerationOwner(): TrashGenerationOwner | null {
         && typeof owner.scope === 'string' && owner.scope.length > 0 && owner.scope.length <= 2048 ? owner as TrashGenerationOwner : null;
 }
 
-export function trashGenerationOwnerCurrent(owner: TrashGenerationOwner | null | undefined) {
+export function trashGenerationOwnerCurrent(owner: TrashGenerationOwner | null | undefined): owner is TrashGenerationOwner {
     return !!owner && owner.db === firebaseState.db && owner.sdk === firebaseState.fb && owner.authGeneration === firebaseState.authGeneration
         && owner.uid === firebaseState.auth?.currentUser?.uid && owner.scope === liveShopScope();
 }

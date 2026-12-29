@@ -23,7 +23,7 @@ const KINDS: Record<string, Kind> = {
         note: (token) => saveRestoreClaim(ID, { token, targetId: ID, finals: [5], spent: true }), noted: () => storedRestoreClaims()[ID], busy: (on) => { if (on) restoreInFlight.add(ID); else restoreInFlight.delete(ID); } },
     'លុបប្រវត្តិ': { root: 'zoew_scan_history_cod_dod', receipts: 'zoew_clear_history_finalizations', view: 'scanHistory', listener: DB_LISTENER_KEY_HISTORY,
         note: (token) => noteClearReceipt(ID, token), noted: () => storedClearReceipts()[ID], busy: (on) => { dataState.clearHistoryInFlight = on; } }
-};
+} as any;
 
 beforeEach(() => {
     appLocalStore.clear();

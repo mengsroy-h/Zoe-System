@@ -15,6 +15,14 @@ import { dismissNotifyFeed, expiryScheduleTimes, fetchNotifyFeed, openNotifyDraw
 import { shopExpiryScheduleTag } from './shop-expiry';
 import { endAppLockExcuse, noteAppLockExcuse } from './app-lock';
 import { phoneShowsNotifications } from './device-info';
+import type { PushNotificationsPlugin } from '@capacitor/push-notifications';
+import type { PluginListenerHandle } from '@capacitor/core';
+
+type StandaloneNavigator = Navigator & { standalone?: boolean };
+type NativePush = { PN: PushNotificationsPlugin };
+type PushReply = { status: number; body: unknown };
+type PushReplyBody = { ok?: unknown; reason?: unknown } | null | undefined;
+type NativePermission = { receive: string };
 
 export type PushStatus = 'unknown' | 'unsupported' | 'needs-install' | 'native-unconfigured' | 'no-license'
     | 'no-account' | 'shop-inactive' | 'off' | 'off-pending' | 'busy' | 'on' | 'denied' | 'server-off' | 'error';
@@ -50,7 +58,7 @@ export const PUSH_STATUS_TEXT: Record<PushStatus, string> = {
 export const PUSH_DENIED_BROWSER_TEXT = '⛔ Browser បដិសេធការជូនដំណឹង — បើក Settings របស់ Browser ➜ Notifications ➜ អនុញ្ញាត ZoeW';
 
 export function pushStatusText(status: PushStatus): string {
-    if (status === 'denied' && !isNativeAndroid() && (navigator as any).standalone !== true && !(isMobileDevice() && installedDisplay())) return PUSH_DENIED_BROWSER_TEXT;
+    if (status === 'denied' && !isNativeAndroid() && (navigator as StandaloneNavigator).standalone !== true && !(isMobileDevice() && installedDisplay())) return PUSH_DENIED_BROWSER_TEXT;
     return PUSH_STATUS_TEXT[status] || PUSH_STATUS_TEXT.unknown;
 }
 
@@ -74,7 +82,7 @@ export const pushRuntime = {
     nativeEnabling: false,
     nativeWanted: false,
     nativeWatchdogSeq: 0,
-    nativeModule: null as null | Promise<{ PN: any }>,
+    nativeModule: null as null | Promise<NativePush>,
     nativePermission: '',
     nativePermissionSeq: 0,
     scheduleAttemptAt: 0,
@@ -101,7 +109,7 @@ export function resetPushScheduleSession() {
 }
 
 function readSaved(): PushSaved {
-    let raw: any = null;
+    let raw: Partial<Record<keyof PushSaved, unknown>> | null = null;
     try { raw = JSON.parse(safeStoreGet(appLocalStore, PUSH_STATE_KEY) || 'null'); } catch (e) { raw = null; }
     return {
         on: !!(raw && raw.on === true),
@@ -158,7 +166,7 @@ function armNativeRegisterWatchdog() {
 export function pushSupport(): 'native' | 'web' | 'needs-install' | 'native-unconfigured' | 'unsupported' {
     if (isNativeAndroid()) return pushNativeBuild.fcm ? 'native' : 'native-unconfigured';
     try {
-        const nav: any = navigator;
+        const nav = navigator as StandaloneNavigator;
         const hasWorker = !!nav && 'serviceWorker' in nav;
         const hasPush = typeof window !== 'undefined' && 'PushManager' in window && 'Notification' in window;
         if (hasWorker && hasPush) return 'web';
@@ -171,7 +179,7 @@ export function pushSupport(): 'native' | 'web' | 'needs-install' | 'native-unco
 
 export function activationKey(): string {
     try {
-        const lic: any = typeof window !== 'undefined' ? window.ZoeLicense : null;
+        const lic = typeof window !== 'undefined' ? window.ZoeLicense : null;
         if (!lic || typeof lic.activationKeyString !== 'function') return '';
         return String(lic.activationKeyString(LICENSE_APP_CODE) || '');
     } catch (e) {
@@ -185,7 +193,7 @@ export function pushUsesShopAccount(): boolean {
 
 export function pushIdentityMissing(): PushStatus | '' {
     if (pushUsesShopAccount()) {
-        const user: any = firebaseState.auth && firebaseState.auth.currentUser;
+        const user = firebaseState.auth && firebaseState.auth.currentUser;
         return user && typeof user.getIdToken === 'function' ? '' : 'no-account';
     }
     return activationKey() ? '' : 'no-license';
@@ -211,7 +219,7 @@ function capturePushIdentity() {
 export async function pushCredential(current = capturePushIdentity()): Promise<{ license: string } | { supabase: string } | null> {
     if (!current()) return null;
     if (pushUsesShopAccount()) {
-        const user: any = firebaseState.auth && firebaseState.auth.currentUser;
+        const user = firebaseState.auth && firebaseState.auth.currentUser;
         if (!user || typeof user.getIdToken !== 'function') return null;
         try {
             const token = String(await pushStep(user.getIdToken(), 'Push identity timed out') || '');
@@ -233,7 +241,7 @@ function missingIdentityStatus(): PushStatus {
     return pushUsesShopAccount() ? 'no-account' : 'no-license';
 }
 
-export function b64urlToBytes(text: string): Uint8Array {
+export function b64urlToBytes(text: string): Uint8Array<ArrayBuffer> {
     const raw = String(text || '').replace(/-/g, '+').replace(/_/g, '/');
     const pad = raw.length % 4 ? '===='.slice(raw.length % 4) : '';
     const bin = atob(raw + pad);
@@ -254,7 +262,7 @@ function readReply(res: Response) {
     return res.json().then((body) => ({ status: res.status, body: body }), () => ({ status: res.status, body: null }));
 }
 
-export function postPush(op: string, payload: unknown): Promise<{ status: number; body: any }> {
+export function postPush(op: string, payload: unknown): Promise<PushReply> {
     return fetchWithTimeout(PUSH_FUNCTION_PATH + '?op=' + op, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -271,12 +279,12 @@ export function fetchPushConfig(): Promise<{ vapidPublicKey: string; web: boolea
     }, () => null);
 }
 
-function replyOk(reply: { status: number; body: any }) {
-    return !!(reply && reply.status === 200 && reply.body && reply.body.ok === true);
+function replyOk(reply: PushReply | null) {
+    return !!(reply && reply.status === 200 && reply.body && (reply.body as NonNullable<PushReplyBody>).ok === true);
 }
 
-function statusFromReply(reply: { status: number; body: any }): PushStatus {
-    const reason = reply && reply.body && typeof reply.body.reason === 'string' ? reply.body.reason : '';
+function statusFromReply(reply: PushReply): PushStatus {
+    const reason = reply && reply.body && typeof (reply.body as NonNullable<PushReplyBody>).reason === 'string' ? (reply.body as { reason: string }).reason : '';
     if (/^(vapid|fcm):unset$/.test(reason)) return 'server-off';
     if (/^license:(format|signature|app|unknown|revoked|expired)$/.test(reason)) return 'no-license';
     if (reason === 'supabase:unset') return 'server-off';
@@ -314,12 +322,12 @@ function nativeOnStatus(saved: PushSaved): PushStatus {
     return receive === 'denied' ? 'denied' : offStatus(saved);
 }
 
-function noteNativePermission(perm: any) {
+function noteNativePermission(perm: NativePermission | null | undefined) {
     pushRuntime.nativePermissionSeq++;
     pushRuntime.nativePermission = perm && typeof perm.receive === 'string' ? perm.receive : '';
 }
 
-async function withPhoneSetting(perm: any): Promise<any> {
+async function withPhoneSetting<T extends NativePermission>(perm: T): Promise<T | { receive: 'denied' }> {
     if (!perm || perm.receive !== 'granted') return perm;
     return await phoneShowsNotifications(FCM_CHANNEL_ID) ? perm : { receive: 'denied' };
 }
@@ -334,7 +342,7 @@ function checkNativePermission() {
     }).catch(() => {});
 }
 
-function settlePushUnsubscribe(token: string, op: number, reply: { status: number; body: any } | null): boolean {
+function settlePushUnsubscribe(token: string, op: number, reply: PushReply | null): boolean {
     const confirmed = replyOk(reply);
     const saved = readSaved();
     if (saved.offToken === token && saved.offOp === op) {
@@ -370,9 +378,9 @@ async function subscribeWeb(current: () => boolean): Promise<PushStatus | null> 
     if (!current()) return null;
     if (!cfg) return 'error';
     if (!cfg.web || !cfg.vapidPublicKey) return 'server-off';
-    const reg: any = await withTimeout(navigator.serviceWorker.ready, PUSH_TIMEOUT_MS, 'Service worker not ready');
+    const reg = await withTimeout(navigator.serviceWorker.ready, PUSH_TIMEOUT_MS, 'Service worker not ready');
     if (!current()) return null;
-    let sub: any = await pushStep(reg.pushManager.getSubscription(), 'Push getSubscription timed out');
+    let sub = await pushStep(reg.pushManager.getSubscription(), 'Push getSubscription timed out');
     if (!current()) return null;
     const wantKey = cfg.vapidPublicKey;
     if (sub && sub.options && sub.options.applicationServerKey && bytesToB64url(sub.options.applicationServerKey) !== wantKey) {
@@ -391,7 +399,7 @@ async function subscribeWeb(current: () => boolean): Promise<PushStatus | null> 
     const credential = await pushCredential(current);
     if (!current()) return null;
     if (!credential) return missingIdentityStatus();
-    const nav: any = navigator;
+    const nav = navigator as StandaloneNavigator;
     const reply = await postPush('subscribe', Object.assign({}, credential, {
         platform: nav.standalone === true ? 'ios' : 'web',
         sub: { kind: 'web', endpoint: json.endpoint, keys: { p256dh: json.keys.p256dh, auth: json.keys.auth } }
@@ -402,7 +410,7 @@ async function subscribeWeb(current: () => boolean): Promise<PushStatus | null> 
     return 'on';
 }
 
-function loadNativePush(): Promise<{ PN: any }> {
+function loadNativePush(): Promise<NativePush> {
     if (!pushRuntime.nativeModule) {
         pushRuntime.nativeModule = import('@capacitor/push-notifications').then((m) => ({ PN: m.PushNotifications }));
         pushRuntime.nativeModule.catch(() => { pushRuntime.nativeModule = null; });
@@ -445,13 +453,13 @@ async function onNativeToken(token: string) {
     if (enabling || uiState.pushStatus !== 'on') setStatus(statusFromReply(reply));
 }
 
-export async function ensureNativePushListeners(PN?: any) {
+export async function ensureNativePushListeners(PN?: PushNotificationsPlugin) {
     if (pushRuntime.nativeListeners || !isNativeAndroid() || !pushNativeBuild.fcm) return;
     pushRuntime.nativeListeners = true;
-    const added: any[] = [];
+    const added: PluginListenerHandle[] = [];
     try {
         const plugin = PN || (await loadNativePush()).PN;
-        added.push(await plugin.addListener('registration', (t: any) => { if (t && typeof t.value === 'string') onNativeToken(t.value); }));
+        added.push(await plugin.addListener('registration', (t) => { if (t && typeof t.value === 'string') onNativeToken(t.value); }));
         added.push(await plugin.addListener('registrationError', () => {
             if (pushRuntime.nativeEnabling) { pushRuntime.nativeEnabling = false; setStatus('error'); }
         }));
@@ -557,9 +565,9 @@ async function disablePushFlow(): Promise<boolean> {
     const current = capturePushIdentity();
     try {
         if (support === 'web') {
-            const reg: any = await withTimeout(navigator.serviceWorker.ready, PUSH_TIMEOUT_MS, 'Service worker not ready');
+            const reg = await withTimeout(navigator.serviceWorker.ready, PUSH_TIMEOUT_MS, 'Service worker not ready');
             if (!current()) return false;
-            const sub: any = await pushStep(reg.pushManager.getSubscription(), 'Push getSubscription timed out');
+            const sub = await pushStep(reg.pushManager.getSubscription(), 'Push getSubscription timed out');
             if (!current()) return false;
             if (sub) {
                 const json = typeof sub.toJSON === 'function' ? sub.toJSON() : null;
@@ -593,11 +601,11 @@ export function clearDeliveredNotifications(): Promise<number> {
         return loadNativePush().then(({ PN }) => PN.removeAllDeliveredNotifications()).then(() => 1, () => 0);
     }
     try {
-        const nav: any = navigator;
+        const nav = navigator;
         if (!nav || !('serviceWorker' in nav)) return Promise.resolve(0);
         return withTimeout(nav.serviceWorker.ready, PUSH_TIMEOUT_MS, 'Service worker not ready')
-            .then((reg: any) => (reg && typeof reg.getNotifications === 'function' ? reg.getNotifications() : []))
-            .then((list: any[]) => {
+            .then((reg) => (reg && typeof reg.getNotifications === 'function' ? reg.getNotifications() : []))
+            .then((list) => {
                 (Array.isArray(list) ? list : []).forEach((n) => { try { n.close(); } catch (e) {} });
                 return Array.isArray(list) ? list.length : 0;
             }, () => 0);
@@ -633,7 +641,7 @@ export function watchPushIdentity(): () => void {
     });
 }
 
-async function webSubscriptionForServerKey(reg: any, sub: any, due: boolean, current: () => boolean): Promise<any> {
+async function webSubscriptionForServerKey(reg: ServiceWorkerRegistration, sub: PushSubscription, due: boolean, current: () => boolean): Promise<PushSubscription | 'current' | false | null> {
     const cfg = await fetchPushConfig();
     if (!current()) return null;
     const haveKey = sub.options && sub.options.applicationServerKey ? bytesToB64url(sub.options.applicationServerKey) : '';
@@ -668,16 +676,16 @@ export function resyncPush(): Promise<boolean> {
     if ((navigator.onLine as boolean) === false) return Promise.resolve(false);
     if (pushIdentityMissing()) return Promise.resolve(false);
     if (pushSupport() === 'native') {
-        return loadNativePush().then(({ PN }) => {
+        return loadNativePush().then<void | false>(({ PN }) => {
             if (!current()) return false;
-            return ensureNativePushListeners(PN).then(() => current() ? PN.register() : false);
+            return ensureNativePushListeners(PN).then<void | false>(() => current() ? PN.register() : false);
         }).then(() => current(), () => false);
     }
     pushRuntime.webKeyChecked = true;
-    let swReg: any = null;
+    let swReg: ServiceWorkerRegistration | null = null;
     return withTimeout(navigator.serviceWorker.ready, PUSH_TIMEOUT_MS, 'Service worker not ready')
-        .then((reg: any) => { if (!current()) return null; swReg = reg; return pushStep(reg.pushManager.getSubscription(), 'Push getSubscription timed out'); })
-        .then((found: any) => (current() && found ? webSubscriptionForServerKey(swReg, found, due, current) : null)).then((sub: any) => {
+        .then((reg) => { if (!current()) return null; swReg = reg; return pushStep(reg.pushManager.getSubscription(), 'Push getSubscription timed out'); })
+        .then((found) => (current() && found ? webSubscriptionForServerKey(swReg as ServiceWorkerRegistration, found, due, current) : null)).then((sub) => {
         if (!current()) return false;
         if (sub === 'current') return false;
         if (!sub) {
@@ -686,7 +694,7 @@ export function resyncPush(): Promise<boolean> {
             return false;
         }
         const json = sub.toJSON();
-        const nav: any = navigator;
+        const nav = navigator as StandaloneNavigator;
         const shop = shopScope();
         return pushCredential(current).then((credential) => (credential && current() ? postPush('subscribe', Object.assign({}, credential, {
             platform: nav.standalone === true ? 'ios' : 'web',
@@ -762,7 +770,7 @@ export function consumePushOpenRequest(): boolean {
     return wants;
 }
 
-export function handleServiceWorkerMessage(data: any) {
+export function handleServiceWorkerMessage(data: { type?: unknown } | null | undefined) {
     if (!data || typeof data !== 'object') return;
     if (data.type === 'zoew-open-notify') openNotifyDrawer();
     else if (data.type === 'zoew-push') fetchNotifyFeed(true);

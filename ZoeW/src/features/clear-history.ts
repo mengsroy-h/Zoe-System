@@ -21,20 +21,24 @@ import { getFilteredDataByDate } from '../ui/more-menu';
 import { askInApp } from '../ui/ask';
 import { showToast, startJobToast } from '../ui/toast';
 import { itemHasLiveTrashClaim } from '../domain/trash-claim';
-import type { ParcelRow } from '../domain/parcel';
-import type { BackendFinalization } from '../services/backend-types';
+import type { DeletedParcelRow, ParcelRow } from '../domain/parcel';
+import type { BackendFinalization, CaughtFailure } from '../services/backend-types';
+type ClearClaim = { token: string; claimedAt: number; deletedAt: number; trashGeneration: number };
+type ClearClaimView = Partial<ClearClaim> | null | undefined;
+type ClearFailure = CaughtFailure & { clearFinalUnknown?: unknown };
+type ClearReceipts = Record<string, { token?: unknown; scope?: unknown }>;
 
 export const CLEAR_FINAL_UNKNOWN_TEXT = 'App មិនទាន់បានចម្លើយថាលុបចប់ឬនៅ។ សូមរង់ចាំ Sync ៖ បើទិន្នន័យនៅក្នុងបញ្ជី សូមលុបម្តងទៀត។';
 const CLEAR_RECEIPTS_KEY = 'zoew_clear_receipts_v1';
 
-export function storedClearReceipts() {
+export function storedClearReceipts(): ClearReceipts {
     try {
         const parsed = JSON.parse(safeStoreGet(appLocalStore, CLEAR_RECEIPTS_KEY) || '{}');
         return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
     } catch (e) { return {}; }
 }
 
-export function noteClearReceipt(id, token) {
+export function noteClearReceipt(id: string, token: string | null) {
     const receipts = storedClearReceipts();
     if (token) receipts[id] = { token, scope: liveShopScope() };
     else delete receipts[id];
@@ -44,7 +48,7 @@ export function noteClearReceipt(id, token) {
 let clearHistoryRun: TrashGenerationOwner | null = null;
 const clearTokenOwners = new Map<string, { token: string; owner: TrashGenerationOwner }>();
 
-function forgetClearToken(id, token, owner) {
+function forgetClearToken(id: string, token: string, owner: TrashGenerationOwner | null) {
     const held = clearTokenOwners.get(id);
     if (held?.token !== token || held.owner !== owner) return;
     clearTokenOwners.delete(id);
@@ -60,22 +64,22 @@ export function resetClearHistoryOperationState() {
     activeClearHistoryClaims.clear();
 }
 
-export function clearHistoryClaimValid(claim) {
+export function clearHistoryClaimValid(claim: ClearClaimView): claim is ClearClaim {
     return !!claim && typeof claim === 'object' && !Array.isArray(claim) && Object.keys(claim).length === 4
         && typeof claim.token === 'string' && claim.token.length > 0 && claim.token.length <= 2048
-        && ['claimedAt', 'deletedAt', 'trashGeneration'].every(key => Number.isSafeInteger(claim[key]) && claim[key] > 0 && claim[key] <= TRASH_GENERATION_MAX);
+        && (['claimedAt', 'deletedAt', 'trashGeneration'] as const).every(key => Number.isSafeInteger(claim[key]) && claim[key] > 0 && claim[key] <= TRASH_GENERATION_MAX);
 }
 
-export function isActiveClearHistoryClaim(claim) {
+export function isActiveClearHistoryClaim(claim: ClearClaimView) {
     const claimedAt = claim && parseFloat(claim.claimedAt);
     const bounds = getServerClockBounds();
     if (claim && !bounds) return true;
-    return !!(claim && bounds && typeof claim.token === 'string' && claim.token && isFinite(claimedAt) && claimedAt <= bounds.upperMs && (bounds.lowerMs - claimedAt) < CLEAR_HISTORY_CLAIM_LEASE_MS);
+    return !!(claim && bounds && typeof claim.token === 'string' && claim.token && isFinite(claimedAt as number) && (claimedAt as number) <= bounds.upperMs && (bounds.lowerMs - (claimedAt as number)) < CLEAR_HISTORY_CLAIM_LEASE_MS);
 }
 
 export const staleClearClaimSweeps = new Set();
 
-export function releaseStaleClearHistoryClaim(item) {
+export function releaseStaleClearHistoryClaim(item: ParcelRow | null | undefined) {
     if (!firebaseState.db || !firebaseState.fb || !item || !item.id || !/^[a-zA-Z0-9_-]+$/.test(item.id)) return;
     const owner = captureTrashGenerationOwner();
     const clock = captureClockOperation();
@@ -84,7 +88,7 @@ export function releaseStaleClearHistoryClaim(item) {
     if (activeClearHistoryClaims.has(item.id)) return;
     if (staleClearClaimSweeps.has(item.id)) return;
     staleClearClaimSweeps.add(item.id);
-    const release = () => { staleClearClaimSweeps.delete(item.id); };
+    const release = () => { staleClearClaimSweeps.delete((item as ParcelRow).id); };
     dbOp(owner.sdk.runTransaction(owner.sdk.ref<ParcelRow>(owner.db, `zoew_scan_history_cod_dod/${item.id}`), (currentItem) => {
         if (!trashGenerationOwnerCurrent(owner) || !clock.current() || activeClearHistoryClaims.has(item.id)) return;
         if (rowOperationActive(currentItem)) return;
@@ -104,7 +108,7 @@ export function generateClearHistoryClaimToken() {
     return 'clear_' + generateUniqueId() + '_' + Math.random().toString(36).slice(2);
 }
 
-export function buildClearHistoryTrashItem(item, id, mode = getManualZtoTrashMode()) {
+export function buildClearHistoryTrashItem(item: DeletedParcelRow, id: string, mode = getManualZtoTrashMode()) {
     const trashItem = cloneRestoreItem(item);
     if (!trashItem || !clearHistoryClaimValid(item.clearClaim)) return null;
     trashItem.id = id;
@@ -119,7 +123,7 @@ export function buildClearHistoryTrashItem(item, id, mode = getManualZtoTrashMod
     return stampTrashPolicy(trashItem, mode);
 }
 
-export async function claimHistoryItemForClear(id, token, owner = captureTrashGenerationOwner()) {
+export async function claimHistoryItemForClear(id: string, token: string, owner = captureTrashGenerationOwner()) {
     const clock = captureClockOperation();
     if (!owner) throw new Error('CLEAR_HISTORY_SESSION_SWITCHED');
     const path = `zoew_scan_history_cod_dod/${id}`;
@@ -152,17 +156,17 @@ export async function claimHistoryItemForClear(id, token, owner = captureTrashGe
         status = 'CLEAR_HISTORY_CLAIMED';
         return currentItem;
     })); } catch (error) {
-        if (error?.txOutcome === 'not-applied') forgetClearToken(id, token, owner);
+        if ((error as CaughtFailure | null | undefined)?.txOutcome === 'not-applied') forgetClearToken(id, token, owner);
         throw error;
     }
     if (result?.committed === false) forgetClearToken(id, token, owner);
     const acknowledged = result?.committed === true ? result.snapshot?.val() : null;
     if (!trashGenerationOwnerCurrent(owner) || !acknowledged || !clearHistoryClaimValid(acknowledged.clearClaim)
-        || !Object.keys(planned).every(key => acknowledged.clearClaim[key] === planned[key])) throw new Error(status);
+        || !Object.keys(planned).every(key => (acknowledged.clearClaim as Record<string, unknown>)[key] === (planned as Record<string, unknown>)[key])) throw new Error(status);
     return cloneRestoreItem(acknowledged);
 }
 
-export async function clearClearHistoryFinalization(id, token, owner = captureTrashGenerationOwner()) {
+export async function clearClearHistoryFinalization(id: string, token: string, owner = captureTrashGenerationOwner()) {
     if (!trashGenerationOwnerCurrent(owner)) throw new Error('CLEAR_HISTORY_SESSION_SWITCHED');
     await dbOp(owner.sdk.runTransaction(owner.sdk.ref<BackendFinalization>(owner.db, `zoew_clear_history_finalizations/${id}`), (currentFinalization) => {
         if (!trashGenerationOwnerCurrent(owner)) return;
@@ -172,7 +176,7 @@ export async function clearClearHistoryFinalization(id, token, owner = captureTr
     }));
 }
 
-export async function finalizeClaimedHistoryClear(id, token, trashItem, owner = captureTrashGenerationOwner()) {
+export async function finalizeClaimedHistoryClear(id: string, token: string, trashItem: DeletedParcelRow, owner = captureTrashGenerationOwner()) {
     const finalizeDb = firebaseState.db;
     const finalizeGeneration = firebaseState.authGeneration;
     const finalizeIsCurrent = () => trashGenerationOwnerCurrent(owner) && firebaseState.db === finalizeDb && firebaseState.authGeneration === finalizeGeneration;
@@ -184,10 +188,10 @@ export async function finalizeClaimedHistoryClear(id, token, trashItem, owner = 
     let lastError = null;
     for (let attempt = 0; attempt < 3; attempt++) {
         if (!finalizeIsCurrent()) throw new Error('CLEAR_HISTORY_SESSION_SWITCHED');
-        const consumption = await readTrashConsumption(id, owner);
+        const consumption = await readTrashConsumption(id, owner as TrashGenerationOwner);
         if (!consumption.ok || !trashSourceUnconsumed(trashItem, consumption.value) || !finalizeIsCurrent()) throw new Error('CLEAR_HISTORY_GENERATION_HOLD');
         try {
-            await dbOp(owner.sdk.update(owner.sdk.ref(owner.db), updates));
+            await dbOp((owner as TrashGenerationOwner).sdk.update((owner as TrashGenerationOwner).sdk.ref((owner as TrashGenerationOwner).db), updates));
             if (!finalizeIsCurrent()) throw new Error('CLEAR_HISTORY_SESSION_SWITCHED');
             return;
         } catch (error) {
@@ -198,12 +202,12 @@ export async function finalizeClaimedHistoryClear(id, token, trashItem, owner = 
             let finalizationSnapshot;
             try {
                 [historySnapshot, trashSnapshot, finalizationSnapshot] = await dbOp(Promise.all([
-                    owner.sdk.get(owner.sdk.ref(owner.db, `zoew_scan_history_cod_dod/${id}`)),
-                    owner.sdk.get(owner.sdk.ref(owner.db, `zoew_recently_deleted_cod_dod/${id}`)),
-                    owner.sdk.get(owner.sdk.ref(owner.db, `zoew_clear_history_finalizations/${id}`))
+                    (owner as TrashGenerationOwner).sdk.get((owner as TrashGenerationOwner).sdk.ref((owner as TrashGenerationOwner).db, `zoew_scan_history_cod_dod/${id}`)),
+                    (owner as TrashGenerationOwner).sdk.get((owner as TrashGenerationOwner).sdk.ref((owner as TrashGenerationOwner).db, `zoew_recently_deleted_cod_dod/${id}`)),
+                    (owner as TrashGenerationOwner).sdk.get((owner as TrashGenerationOwner).sdk.ref((owner as TrashGenerationOwner).db, `zoew_clear_history_finalizations/${id}`))
                 ]));
             } catch (readError) {
-                throw Object.assign(error, { clearFinalUnknown: true });
+                throw Object.assign(error as Error, { clearFinalUnknown: true });
             }
             if (!finalizeIsCurrent()) throw new Error('CLEAR_HISTORY_SESSION_SWITCHED');
             const finalization = finalizationSnapshot.exists() ? finalizationSnapshot.val() : null;
@@ -219,7 +223,7 @@ export async function finalizeClaimedHistoryClear(id, token, trashItem, owner = 
     throw lastError || new Error('CLEAR_HISTORY_FINAL_WRITE_FAILED');
 }
 
-export async function releaseOwnClearHistoryClaim(id, token, owner = captureTrashGenerationOwner()) {
+export async function releaseOwnClearHistoryClaim(id: string, token: string, owner = captureTrashGenerationOwner()) {
     if (!trashGenerationOwnerCurrent(owner)) throw new Error('CLEAR_HISTORY_SESSION_SWITCHED');
     let released = false;
     const result = await dbOp(owner.sdk.runTransaction(owner.sdk.ref<ParcelRow>(owner.db, `zoew_scan_history_cod_dod/${id}`), (currentItem) => {
@@ -234,7 +238,7 @@ export async function releaseOwnClearHistoryClaim(id, token, owner = captureTras
     if (!result || !result.committed || !released) throw new Error('CLEAR_HISTORY_CLAIM_LOST');
 }
 
-export async function deleteBesideTakenTrashSlot(id, token, mode = getManualZtoTrashMode(), owner = captureTrashGenerationOwner()) {
+export async function deleteBesideTakenTrashSlot(id: string, token: string, mode = getManualZtoTrashMode(), owner = captureTrashGenerationOwner()) {
     await releaseOwnClearHistoryClaim(id, token, owner);
     if (!trashGenerationOwnerCurrent(owner)) throw new Error('CLEAR_HISTORY_SESSION_SWITCHED');
     forgetClearToken(id, token, owner);
@@ -261,14 +265,14 @@ export async function clearHistory() {
     if (toldClearHistoryRuns()) return;
     const filterLabel = getCurrentFilterLabel();
     const clearedItems = getFilteredDataByDate();
-    const clearedIds = clearedItems.map(item => item.id).filter(Boolean);
+    const clearedIds = clearedItems.map(item => item.id).filter(Boolean) as string[];
     if (clearedIds.length === 0) {
         showToast(`⚠️ គ្មានទិន្នន័យក្នុងតម្រង «${filterLabel}» ដើម្បីលុបទេ។`);
         return;
     }
-    const finalNoteOf = (rows) => trashEntryIsFinal(getManualZtoTrashMode(), rows) ? TRASH_FINAL_CONFIRM_NOTE : '';
+    const finalNoteOf = (rows: ParcelRow[]) => trashEntryIsFinal(getManualZtoTrashMode(), rows) ? TRASH_FINAL_CONFIRM_NOTE : '';
     const finalNote = finalNoteOf(clearedItems);
-    const asked = new Set(clearedIds);
+    const asked = new Set<string | undefined>(clearedIds);
     const askedCodes = new Set(clearedItems.flatMap(rowCodes));
     const askedRowsHold = () => {
         const rows = dataState.scanHistory.filter(row => asked.has(row.id));
@@ -301,7 +305,7 @@ export async function clearHistory() {
             job.step(progress());
             const previous = activeClearHistoryClaims.get(id);
             const retained = clearTokenOwners.get(id);
-            const token = previous && retained?.token === previous && trashGenerationOwnerCurrent(retained.owner) ? previous : generateClearHistoryClaimToken();
+            const token = previous && retained?.token === previous && trashGenerationOwnerCurrent((retained as { owner: TrashGenerationOwner | null }).owner) ? previous : generateClearHistoryClaimToken();
             try {
                 const claimedItem = await claimHistoryItemForClear(id, token, clearOwner);
                 if (!clearIsCurrent()) return;
@@ -311,8 +315,8 @@ export async function clearHistory() {
                 try {
                     await finalizeClaimedHistoryClear(id, token, trashItem, clearOwner);
                 } catch (finalErr) {
-                    if (dbOpStalled(finalErr) || finalErr?.clearFinalUnknown) unsure = true;
-                    if (!finalErr || finalErr.message !== 'CLEAR_HISTORY_SLOT_TAKEN') throw finalErr;
+                    if (dbOpStalled(finalErr) || (finalErr as ClearFailure | null | undefined)?.clearFinalUnknown) unsure = true;
+                    if (!finalErr || (finalErr as ClearFailure).message !== 'CLEAR_HISTORY_SLOT_TAKEN') throw finalErr;
                     await deleteBesideTakenTrashSlot(id, token, clearMode, clearOwner);
                     clearedCount++;
                     continue;
@@ -323,7 +327,7 @@ export async function clearHistory() {
                 clearedCount++;
             } catch (error) {
                 if (!clearIsCurrent()) return;
-                const code = error && error.message;
+                const code = error && (error as ClearFailure).message;
                 if (code === 'CLEAR_HISTORY_DELETE_PENDING') { unsure = true; break; }
                 if (code === 'ROW_OPERATION_BUSY' || code === 'CLEAR_HISTORY_MISSING' || code === 'CLEAR_HISTORY_IN_PROGRESS' || code === 'RESTORE_IN_PROGRESS' || code === 'CLEAR_HISTORY_CLAIM_LOST') {
                     blockedCount++;

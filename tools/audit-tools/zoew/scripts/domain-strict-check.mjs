@@ -37,15 +37,8 @@ export const PENDING = {
     'features/zto-status': ZTO_LOCKED,
     ...Object.fromEntries([
         'features/barcode-ops',
-        'features/clear-history',
         'features/entry-ops',
-        'features/notifications',
-        'features/palm-sign-outbox',
-        'features/push',
         'features/restore',
-        'features/scan-action',
-        'features/scan-queue',
-        'features/sheet-import',
     ].map((name) => [name, NOT_YET]))
 };
 

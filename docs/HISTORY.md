@@ -108,6 +108,19 @@
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
 
+### ZoeW [2.50.325] — 2026-12-29 · 🔌 សារ «Database link unresponsive» ខុសពេលទូរស័ព្ទភ្ញាក់ពីដេក (A1032)
+
+**ZoeW** (`zoew-v588` ➜ `zoew-v589`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ គ្មាន SQL · rules · env · package ថ្មី · Function · Android native · ឯកសារជាប់សោ។
+
+- **`src/services/connection.ts`** `probeDatabaseLiveness()` · `DB_LIVENESS_SLEEP_GRACE_MS` ៖ timer ១០ វិនាទីដែលផុតពេល App លាក់ ឬផុតយឺតជាងពិដានលើស ៥ វិនាទី (ទូរស័ព្ទដេក) ➜ «មិនដឹង» មិនផ្តាច់ មិនរាយការណ៍ · probe ដែលហួសពេលបែបនេះមិនឆ្លើយអ្នកហៅថ្មីទេ ➜ អ្នកហៅចាប់ផ្តើម round trip ថ្មី (A1032)។
+
+#### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
+
+- បើក App វិញក្រោយទូរស័ព្ទដេក ៖ App មិនផ្តាច់ការភ្ជាប់ ហើយមិនផ្ញើ Sentry «Database link unresponsive» ពីការរង់ចាំដែលចាប់ផ្តើមមុនដេកទៀតទេ។ ការពិនិត្យពេលភ្ញាក់ (`resume`) សួរ Server ថ្មីភ្លាម។ Socket ងាប់ពិតក្រោយភ្ញាក់ ➜ ផ្តាច់ និងភ្ជាប់ឡើងវិញដូចមុន។
+- App នៅ background ពេលការរង់ចាំផុត ➜ មិនផ្តាច់ ៖ ការពិនិត្យពេលបើក App វិញ (លាក់ ≥ ៣០ វិនាទី) ឬជុំ ៦០ វិនាទី វាស់ម្តងទៀត។
+- អ្នកយាម ៖ `tools/audit-tools/zoew/tests/db-liveness.test.ts` (+៥ ៖ ៤ ធ្លាក់លើកូដចាស់ · មួយការពារកុំឲ្យ timer យឺតបន្តិចបាត់ការផ្តាច់)។
+- **សកម្មភាពដោយដៃ** ៖ គ្មាន rules · SQL · env។ Android APK ផ្ទុក bundle web ក្នុងខ្លួន ➜ ទូរស័ព្ទ Android ទទួលការកែនេះនៅ APK Release បន្ទាប់។
+
 ### ZoeW [2.50.324] — 2026-12-28 · 📦 ការលុបកញ្ចប់ និងការស្កេនចូល បំបែកជាផ្នែកតូចៗ (ឥរិយាបថដដែល)
 
 **ZoeW** (`zoew-v587` ➜ `zoew-v588`)។ ⛔ **ZoeKeyGen មិនប្រែ**។
@@ -1101,6 +1114,12 @@ iPhone ៖ ផ្ទាំង Sign លេចមកដោយរលាយ (មិ�
 App បិទ ឬបណ្តាញដាច់ពេលការសម្អាតស្វ័យប្រវត្តិទើបចាប់ផ្តើមលើថ្ងៃ ឬខែដែលគ្មាន ring ➜ បើកវិញ ការស្កេន និងការរក្សាទុកដំណើរការធម្មតា (មុននេះ ៖ ហាង Firebase ពេលឧបករណ៍ផ្សេងស្កេនថ្ងៃនោះមុនបើកវិញ ឬឧបករណ៍គ្មាន Web Locks ➜ រាល់ការសរសេរ «រង់ចាំផ្ទៀងផ្ទាត់» រហូតម្ចាស់ចុច ☰ ឧបករណ៍ ➜ «លុបការសរសេររង់ចាំ» · ហាង Supabase ៖ ការផ្ញើម្តងទៀតត្រូវបដិសេធ ឬបើកវិញក្រោយ ២៤ ម៉ោងហើយថ្ងៃនោះប្រែ ➜ ដូចគ្នា)។ អ្នកយាម ៖ `tools/audit-tools/zoew/tests/cleanup-anchor-recovery.test.ts` (ថ្មី ១៣ ករណី · `cleanupLedgerPrior()` · `commitDailyRevenueDelta()` ពិត · Firebase `withTransactionOutcomeResolution` + native write recovery · Supabase adapter ពិត) ៖ `main` `d91ae18` FAIL ៦ · វិធី `txAdvisory` (`ad6b0cb`) FAIL ៧ លើ ១១ ករណីដំបូង · ក្រោយកែ 13/13។ សកម្មភាពដោយដៃ ៖ គ្មាន។ ជួរ anchor ដែល 2.50.264 កត់រួចលើឧបករណ៍សាកល្បង មានរាងដូចគ្នា ➜ បើក 2.50.265 ម្តង ➜ recovery ដោះស្រាយដោយខ្លួនឯង។ ករណីដែលនៅសល់ (ការសរសេរ ledger ផ្សេងគណនាលើ anchor ហើយ anchor មិនដែលចុះ ហើយឧបករណ៍ផ្សេងប្តូរថ្ងៃនោះមុនបើកវិញ) នៅ HOLD ដូចមុន ➜ «លុបការសរសេររង់ចាំ»។
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
+
+### 2026-12-29 · «Database link unresponsive» ពេលទូរស័ព្ទភ្ញាក់ពីដេក (A1032 · ZoeW 2.50.325)
+
+- **A1032 · probe ភាពរស់ដែលចាប់ផ្តើមមុនដេក ផ្តាច់ការភ្ជាប់ពេលភ្ញាក់ (Low · សារខុស · លុយ និងកញ្ចប់ត្រូវ · backend ទាំង ២)**៖ Sentry `JAVASCRIPT-REACT-1X` (Android APK · 2.50.324 · 03:59:45 UTC) ៖ breadcrumbs សកម្មដល់ 03:47:50 · fetch បរាជ័យ 03:48:04 · គ្មានអ្វី ១១ នាទី · កំហុសចេញ ២៩ ms ក្រោយ App ភ្ញាក់។ log Supabase (អានតែប៉ុណ្ណោះ) ៖ សំណើមុនដេកឆ្លើយ 200 ទាំងអស់ · ពេលភ្ញាក់ចរាចរណ៍ត្រឡប់មកភ្លាម ➜ Server មិនដាច់។ `JAVASCRIPT-REACT-22` (iPhone · 2026-12-24) ក៏ភ្ញាក់ពីដេកដូចគ្នា (A1006)។ មូលហេតុ ៖ `setTimeout` ១០ វិនាទីរបស់ `probeDatabaseLiveness()` រាប់ពេលទូរស័ព្ទដេក ➜ timer ហួសពេលផុតភ្លាមពេលភ្ញាក់ ➜ `false` ➜ `noteDatabaseLinkUnresponsive()` · ការពិនិត្យ `resume` យក probe ចាស់ដដែល (`firebaseState.dbLivenessProbe`)។ កែ ៖ timer ផុតពេល `documentIsHidden()` ឬ `elapsedSince(startedAt)` លើស `DB_LIVENESS_PROBE_TIMEOUT_MS + DB_LIVENESS_SLEEP_GRACE_MS` ➜ `null` · probe ហួសពេលបែបនោះត្រូវជំនួសដោយ round trip ថ្មី។
+- **អ្នកយាម A1032** ៖ `tools/audit-tools/zoew/tests/db-liveness.test.ts` (+៥ ៖ ដេកកណ្តាល probe ➜ គ្មានការផ្តាច់ · socket ងាប់ពិតក្រោយភ្ញាក់ ➜ ផ្តាច់ម្តង · ភ្ញាក់ពេល probe ចាស់មិនទាន់ឆ្លើយ ➜ round trip ថ្មី · background ពេលផុត ➜ គ្មានការផ្តាច់ · timer យឺតក្នុង grace ➜ នៅផ្តាច់)។ ធ្លាក់ ៤ លើកូដចាស់។
+- **មិនទាន់វាស់** ៖ ឧបករណ៍ពិត (Android APK · iPhone PWA) ដេក ១០ នាទីកណ្តាលការរង់ចាំ ➜ Sentry មិនទទួល «Database link unresponsive»។ `dbOp()` (១៥ វិនាទី) ក៏រាប់ពេលដេកដែរ ប៉ុន្តែវាត្រឹមតែបើក probe ថ្មី ដែលឥឡូវសួរ Server ពិត ➜ ទុកដដែល។
 
 ### 2026-12-28 · បំបែក function វែង ទី ៣ និងទី ៤ ៖ `deleteSingleItem()` · `confirmPhone()` (ZoeW 2.50.324)
 
@@ -2345,7 +2364,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/daily-stats-mixed-pickup.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/daily-window.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/dark-theme.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
-| `tools/audit-tools/zoew/tests/db-liveness.test.ts` | — | ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/db-liveness.test.ts` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/deep-audit-matrix-and-scale.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/deep-audit-wave1-money-restore.test.ts` | ផ្នែក ២ | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/deep-audit-wave2-purge-attestation.test.ts` | — | ផ្នែក ៩ |

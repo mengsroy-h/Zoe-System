@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { firebaseState, uiState } from '../../../../ZoeW/src/core/state';
 import { dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
 import {
-    DB_LIVENESS_CYCLE_MIN_GAP_MS, DB_LIVENESS_IDLE_MS, DB_LIVENESS_PROBE_PATH, DB_LIVENESS_PROBE_TIMEOUT_MS, DB_LISTENER_PROGRESS_GRACE_MS,
+    DB_LIVENESS_CYCLE_MIN_GAP_MS, DB_LIVENESS_IDLE_MS, DB_LIVENESS_PROBE_PATH, DB_LIVENESS_PROBE_TIMEOUT_MS, DB_LIVENESS_SLEEP_GRACE_MS, DB_LISTENER_PROGRESS_GRACE_MS,
     attachInfoListeners, clearReconnectWatchdog, detachInfoListeners, probeDatabaseLiveness, probeDatabaseLivenessIfIdle
 } from '../../../../ZoeW/src/services/connection';
 
@@ -312,4 +312,65 @@ describe('ការវាស់ភាពរស់តាមជំនាន់ tra
             });
         }
     }
+});
+
+describe('ទូរស័ព្ទដេកកណ្តាលការវាស់ភាពរស់', () => {
+    const SLEEP_MS = 11 * 60 * 1000;
+
+    it('ទូរស័ព្ទដេកពេល probe នៅរង់ចាំ ➜ timer ហួសពេលពេលភ្ញាក់ មិនមែនភស្តុតាង ➜ មិនផ្តាច់ មិនរាយការណ៍', async () => {
+        const calls = install(never);
+        const running = probeDatabaseLiveness('stall');
+        vi.setSystemTime(Date.now() + SLEEP_MS);
+        await vi.advanceTimersByTimeAsync(DB_LIVENESS_PROBE_TIMEOUT_MS);
+        expect({ verdict: await running, cycles: calls.goOffline, reports: calls.captures.length })
+            .toEqual({ verdict: null, cycles: 0, reports: 0 });
+        expect(firebaseState.dbLivenessProbe).toBe(null);
+    });
+
+    it('ក្រោយភ្ញាក់ socket ងាប់ពិត ➜ probe ថ្មីនៅតែផ្តាច់ម្តង', async () => {
+        const calls = install(never);
+        const slept = probeDatabaseLiveness('stall');
+        vi.setSystemTime(Date.now() + SLEEP_MS);
+        await vi.advanceTimersByTimeAsync(DB_LIVENESS_PROBE_TIMEOUT_MS);
+        expect(await slept).toBe(null);
+        const awake = probeDatabaseLiveness('resume');
+        await vi.advanceTimersByTimeAsync(DB_LIVENESS_PROBE_TIMEOUT_MS);
+        expect({ verdict: await awake, cycles: calls.goOffline, reports: calls.captures.length })
+            .toEqual({ verdict: false, cycles: 1, reports: 1 });
+    });
+
+    it('ភ្ញាក់ពេល probe មុនដេកមិនទាន់ឆ្លើយ ➜ ការវាស់ពេលភ្ញាក់ចាប់ផ្តើម round trip ថ្មី មិនយកសាលក្រមចាស់', async () => {
+        let replies = 0;
+        const calls = install(() => (replies++ === 0 ? never() : Promise.resolve(null)));
+        const slept = probeDatabaseLiveness('stall');
+        vi.setSystemTime(Date.now() + SLEEP_MS);
+        const awake = probeDatabaseLiveness('resume');
+        expect(awake).not.toBe(slept);
+        expect(await awake).toBe(true);
+        expect(calls.get).toEqual([DB_LIVENESS_PROBE_PATH, DB_LIVENESS_PROBE_PATH]);
+        await vi.advanceTimersByTimeAsync(DB_LIVENESS_PROBE_TIMEOUT_MS);
+        expect({ verdict: await slept, cycles: calls.goOffline, reports: calls.captures.length })
+            .toEqual({ verdict: null, cycles: 0, reports: 0 });
+        expect(firebaseState.dbLivenessProbe).toBe(null);
+    });
+
+    it('App នៅ background ពេលផុតពិដាន ➜ មិនផ្តាច់ មិនរាយការណ៍', async () => {
+        const calls = install(never);
+        const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
+        try {
+            const running = probeDatabaseLiveness('stall');
+            hidden.mockReturnValue(true);
+            await vi.advanceTimersByTimeAsync(DB_LIVENESS_PROBE_TIMEOUT_MS);
+            expect({ verdict: await running, cycles: calls.goOffline, reports: calls.captures.length })
+                .toEqual({ verdict: null, cycles: 0, reports: 0 });
+        } finally { hidden.mockRestore(); }
+    });
+
+    it('timer យឺតបន្តិច (ក្នុង DB_LIVENESS_SLEEP_GRACE_MS) ➜ នៅជា socket ងាប់ ➜ ផ្តាច់', async () => {
+        const calls = install(never);
+        const running = probeDatabaseLiveness('stall');
+        vi.setSystemTime(Date.now() + DB_LIVENESS_SLEEP_GRACE_MS);
+        await vi.advanceTimersByTimeAsync(DB_LIVENESS_PROBE_TIMEOUT_MS);
+        expect({ verdict: await running, cycles: calls.goOffline }).toEqual({ verdict: false, cycles: 1 });
+    });
 });

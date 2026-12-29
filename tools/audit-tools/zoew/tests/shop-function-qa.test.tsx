@@ -27,7 +27,7 @@ import { viewState } from '../../../../ZoeW/src/core/view-state';
 import { saveEditedPhone } from '../../../../ZoeW/src/features/entry-ops';
 import { EXCHANGE_RATE_MAX, EXCHANGE_RATE_MIN, openExchangeRateModal, saveExchangeRate } from '../../../../ZoeW/src/features/exchange-rate';
 import { openMonthlyReportModal } from '../../../../ZoeW/src/features/monthly-report';
-import { normalizePhoneDigits, searchByPhone } from '../../../../ZoeW/src/features/phone-suggest';
+import { searchByPhone } from '../../../../ZoeW/src/features/phone-suggest';
 import { openManualAdjustModal, submitManualAdjustment } from '../../../../ZoeW/src/features/stats-modals';
 import { trashGroupMatchesQuery } from '../../../../ZoeW/src/features/trash';
 import { claimScanOperation, resumePendingScanOperations } from '../../../../ZoeW/src/services/scan-operation';
@@ -40,6 +40,7 @@ import * as toast from '../../../../ZoeW/src/ui/toast';
 import { acceptFixtureSession } from './helpers/accepted-session';
 import { createScanMemorySdk } from './helpers/scan-memory-sdk';
 import { byId, mount, step, unmount } from './native/react-harness';
+import { normalizePhoneDigits } from '../../../../ZoeW/src/domain/phone-match';
 
 const FIELDS = ['searchPhoneInput', 'entryListSearchInput'] as const;
 const KHMER = (digits: string) => digits.replace(/[0-9]/g, (d) => String.fromCharCode(0x17E0 + Number(d)));

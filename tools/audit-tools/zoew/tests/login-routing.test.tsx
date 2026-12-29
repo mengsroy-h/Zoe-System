@@ -17,13 +17,14 @@ import {
     INVITE_UNVERIFIED_TOAST, INVITE_USED_TOAST, USED_INVITES_KEY, clearPendingInvite, hasPendingInvite, inviteKnownUsed,
     noteInviteUsed, readUsedInvites, rememberSetupInvite, routePendingInvite, submitRegisterForm
 } from '../../../../ZoeW/src/features/account';
-import { REMEMBERED_LOGIN_KEY, REMEMBERED_LOGIN_SCOPE_KEY, loginBackendScope, rememberLogin, rememberedLoginFor } from '../../../../ZoeW/src/features/login-memory';
+import { REMEMBERED_LOGIN_KEY, REMEMBERED_LOGIN_SCOPE_KEY, rememberLogin, rememberedLoginFor } from '../../../../ZoeW/src/features/login-memory';
 import { clearRememberedSession, showLoginModalWithPrefill } from '../../../../ZoeW/src/features/session';
 import { performLogin } from '../../../../ZoeW/src/features/auth';
 import { SB_ACCOUNT_STORAGE_KEY, SB_AUTH_OWNER_KEY, SB_AUTH_STORAGE_KEY, claimSessionStorageFor, createModeStorage } from '../../../../ZoeW/src/services/supabase-transport';
 import { mount, step, unmount } from './native/react-harness';
 import { settleAsync, trackCryptoSubtle } from './async-settle';
 import { acceptFixtureSession } from './helpers/accepted-session';
+import { loginBackendScope } from '../../../../ZoeW/src/services/backend-scope';
 
 const SB_URL = 'https://abcd1234.supabase.co';
 const SB = { supabaseUrl: SB_URL, supabaseKey: 'sb_publishable_' + 'k'.repeat(24) };

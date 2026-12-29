@@ -4,8 +4,8 @@ import { appLocalStore } from '../../../../ZoeW/src/core/storage';
 import { dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
 import { toggleCloseStatus } from '../../../../ZoeW/src/features/entry-ops';
 import { pickupIntentTracker, pickupIntentsLive, readPickupJournal, resumePickupIntents, releasePickupIntent } from '../../../../ZoeW/src/domain/pickup';
-import { resetPickupStats } from '../../../../ZoeW/src/domain/collected';
 import { txReadServerValue } from '../../../../ZoeW/src/services/tx-outcome';
+import { resetPickupStats } from '../../../../ZoeW/src/features/pickup-reset-flow';
 
 vi.mock('../../../../ZoeW/src/services/tx-outcome', async (importOriginal) => ({
     ...await importOriginal<typeof import('../../../../ZoeW/src/services/tx-outcome')>(),

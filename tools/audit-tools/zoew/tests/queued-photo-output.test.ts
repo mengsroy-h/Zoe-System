@@ -4,7 +4,7 @@ import { saveOriginalQueuedPhoto } from '../../../../ZoeW/src/platform/queued-ph
 const mocks = vi.hoisted(() => ({ native: false, download: vi.fn(), excuse: vi.fn(), excuseEnd: vi.fn(), write: vi.fn(), remove: vi.fn(), share: vi.fn(), stat: vi.fn(), uri: vi.fn(), read: vi.fn() }));
 vi.mock('../../../../ZoeW/src/platform/native', () => ({ isNativeApp: () => mocks.native }));
 vi.mock('../../../../ZoeW/src/platform/document-io', () => ({ downloadObjectUrl: mocks.download }));
-vi.mock('../../../../ZoeW/src/features/app-lock', () => ({ noteAppLockExcuse: mocks.excuse, endAppLockExcuse: mocks.excuseEnd }));
+vi.mock('../../../../ZoeW/src/services/app-lock-state', () => ({ noteAppLockExcuse: mocks.excuse, endAppLockExcuse: mocks.excuseEnd }));
 vi.mock('@capacitor/filesystem', () => ({ Filesystem: { writeFile: mocks.write, deleteFile: mocks.remove, stat: mocks.stat, getUri: mocks.uri, readFile: mocks.read }, Directory: { Cache: 'CACHE' } }));
 vi.mock('@capacitor/share', () => ({ Share: { share: mocks.share } }));
 const bytes = new Uint8Array([255, 216, 255, 225, 0, 255, 128, 1, 255, 217]);

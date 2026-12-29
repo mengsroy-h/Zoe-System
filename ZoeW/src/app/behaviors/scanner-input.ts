@@ -6,7 +6,7 @@ import { scannerFieldKeepsFocus } from '../../core/timezone';
 import { setAppLockMsg } from '../../features/app-lock';
 import { queueScannedCode } from '../../features/batch-scan';
 import { closeConfigQrScanner } from '../../features/config-qr';
-import { showCameraClosedBox, stopCurrentStream, submitManualBarcode } from '../../features/daily-stats';
+import { submitManualBarcode } from '../../features/daily-stats';
 import { restoreDateFilter } from '../../ui/more-menu';
 import { closeSideDrawer } from '../../ui/page-nav';
 import { reannounceOrShowToast, showToast } from '../../ui/toast';
@@ -14,6 +14,7 @@ import { activeElementPicksValue, activeElementTakesText, elementOf, fieldValue,
 import { isAndroidDevice } from '../../platform/native';
 import { glideEntryPanelCollapsed } from './entry-search';
 import { softKeyboardShown } from './modal-keyboard';
+import { showCameraClosedBox, stopCurrentStream } from '../../services/camera-stream';
 
 export const SCANNER_KEY_GAP_MS = 60;
 export const SCANNER_SUFFIX_GAP_MS = 150;

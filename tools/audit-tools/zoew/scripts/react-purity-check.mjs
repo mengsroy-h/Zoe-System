@@ -63,8 +63,10 @@ const ALLOWED = {
     'services/camera.ts:.muted =': [1, 'media playback ៖ `muted` ជា property (iOS បដិសេធ autoplay បើអត់) — React គ្មាន prop សម្រាប់ stream'],
     'services/camera.ts:.srcObject =': [1, 'media playback ៖ React គ្មាន prop `srcObject` (stream កាមេរ៉ា) — ធាតុតាម `videoElement()`'],
     'features/config-qr.ts:.srcObject =': [2, 'media playback ៖ ភ្ជាប់/ផ្តាច់ stream កាមេរ៉ា QR (React គ្មាន prop `srcObject`)'],
-    'features/daily-stats.ts:.srcObject =': [1, 'media playback ៖ ផ្តាច់ stream ពេលបិទកាមេរ៉ា (React គ្មាន prop `srcObject`)'],
+    'services/camera-stream.ts:.srcObject =': [1, 'media playback ៖ ផ្តាច់ stream ពេលបិទកាមេរ៉ា (React គ្មាន prop `srcObject`)'],
     'services/camera.ts:element.addEventListener()': [3, 'media playback ៖ `pause` · `loadedmetadata` របស់ stream កាមេរ៉ា (`{ once }` · ដកវិញដោយកូដកាមេរ៉ា) · `ended` របស់ MediaStreamTrack (មិនមែនធាតុ DOM ៖ កាមេរ៉ាដាច់ខណៈបើក)'],
+    'platform/lifecycle-scope.ts:document.readyState': [1, '`scope.onLoad(fn)` ៖ អានថាទំព័រផ្ទុកចប់ឬនៅ (អានតែប៉ុណ្ណោះ · React mount ក្រោយ `load` ➜ `load` មិនបាញ់ម្តងទៀត)'],
+    'platform/lifecycle-scope.ts:element.addEventListener()': [1, '`scope.listen(target, …)` ៖ listener ដែល lifecycle ដកវិញពេល unmount (`window` · `visualViewport`)'],
     'services/network.ts:element.addEventListener()': [1, '`AbortSignal` (មិនមែនធាតុ DOM) ៖ បញ្ជូនការបោះបង់បន្ត'],
     'services/supabase-transport.ts:element.addEventListener()': [2, '`AbortSignal` ដែល supabase-js ប្រគល់ (មិនមែនធាតុ DOM) ៖ បញ្ជូនការបោះបង់បន្តទៅ fetch ដែលមានពិដាន (`sbFetchWithCeiling`) · `storage` លើ `window` (ឬ `deps.eventTarget` ក្នុង test) ៖ ព្រឹត្តិការណ៍ browser ពី tab ផ្សេងដែលចាកចេញ/ប្តូរគណនី (មិនមែនធាតុ DOM · ដកវិញក្នុង `close()`)'],
 };
@@ -99,7 +101,6 @@ const APP_ALLOWED = {
     'app/components/modals/ConfigQrScanModal.tsx:.muted =': [1, 'ដូច `PageEntry` (វីដេអូស្កេន QR)'],
     'app/components/modals/ConfigQrScanModal.tsx:.setAttribute()': [1, 'ដូច `PageEntry` (វីដេអូស្កេន QR)'],
     'app/behaviors/panel-motion.ts:element.addEventListener()': [9, 'កាយវិការអូសផ្ទាំង ៖ React ចាក់ listener `touch*` ជា **passive** នៅ root ➜ `preventDefault()` (iOS handoff) មិនដើរ ➜ listener native លើធាតុតាម ref'],
-    'app/lifecycle/scope.ts:element.addEventListener()': [1, '`scope.listen(target, …)` ៖ listener ដែល lifecycle ដកវិញពេល unmount (`window` · `visualViewport`)'],
 };
 const APP_WRITE_METHODS = new Set(['focus', 'blur', 'click', 'select', 'setAttribute', 'removeAttribute', 'toggleAttribute',
     'appendChild', 'removeChild', 'insertBefore', 'replaceChildren', 'append', 'prepend', 'insertAdjacentHTML',

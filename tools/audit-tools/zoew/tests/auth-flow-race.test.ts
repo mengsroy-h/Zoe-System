@@ -8,9 +8,9 @@ import { performLogin, logoutApp, setupAuthListener } from '../../../../ZoeW/src
 import { proceedAfterLogin } from '../../../../ZoeW/src/features/license';
 import { setFieldValue } from '../../../../ZoeW/src/app/refs';
 import { showLoginModalWithPrefill, clearRememberedSession } from '../../../../ZoeW/src/features/session';
-import { loginBackendScope } from '../../../../ZoeW/src/features/login-memory';
 import { createLocalLogoutIntentStore, localAuthSessionCurrent, localLogoutIntent } from '../../../../ZoeW/src/services/local-logout-intent';
 import { showLiveToast } from '../../../../ZoeW/src/ui/toast';
+import { loginBackendScope } from '../../../../ZoeW/src/services/backend-scope';
 
 vi.mock('../../../../ZoeW/src/features/license', () => ({ proceedAfterLogin: vi.fn() }));
 vi.mock('../../../../ZoeW/src/features/license-invitations', () => ({

@@ -24,7 +24,7 @@ import { importScanQueue, resetScanQueue, scanQueueState } from '../../../../Zoe
 import { autoLookupFailureAt, autoLookupInFlight, clearAutoLookupQueueRetries, lookupFastCache } from '../../../../ZoeW/src/features/auto-lookup';
 import { clearCustomerDataTableCache } from '../../../../ZoeW/src/features/customer-table';
 import { applyBarcodeCloseChange, removeSingleBarcode } from '../../../../ZoeW/src/features/barcode-ops';
-import { activeRestoreClaims, executeRestoreItem, restoreInFlight } from '../../../../ZoeW/src/features/restore';
+import { executeRestoreItem, restoreInFlight } from '../../../../ZoeW/src/features/restore';
 import { clearZtoPickupStatusStore, runZtoStatusSweep } from '../../../../ZoeW/src/features/zto-status';
 import { resetZtoFinalMarks, syncZtoFinalMarks } from '../../../../ZoeW/src/features/zto-final-marks';
 import { importZtoListRows, runZtoListSyncPreview } from '../../../../ZoeW/src/features/zto-list-sync';
@@ -33,6 +33,7 @@ import { noteZtoTrashMode, resetZtoTrashMode } from '../../../../ZoeW/src/servic
 import { closeModal } from '../../../../ZoeW/src/ui/modal';
 import { buildMonthlyReport, monthlyReportRows } from '../../../../ZoeW/src/features/monthly-report';
 import { acceptFixtureSession } from './helpers/accepted-session';
+import { activeRestoreClaims } from '../../../../ZoeW/src/domain/restore-claim';
 const H = 'zoew_scan_history_cod_dod';
 const T = 'zoew_recently_deleted_cod_dod';
 const D = 'zoew_daily_revenue_cod_dod';

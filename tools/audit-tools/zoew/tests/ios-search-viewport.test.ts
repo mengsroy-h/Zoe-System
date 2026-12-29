@@ -13,7 +13,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { uiState } from '../../../../ZoeW/src/core/state';
 import * as iosViewport from '../../../../ZoeW/src/app/behaviors/ios-viewport';
-import { createLifecycleScope } from '../../../../ZoeW/src/app/lifecycle/scope';
+import { createLifecycleScope } from '../../../../ZoeW/src/platform/lifecycle-scope';
 import { refTo } from '../../../../ZoeW/src/app/refs';
 
 let scrollY = 0;

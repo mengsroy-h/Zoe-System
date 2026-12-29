@@ -9,7 +9,7 @@ import { retrySessionVerification, runSessionExpiryCheck } from '../../../../Zoe
 import { AppLockScreen } from '../../../../ZoeW/src/app/components/AppLockScreen';
 import { mount, step, unmount } from './native/react-harness';
 import { acceptLocalAuthSession } from '../../../../ZoeW/src/services/local-logout-intent';
-import { loginBackendScope } from '../../../../ZoeW/src/features/login-memory';
+import { loginBackendScope } from '../../../../ZoeW/src/services/backend-scope';
 
 const START = Date.UTC(2026, 11, 11, 2);
 const HOUR = 3600000;

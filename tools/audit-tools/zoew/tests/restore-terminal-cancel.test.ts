@@ -9,7 +9,7 @@ import { getServerNow } from '../../../../ZoeW/src/core/clock';
 import { appZoneParts } from '../../../../ZoeW/src/core/timezone';
 import { dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
 import { clearStaleRestoreMarkers, runAutomaticDeletedCleanup } from '../../../../ZoeW/src/domain/cleanup';
-import { activeRestoreClaims, applyClaimedRestoreToHistory, cancelBlockedRestore, claimDeletedItemForRestore, executeRestoreItem, releaseStaleRestoreClaimForPurge, restoreCancellationInFlight, restoreInFlight, restoreLostCodesText, restoreRecoveryHolds, resumeBlockedRestoreCancellations, saveRestoreClaim, storedRestoreClaims, RESTORE_RECOVERY_REQUIRED_TEXT } from '../../../../ZoeW/src/features/restore';
+import { applyClaimedRestoreToHistory, cancelBlockedRestore, claimDeletedItemForRestore, executeRestoreItem, releaseStaleRestoreClaimForPurge, restoreCancellationInFlight, restoreInFlight, restoreLostCodesText, restoreRecoveryHolds, resumeBlockedRestoreCancellations, saveRestoreClaim, storedRestoreClaims, RESTORE_RECOVERY_REQUIRED_TEXT } from '../../../../ZoeW/src/features/restore';
 import { buildTrashRowModel, trashRestoreHalf } from '../../../../ZoeW/src/app/components/trash/model';
 import { noteZtoReturnedEvidence, resetZtoFinalMarks, ztoReturnedEvidence } from '../../../../ZoeW/src/features/zto-final-marks';
 import { applyBarcodeCloseChange, openEditBarcodePriceModal, removeSingleBarcode } from '../../../../ZoeW/src/features/barcode-ops';
@@ -18,6 +18,7 @@ import { debouncedRenderAfterHistorySync } from '../../../../ZoeW/src/services/n
 import { modalIsOpen } from '../../../../ZoeW/src/core/modals';
 import { RESTORE_IN_PROGRESS_CLOSE_TEXT } from '../../../../ZoeW/src/core/text';
 import { setZtoPickupVerdict, ztoPickupStatus } from '../../../../ZoeW/src/features/zto-status';
+import { activeRestoreClaims } from '../../../../ZoeW/src/domain/restore-claim';
 
 const H = 'zoew_scan_history_cod_dod', T = 'zoew_recently_deleted_cod_dod', F = 'zoew_restore_finalizations';
 const D = 'zoew_daily_revenue_cod_dod', M = 'zoew_monthly_revenue_cod_dod', DAY = '2026-10-19';

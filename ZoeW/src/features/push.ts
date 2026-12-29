@@ -13,8 +13,8 @@ import { fetchWithTimeout, withTimeout } from '../services/network';
 import { LICENSE_APP_CODE } from './license';
 import { dismissNotifyFeed, expiryScheduleTimes, fetchNotifyFeed, openNotifyDrawer } from './notifications';
 import { shopExpiryScheduleTag } from './shop-expiry';
-import { endAppLockExcuse, noteAppLockExcuse } from './app-lock';
 import { phoneShowsNotifications } from './device-info';
+import { endAppLockExcuse, noteAppLockExcuse } from '../services/app-lock-state';
 
 type StandaloneNavigator = Navigator & { standalone?: boolean };
 type PushNotificationsPlugin = import('@capacitor/push-notifications').PushNotificationsPlugin;

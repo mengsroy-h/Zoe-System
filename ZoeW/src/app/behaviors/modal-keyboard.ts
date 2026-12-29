@@ -7,7 +7,7 @@ import { isAndroidDevice, isNativeAndroid } from '../../platform/native';
 import { modalElement } from '../components/modals/Modal';
 import { commitNow } from '../flush';
 import { topmostModal } from '../lifecycle/layers';
-import type { LifecycleScope } from '../lifecycle/scope';
+import type { LifecycleScope } from '../../platform/lifecycle-scope';
 import { animateElement, blurActiveElement, elementOf, focusElementWithoutScroll, pressElement, refreshFieldCaret, resetVisualViewportPan, setElementScrollTop, visualViewportKeyboardInset, type RefName } from '../refs';
 import { KEYBOARD_MIN_INSET_PX, noteKeyboardViewport } from './chrome-autohide';
 import { ENTRY_SEARCH_FIELDS, entrySearchMovesField } from './entry-search';

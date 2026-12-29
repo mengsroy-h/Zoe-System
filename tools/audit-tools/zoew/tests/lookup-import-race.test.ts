@@ -5,8 +5,8 @@ import { appLocalStore } from '../../../../ZoeW/src/core/storage';
 import { viewState } from '../../../../ZoeW/src/core/view-state';
 import { attemptAutoLookup, autoLookupInFlight, getFastLookupRow, lookupFastCache, setFastLookupRow } from '../../../../ZoeW/src/features/auto-lookup';
 import { lookupApiSupportsList } from '../../../../ZoeW/src/features/lookup-api';
-import { getLookupApiConfig } from '../../../../ZoeW/src/features/lookup-config';
 import { clearCustomerDataTableCache, fetchCustomerDataTableRows, findCustomerDataTableRow, lookupsSupersededByImport, seedCustomerTableFromImport } from '../../../../ZoeW/src/features/customer-table';
+import { getLookupApiConfig } from '../../../../ZoeW/src/services/lookup-mode';
 
 function deferred<T>() {
     let resolve!: (value: T) => void;

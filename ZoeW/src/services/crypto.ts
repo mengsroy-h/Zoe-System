@@ -1,8 +1,8 @@
 import { firebaseState, securityState } from '../core/state';
 import { LOOKUP_KEY_DB_NAME } from '../core/storage-keys';
 import { appLocalStore, safeStoreGet } from '../core/storage';
-import { appLockShouldArm, appLockUnlockedThisSession } from '../features/app-lock';
 import { openIdbStore } from '../core/idb-store';
+import { appLockShouldArm, appLockUnlockedThisSession } from './app-lock-state';
 
 export async function hashPin(pin: string) {
     const enc = new TextEncoder();

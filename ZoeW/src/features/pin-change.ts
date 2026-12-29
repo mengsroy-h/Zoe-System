@@ -1,5 +1,5 @@
 import { fieldValue, focusField, setFieldValue } from '../app/refs';
-import type { LifecycleScope } from '../app/lifecycle/scope';
+import type { LifecycleScope } from '../platform/lifecycle-scope';
 import { elapsedSince } from '../core/elapsed';
 import { modalIsOpen } from '../core/modals';
 import { securityState, sheetImportState } from '../core/state';

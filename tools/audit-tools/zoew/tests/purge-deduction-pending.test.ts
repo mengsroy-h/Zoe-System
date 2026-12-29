@@ -4,12 +4,13 @@ import { dataState, firebaseState, uiState, ztoState } from '../../../../ZoeW/sr
 import { pendingRegistryReleases, resetServerClock } from '../../../../ZoeW/src/core/clock';
 import { dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
 import { noteCleanupJournalEntry, PURGE_DEDUCTION_RETRY_MS, purgeDeductionWaits, readCleanupJournal, resumeCleanupJournalEntry, runAutomaticDeletedCleanup } from '../../../../ZoeW/src/domain/cleanup';
-import { activeRestoreClaims, executePermanentDelete, restoreCancellationInFlight, restoreInFlight, restoreLedgerKeyFor, restoreRecoveryHolds } from '../../../../ZoeW/src/features/restore';
+import { executePermanentDelete, restoreCancellationInFlight, restoreInFlight, restoreLedgerKeyFor, restoreRecoveryHolds } from '../../../../ZoeW/src/features/restore';
 import { resetZtoFinalMarks } from '../../../../ZoeW/src/features/zto-final-marks';
 import { ztoPickupStatus } from '../../../../ZoeW/src/features/zto-status';
 import { purgeTrashWithRegistry } from '../../../../ZoeW/src/services/registry-purge';
 import { cleanupServerRead } from './helpers/cleanup-server-read';
 import { prunedPut, purgesSource, slotPurgeAdmitted } from './helpers/purge-slot-model';
+import { activeRestoreClaims } from '../../../../ZoeW/src/domain/restore-claim';
 
 /**
  * ធាតុធុងសំរាម «ត្រឡប់» · «ដក» ត្រូវកាត់ COD/DOD/ចំនួនកញ្ចប់ពី ledger (keyed event · `ded/<trashId>` ក្នុងថ្ងៃ និងខែ) ហើយ flag `isDeducted`

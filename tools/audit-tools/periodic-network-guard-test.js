@@ -56,7 +56,7 @@ const SEAT_ENROLLMENT_DECL = (source.match(/(?:^|\n)[ \t]*(let seatEnrollmentOpe
     ok('ស្រង់ស្ថានភាពរង់ចាំផ្ទៀងផ្ទាត់ Activation ពិតបាន', !!PENDING_ACTIVATION_DECL);
     ok('ស្រង់ស្ថានភាពចុះឈ្មោះឧបករណ៍ពិតបាន', !!SEAT_ENROLLMENT_DECL);
     ok('ការអាន Firebase token មាន timeout', /withTimeout\([^,]*\.getIdTokenResult\(/.test(sliceFn('getFirebaseSessionVerdict')));
-    // ⛔ ZoeW (React) ចុះឈ្មោះវដ្តតាម `scope.every(ms, fn)` (`app/lifecycle/scope.ts` ៖ dispose ពេល unmount) ➜
+    // ⛔ ZoeW (React) ចុះឈ្មោះវដ្តតាម `scope.every(ms, fn)` (`platform/lifecycle-scope.ts` ៖ dispose ពេល unmount) ➜
     //    ទទួលវា **តែពេល** តួ `every()` ពិតជា `setInterval(fn, ms)` (ដេរីវេពីកូដ មិនមែនជឿឈ្មោះ)
     const everyIsInterval = /\bevery\(ms, fn\)\s*\{[^}]*setInterval\(fn, ms\)/.test(source);
     const interval = (fn, ms) => new RegExp('setInterval\\(' + fn + ',\\s*' + ms + '\\)').test(source)

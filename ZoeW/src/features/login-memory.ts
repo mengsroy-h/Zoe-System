@@ -1,18 +1,9 @@
-import { firebaseState } from '../core/state';
 import { appLocalStore, safeStoreGet, safeStoreRemove, safeStoreSet } from '../core/storage';
-import type { BackendConfig } from '../services/backend-types';
+import { loginBackendScope } from '../services/backend-scope';
 
 export const REMEMBERED_LOGIN_KEY = 'remembered_email';
 
 export const REMEMBERED_LOGIN_SCOPE_KEY = 'remembered_email_scope';
-
-export function loginBackendScope(cfg?: Partial<BackendConfig> | null) {
-    const config = cfg === undefined ? firebaseState.firebaseConfig : cfg;
-    if (!config || typeof config !== 'object') return '';
-    if (typeof config.supabaseUrl === 'string' && config.supabaseUrl) return 'sb:' + config.supabaseUrl.trim().replace(/\/+$/, '').toLowerCase();
-    const where = typeof config.databaseURL === 'string' && config.databaseURL ? config.databaseURL : (typeof config.projectId === 'string' ? config.projectId : '');
-    return where ? 'fb:' + where.trim().replace(/\/+$/, '').toLowerCase() : '';
-}
 
 export function rememberedLoginKind(value: unknown) {
     const text = String(value || '').trim().toLowerCase();

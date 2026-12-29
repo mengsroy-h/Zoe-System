@@ -1,6 +1,6 @@
 import { downloadObjectUrl } from './document-io';
 import { isNativeApp } from './native';
-import { endAppLockExcuse, noteAppLockExcuse } from '../features/app-lock';
+import { endAppLockExcuse, noteAppLockExcuse } from '../services/app-lock-state';
 
 const nativePaths = new Set<string>();
 

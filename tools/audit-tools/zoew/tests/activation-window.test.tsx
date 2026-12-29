@@ -24,7 +24,7 @@ import * as license from '../../../../ZoeW/src/features/license';
 import { noteScannerKeyDown } from '../../../../ZoeW/src/app/behaviors/scanner-input';
 import { startGlobalDismissals } from '../../../../ZoeW/src/app/lifecycle/boot';
 import { handleNativeBack } from '../../../../ZoeW/src/app/lifecycle/native-shell';
-import { createLifecycleScope, type LifecycleScope } from '../../../../ZoeW/src/app/lifecycle/scope';
+import { createLifecycleScope, type LifecycleScope } from '../../../../ZoeW/src/platform/lifecycle-scope';
 import { setupWebBack } from '../../../../ZoeW/src/app/lifecycle/web-back';
 import { ActivationModal } from '../../../../ZoeW/src/app/components/modals/ActivationModal';
 import { LogoutConfirmModal } from '../../../../ZoeW/src/app/components/modals/LogoutConfirmModal';

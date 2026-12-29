@@ -1,5 +1,5 @@
 import { securityState, uiState } from '../../core/state';
-import type { LifecycleScope } from '../lifecycle/scope';
+import type { LifecycleScope } from '../../platform/lifecycle-scope';
 
 export const SECOND_TAP_MS = 350;
 export const SECOND_TAP_SLOP_PX = 40;

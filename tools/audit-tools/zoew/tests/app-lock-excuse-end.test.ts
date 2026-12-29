@@ -22,11 +22,12 @@ vi.mock('../../../../ZoeW/src/services/scan-engine', async (orig) => ({ ...(awai
 import { setupAppLockAwayGuard } from '../../../../ZoeW/src/app/behaviors/app-lock-guard';
 import { scanState, securityState } from '../../../../ZoeW/src/core/state';
 import { appLocalStore } from '../../../../ZoeW/src/core/storage';
-import { endAppLockExcuse, noteAppLockAway, noteAppLockExcuse, relockAppAfterAway } from '../../../../ZoeW/src/features/app-lock';
+import { noteAppLockAway, relockAppAfterAway } from '../../../../ZoeW/src/features/app-lock';
 import { biometricUnlockPin, isBiometricEnabled, startBiometricEnrollment } from '../../../../ZoeW/src/features/biometric';
 import { closeConfigQrScanner, openConfigQrScanner } from '../../../../ZoeW/src/features/config-qr';
-import { stopCurrentStream } from '../../../../ZoeW/src/features/daily-stats';
 import { requestCameraPermission } from '../../../../ZoeW/src/services/camera';
+import { stopCurrentStream } from '../../../../ZoeW/src/services/camera-stream';
+import { endAppLockExcuse, noteAppLockExcuse } from '../../../../ZoeW/src/services/app-lock-state';
 
 const unlocked = () => Object.assign(securityState, { appIsLocked: false, appLockVeiled: false, appLockAwayNoted: false });
 const flush = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };

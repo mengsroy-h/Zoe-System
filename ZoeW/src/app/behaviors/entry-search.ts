@@ -1,7 +1,7 @@
 import { scanState, uiState } from '../../core/state';
 import { viewState } from '../../core/view-state';
 import { commitNow } from '../flush';
-import type { LifecycleScope } from '../lifecycle/scope';
+import type { LifecycleScope } from '../../platform/lifecycle-scope';
 import { elementOf, fieldValue, isFieldFocused, setElementScrollTop, type RefName } from '../refs';
 import { PANEL_SEARCH_GLIDE, panelGlideFrom, stopPanelGlide } from './panel-motion';
 import { panelIsCollapsed, setPanelCollapsed, syncHistoryExpandedLock, usesIOSPanelHandoff } from './panels';

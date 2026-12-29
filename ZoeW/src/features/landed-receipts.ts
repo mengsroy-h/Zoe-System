@@ -7,7 +7,9 @@ import { connectionFlowSnapshot } from '../services/connection-flow';
 import { dbListenerViewIsStale } from '../services/db-listeners';
 import { captureTrashGenerationOwner, trashGenerationOwnerCurrent, type TrashGenerationOwner } from '../services/trash-generation';
 import { clearClearHistoryFinalization, noteClearReceipt, storedClearReceipts } from './clear-history';
-import { activeRestoreClaims, clearRestoreFinalization, readRestoreServerNode, restoreInFlight, saveRestoreClaim, storedRestoreClaims } from './restore';
+import { restoreInFlight, saveRestoreClaim, storedRestoreClaims } from './restore';
+import { readRestoreServerNode } from '../services/server-node';
+import { activeRestoreClaims, clearRestoreFinalization } from '../domain/restore-claim';
 import type { BackendFinalization } from '../services/backend-types';
 import type { ParcelRow } from '../domain/parcel';
 

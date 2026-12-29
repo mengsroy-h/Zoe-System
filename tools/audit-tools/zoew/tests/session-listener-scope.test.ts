@@ -14,12 +14,12 @@ import { closeModal, openModalHelper } from '../../../../ZoeW/src/ui/modal';
 import { appLocalStore } from '../../../../ZoeW/src/core/storage';
 import { withTransactionOutcomeResolution } from '../../../../ZoeW/src/services/tx-outcome';
 import { logoutApp, performLogin, setupAuthListener } from '../../../../ZoeW/src/features/auth';
-import { loginBackendScope } from '../../../../ZoeW/src/features/login-memory';
 import { connectionFlowSnapshot } from '../../../../ZoeW/src/services/connection-flow';
 import { renderConnectionStatus, setupConnectionRecovery } from '../../../../ZoeW/src/services/connection';
 import { initDatabaseListeners, updateRecentPhonesList } from '../../../../ZoeW/src/services/db-listeners';
 import { dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
 import { acceptFixtureSession, configureFixtureBackend } from './helpers/accepted-session';
+import { loginBackendScope } from '../../../../ZoeW/src/services/backend-scope';
 
 const HISTORY = 'zoew_scan_history_cod_dod';
 const MONTHLY = 'zoew_monthly_revenue_cod_dod';

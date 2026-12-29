@@ -5,7 +5,7 @@ import { uiState } from '../../../../ZoeW/src/core/state';
 import { THEME_PREF_KEY } from '../../../../ZoeW/src/core/storage-keys';
 import { normalizeThemePref, storedThemePref, themeIsDark } from '../../../../ZoeW/src/core/theme-pref';
 import { listenThemeChanges, setThemePreference } from '../../../../ZoeW/src/ui/theme';
-import { createLifecycleScope } from '../../../../ZoeW/src/app/lifecycle/scope';
+import { createLifecycleScope } from '../../../../ZoeW/src/platform/lifecycle-scope';
 import { statusBarLayerSignature } from '../../../../ZoeW/src/app/lifecycle/native-shell';
 import { lookupAction } from '../../../../ZoeW/src/core/action-registry';
 import { ACTION_ALLOWLIST } from '../../../../ZoeW/src/core/runtime';

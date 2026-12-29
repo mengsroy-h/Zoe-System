@@ -19,7 +19,7 @@ import { MODAL_IDS, modalIsOpen } from '../../../../ZoeW/src/core/modals';
 import { SCANNER_SUFFIX_GAP_MS, setupHardwareScanner, noteScannerKeyDown } from '../../../../ZoeW/src/app/behaviors/scanner-input';
 import { listenModalFocusTrap } from '../../../../ZoeW/src/app/behaviors/modal-focus-trap';
 import { startGlobalDismissals } from '../../../../ZoeW/src/app/lifecycle/boot';
-import { createLifecycleScope, type LifecycleScope } from '../../../../ZoeW/src/app/lifecycle/scope';
+import { createLifecycleScope, type LifecycleScope } from '../../../../ZoeW/src/platform/lifecycle-scope';
 import { ActivationModal } from '../../../../ZoeW/src/app/components/modals/ActivationModal';
 import { AskModal } from '../../../../ZoeW/src/app/components/modals/AskModal';
 import { ManualAdjustModal } from '../../../../ZoeW/src/app/components/modals/ManualAdjustModal';
@@ -41,7 +41,6 @@ import * as shopDevice from '../../../../ZoeW/src/features/shop-device';
 import { openManualAdjustModal, renameShopDevice, submitManualAdjustment } from '../../../../ZoeW/src/features/stats-modals';
 import { acceptFixtureSession, configureFixtureBackend } from './helpers/accepted-session';
 import { plainSource } from './helpers/plain-source';
-import { resetPickupStats } from '../../../../ZoeW/src/domain/collected';
 import { toggleIndividualBarcodeClose } from '../../../../ZoeW/src/features/barcode-ops';
 import { clearHistory } from '../../../../ZoeW/src/features/clear-history';
 import { deleteSingleItem, toggleCloseStatus } from '../../../../ZoeW/src/features/entry-ops';
@@ -53,6 +52,7 @@ import { emptySheetImportView } from '../../../../ZoeW/src/app/components/sheet/
 import { refTo, setFieldValue } from '../../../../ZoeW/src/app/refs';
 import '../../../../ZoeW/src/app/flush';
 import { byId, mount, step, unmount } from './native/react-harness';
+import { resetPickupStats } from '../../../../ZoeW/src/features/pickup-reset-flow';
 
 const CODE = 'SPXKH071234567';
 let clock = 500000;

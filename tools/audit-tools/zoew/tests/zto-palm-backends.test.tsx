@@ -6,7 +6,6 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { dataState, ztoState } from '../../../../ZoeW/src/core/state';
-import { getLookupApiConfig } from '../../../../ZoeW/src/features/lookup-config';
 import { runZtoListSyncPreview } from '../../../../ZoeW/src/features/zto-list-sync';
 import { closeZtoSignedBarcodes } from '../../../../ZoeW/src/features/zto-status';
 import { healthLookupRow } from '../../../../ZoeW/src/features/health-check';
@@ -14,6 +13,7 @@ import {
     ARRIVED, OTHER_SITE, SIGNED_ONLY, SITE, fn, fx, identityToken, noteText, pulledRows, setupWorld, signIn, storePalmConfig,
     supabaseToken, teardownWorld, toastTexts, world, type Backend, type IdentityMode
 } from './zto-palm-harness';
+import { getLookupApiConfig } from '../../../../ZoeW/src/services/lookup-mode';
 
 vi.mock('../../../../ZoeW/src/features/barcode-ops', () => ({
     openViewListModal: () => {},

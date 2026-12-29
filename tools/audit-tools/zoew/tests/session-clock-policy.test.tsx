@@ -21,7 +21,7 @@ import { queueScannedCode, resetBatchScan } from '../../../../ZoeW/src/features/
 import { DB_OP_TIMEOUT_MS } from '../../../../ZoeW/src/services/network';
 import { TOAST_LIFETIME_MS, showToast } from '../../../../ZoeW/src/ui/toast';
 import { acceptLocalAuthSession } from '../../../../ZoeW/src/services/local-logout-intent';
-import { loginBackendScope } from '../../../../ZoeW/src/features/login-memory';
+import { loginBackendScope } from '../../../../ZoeW/src/services/backend-scope';
 
 const START = Date.UTC(2026, 10, 8, 8);
 const HOUR = 3600000;

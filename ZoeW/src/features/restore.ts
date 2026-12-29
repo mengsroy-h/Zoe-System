@@ -1,13 +1,13 @@
 import { TRASH_CONSUMPTIONS_ROOT, trashConsumptionOf, trashConsumptionSame, trashConsumptionValid, trashGenerationOf, trashSourceUnconsumed, type TrashConsumption } from '../domain/trash-generation';
 import { captureTrashGenerationOwner, readTrashConsumption, trashGenerationOwnerCurrent, type TrashGenerationOwner } from '../services/trash-generation';
 import { rowOperationActive } from '../services/row-operation-lock';
-import type { DeletedParcelRow, ParcelBarcode, ParcelRestoreClaimView, ParcelRow } from '../domain/parcel';
-import type { BackendDatabase, BackendFinalization, BackendKnownPath, BackendPathValue, BackendSdk, BackendSnapshot, BackendTransactionResult } from '../services/backend-types';
+import type { DeletedParcelRow, ParcelBarcode, ParcelRow } from '../domain/parcel';
+import type { BackendDatabase, BackendSdk, BackendSnapshot, BackendTransactionResult } from '../services/backend-types';
 import { modalIsOpen, setModalDisplay } from '../core/modals';
 import { STORAGE_FULL_TEXT, appLocalStore, safeStoreGet, safeStoreSet, storageRefused } from '../core/storage';
 import { liveShopScope, shopScope } from '../core/shop-scope';
 import { dataState, firebaseState, uiState } from '../core/state';
-import { captureClockOperation, cleanupClockIsTrustworthy, getServerNow, getServerClockBounds } from '../core/clock';
+import { captureClockOperation, cleanupClockIsTrustworthy, getServerNow } from '../core/clock';
 import { DB_LISTENER_KEY_DAILY_REVENUE, DB_LISTENER_KEY_DELETED, ZTO_RESTORE_FINAL_TEXT } from '../core/text';
 import { getFormattedDate } from '../core/timezone';
 import { canonicalBarcodeRegistryKey } from '../domain/barcode-key';
@@ -24,16 +24,16 @@ import { connectionFlowSnapshot } from '../services/connection-flow';
 import { dbOp, notifyIfSlow } from '../services/network';
 import { refreshCurrentHistoryView } from '../ui/history-refresh';
 import { closeModal, openModalHelper } from '../ui/modal';
-import { rawSnapshotToItemList } from '../ui/modal-stack';
 import { showToast } from '../ui/toast';
 import { trashRestoreBlockOf, trashZtoTerminalDecision } from './zto-final-marks';
 import { requestRestoreAuthorization, verifyZtoRestoreStatus } from './zto-restore-status';
-import { txReadServerValue, txRestUrl } from '../services/tx-outcome';
+import { readRestoreServerNode } from '../services/server-node';
+import { activeRestoreClaims, isActiveRestoreClaim, clearRestoreFinalization } from '../domain/restore-claim';
+import { rawSnapshotToItemList } from '../domain/snapshot-rows';
 import type { LedgerBucketView, LedgerDeduction, PickupContext, PickupMark } from '../domain/statistics';
+import type { ActiveRestoreClaim, RestoreClaimTarget } from '../domain/restore-claim';
 
-type RestoreClaimTarget = { token: string; targetId: string };
 type StoredRestoreClaim = RestoreClaimTarget & { scope?: string; spent?: boolean; finals?: number[] };
-type ActiveRestoreClaim = RestoreClaimTarget & { interrupted?: boolean; finished?: boolean; finalUnknown?: boolean };
 type RestoreFailure = { message?: string; code?: unknown; txOutcome?: unknown; source?: DeletedParcelRow; attestedTerminal?: boolean };
 type RestoreRow = DeletedParcelRow & { id: string };
 type RestoreClock = ReturnType<typeof captureClockOperation>;
@@ -56,10 +56,8 @@ type RestorePickupPlan = {
     pickupMarks: PickupMark[];
 };
 
-export const RESTORE_CLAIM_LEASE_MS = 2 * 60 * 1000;
 export const RESTORE_CLAIM_FUTURE_MS = 10 * 60 * 1000;
 
-export const activeRestoreClaims = new Map<string | undefined, ActiveRestoreClaim>();
 export const restoreInFlight = new Set<string | null | undefined>();
 export const purgeInFlight = new Set<string | null | undefined>();
 
@@ -241,15 +239,6 @@ export async function cancelBlockedRestore(id: string, expectedToken?: string | 
     }
 }
 
-type RestoreServerNode<T, Path extends string> = [T] extends [never] ? Path extends BackendKnownPath ? BackendPathValue<Path> : unknown : T;
-
-export async function readRestoreServerNode<T = never, Path extends string = string>(api: BackendSdk, readDb: BackendDatabase, path: Path, budgetMs?: number): Promise<RestoreServerNode<T, Path> | null> {
-    const nodeRef = api.ref(readDb, path);
-    const url = txRestUrl(nodeRef);
-    if (url) return txReadServerValue(url, budgetMs) as Promise<RestoreServerNode<T, Path> | null>;
-    return (await dbOp(api.get(nodeRef))).val() as RestoreServerNode<T, Path> | null;
-}
-
 export function restoreRowWithout(item: ParcelRow, drop: (barcode: ParcelBarcode) => unknown): ParcelRow | null {
     const next: ParcelRow & { barcodes?: ParcelBarcode[] } = cloneRestoreItem(item);
     next.barcodes = (Array.isArray(next.barcodes) ? next.barcodes : []).filter(b => b && !drop(b));
@@ -338,13 +327,6 @@ export async function rejectBlockedRestore(item: DeletedParcelRow, expectedToken
     throw new Error('RESTORE_ZTO_FINAL');
 }
 
-export function isActiveRestoreClaim(claim: ParcelRestoreClaimView | null | undefined, futureMs = 0) {
-    const bounds = getServerClockBounds();
-    if (claim && !bounds) return true;
-    const claimedAt = claim && parseFloat(claim.claimedAt);
-    return !!(claim && bounds && typeof claim.token === 'string' && claim.token && isFinite(claimedAt as number) && (claimedAt as number) <= bounds.upperMs + futureMs && (bounds.lowerMs - (claimedAt as number)) < RESTORE_CLAIM_LEASE_MS);
-}
-
 export function generateRestoreClaimToken() {
     return 'restore_' + generateUniqueId() + '_' + Math.random().toString(36).slice(2);
 }
@@ -414,18 +396,6 @@ export async function bindRestoreClaimTarget(id: string, token: string, targetId
     if (!clockOperation.current()) throw new Error('RESTORE_CLOCK_UNTRUSTED');
     if (isCurrent && !isCurrent()) throw new Error('RESTORE_SESSION_SWITCHED');
     if (!bound || !result || !result.committed) throw new Error('RESTORE_CLAIM_LOST');
-}
-
-export async function clearRestoreFinalization(sourceId: string, token: string, isCurrent?: () => boolean) {
-    if (isCurrent && !isCurrent()) throw new Error('RESTORE_SESSION_SWITCHED');
-    if (!sourceId || !token) return;
-    await dbOp((firebaseState.fb as BackendSdk).runTransaction((firebaseState.fb as BackendSdk).ref<BackendFinalization>(firebaseState.db as BackendDatabase, `zoew_restore_finalizations/${sourceId}`), (currentFinalization) => {
-        if (isCurrent && !isCurrent()) return;
-        if (currentFinalization === null) return null;
-        if (!currentFinalization || currentFinalization.token !== token) return;
-        return null;
-    }));
-    if (isCurrent && !isCurrent()) throw new Error('RESTORE_SESSION_SWITCHED');
 }
 
 export async function applyClaimedRestoreToHistory(targetId: string, sourceId: string, token: string, itemToRestore: ParcelRow, applyRestoreMergeInto: RestoreMerge, isCurrent?: () => boolean, clockOperation = captureClockOperation()) {

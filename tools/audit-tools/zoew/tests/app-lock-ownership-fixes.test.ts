@@ -26,7 +26,8 @@ const loginCalls = vi.hoisted(() => ({ count: 0 }));
 vi.mock('../../../../ZoeW/src/features/session', async original => ({ ...await original<any>(),
     clearRememberedSession: vi.fn(), showLoginModalWithPrefill: () => { loginCalls.count++; setModalDisplay('loginModal', 'flex'); }
 }));
-import { APP_LOCK_SIGN_OUT_MS, askForgetAppLockPin, completeAppUnlock, forgetAppLockPin, hideAppLockScreen, noteAppLockAway, noteAppLockExcuse, relockAppAfterAway, showAppLockScreen, verifyAppLockPin } from '../../../../ZoeW/src/features/app-lock';
+import { APP_LOCK_SIGN_OUT_MS, askForgetAppLockPin, completeAppUnlock, forgetAppLockPin, hideAppLockScreen, noteAppLockAway, relockAppAfterAway, showAppLockScreen, verifyAppLockPin } from '../../../../ZoeW/src/features/app-lock';
+import { noteAppLockExcuse } from '../../../../ZoeW/src/services/app-lock-state';
 
 function deferred<T>() { let resolve!: (v: T) => void; let reject!: (e: Error) => void; const promise = new Promise<T>((yes, no) => { resolve = yes; reject = no; }); return { promise, resolve, reject }; }
 const turns = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };

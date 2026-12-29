@@ -10,7 +10,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { firebaseState, securityState, ztoState } from '../../../../ZoeW/src/core/state';
 import { appLocalStore } from '../../../../ZoeW/src/core/storage';
 import { viewState } from '../../../../ZoeW/src/core/view-state';
-import { getLookupApiConfig } from '../../../../ZoeW/src/features/lookup-config';
 import { unlockLookupSecretForPin } from '../../../../ZoeW/src/features/pin';
 import { clearSensitiveModalFields } from '../../../../ZoeW/src/features/session';
 import { runZtoListSyncPreview } from '../../../../ZoeW/src/features/zto-list-sync';
@@ -24,6 +23,7 @@ import {
     ARRIVED, NOW, deferred, identityToken, palmLoginBody, pulledRows, setupWorld, signIn, storePalmConfig, teardownWorld, toastTexts,
     world, type Backend, type IdentityMode
 } from './zto-palm-harness';
+import { getLookupApiConfig } from '../../../../ZoeW/src/services/lookup-mode';
 
 const BACKENDS: Backend[] = ['firebase', 'supabase'];
 const STORE = 'zoew_lookup_api_config';

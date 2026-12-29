@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const pull = vi.hoisted(() => ({ sheet: true, fetch: async () => {}, scope: 'shop-A', enqueued: [] as string[][], toasts: [] as string[], fetches: 0 }));
-vi.mock('../../../../ZoeW/src/features/lookup-config', () => ({ getLookupApiConfig: () => ({ enabled: true }), lookupSecretLocked: () => false }));
+vi.mock('../../../../ZoeW/src/services/lookup-mode', async (load) => ({ ...(await load<object>()), getLookupApiConfig: () => ({ enabled: true }) }));
+vi.mock('../../../../ZoeW/src/features/lookup-config', () => ({ lookupSecretLocked: () => false }));
 vi.mock('../../../../ZoeW/src/features/data-source', () => ({ sheetLookupConnected: () => pull.sheet }));
 vi.mock('../../../../ZoeW/src/features/customer-table', () => ({
     fetchCustomerDataTableRows: () => { pull.fetches++; return pull.fetch(); }, customerTableIsTrusted: () => true }));

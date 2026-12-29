@@ -1,41 +1,19 @@
 import { cancelLicenseInvitation } from '../features/license-invitations';
 import { viewState } from '../core/view-state';
 import { cancelZtoPalmSign } from '../features/zto-palm-sign';
-import { videoElement } from '../app/refs';
 import { modalIsOpen, openModalIds, setModalDisplay } from '../core/modals';
 import { scanState, uiState } from '../core/state';
 import { safeFocusScanner } from '../core/timezone';
 import { clearLookupStatus } from '../features/auto-lookup';
-import { stopCurrentStream } from '../features/daily-stats';
 import { hidePhoneSuggestions } from '../features/phone-suggest';
 import { cancelZtoPalmLogin } from '../features/zto-palm-login';
 import { askInApp, dropAsk } from './ask';
+import { resumeScanVideo, stopCurrentStream } from '../services/camera-stream';
 
 export function openModalHelper(modalId: string) {
     uiState.isModalOpen = true;
     hidePhoneSuggestions();
     setModalDisplay(modalId, 'flex');
-}
-
-export function resumeScanVideo() {
-    if (!scanState.currentStream || !scanState.isCameraScanning) return;
-    const video = videoElement('video');
-    if (!video) return;
-    try {
-        const playing = video.play();
-        if (playing && typeof playing.catch === 'function') playing.catch(() => {});
-    } catch (e) {}
-}
-
-export function onScanVideoPause() {
-    if (!scanState.currentStream || !scanState.isCameraScanning) return;
-    if (scanState.scanVideoResumeTimer) return;
-    scanState.scanVideoResumeTimer = setTimeout(() => {
-        scanState.scanVideoResumeTimer = null;
-        const video = videoElement('video');
-        if (!video || !video.paused) return;
-        resumeScanVideo();
-    }, 150);
 }
 
 export function closeModal(modalId?: string | null) {

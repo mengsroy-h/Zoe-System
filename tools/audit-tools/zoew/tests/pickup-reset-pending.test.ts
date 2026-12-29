@@ -5,8 +5,8 @@ import { dataState, firebaseState, uiState } from '../../../../ZoeW/src/core/sta
 import { appLocalStore } from '../../../../ZoeW/src/core/storage';
 import * as storage from '../../../../ZoeW/src/core/storage';
 import { dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
-import { resetPickupStats } from '../../../../ZoeW/src/domain/collected';
 import { pickupResetAppliedReceipt } from '../../../../ZoeW/src/domain/pickup-reset-proof';
+import { resetPickupStats } from '../../../../ZoeW/src/features/pickup-reset-flow';
 
 const DAY = '2026-10-30', PREFIX = 'zoew_pickup_reset_pending_v2:';
 const clone = (value: any) => value == null ? value : structuredClone(value);
@@ -122,7 +122,7 @@ it('ACK ចាស់មិនដោះ marker/busy ឬទិដ្ឋភាព�
 it('restart ដែលបាត់ live promise មិនបង្កើត Reset ថ្មីលើ unknown marker', async () => {
     mode = 'lost-ack'; const running = resetPickupStats(); await flush(); await vi.advanceTimersByTimeAsync(15001); await running;
     expect(markers()).toHaveLength(1);
-    vi.resetModules(); const freshState = await import('../../../../ZoeW/src/core/state'); const fresh = await import('../../../../ZoeW/src/domain/collected');
+    vi.resetModules(); const freshState = await import('../../../../ZoeW/src/core/state'); const fresh = await import('../../../../ZoeW/src/features/pickup-reset-flow');
     for (const key of ['authGeneration', 'auth', 'db', 'fb', 'dbRefDailyPickup', 'isInitializingFirebase', 'isDatabaseInitialized', 'isDatabaseConnected', 'dbListenersFailed']) (freshState.firebaseState as any)[key] = (firebaseState as any)[key];
     freshState.dataState.dailyPickupData = { [DAY]: { ...clone(server), packagesPickedUp: 1 } }; freshState.uiState.currentFilterMode = 'all'; freshState.uiState.toasts = [];
     await fresh.resetPickupStats(); expect(calls).toBe(1); expect(markers()).toHaveLength(1);
@@ -133,7 +133,7 @@ it.each([
     { name: 'different scope', otherScope: true, otherUid: false, blocked: false },
     { name: 'different uid', otherScope: false, otherUid: true, blocked: false }
 ])('confirmation window ពិនិត្យ marker មុន effects (%s)', async ({ otherScope, otherUid, blocked }) => {
-    vi.resetModules(); const peerState = await import('../../../../ZoeW/src/core/state'); const peer = await import('../../../../ZoeW/src/domain/collected');
+    vi.resetModules(); const peerState = await import('../../../../ZoeW/src/core/state'); const peer = await import('../../../../ZoeW/src/features/pickup-reset-flow');
     for (const key of ['authGeneration', 'auth', 'db', 'fb', 'dbRefDailyPickup', 'isInitializingFirebase', 'isDatabaseInitialized', 'isDatabaseConnected', 'dbListenersFailed']) (peerState.firebaseState as any)[key] = (firebaseState as any)[key];
     const peerUrl = otherScope ? 'https://other-reset.invalid' : 'https://reset-pending.invalid';
     peerState.firebaseState.db = { app: { options: { databaseURL: peerUrl, projectId: otherScope ? 'other-reset-project' : 'reset-pending-project' } } } as any;

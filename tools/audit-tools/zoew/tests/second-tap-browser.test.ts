@@ -29,7 +29,7 @@ beforeAll(async () => {
                 import { createRoot } from 'react-dom/client';
                 import { flushSync } from 'react-dom';
                 import { startGlobalDismissals } from './src/app/lifecycle/boot';
-                import { createLifecycleScope } from './src/app/lifecycle/scope';
+                import { createLifecycleScope } from './src/platform/lifecycle-scope';
                 import { AskModal } from './src/app/components/modals/AskModal';
                 import { CallMarkModal } from './src/app/components/modals/CallMarkModal';
                 import { ScanQueueModal } from './src/app/components/modals/ScanQueueModal';

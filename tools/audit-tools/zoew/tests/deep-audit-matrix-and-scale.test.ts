@@ -14,7 +14,7 @@ import { barcodeRegistryKey } from '../../../../ZoeW/src/domain/registry';
 import { removeSingleBarcode } from '../../../../ZoeW/src/features/barcode-ops';
 import { deleteSingleItem } from '../../../../ZoeW/src/features/entry-ops';
 import { expiryScheduleTimes, hoursUntilAbandon, nearExpiryView } from '../../../../ZoeW/src/features/notifications';
-import { activeRestoreClaims, executeRestoreItem, restoreInFlight } from '../../../../ZoeW/src/features/restore';
+import { executeRestoreItem, restoreInFlight } from '../../../../ZoeW/src/features/restore';
 import { trashDisplayReasonOf } from '../../../../ZoeW/src/features/trash';
 import { applyZtoFinalMarks, noteZtoReturnedEvidence, trashRestoreBlockOf, ztoReturnedEvidence } from '../../../../ZoeW/src/features/zto-final-marks';
 import { removeReturnedZtoBarcodes, ztoReturnedTargets } from '../../../../ZoeW/src/features/zto-returned';
@@ -24,6 +24,7 @@ import { SbIncrement, SbNetworkError, createSupabaseDatabase } from '../../../..
 import { acceptFixtureSession, configureFixtureBackend } from './helpers/accepted-session';
 import { createRestoreAttestationFixture } from './helpers/restore-attestation';
 import { sealLookupHeader } from './helpers/sealed-lookup';
+import { activeRestoreClaims } from '../../../../ZoeW/src/domain/restore-claim';
 
 const HISTORY = 'zoew_scan_history_cod_dod';
 const TRASH = 'zoew_recently_deleted_cod_dod';

@@ -25,11 +25,12 @@ import { applyBarcodeCloseChange, closeEditBarcodeModal, openEditBarcodePriceMod
 import { deleteSingleItem, openCallMarkModal, openEditModal, saveEditedPhone, setCallMark, toggleCloseStatus } from '../../../../ZoeW/src/features/entry-ops';
 import { buildLockerBarcodeIndex } from '../../../../ZoeW/src/features/locker';
 import { assignLockerToEntry } from '../../../../ZoeW/src/features/locker-assign';
-import { activeRestoreClaims, executePermanentDelete, executeRestoreItem, promptPermanentDelete, restoreInFlight } from '../../../../ZoeW/src/features/restore';
+import { executePermanentDelete, executeRestoreItem, promptPermanentDelete, restoreInFlight } from '../../../../ZoeW/src/features/restore';
 import { showScannedRemovalPreview } from '../../../../ZoeW/src/features/scan-remove';
 import { openRecentlyDeletedModal, promptRestoreDeletedItem } from '../../../../ZoeW/src/features/trash';
 import { debouncedRenderAfterHistorySync } from '../../../../ZoeW/src/services/network';
 import { closeModal, openModalHelper } from '../../../../ZoeW/src/ui/modal';
+import { activeRestoreClaims } from '../../../../ZoeW/src/domain/restore-claim';
 
 const HISTORY = 'zoew_scan_history_cod_dod';
 const TRASH = 'zoew_recently_deleted_cod_dod';

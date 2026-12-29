@@ -158,7 +158,7 @@ export { initFirebase } from './src/services/firebase-init'; export { performLog
 export { removeSingleBarcode, applyBarcodeCloseChange } from './src/features/barcode-ops'; export { deleteSingleItem, toggleCloseStatus } from './src/features/entry-ops'; export { confirmScannedRemoval } from './src/features/scan-remove'; export { clearHistory } from './src/features/clear-history';
 export { confirmPhone, triggerScanAction } from './src/features/scan-action'; export { refTo } from './src/app/refs'; export { viewState } from './src/core/view-state'; export { resumePickupIntents, readPickupJournal } from './src/domain/pickup';
 export { claimAndCleanupItem, cleanupInFlight, cleanupJournalLive, readCleanupJournal, resumeInterruptedCleanups } from './src/domain/cleanup';
-export { createSupabaseSdk, SbNetworkError, SbRpcError } from './src/services/supabase-sdk'; export { createLifecycleScope } from './src/app/lifecycle/scope'; export { bootApplication } from './src/app/lifecycle/boot'; export { setupConnectionRecovery } from './src/services/connection';`;
+export { createSupabaseSdk, SbNetworkError, SbRpcError } from './src/services/supabase-sdk'; export { createLifecycleScope } from './src/platform/lifecycle-scope'; export { bootApplication } from './src/app/lifecycle/boot'; export { setupConnectionRecovery } from './src/services/connection';`;
 
 /** ចង App ពីថតមួយ (`ZoeW/`) ➜ អ្នកប្រៀបធៀបអាចចងកូដចាស់ និងកូដថ្មីដាច់ពីគ្នា។ */
 export function bundleApp(zoew = path.join(REPO, 'ZoeW'), entry = ENTRY, edit = (code: string) => code) {

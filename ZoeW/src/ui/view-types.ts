@@ -26,13 +26,6 @@ export interface SheetWorkbook {
     Sheets: Partial<Record<string, object>>;
 }
 
-export interface PhoneSuggestion {
-    phone: string;
-    packages: number;
-    digits?: string;
-    stamp?: number;
-}
-
 export interface LockerBarcodeEntry {
     itemId: string;
     barcodeIdx: number;

@@ -7,7 +7,7 @@ import { refreshCurrentHistoryView } from '../ui/history-refresh';
 import { closeModal, openModalHelper } from '../ui/modal';
 import { showToast } from '../ui/toast';
 import { localAuthSessionCurrent, localLogoutIntent } from '../services/local-logout-intent';
-import { loginBackendScope } from './login-memory';
+import { loginBackendScope } from '../services/backend-scope';
 import type { BackendReference, BackendSdk } from '../services/backend-types';
 import type { CaughtFailure } from '../services/backend-types';
 

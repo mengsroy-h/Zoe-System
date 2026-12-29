@@ -5,9 +5,9 @@ import { dataState, firebaseState, uiState } from '../../../../ZoeW/src/core/sta
 import { appLocalStore } from '../../../../ZoeW/src/core/storage';
 import * as storage from '../../../../ZoeW/src/core/storage';
 import { dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
-import { resetPickupStats } from '../../../../ZoeW/src/domain/collected';
 import { pickupResetBoundReceipt } from '../../../../ZoeW/src/domain/pickup-reset-proof';
 import { pickupResetPendingState, resumePickupResetOutcomes, runPickupResetBatch } from '../../../../ZoeW/src/services/pickup-reset';
+import { resetPickupStats } from '../../../../ZoeW/src/features/pickup-reset-flow';
 
 const DAY = '2026-10-30', SCOPE = 'https://f09-client.invalid';
 const PREFIX = 'zoew_pickup_reset_pending_v2:';

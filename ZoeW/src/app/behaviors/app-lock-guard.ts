@@ -1,4 +1,5 @@
-import { APP_LOCK_EXCUSE_SELECTOR, endAppLockExcuse, noteAppLockAway, noteAppLockExcuse, relockAppAfterAway } from '../../features/app-lock';
+import { APP_LOCK_EXCUSE_SELECTOR, noteAppLockAway, relockAppAfterAway } from '../../features/app-lock';
+import { endAppLockExcuse, noteAppLockExcuse } from '../../services/app-lock-state';
 
 export function appLockClickIsExcusable(target: Element | null | undefined) {
     if (!target || typeof target.closest !== 'function') return false;

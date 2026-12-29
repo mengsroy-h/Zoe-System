@@ -16,7 +16,7 @@ import { CLEANUP_JOURNAL_MAX, cleanupInFlight, cleanupJournalLive, runAutomaticC
 import { dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
 import { ABANDON_AGE_MS, TRASH_WRITE_SLOW_NOTICE_MS } from '../../../../ZoeW/src/domain/time-limits';
 import { debouncedRenderAfterHistorySync, notifyIfSlow } from '../../../../ZoeW/src/services/network';
-import { getZtoTrashMode } from '../../../../ZoeW/src/features/lookup-config';
+import { getZtoTrashMode } from '../../../../ZoeW/src/services/lookup-mode';
 
 const HISTORY = 'zoew_scan_history_cod_dod';
 const TRASH = 'zoew_recently_deleted_cod_dod';

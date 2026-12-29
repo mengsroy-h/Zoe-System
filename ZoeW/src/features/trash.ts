@@ -7,10 +7,11 @@ import { barcodeEntriesOf } from '../domain/barcode';
 import { TRASH_REASON_META, trashReasonOf } from '../domain/trash-reason';
 export { trashReasonOf } from '../domain/trash-reason';
 import { DELETED_LIST_MAX_ROWS, expandedTrashGroups } from './locker';
-import { PHONE_QUERY_PATTERN, phoneHasDigits, phoneQueryDigits } from './phone-suggest';
+import { PHONE_QUERY_PATTERN } from './phone-suggest';
 import { emptyViewMessage } from '../services/db-listeners';
 import { closeModal, openModalHelper } from '../ui/modal';
 import { explainZtoRestoreBlock, trashItemMisplaced, trashItemSentOut, trashRestoreBlockOf } from './zto-final-marks';
+import { phoneHasDigits, phoneQueryDigits } from '../domain/phone-match';
 import type { DeletedParcelRow, ParcelRow } from '../domain/parcel';
 import type { TrashReason } from '../domain/trash-reason';
 

@@ -12,7 +12,6 @@ import { appLocalStore } from '../../../../ZoeW/src/core/storage';
 import { VIEW_NOT_MEASURABLE_TEXT, dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
 import { viewState } from '../../../../ZoeW/src/core/view-state';
 import { runCleanupLedgerKeySweep } from '../../../../ZoeW/src/domain/cleanup';
-import { resetPickupStats } from '../../../../ZoeW/src/domain/collected';
 import { updateDailyScheduleStats } from '../../../../ZoeW/src/features/daily-stats';
 import { collectedValueIsMeasurable, pickupStatsAreMeasurable } from '../../../../ZoeW/src/features/export';
 import { buildMonthlyReport, buildMonthlyReportView, exportMonthlyReportAsExcel, exportMonthlyReportAsPDF, openMonthlyReportModal } from '../../../../ZoeW/src/features/monthly-report';
@@ -24,6 +23,7 @@ import { detachDatabaseListeners, initDatabaseListeners, requestDailyArchive } f
 import { closeModal } from '../../../../ZoeW/src/ui/modal';
 import { PACKAGE_GUARD_CONFIRM_MS, checkPackageCountGuard } from '../../../../ZoeW/src/features/package-count-guard';
 import { acceptFixtureSession } from './helpers/accepted-session';
+import { resetPickupStats } from '../../../../ZoeW/src/features/pickup-reset-flow';
 
 const REV = 'zoew_daily_revenue_cod_dod';
 const PICK = 'zoew_daily_pickup_cod_dod';

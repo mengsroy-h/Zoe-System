@@ -13,10 +13,11 @@ import { acceptFixtureSession } from './helpers/accepted-session';
 import { dataState, firebaseState, uiState, ztoState } from '../../../../ZoeW/src/core/state';
 import { pendingRegistryReleases } from '../../../../ZoeW/src/core/clock';
 import { dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
-import { activeRestoreClaims, releaseStaleRestoreClaimForPurge, executePermanentDelete, executeRestoreItem, restoreCancellationInFlight, restoreInFlight, restoreRecoveryHolds, storedRestoreClaims } from '../../../../ZoeW/src/features/restore';
+import { releaseStaleRestoreClaimForPurge, executePermanentDelete, executeRestoreItem, restoreCancellationInFlight, restoreInFlight, restoreRecoveryHolds, storedRestoreClaims } from '../../../../ZoeW/src/features/restore';
 import { resetZtoFinalMarks } from '../../../../ZoeW/src/features/zto-final-marks';
 import { ztoPickupStatus } from '../../../../ZoeW/src/features/zto-status';
 import { cleanupServerRead } from './helpers/cleanup-server-read';
+import { activeRestoreClaims } from '../../../../ZoeW/src/domain/restore-claim';
 
 const H = 'zoew_scan_history_cod_dod', T = 'zoew_recently_deleted_cod_dod', R = 'zoew_barcode_registry';
 const D = 'zoew_daily_revenue_cod_dod', M = 'zoew_monthly_revenue_cod_dod';

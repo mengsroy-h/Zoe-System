@@ -4,9 +4,10 @@ import { refTo } from '../../../../ZoeW/src/app/refs';
 import { phoneSearchKeyDown, pickPhoneSuggestion } from '../../../../ZoeW/src/app/behaviors/phone-search';
 import { dataState, firebaseState, lookupState, uiState } from '../../../../ZoeW/src/core/state';
 import { filterCustomerDataTable } from '../../../../ZoeW/src/features/customer-table';
-import { collectPhoneSuggestions, renderPhoneSuggestions, searchByPhone } from '../../../../ZoeW/src/features/phone-suggest';
+import { renderPhoneSuggestions, searchByPhone } from '../../../../ZoeW/src/features/phone-suggest';
 import { renderRecentlyDeleted, trashGroupMatchesQuery } from '../../../../ZoeW/src/features/trash';
 import { renderEntryList, renderLockerList } from '../../../../ZoeW/src/ui/entry-list';
+import { collectPhoneSuggestions } from '../../../../ZoeW/src/domain/phone-match';
 
 const FIELDS = ['searchPhoneInput', 'entryListSearchInput', 'lockerListSearchInput', 'customerDataTableSearchInput'] as const;
 const NOW = Date.parse('2026-12-24T15:00:00+07:00');

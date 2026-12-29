@@ -1,7 +1,7 @@
 import { uiState } from '../../core/state';
 import { scrollWindowToTop } from '../../platform/document-io';
 import { isAndroidDevice } from '../../platform/native';
-import { createLifecycleScope, type LifecycleScope } from '../lifecycle/scope';
+import { createLifecycleScope, type LifecycleScope } from '../../platform/lifecycle-scope';
 import { elementOf, focusField, isFieldFocused, resetVisualViewportPan, setElementScrollTop, visualViewportKeyboardInset, type RefName } from '../refs';
 import { KEYBOARD_MIN_INSET_PX, appChromeElements, measureAppChromeSize } from './chrome-autohide';
 import { ENTRY_SEARCH_FIELDS, entrySearchBlurred, entrySearchFieldFocused, entrySearchFocused, entrySearchMovesField } from './entry-search';

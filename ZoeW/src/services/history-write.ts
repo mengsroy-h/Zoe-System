@@ -7,8 +7,7 @@ import { HISTORY_PATCH_QUEUE_MAX, HISTORY_PATCH_RETRY_MAX, pendingHistoryPatches
 import { dropStaleRestoreMarkers, normalizeBarcodesOf } from '../domain/barcode';
 import { armLateCommit, dbOp, dbOpStalled } from './network';
 import { transactionDisconnectPending } from './tx-outcome';
-import { refreshCurrentHistoryView, scheduleHistoryViewRefresh } from '../ui/history-refresh';
-import { showToast } from '../ui/toast';
+import { refreshCurrentHistoryView, scheduleHistoryViewRefresh, showToast } from '../core/app-calls';
 import type { BackendTransactionResult, CaughtFailure } from './backend-types';
 
 type HistoryMerge = (target: ParcelRow) => ParcelRow | null | undefined;

@@ -1,20 +1,11 @@
+import { appCallsRegistered, setupAuthListener, clearCustomerDataTableCache, refreshShopBoundUi, noteShopDevice, resetZtoFinalMarks, clearZtoPickupStatusStore, checkPinAndOpenConfig, endSessionUi, explainSessionEnd, applyCurrentFilter, renderRecentlyDeleted, showToast } from '../core/app-calls';
 import { dataState, firebaseState, uiState } from '../core/state';
 import { viewState } from '../core/view-state';
 import { pendingHistoryPatches, pendingRegistryReleases, resetServerClock } from '../core/clock';
 import { appLocalStore, safeStoreGet } from '../core/storage';
-import { setupAuthListener } from '../features/auth';
-import { clearCustomerDataTableCache } from '../features/customer-table';
-import { refreshShopBoundUi } from '../features/lookup-config';
-import { noteShopDevice } from '../features/shop-device';
-import { resetZtoFinalMarks } from '../features/zto-final-marks';
-import { clearZtoPickupStatusStore } from '../features/zto-status';
 import { ZTO_SHOP_SWEEP_PATH } from './zto-shop-sweep';
 import { ZTO_TRASH_MODE_PATH } from './zto-trash-mode';
 import { ZTO_SWEEP_LANE_PATH } from './zto-sweep-lane';
-import { checkPinAndOpenConfig } from '../features/config';
-import { endSessionUi, explainSessionEnd } from '../features/session';
-import { applyCurrentFilter } from '../features/monthly-report';
-import { renderRecentlyDeleted } from '../features/trash';
 import { attachInfoListeners, detachInfoListeners, renderConnectionStatus } from './connection';
 import { noteWriteRecovery } from './write-recovery-note';
 import { detachDatabaseListeners, initDatabaseListeners, resetDbListenerHealthState, updateRecentPhonesList } from './db-listeners';
@@ -22,7 +13,6 @@ import { FIREBASE_SDK_REFRESH_TEXT, armLateFirebaseSdkListener, firebaseSdkNeeds
 import { preconnectToDatabaseHost, waitForFirebaseSDK } from './network';
 import { noteTxOutcomeUnknown, withTransactionOutcomeResolution } from './tx-outcome';
 import { isSupabaseConfig } from './supabase-config';
-import { showToast } from '../ui/toast';
 import { withConnectionOwnership } from './connection-flow';
 import { LEDGER_COMPANION_RULES } from '../domain/ledger';
 import { unprovenWriteOwner } from '../domain/unproven-write';
@@ -140,6 +130,7 @@ async function tearDownBackend(existingApps: OwnedApp[]) {
 }
 
 export async function initFirebase() {
+    if (!appCallsRegistered('initFirebase')) return false;
     const savedConfig = safeStoreGet(appLocalStore, 'zoew_firebase_config');
     if (!savedConfig) {
         checkPinAndOpenConfig(true);

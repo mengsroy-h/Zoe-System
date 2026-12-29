@@ -3,7 +3,6 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { acceptFixtureSession } from './helpers/accepted-session';
 import { dataState, firebaseState, uiState, ztoState } from '../../../../ZoeW/src/core/state';
 import { dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
-import { activeClearHistoryClaims } from '../../../../ZoeW/src/ui/history-render';
 import { clearHistory, claimHistoryItemForClear, buildClearHistoryTrashItem, resetClearHistoryOperationState } from '../../../../ZoeW/src/features/clear-history';
 import { deleteSingleItem } from '../../../../ZoeW/src/features/entry-ops';
 import { removeSingleBarcode } from '../../../../ZoeW/src/features/barcode-ops';
@@ -14,6 +13,7 @@ import { claimScanOperation, saveScanOperation } from '../../../../ZoeW/src/serv
 import { executeRestoreItem } from '../../../../ZoeW/src/features/restore';
 import { purgeTrashWithRegistry } from '../../../../ZoeW/src/services/registry-purge';
 import { cleanupServerRead } from './helpers/cleanup-server-read';
+import { activeClearHistoryClaims } from '../../../../ZoeW/src/domain/clear-claim';
 
 const H = 'zoew_scan_history_cod_dod', T = 'zoew_recently_deleted_cod_dod', D = 'zoew_daily_revenue_cod_dod', M = 'zoew_monthly_revenue_cod_dod';
 const NOW = Date.UTC(2026, 9, 30, 9), DAY = '2026-10-30', HOST = 'https://generation.firebaseio.com', ID = 'source';

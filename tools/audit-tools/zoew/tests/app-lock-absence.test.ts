@@ -12,8 +12,9 @@ vi.mock('../../../../ZoeW/src/features/biometric', async (orig) => ({ ...(await 
 import { securityState } from '../../../../ZoeW/src/core/state';
 import { appLocalStore, appSessionStore } from '../../../../ZoeW/src/core/storage';
 import { viewState } from '../../../../ZoeW/src/core/view-state';
-import { hideAppLockScreen, initAppLock, noteAppLockExcuse } from '../../../../ZoeW/src/features/app-lock';
+import { hideAppLockScreen, initAppLock } from '../../../../ZoeW/src/features/app-lock';
 import { clearSensitiveModalFields } from '../../../../ZoeW/src/features/session';
+import { noteAppLockExcuse } from '../../../../ZoeW/src/services/app-lock-state';
 
 const MINUTE = 60000;
 let now = 0;

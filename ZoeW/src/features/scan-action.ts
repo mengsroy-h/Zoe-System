@@ -11,9 +11,7 @@ import { addRevenueToDailyAndMonthlyRecord, correctRevenueLedgerToActual, revert
 import { claimBarcodeInRegistry, isBarcodeAlreadyUsed, releaseBarcodesInRegistry, releaseLateBarcodeClaim } from '../domain/registry';
 import { armLookupFocus, attemptAutoLookup, clearLookupStatus, fillEmptyLookupFields, lookupAnswersHeldWhileSaving, takeHeldLookupAnswer } from './auto-lookup';
 import { handleLockerScan } from './locker-assign';
-import { readRestoreServerNode } from './restore';
 import { warmZtoLookupProxyNow } from './lookup-api';
-import { getLookupApiConfig } from './lookup-config';
 import { handleRemoveScan } from './scan-remove';
 import { showScannedPhone } from './phone-view';
 import { SCAN_QUEUE_MODE, enqueueScannedBarcode, returnCancelledScan, scanQueueActive } from './scan-queue';
@@ -30,6 +28,8 @@ import { closeModal, openModalHelper } from '../ui/modal';
 import { rejectScanAndRefocus } from '../ui/modal-stack';
 import { showToast } from '../ui/toast';
 import { currentScanSource, sheetLookupConnected, ztoLookupConnected } from './data-source';
+import { readRestoreServerNode } from '../services/server-node';
+import { getLookupApiConfig } from '../services/lookup-mode';
 import type { BackendDatabase, BackendSdk, CaughtFailure } from '../services/backend-types';
 import type { ParcelRow } from '../domain/parcel';
 import type { LedgerCompanion } from '../domain/ledger';

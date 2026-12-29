@@ -16,10 +16,11 @@ vi.mock('../../../../ZoeW/src/features/lookup-api', async (importOriginal) => ({
 
 import { scanState, uiState } from '../../../../ZoeW/src/core/state';
 import { viewState } from '../../../../ZoeW/src/core/view-state';
-import { closeCameraManually, stopCurrentStream } from '../../../../ZoeW/src/features/daily-stats';
+import { closeCameraManually } from '../../../../ZoeW/src/features/daily-stats';
 import { setupVisibilityHandling } from '../../../../ZoeW/src/app/behaviors/scanner-input';
 import { applyCameraZoomFromSlider, requestCameraPermission, toggleTorch } from '../../../../ZoeW/src/services/camera';
 import { cleanupResources } from '../../../../ZoeW/src/ui/modal';
+import { stopCurrentStream } from '../../../../ZoeW/src/services/camera-stream';
 
 function deferred<T>() {
     let resolve!: (value: T) => void, reject!: (error: Error) => void;

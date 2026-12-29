@@ -11,7 +11,7 @@ import { ENTRY_SCAN_MODE_KEY } from '../core/storage-keys';
 import { hasPendingInvite, routePendingInvite } from './account';
 import { cancelPendingLookupUnlock, clearLookupStatus } from './auto-lookup';
 import { continueSetupLink, isPinFlowPending, setupLinkInUse } from './config';
-import { forgetRememberedLogin, loginBackendScope, rememberedLoginFor } from './login-memory';
+import { forgetRememberedLogin, rememberedLoginFor } from './login-memory';
 import { forgetLoginPassword, prefillRememberedPassword } from './password-memory';
 import { closeConfigQrScanner } from './config-qr';
 import { restoreAfterPdfExport } from './export';
@@ -41,6 +41,7 @@ import { paintToast, reannounceOrShowToast, refreshLiveToasts, settleLiveToast }
 import { detachDatabaseListeners } from '../services/db-listeners';
 import { forgetAppLockAbsence, hideAppLockScreen } from './app-lock';
 import { SESSION_ENDED_TEXT, localAuthSessionCurrent, localLogoutIntent } from '../services/local-logout-intent';
+import { loginBackendScope } from '../services/backend-scope';
 import type { BackendAuth, BackendSdk, BackendUser } from '../services/backend-types';
 
 type SessionVerdict = 'unverified' | 'expired' | 'live';

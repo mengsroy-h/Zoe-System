@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setupNativeShell } from '../../../../../ZoeW/src/app/lifecycle/native-shell';
-import { createLifecycleScope } from '../../../../../ZoeW/src/app/lifecycle/scope';
+import { createLifecycleScope } from '../../../../../ZoeW/src/platform/lifecycle-scope';
 import { securityState, uiState } from '../../../../../ZoeW/src/core/state';
 
 const native = vi.hoisted(() => ({ addListener: vi.fn(), minimizeApp: vi.fn(async () => {}) }));

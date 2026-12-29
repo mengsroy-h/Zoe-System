@@ -9,7 +9,6 @@ import { safeFocusScanner } from '../core/timezone';
 import { biometricUnlockPin, clearBiometricRecord, isBiometricEnabled, refreshBiometricUi } from './biometric';
 import { resetClearHistoryOperationState } from './clear-history';
 import { clearCustomerDataTableCache } from './customer-table';
-import { loginBackendScope } from './login-memory';
 import { requestPinBeforeConfig, unlockLookupSecretForPin } from './pin';
 import { LOCAL_LOGOUT_UNPERSISTED_TOAST, clearRememberedSession, showLoginModalWithPrefill } from './session';
 import { documentIsHidden } from '../platform/document-io';
@@ -18,6 +17,8 @@ import { detachDatabaseListeners, resetDbListenerHealthState } from '../services
 import { localLogoutIntent } from '../services/local-logout-intent';
 import { drawerAction } from '../ui/page-nav';
 import { reannounceOrShowToast, releaseHeldToasts, showToast } from '../ui/toast';
+import { loginBackendScope } from '../services/backend-scope';
+import { appLockPinIsSet, appLockIsEnabled, appLockShouldArm, noteAppLockExcuse, endAppLockExcuse } from '../services/app-lock-state';
 
 export const APP_LOCK_MAX_FAILS = 5;
 
@@ -37,32 +38,8 @@ export const APP_LOCK_RELOAD_WINDOW_MS = 60000;
 
 export const APP_LOCK_EXCUSE_SELECTOR = 'a[href^="tel:"], a[href^="mailto:"], a[download], a[target="_blank"], input[type="file"]';
 
-export function appLockPinIsSet() {
-    try {
-        return !!(appLocalStore as Storage).getItem('zoew_security_pin_hash');
-    } catch (e) {
-        return false;
-    }
-}
-
-export function appLockPrefIsOn() {
-    return safeStoreGet(appLocalStore, APP_LOCK_PREF_KEY) === '1';
-}
-
-export function appLockIsEnabled() {
-    return appLockPinIsSet() && appLockPrefIsOn();
-}
-
 export function setAppLockPref(enabled: boolean) {
     return safeStoreSet(appLocalStore, APP_LOCK_PREF_KEY, enabled ? '1' : '0');
-}
-
-export function appLockUnlockedThisSession() {
-    try {
-        return (appSessionStore as Storage).getItem(APP_LOCK_SESSION_KEY) === '1';
-    } catch (e) {
-        return false;
-    }
 }
 
 export function markAppUnlockedForSession() {
@@ -72,22 +49,6 @@ export function markAppUnlockedForSession() {
 export function clearAppUnlockedForSession() {
     safeStoreRemove(appSessionStore, APP_LOCK_SESSION_KEY);
     forgetStoredLookupSecretKey();
-}
-
-export function appLockShouldArm() {
-    return appLockIsEnabled() && !appLockUnlockedThisSession();
-}
-
-export function noteAppLockExcuse(trips = 1) {
-    securityState.appLockExcuseAt = Date.now();
-    securityState.appLockExcuseTrips = trips;
-    return securityState.appLockExcuseAt;
-}
-
-export function endAppLockExcuse(excuse?: number) {
-    if (excuse !== undefined && (!excuse || securityState.appLockExcuseAt !== excuse)) return;
-    securityState.appLockExcuseAt = 0;
-    securityState.appLockExcuseTrips = 0;
 }
 
 function appLockAbsenceNeedsPin() {

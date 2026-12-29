@@ -25,11 +25,12 @@ import { appLocalStore } from '../../../../ZoeW/src/core/storage';
 import { shopScope } from '../../../../ZoeW/src/core/shop-scope';
 import { SHEET_IMPORT_STORE_KEY } from '../../../../ZoeW/src/core/storage-keys';
 import * as lookupCrypto from '../../../../ZoeW/src/services/crypto';
-import { getLookupApiConfig, saveLookupApiConfig, testLookupApiConfig } from '../../../../ZoeW/src/features/lookup-config';
+import { saveLookupApiConfig, testLookupApiConfig } from '../../../../ZoeW/src/features/lookup-config';
 import * as customerTable from '../../../../ZoeW/src/features/customer-table';
 import { viewState } from '../../../../ZoeW/src/core/view-state';
 import * as network from '../../../../ZoeW/src/services/network';
 import { deriveSheetImportKey, readSheetImportStoredConfig, saveSheetImportConfig, refreshSheetImportStatus, runSheetImportClear } from '../../../../ZoeW/src/features/sheet-import';
+import { getLookupApiConfig } from '../../../../ZoeW/src/services/lookup-mode';
 
 const SB_URL = 'https://abcd.supabase.co';
 const FB_A = 'https://shop-a.firebaseio.com';

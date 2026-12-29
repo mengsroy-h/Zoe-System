@@ -1,15 +1,12 @@
-import { elementOf } from '../app/refs';
 import { createScratchCanvas } from '../platform/document-io';
 import { scanState, uiState } from '../core/state';
 import { sessionUserActionAllowed } from '../core/session-verification';
 import { elapsedSince } from '../core/elapsed';
-import { searchByPhone } from '../features/phone-suggest';
-import { triggerScanAction } from '../features/scan-action';
 import { getCoverCropRect } from './camera';
 import { NATIVE_SCAN_QR_FORMAT_NAMES, SCAN_FORMAT_NAMES, buildReaderOptions, nativeScanResults, pickScanCode, scanQrReader } from './scan-formats';
+import { elementOf, searchByPhone, triggerScanAction, showToast } from '../core/app-calls';
 
 export { NATIVE_SCAN_QR_FORMAT_NAMES, SCAN_FORMAT_NAMES, buildReaderOptions, nativeScanResults, pickScanCode, scanQrReader };
-import { showToast } from '../ui/toast';
 import type { ScanDetector, ScanReaderOptions } from '../core/state';
 
 type CropRect = ReturnType<typeof getCoverCropRect>;

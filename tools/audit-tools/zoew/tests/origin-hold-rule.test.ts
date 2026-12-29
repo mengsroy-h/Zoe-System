@@ -12,7 +12,6 @@ import * as cleanup from '../../../../ZoeW/src/domain/cleanup';
 import { cleanupInFlight, cleanupJournalLive, runScheduledCleanup } from '../../../../ZoeW/src/domain/cleanup';
 import { dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
 import { ABANDON_AGE_MS } from '../../../../ZoeW/src/domain/time-limits';
-import { getZtoTrashMode } from '../../../../ZoeW/src/features/lookup-config';
 import { ztoState } from '../../../../ZoeW/src/core/state';
 import { expiryScheduleTimes, nearExpiryView, NOTIFY_SCHEDULE_HORIZON_MS } from '../../../../ZoeW/src/features/notifications';
 import { PUSH_SCHEDULE_HORIZON_MS } from '../../../../ZoeW/netlify/lib/push-core.mjs';
@@ -20,6 +19,7 @@ import { CHINA_HOLD_MS, ORIGIN_COUNTRIES, originHoldMs } from '../../../../ZoeW/
 import { saveBarcodeOrigins } from '../../../../ZoeW/src/features/barcode-origin';
 import { ORIGIN_KNOWN_MAX, originProbeHolds } from '../../../../ZoeW/src/features/origin-probe';
 import { clearZtoPickupStatusStore, setZtoPickupVerdict } from '../../../../ZoeW/src/features/zto-status';
+import { getZtoTrashMode } from '../../../../ZoeW/src/services/lookup-mode';
 
 const HISTORY = 'zoew_scan_history_cod_dod';
 const TRASH = 'zoew_recently_deleted_cod_dod';

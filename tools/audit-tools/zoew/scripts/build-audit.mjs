@@ -66,7 +66,7 @@ writeFileSync(entry, `
 ${modules.map((m, i) => `import * as m${i} from '${m}';`).join('\n')}
 import { firebaseState, dataState, scanState, uiState, securityState, lookupState, sheetImportState, ztoState } from '../src/core/state';
 import { bootApplication } from '../src/app/lifecycle/boot';
-import { createLifecycleScope } from '../src/app/lifecycle/scope';
+import { createLifecycleScope } from '../src/platform/lifecycle-scope';
 
 const STORES: Record<string, any> = { firebaseState, dataState, scanState, uiState, securityState, lookupState, sheetImportState, ztoState };
 const STATE_MAP: Record<string, string> = ${JSON.stringify(Object.fromEntries(Object.entries(stateGroups).flatMap(([store, fields]) => fields.map((f) => [f.name, store]))))};

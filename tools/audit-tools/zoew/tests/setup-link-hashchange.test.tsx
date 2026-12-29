@@ -3,7 +3,7 @@
 // bar and history. The boot listens for `hashchange` and reads the link the same way (PIN gate · no auto-save · removed from the URL).
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import * as boot from '../../../../ZoeW/src/app/lifecycle/boot';
-import { createLifecycleScope } from '../../../../ZoeW/src/app/lifecycle/scope';
+import { createLifecycleScope } from '../../../../ZoeW/src/platform/lifecycle-scope';
 import { securityState } from '../../../../ZoeW/src/core/state';
 import { appLocalStore } from '../../../../ZoeW/src/core/storage';
 

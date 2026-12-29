@@ -22,7 +22,7 @@ import { viewState } from '../../../../ZoeW/src/core/view-state';
 import { GUARDED_FIELDS, SCANNER_UNSENT_NOTICE_MS, noteScannerKeyDown, setupHardwareScanner } from '../../../../ZoeW/src/app/behaviors/scanner-input';
 import { listenModalFocusTrap } from '../../../../ZoeW/src/app/behaviors/modal-focus-trap';
 import { showAppLockScreen } from '../../../../ZoeW/src/features/app-lock';
-import { createLifecycleScope, type LifecycleScope } from '../../../../ZoeW/src/app/lifecycle/scope';
+import { createLifecycleScope, type LifecycleScope } from '../../../../ZoeW/src/platform/lifecycle-scope';
 import { REF_NAMES } from '../../../../ZoeW/src/app/refs';
 import { AppPages } from '../../../../ZoeW/src/app/components/AppPages';
 import { AppLockScreen } from '../../../../ZoeW/src/app/components/AppLockScreen';

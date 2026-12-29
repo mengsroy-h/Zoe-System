@@ -1,3 +1,5 @@
+/** អ្នកប្រើ mock ត្រូវបើកមុនគេ ៖ ក្នុងវង់ជុំ import ឯកសារដែលបើកខណៈ `original()` កំពុងផ្ទុក នឹងចាប់ function ដើម មិនមែន mock ទេ។ */
+import { actOnQueuedSign, palmSignOutboxState, refreshPalmSignQueue, runPalmSignOutbox } from '../../../../ZoeW/src/features/palm-sign-outbox';
 import { acceptFixtureSession } from './helpers/accepted-session';
 import { createRequire } from 'node:module';
 import { webcrypto } from 'node:crypto';
@@ -9,7 +11,6 @@ import { barcodeSignIdentity } from '../../../../ZoeW/src/domain/barcode';
 import { sealSignJob, openSignJob, type SignJob } from '../../../../ZoeW/src/services/palm-sign-outbox-store';
 import { palmOriginalFingerprint, palmOriginalPhotoHash, palmSignConfigKey } from '../../../../ZoeW/src/services/palm-sign-transport';
 import { encryptLookupSecret } from '../../../../ZoeW/src/services/crypto';
-import { actOnQueuedSign, palmSignOutboxState, refreshPalmSignQueue, runPalmSignOutbox } from '../../../../ZoeW/src/features/palm-sign-outbox';
 const disk=vi.hoisted(()=>({rows:new Map<string,any>()}));
 vi.mock('../../../../ZoeW/src/services/palm-sign-outbox-store',async original=>({...await original<any>(),
     listSignJobs:async(owner:string)=>[...disk.rows.values()].filter(row=>row.owner===owner).map(row=>structuredClone(row)),

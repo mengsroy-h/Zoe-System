@@ -8,12 +8,13 @@ import { appLocalStore } from '../../../../ZoeW/src/core/storage';
 import { dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
 import { getZoneDateKey } from '../../../../ZoeW/src/core/timezone';
 import { barcodeRegistryKey } from '../../../../ZoeW/src/domain/registry';
-import { activeRestoreClaims, executeRestoreItem, releaseStaleRestoreClaimForPurge, restoreCancellationInFlight, restoreInFlight } from '../../../../ZoeW/src/features/restore';
+import { executeRestoreItem, releaseStaleRestoreClaimForPurge, restoreCancellationInFlight, restoreInFlight } from '../../../../ZoeW/src/features/restore';
 import { ztoReturnedEvidence } from '../../../../ZoeW/src/features/zto-final-marks';
 import { requestRestoreAuthorization } from '../../../../ZoeW/src/features/zto-restore-status';
 import { testLookupApiConfig } from '../../../../ZoeW/src/features/lookup-config';
 import { refTo } from '../../../../ZoeW/src/app/refs';
 import { acceptFixtureSession } from './helpers/accepted-session';
+import { activeRestoreClaims } from '../../../../ZoeW/src/domain/restore-claim';
 
 const require = createRequire(import.meta.url);
 const ROOT = path.resolve(__dirname, '../../../..');

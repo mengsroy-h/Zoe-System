@@ -10,7 +10,7 @@ import { acceptFixtureSession, configureFixtureBackend } from './helpers/accepte
 const effects = vi.hoisted(() => ({ init: vi.fn(), signed: vi.fn(), arm: vi.fn() }));
 vi.mock('../../../../ZoeW/src/features/exchange-rate', async () => {
     const { readFileSync } = await import('node:fs'); const { firebaseState } = await import('../../../../ZoeW/src/core/state');
-    const { loginBackendScope } = await import('../../../../ZoeW/src/features/login-memory');
+    const { loginBackendScope } = await import('../../../../ZoeW/src/services/backend-scope');
     const { localAuthSessionCurrent, localLogoutIntent } = await import('../../../../ZoeW/src/services/local-logout-intent');
     const { default: ts } = await import('typescript');
     const src = ts.transpileModule(readFileSync('src/features/exchange-rate.ts', 'utf8'), { compilerOptions: { target: ts.ScriptTarget.ESNext } }).outputText;

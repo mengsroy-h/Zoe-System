@@ -15,7 +15,7 @@ import { LookupApiConfigModal } from '../../../../ZoeW/src/app/components/modals
 import { scanState, uiState } from '../../../../ZoeW/src/core/state';
 import { appLocalStore } from '../../../../ZoeW/src/core/storage';
 import { viewState } from '../../../../ZoeW/src/core/view-state';
-import { getLookupApiConfig, openLookupApiConfigModal } from '../../../../ZoeW/src/features/lookup-config';
+import { openLookupApiConfigModal } from '../../../../ZoeW/src/features/lookup-config';
 import { attemptAutoLookup } from '../../../../ZoeW/src/features/auto-lookup';
 import { healthLookupRow } from '../../../../ZoeW/src/features/health-check';
 import { runZtoListSyncPreview } from '../../../../ZoeW/src/features/zto-list-sync';
@@ -29,6 +29,7 @@ import {
     ARRIVED, KEY, NOW, OTHER_SITE, SITE, fn, fx, identityToken, noteText, palmLoginBody, setupWorld, signIn,
     storePalmConfig, supabaseToken, teardownWorld, toastTexts, world, type Backend
 } from './zto-palm-harness';
+import { getLookupApiConfig } from '../../../../ZoeW/src/services/lookup-mode';
 
 const STORE = 'zoew_lookup_api_config';
 const stored = () => JSON.parse(String(appLocalStore.getItem(STORE)));

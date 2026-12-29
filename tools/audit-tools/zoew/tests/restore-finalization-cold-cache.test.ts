@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { firebaseState } from '../../../../ZoeW/src/core/state';
-import { clearRestoreFinalization } from '../../../../ZoeW/src/features/restore';
+import { clearRestoreFinalization } from '../../../../ZoeW/src/domain/restore-claim';
 
 const clone = (value: any) => JSON.parse(JSON.stringify(value));
 const receipt = { token: 'owned', targetId: 'target', finalizedAt: 1234 };

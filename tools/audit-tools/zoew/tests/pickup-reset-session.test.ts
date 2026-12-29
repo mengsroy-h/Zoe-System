@@ -4,10 +4,10 @@ import { createHash } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { dataState, firebaseState, uiState } from '../../../../ZoeW/src/core/state';
 import { appLocalStore } from '../../../../ZoeW/src/core/storage';
-import { requestPinBeforeResetPickup, resetPickupStats } from '../../../../ZoeW/src/domain/collected';
 import { resetClearHistoryOperationState } from '../../../../ZoeW/src/features/clear-history';
 import { logoutApp } from '../../../../ZoeW/src/features/auth';
 import { pickupResetAppliedReceipt } from '../../../../ZoeW/src/domain/pickup-reset-proof';
+import { requestPinBeforeResetPickup, resetPickupStats } from '../../../../ZoeW/src/features/pickup-reset-flow';
 
 const PATH = 'zoew_daily_pickup_cod_dod';
 const DAYS = ['2026-10-22', '2026-10-23'];

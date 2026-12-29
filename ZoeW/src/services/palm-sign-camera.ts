@@ -1,5 +1,3 @@
-import { endAppLockExcuse, noteAppLockExcuse } from '../features/app-lock';
-import { attachPalmSignStream, videoElement } from '../app/refs';
 import { getServerNow } from '../core/clock';
 import { elapsedSince } from '../core/elapsed';
 import { scanState } from '../core/state';
@@ -8,6 +6,8 @@ import { createScratchCanvas, loadScratchFont, loadScratchImage, onDocumentScrol
 import { withTimeout } from './network';
 import { initScanEngine, readCanvasSymbols } from './scan-engine';
 import { nativeScanResults, scanQrReader } from './scan-formats';
+import { endAppLockExcuse, noteAppLockExcuse } from './app-lock-state';
+import { attachPalmSignStream, videoElement } from '../core/app-calls';
 type PalmPosition = { coords?: { latitude?: unknown; longitude?: unknown; accuracy?: unknown } | null; timestamp?: unknown } | null | undefined;
 type ExifEntry = { type: number; count: number; at: number };
 type PalmSignSymbol = { format?: string; text?: unknown; isValid?: boolean };

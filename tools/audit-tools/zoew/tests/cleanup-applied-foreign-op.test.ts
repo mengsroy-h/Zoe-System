@@ -17,10 +17,11 @@ import { claimTrashBarcodes, liveTrashClaims, newTrashClaimToken, noteTrashClaim
 import { removeSingleBarcode } from '../../../../ZoeW/src/features/barcode-ops';
 import { claimHistoryItemForClear } from '../../../../ZoeW/src/features/clear-history';
 import { deleteSingleItem } from '../../../../ZoeW/src/features/entry-ops';
-import { activeRestoreClaims, restoreInFlight } from '../../../../ZoeW/src/features/restore';
+import { restoreInFlight } from '../../../../ZoeW/src/features/restore';
 import { liveShopScope } from '../../../../ZoeW/src/core/shop-scope';
 import { runTransactionResolved } from '../../../../ZoeW/src/services/tx-outcome';
 import { noteZtoTrashMode, resetZtoTrashMode } from '../../../../ZoeW/src/services/zto-trash-mode';
+import { activeRestoreClaims } from '../../../../ZoeW/src/domain/restore-claim';
 
 const H = 'zoew_scan_history_cod_dod', T = 'zoew_recently_deleted_cod_dod', D = 'zoew_daily_revenue_cod_dod', M = 'zoew_monthly_revenue_cod_dod';
 const HOST = 'https://audit-applied.firebaseio.com';

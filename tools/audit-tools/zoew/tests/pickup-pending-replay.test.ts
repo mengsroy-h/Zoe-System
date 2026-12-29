@@ -3,9 +3,10 @@ import { dataState, firebaseState, uiState, ztoState } from '../../../../ZoeW/sr
 import { appLocalStore } from '../../../../ZoeW/src/core/storage';
 import { dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
 import { toggleCloseStatus } from '../../../../ZoeW/src/features/entry-ops';
-import { restoreInFlight, activeRestoreClaims } from '../../../../ZoeW/src/features/restore';
+import { restoreInFlight } from '../../../../ZoeW/src/features/restore';
 import { applyBarcodeCloseChange } from '../../../../ZoeW/src/features/barcode-ops';
 import { pickupIntentsLive, patchPickupJournalEntry, readPickupJournal, resumePickupIntents } from '../../../../ZoeW/src/domain/pickup';
+import { activeRestoreClaims } from '../../../../ZoeW/src/domain/restore-claim';
 
 const NOW = Date.UTC(2026, 9, 30, 9), DAY = '2026-10-30';
 const HISTORY = 'zoew_scan_history_cod_dod', PICKUP = 'zoew_daily_pickup_cod_dod';

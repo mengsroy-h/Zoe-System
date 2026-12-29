@@ -6,7 +6,7 @@ import { uiState } from '../../../../ZoeW/src/core/state';
 import { viewState } from '../../../../ZoeW/src/core/view-state';
 import { openHealthCheck, runHealthCheck } from '../../../../ZoeW/src/features/health-check';
 import { closeModal } from '../../../../ZoeW/src/ui/modal';
-import { getLookupApiConfig } from '../../../../ZoeW/src/features/lookup-config';
+import { getLookupApiConfig } from '../../../../ZoeW/src/services/lookup-mode';
 
 it('React modal ពិត៖ offline ដកបៃតងភ្លាម ហើយបិទ modal ដក listeners/timer', async () => {
     vi.useFakeTimers();

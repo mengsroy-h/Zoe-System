@@ -20,7 +20,7 @@ import { listenModalFocusTrap } from '../../../../ZoeW/src/app/behaviors/modal-f
 import { noteScannerClick, noteScannerKeyDown } from '../../../../ZoeW/src/app/behaviors/scanner-input';
 import { startGlobalDismissals } from '../../../../ZoeW/src/app/lifecycle/boot';
 import { handleNativeBack } from '../../../../ZoeW/src/app/lifecycle/native-shell';
-import { createLifecycleScope, type LifecycleScope } from '../../../../ZoeW/src/app/lifecycle/scope';
+import { createLifecycleScope, type LifecycleScope } from '../../../../ZoeW/src/platform/lifecycle-scope';
 import { backLayerOpen, setupWebBack } from '../../../../ZoeW/src/app/lifecycle/web-back';
 import { DrawerBackdrop } from '../../../../ZoeW/src/app/components/DrawerBackdrop';
 import { NotifyDrawer } from '../../../../ZoeW/src/app/components/NotifyDrawer';

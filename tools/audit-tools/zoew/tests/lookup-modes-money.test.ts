@@ -21,7 +21,7 @@ import { attemptAutoLookup, autoLookupFailureAt, autoLookupInFlight, clearAutoLo
 import { clearCustomerDataTableCache } from '../../../../ZoeW/src/features/customer-table';
 import { applyBarcodeCloseChange, removeSingleBarcode } from '../../../../ZoeW/src/features/barcode-ops';
 import { deleteSingleItem } from '../../../../ZoeW/src/features/entry-ops';
-import { activeRestoreClaims, executeRestoreItem, restoreInFlight } from '../../../../ZoeW/src/features/restore';
+import { executeRestoreItem, restoreInFlight } from '../../../../ZoeW/src/features/restore';
 import { autoCloseBarcodeFromZto, clearZtoPickupStatusStore, setZtoPickupVerdict } from '../../../../ZoeW/src/features/zto-status';
 import { resetZtoFinalMarks, syncZtoFinalMarks } from '../../../../ZoeW/src/features/zto-final-marks';
 import { persistPalmSignJob, runPalmSignOutbox } from '../../../../ZoeW/src/features/palm-sign-outbox';
@@ -30,6 +30,7 @@ import { openSignJob } from '../../../../ZoeW/src/services/palm-sign-outbox-stor
 import { encryptLookupSecret } from '../../../../ZoeW/src/services/crypto';
 import { noteZtoTrashMode, resetZtoTrashMode } from '../../../../ZoeW/src/services/zto-trash-mode';
 import { closeModal, openModalHelper } from '../../../../ZoeW/src/ui/modal';
+import { activeRestoreClaims } from '../../../../ZoeW/src/domain/restore-claim';
 
 // មុខងារ app ពិតទាំងអស់; ជំនួសតែ SDK, HTTP និង disk។ Rules/DB ពិតវាស់ក្នុង money-multidevice។
 const scanProtocol = vi.hoisted(() => ({ version: 2 as 1 | 2 }));

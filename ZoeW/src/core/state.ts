@@ -7,7 +7,8 @@ import type { BackendAuth, BackendConfig, BackendDatabase, BackendReference, Bac
 import type { CollectedDayView, LedgerBucketView, PickupDayView } from '../domain/statistics';
 import type { EntryMode } from './view-state';
 import type { CustomerRow } from '../features/customer-table';
-import type { BarcodeListRow, CardsView, CollectedStatCard, CustomerTableView, DailyStatCard, EntryListRow, LockerBarcodeEntry, LockerGridView, LockerListView, MonthlyReportView, MoreMenuItem, PdfExportView, PhoneSuggestion, ScannedRemoval, ScannedRemovalOperation, SheetImportView, SheetWorkbook, ToastView, TrashSummaryModel, TrashView, ZtoBannerView, ZtoListPreview, ZtoSyncListView } from '../ui/view-types';
+import type { BarcodeListRow, CardsView, CollectedStatCard, CustomerTableView, DailyStatCard, EntryListRow, LockerBarcodeEntry, LockerGridView, LockerListView, MonthlyReportView, MoreMenuItem, PdfExportView, ScannedRemoval, ScannedRemovalOperation, SheetImportView, SheetWorkbook, ToastView, TrashSummaryModel, TrashView, ZtoBannerView, ZtoListPreview, ZtoSyncListView } from '../ui/view-types';
+import type { PhoneSuggestion } from '../domain/phone-match';
 
 void ACTIVE_LOCKER_KEY; void ENTRY_SCAN_MODE_KEY; void appLocalStore; void safeStoreGet;
 

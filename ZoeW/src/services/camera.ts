@@ -1,13 +1,9 @@
-import { commitNow } from '../app/flush';
-import { elementOf, setFieldValue, videoElement as videoRef } from '../app/refs';
+import { commitNow, elementOf, setFieldValue, showToast, videoElement as videoRef, warmZtoLookupProxyNow } from '../core/app-calls';
 import { viewState } from '../core/view-state';
 import { scanState, uiState } from '../core/state';
-import { endAppLockExcuse, noteAppLockExcuse } from '../features/app-lock';
-import { showCameraClosedBox, stopCurrentStream } from '../features/daily-stats';
-import { warmZtoLookupProxyNow } from '../features/lookup-api';
 import { LIVE_SCAN_BACKOFF, LIVE_SCAN_MAX_INTERVAL_MS, LIVE_SCAN_MIN_INTERVAL_MS, confirmLiveScan, nativeScanResults, pickScanCode, processScannedCode, scheduleScanFrame, startZxingVideoScan, takeFreshVideoFrame } from './scan-engine';
-import { onScanVideoPause } from '../ui/modal';
-import { showToast } from '../ui/toast';
+import { onScanVideoPause, showCameraClosedBox, stopCurrentStream } from './camera-stream';
+import { endAppLockExcuse, noteAppLockExcuse } from './app-lock-state';
 import type { ScanDetector, ScanVideoTrack } from '../core/state';
 
 export const BLANK_VIDEO_POSTER = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';

@@ -12,9 +12,9 @@ import { attemptAutoLookup, getFastLookupRow, setFastLookupRow } from '../../../
 import { clearCustomerDataTableCache, fetchCustomerDataTableRows, findCustomerDataTableRow, normalizeImportedCustomerRows, prefetchCustomerDataTableRowsIfConfigured, rememberCustomerTableRow, seedCustomerTableFromImport } from '../../../../ZoeW/src/features/customer-table';
 import { CUSTOMER_TABLE_CACHE_MS, CUSTOMER_TABLE_SOON_MS, CUSTOMER_TABLE_TICK_SLACK_MS, CUSTOMER_TABLE_TRUST_MS } from '../../../../ZoeW/src/features/customer-table-prefetch';
 import { loadedScriptPromises } from '../../../../ZoeW/src/features/export';
-import { getLookupApiConfig } from '../../../../ZoeW/src/features/lookup-config';
 import { applySheetImportHeaderRow, closeSheetImportModal, currentSheetImportMapping, handleSheetImportFile, runSheetImport, runSheetImportClear } from '../../../../ZoeW/src/features/sheet-import';
 import { acceptFixtureSession, configureFixtureBackend } from './helpers/accepted-session';
+import { getLookupApiConfig } from '../../../../ZoeW/src/services/lookup-mode';
 
 const SHEET = 'https://script.google.com/macros/s/AKfy/exec?code={barcode}&key=k';
 const ZTO = 'https://shop.example/.netlify/functions/zto-order-detail?barcode={barcode}';

@@ -1,9 +1,9 @@
 import { dataState } from '../core/state';
-import { readRestoreServerNode } from '../features/restore';
 import { rowOperationActive } from './row-operation-lock';
 import { dbOp } from './network';
 import { txReadServerValue, txRestUrl } from './tx-outcome';
 import { getFormattedDate } from '../core/timezone';
+import { readRestoreServerNode } from './server-node';
 import type { DeletedParcelRow, ParcelRow } from '../domain/parcel';
 import type { BackendDatabase, BackendSdk, BackendUpdater } from './backend-types';
 

@@ -10,8 +10,9 @@ import { liveShopScope } from '../../../../ZoeW/src/core/shop-scope';
 import { PICKUP_JOURNAL_V2_PREFIX, pickupPendingSummary } from '../../../../ZoeW/src/domain/pickup';
 import { noteClearReceipt, storedClearReceipts } from '../../../../ZoeW/src/features/clear-history';
 import { settleLandedReceipts } from '../../../../ZoeW/src/features/landed-receipts';
-import { activeRestoreClaims, restoreInFlight, saveRestoreClaim, storedRestoreClaims } from '../../../../ZoeW/src/features/restore';
+import { restoreInFlight, saveRestoreClaim, storedRestoreClaims } from '../../../../ZoeW/src/features/restore';
 import { acceptFixtureSession, configureFixtureBackend } from './helpers/accepted-session';
+import { activeRestoreClaims } from '../../../../ZoeW/src/domain/restore-claim';
 
 const ID = 'id_1758000000001_aaaa1';
 const server = new Map<string, unknown>(), asked: string[] = [], during = new Map<string, () => void>();

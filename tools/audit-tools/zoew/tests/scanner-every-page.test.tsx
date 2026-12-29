@@ -20,7 +20,7 @@ import { SCANNER_KEY_GAP_MS, SCANNER_LEFTOVER_MS, SCANNER_SUFFIX_GAP_MS, SCANNER
 import { listenModalFocusTrap } from '../../../../ZoeW/src/app/behaviors/modal-focus-trap';
 import { processScannedCode } from '../../../../ZoeW/src/services/scan-engine';
 import { startGlobalDismissals } from '../../../../ZoeW/src/app/lifecycle/boot';
-import { createLifecycleScope, type LifecycleScope } from '../../../../ZoeW/src/app/lifecycle/scope';
+import { createLifecycleScope, type LifecycleScope } from '../../../../ZoeW/src/platform/lifecycle-scope';
 import { AppPages } from '../../../../ZoeW/src/app/components/AppPages';
 import { DrawerBackdrop } from '../../../../ZoeW/src/app/components/DrawerBackdrop';
 import { NotifyDrawer } from '../../../../ZoeW/src/app/components/NotifyDrawer';

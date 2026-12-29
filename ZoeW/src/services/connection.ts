@@ -5,19 +5,16 @@ import { acceptServerClockOffset, requestServerClockRefresh, serverClockIsTrustw
 import { elapsedSince } from '../core/elapsed';
 import { CLEANUP_JOURNAL_KEY, CLEANUP_LEGACY_JOURNAL_KEY, PICKUP_JOURNAL_KEY } from '../core/storage-keys';
 import { flushPendingRegistryReleases } from '../domain/registry';
-import { resumeZtoStatusSweep } from '../features/zto-status';
 import { retryFailedDbListenersNow } from './db-listeners';
 import { firebaseSdkNeedsRefresh, followStoredFirebaseConfig, retryFirebaseSdkNow } from './firebase-sdk';
 import { flushPendingHistoryPatches } from './history-write';
-import { noteConnectionTransition, refreshLiveToasts } from '../ui/toast';
 import { dbListenerPendingPaths } from '../core/text';
 import { resumePendingScanOperations } from './scan-operation';
 import { resumePriceOperations } from './price-operation';
-import { runSessionExpiryCheck } from '../features/session';
-import { retryPendingActivation } from '../features/license';
 import { connectionFlowSnapshot } from './connection-flow';
 import { remindUnfinishedRestoresSoon } from './network';
 import { watchFirebaseWebsocket, firebaseWebsocketIsBlocked, FIREBASE_WEBSOCKET_BLOCKED_TEXT } from './firebase-websocket-observation';
+import { resumeZtoStatusSweep, noteConnectionTransition, refreshLiveToasts, runSessionExpiryCheck, retryPendingActivation } from '../core/app-calls';
 import type { BackendDatabase, BackendReference, BackendSdk, CaughtFailure } from './backend-types';
 
 export const RECONNECT_FORCE_MIN_GAP_MS = 3000;

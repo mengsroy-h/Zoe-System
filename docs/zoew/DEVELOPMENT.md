@@ -93,7 +93,7 @@ npm run verify           # ការពិនិត្យ ZoeW រួម; មិ
 
 | ពាក្យបញ្ជា | អ្វីដែលវាធ្វើ |
 |---|---|
-| `npm run typecheck` | ពិនិត្យ TypeScript ទាំង App និងតេស្ត · ឯកសារ `src/domain` ឆ្លងជម្រើសតឹង (`domain-strict-check.mjs` · [`TYPESCRIPT.md`](TYPESCRIPT.md)) |
+| `npm run typecheck` | ពិនិត្យ TypeScript ទាំង App និងតេស្ត · ឯកសារ `src/domain` · `src/services` · `src/features` ឆ្លងជម្រើសតឹង (`domain-strict-check.mjs` · [`TYPESCRIPT.md`](TYPESCRIPT.md)) |
 | `npm run lint` | ESLint |
 | `npm test` | Vitest (រួមទាំងសោតំបន់ហាម `tools/audit-tools/zoew/tests/forbidden-zone-lock.test.ts` ៖ PTR · ចលនាផ្ទាំង · ការរមូរ · `app.css` — ច្បាប់ ៖ `CLAUDE.md` «Forbidden zone») |
 | `npm run rules:check` | វាស់ច្បាប់ **លុប/ដក** និងព្រំដែនពេលវេលា; matrix របៀប ZTO Login/Cookie រស់នៅ checker ពហុឧបករណ៍ (គោលការណ៍ក្នុង `.claude/rules/money.md`) ដោយទិន្នន័យសងខាងព្រំដែន (±១ នាទី) លើ build web និង Android រួចប្រៀប DB ចុងក្រោយ Android ទល់ web |

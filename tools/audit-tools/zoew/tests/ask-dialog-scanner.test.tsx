@@ -40,6 +40,7 @@ import { clearSeatEnrollment, repairSeatEnrollmentIdentity } from '../../../../Z
 import * as shopDevice from '../../../../ZoeW/src/features/shop-device';
 import { openManualAdjustModal, renameShopDevice, submitManualAdjustment } from '../../../../ZoeW/src/features/stats-modals';
 import { acceptFixtureSession, configureFixtureBackend } from './helpers/accepted-session';
+import { plainSource } from './helpers/plain-source';
 import { resetPickupStats } from '../../../../ZoeW/src/domain/collected';
 import { toggleIndividualBarcodeClose } from '../../../../ZoeW/src/features/barcode-ops';
 import { clearHistory } from '../../../../ZoeW/src/features/clear-history';
@@ -592,7 +593,10 @@ describe('កូដ App', () => {
     const SRC = path.resolve(__dirname, '../../../../ZoeW/src');
     const files = (readdirSync(SRC, { recursive: true }) as string[]).filter((f) => /\.tsx?$/.test(f) && !f.endsWith('.d.ts')).map((f) => f.replace(/\\/g, '/'));
     /** `x.confirm(` (ឧ. journal) មិនមែនប្រអប់របស់ browser · `window.confirm(` មែន */
-    const calls = (word: string) => files.filter((f) => new RegExp('(^|[^.\\w$])(?:window\\.|globalThis\\.|self\\.)?' + word + '\\(', 'm').test(readFileSync(path.join(SRC, f), 'utf8').replace(/^\s*(?:export\s+)?(?:async\s+)?function\s+\w+/gm, '')));
+    const calls = (word: string) => files.filter((f) => {
+        const raw = readFileSync(path.join(SRC, f), 'utf8');
+        return raw.includes(word + '(') && new RegExp('(^|[^.\\w$])(?:window\\.|globalThis\\.|self\\.)?' + word + '\\(', 'm').test(plainSource(raw, f).replace(/^\s*(?:export\s+)?(?:async\s+)?function\s+\w+/gm, ''));
+    });
 
     it('⛔ `confirm()` របស់ browser នៅតែ ៖ ផ្លូវបម្រុងរបស់ `askInApp()` និងការដកដែលមិនមែនមកពីប្រអប់ស្កេន', () => {
         expect(files.length).toBeGreaterThan(200);

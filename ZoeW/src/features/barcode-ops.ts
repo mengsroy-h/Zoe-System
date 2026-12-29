@@ -29,12 +29,56 @@ import { readRestoreServerNode } from './restore';
 import { parseParcelNumber } from '../domain/parcel-number';
 import { SCAN_MONEY_MAX } from './scan-action';
 import { deviceCloserKey } from './device-info';
-import type { ParcelRow } from '../domain/parcel';
+import type { DeletedParcelRow, ParcelBarcode, ParcelRow } from '../domain/parcel';
 import { moneyEditBlockText, ztoLookupConnected, ZTO_MONEY_LOCK_TEXT } from './data-source';
+import type { CleanupJournalEntry, CleanupOperation } from '../domain/cleanup';
+import type { PickupApplied, PickupContext, PickupMark } from '../domain/statistics';
+import type { BackendDatabase, BackendSdk, BackendTransactionResult } from '../services/backend-types';
+import type { TrashGenerationOwner } from '../services/trash-generation';
 
-export function openViewListModal(id?) {
+type RowFailure = { message?: string; txOutcome?: unknown; trashNotSent?: unknown } | null | undefined;
+type RowResult = BackendTransactionResult<ParcelRow> | null | undefined;
+type RowUpdater = { (current: ParcelRow | null): ParcelRow | null | undefined; txOutcomeWitness?: (server: ParcelRow | null) => 'applied' | 'not-applied' };
+type RemovalTrash = DeletedParcelRow & { id: string };
+type RemovalClaim = ReturnType<typeof beginTrashClaim>;
+type RemovalClock = ReturnType<typeof captureClockOperation>;
+type Removal = {
+    itemId: string;
+    barcodeCode: string;
+    removeClock: RemovalClock;
+    confirmedScanToken: object | null;
+    generationOwner: TrashGenerationOwner | null;
+    removeDb: BackendDatabase | null;
+    removeMode: string;
+    removeIsCurrent: () => boolean;
+    trashClaim: RemovalClaim;
+    claimToken: string;
+    settleClaim: RemovalClaim['settle'];
+    claimedParent: ParcelRow | null;
+    claimedBarcode: ParcelBarcode | null;
+    claimedWhole: ParcelRow | null;
+    restoreClaimBlocked: boolean;
+    plannedSource: ParcelRow | null;
+    shownRow: ParcelRow | null | undefined;
+    preparedEntry: CleanupJournalEntry | null;
+    removalTrash: RemovalTrash | null;
+    removalPickupContext: PickupContext | null;
+    operation: CleanupOperation | null;
+    collectedHold: Promise<void> | null;
+};
+export type BarcodeCloseOptions = {
+    silent?: boolean;
+    showModal?: boolean;
+    closedAt?: number;
+    closedBy?: string;
+    expectedSignIdentity?: string | null;
+    claimCloser?: boolean;
+    settlementReport?: object | null;
+};
+
+export function openViewListModal(id?: string) {
     const showing = viewListModalShowing(id);
-    uiState.activeParentItemId = id;
+    uiState.activeParentItemId = id as string;
     const item = dataState.scanHistory.find(i => i.id === id);
     if (!item) return;
 
@@ -42,7 +86,7 @@ export function openViewListModal(id?) {
 
     ensureBarcodeArrayForItem(item);
 
-    uiState.viewListView = item.barcodes.map((b, idx) => {
+    uiState.viewListView = (item.barcodes as ParcelBarcode[]).map((b, idx) => {
         const itemCod = parseParcelNumber(b.cod) || 0;
         const itemDod = parseParcelNumber(b.dod) || 0;
         const isBcClosed = b.isClosed || false;
@@ -63,9 +107,9 @@ export function openViewListModal(id?) {
             money.push({ cls: bcMoneyClass, kindDod: false, label: 'COD', dollars: itemCod.toFixed(2), riel: bcCodRiel.toLocaleString() });
         }
         return {
-            itemId: item.id,
+            itemId: item.id as string,
             operationBusy: rowOperationActive(item),
-            code: b.code,
+            code: b.code as string,
             index: idx + 1,
             locker: b.locker || 'N/A',
             time: b.time ? formatScanStamp(b.time) : null,
@@ -82,7 +126,7 @@ export function openViewListModal(id?) {
     if (!showing) openModalHelper('viewListModal');
 }
 
-function admitRemoval(itemId, barcodeCode, confirmedByScan) {
+function admitRemoval(itemId: string, barcodeCode: string, confirmedByScan: unknown) {
     if (cleanupInFlight.has(itemId)) {
         showToast(`⏳ កញ្ចប់នេះកំពុងសម្អាត — សូមដក (${barcodeCode}) ម្តងទៀតបន្តិចទៀត។`);
         return { refused: 'failed' };
@@ -111,7 +155,7 @@ function admitRemoval(itemId, barcodeCode, confirmedByScan) {
     return { item };
 }
 
-function openRemoval(itemId, barcodeCode, removeClock, confirmedScanToken) {
+function openRemoval(itemId: string, barcodeCode: string, removeClock: RemovalClock, confirmedScanToken: object | null): Removal {
     const generationOwner = captureTrashGenerationOwner();
     const removeDb = firebaseState.db;
     const removeGeneration = firebaseState.authGeneration;
@@ -126,12 +170,12 @@ function openRemoval(itemId, barcodeCode, removeClock, confirmedScanToken) {
     };
 }
 
-function noteRemoveSessionSwitch(removal, trashId) {
+function noteRemoveSessionSwitch(removal: Removal, trashId: string | null | undefined) {
     if (trashId) { try { patchCleanupJournalEntry(trashId, { switchReported: true }, removal.preparedEntry?.trashItem, removal.operation?.scope); } catch (journalErr) {} }
     if (window.ZoeErrors) ZoeErrors.capture(new Error('Remove stopped after a database switch'), { zone: 'money', context: 'removeSingleBarcode session switch', itemId: removal.itemId });
 }
 
-function takeBarcodeFromRow(removal, currentItem) {
+function takeBarcodeFromRow(removal: Removal, currentItem: ParcelRow | null | undefined): ParcelRow | null | undefined {
     removal.claimedParent = null;
     removal.claimedBarcode = null;
     removal.claimedWhole = null;
@@ -161,9 +205,9 @@ function takeBarcodeFromRow(removal, currentItem) {
     return settleRowCloseState(updated, getServerNow);
 }
 
-function removalUpdaterOf(removal) {
+function removalUpdaterOf(removal: Removal) {
     const { barcodeCode, claimToken } = removal;
-    const durableRemoveUpdater: any = (currentItem) => {
+    const durableRemoveUpdater: RowUpdater = (currentItem) => {
         if (!removal.removeIsCurrent()) return;
         if (!removal.removeClock.current()) { removal.claimedBarcode = null; removal.claimedWhole = null; return; }
         if (!cleanupAdmissionMatches(removal.plannedSource, currentItem)) { removal.claimedBarcode = null; removal.claimedWhole = null; return; }
@@ -175,7 +219,7 @@ function removalUpdaterOf(removal) {
     return durableRemoveUpdater;
 }
 
-function releaseRemoval(removal) {
+function releaseRemoval(removal: Removal) {
     const { itemId, operation, collectedHold, preparedEntry, removalTrash, removeIsCurrent } = removal;
     releaseCleanupOperation(itemId, operation, true);
     if (collectedHold && removeIsCurrent()) {
@@ -185,10 +229,10 @@ function releaseRemoval(removal) {
     releaseCleanupOperation(null, operation);
 }
 
-function dropRemovedFromView(removal, result) {
+function dropRemovedFromView(removal: Removal, result: BackendTransactionResult<ParcelRow>) {
     const { itemId, shownRow, claimedWhole } = removal;
     const committedItem = result.snapshot ? result.snapshot.val() : null;
-    const localIdx = dataState.scanHistory.indexOf(shownRow);
+    const localIdx = dataState.scanHistory.indexOf(shownRow as ParcelRow);
     if (claimedWhole) {
         if (localIdx !== -1) dataState.scanHistory.splice(localIdx, 1);
         if (viewListModalShowing(itemId)) closeModal('viewListModal');
@@ -197,14 +241,14 @@ function dropRemovedFromView(removal, result) {
     }
 }
 
-function removalTrashOf(removal) {
-    const { claimedParent, claimedBarcode, preparedEntry } = removal;
+function removalTrashOf(removal: Removal) {
+    const { claimedParent, claimedBarcode, preparedEntry } = removal as Removal & { claimedBarcode: ParcelBarcode; preparedEntry: CleanupJournalEntry };
     const removedBc = { ...claimedBarcode,
         cod: Math.round((parseFloat(claimedBarcode.cod) || 0) * 100) / 100,
         dod: Math.round((parseFloat(claimedBarcode.dod) || 0) * 100) / 100,
         isDeducted: claimedBarcode.isDeducted === true, isFromDeletion: false };
 
-    const itemToTrash = stripHistoryOnlyMarkers({ ...claimedParent, barcodes: [removedBc], count: 1 });
+    const itemToTrash = stripHistoryOnlyMarkers({ ...claimedParent, barcodes: [removedBc], count: 1 } as RemovalTrash);
     itemToTrash.id = preparedEntry.trashItem.id;
     itemToTrash.deletedAt = preparedEntry.trashItem.deletedAt;
     itemToTrash.trashGeneration = preparedEntry.trashItem.trashGeneration;
@@ -219,7 +263,7 @@ function removalTrashOf(removal) {
     return itemToTrash;
 }
 
-async function returnUnsavedRemoval(removal, itemToTrash, trashSend, trashErr) {
+async function returnUnsavedRemoval(removal: Removal, itemToTrash: RemovalTrash, trashSend: ReturnType<typeof trashSendTracker>, trashErr: RowFailure) {
     const { itemId, barcodeCode, claimedParent, claimedBarcode, claimedWhole, removeIsCurrent } = removal;
     if (!removeIsCurrent()) {
         noteRemoveSessionSwitch(removal, itemToTrash.id);
@@ -240,11 +284,11 @@ async function returnUnsavedRemoval(removal, itemToTrash, trashSend, trashErr) {
     };
     let restoreOk = false;
     try {
-        await restoreClaimedItemToScanHistory(itemId, claimedWhole, claimedWhole ? null : { ...claimedParent, barcodes: [claimedBarcode] });
+        await restoreClaimedItemToScanHistory(itemId, claimedWhole, claimedWhole ? null : { ...claimedParent, barcodes: [claimedBarcode as ParcelBarcode] });
         restoreOk = true;
         clearCleanupJournalEntry(itemToTrash.id, itemToTrash);
     } catch (restoreErr) {
-        if (awaitReturnedItem(restoreErr, itemToTrash, removeIsCurrent, returned, 'removeSingleBarcode')) {
+        if (awaitReturnedItem(restoreErr as RowFailure, itemToTrash, removeIsCurrent, returned, 'removeSingleBarcode')) {
             showToast(`⏳ បណ្តាញឆ្លើយមិនចេញ — App នឹងដកកញ្ចប់ (${barcodeCode}) ឲ្យចប់ ឬដាក់វាត្រឡប់ចូលបញ្ជីដោយស្វ័យប្រវត្តិ ពេលបណ្តាញមកវិញ។ សូម Sync មុនដកម្តងទៀត។`);
             return;
         }
@@ -255,7 +299,7 @@ async function returnUnsavedRemoval(removal, itemToTrash, trashSend, trashErr) {
     if (restoreOk) returned();
 }
 
-function saveRemovalTrash(removal, itemToTrash, trashWrite) {
+function saveRemovalTrash(removal: Removal, itemToTrash: RemovalTrash, trashWrite: { saved: boolean; elsewhere: boolean }) {
     const { barcodeCode, removeIsCurrent } = removal;
     const trashSend = trashSendTracker();
     return notifyIfSlow(retryAsync(() => (removeIsCurrent() ? trashSend.claim(claimCleanupTrashSlot(itemToTrash, false, removal.operation, removal.generationOwner)).then((owned) => { trashWrite.elsewhere = !owned; }) : Promise.reject(Object.assign(new Error('Remove session changed'), { noRetry: true }))), 4, 1500, captureConnectionOperation()),
@@ -265,7 +309,7 @@ function saveRemovalTrash(removal, itemToTrash, trashWrite) {
     }).catch((trashErr) => returnUnsavedRemoval(removal, itemToTrash, trashSend, trashErr));
 }
 
-async function finishRemoval(removal, result, late) {
+async function finishRemoval(removal: Removal, result: RowResult, late: boolean) {
     const { itemId, barcodeCode, removeIsCurrent, removeDb, settleClaim } = removal;
     settleClaim(!!(result && result.committed && removal.claimedBarcode));
     if (!removeIsCurrent()) {
@@ -278,9 +322,9 @@ async function finishRemoval(removal, result, late) {
         showToast("⚠️ កញ្ចប់នេះលែងមានក្នុងប្រព័ន្ធទៀតហើយ! គ្មានអ្វីត្រូវដកទេ។");
         return 'missing';
     }
-    dropRemovedFromView(removal, result);
+    dropRemovedFromView(removal, result as BackendTransactionResult<ParcelRow>);
 
-    const revenueScanDate = removal.claimedParent.scanDate || getFormattedDate();
+    const revenueScanDate = (removal.claimedParent as ParcelRow).scanDate || getFormattedDate();
     const itemToTrash = removalTrashOf(removal);
     removal.removalTrash = itemToTrash;
     dataState.deletedItems.unshift(itemToTrash);
@@ -293,12 +337,12 @@ async function finishRemoval(removal, result, late) {
         if (!removeIsCurrent()) return 'stale';
         const collectedDrop = markCollectedRevenue(collectedMarksFor(removal.claimedBarcode, false, removal.claimedBarcode.closedAt));
         const collectedServer = collectedDrop && collectedDrop.server && typeof collectedDrop.server.then === 'function' ? collectedDrop.server : null;
-        let collectedSaved = collectedServer ? undefined : true;
+        let collectedSaved: boolean | null | undefined = collectedServer ? undefined : true;
         if (collectedServer) collectedServer.then((saved) => { collectedSaved = saved; }, () => { collectedSaved = null; });
         const pickupDrop = removal.claimedBarcode.isClosed ? markPickupBarcodes(revenueScanDate,
             [{ key: pickupBarcodeKey(removal.claimedBarcode.code), phoneKey: getPickupPhoneKey(removal.claimedParent), closed: false }], false, removal.removalPickupContext, true) : null;
         const pickupServer = pickupDrop && pickupDrop.commit && typeof pickupDrop.commit.then === 'function' ? pickupDrop.commit : null;
-        let pickupSaved = pickupServer ? undefined : true;
+        let pickupSaved: unknown = pickupServer ? undefined : true;
         if (pickupServer) pickupServer.then((saved) => { pickupSaved = saved; }, () => { pickupSaved = null; });
         if (trashWrite.elsewhere) { clearCleanupJournalEntry(itemToTrash.id, itemToTrash); return 'missing'; }
         markCleanupJournalStage(itemToTrash.id, CLEANUP_STAGE_MOVED, itemToTrash);
@@ -312,16 +356,16 @@ async function finishRemoval(removal, result, late) {
         }
         const needsCollectedCheck = !!removal.claimedBarcode.isClosed;
         if (collectedSaved === true && pickupSaved === true) {
-            const keptOk = !needsCollectedCheck || await remarkCleanupCollectedKept(removal.preparedEntry, removeIsCurrent, removeDb) === true;
+            const keptOk = !needsCollectedCheck || await remarkCleanupCollectedKept(removal.preparedEntry as CleanupJournalEntry, removeIsCurrent, removeDb) === true;
             if (!removeIsCurrent()) return 'stale';
             if (keptOk) clearCleanupJournalEntry(itemToTrash.id, itemToTrash);
             else markCleanupJournalStage(itemToTrash.id, CLEANUP_STAGE_COLLECTED, itemToTrash);
         } else {
             markCleanupJournalStage(itemToTrash.id, CLEANUP_STAGE_COLLECTED, itemToTrash);
-            const awaiting = (saved) => saved === true || saved === undefined;
+            const awaiting = (saved: unknown) => saved === true || saved === undefined;
             if (awaiting(collectedSaved) && awaiting(pickupSaved)) removal.collectedHold = Promise.all([collectedServer || true, pickupServer || true]).then(async ([saved, picked]) => {
                 if (saved !== true || picked !== true) return;
-                if ((!needsCollectedCheck || await remarkCleanupCollectedKept(removal.preparedEntry, removeIsCurrent, removeDb) === true) && removeIsCurrent()) clearCleanupJournalEntry(itemToTrash.id, itemToTrash);
+                if ((!needsCollectedCheck || await remarkCleanupCollectedKept(removal.preparedEntry as CleanupJournalEntry, removeIsCurrent, removeDb) === true) && removeIsCurrent()) clearCleanupJournalEntry(itemToTrash.id, itemToTrash);
             }, () => {});
         }
         showToast(late ? `✅ បណ្តាញត្រឡប់មកវិញ — បានដកកញ្ចប់ (${barcodeCode}) រួចរាល់!`
@@ -330,7 +374,7 @@ async function finishRemoval(removal, result, late) {
     return trashWrite.saved ? 'done' : 'failed';
 }
 
-function armLateRemoval(removal, removeTx) {
+function armLateRemoval(removal: Removal, removeTx: Promise<BackendTransactionResult<ParcelRow>>) {
     const { itemId, barcodeCode, confirmedScanToken, removeIsCurrent, settleClaim } = removal;
     armLateCommit(removeTx, async (late) => {
         try {
@@ -356,7 +400,7 @@ function armLateRemoval(removal, removeTx) {
     }, 'removeSingleBarcode');
 }
 
-function showRemovalRefused(removal, claim) {
+function showRemovalRefused(removal: Removal, claim: Awaited<ReturnType<typeof claimTrashBarcodes>>) {
     const { barcodeCode, settleClaim } = removal;
     if (claim.state === 'none' || claim.state === 'idle' || claim.state === 'busy') settleClaim(true);
     refreshCurrentHistoryView();
@@ -372,10 +416,10 @@ function showRemovalRefused(removal, claim) {
     return 'failed';
 }
 
-export async function removeSingleBarcode(itemId, barcodeCode, _callSiteTag?: string) {
+export async function removeSingleBarcode(itemId: string, barcodeCode: string, _callSiteTag?: string) {
     const confirmedByScan = arguments[2] === 'scan-confirmed' && uiState.scanRemoveInFlight &&
         uiState.scanRemoveInFlight.itemId === itemId && uiState.scanRemoveInFlight.barcodeCode === barcodeCode;
-    const confirmedScanToken = confirmedByScan ? uiState.scanRemoveInFlight.operationToken : null;
+    const confirmedScanToken = confirmedByScan ? (uiState.scanRemoveInFlight as NonNullable<typeof uiState.scanRemoveInFlight>).operationToken : null;
     const { item, refused } = admitRemoval(itemId, barcodeCode, confirmedByScan);
     if (refused) return refused;
 
@@ -392,17 +436,17 @@ export async function removeSingleBarcode(itemId, barcodeCode, _callSiteTag?: st
     try {
         removal.operation = beginCleanupOperation(itemId);
         await trashClaim.start();
-        removal.removalPickupContext = await capturePickupContext(item.scanDate || getFormattedDate());
+        removal.removalPickupContext = await capturePickupContext((item as ParcelRow).scanDate || getFormattedDate());
         if (!removeIsCurrent()) return 'stale';
         if (!removeClock.current()) return 'failed';
-        const claim: any = await claimTrashBarcodes(itemId, claimToken, (current) => (barcodeEntriesOf(current.barcodes).some(({ barcode }) => barcode && barcode.code === barcodeCode) ? [barcodeCode] : []));
+        const claim = await claimTrashBarcodes(itemId, claimToken, (current) => (barcodeEntriesOf(current.barcodes).some(({ barcode }) => barcode && barcode.code === barcodeCode) ? [barcodeCode] : []));
         if (!removeIsCurrent()) return 'stale';
         if (claim.state !== 'claimed') return showRemovalRefused(removal, claim);
         if (!claim.source || !generationOwner || !removeClock.current()) return 'failed';
         removal.plannedSource = JSON.parse(JSON.stringify(claim.source));
         takeBarcodeFromRow(removal, JSON.parse(JSON.stringify(removal.plannedSource)));
         if (!removal.claimedBarcode) return 'missing';
-        const plannedPartial = { ...removal.claimedParent, barcodes: [removal.claimedBarcode] };
+        const plannedPartial: DeletedParcelRow = { ...(removal.claimedParent as ParcelRow | null), barcodes: [removal.claimedBarcode as ParcelBarcode] };
         if (!await prepareCleanupTrashGeneration({ ...plannedPartial, id: cleanupPartialTrashId(itemId, 'remove', plannedPartial), trashReason: 'remove' }, removal.operation, generationOwner) || !removeIsCurrent()) {
             if (removeIsCurrent()) showToast('⏳ ការដកកំពុងរង់ចាំការផ្ទៀងជំនាន់ធុងសំរាម។ សូម Sync រួចសាកម្ដងទៀត។');
             return removeIsCurrent() ? 'failed' : 'stale';
@@ -410,7 +454,7 @@ export async function removeSingleBarcode(itemId, barcodeCode, _callSiteTag?: st
         if (!removeClock.current()) return 'failed';
         removal.preparedEntry = prepareCleanupClaim(itemId, 'remove', null, plannedPartial, removeMode, removal.operation, removal.removalPickupContext);
         removal.shownRow = dataState.scanHistory.find(i => i.id === itemId);
-        const removeTx = firebaseState.fb.runTransaction(firebaseState.fb.ref(firebaseState.db, `zoew_scan_history_cod_dod/${itemId}`), removalUpdaterOf(removal));
+        const removeTx = (firebaseState.fb as BackendSdk).runTransaction((firebaseState.fb as BackendSdk).ref<ParcelRow>(firebaseState.db as BackendDatabase, `zoew_scan_history_cod_dod/${itemId}`), removalUpdaterOf(removal));
         let result;
         try {
             result = await dbOp(removeTx);
@@ -435,7 +479,7 @@ export async function removeSingleBarcode(itemId, barcodeCode, _callSiteTag?: st
         return await finishRemoval(removal, result, false);
     } catch (e) {
         console.error("Error removing single barcode: ", e);
-        if (e && e.txOutcome === 'not-applied' && removal.preparedEntry && removeIsCurrent()) clearCleanupJournalEntry(removal.preparedEntry.trashItem.id, removal.preparedEntry.trashItem);
+        if (e && (e as NonNullable<RowFailure>).txOutcome === 'not-applied' && removal.preparedEntry && removeIsCurrent()) clearCleanupJournalEntry(removal.preparedEntry.trashItem.id, removal.preparedEntry.trashItem);
         if (window.ZoeErrors) ZoeErrors.capture(e, { zone: 'money', context: "Error removing single barcode: " });
         refreshCurrentHistoryView();
         showToast(`⚠️ ដកកញ្ចប់ (${barcodeCode}) មិនបានជោគជ័យ! គ្មានការដកដែលបានបញ្ជាក់ទេ — សូម Sync រួចសាកល្បងម្តងទៀត។`);
@@ -446,7 +490,7 @@ export async function removeSingleBarcode(itemId, barcodeCode, _callSiteTag?: st
     }
 }
 
-export async function toggleIndividualBarcodeClose(itemId?, barcodeCode?) {
+export async function toggleIndividualBarcodeClose(itemId?: string, barcodeCode?: string) {
     const item = dataState.scanHistory.find(i => i.id === itemId);
     if (!item || !item.barcodes) return;
     if (rowOperationActive(item)) { showToast('⏳ កញ្ចប់នេះកំពុងផ្ទៀងប្រាក់ — សូមរង់ចាំប្រតិបត្តិការបញ្ចប់។'); return; }
@@ -462,10 +506,10 @@ export async function toggleIndividualBarcodeClose(itemId?, barcodeCode?) {
     };
     if (!await askInApp(`តើអ្នកប្រាកដជាចង់${actionText}ស្ថានភាពកញ្ចប់អីវ៉ាន់ (${targetB.code}) នេះមែនទេ?`, targetB.isClosed ? '❌ បើក' : '✅ បិទ', askedBarcodeHolds)) return;
     const closedBy = deviceCloserKey();
-    return applyBarcodeCloseChange(itemId, barcodeCode, desiredClosed, closedBy ? { closedBy } : {});
+    return applyBarcodeCloseChange(itemId as string, barcodeCode as string, desiredClosed, closedBy ? { closedBy } : {});
 }
 
-function settleClaimedCloser(itemId, barcodeCode, committedItem, expectedSignIdentity) {
+function settleClaimedCloser(itemId: string, barcodeCode: string, committedItem: ParcelRow | null | undefined, expectedSignIdentity: string | null | undefined) {
     const committed = barcodeEntriesOf(committedItem?.barcodes).find((entry) => entry.barcode?.code === barcodeCode)?.barcode;
     const localItem = dataState.scanHistory.find((row) => row.id === itemId);
     const local = localItem && Array.isArray(localItem.barcodes) ? localItem.barcodes.find((b) => b && b.code === barcodeCode) : null;
@@ -475,11 +519,11 @@ function settleClaimedCloser(itemId, barcodeCode, committedItem, expectedSignIde
     else delete local.closedBy;
 }
 
-export async function applyBarcodeCloseChange(itemId, barcodeCode, desiredClosed, options) {
+export async function applyBarcodeCloseChange(itemId: string, barcodeCode: string, desiredClosed: boolean, options?: BarcodeCloseOptions | null) {
     const closeAuthGeneration = firebaseState.authGeneration;
     const closeDatabase = firebaseState.db;
     const closeIsCurrent = () => closeAuthGeneration === firebaseState.authGeneration && closeDatabase === firebaseState.db;
-    const opts = options || {};
+    const opts: BarcodeCloseOptions = options || {};
     const silent = opts.silent === true;
     const showModalAfterApply = opts.showModal !== false;
     const actionText = desiredClosed ? "បិទ" : "បើក";
@@ -500,15 +544,15 @@ export async function applyBarcodeCloseChange(itemId, barcodeCode, desiredClosed
         ? { isClosed: freshB.isClosed, barcodeClosedAt: freshB.closedAt, barcodeClosedBy: freshB.closedBy, itemIsClosed: freshItem.isClosed, itemClosedAt: freshItem.closedAt, itemCallMark: freshItem.callMark, itemCallMarkTime: freshItem.callMarkTime }
         : null;
     const localUnchanged = !!(desiredClosed && previousState && previousState.isClosed && typeof previousState.barcodeClosedAt === 'number');
-    const closeStampFloor = freshB ? Math.max(Number(freshB.createdAt ?? freshItem.createdAt) || 0, barcodeSignBasis(freshB, freshItem)) : 0;
+    const closeStampFloor = freshB ? Math.max(Number(freshB.createdAt ?? (freshItem as ParcelRow).createdAt) || 0, barcodeSignBasis(freshB, freshItem)) : 0;
     const pinnedCloseAt = desiredClosed && Number.isSafeInteger(opts.closedAt) && closeStampFloor > 0
-        && opts.closedAt >= closeStampFloor && opts.closedAt <= getServerNow() ? opts.closedAt : 0;
-    let pickupPhoneKey = null;
-    let pickupScanDate = null;
-    let pickupApplied = null;
+        && (opts.closedAt as number) >= closeStampFloor && (opts.closedAt as number) <= getServerNow() ? opts.closedAt as number : 0;
+    let pickupPhoneKey: string | null = null;
+    let pickupScanDate: string | null | undefined = null;
+    let pickupApplied: PickupApplied | null | undefined = null;
     let serverApplied = false;
-    let serverPickupMarks = null;
-    let serverCollectedKeys = null;
+    let serverPickupMarks: PickupMark[] | null | undefined = null;
+    let serverCollectedKeys: string[] | null = null;
     let signedRefused = false;
     let restoreHeld = false;
     let claimHeld = false;
@@ -519,7 +563,7 @@ export async function applyBarcodeCloseChange(itemId, barcodeCode, desiredClosed
     if (!pickupContext || !closeIsCurrent() || !pickupJournal.startClose(freshItem, desiredClosed, false, pinnedCloseAt)) { pickupJournal.release(); return false; }
     const reconcilePickupDeltaWithServer = () => {
         if (!serverPickupMarks) return;
-        if (!pickupJournal.add(pickupScanDate, serverPickupMarks.map((mark) => mark.key)) || !pickupJournal.confirm(serverPickupMarks.filter((mark) => mark.closed).map((mark) => mark.key))) return;
+        if (!pickupJournal.add(pickupScanDate as string, serverPickupMarks.map((mark) => mark.key)) || !pickupJournal.confirm(serverPickupMarks.filter((mark) => mark.closed).map((mark) => mark.key))) return;
         pickupApplied = healPickupKeysLeftRow(itemId, reapplyPickupMarks(pickupApplied || { context: pickupContext }, serverPickupMarks, pickupScanDate, false, true));
         pickupJournal.note(pickupApplied);
         refreshCurrentHistoryView();
@@ -532,7 +576,7 @@ export async function applyBarcodeCloseChange(itemId, barcodeCode, desiredClosed
             applyBarcodeCloseState(freshB, desiredClosed, pickupJournal.closeTime());
             stampBarcodeCloser(freshB, localWasClosed, opts.closedBy);
         }
-        const allClosedLocal = freshItem.barcodes.every(b => b.isClosed);
+        const allClosedLocal = (freshItem.barcodes as ParcelBarcode[]).every(b => b.isClosed);
         freshItem.isClosed = allClosedLocal;
         if (!allClosedLocal) delete freshItem.closedAt;
         else if (!(localUnchanged && itemWasClosedLocal)) freshItem.closedAt = latestBarcodeCloseStamp(freshItem, pickupJournal.closeTime());
@@ -579,7 +623,7 @@ export async function applyBarcodeCloseChange(itemId, barcodeCode, desiredClosed
             pickupApplied = null;
         }
     };
-    const settleBarcodeCloseOnce = async (barcodeCloseResult, late) => {
+    const settleBarcodeCloseOnce = async (barcodeCloseResult: RowResult, late: boolean) => {
         if (!closeIsCurrent()) { pickupJournal.finish(); return false; }
         const acknowledged = barcodeCloseResult?.committed ? pickupJournal.acknowledgedClose(barcodeCloseResult.snapshot?.val()) : undefined;
         if (!serverApplied || !(barcodeCloseResult && barcodeCloseResult.committed) || acknowledged === null) {
@@ -609,14 +653,14 @@ export async function applyBarcodeCloseChange(itemId, barcodeCode, desiredClosed
         return true;
     };
     const releaseSettle = desiredClosed ? holdCollectedSettle(itemId) : () => {};
-    const healCollectedAfterFailure = (error) => {
+    const healCollectedAfterFailure = (error: { txOutcome?: unknown } | null | undefined) => {
         if (!error || error.txOutcome === 'not-applied' || !closeIsCurrent()) { releaseSettle(); return undefined; }
         const healed = reconcileCollectedHistory(itemId, [pickupBarcodeKey(barcodeCode)].filter(Boolean));
         void healed.finally(releaseSettle);
         return healed;
     };
-    const settleBarcodeClose = (result, late) => settleBarcodeCloseOnce(result, late).finally(releaseSettle);
-    let closeTx = null;
+    const settleBarcodeClose = (result: RowResult, late: boolean) => settleBarcodeCloseOnce(result, late).finally(releaseSettle);
+    let closeTx: Promise<BackendTransactionResult<ParcelRow>> | null = null;
     try {
         closeTx = firebaseState.fb.runTransaction(firebaseState.fb.ref<ParcelRow>(firebaseState.db, `zoew_scan_history_cod_dod/${itemId}`), (currentItem) => {
             if (!closeIsCurrent()) return;
@@ -637,7 +681,7 @@ export async function applyBarcodeCloseChange(itemId, barcodeCode, desiredClosed
                 if (planned.kind === 'conflict') { basisHeld = true; return; }
                 serverPickupMarks = planned.marks;
                 serverCollectedKeys = [pickupBarcodeKey(barcodeCode)].filter(Boolean);
-                pickupScanDate = currentItem.scanDate;
+                pickupScanDate = (currentItem as ParcelRow).scanDate;
                 serverApplied = true;
                 if (Array.isArray(planned.item?.barcodes)) planned.item.barcodes.forEach((bc) => {
                     if (!bc || bc.code !== barcodeCode) return;
@@ -646,7 +690,7 @@ export async function applyBarcodeCloseChange(itemId, barcodeCode, desiredClosed
                 });
                 return planned.item;
             }
-            ({ item: currentItem, restoreHeld } = preparePickupClose(currentItem, pickupContext.date));
+            ({ item: currentItem, restoreHeld } = preparePickupClose(currentItem, pickupContext.date) as { item: ParcelRow | null; restoreHeld: boolean });
             if (!currentItem) return currentItem;
             if (!Array.isArray(currentItem.barcodes)) return currentItem;
             const b = currentItem.barcodes.find(bc => bc.code === barcodeCode);
@@ -700,18 +744,18 @@ export async function applyBarcodeCloseChange(itemId, barcodeCode, desiredClosed
         console.error("Error toggling barcode close: ", error);
         if (window.ZoeErrors) ZoeErrors.capture(error, { zone: 'money', context: "Error toggling barcode close: " });
         revertBarcodeCloseLocally();
-        return failPickupClose(pickupJournal, error, healCollectedAfterFailure);
+        return failPickupClose(pickupJournal, error as RowFailure, healCollectedAfterFailure);
     }
 }
 
-export function barcodeMoneyEditBlockText(item, code) {
+export function barcodeMoneyEditBlockText(item: ParcelRow | null | undefined, code: string | null | undefined) {
     const matches = barcodeEntriesOf(item?.barcodes).filter(({ barcode }) => barcode?.code === code);
     return moneyEditBlockText(matches.length === 1 ? matches[0].barcode : null);
 }
 
-export function openEditBarcodePriceModal(itemId?, code?) {
-    uiState.activeParentItemId = itemId;
-    uiState.activeEditingBarcode = code;
+export function openEditBarcodePriceModal(itemId?: string, code?: string) {
+    uiState.activeParentItemId = itemId as string;
+    uiState.activeEditingBarcode = code as string;
 
     const item = dataState.scanHistory.find(i => i.id === itemId);
     if (!item) return;
@@ -800,16 +844,16 @@ export async function saveEditedBarcodePrice() {
     const windowStays = () => viewState.editPriceBusy === saving && modalIsOpen('editBarcodePriceModal');
     const shownRow = () => dataState.scanHistory.find((entry) => entry.id === handle.itemId);
     const current = () => priceOperationCurrent(handle);
-    const hold = (error?, phase = 'pending') => {
+    const hold = (error?: unknown, phase = 'pending') => {
         if (!current()) return;
         if (window.ZoeErrors) ZoeErrors.capture(error || new Error('Price operation remains unresolved'), {
             zone: 'money', context: 'saveEditedBarcodePrice pending', itemId: handle.itemId, phase
         });
         showToast("⏳ ការកែទឹកប្រាក់មិនទាន់មានភស្តុតាងបញ្ចប់ — កំពុងរង់ចាំ Server · App នឹងបញ្ចប់ដោយស្វ័យប្រវត្តិពេលភ្ជាប់វិញ។ សូមកុំកែម្ដងទៀត។");
     };
-    const showRow = (row, shown) => {
+    const showRow = (row: ParcelRow | null | undefined, shown: ParcelRow | undefined) => {
         if (!row || !current()) return;
-        const index = dataState.scanHistory.indexOf(shown);
+        const index = dataState.scanHistory.indexOf(shown as ParcelRow);
         if (index !== -1) dataState.scanHistory[index] = { ...row, id: handle.itemId };
         refreshCurrentHistoryView();
         if (viewListModalShowing(handle.itemId)) openViewListModal(handle.itemId);

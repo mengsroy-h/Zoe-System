@@ -16,8 +16,6 @@ const swap = (name: string, from: string, to: string) => {
     return { [name]: text.replace(from, to) };
 };
 const ZTO_LOCKED = ['features/auto-lookup', 'features/lookup-api', 'features/zto-list-sync', 'features/zto-palm-login', 'features/zto-status', 'services/zto-shop-sweep', 'services/zto-sweep-lane'];
-/** ឯកសារមិនទាន់ធ្វើ ៖ លេខនេះត្រូវបន្ថយរាល់ពេលឯកសារមួយចប់ ⛔ មិនត្រូវបង្កើន។ */
-const NOT_YET = 3;
 const inspect = (options = {}) => (inspectDomainStrict({ parsed, ...options }) as { chosen: string[]; problems: string[] });
 
 /** ករណីនីមួយៗ compile គម្រោងពិតម្តង ➜ ពិដានលំនាំដើម ៥ វិនាទី តឹងពេកលើម៉ាស៊ីន CI ដែលរត់តេស្តច្រើនស្របគ្នា។ */
@@ -28,8 +26,8 @@ describe('domain-strict-check', { timeout: 60000 }, () => {
         expect(chosen).toEqual(expect.arrayContaining(['domain/cleanup', 'domain/collected', 'domain/ledger', 'domain/pickup', 'domain/registry', 'services/scan-operation', 'services/write-journal', 'features/package-count-guard']));
         const pending = PENDING as Record<string, string>;
         expect(chosen.filter((name) => name.startsWith('domain/'))).toHaveLength(readdirSync(path.resolve(__dirname, '../../../../ZoeW/src/domain')).filter((file) => file.endsWith('.ts')).length);
-        expect(Object.keys(pending).filter((name) => pending[name].includes('ZTO')).sort()).toEqual(ZTO_LOCKED);
-        expect(Object.keys(pending)).toHaveLength(ZTO_LOCKED.length + NOT_YET);
+        expect(Object.keys(pending).filter((name) => !ZTO_LOCKED.includes(name))).toEqual([]);
+        for (const why of Object.values(pending)) expect(why).toContain('ZTO');
         expect(Object.values(ANY_ALLOWED as Record<string, { count: number }>).reduce((sum, entry) => sum + entry.count, 0)).toBeLessThanOrEqual(3);
     });
 
@@ -48,7 +46,7 @@ describe('domain-strict-check', { timeout: 60000 }, () => {
         expect(problems.join('\n')).toContain(expected);
     });
 
-    it('កំហុសក្នុងឯកសារមិនទាន់ធ្វើ មិនរាប់ · ឯកសារដែលនាំចូលវានៅត្រូវពិនិត្យ', () => {
+    it('កំហុសក្នុងឯកសារលើកលែង មិនរាប់ · ឯកសារដែលនាំចូលវានៅត្រូវពិនិត្យ', () => {
         const overlay = { 'domain/cleanup': source('domain/cleanup') + '\nexport const looseExtra = (value) => value.any;\n' };
         expect(inspect({ overlay, pending: { ...PENDING, 'domain/cleanup': 'តេស្ត' } }).problems).toEqual([]);
         expect(inspect({ overlay }).problems.join('\n')).toContain('src/domain/cleanup.ts:');

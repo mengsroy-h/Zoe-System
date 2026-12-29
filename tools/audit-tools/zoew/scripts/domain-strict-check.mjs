@@ -24,7 +24,6 @@ const CONFIG = posix(path.resolve(HERE, '../tsconfig.domain-strict.json'));
 const STRICT_FLAGS = ['strictNullChecks', 'noImplicitAny', 'useUnknownInCatchVariables'];
 
 const ZTO_LOCKED = 'តំបន់ចាក់សោ ZTO (CLAUDE.md «Locked zone — ZTO» · tests/zto-lock.test.ts) ៖ កែតែពេលម្ចាស់គម្រោងស្នើផ្ទាល់';
-const NOT_YET = 'មិនទាន់ធ្វើ';
 
 /** ឈ្មោះ ➜ ហេតុផល។ @type {Record<string, string>} */
 export const PENDING = {
@@ -34,12 +33,7 @@ export const PENDING = {
     'features/lookup-api': ZTO_LOCKED,
     'features/zto-list-sync': ZTO_LOCKED,
     'features/zto-palm-login': ZTO_LOCKED,
-    'features/zto-status': ZTO_LOCKED,
-    ...Object.fromEntries([
-        'features/barcode-ops',
-        'features/entry-ops',
-        'features/restore',
-    ].map((name) => [name, NOT_YET]))
+    'features/zto-status': ZTO_LOCKED
 };
 
 export const ANY_ALLOWED = {

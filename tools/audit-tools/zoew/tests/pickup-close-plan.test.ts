@@ -306,7 +306,7 @@ it('whole mixed row ត្រូវផ្ទៀងផ្ទាត់ already-clo
 it.each(['local', 'server'])('restoreClaimId/token កំពុងស្តារពិត (%s) រារាំង history/pickup replay និងរក្សាលុយ', async owner => {
     await offlineClose();
     const item = tree[HISTORY].target; item.restoreClaimId = 'source'; item.restoreClaimToken = 'token';
-    if (owner === 'local') activeRestoreClaims.set('source', 'token');
+    if (owner === 'local') activeRestoreClaims.set('source', 'token' as any);
     else tree.zoew_recently_deleted_cod_dod = { source: { id: 'source', restoreClaim: { token: 'token', targetId: 'target', claimedAt: NOW }, scanDate: DAY } };
     tree.zoew_daily_collected_cod_dod = { [DAY]: { KEEP: { c: 3, d: 1 } } };
     load(); const before = clone(tree); writes = [];
@@ -549,7 +549,7 @@ it('foreign completion មិនទទួល nonce ដដែលនៃ prior rece
 
 it.each(['restore', 'trash', 'own-partial'])('foreign completion %s ត្រូវ HOLD ដោយគ្មាន permission ថ្មី', async kind => {
     const entry = await foreignCloseWins('whole'); const item = tree[HISTORY].target;
-    if (kind === 'restore') { item.restoreClaimId = 'source'; item.restoreClaimToken = 'token'; activeRestoreClaims.set('source', 'token'); }
+    if (kind === 'restore') { item.restoreClaimId = 'source'; item.restoreClaimToken = 'token'; activeRestoreClaims.set('source', 'token' as any); }
     if (kind === 'trash') item.barcodes[0].trashClaim = 'foreign-claim';
     if (kind === 'own-partial') tree[HISTORY].other = { ...clone(item), id: 'other', barcodes: [{ ...clone(item.barcodes[0]), code: 'OTHER', pickupTransition: { ...item.barcodes[0].pickupTransition, intent: entry.id, code: 'OTHER' } }] };
     const before = clone(tree); await resumePickupIntents();
@@ -579,7 +579,7 @@ it.each(['same', 'missing', 'different'])('A952 ៖ foreign group មាន dupl
     tree[HISTORY].restoring = { ...clone(item), id: 'restoring', barcodes: [clone(item.barcodes[1])], restoreClaimId: 'source', restoreClaimToken: 'token' };
     if (kind === 'missing') delete tree[HISTORY].restoring.barcodes[0].pickupTransition;
     if (kind === 'different') tree[HISTORY].restoring.barcodes[0].pickupTransition.intent = 'another-foreign-intent';
-    activeRestoreClaims.set('source', 'token');
+    activeRestoreClaims.set('source', 'token' as any);
     const before = clone(tree); await resumePickupIntents();
     expect(readPickupJournal()).toEqual([]); expect(tree).toEqual(before);
 });

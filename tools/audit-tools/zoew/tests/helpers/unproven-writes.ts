@@ -101,7 +101,7 @@ export async function realWrites(): Promise<Record<string, RealWrite>> {
         const receipt = (id: string) => trashConsumptionOf(binRow(id), 'restore', captureTrashGenerationOwner() as any, 'restore-token', id + '_t');
         const deducted = (path: string) => ({ path: path + '/ded/row_r', value: { at: BIRTH - 5000, cod: 5, dod: 1, count: 1, back: true } });
         await take('restore', () => finalizeClaimedRestore('row_r', 'restore-token', 'row_r_t', ['daily', 'monthly'].map(bucket => ({ scanDate: DAY, bucket, cod: 5, dod: 1, count: 1 })),
-            [deducted(D + '/' + DAY), deducted(M + '/' + MONTH)], { isCalled: true, callMark: 'called', callMarkTime: '10:00' }, false, receipt('row_r')), updates);
+            [deducted(D + '/' + DAY), deducted(M + '/' + MONTH)] as any, { isCalled: true, callMark: 'called', callMarkTime: '10:00' } as any, false, receipt('row_r')), updates);
         await take('restoreDrop', () => finalizeClaimedRestore('row_e', 'restore-token', 'row_e_t', [], null, null, true, receipt('row_e')), updates);
 
         const amounts = { cod: 5, dod: 1, count: 1 }, at = BIRTH - 5000;

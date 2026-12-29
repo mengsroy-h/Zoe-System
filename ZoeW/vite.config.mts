@@ -19,6 +19,9 @@ export function ztoPalmEdgeOriginForBuild(env: Record<string, string | undefined
 
 const NATIVE_CHUNK = 'native-plugins';
 const NATIVE_CHUNK_RE = new RegExp('^\\./assets/' + NATIVE_CHUNK + '-[^/]+\\.js$');
+const ENGINE_CHUNK = 'engine';
+const ENGINE_RE = /[\\/]src[\\/](core|domain|platform|services)[\\/]/;
+const SCREEN_RE = /[\\/]src[\\/](app|features|ui)[\\/]/;
 const BACKEND_CHUNK_RE = /^\.\/assets\/supabase-backend-[^/]+\.js$/;
 
 function readAppVersion(): string {
@@ -109,6 +112,23 @@ function serviceWorkerPlugin(): Plugin {
     };
 }
 
+type ModuleGraph = { getModuleInfo(id: string): { importedIds: readonly string[] } | null };
+
+export function engineChunkOf(entry: string) {
+    let atStart: Set<string> | null = null;
+    const reached = (from: string, graph: ModuleGraph) => {
+        const seen = new Set([from]);
+        for (const id of seen) for (const next of graph.getModuleInfo(id)?.importedIds ?? []) seen.add(next);
+        return seen;
+    };
+    return (id: string, graph: ModuleGraph): string | null => {
+        if (!ENGINE_RE.test(id)) return null;
+        atStart ??= reached(entry, graph);
+        if (!atStart.has(id)) return null;
+        return [...reached(id, graph)].some((other) => SCREEN_RE.test(other)) ? null : ENGINE_CHUNK;
+    };
+}
+
 const AUDIT_REBIND_RE = /[\\/]src[\\/](core|domain|features|services|ui|app[\\/]behaviors)[\\/].*\.ts$|[\\/]src[\\/]app[\\/](lifecycle[\\/]layers|refs|flush)\.ts$/;
 
 function auditRebindPlugin(): Plugin {
@@ -158,7 +178,8 @@ export default defineConfig({
                     groups: [
                         { name: 'preload-helper', test: /vite[\\/]preload-helper/, priority: 3 },
                         { name: 'react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/, priority: 2 },
-                        { name: NATIVE_CHUNK, test: /node_modules[\\/]@(capacitor|capacitor-community|capgo)[\\/]|[\\/]src[\\/]platform[\\/]native-biometric/, priority: 1 }
+                        { name: NATIVE_CHUNK, test: /node_modules[\\/]@(capacitor|capacitor-community|capgo)[\\/]|[\\/]src[\\/]platform[\\/]native-biometric/, priority: 1 },
+                        { name: engineChunkOf(path.join(ROOT, 'src/main.tsx')), test: ENGINE_RE, priority: 0 }
                     ]
                 }
             }

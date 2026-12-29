@@ -6832,6 +6832,12 @@
     },
     "tools/audit-tools/zoew/tests/sentry-source-maps.test.ts": {
       "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/test-kinds.mjs": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/test-kinds.test.ts": {
+      "policy": "zoew-self-verification"
     }
   }
 }

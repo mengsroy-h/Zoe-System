@@ -1,5 +1,6 @@
 // @vitest-environment node
-import { execFileSync, spawn } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
+import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { BaseSequencer } from 'vitest/node';
 import fs, { readFileSync } from 'node:fs';
@@ -193,7 +194,7 @@ it('Audit៖ upload តែ failure diagnostics ដោយរក្សា action v
     expect(uploads).toHaveLength(1);
     expect(uploads[0]).toMatch(/^ {8}if: failure\(\)$/m);
     expect(uploads[0]).toContain('uses: actions/upload-artifact@v7');
-    expect(uploads[0]).toContain('name: zoew-suite-failures-${{ matrix.shard }}');
+    expect(uploads[0]).toContain('name: zoew-suite-failures-${{ matrix.group }}-${{ matrix.shard }}');
     expect(uploads[0]).toMatch(/^ {10}path: ZoeW\/dist-audit\/zoew-suite-failures\/$/m);
     expect(uploads[0]).toContain('if-no-files-found: ignore');
     expect(uploads[0]).toContain('retention-days: 14');
@@ -222,11 +223,11 @@ it('zoew-suite៖ timeout រក្សា stdout និង stderr ដាច់�
     expect(logs.join('\n')).toContain('stderr៖');
     expect(logs.join('\n')).toContain('WARNING');
 });
-it.each([[1, 1], [3, 2], [4, 3], [5, 4], [6, 5], [7, 6]])('zoew-suite៖ ផ្នែក %s ត្រូវរត់ Vitest shard របស់ខ្លួន ដោយរក្សាពិដាន', async (part, shard) => {
+it.each([[1, 'code', '1/4'], [3, 'code', '2/4'], [4, 'code', '3/4'], [5, 'code', '4/4'], [6, 'browser', ''], [7, 'postgres', '']])('zoew-suite៖ ផ្នែក %s ត្រូវរត់ Vitest ក្រុម %s shard «%s» របស់ខ្លួន ដោយរក្សាពិដាន', async (part, kind, shard) => {
     const source = readFileSync(new URL('../../zoew-suite-test.js', import.meta.url), 'utf8');
     const pkg = readFileSync(new URL('../../../../ZoeW/package.json', import.meta.url), 'utf8');
     const runall = readFileSync(new URL('../../run-all.sh', import.meta.url), 'utf8');
-    const calls: { args: string[]; timeout: number }[] = [];
+    const calls: { args: string[]; timeout: number; kind: string }[] = [];
     const processFake = fakeProcess({ env: {}, argv: ['node', 'zoew-suite-test.js', '--part=' + part + '/7'], exitCode: 1 });
     await vm.runInNewContext(source, { ...runtime, __dirname: '/fixture/audit-tools', process: processFake, console: { log() {} },
         require: (name: string) => name === 'fs' ? { existsSync: () => true, mkdtempSync: () => '/fixture/report', rmSync() {},
@@ -234,15 +235,16 @@ it.each([[1, 1], [3, 2], [4, 3], [5, 4], [6, 5], [7, 6]])('zoew-suite៖ ផ្�
                 success: true, startTime: Date.now(), numTotalTests: 1, numPassedTests: 1, numFailedTests: 0,
                 numPendingTests: 0, numTodoTests: 0, testResults: [{ assertionResults: [{ status: 'passed' }] }]
             }) : pkg }
-            : name === 'child_process' ? { spawn: fakeSpawn( (_command: string, args: string[], options: { timeout: number }) => {
-                calls.push({ args: Array.from(args), timeout: options.timeout }); return { status: 0, stdout: '', stderr: '' };
+            : name === 'child_process' ? { spawn: fakeSpawn( (_command: string, args: string[], options: { timeout: number; env: Record<string, string> }) => {
+                calls.push({ args: Array.from(args), timeout: options.timeout, kind: options.env.ZOEW_TEST_KIND }); return { status: 0, stdout: '', stderr: '' };
             }) } : name === 'os' ? { ...os, availableParallelism: () => 4 } : requireReal(name)
     });
     expect(processFake.exitCode).toBe(0);
     expect(calls.filter(call => call.args[2] === 'test')).toHaveLength(1);
     const testArgs = calls.find(call => call.args[2] === 'test')?.args || [];
     expect(testArgs.filter(arg => !arg.startsWith('--reporter=') && !arg.startsWith('--outputFile.json=')))
-        .toEqual(['run', '-s', 'test', '--', '--maxWorkers=4', '--shard=' + shard + '/6']);
+        .toEqual(['run', '-s', 'test', '--', '--maxWorkers=4', ...(shard ? ['--shard=' + shard] : [])]);
+    expect(calls.find(call => call.args[2] === 'test')?.kind).toBe(kind);
     expect(testArgs).toContain('--outputFile.json=' + path.join('/fixture/report', 'vitest.json'));
     expect(calls.every(call => call.timeout === 240000)).toBe(true);
     expect(calls.filter(call => call.args[2] !== 'test').every(call => call.args.length === 3)).toBe(true);
@@ -251,14 +253,19 @@ it.each([[1, 1], [3, 2], [4, 3], [5, 4], [6, 5], [7, 6]])('zoew-suite៖ ផ្�
 it('zoew-suite៖ Vitest ពិតបែងឯកសារទាំងអស់ម្តងគត់ មិនខ្វះ មិនស្ទួន', async () => {
     const root = fileURLToPath(new URL('../../../../ZoeW', import.meta.url)).replace(/\/$/, '');
     const cli = fileURLToPath(new URL('../../../../ZoeW/node_modules/vitest/vitest.mjs', import.meta.url));
-    const files = JSON.parse(execFileSync(process.execPath, [cli, 'list', '--config', '../tools/audit-tools/zoew/vitest.config.mts', '--filesOnly', '--json'], { cwd: root, encoding: 'utf8', timeout: 30000 })) as { file: string }[];
-    const specifications = files.map(file => ({ moduleId: file.file }));
-    const groups = await Promise.all([1, 2, 3, 4, 5, 6].map(index => new BaseSequencer({ config: { root, shard: { index, count: 6 } } } as never).shard(specifications as never)));
-    const flattened = groups.flatMap(group => group.map(file => file.moduleId));
-    expect(files.length).toBeGreaterThan(200);
-    expect(flattened.length).toBe(files.length);
+    const list = async (kind: string) => (JSON.parse((await promisify(execFile)(process.execPath,
+        [cli, 'list', '--config', '../tools/audit-tools/zoew/vitest.config.mts', '--filesOnly', '--json'],
+        { cwd: root, encoding: 'utf8', timeout: 30000, maxBuffer: 16 * 1024 * 1024, env: { ...process.env, ZOEW_TEST_KIND: kind } })).stdout) as { file: string }[]).map(one => one.file);
+    const [all, code, browser, postgres] = await Promise.all(['', 'code', 'browser', 'postgres'].map(list)) as [string[], string[], string[], string[]];
+    const shards = await Promise.all([1, 2, 3, 4].map(index => new BaseSequencer({ config: { root, shard: { index, count: 4 } } } as never)
+        .shard(code.map(moduleId => ({ moduleId })) as never)));
+    const flattened = [...shards.flatMap(group => group.map(file => file.moduleId)), ...browser, ...postgres];
+    expect(all.length).toBeGreaterThan(200);
+    expect(browser.length).toBeGreaterThan(5);
+    expect(postgres.length).toBeGreaterThan(10);
+    expect(flattened.length).toBe(all.length);
     expect(new Set(flattened).size).toBe(flattened.length);
-    expect(new Set(flattened)).toEqual(new Set(files.map(file => file.file)));
+    expect(new Set(flattened)).toEqual(new Set(all));
 });
 
 it.each([true, false])('runall-runner៖ TERM child early=%s រក្សាពិដាន ហើយសម្អាត deadline timer', async (earlyExit) => {

@@ -28,7 +28,8 @@ const STEP_TIMEOUT_MS = Number(process.env.ZOEWSUITE_STEP_TIMEOUT_MS || 240000);
 const STEPS = ['typecheck', 'lint', 'slot:check', 'purity:check', 'test', 'doc:check', 'android:check',
     'build:only', 'notice:check', 'sw:check', 'smoke', 'native:check', 'theme:check', 'rules:check'];
 const TEST_WORKERS = process.env.ZOEWSUITE_TEST_WORKERS || 'auto';
-// ក្រុម build/browser រក្សាពិដានដាច់ពី Vitest។ ផ្នែក test ប្រាំមួយប្រើ shard ដាច់គ្នា;
+// ក្រុម build/browser រក្សាពិដានដាច់ពី Vitest។ ផ្នែក test ប្រាំមួយមិនជាន់គ្នា ៖ កូដ ៤ shard · browser ១ · Postgres ១
+// (`zoew/test-kinds.mjs` ដេរីវេក្រុមពីប្រភព) ➜ CI រត់ browser និង Postgres ក្នុង job ដាច់ដោយឡែក (`RUNALL_GROUP`)។
 // គ្មាន --part នៅរត់ជំហានទាំង១៤ដូចធម្មតា។ ទាំង test និង checker រក្សាពិដានដដែល។
 const PART_GROUPS = [
     ['typecheck', 'lint', 'slot:check', 'purity:check', 'test', 'doc:check', 'android:check'],
@@ -40,6 +41,8 @@ const PART_GROUPS = [
     ['test']
 ];
 const TEST_PARTS = PART_GROUPS.map((steps, index) => steps.includes('test') ? index + 1 : 0).filter(Boolean);
+// ផ្នែក ➜ ក្រុមតេស្ត និង shard របស់វា
+const TEST_SELECTION = { 1: ['code', '1/4'], 3: ['code', '2/4'], 4: ['code', '3/4'], 5: ['code', '4/4'], 6: ['browser', ''], 7: ['postgres', ''] };
 function resolveTestWorkers() {
     if (!/^(?:auto|[1-8])$/.test(TEST_WORKERS)) throw new Error('ZOEWSUITE_TEST_WORKERS ត្រូវជា auto ឬ 1–8');
     if (TEST_WORKERS !== 'auto') return Number(TEST_WORKERS);
@@ -326,7 +329,7 @@ if (isReactSource && hasModules && !missing.length && !fail) {
         if (step === 'test') {
             const testArgs = ['--reporter=default', '--reporter=json', '--outputFile.json=' + reportFile];
             testArgs.push('--maxWorkers=' + testWorkers);
-            if (PART.n > 1) testArgs.push('--shard=' + (TEST_PARTS.indexOf(PART.k) + 1) + '/' + TEST_PARTS.length);
+            if (PART.n > 1 && TEST_SELECTION[PART.k][1]) testArgs.push('--shard=' + TEST_SELECTION[PART.k][1]);
             if (testArgs.length) args.push('--', ...testArgs);
         }
         const r = await runStep('npm', args, {
@@ -335,7 +338,7 @@ if (isReactSource && hasModules && !missing.length && !fail) {
             timeout: STEP_TIMEOUT_MS,
             killSignal: 'SIGKILL',
             maxBuffer: 64 * 1024 * 1024,
-            env: Object.assign({}, process.env, { FORCE_COLOR: '0', NO_COLOR: '1' })
+            env: Object.assign({}, process.env, { FORCE_COLOR: '0', NO_COLOR: '1', ZOEW_TEST_KIND: step === 'test' && PART.n > 1 ? TEST_SELECTION[PART.k][0] : '' })
         });
         const secs = ((Date.now() - started) / 1000).toFixed(1);
         const failed = step === 'test' && !r.error && r.status !== 0 ? failedTests(reportFile, started, String(r.stdout || '') + '\n' + String(r.stderr || '')) : [];

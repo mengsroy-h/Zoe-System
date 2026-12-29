@@ -823,7 +823,7 @@ scenario('runner ៖ Linux audit និង Windows APK មាន mode ទាំ�
         if (!match) return null;
         return vm.runInNewContext(match[1], { vars: { ZOE_RUNNER_MODE: mode }, fromJSON: JSON.parse });
     };
-    // matrix ថាមវន្ត៖ public GitHub (CPU ៤) ៥ shard · GitHub ឯកជន/self-hosted (CPU ២) ៤ shard · scale តែផ្នែក 1។
+    // matrix ថាមវន្ត៖ public GitHub (CPU ៤) code ៤ · browser ៣ · postgres ១ · GitHub ឯកជន/self-hosted (CPU ២) ២ · ២ · ១ · scale តែ postgres។
     // ⛔ ការអានត្រូវវាយតម្លៃ expression ពិត (មិនមែន regex លើលេខថេរ) ដើម្បីកុំឲ្យ matrix ខុស N ក្លាយជាបៃតងស្ងាត់។
     const matrixMatch = /^\s*include: \$\{\{\s*(.*)\s*\}\}\s*$/m.exec(audit);
     const matrixFor = (mode, isPrivate, event = 'pull_request', scale = false) => {
@@ -836,25 +836,27 @@ scenario('runner ៖ Linux audit និង Windows APK មាន mode ទាំ�
             });
         } catch (e) { return null; }
     };
-    const matrixJson = (n) => JSON.stringify(Array.from({ length: n }, (_, i) => ({ shard: i + 1, n })));
+    const matrixJson = (...sizes) => JSON.stringify(['code', 'browser', 'postgres'].flatMap((group, g) =>
+        Array.from({ length: sizes[g] }, (_, i) => ({ group, shard: i + 1, n: sizes[g] }))));
     const matrix = {
         public: matrixFor('github', false), private: matrixFor('github', true),
         self: matrixFor('self-hosted', true), unset: matrixFor('', false),
         scalePublic: matrixFor('github', false, 'workflow_dispatch', true),
         scaleSelf: matrixFor('self-hosted', true, 'workflow_dispatch', true)
     };
-    check('audit ជ្រើស Linux pool ឬ GitHub និងបែងចែក shard ៥ (public) / ៤ (ឯកជន · self-hosted)',
+    check('audit ជ្រើស Linux pool ឬ GitHub និងបែងចែក job ៨ (public) / ៥ (ឯកជន · self-hosted) ដោយ browser និង Postgres ដាច់ដោយឡែក',
         same(labels(audit, 'self-hosted'), ['self-hosted', 'Linux', 'X64', 'wsl-zoe-audit'])
         && same(labels(audit, 'github'), ['ubuntu-latest'])
         && same(labels(audit, ''), ['self-hosted', 'Linux', 'X64', 'wsl-zoe-audit'])
         && same(labels(audit, 'invalid'), ['self-hosted', 'Linux', 'X64', 'wsl-zoe-audit'])
-        && JSON.stringify(matrix.public) === matrixJson(5)
-        && JSON.stringify(matrix.private) === matrixJson(4)
-        && JSON.stringify(matrix.self) === matrixJson(4)
-        && JSON.stringify(matrix.unset) === matrixJson(4)
-        && JSON.stringify(matrix.scalePublic) === JSON.stringify([{ shard: 1, n: 5 }])
-        && JSON.stringify(matrix.scaleSelf) === JSON.stringify([{ shard: 1, n: 4 }])
-        && /max-parallel:\s*5\b/.test(audit)
+        && JSON.stringify(matrix.public) === matrixJson(4, 3, 1)
+        && JSON.stringify(matrix.private) === matrixJson(2, 2, 1)
+        && JSON.stringify(matrix.self) === matrixJson(2, 2, 1)
+        && JSON.stringify(matrix.unset) === matrixJson(2, 2, 1)
+        && JSON.stringify(matrix.scalePublic) === JSON.stringify([{ group: 'postgres', shard: 1, n: 1 }])
+        && JSON.stringify(matrix.scaleSelf) === JSON.stringify([{ group: 'postgres', shard: 1, n: 1 }])
+        && /max-parallel:\s*8\b/.test(audit)
+        && /RUNALL_GROUP:\s*\$\{\{\s*matrix\.group\s*\}\}/.test(audit)
         && /RUNALL_SHARD:\s*\$\{\{\s*matrix\.shard\s*\}\}\/\$\{\{\s*matrix\.n\s*\}\}/.test(audit),
         JSON.stringify(matrix));
     const allowed = (source, mode, isPrivate, event = 'pull_request', sameRepo = true, ref = 'refs/heads/main') => {
@@ -1073,7 +1075,7 @@ scenario('APK សាក ៖ branch ផ្សេងពី main ➜ Pre-release �
     } finally { fs.rmSync(temp, { recursive: true, force: true }); }
 });
 
-scenario('runner៖ workers ខាងក្នុងសមនឹង CPU quota ដោយរក្សា shards តាម mode (៥ public · ៤ self-hosted)', () => {
+scenario('runner៖ workers ខាងក្នុងសមនឹង CPU quota ដោយរក្សា jobs តាម mode (៨ public · ៥ self-hosted)', () => {
     const audit = read('.github/workflows/audit.yml');
     const compose = read('tools/actions-runners/compose.yml');
     const cpu = Number((compose.match(/cpus:\s*([\d.]+)/) || [])[1]);
@@ -1093,21 +1095,21 @@ scenario('audit៖ scale តាមសំណើដោយដៃ មិនកាត
     const evaluate = (source, event, scale, mode = 'github', isPrivate = false) => source ? vm.runInNewContext(source, {
         vars: { ZOE_RUNNER_MODE: mode },
         github: { event_name: event, event: { repository: { private: isPrivate } } },
-        inputs: { multishop_scale: scale }, matrix: { shard: 1 }, fromJSON: JSON.parse, always: () => true
+        inputs: { multishop_scale: scale }, matrix: { group: 'browser', shard: 1 }, fromJSON: JSON.parse, always: () => true
     }) : undefined;
     const include = expression(audit.split('\n').find((line) => /^\s+include:/.test(line)));
     const mode = expression(audit.split('\n').find((line) => /^\s+ZOE_MULTISHOP_SCALE:/.test(line)));
     const active = (event, scale, runnerMode, isPrivate) =>
-        (evaluate(include, event, scale, runnerMode, isPrivate) || []).map((entry) => entry.shard);
+        (evaluate(include, event, scale, runnerMode, isPrivate) || []).map((entry) => entry.group + entry.shard);
     check('manual scale ជា boolean លំនាំដើម false', /multishop_scale:\s*\n(?:[^\n]*\n)*?\s+type: boolean\s*\n\s+default: false/.test(audit));
-    check('PR/push និង dispatch ធម្មតានៅមាន shard ៥ public / ៤ ឯកជន · self-hosted ទោះ context input មិនសមក៏ដោយ',
-        ['pull_request', 'push'].every((event) => [false, true].every((scale) => same(active(event, scale), [1, 2, 3, 4, 5])))
-        && same(active('workflow_dispatch', false), [1, 2, 3, 4, 5])
-        && same(active('pull_request', false, 'github', true), [1, 2, 3, 4])
-        && same(active('pull_request', false, 'self-hosted', true), [1, 2, 3, 4]));
-    check('manual scale តែប៉ុណ្ណោះជ្រើស shard១',
-        same(active('workflow_dispatch', true), [1])
-        && same(active('workflow_dispatch', true, 'self-hosted', true), [1]));
+    check('PR/push និង dispatch ធម្មតានៅមាន job ៨ public / ៥ ឯកជន · self-hosted ទោះ context input មិនសមក៏ដោយ',
+        ['pull_request', 'push'].every((event) => [false, true].every((scale) => same(active(event, scale), ['code1', 'code2', 'code3', 'code4', 'browser1', 'browser2', 'browser3', 'postgres1'])))
+        && same(active('workflow_dispatch', false), ['code1', 'code2', 'code3', 'code4', 'browser1', 'browser2', 'browser3', 'postgres1'])
+        && same(active('pull_request', false, 'github', true), ['code1', 'code2', 'browser1', 'browser2', 'postgres1'])
+        && same(active('pull_request', false, 'self-hosted', true), ['code1', 'code2', 'browser1', 'browser2', 'postgres1']));
+    check('manual scale តែប៉ុណ្ណោះជ្រើស postgres មួយ',
+        same(active('workflow_dispatch', true), ['postgres1'])
+        && same(active('workflow_dispatch', true, 'self-hosted', true), ['postgres1']));
     const steps = audit.match(/^      -[^\n]*(?:\n(?!      -)[^\n]*)*/gm) || [];
     const step = steps.find((part) => /- name: run-all\.sh \(ផ្នែក/.test(part)) || '';
     const block = (step.match(/^        run: \|\r?\n([\s\S]*)/m) || [])[1];
@@ -1116,18 +1118,18 @@ scenario('audit៖ scale តាមសំណើដោយដៃ មិនកាត
     const invoke = (event, scale) => {
         const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'zoe-audit-scale-'));
         try { return cp.spawnSync('bash', ['-e', '-o', 'pipefail', '-c',
-        'bash() { printf \'%s|%s|%s|%s\\n\' "$RUNALL_ONLY" "$RUNALL_SHARD" "$SBMONEY_SHOPS" "$SBMONEY_DEVICES"; }\n' + script], {
+        'bash() { printf \'%s|%s|%s|%s|%s\\n\' "$RUNALL_ONLY" "$RUNALL_GROUP" "$RUNALL_SHARD" "$SBMONEY_SHOPS" "$SBMONEY_DEVICES"; }\n' + script], {
         cwd: ROOT, encoding: 'utf8', timeout: 10000,
-        env: { ...process.env, RUNALL_ONLY: '', RUNALL_SHARD: '1/5', SBMONEY_SHOPS: '', SBMONEY_DEVICES: '',
+        env: { ...process.env, RUNALL_ONLY: '', RUNALL_GROUP: 'code', RUNALL_SHARD: '1/4', SBMONEY_SHOPS: '', SBMONEY_DEVICES: '',
             AUDIT_LOG: path.join(dir, 'audit.log'),
             ZOE_MULTISHOP_SCALE: String(evaluate(mode, event, scale) || false) }
         }); } finally { fs.rmSync(dir, { recursive: true, force: true }); }
     };
     const scaled = invoke('workflow_dispatch', true), regular = invoke('pull_request', false), ignored = invoke('push', true);
     check('scale រត់ checker ពិត៨ហាង×៣devices ដោយគ្មាន shard filter', scaled.status === 0
-        && scaled.stdout.trim() === 'supabase-money-multishop-test||8|3', scaled.stdout + scaled.stderr);
+        && scaled.stdout.trim() === 'supabase-money-multishop-test|||8|3', scaled.stdout + scaled.stderr);
     check('CI ធម្មតាមិនប្ដូរ selection ឬទំហំ matrix លំនាំដើម', [regular, ignored].every((result) =>
-        result.status === 0 && result.stdout.trim() === '|1/5||'), regular.stdout + regular.stderr + ignored.stdout + ignored.stderr);
+        result.status === 0 && result.stdout.trim() === '|code|1/4||'), regular.stdout + regular.stderr + ignored.stdout + ignored.stderr);
     const group = audit.split('\n').find((line) => /^  group:/.test(line)) || '';
     const modeGroup = expression(group.replace(/\$\{\{\s*github\.(workflow|ref)\s*\}\}/g, ''));
     check('scale concurrency ដាច់ពី full CI ហើយរក្សា deadline/STRICT', evaluate(modeGroup, 'workflow_dispatch', true) !== evaluate(modeGroup, 'pull_request', false)

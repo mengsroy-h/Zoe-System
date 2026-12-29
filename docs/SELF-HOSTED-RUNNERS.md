@@ -9,7 +9,7 @@
 | Audit / `run-all.sh` | Linux container ក្នុង Docker Desktop និង WSL2 | ៤ | `wsl-zoe-audit` |
 | Build APK | Windows ផ្ទាល់ | ១ | `windows-zoe-android` |
 
-Linux runner ទាំង ៤មាន home/source workspace និង network ដាច់ពីគ្នា; binary cache របស់ Chromium/RTDB និង font របស់ App ចែករំលែកតាម volume `audit-binaries`។ ដូច្នេះ emulator នីមួយៗអាចប្រើ port 9000 ក្នុង container ផ្ទាល់បាន។ Workflow បែងចែក audit shard ៤ លើ self-hosted (GitHub public ប្រើ ៥); `max-parallel: 5` មិនបង្កើនលើសបញ្ជី matrix — self-hosted រត់ ៤ job ស្របគ្នា ដូច្នេះត្រូវមាន runner ទំនេរទាំង ៤ទើបចាប់ job ទាំង ៤បាន។ កុំបើក audit ច្រើន branch ព្រមគ្នា។
+Linux runner ទាំង ៤មាន home/source workspace និង network ដាច់ពីគ្នា; binary cache របស់ Chromium/RTDB និង font របស់ App ចែករំលែកតាម volume `audit-binaries`។ ដូច្នេះ emulator នីមួយៗអាចប្រើ port 9000 ក្នុង container ផ្ទាល់បាន។ Workflow បែងចែក audit ជា ៥ job លើ self-hosted (កូដ ២ · browser ២ · Postgres ១; GitHub public ប្រើ ៨); `max-parallel: 8` មិនបង្កើនលើសបញ្ជី matrix — runner ទាំង ៤ ចាប់ ៤ job មុន ហើយ job ទី ៥ ចាប់ផ្តើមពេល runner មួយទំនេរ។ កុំបើក audit ច្រើន branch ព្រមគ្នា។
 
 RAM 16GB ត្រូវសាកការប្រើជាក់ស្ដែង។ WSL cap 12GB ក្នុងការណែនាំនេះជាពិដាន មិនមែន RAM ដែលកក់ជានិច្ចទេ។ Runner មួយមាន cap 3GB និង CPU quota 2។ ពេលសាកដំបូង បិទកម្មវិធីធ្ងន់ ហើយរង់ចាំ Audit ចប់មុនសាក APK។ បើ memory មិនគ្រប់ ត្រូវកាត់ parallel ឬប្រើ GitHub mode; កុំបិទ STRICT ដើម្បីឱ្យ test បៃតង។
 
@@ -458,7 +458,7 @@ Service របស់ runner ត្រូវ Running។ បើបានដំឡ�
 | Value | Audit | APK | PC ត្រូវបើក? |
 |---|---|---|---|
 | `self-hosted` | Linux runner របស់អ្នក ៤ | Windows runner របស់អ្នក | ត្រូវបើក |
-| `github` | GitHub `ubuntu-latest`៖ public ៥ shard · private ៤ shard | GitHub `windows-latest` | មិនចាំបាច់ |
+| `github` | GitHub `ubuntu-latest`៖ public ៨ job (កូដ ៤ · browser ៣ · Postgres ១) · private ៥ job (២ · ២ · ១) | GitHub `windows-latest` | មិនចាំបាច់ |
 
 វាត្រូវជា **Repository variable** ក្នុង tab Variables។ Secret, `.env`, Windows environment variable ឬ variable ក្នុង Settings → Environments មិនត្រូវបានអានដោយ selector របស់ workflow នេះទេ។
 
@@ -657,7 +657,7 @@ GitHub-hosted Audit អាចប្រើ cache ក្រោយ run បានដ
 
 ### រត់ Audit ៤ព្រមគ្នាដោយមិនបើក workers លើស CPU
 
-១. ក្នុង GitHub → Settings → Actions → Runners ត្រូវឃើញ Linux runner ទាំង៤ Online។ Job មួយត្រូវការ runner មួយ; runner ៤មិនបែងចែក job តែមួយជាបួនទេ។ Audit matrix ផ្ដល់ shard 1/4 ដល់ 4/4 និងអនុញ្ញាតឱ្យរត់ព្រមគ្នាទាំង៤។
+១. ក្នុង GitHub → Settings → Actions → Runners ត្រូវឃើញ Linux runner ទាំង៤ Online។ Job មួយត្រូវការ runner មួយ; runner ៤មិនបែងចែក job តែមួយជាបួនទេ។ Audit matrix ផ្ដល់ ៥ job (កូដ 1/2 · 2/2 · browser 1/2 · 2/2 · Postgres 1/1) ៖ រត់ព្រមគ្នា ៤ ហើយ job ទី ៥ រង់ចាំ runner ទំនេរ។
 
 ២. Workflow កំណត់ lane ២ និង browser ១ក្នុង shard នីមួយៗ។ ក្នុង self-hosted mode, money-guardian និង Vitest ប្រើ workers ២សមនឹង CPU quota ២របស់ container; ក្នុង GitHub mode វាប្រើ auto ដូច defaults របស់ឧបករណ៍។ មិនចាំបាច់បន្ថែម repository variables សម្រាប់ workers ទាំងនេះទេ។ ការបន្ថែម workers មិនធ្វើឱ្យ CPU ពិតកើនទេ ហើយអាចធ្វើឱ្យ checkers ប្រជែង RAM/CPU។
 

@@ -29,7 +29,8 @@ Windows without WSL (Git Bash): checkers default to `/opt/pw-browsers/…` ➜ e
 variable named in those `process.env.X || '/opt/pw-browsers…'` defaults to an installed Chrome before building the measure
 tree · `@embedded-postgres/linux-x64` has no Windows build ➜ real-Postgres Supabase guards SKIP there.
 Ordinary owned RTDB scopes require Linux/WSL with readable `/proc` process/listener metadata; use WSL for this path,
-not a prestarted native-Windows server. A system proxy that swallows `127.0.0.1` makes every browser checker time out on `page.goto` ➜ launch Chrome with `--no-proxy-server` (a `NODE_OPTIONS=--require` preload that adds it to `chromium.launch`; nothing in the repo changes) ⛔ a local SKIP is never evidence; the CI shards are (5 on GitHub public, 4 on 2-CPU runners).
+not a prestarted native-Windows server. A system proxy that swallows `127.0.0.1` makes every browser checker time out on `page.goto` ➜ launch Chrome with `--no-proxy-server` (a `NODE_OPTIONS=--require` preload that adds it to `chromium.launch`; nothing in the repo changes) ⛔ a local SKIP is never evidence; the CI jobs are (code 4 · browser 3 · postgres 1 on GitHub public, 2 · 2 · 1 on 2-CPU runners).
+- Real-browser and real-Postgres tests run in their own CI jobs. The group comes from the source, never a hand list: `runall_group()` for checkers (`createPgHarness` ➜ postgres · `chromium.launch(` ➜ browser · else code), `zoew/test-kinds.mjs` for Vitest files ⛔ a new test of either kind needs no registration; the three groups together must equal the full list (`runall-runner-test.js` · `test-kinds.test.ts`).
 
 - `zoew-suite` owns its worker/browser budget and runs in the exclusive scheduler lane. Keep its per-step and outer deadlines; child processes must not compete with sibling checkers. Derive automatic test-worker limits explicitly from available CPU affinity and readable cgroup quota rather than silently delegating that policy to Vitest; invalid limits must fail before spawning. Run it on a POSIX host (Linux/WSL for CI), not native Windows/Git Bash: each npm step owns a process group, and cleanup must finish before another checker starts. Linux cleanup requires readable `/proc` process metadata; an unverified cleanup must fail closed.
   A failed Vitest run names each failed test from the JSON report with its own diff; stderr printed by passing tests never enters a FAIL message.
@@ -37,7 +38,7 @@ not a prestarted native-Windows server. A system proxy that swallows `127.0.0.1`
 - The standalone audit builder and `money:core` replace the same `dist-audit` tree. Finish its active checker consumers before rebuilding, or copy the completed measurement target into an independent directory and record before/after hashes. A start-only fingerprint does not establish unchanged inputs through completion.
 - Parallel and resumable ([`tools/audit-tools/README.md`](../../tools/audit-tools/README.md) section 2): `RUNALL_JOBS` lanes · state in
   `<git-dir>/zoe-runall-state.tsv` · `RUNALL_RESUME=1` with the same `*_STRICT` flags carries only full PASS and retries failed/unfinished/skipped/partial
-  checkers ⛔ never stitch logs · a changed tree ➜ RESUME refuses · `RUNALL_ONLY` / `RUNALL_SHARD` are incomplete runs ·
+  checkers ⛔ never stitch logs · a changed tree ➜ RESUME refuses · `RUNALL_ONLY` / `RUNALL_GROUP` / `RUNALL_SHARD` are incomplete runs ·
   one run-all per repo (lock `<git-dir>/zoe-runall-measure.lock`, exit 2; copy the repo to measure in parallel) · new
   emulator/shadow checkers enter `runall_lane()` · `RUNALL_JOBS=1` for serial order.
 

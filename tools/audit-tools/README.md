@@ -102,13 +102,14 @@ bash tools/audit-tools/run-all.sh
 | `RUNALL_STATE` | `<git-dir>/zoe-runall-state.tsv` ក្នុង session · ទទេក្នុង CI | ឯកសារលទ្ធផល ៖ ១ បន្ទាត់/checker (ស្លាក · សាលក្រម · វិនាទី · hash របស់ tree · អត្ថបទ) សរសេរ **ភ្លាមពេល checker ចប់** · ទទេ (`RUNALL_STATE=`) = បិទ |
 | `RUNALL_RESUME=1` | បិទ | រត់ checker ដែល **ធ្លាក់ · គ្មានលទ្ធផល · SKIPPED · PARTIAL** · យកតែ `PASS` ពេញលេញពី state (សម្គាល់ `↺`) · ⛔ **បដិសេធ** (exit 2) បើ tree ប្រែ |
 | `RUNALL_ONLY=a,b` | — | រត់តែ checker ដែលមានឈ្មោះ (ស្លាកក្នុង output ឬ `tools/audit-tools/<ឈ្មោះ>.js` ដូច `money-guardian-test` · `emu/ledger-revert-emu-test`) · ឈ្មោះមិនស្គាល់ ➜ បដិសេធ · សេចក្តីសង្ខេបប្រកាស «មិនពេញលេញ» |
-| `RUNALL_SHARD=k/n` | — | រត់តែផ្នែកទី k ក្នុង n (CI ៖ `audit.yml` រត់ ៥ ផ្នែកលើ GitHub public ឬ ៤ លើ self-hosted runner ដោយស្របគ្នា) · ការបែងចែកដេរីវេពីបញ្ជី + `RUNALL_HINTS` តែប៉ុណ្ណោះ ➜ ផ្នែកទាំង n មិនជាន់ · មិនខ្វះ · តម្លៃខុស ➜ បដិសេធ · សេចក្តីសង្ខេបប្រកាស «មិនពេញលេញ» (tree បៃតងតែពេលផ្នែកទាំង n បៃតង) |
+| `RUNALL_SHARD=k/n` | — | រត់តែផ្នែកទី k ក្នុង n (CI ៖ `audit.yml` បែងចែកក្នុងក្រុមនីមួយៗរបស់ `RUNALL_GROUP`) · ការបែងចែកដេរីវេពីបញ្ជី + `RUNALL_HINTS` តែប៉ុណ្ណោះ ➜ ផ្នែកទាំង n មិនជាន់ · មិនខ្វះ · តម្លៃខុស ➜ បដិសេធ · សេចក្តីសង្ខេបប្រកាស «មិនពេញលេញ» (tree បៃតងតែពេលផ្នែកទាំង n បៃតង) |
+| `RUNALL_GROUP=code\|browser\|postgres` | — | រត់តែក្រុមមួយ ➜ តេស្ត browser និង Postgres ពិតមាន CI job ដាច់ដោយឡែក · ក្រុមដេរីវេពីប្រភព checker (`runall_group`) និងពីប្រភពតេស្ត Vitest (`zoew/test-kinds.mjs`) មិនមែនបញ្ជីដៃ · ក្រុមទាំង៣ រួមគ្នា = បញ្ជីពេញ មិនជាន់ មិនខ្វះ · ឈ្មោះខុស ➜ បដិសេធ |
 
 ```bash
 bash tools/audit-tools/run-all.sh                                   # ពេញ (lane ស្របគ្នា)
 RUNALL_RESUME=1 bash tools/audit-tools/run-all.sh                   # បន្តអ្វីដែលខ្វះ/ធ្លាក់/រំលង/មួយផ្នែក
 RUNALL_ONLY=layout-check,emu/crud-rules-flow bash tools/audit-tools/run-all.sh   # រត់ឡើងវិញតែ ២
-RUNALL_SHARD=2/4 bash tools/audit-tools/run-all.sh                  # ផ្នែកទី ២ ក្នុង ៤ (ដូច job CI មួយ)
+RUNALL_GROUP=code RUNALL_SHARD=2/4 bash tools/audit-tools/run-all.sh   # ក្រុមកូដ ផ្នែកទី ២ ក្នុង ៤ (ដូច job CI មួយ)
 cat "$(git rev-parse --absolute-git-dir)/zoe-runall-state.tsv"               # មើលវឌ្ឍនភាពខណៈកំពុងរត់
 ```
 
@@ -138,7 +139,7 @@ cat "$(git rev-parse --absolute-git-dir)/zoe-runall-state.tsv"               # �
 
 សម្រាប់សាកច្រើនហាង៖ GitHub Actions ➜ **Audit** ➜ **Run workflow** ➜ ជ្រើស branch ហើយគូស `multishop_scale`។
 វារត់ `supabase-money-multishop-test` តែមួយ លើ **៨ ហាង × ៣ ឧបករណ៍** ជាមួយ Postgres/browser សាកល្បង និងទង់ STRICT;
-មិនសរសេរទៅហាងផលិតកម្ម ហើយមិនជំនួស CI ពេញទេ។ ទុក checkbox បិទ ➜ dispatch ធម្មតា និង PR/push រត់គ្រប់ shard៖ ៥ លើ GitHub public ឬ ៤ លើ self-hosted runner។
+មិនសរសេរទៅហាងផលិតកម្ម ហើយមិនជំនួស CI ពេញទេ។ ទុក checkbox បិទ ➜ dispatch ធម្មតា និង PR/push រត់គ្រប់ក្រុម៖ កូដ ៤ · browser ៣ · Postgres ១ job លើ GitHub public ឬ ២ · ២ · ១ លើ runner CPU ២។
 Scale run មាន concurrency group ដាច់ ដូច្នេះវាមិន cancel full run របស់ branch ដដែល។
 
 សម្រាប់វាស់ purge លើ JVM ថ្មី៖ workflow `F03 native fresh JVM` រត់ស្វ័យប្រវត្តិលើ PR ដែលប៉ះ input ដែលវាតាមដាន។ Job នីមួយៗបើក emulator JVM និង loopback port ផ្ទាល់; GitHub mode វាស់ heap1024MiB ទាំងពីរលំដាប់ ហើយ self-hosted រក្សា matrix heap512/1024MiB ដដែល; លំដាប់ចំនួន barcode គឺ `249,250,251` និង `251,249,250`។ Fresh JVM មិនធានា fresh host លើ self-hosted runner ទេ។ វាកត់ passive GC/heap counters និង original-effect readback ពេលបរាជ័យ ដោយមិន replay ឬបោស pending evidence។ Deadline15s និង atomic-effect checks នៅដដែល; late complete ឬ HOLD មិនក្លាយជា PASS។ លទ្ធផលនេះមិនជំនួស Audit ពេញតាមចំនួន shards ដែល workflow កំណត់ទេ។ `F03_TIMING_ORDER` ទទួលតែលំដាប់ទាំងពីរនេះ; runtime/cleanup/measurement ខ្វះត្រូវ FAIL។

@@ -60,7 +60,7 @@ describe('របាយការណ៍ daily delta របស់អ្នករត
         expect(collect).toContain("steps.audit.outputs.daily_bytes == 'supabase-datastore-daily-bytes.json'");
         expect(collect).not.toContain('matrix.shard ==');
         expect(workflow).toContain('id: audit');
-        expect(workflow).toContain('name: supabase-datastore-daily-bytes-${{ matrix.shard }}');
+        expect(workflow).toContain('name: supabase-datastore-daily-bytes-${{ matrix.group }}-${{ matrix.shard }}');
         expect(workflow).toContain('if-no-files-found: error');
         const script = collect!.split('        run: |\n')[1].split('\n').filter(x => x.startsWith('          ')).map(x => x.slice(10)).join('\n');
         const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'daily-report-'));

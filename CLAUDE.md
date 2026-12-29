@@ -301,8 +301,8 @@ If the managed host makes the default npm cache read-only, pass `--cache /tmp/zo
 
 ⛔ The full run belongs to GitHub CI (owner request: the session has few CPUs, a local full run is slower than CI and
 competes with the work). Finish the round ➜ the fast checks of Step 3 in the session ➜ **only when publication is authorized**, push ➜ wait for
-`.github/workflows/audit.yml`: **5 parallel shards on GitHub public, 4 on 2-CPU runners** (`RUNALL_SHARD=k/5` or `k/4`, serial owned emulator scopes within each shard, STRICT flags below) ➜
-CI green = all shards green ⛔ never report a round done before every shard is green. A red shard ➜ read its log, reproduce
+`.github/workflows/audit.yml`: **parallel jobs per group: code 4 · browser 3 · postgres 1 on GitHub public, 2 · 2 · 1 on 2-CPU runners** (`RUNALL_GROUP` + `RUNALL_SHARD=k/n`, serial owned emulator scopes within each job, STRICT flags below) ➜
+CI green = every job of every group green ⛔ never report a round done before every shard is green. A red shard ➜ read its log, reproduce
 only that checker in the session (`RUNALL_ONLY` or the measure tree below), fix, and publish again within the authorized scope. A full local run (below)
 is a fallback only when CI cannot run (outage · runner mode without runners); reproducing a red shard normally stays targeted.
 An audit-only report must name its inspected commit, completed checks and missing coverage. Cite verified CI with its exact SHA;

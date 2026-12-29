@@ -155,21 +155,21 @@ jobs:
   # ⛔ runner GitHub (repo ឯកជន) មាន CPU ២ ➜ run-all.sh ពេញមួយ job ចំណាយ ~២៣ នាទី (lane 2 · meta រត់ម្នាក់ឯង) ខណៈ session
   #    (CPU ៤) ~១០ នាទី។ ការកែ ៖ បែងចែកបញ្ជីទៅ job ស្របគ្នា `RUNALL_SHARD=k/N` (`run-all.sh` ៖ LPT តាម RUNALL_HINTS ➜ ផ្នែក
   #    ទាំង N មិនជាន់ · មិនខ្វះ តាមរចនាសម្ព័ន្ធ · runall-runner-test ផ្ទៀង matrix ខាងក្រោម ↔ N)។
-  # ⛔ GitHub public មាន CPU ៤ ➜ ៥ shard (job ស្រប ៥ បាន) ដើម្បីកាត់កំពូលពី ~២៣ ទៅ ~១៨ នាទី; runner ២ CPU
-  #    (GitHub ឯកជន · self-hosted container ៤) នៅ ៤ shard ដដែល — ៥ shard នឹងរត់ជួរ ហើយយឺតជាង។
+  # ⛔ តេស្ត browser ពិត និង Postgres ពិត មាន job ដាច់ដោយឡែក (`RUNALL_GROUP`) ➜ កំហុសកូដ · browser · ទិន្នន័យ ឃើញដាច់គ្នា ហើយ
+  #    ក្រុមមួយយឺតមិនបាំងក្រុមផ្សេង។ GitHub public (CPU ៤) ៖ កូដ ៤ · browser ៣ · Postgres ១ ; runner ២ CPU ៖ ២ · ២ · ១។
   # ⛔ shard នីមួយៗបើក RTDB emulator ផ្ទាល់ ហើយរត់ទង់ STRICT ដូច Runbook ជំហានទី ០ ➜ CI ស្មើការរត់ពេញក្នុង session
   #    (emu/* · money-guardian រត់ពេញ មិនមែន SKIP) ➜ job «Firebase rules» ដាច់លែងត្រូវការ។
   audit-shard:
-    name: ${{ github.event_name == 'workflow_dispatch' && inputs.multishop_scale && 'Supabase ៨ ហាង × ៣ ឧបករណ៍' || format('run-all.sh ផ្នែក {0}/{1}', matrix.shard, matrix.n) }}
+    name: ${{ github.event_name == 'workflow_dispatch' && inputs.multishop_scale && 'Supabase ៨ ហាង × ៣ ឧបករណ៍' || format('run-all.sh {0} ផ្នែក {1}/{2}', matrix.group, matrix.shard, matrix.n) }}
     needs: ci-config
     if: (vars.ZOE_RUNNER_MODE == 'github' || github.event.repository.private == true) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ${{ fromJSON(vars.ZOE_RUNNER_MODE == 'github' && '["ubuntu-latest"]' || '["self-hosted","Linux","X64","wsl-zoe-audit"]') }}
     timeout-minutes: 60
     strategy:
       fail-fast: false
-      max-parallel: 5
+      max-parallel: 8
       matrix:
-        include: ${{ fromJSON((github.event_name == 'workflow_dispatch' && inputs.multishop_scale) && (vars.ZOE_RUNNER_MODE == 'github' && github.event.repository.private == false && '[{"shard":1,"n":5}]' || '[{"shard":1,"n":4}]') || (vars.ZOE_RUNNER_MODE == 'github' && github.event.repository.private == false && '[{"shard":1,"n":5},{"shard":2,"n":5},{"shard":3,"n":5},{"shard":4,"n":5},{"shard":5,"n":5}]' || '[{"shard":1,"n":4},{"shard":2,"n":4},{"shard":3,"n":4},{"shard":4,"n":4}]')) }}
+        include: ${{ fromJSON((github.event_name == 'workflow_dispatch' && inputs.multishop_scale) && '[{"group":"postgres","shard":1,"n":1}]' || (vars.ZOE_RUNNER_MODE == 'github' && github.event.repository.private == false && '[{"group":"code","shard":1,"n":4},{"group":"code","shard":2,"n":4},{"group":"code","shard":3,"n":4},{"group":"code","shard":4,"n":4},{"group":"browser","shard":1,"n":3},{"group":"browser","shard":2,"n":3},{"group":"browser","shard":3,"n":3},{"group":"postgres","shard":1,"n":1}]' || '[{"group":"code","shard":1,"n":2},{"group":"code","shard":2,"n":2},{"group":"browser","shard":1,"n":2},{"group":"browser","shard":2,"n":2},{"group":"postgres","shard":1,"n":1}]')) }}
     steps:
       # ⛔ `fetch-depth: 0` ចាំបាច់។ លំនាំដើម (`1`) ទាញតែ commit តែមួយ ➜
       # គ្មាន `origin/main` ➜ `version-bump-scope.js` **SKIP រាល់ការរត់**
@@ -280,16 +280,16 @@ jobs:
         run: cp firebase-database.rules.json tools/audit-tools/emu/real.rules.json
 
       - name: ផ្ទៀងទំហំ និង font Sign queue សាកល្បង
-        if: matrix.shard == 1 && !(github.event_name == 'workflow_dispatch' && inputs.multishop_scale)
+        if: matrix.group == 'browser' && matrix.shard == 1 && !(github.event_name == 'workflow_dispatch' && inputs.multishop_scale)
         env:
           ZOEW_QUEUE_REAL_FONTS: '1'
         run: npm --prefix ZoeW run test -- ../tools/audit-tools/zoew/tests/queued-sign-photo-layout.test.ts
 
       # ⛔ ទង់ STRICT ដូច Runbook ជំហានទី ០ (CLAUDE.md) ➜ runall-runner-test ផ្ទៀងថាគ្មានទង់ណាបាត់
-      - name: run-all.sh (ផ្នែក ${{ matrix.shard }}/${{ matrix.n }})
+      - name: run-all.sh (ផ្នែក ${{ matrix.shard }}/${{ matrix.n }} · ${{ matrix.group }})
         id: audit
         env:
-          AUDIT_LOG: ${{ runner.temp }}/zoe-audit-${{ matrix.shard }}.log
+          AUDIT_LOG: ${{ runner.temp }}/zoe-audit-${{ matrix.group }}-${{ matrix.shard }}.log
           RUNALL_STRICT: '1'
           RUNALL_STATE: ''
           # GitHub ឯកជន = CPU ២ ➜ job មួយ (មិនបាន ១ CPU); GitHub public = CPU ៤ ➜ job ពីរ។
@@ -299,6 +299,8 @@ jobs:
           MONEYGUARD_JOBS: ${{ vars.ZOE_RUNNER_MODE == 'github' && 'auto' || '2' }}
           ZOEWSUITE_TEST_WORKERS: ${{ vars.ZOE_RUNNER_MODE == 'github' && 'auto' || '2' }}
           RUNALL_SHARD: ${{ matrix.shard }}/${{ matrix.n }}
+          # browser និង Postgres មាន job ដាច់ដោយឡែក ៖ ក្រុមទាំង៣ (code · browser · postgres) រួមគ្នា = បញ្ជីពេញ
+          RUNALL_GROUP: ${{ matrix.group }}
           ZOE_MULTISHOP_SCALE: ${{ github.event_name == 'workflow_dispatch' && inputs.multishop_scale }}
           CRUD_FLOW_STRICT: '1'
           VERSIONSCOPE_STRICT: '1'
@@ -308,7 +310,7 @@ jobs:
         run: |
           set -o pipefail
           if [ "$ZOE_MULTISHOP_SCALE" = 'true' ]; then
-            export RUNALL_SHARD='' RUNALL_ONLY='supabase-money-multishop-test'
+            export RUNALL_SHARD='' RUNALL_GROUP='' RUNALL_ONLY='supabase-money-multishop-test'
             export SBMONEY_SHOPS='8' SBMONEY_DEVICES='3'
           fi
           bash tools/audit-tools/run-all.sh 2>&1 | tee "$AUDIT_LOG"
@@ -317,8 +319,8 @@ jobs:
         if: always() && steps.audit.outcome != 'skipped'
         uses: actions/upload-artifact@v7
         with:
-          name: audit-log-${{ matrix.shard }}
-          path: ${{ runner.temp }}/zoe-audit-${{ matrix.shard }}.log
+          name: audit-log-${{ matrix.group }}-${{ matrix.shard }}
+          path: ${{ runner.temp }}/zoe-audit-${{ matrix.group }}-${{ matrix.shard }}.log
           if-no-files-found: error
           retention-days: 14
 
@@ -326,7 +328,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: zoew-suite-failures-${{ matrix.shard }}
+          name: zoew-suite-failures-${{ matrix.group }}-${{ matrix.shard }}
           path: ZoeW/dist-audit/zoew-suite-failures/
           if-no-files-found: ignore
           retention-days: 14
@@ -344,7 +346,7 @@ jobs:
         if: always() && steps.audit.outputs.daily_bytes == 'supabase-datastore-daily-bytes.json' && !(github.event_name == 'workflow_dispatch' && inputs.multishop_scale)
         uses: actions/upload-artifact@v7
         with:
-          name: supabase-datastore-daily-bytes-${{ matrix.shard }}
+          name: supabase-datastore-daily-bytes-${{ matrix.group }}-${{ matrix.shard }}
           path: ZoeW/dist-audit/measure-root/supabase-datastore-daily-bytes.json
           if-no-files-found: error
           retention-days: 14

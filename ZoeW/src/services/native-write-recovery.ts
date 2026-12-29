@@ -13,6 +13,7 @@ import type { LedgerCompanion, LedgerJournalIntent } from '../domain/ledger';
 import type { BackendAuth, BackendDatabase, BackendRecoveryNote, BackendRecoveryState, BackendReference, BackendSdk, BackendTransactionResult, BackendUpdateProof, BackendUpdater, CaughtFailure } from './backend-types';
 import type { WriteJournalBase } from './write-journal';
 import type { LedgerBucketView } from '../domain/statistics';
+import { quietly } from '../core/quiet';
 
 type NativeOp = { k: string; p: string[]; v?: unknown; x?: unknown };
 interface NativeRow extends WriteJournalBase { ops: NativeOp[]; stage?: string; intent?: LedgerJournalIntent; hash?: string; refused?: boolean; proof?: BackendUpdateProof }
@@ -168,8 +169,8 @@ export function createNativeWriteRecovery(sdk: BackendSdk, auth: BackendAuth, db
         const ended = new Promise<never>((_, reject) => { endScope = () => reject(Object.assign(new Error('Connection session changed'), { code: 'CONNECTION_SCOPE_CHANGED', txOutcome: 'unknown', noRetry: true })); });
         const stop = lease.watch(() => { controller.abort(); (endScope as () => void)(); });
         const running = locks.request('zoew-write:' + id, { signal: controller.signal }, () => Promise.race([action(true), ended]));
-        running.finally(stop).catch(() => {});
-        ended.catch(() => {});
+        running.finally(stop).catch(quietly('native-write-recovery'));
+        ended.catch(quietly('native-write-recovery'));
         return running;
     };
     const identityBody = (value: object) => { const body: { op?: unknown; ops?: unknown } = { ...value }; delete body.op; delete body.ops; return body; };
@@ -403,7 +404,7 @@ export function createNativeWriteRecovery(sdk: BackendSdk, auth: BackendAuth, db
             changed();
             if (rerun && current()) { rerun = false; runRecovery(); }
             else if (state.deferred) scheduleDeferredRetry();
-            else if (journaled && !state.blocked && current()) purgeReceipts().catch(() => {});
+            else if (journaled && !state.blocked && current()) purgeReceipts().catch(quietly('native-write-recovery'));
         }
         })();
         return recovery;
@@ -541,7 +542,7 @@ export function createNativeWriteRecovery(sdk: BackendSdk, auth: BackendAuth, db
             state.pending = Math.max(0, state.pending - 1);
             state.pendingSince = pendingStarts[0] ?? null;
             if (verifyAfter && current()) reverify();
-        }).catch(() => {});
+        }).catch(quietly('native-write-recovery'));
         txMutationSources.set(running, source);
         return running;
     };

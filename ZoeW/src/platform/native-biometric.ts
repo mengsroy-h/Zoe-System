@@ -1,4 +1,5 @@
 import { AccessControl, NativeBiometric } from '@capgo/capacitor-native-biometric';
+import { quietly } from '../core/quiet';
 
 export const NATIVE_BIOMETRIC_SERVER = 'zoew.biometric.pin.v1';
 
@@ -52,5 +53,5 @@ export function nativeUnlockFailure(e: unknown): NativeUnlockResult {
 }
 
 export function nativeForgetPin(): void {
-    NativeBiometric.deleteCredentials({ server: NATIVE_BIOMETRIC_SERVER }).catch(() => {});
+    NativeBiometric.deleteCredentials({ server: NATIVE_BIOMETRIC_SERVER }).catch(quietly('native-biometric'));
 }

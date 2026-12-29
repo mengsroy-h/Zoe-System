@@ -1,6 +1,7 @@
 import { securityState, uiState } from './state';
 import { getServerNow } from './clock';
 import { activeElementIsInModal, activeElementIsTextField, focusFieldAsIs } from './app-calls';
+import { quietFailure } from './quiet';
 
 export const APP_TIME_ZONE = 'Asia/Phnom_Penh';
 
@@ -29,7 +30,7 @@ export function appZoneParts(ms: unknown): ZoneParts {
             if (parts.hour === '24') parts.hour = '00';
             return parts as ZoneParts;
         }
-    } catch (e) {}
+    } catch (e) { quietFailure('timezone', e); }
     const shifted = new Date(at + APP_TIME_ZONE_OFFSET_MINUTES * 60000);
     return {
         year: String(shifted.getUTCFullYear()),

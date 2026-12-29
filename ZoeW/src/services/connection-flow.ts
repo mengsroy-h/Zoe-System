@@ -6,6 +6,7 @@ import { localAuthSessionCurrent, localLogoutIntent } from '../core/local-logout
 import { loginBackendScope } from '../core/backend-scope';
 import type { BackendApp, BackendAuth, BackendDatabase, BackendPickupResetRequest, BackendQuery, BackendPickupCleanupItem, BackendQueryConstraint, BackendRecoveryNote, BackendRecoveryState, BackendScanCommitItem, BackendReference, BackendSdk, BackendSnapshot, BackendUpdateProof, BackendUpdater, BackendUser } from './backend-types';
 import type { NativeWriteRecovery } from './native-write-recovery';
+import { quietFailure } from '../core/quiet';
 
 type ConnectionLease = { current: () => boolean; onEnd: () => void };
 type OwnerScope = { app: BackendApp; auth: BackendAuth | null; epoch: number; closed: boolean; db?: BackendDatabase; recovery?: NativeWriteRecovery;
@@ -119,7 +120,7 @@ export function withConnectionOwnership<Sdk extends BackendSdk | null | undefine
         if (!row.active) return;
         row.active = false;
         streams.delete(row);
-        if (typeof row.off === 'function') { try { row.off(); } catch (e) {} }
+        if (typeof row.off === 'function') { try { row.off(); } catch (e) { quietFailure('connection-flow', e); } }
     };
     const nativeRecovery = (ownerScope: OwnerScope | null | undefined, ownedDb: BackendDatabase | null | undefined) => {
         if (sdk.__supabase || !ownerScope || !ownerScope.auth || ownerScope.auth !== firebaseState.auth || ownedDb !== firebaseState.db || !ownerScope.auth.currentUser) return null;
@@ -135,7 +136,7 @@ export function withConnectionOwnership<Sdk extends BackendSdk | null | undefine
         streams.add(row);
         try { row.off = start((...args: [Value]) => { if (row.active && current()) callback(...args); }, () => row.active && current(), () => stop(row)); }
         catch (e) { stop(row); throw e; }
-        if (!row.active && typeof row.off === 'function') { try { row.off(); } catch (e) {} }
+        if (!row.active && typeof row.off === 'function') { try { row.off(); } catch (e) { quietFailure('connection-flow', e); } }
         return () => stop(row);
     };
     return new Proxy(sdk as BackendSdk, {

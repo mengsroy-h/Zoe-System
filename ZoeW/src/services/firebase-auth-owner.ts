@@ -1,6 +1,7 @@
 import { appSessionStore, safeStoreGet, safeStoreRemove, safeStoreSet } from '../core/storage';
 import { LOGIN_TAB_ONLY_KEY } from '../core/storage-keys';
 import type { BackendAuth, BackendPersistence, BackendSdk, BackendUser, CaughtFailure } from './backend-types';
+import { quietFailure, quietly } from '../core/quiet';
 
 type FirebaseAuthSdk = BackendSdk & { readonly __authOwnershipResolved?: boolean; readonly indexedDBLocalPersistence?: BackendPersistence };
 type AuthOwner = { generation: number; tail: Promise<void>; tabOnly: boolean };
@@ -70,7 +71,7 @@ function dropSignedOutUser(authInstance: BackendAuth | null | undefined, user: (
     try {
         if (typeof user._stopProactiveRefresh === 'function') user._stopProactiveRefresh();
         authInstance.currentUser = null;
-    } catch (e) {}
+    } catch (e) { quietFailure('firebase-auth-owner', e); }
 }
 
 export function withFirebaseAuthOwnership<Sdk extends FirebaseAuthSdk | null | undefined>(sdk: Sdk): Sdk {
@@ -111,7 +112,7 @@ export function withFirebaseAuthOwnership<Sdk extends FirebaseAuthSdk | null | u
                     off();
                 }
             });
-            owner.tail = task.then(() => {}, () => {});
+            owner.tail = task.then(() => {}, quietly('firebase-auth-owner'));
             return task;
         },
         signOut(auth: BackendAuth) {

@@ -10,6 +10,7 @@ import { transactionDisconnectPending } from './tx-outcome';
 import { refreshCurrentHistoryView, scheduleHistoryViewRefresh, showToast } from '../core/app-calls';
 import type { BackendTransactionResult, CaughtFailure } from './backend-types';
 import { dropStaleRestoreMarkers } from '../domain/restore-markers';
+import { quietFailure, quietly } from '../core/quiet';
 
 type HistoryMerge = (target: ParcelRow) => ParcelRow | null | undefined;
 type HistoryFields = Record<string, unknown>;
@@ -341,8 +342,8 @@ function resumeBeepContext(ctx: AudioContext) {
 export function primeBeep() {
     try {
         const ctx = beepContext();
-        if (ctx && ctx.state === 'suspended') resumeBeepContext(ctx).catch(() => {});
-    } catch (e) {}
+        if (ctx && ctx.state === 'suspended') resumeBeepContext(ctx).catch(quietly('history-write'));
+    } catch (e) { quietFailure('history-write', e); }
 }
 
 export function playBeep() {
@@ -361,11 +362,11 @@ function playWebBeep() {
         if (ctx.state === 'suspended') {
             resumeBeepContext(ctx).then(() => {
                 if (uiState.globalAudioCtx === ctx) executeBeepSound(ctx);
-            }).catch(() => {});
+            }).catch(quietly('history-write'));
         } else if (ctx.state === 'running') {
             executeBeepSound(ctx);
         }
-    } catch (e) {}
+    } catch (e) { quietFailure('history-write', e); }
 }
 
 export function executeBeepSound(audioCtx: AudioContext) {
@@ -392,5 +393,5 @@ export function executeBeepSound(audioCtx: AudioContext) {
         oscillator.start();
         oscillator.stop(end);
         beepEnds.set(audioCtx, end);
-    } catch (e) {}
+    } catch (e) { quietFailure('history-write', e); }
 }

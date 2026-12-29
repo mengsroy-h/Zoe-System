@@ -1,4 +1,5 @@
 import { openIdbStore } from '../core/idb-store';
+import { quietFailure } from '../core/quiet';
 export type CachedDocs = { v: number; scope: string; tenant: string; cursor: number; docs: Array<[string, string, unknown, number]> };
 type RawCache = { [Field in keyof CachedDocs]?: unknown } | null | undefined;
 type SettleDone = (value: unknown) => boolean;
@@ -37,7 +38,7 @@ function docsCacheSettle(run: (done: SettleDone) => void): Promise<unknown> {
         const done = (value: unknown) => {
             if (settled) return false;
             settled = true;
-            if (timer !== null) { try { clearTimeout(timer); } catch (e) {} }
+            if (timer !== null) { try { clearTimeout(timer); } catch (e) { quietFailure('supabase-docs-cache', e); } }
             resolve(value);
             return true;
         };
@@ -73,7 +74,7 @@ function runDocsCache(mode: IDBTransactionMode, action: (store: IDBObjectStore) 
         openDocsCacheDb().then((db) => {
             if (!db) { done(null); return; }
             const finish = (value: unknown) => {
-                try { db.close(); } catch (e) {}
+                try { db.close(); } catch (e) { quietFailure('supabase-docs-cache', e); }
                 done(value);
             };
             try {

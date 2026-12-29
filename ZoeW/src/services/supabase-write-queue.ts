@@ -15,6 +15,7 @@ import type { SupabaseSync } from './supabase-sync';
 import type { WriteReply } from './supabase-journal-rpc';
 import type { PendingWrite, SbOp, SupabaseHooks, SupabaseRpc, SupabaseRules } from './supabase-types';
 import type { WriteJournalRow } from './write-journal';
+import { quietly } from '../core/quiet';
 
 type Settle = (value: unknown) => void;
 type PurgeRules = NonNullable<SupabaseRules['registryPurge']>;
@@ -57,7 +58,7 @@ export function createWriteQueue(live: LiveState, pending: PendingWrite[], hooks
 
     const waitDeps = async (w: PendingWrite) => {
         const deps = pending.filter((x) => x !== w && x.seq < w.seq && keysOverlap(x.keys, w.keys));
-        await Promise.all(deps.map((d) => (d.done as Promise<unknown>).catch(() => {})));
+        await Promise.all(deps.map((d) => (d.done as Promise<unknown>).catch(quietly('supabase-write-queue'))));
     };
 
     let writeSeq = 0;

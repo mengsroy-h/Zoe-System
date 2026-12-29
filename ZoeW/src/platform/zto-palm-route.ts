@@ -2,6 +2,7 @@ import { elapsedSince } from '../core/elapsed';
 import { appLocalStore, safeStoreGet, safeStoreSet } from '../core/storage';
 import { ztoPalmEdgeOriginFromEnv } from './zto-palm-edge-origin';
 import { documentIsHidden, onDocumentVisibilityChange } from './document-io';
+import { quietly } from '../core/quiet';
 
 export const ZTO_PALM_NETLIFY_ORIGIN = 'https://zoew.netlify.app';
 export const ZTO_PALM_EDGE_ORIGIN = ztoPalmEdgeOriginFromEnv(typeof __ZTO_PALM_EDGE_ORIGIN__ === 'string' ? __ZTO_PALM_EDGE_ORIGIN__ : '');
@@ -45,7 +46,7 @@ function watchWake(): void {
     const wake = () => {
         if (documentIsHidden()) return;
         const cached = readCached();
-        if (cached && elapsedSince(cached.at) >= ZTO_PALM_ROUTE_TTL_MS) refreshZtoPalmRoute().catch(() => {});
+        if (cached && elapsedSince(cached.at) >= ZTO_PALM_ROUTE_TTL_MS) refreshZtoPalmRoute().catch(quietly('zto-palm-route'));
     };
     onDocumentVisibilityChange(wake);
     window.addEventListener('online', wake);
@@ -129,7 +130,7 @@ function currentRouteValue(): string {
 
 export function currentZtoPalmRoute(): string {
     const cached = readCached();
-    if (!cached || elapsedSince(cached.at) >= ZTO_PALM_ROUTE_TTL_MS) refreshZtoPalmRoute().catch(() => {});
+    if (!cached || elapsedSince(cached.at) >= ZTO_PALM_ROUTE_TTL_MS) refreshZtoPalmRoute().catch(quietly('zto-palm-route'));
     return cached ? cached.route : 'netlify';
 }
 

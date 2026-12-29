@@ -7,6 +7,7 @@ import { CONFIG_QR_FORMAT_NAMES, CONFIG_QR_SCAN_WIDTH, buildReaderOptions, decod
 import { closeModal, openModalHelper } from '../ui/modal';
 import { reannounceOrShowToast, showToast } from '../ui/toast';
 import { endAppLockExcuse, noteAppLockExcuse } from '../services/app-lock-state';
+import { quietFailure } from '../core/quiet';
 
 export function isInAppBrowser() {
     return /FBAN|FBAV|Instagram|Messenger|MicroMessenger|Line\//i.test(navigator.userAgent);
@@ -28,11 +29,11 @@ export function closeConfigQrScanner() {
     configQrScanSeq++;
     securityState.configQrScanActive = false;
     if (securityState.configQrStream) {
-        try { securityState.configQrStream.getTracks().forEach((t: MediaStreamTrack) => t.stop()); } catch (e) {}
+        try { securityState.configQrStream.getTracks().forEach((t: MediaStreamTrack) => t.stop()); } catch (e) { quietFailure('config-qr', e); }
         securityState.configQrStream = null;
     }
     const video = videoElement('configQrVideo');
-    if (video) { try { video.pause(); } catch (e) {} video.srcObject = null; }
+    if (video) { try { video.pause(); } catch (e) { quietFailure('config-qr', e); } video.srcObject = null; }
     securityState.configQrReader = null;
     closeModal('configQrScanModal');
 }
@@ -61,7 +62,7 @@ export async function openConfigQrScanner() {
             video: { facingMode: 'environment' }, audio: false
         }).finally(() => endAppLockExcuse(excuse));
         if (!current()) {
-            try { stream.getTracks().forEach((t) => t.stop()); } catch (e) {}
+            try { stream.getTracks().forEach((t) => t.stop()); } catch (e) { quietFailure('config-qr', e); }
             return;
         }
         securityState.configQrStream = stream;

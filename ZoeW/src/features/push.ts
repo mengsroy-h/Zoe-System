@@ -14,6 +14,7 @@ import { shopExpiryScheduleTag } from './shop-expiry';
 import { phoneShowsNotifications } from './device-info';
 import { endAppLockExcuse, noteAppLockExcuse } from '../services/app-lock-state';
 import { dbListenerViewIsStale } from '../services/listener-health';
+import { quietFailure, quietly } from '../core/quiet';
 
 type StandaloneNavigator = Navigator & { standalone?: boolean };
 type PushNotificationsPlugin = import('@capacitor/push-notifications').PushNotificationsPlugin;
@@ -338,7 +339,7 @@ function checkNativePermission() {
         noteNativePermission(perm);
         const saved = readSaved();
         if (saved.on && uiState.pushStatus !== 'busy') setStatus(nativeOnStatus(saved));
-    }).catch(() => {});
+    }).catch(quietly('push'));
 }
 
 function settlePushUnsubscribe(token: string, op: number, reply: PushReply | null): boolean {
@@ -383,7 +384,7 @@ async function subscribeWeb(current: () => boolean): Promise<PushStatus | null> 
     if (!current()) return null;
     const wantKey = cfg.vapidPublicKey;
     if (sub && sub.options && sub.options.applicationServerKey && bytesToB64url(sub.options.applicationServerKey) !== wantKey) {
-        try { await pushStep(sub.unsubscribe(), 'Push unsubscribe timed out'); } catch (e) {}
+        try { await pushStep(sub.unsubscribe(), 'Push unsubscribe timed out'); } catch (e) { quietFailure('push', e); }
         if (!current()) return null;
         sub = null;
     }
@@ -466,7 +467,7 @@ export async function ensureNativePushListeners(PN?: PushNotificationsPlugin) {
         added.push(await plugin.addListener('pushNotificationReceived', () => { fetchNotifyFeed(true); }));
     } catch (e) {
         pushRuntime.nativeListeners = false;
-        for (const handle of added) Promise.resolve().then(() => handle?.remove?.()).catch(() => {});
+        for (const handle of added) Promise.resolve().then(() => handle?.remove?.()).catch(quietly('push'));
     }
 }
 
@@ -574,7 +575,7 @@ async function disablePushFlow(): Promise<boolean> {
                     await postPush('unsubscribe', { sub: { kind: 'web', endpoint: json.endpoint, keys: json.keys } });
                     if (!current()) return false;
                 }
-                try { await pushStep(sub.unsubscribe(), 'Push unsubscribe timed out'); } catch (e) {}
+                try { await pushStep(sub.unsubscribe(), 'Push unsubscribe timed out'); } catch (e) { quietFailure('push', e); }
             }
         } else if (support === 'native') {
             pushRuntime.nativeEnabling = false;
@@ -585,9 +586,9 @@ async function disablePushFlow(): Promise<boolean> {
             if (!current()) return false;
             const { PN } = await pushStep(loadNativePush(), 'Push plugin load timed out');
             if (!current()) return false;
-            try { await pushStep(PN.unregister(), 'Push unregister timed out'); } catch (e) {}
+            try { await pushStep(PN.unregister(), 'Push unregister timed out'); } catch (e) { quietFailure('push', e); }
         }
-    } catch (e) {}
+    } catch (e) { quietFailure('push', e); }
     if (!current()) return false;
     writeSaved({ on: false, kind: '', token: '', syncedAt: 0, schedSig: '', schedAt: 0, shop: '' });
     setStatus(offStatus(readSaved()));
@@ -605,7 +606,7 @@ export function clearDeliveredNotifications(): Promise<number> {
         return withTimeout(nav.serviceWorker.ready, PUSH_TIMEOUT_MS, 'Service worker not ready')
             .then((reg) => (reg && typeof reg.getNotifications === 'function' ? reg.getNotifications() : []))
             .then((list) => {
-                (Array.isArray(list) ? list : []).forEach((n) => { try { n.close(); } catch (e) {} });
+                (Array.isArray(list) ? list : []).forEach((n) => { try { n.close(); } catch (e) { quietFailure('push', e); } });
                 return Array.isArray(list) ? list.length : 0;
             }, () => 0);
     } catch (e) {
@@ -645,7 +646,7 @@ async function webSubscriptionForServerKey(reg: ServiceWorkerRegistration, sub: 
     if (!current()) return null;
     const haveKey = sub.options && sub.options.applicationServerKey ? bytesToB64url(sub.options.applicationServerKey) : '';
     if (!cfg || !cfg.web || !cfg.vapidPublicKey || !haveKey || haveKey === cfg.vapidPublicKey) return due ? sub : 'current';
-    try { await pushStep(sub.unsubscribe(), 'Push unsubscribe timed out'); } catch (e) {}
+    try { await pushStep(sub.unsubscribe(), 'Push unsubscribe timed out'); } catch (e) { quietFailure('push', e); }
     if (!current()) return null;
     try {
         return await pushStep(reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64urlToBytes(cfg.vapidPublicKey) }),

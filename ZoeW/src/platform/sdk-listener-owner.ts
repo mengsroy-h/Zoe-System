@@ -1,3 +1,5 @@
+import { quietFailure } from '../core/quiet';
+
 type WindowListenerCall = (this: Window, type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions) => void;
 
 export function createWithWindowListenerOwner<T>(factory: () => T) {
@@ -7,7 +9,7 @@ export function createWithWindowListenerOwner<T>(factory: () => T) {
     const remove = target && target.removeEventListener;
     const release = () => {
         owned.splice(0).forEach(({ type, listener, capture }) => {
-            try { (remove as WindowListenerCall).call(target as Window, type, listener, capture); } catch {}
+            try { (remove as WindowListenerCall).call(target as Window, type, listener, capture); } catch (e) { quietFailure('sdk-listener-owner', e); }
         });
     };
     if (!target || !add || !remove) return { value: factory(), release };

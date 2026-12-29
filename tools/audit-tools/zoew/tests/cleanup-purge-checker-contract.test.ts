@@ -8,7 +8,7 @@ import { moduleView } from '../scripts/checker-view.mjs';
 const ROOT = path.resolve(import.meta.dirname, '../../../..');
 const require = createRequire(import.meta.url);
 const { parse, walk } = require('../../static-checker-contracts.cjs');
-const cleanup = moduleView(fs.readFileSync(path.join(ROOT, 'ZoeW/src/domain/cleanup.ts'), 'utf8'), 'src/domain/cleanup.ts');
+const cleanup = moduleView(fs.readFileSync(path.join(ROOT, 'ZoeW/src/domain/trash-purge.ts'), 'utf8'), 'src/domain/trash-purge.ts');
 const fn = parse(cleanup).body.find((node: any) => node.type === 'FunctionDeclaration' && node.id.name === 'runAutomaticDeletedCleanup');
 const purgeBody = cleanup.slice(fn.start, fn.end);
 const current = parse(cleanup).body.find((node: any) => node.type === 'FunctionDeclaration' && node.id.name === 'deletedCleanupCurrent');

@@ -14,6 +14,7 @@ import { dbOp } from './network';
 import { txReadServerValue, txRestUrl } from './tx-outcome';
 import type { BackendAuth, BackendDatabase, BackendSdk } from './backend-types';
 import { dbListenerViewIsStale } from './listener-health';
+import { quietFailure } from '../core/quiet';
 
 type EvidenceFields = Record<string, unknown> & { id?: unknown; phase?: unknown; birth?: number; deletedAt?: number; trashId?: unknown; registryKey?: unknown };
 type EvidenceDoc = { r?: unknown; k: string; v: EvidenceFields };
@@ -60,7 +61,7 @@ function loadEvidenceCursors(owner: EvidenceOwner) {
         if (stored?.v === 1 && stored.scope === owner.scope && stored.uid === owner.uid && stored.roots && typeof stored.roots === 'object') {
             for (const { root } of EVIDENCE_ROOTS) if (isValidKey(stored.roots[root])) cursors[root] = stored.roots[root];
         }
-    } catch (e) {}
+    } catch (e) { quietFailure('evidence-retention', e); }
     return cursors;
 }
 
@@ -204,8 +205,7 @@ export async function runEvidenceRetentionSweep() {
                 }
                 removed += await retireEvidence(owner, root, candidates, clock);
                 checkpointEvidence(owner, root, page.after);
-            } catch (error) {
-            }
+            } catch (error) { quietFailure('evidence-retention', error); }
         }
     } finally {
         evidenceSweep.running = false;

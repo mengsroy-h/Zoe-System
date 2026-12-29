@@ -66,6 +66,7 @@ import { listenPinHashChanges } from '../../features/pin-change';
 import { setupPalmSignOutbox } from '../../features/palm-sign-outbox';
 import { resumeInterruptedCleanups } from '../../domain/cleanup-recovery';
 import { prefetchLaterScreens } from '../later-screens';
+import { quietly } from '../../core/quiet';
 
 export function bootApplication(scope: LifecycleScope): void {
     bootShell(scope);
@@ -131,7 +132,7 @@ function bootShell(scope: LifecycleScope): void {
         renderZtoSyncViews();
         scheduleZtoStatusSweep();
         refreshZtoPalmSession();
-    }, () => {});
+    }, quietly('boot'));
 
     setupNativeShell(scope);
     setupWebBack(scope);
@@ -146,7 +147,7 @@ function registerServiceWorker(scope: LifecycleScope): void {
             if ((navigator.onLine as boolean) === false) return;
             if (elapsedSince(lastSwUpdateAt) < SW_UPDATE_MIN_GAP_MS) return;
             lastSwUpdateAt = Date.now();
-            reg.update().catch(() => {});
+            reg.update().catch(quietly('boot'));
         };
         scope.listen(document, 'visibilitychange', () => {
             if (document.visibilityState === 'visible') throttledSwUpdate();
@@ -154,7 +155,7 @@ function registerServiceWorker(scope: LifecycleScope): void {
         scope.listen(window, 'focus', throttledSwUpdate);
         scope.listen(window, 'online', throttledSwUpdate);
         scope.every(30 * 60 * 1000, throttledSwUpdate);
-    }).catch(() => {});
+    }).catch(quietly('boot'));
 
     scope.listen(navigator.serviceWorker, 'message', (event: MessageEvent) => handleServiceWorkerMessage(event.data));
 
@@ -168,7 +169,7 @@ function registerServiceWorker(scope: LifecycleScope): void {
 function startCoreServices(): void {
     oncePerPage('core-services', () => {
         if (window.ZoeErrors) ZoeErrors.init('zoew', 'zoew@' + APP_VERSION);
-        if (window.ZoeLicense) window.ZoeLicense.syncServerTime().catch(() => {});
+        if (window.ZoeLicense) window.ZoeLicense.syncServerTime().catch(quietly('boot'));
         applySetupLinkFromUrl();
         initFirebase();
         initNotifications();

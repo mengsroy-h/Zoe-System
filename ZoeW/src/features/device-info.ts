@@ -1,6 +1,7 @@
 import { uiState } from '../core/state';
 import { isNativeAndroid } from '../platform/native';
 import { withTimeout } from '../services/network';
+import { quietFailure } from '../core/quiet';
 type WebDeviceHints = { model?: unknown; platform?: unknown; platformVersion?: unknown } | null | undefined;
 type BrowserNavigator = Navigator & { userAgentData?: { platform?: unknown; getHighEntropyValues?: (names: string[]) => Promise<WebDeviceHints> } };
 interface DevicePlugin {
@@ -104,7 +105,7 @@ async function webDeviceInfo(): Promise<{ model: string; platform: string }> {
             if (hintModel) model = hintModel;
             if (hintPlatform === 'Android' && /^\d+$/.test(major)) platform = 'Android ' + major;
             else if (hintPlatform && !platform) platform = hintPlatform;
-        } catch (e) {}
+        } catch (e) { quietFailure('device-info', e); }
     }
     return { model: model, platform: platform };
 }
@@ -198,7 +199,7 @@ export function loadDeviceInfo(): Promise<DeviceInfo> {
                 model = native.model;
                 platform = native.platform;
                 if (native.serial) { serial = native.serial; serialKind = 'android-id'; }
-            } catch (e) {}
+            } catch (e) { quietFailure('device-info', e); }
         }
         if (!model && !platform) {
             const web = await webDeviceInfo();

@@ -10,6 +10,7 @@ import type { DeletedParcelRow } from './parcel';
 import { settleLockWithin, LOCK_STALL_RELEASE_MS } from '../services/network';
 import { resumeInterruptedCleanups } from '../core/app-calls';
 import { cleanupPartialTrashId } from './cleanup-row';
+import { quietFailure, quietly } from '../core/quiet';
 
 export const cleanupInFlight = new Set<string>();
 
@@ -78,9 +79,9 @@ export function readCleanupJournal(): CleanupJournalEntry[] {
                 if (entry && typeof entry === 'object' && typeof entry.id === 'string' && typeof entry.scope === 'string' && !!entry.scope
                     && typeof entry.actorUid === 'string' && !!entry.actorUid && entry.trashItem && typeof entry.trashItem.id === 'string' && /^[a-zA-Z0-9_-]+$/.test(entry.trashItem.id)
                     && cleanupJournalEntryKey(entry) === key) entries.push(entry);
-            } catch (error) {}
+            } catch (error) { quietFailure('cleanup-journal', error); }
         }
-    } catch (error) {}
+    } catch (error) { quietFailure('cleanup-journal', error); }
     return entries;
 }
 
@@ -194,8 +195,8 @@ export function markCleanupJournalLive(trashId: string | null | undefined, opera
         try {
             const held = new Promise<void>((resolve) => { release = resolve; });
             const granted = locks.request(CLEANUP_LIVE_LOCK_PREFIX + trashId, () => held);
-            settled = Promise.resolve(granted).then(() => {}, () => {});
-        } catch (e) {}
+            settled = Promise.resolve(granted).then(() => {}, quietly('cleanup-journal'));
+        } catch (e) { quietFailure('cleanup-journal', e); }
     }
     const liveOwner: CleanupJournalOwner = { release, settled, db: firebaseState.db, generation: firebaseState.authGeneration, operations: new Set(operation ? [operation] : []) };
     cleanupJournalLive.set(trashId, liveOwner);

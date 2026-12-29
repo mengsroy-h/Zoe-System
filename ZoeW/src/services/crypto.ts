@@ -3,6 +3,7 @@ import { LOOKUP_KEY_DB_NAME } from '../core/storage-keys';
 import { appLocalStore, safeStoreGet } from '../core/storage';
 import { openIdbStore } from '../core/idb-store';
 import { appLockShouldArm, appLockUnlockedThisSession } from './app-lock-state';
+import { quietFailure } from '../core/quiet';
 
 export async function hashPin(pin: string) {
     const enc = new TextEncoder();
@@ -71,7 +72,7 @@ export function lookupKeyDbRun(mode: IDBTransactionMode, action: (store: IDBObje
         openLookupKeyDb().then((db) => {
             if (!db) { done(null); return; }
             const finish = (value: unknown) => {
-                try { db.close(); } catch (e) { }
+                try { db.close(); } catch (e) { quietFailure('crypto', e); }
                 done(value);
             };
             try {

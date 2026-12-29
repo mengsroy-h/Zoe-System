@@ -28,6 +28,7 @@ import { deductCleanupRevenue, settleCleanupDeduction, runCleanupLedgerKeySweep 
 import { restoreClaimedItemToScanHistory, awaitReturnedItem, prepareCleanupTrashGeneration, claimCleanupTrashSlot, trashSendTracker, prepareCleanupClaim } from './cleanup-trash-slot';
 import { runAutomaticDeletedCleanup } from './trash-purge';
 import { cleanupAdmissionMatches, cleanupPartialTrashId, cleanupScanDateOf, cleanupReadFailureTransient } from './cleanup-row';
+import { quietFailure, quietly } from '../core/quiet';
 export { trashRetentionMs } from './trash-reason';
 export * from './cleanup-types';
 export * from './cleanup-row';
@@ -137,7 +138,7 @@ export async function claimAndCleanupItem(id: string, reason: string, opts?: Cle
     if (rowOperationActive(dataState.scanHistory.find(item => item.id === id))) return;
     if (reason === 'close' && collectedSettleHeld(id)) return;
     let journalFull = false;
-    try { journalFull = cleanupInFlight.size + readCleanupJournal().length >= CLEANUP_JOURNAL_MAX; } catch (journalErr) {}
+    try { journalFull = cleanupInFlight.size + readCleanupJournal().length >= CLEANUP_JOURNAL_MAX; } catch (journalErr) { quietFailure('cleanup', journalErr); }
     if (journalFull) return;
     const cleanupMode = reason === 'close' ? getShopZtoTrashMode() : getManualZtoTrashMode();
     if (!cleanupMode) return;
@@ -147,7 +148,7 @@ export async function claimAndCleanupItem(id: string, reason: string, opts?: Cle
     const cleanupGeneration = firebaseState.authGeneration;
     const cleanupIsCurrent = () => trashGenerationOwnerCurrent(generationOwner) && firebaseState.db === cleanupDb && firebaseState.authGeneration === cleanupGeneration;
     const noteCleanupSessionSwitch = (step: string, trashId: string | null | undefined) => {
-        if (trashId && operation) { try { patchCleanupJournalEntry(trashId, { switchReported: true }, preparedEntry?.trashItem, operation.scope); } catch (journalErr) {} }
+        if (trashId && operation) { try { patchCleanupJournalEntry(trashId, { switchReported: true }, preparedEntry?.trashItem, operation.scope); } catch (journalErr) { quietFailure('cleanup', journalErr); } }
         if (window.ZoeErrors && ZoeErrors) ZoeErrors.capture(new Error('Cleanup stopped after a database switch'), { zone: 'money', context: 'claimAndCleanupItem session switch ' + step, itemId: id, reason });
     };
 
@@ -330,7 +331,7 @@ export async function claimAndCleanupItem(id: string, reason: string, opts?: Cle
         if (preparedEntry) { trashItem.id = preparedEntry.trashItem.id; trashItem.deletedAt = preparedEntry.trashItem.deletedAt; trashItem.trashGeneration = preparedEntry.trashItem.trashGeneration; }
         stampTrashPolicy(trashItem, preparedEntry?.trashItem.trashMode || cleanupMode);
 
-        try { markCleanupJournalLive(trashItem.id, operation); } catch (liveErr) {}
+        try { markCleanupJournalLive(trashItem.id, operation); } catch (liveErr) { quietFailure('cleanup', liveErr); }
         try {
             noteCleanupJournalEntry({
                 id: id,
@@ -374,7 +375,7 @@ export async function claimAndCleanupItem(id: string, reason: string, opts?: Cle
 
                 try {
                     await restoreClaimedItemToScanHistory(id, claimedWhole, claimedPartial);
-                    try { clearCleanupJournalEntry(trashItem.id, trashItem); } catch (journalErr) {}
+                    try { clearCleanupJournalEntry(trashItem.id, trashItem); } catch (journalErr) { quietFailure('cleanup', journalErr); }
                 } catch (restoreErr) {
                     if (awaitReturnedItem(restoreErr as CleanupFailure, trashItem, cleanupIsCurrent, () => {}, 'claimAndCleanupItem')) return;
                     console.error('Failed to restore item to scan history after trash write failure for', id, restoreErr);
@@ -390,11 +391,11 @@ export async function claimAndCleanupItem(id: string, reason: string, opts?: Cle
             if (trashElsewhere) {
                 const dupIdx = dataState.deletedItems.findIndex(i => i.id === trashItem.id);
                 if (dupIdx !== -1) dataState.deletedItems.splice(dupIdx, 1);
-                try { clearCleanupJournalEntry(trashItem.id, trashItem); } catch (journalErr) {}
+                try { clearCleanupJournalEntry(trashItem.id, trashItem); } catch (journalErr) { quietFailure('cleanup', journalErr); }
                 return;
             }
             if (!revenuePending) {
-                try { clearCleanupJournalEntry(trashItem.id, trashItem); } catch (journalErr) {}
+                try { clearCleanupJournalEntry(trashItem.id, trashItem); } catch (journalErr) { quietFailure('cleanup', journalErr); }
                 return;
             }
             const revenue = { scanDate: revenueScanDate, cod: revenueCod, dod: revenueDod, count: revenueCount };
@@ -404,7 +405,7 @@ export async function claimAndCleanupItem(id: string, reason: string, opts?: Cle
                 return;
             }
             if (deduction === 'deducted') {
-                try { markCleanupJournalStage(trashItem.id, CLEANUP_STAGE_FLIP, trashItem); } catch (journalErr) {}
+                try { markCleanupJournalStage(trashItem.id, CLEANUP_STAGE_FLIP, trashItem); } catch (journalErr) { quietFailure('cleanup', journalErr); }
                 const settled = await settleCleanupDeduction(id, trashItem, revenue, false);
                 if (!settled) return;
             } else {
@@ -413,9 +414,9 @@ export async function claimAndCleanupItem(id: string, reason: string, opts?: Cle
                 showToast('⏳ ការសម្អាតបានរក្សាទុក — ស្ថិតិប្រាក់នឹង Sync ស្វ័យប្រវត្តិ។');
                 return;
             }
-            try { clearCleanupJournalEntry(trashItem.id, trashItem); } catch (journalErr) {}
+            try { clearCleanupJournalEntry(trashItem.id, trashItem); } catch (journalErr) { quietFailure('cleanup', journalErr); }
         } finally {
-            try { releaseCleanupOperation(null, operation); } catch (liveErr) {}
+            try { releaseCleanupOperation(null, operation); } catch (liveErr) { quietFailure('cleanup', liveErr); }
         }
     };
     const finishDurableCleanup = async (result: BackendTransactionResult<ParcelRow>) => {
@@ -520,5 +521,5 @@ export function runScheduledCleanup() {
     resumePickupIntents();
     void runEvidenceRetentionSweep();
     const claimsDb = firebaseState.db;
-    void sweepScanRowClaims(firebaseState.fb, claimsDb, () => cleanupClockIsTrustworthy() && !shopScopePending() && firebaseState.db === claimsDb).catch(() => {});
+    void sweepScanRowClaims(firebaseState.fb, claimsDb, () => cleanupClockIsTrustworthy() && !shopScopePending() && firebaseState.db === claimsDb).catch(quietly('cleanup'));
 }

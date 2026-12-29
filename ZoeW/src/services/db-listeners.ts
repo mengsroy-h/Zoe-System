@@ -19,6 +19,7 @@ import { rawSnapshotToItemList } from '../domain/snapshot-rows';
 import { invalidateStaleNotifyViews, refreshNotifyRemovedView, renderRecentlyDeleted, liveSuccessCount, refreshLiveToasts, showToast } from '../core/app-calls';
 import type { BackendDatabase, BackendReference, BackendSdk } from './backend-types';
 import { runAutomaticDeletedCleanup } from '../domain/trash-purge';
+import { quietFailure } from '../core/quiet';
 export { anyDbListenerViewIsStale, dbListenerViewIsStale, emptyViewMessage, viewCountText, viewIsMeasurable } from './listener-health';
 
 export const dbListenerReportedFailures = new Set();
@@ -49,7 +50,7 @@ function dailyQueriesSupported(sdk: BackendSdk | null) {
 }
 
 function dropDailyListeners(offs: Array<() => void>) {
-    offs.splice(0).forEach((off) => { try { off(); } catch (e) {} });
+    offs.splice(0).forEach((off) => { try { off(); } catch (e) { quietFailure('db-listeners', e); } });
 }
 
 function applyDailyView(kind: DailyKind, keepRecent = false) {
@@ -172,7 +173,7 @@ export function detachDatabaseListeners() {
     firebaseState.dailyArchiveFailedAt = 0;
     if (!firebaseState.fb) return;
     [firebaseState.dbRefDailyRevenue, firebaseState.dbRefMonthlyRevenue, firebaseState.dbRefDailyPickup, firebaseState.dbRefDailyCollected, firebaseState.dbRefHistory, firebaseState.dbRefDeleted, firebaseState.dbRefExchangeRate]
-        .forEach((ref) => { if (ref) { try { (firebaseState.fb as BackendSdk).off(ref); } catch (e) {} } });
+        .forEach((ref) => { if (ref) { try { (firebaseState.fb as BackendSdk).off(ref); } catch (e) { quietFailure('db-listeners', e); } } });
 }
 
 export function clearDbListenerRecovery() {
@@ -303,13 +304,13 @@ export function initDatabaseListeners() {
             if (val && !isNaN(val)) {
                 dataState.exchangeRateObservedVersion++;
                 dataState.exchangeRateRiel = parseParcelNumber(val);
-                try { (appLocalStore as Storage).setItem('zoew_exchange_rate', dataState.exchangeRateRiel as unknown as string); } catch (e) {}
+                try { (appLocalStore as Storage).setItem('zoew_exchange_rate', dataState.exchangeRateRiel as unknown as string); } catch (e) { quietFailure('db-listeners', e); }
                 noteDbListenerAlive('exchangeRate');
                 debouncedRenderAfterHistorySync();
             } else if (val === null || val === undefined) {
                 dataState.exchangeRateObservedVersion++;
                 dataState.exchangeRateRiel = 4100;
-                try { (appLocalStore as Storage).removeItem('zoew_exchange_rate'); } catch (e) {}
+                try { (appLocalStore as Storage).removeItem('zoew_exchange_rate'); } catch (e) { quietFailure('db-listeners', e); }
                 noteDbListenerAlive('exchangeRate');
                 debouncedRenderAfterHistorySync();
             } else {

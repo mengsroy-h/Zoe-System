@@ -10,6 +10,7 @@ import { resolveNativeApiUrl, ztoIdentityTargetTrusted } from '../platform/nativ
 import { decryptLookupSecret } from './crypto';
 import type { LookupConfig, LookupReply, MaybeLookupConfig, PalmAccount } from './lookup-types';
 import { scheduleZtoFinalMarks } from '../core/app-calls';
+import { quietly } from '../core/quiet';
 
 export const PALM_KEY_REFUSED_TEXT = 'Server មិនទទួលសោភ្ជាប់ ZoeW របស់ទូរស័ព្ទនេះ។ បើក ☰ ➜ API ស្វែងរកអតិថិជន ➜ 🔐 ZTO ហើយវាយ «🔑 សោភ្ជាប់ ZoeW» ម្ដងទៀត។';
 
@@ -91,7 +92,7 @@ export async function headersFor(cfg: LookupConfig) {
     const [headers]: [Record<string, string>, unknown] = await Promise.all([buildLookupRequestHeaders(cfg), addZtoIdentityHeader(cfg, identityHeaders)]);
     const secret = slot && typeof cfg.headerName === 'string' ? headers[cfg.headerName] : '';
     if (slot && typeof secret === 'string' && secret && securityState.lookupSecretKey === slot.key && palmSignConnectionKeyNow(cfg) === undefined) {
-        void rememberConnectionSecret(slot, secret).catch(() => {});
+        void rememberConnectionSecret(slot, secret).catch(quietly('palm-sign-transport'));
     }
     return { ...headers, ...identityHeaders };
 }
@@ -161,7 +162,7 @@ export function recordPalmSignResult(...args: Parameters<typeof recordSigned>) {
     const barcode = item?.barcodes?.find((row) => row.code === code);
     const identity = expectedIdentity ?? (barcode ? barcodeSignIdentity(item, barcode) : undefined);
     const result = owner.tail.then(() => recordSigned(itemId, code, current, identity, signedAt, ownSign));
-    owner.tail = result.then(() => {}, () => {});
+    owner.tail = result.then(() => {}, quietly('palm-sign-transport'));
     return result;
 }
 

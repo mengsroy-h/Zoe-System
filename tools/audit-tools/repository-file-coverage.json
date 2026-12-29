@@ -6970,6 +6970,12 @@
     },
     "tools/audit-tools/zoew/tests/lazy-screens.test.tsx": {
       "policy": "zoew-self-verification"
+    },
+    "ZoeW/src/core/quiet.ts": {
+      "policy": "zoew-app"
+    },
+    "tools/audit-tools/zoew/tests/quiet-failure.test.ts": {
+      "policy": "zoew-self-verification"
     }
   }
 }

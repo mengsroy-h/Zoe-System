@@ -1,3 +1,5 @@
+import { quietFailure } from './quiet';
+
 export type Listener = () => void;
 
 export interface StoreMeta {
@@ -36,7 +38,7 @@ export function createStore<T extends object>(name: string, initial: T): T & Sto
     const notify = () => {
         queued = false;
         for (const fn of [...listeners]) {
-            try { fn(); } catch (e) { }
+            try { fn(); } catch (e) { quietFailure('store', e); }
         }
     };
     const bump = () => {
@@ -64,7 +66,7 @@ export function createStore<T extends object>(name: string, initial: T): T & Sto
             (obj as never as Record<PropertyKey, unknown>)[prop] = value;
             if (!Object.is(prev, value)) {
                 if (quiet && quiet.has(prop)) {
-                    if (quietChange) { try { quietChange(); } catch (e) { } }
+                    if (quietChange) { try { quietChange(); } catch (e) { quietFailure('store', e); } }
                     return true;
                 }
                 bump();

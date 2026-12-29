@@ -7,6 +7,7 @@ import { fetchWithTimeout, linkIsFrugal } from '../services/network';
 import { ZTO_BARCODE_RE, ztoBarcodeShapeIsValid } from '../services/scan-formats';
 import { lookupApiIsZto, lookupApiIsPalm, getLookupApiConfig } from '../services/lookup-mode';
 import type { MaybeLookupConfig } from '../services/lookup-types';
+import { quietly } from '../core/quiet';
 export { safeLookupReason, lookupApiIsZto, lookupApiIsPalm } from '../services/lookup-mode';
 
 export { ZTO_BARCODE_RE, ztoBarcodeShapeIsValid };
@@ -122,7 +123,7 @@ export function warmZtoLookupProxyIfConfigured(cfg: MaybeLookupConfig) {
     lookupState.ztoWarmupAt = Date.now();
     lookupState.ztoWarmupInFlight = true;
     fetchWithTimeout(target, { method: 'OPTIONS', cache: 'no-store', credentials: 'same-origin' }, ZTO_WARMUP_TIMEOUT_MS, 'ZTO warmup timed out')
-        .catch(() => {})
+        .catch(quietly('customer-table-prefetch'))
         .finally(() => { lookupState.ztoWarmupInFlight = false; });
     return true;
 }

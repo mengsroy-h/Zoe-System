@@ -26,6 +26,7 @@ import type { DeletedParcelRow, ParcelBarcode, ParcelRow } from '../domain/parce
 import type { CollectedAmountView, LedgerBucketView, LedgerTotals } from '../domain/statistics';
 import type { LedgerMap } from '../domain/ledger';
 import { barcodeRegistryKey } from '../domain/barcode-key';
+import { quietFailure, quietly } from '../core/quiet';
 
 type RecoveryOwner = { db: BackendDatabase; sdk: BackendSdk; auth: number; scope: string; active: boolean; again?: boolean };
 type HeldRow = DeletedParcelRow | null | undefined;
@@ -147,7 +148,7 @@ function scanRefused(error: unknown) {
 
 function scanHeld(handle: PendingScanHandle, definitive = true) {
     attemptOutcomes.set(handle.record.id, definitive ? 'held' : 'retry');
-    try { notePendingScan(handle, 'hold'); } catch (e) {}
+    try { notePendingScan(handle, 'hold'); } catch (e) { quietFailure('scan-operation', e); }
     return false;
 }
 
@@ -548,7 +549,7 @@ export async function saveScanOperation(handle: PendingScanHandle, phone: string
         let operation: unknown;
         try { operation = await reading; }
         catch (error) {
-            if (claiming) void claiming.then(claim => releaseScanRowClaim(handle.sdk, handle.db, claim, releaseCurrent), () => {});
+            if (claiming) void claiming.then(claim => releaseScanRowClaim(handle.sdk, handle.db, claim, releaseCurrent), quietly('scan-operation'));
             throw error;
         }
         rowClaim = claiming ? await claiming : null;
@@ -710,9 +711,9 @@ export async function resumePendingScanOperations() {
         }
     };
     try {
-        if (!createScanEvidenceJournal(appLocalStore, 2).list(scope).every(handled)) await withTimeout(nativeRecoveryRound(owner.db), DB_OP_TIMEOUT_MS, 'Write recovery still running').catch(() => {});
+        if (!createScanEvidenceJournal(appLocalStore, 2).list(scope).every(handled)) await withTimeout(nativeRecoveryRound(owner.db), DB_OP_TIMEOUT_MS, 'Write recovery still running').catch(quietly('scan-operation'));
         await dbOp(run());
-    } catch (e) {}
+    } catch (e) { quietFailure('scan-operation', e); }
     finally {
         owner.active = false;
         if (recoveryOwner === owner) recoveryOwner = null;

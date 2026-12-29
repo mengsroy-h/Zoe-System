@@ -5,6 +5,7 @@ import { txDisconnectResolving } from './tx-disconnect';
 import { SbNetworkError, describe, toCanonical, exportVal, cloneCanonical, firebaseLikeError, disconnectError, newOpId, delay, SbSnapshot, opDocKeys } from './supabase-rtdb-nodes';
 import { sbReplayRefusalProvesUnsent } from './supabase-refusals';
 import { SB_TX_MAX_RETRIES, SB_OP_REPLAY_SAFE_MS } from './supabase-limits';
+import { quietly } from '../core/quiet';
 
 type JournalRow = { opId: string; stage?: string; uncertain?: boolean };
 type LedgerIntent = WriteJournalIntent;
@@ -90,7 +91,7 @@ export function runTransaction(view: TransactionView, tools: TransactionTools, r
                 const planned = toCanonical((ledgerRules as NonNullable<TransactionTools['ledgerRules']>).update(exportVal(cloneCanonical(held)), updateFn.connectionIntent as LedgerIntent), describe(path));
                 gate.opId = newOpId();
                 early = Promise.resolve(holdWrite(gate.opId));
-                early.catch(() => {});
+                early.catch(quietly('supabase-transaction'));
                 queueDelta(txScope, txTopic, gate.opId, { k: 'cas', p: path, x: held, v: planned }, updateFn.connectionIntent as LedgerIntent);
             }
             await waitDeps(gate);

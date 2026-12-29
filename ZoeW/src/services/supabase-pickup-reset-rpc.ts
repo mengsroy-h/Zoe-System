@@ -2,6 +2,7 @@ import type { PickupResetAppliedReceipt, PickupResetCas, pickupResetBoundReceipt
 import type { SupabaseReplyDoc as ReplyDoc, SupabaseRpc, SupabaseSessionView } from './supabase-types';
 import type { PendingWrite, SbNode, SbOp } from './supabase-types';
 import { SbNetworkError, SbRpcError, describe, toCanonical, canonicalJson, cloneCanonical, firebaseLikeError, SbSnapshot, opDocKeys } from './supabase-rtdb-nodes';
+import { quietFailure } from '../core/quiet';
 
 type ResetGate = { seq: number; since: number; keys: string[]; ops: SbOp[]; overlay: boolean; scope: string | null; topic: string; done?: Promise<void> };
 
@@ -78,7 +79,7 @@ export function createPickupResetRpc(db: object, view: SupabaseSessionView, tool
             try {
                 const value = toCanonical(res.value, describe(cas.operation.p));
                 if (canonicalJson(value) === canonicalJson(res.value)) return { committed: false, value };
-            } catch (error) {}
+            } catch (error) { quietFailure('supabase-pickup-reset-rpc', error); }
             return null;
         }
         if (res.ok !== true || res.conflict === true || !applied) return null;

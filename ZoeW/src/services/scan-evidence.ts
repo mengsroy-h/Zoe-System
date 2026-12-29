@@ -1,4 +1,5 @@
 import { scanImportProofValid, type ScanImportProof } from './scan-import-proof';
+import { quietFailure } from '../core/quiet';
 
 export const SCAN_EVIDENCE_PREFIX = 'zoew_scan_evidence_v1:';
 export const SCAN_EVIDENCE_V2_PREFIX = 'zoew_scan_evidence_v2:';
@@ -129,7 +130,7 @@ export function createScanEvidenceJournal(storage: Storage | null | undefined, v
             for (const key of saved) (storage as Storage).removeItem(key);
             if (keys().some((key) => key.startsWith(base) && key !== base + 'terminal')) return;
             (storage as Storage).removeItem(base + 'terminal');
-        } catch (e) {}
+        } catch (e) { quietFailure('scan-evidence', e); }
     };
     return {
         prepare(scope: string, payload: ScanEvidencePayload): ScanEvidenceRecord {
@@ -194,7 +195,7 @@ export function createScanEvidenceJournal(storage: Storage | null | undefined, v
         discard(handle: ScanEvidenceHandle) {
             const base = scopePrefix(handle.scope) + handle.id + ':';
             if (!textOf(handle.id, 128) || handle.id.includes(':')) throw failure('Scan evidence identity invalid');
-            try { for (const key of keys().filter((key) => key.startsWith(base))) (storage as Storage).removeItem(key); } catch (e) {}
+            try { for (const key of keys().filter((key) => key.startsWith(base))) (storage as Storage).removeItem(key); } catch (e) { quietFailure('scan-evidence', e); }
             return !keys().some((key) => key.startsWith(base));
         }
     };

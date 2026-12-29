@@ -30,6 +30,7 @@ import { lookupApiIsPalm, lookupApiIsZto, safeLookupReason, getLookupApiConfig }
 import type { BackendAccount, BackendAuth } from '../services/backend-types';
 import type { LookupConfig } from '../services/lookup-types';
 import { dbListenerViewIsStale, DB_LIVENESS_PROBE_TIMEOUT_MS } from '../services/listener-health';
+import { quietFailure } from '../core/quiet';
 type UpstreamAnswers = NonNullable<UpstreamScan>;
 type UpstreamScan = { count?: unknown; avgMs?: unknown; lastMs?: unknown; timeouts?: unknown } | null | undefined;
 type UpstreamSides<Side> = { palm?: Side; argus?: Side } | null;
@@ -52,7 +53,7 @@ export const SHEET_SCRIPT_VERSION_EXPECTED = 3;
 export function healthBackendKind() {
     const saved = safeStoreGet(appLocalStore, 'zoew_firebase_config');
     if (!saved) return 'none';
-    try { return isSupabaseConfig(JSON.parse(saved)) ? 'supabase' : 'firebase'; } catch (e) {}
+    try { return isSupabaseConfig(JSON.parse(saved)) ? 'supabase' : 'firebase'; } catch (e) { quietFailure('health-check', e); }
     return viewState.backendKind === 'supabase' ? 'supabase' : 'firebase';
 }
 
@@ -279,7 +280,7 @@ export function healthStorageWritable(store: Storage | null) {
         store.removeItem(key);
         return store.getItem(key) === null;
     } catch (e) { return false; }
-    finally { if (started) { try { store.removeItem(key); } catch (e) {} } }
+    finally { if (started) { try { store.removeItem(key); } catch (e) { quietFailure('health-check', e); } } }
 }
 
 export function healthStorageRow() {

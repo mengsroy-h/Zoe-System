@@ -17,6 +17,7 @@ import { captureConnectionOperation } from '../services/connection-flow';
 import { cleanupHistoryForRecovery } from './cleanup-collected';
 import { cleanupTrashLifecycleMatches, cleanupTrashCodes, cleanupBarcodesBackInHistory, cleanupScanDateOf, cleanupEventAt, cleanupEventAmounts, cleanupReadFailureTransient } from './cleanup-row';
 import { dbListenerViewIsStale } from '../services/listener-health';
+import { quietFailure } from '../core/quiet';
 
 export const CLEANUP_NO_PRIOR: CleanupLedgerPrior = { d: [], m: [] };
 
@@ -68,7 +69,7 @@ async function anchorCleanupLedger(api: BackendSdk, anchorDb: BackendDatabase, d
     };
     try {
         await dbOp(api.runTransaction(ref, update));
-    } catch (e) {}
+    } catch (e) { quietFailure('cleanup-ledger', e); }
 }
 
 export async function cleanupLedgerPrior(scanDate: string): Promise<CleanupLedgerPrior> {
@@ -219,7 +220,7 @@ export function runCleanupLedgerKeySweep() {
     const now = bounds.lowerMs;
     const days = dataState.dailyRevenueData && typeof dataState.dailyRevenueData === 'object' ? dataState.dailyRevenueData : {};
     let journaled: string[] = [];
-    try { journaled = readCleanupJournal().map((e) => e.trashItem.id); } catch (journalErr) {}
+    try { journaled = readCleanupJournal().map((e) => e.trashItem.id); } catch (journalErr) { quietFailure('cleanup-ledger', journalErr); }
     let started = 0;
     for (const item of dataState.deletedItems) {
         if (started >= CLEANUP_KEY_SWEEP_BATCH) return;

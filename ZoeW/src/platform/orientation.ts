@@ -1,4 +1,5 @@
 import { isAndroidDevice, isNativeAndroid } from './native';
+import { quietFailure, quietly } from '../core/quiet';
 
 export const TABLET_MIN_WIDTH_PX = 600;
 
@@ -31,6 +32,6 @@ export function applyOrientationLock(): void {
     if (!orientation || typeof orientation.lock !== 'function') return;
     orientationRequested = wanted;
     try {
-        Promise.resolve(orientation.lock(wanted)).catch(() => {});
-    } catch {}
+        Promise.resolve(orientation.lock(wanted)).catch(quietly('orientation'));
+    } catch (e) { quietFailure('orientation', e); }
 }

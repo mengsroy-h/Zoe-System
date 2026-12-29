@@ -22,6 +22,7 @@ import type { BackendSdk, BackendUser } from '../services/backend-types';
 import type { LogoutIntentCapture } from '../core/local-logout-intent';
 import { LOCAL_LOGOUT_UNPERSISTED_TOAST } from '../core/text';
 import { applyCurrentFilter, checkPinAndOpenConfig, clearCustomerDataTableCache, renderRecentlyDeleted, proceedAfterLogin } from '../core/app-calls';
+import { quietFailure } from '../core/quiet';
 
 type InitialLogoutIntent = { scope: string; config: string | null; captured: LogoutIntentCapture };
 type AcceptedLogoutIntent = { user: BackendUser; scope: string; current: () => boolean };
@@ -55,7 +56,7 @@ export async function attemptAuthStorageRecovery(isCurrent = () => true, keepSig
                 }))
             ), AUTH_STORAGE_CEILING_MS, 'Sign-in storage stalled');
         }
-    } catch (e) {}
+    } catch (e) { quietFailure('auth', e); }
     if (isCurrent()) window.location.reload();
 }
 
@@ -84,7 +85,7 @@ export function setupAuthListener() {
     viewState.loginBusy = false;
 
     if (firebaseState.authUnsubscribe) {
-        try { firebaseState.authUnsubscribe(); } catch (e) {}
+        try { firebaseState.authUnsubscribe(); } catch (e) { quietFailure('auth', e); }
         firebaseState.authUnsubscribe = null;
     }
     if (firebaseState.authRecoveryTimeout) {

@@ -14,6 +14,7 @@ import { noteZtoPalmSessionRejected } from './zto-palm-login';
 import { lookupApiIsPalm, lookupApiIsZto, getLookupApiConfig } from '../services/lookup-mode';
 import type { BackendDatabase } from '../services/backend-types';
 import type { ParcelRow } from '../domain/parcel';
+import { quietFailure, quietly } from '../core/quiet';
 
 type OriginView = Pick<ParcelRow, 'origins'> | null | undefined;
 type OldestFirst = { readonly size: number; keys(): Iterator<string>; delete(key: string): unknown };
@@ -167,7 +168,7 @@ function enqueueProbe(key: string, code: string) {
     if (state.queued.has(key)) return;
     state.queued.add(key);
     state.queue.push({ key, code });
-    if (!state.running) pumpOriginProbes().catch(() => {});
+    if (!state.running) pumpOriginProbes().catch(quietly('origin-probe'));
 }
 
 async function probeOrigin(code: string) {
@@ -221,13 +222,13 @@ export async function pumpOriginProbes() {
                 trimOldest(state.settled);
                 if (!outcome.from) continue;
                 noteKnownOrigins([{ code: next.code, from: outcome.from }]);
-                try { await saveBarcodeOrigins([{ code: next.code, from: outcome.from }]); } catch (e) {}
+                try { await saveBarcodeOrigins([{ code: next.code, from: outcome.from }]); } catch (e) { quietFailure('origin-probe', e); }
             } finally {
                 state.queued.delete(next.key);
             }
         }
     } finally {
         state.running = false;
-        if (state.queue.length && firebaseState.db) setTimeout(() => { pumpOriginProbes().catch(() => {}); }, 0);
+        if (state.queue.length && firebaseState.db) setTimeout(() => { pumpOriginProbes().catch(quietly('origin-probe')); }, 0);
     }
 }

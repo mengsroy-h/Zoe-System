@@ -10,6 +10,7 @@ import { captureConnectionOperation } from '../services/connection-flow';
 import { withTimeout } from '../services/network';
 import { showToast } from '../ui/toast';
 import type { BackendAuth } from '../services/backend-types';
+import { quietFailure } from '../core/quiet';
 
 export const SHOP_EXPIRY_REMIND_DAYS = 3;
 export const SHOP_EXPIRY_PAY_TEXT = 'សូមទាក់ទងអ្នកលក់ ដើម្បីបង់ប្រាក់បន្តសុពលភាព';
@@ -166,8 +167,7 @@ async function recheckAccountExpiry(owner: string, tenant: string) {
             shopExpiryRuntime.checkFailed = false;
             changed = true;
         }
-    } catch (e) {
-    } finally {
+    } catch (e) { quietFailure('shop-expiry', e); } finally {
         shopExpiryRuntime.checking = false;
     }
     if (changed && current()) refreshShopExpiryView();

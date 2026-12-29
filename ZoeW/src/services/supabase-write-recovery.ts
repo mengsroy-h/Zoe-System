@@ -7,6 +7,7 @@ import type { WriteJournalIntent, WriteJournalRow } from './write-journal';
 import { SbNetworkError, SbRpcError } from './supabase-rtdb-nodes';
 import { sbReplayRefusalProvesUnsent, sbPurgeRefusalProvesUnsent, sbPlainCasRow } from './supabase-refusals';
 import { SB_OPS_PER_WRITE, SB_OP_REPLAY_SAFE_MS } from './supabase-limits';
+import { quietly } from '../core/quiet';
 
 type RecoveryIntent = WriteJournalIntent;
 type RecoveryRow = WriteJournalRow;
@@ -283,6 +284,6 @@ export function recoverWrites(view: WriteRecoveryView, state: RecoveryState, too
                 state.report();
             }
         }
-    }).catch(() => {});
+    }).catch(quietly('supabase-write-recovery'));
     return running;
 }

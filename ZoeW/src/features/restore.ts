@@ -33,6 +33,7 @@ import { rawSnapshotToItemList } from '../domain/snapshot-rows';
 import type { LedgerBucketView, LedgerDeduction, PickupContext, PickupMark } from '../domain/statistics';
 import type { ActiveRestoreClaim, RestoreClaimTarget } from '../domain/restore-claim';
 import { dbListenerViewIsStale } from '../services/listener-health';
+import { quietFailure, quietly } from '../core/quiet';
 
 type StoredRestoreClaim = RestoreClaimTarget & { scope?: string; spent?: boolean; finals?: number[] };
 type RestoreFailure = { message?: string; code?: unknown; txOutcome?: unknown; source?: DeletedParcelRow; attestedTerminal?: boolean };
@@ -542,7 +543,7 @@ function followFinalWrite(restoredId: string, token: string, write: Promise<void
     write.then(() => {
         const claim = activeRestoreClaims.get(restoredId);
         if (claim?.token === token) Object.assign(claim, { finished: true, finalUnknown: false });
-    }, () => {});
+    }, quietly('restore'));
     return write;
 }
 
@@ -905,14 +906,14 @@ async function resyncAfterFailedRestore(restoredId: string, error: RestoreFailur
 function noteRestoreFinal(restoredId: string, { token, targetId, finalizedAt }: RestoreFinalization) {
     const stored = storedRestoreClaims()[restoredId];
     const finals = stored?.token === token && Array.isArray(stored.finals) ? stored.finals : [];
-    try { saveRestoreClaim(restoredId, { token, targetId, finals: [...finals, finalizedAt] }); } catch (e) {}
+    try { saveRestoreClaim(restoredId, { token, targetId, finals: [...finals, finalizedAt] }); } catch (e) { quietFailure('restore', e); }
 }
 
 function dropRestoreClaim(restoredId: string, receiptMayRemain: boolean) {
     activeRestoreClaims.delete(restoredId);
     const stored = storedRestoreClaims()[restoredId];
     const owed = receiptMayRemain && stored?.scope === liveShopScope() && stored.finals?.length;
-    try { saveRestoreClaim(restoredId, owed ? { ...stored, spent: true } : null); } catch (e) {}
+    try { saveRestoreClaim(restoredId, owed ? { ...stored, spent: true } : null); } catch (e) { quietFailure('restore', e); }
 }
 
 export async function executeRestoreItem() {
@@ -1049,7 +1050,7 @@ export async function executeRestoreItem() {
         const pickupSaved = await settleRestorePickup(pickupJournal, pickupContext, pickupPlan);
         stopIfSwitched();
         dropRestoreClaim(restoredId, true);
-        if (!pickupJournal || pickupSaved) await clearRestoreFinalization(restoredId, token, restoreIsCurrent).then(() => dropRestoreClaim(restoredId, false), () => {});
+        if (!pickupJournal || pickupSaved) await clearRestoreFinalization(restoredId, token, restoreIsCurrent).then(() => dropRestoreClaim(restoredId, false), quietly('restore'));
         stopIfSwitched();
         showRestoreResult(restoredId, targetId, lostCodes, pickupSaved);
     } catch (error) {
@@ -1148,7 +1149,7 @@ export async function executePermanentDelete() {
         await refresh();
     } catch (error) {
         if (!current()) return;
-        try { await refresh(); } catch (readError) {}
+        try { await refresh(); } catch (readError) { quietFailure('restore', readError); }
         if (current()) showToast((error as RestoreFailure | null | undefined)?.message === 'REGISTRY_PURGE_DEDUCTION_PENDING'
             ? '⏳ ការដកប្រាក់នៃកញ្ចប់នេះមិនទាន់បញ្ចប់នៅឧបករណ៍ដែលដក ឬសម្អាត — បើកឧបករណ៍នោះពេលមានបណ្តាញ ឬរង់ចាំ ៖ ពេលផុតរយៈរក្សាទុកក្នុងធុងសំរាម App ដកប្រាក់ និងលុបដោយខ្លួនឯង'
             : '⏳ ការលុបមិនទាន់បានផ្ទៀងបញ្ចប់។ សូមរង់ចាំ Sync ហើយពិនិត្យធុងសំរាមម្ដងទៀត។');

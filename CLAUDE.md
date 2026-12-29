@@ -135,8 +135,10 @@ are evidence about that session; resolve today's authorization from the active c
    `proguard-rules.pro` retain their necessary comments. Keep TypeScript triple-slash
    `reference`/`amd-module`/`amd-dependency` directives. For source changes finish with
    `node tools/audit-tools/strip-comments.js` (token/declaration/compiled-output equivalence); for documentation-only work use
-   its `--check` mode, which writes nothing (including in the Runbook commands). `comments.js` checks the result. Empty `catch` is intentional
-   (`allowEmptyCatch`); rules and change history stay in their designated documents.
+   its `--check` mode, which writes nothing (including in the Runbook commands). `comments.js` checks the result. ⛔ No empty `catch`
+   or empty rejection handler: a failure the code goes on without calls `quietFailure(zone, e)` / `quietly(zone)`
+   (`src/core/quiet.ts`: a Sentry breadcrumb, no toast, no customer data); eslint enforces it, locked files excepted. Rules and
+   change history stay in their designated documents.
 4. **`license-verify.js` and `error-reporting.js` are byte-identical in both apps** (`cp` + `md5sum`).
 5. **Never claim git/branch/merge state without verifying** (`git rev-list --count origin/main..origin/<branch>`). Git is
    evidence, this file is not.

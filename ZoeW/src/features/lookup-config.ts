@@ -22,6 +22,7 @@ import { lookupApiIsPalm, lookupApiIsZto, getLookupApiConfig, ztoTrashModeOf, ge
 import type { RefName } from '../app/refs';
 import type { LookupConfig, MaybeLookupConfig } from '../services/lookup-types';
 import { refreshPalmSignMode } from '../core/app-calls';
+import { quietFailure } from '../core/quiet';
 export { getLookupApiConfig } from '../services/lookup-mode';
 
 export const LOOKUP_URL_KEY_NOTE = '🔒 key របស់ Apps Script រក្សាទុកអ៊ិនគ្រីបក្រោម PIN — URL ខាងលើគ្មាន key · បិទភ្ជាប់ URL ពេញដែលមាន &key=… ដើម្បីប្តូរ';
@@ -305,7 +306,7 @@ export async function testLookupApiConfig(btnEl?: unknown) {
         if (!current()) return;
         if (testIsZto) {
             let body = String(out.body);
-            try { body = JSON.stringify(JSON.parse(body), null, 2); } catch (_) {}
+            try { body = JSON.stringify(JSON.parse(body), null, 2); } catch (_) { quietFailure('lookup-config', _); }
             viewState.lookupTestResult = "ស្ថានភាព HTTP៖ " + out.res.status + "\n\n" + body;
         } else {
             alert("ស្ថានភាព HTTP៖ " + out.res.status + "\n\nលទ្ធផល JSON (ប្រើដើម្បីដឹងឈ្មោះ Field)៖\n" + String(out.body).substring(0, 1500));

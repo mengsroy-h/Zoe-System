@@ -1,4 +1,5 @@
 import { APP_VERSION } from '../core/version';
+import { quietFailure } from '../core/quiet';
 
 type PalmSignRefusal = { stage: 'dispatch' | 'receipt'; code?: unknown; reason?: unknown; status?: number; attempts?: number; queuedMs?: number };
 
@@ -22,5 +23,5 @@ export function reportPalmSignRefusal(refusal: PalmSignRefusal) {
     if (Number.isInteger(refusal.attempts) && refusal.attempts >= 0) extra.attempts = Math.min(refusal.attempts, 50);
     const queued = minutesBucket(refusal.queuedMs);
     if (queued !== undefined) extra.queuedMinutes = queued;
-    try { errors.capture(new Error('ZTO Palm Sign refused: ' + code + (reason ? ' · ' + reason : '')), extra); } catch {}
+    try { errors.capture(new Error('ZTO Palm Sign refused: ' + code + (reason ? ' · ' + reason : '')), extra); } catch (e) { quietFailure('palm-sign-report', e); }
 }

@@ -12,6 +12,7 @@ import { activeRestoreClaims, clearRestoreFinalization } from '../domain/restore
 import type { BackendFinalization } from '../services/backend-types';
 import type { ParcelRow } from '../domain/parcel';
 import { dbListenerViewIsStale } from '../services/listener-health';
+import { quietly } from '../core/quiet';
 
 type StoredReceipt = { token?: unknown; scope?: unknown; finals?: unknown[] };
 type OwedReceipt = StoredReceipt & { token: string };
@@ -60,7 +61,7 @@ export async function settleLandedReceipts() {
     try {
         for (const [settle, owed] of [[settleRestore, restores], [settleClear, clears]] as const) for (const [id, claim] of owed) {
             if (!quiet()) return;
-            await settle(id, claim, owner, current).catch(() => {});
+            await settle(id, claim, owner, current).catch(quietly('landed-receipts'));
         }
     } finally { landedReceiptsSettling = false; }
 }

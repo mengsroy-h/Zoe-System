@@ -26,6 +26,7 @@ import { dropStaleRestoreMarkers } from './restore-markers';
 import { CLEANUP_LEDGER_RETRY_MAX, cleanupJournalStorageKeys, cleanupJournalEntryKey, readCleanupJournal } from './cleanup-journal';
 import { dbListenerViewIsStale } from '../services/listener-health';
 import { barcodeRegistryKey } from './barcode-key';
+import { quietly } from '../core/quiet';
 
 type PickupRow = DeletedParcelRow | null | undefined;
 type PickupRows = readonly PickupRow[] | null | undefined;
@@ -324,7 +325,7 @@ async function runPickupDayTransaction(context: PickupOwner, ref: BackendReferen
         const prior = lane.get(date) || Promise.resolve();
         const others = [...running].map((other) => other.done);
         const retry = join(() => Promise.allSettled([prior, ...others]).then(() => context.sdk.runTransaction(ref, updater)));
-        const tail = retry.done.then(() => {}, () => {});
+        const tail = retry.done.then(() => {}, quietly('pickup'));
         lane.set(date, tail);
         void tail.then(() => { if (lane.get(date) === tail) lane.delete(date); });
         return await retry.done;
@@ -1562,7 +1563,7 @@ async function finishPickupRestore(entry: PickupAdmittedEntry, context: PickupCo
     if (resting && plan && !resetChanged && !await dropEndedCollected(entry, plan.targets.filter((target) => !collected.includes(target.key)
         && !counted(target) && (!moneyOnly || entry.allowedAddKeys.includes(target.key))), isCurrent)) return;
     if (removePickupJournalEntry(entry.id) && landed && plan) await clearRestoreFinalization(plan.consumption.sourceId, plan.consumption.token,
-        () => pickupContextIsCurrent(context)).catch(() => {});
+        () => pickupContextIsCurrent(context)).catch(quietly('pickup'));
 }
 
 export async function resumePickupIntents() {
@@ -1725,7 +1726,7 @@ export async function resumePickupIntents() {
                 }
                 const retired = removePickupJournalEntry(latest.id);
                 if (restore && retired && restorePlan) await clearRestoreFinalization(restorePlan.consumption.sourceId, restorePlan.consumption.token,
-                    () => pickupContextIsCurrent(context)).catch(() => {});
+                    () => pickupContextIsCurrent(context)).catch(quietly('pickup'));
             }).finally(() => {
                 if (pickupOwners.get(entry.id) === entryOwner) releasePickupIntent(entry.id);
             });

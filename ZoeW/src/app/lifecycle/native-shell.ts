@@ -15,6 +15,7 @@ import { closeTopmostLayer, topmostModal } from './layers';
 import type { LifecycleScope } from '../../platform/lifecycle-scope';
 import { elementOf } from '../refs';
 import { statusBarToneFor, type StatusBarTone } from './status-bar-tone';
+import { quietly } from '../../core/quiet';
 
 export function setupNativeShell(scope: LifecycleScope): void {
     if (!isNativeAndroid()) return;
@@ -25,11 +26,11 @@ export function setupNativeShell(scope: LifecycleScope): void {
     Promise.all([import('@capacitor/app'), import('@capacitor/core')]).then(async ([{ App }, core]) => {
         if (scope.disposed) return;
         await Promise.all([
-            App.addListener('backButton', () => { if (!scope.disposed) handleNativeBack(() => { App.minimizeApp().catch(() => {}); }, history); }),
+            App.addListener('backButton', () => { if (!scope.disposed) handleNativeBack(() => { App.minimizeApp().catch(quietly('native-shell')); }, history); }),
             App.addListener('pause', () => { if (!scope.disposed) noteAppLockAway(); }),
             App.addListener('resume', () => { if (!scope.disposed) { relockAppAfterAway(); runSessionExpiryCheck(); } })
         ].map((pending) => pending.then((handle) => {
-            scope.onDispose(() => { handle.remove().catch(() => {}); });
+            scope.onDispose(() => { handle.remove().catch(quietly('native-shell')); });
         })));
         if (scope.disposed) return;
         const { SystemBars, SystemBarsStyle, SystemBarType } = core;
@@ -41,12 +42,12 @@ export function setupNativeShell(scope: LifecycleScope): void {
             const status = measureStatusBarTone();
             if (status !== applied) {
                 applied = status;
-                SystemBars.setStyle({ style: status === 'dark' ? SystemBarsStyle.Dark : SystemBarsStyle.Light, bar: SystemBarType.StatusBar }).catch(() => {});
+                SystemBars.setStyle({ style: status === 'dark' ? SystemBarsStyle.Dark : SystemBarsStyle.Light, bar: SystemBarType.StatusBar }).catch(quietly('native-shell'));
             }
             const nav = measureNavigationBarTone();
             if (nav !== appliedNav) {
                 appliedNav = nav;
-                SystemBars.setStyle({ style: nav === 'dark' ? SystemBarsStyle.Dark : SystemBarsStyle.Light, bar: SystemBarType.NavigationBar }).catch(() => {});
+                SystemBars.setStyle({ style: nav === 'dark' ? SystemBarsStyle.Dark : SystemBarsStyle.Light, bar: SystemBarType.NavigationBar }).catch(quietly('native-shell'));
             }
         };
         applyBarStyles();

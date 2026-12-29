@@ -10,6 +10,7 @@ import { dbOp, dbOpStalled } from './network';
 import { txReadServerValue, txRestUrl } from './tx-outcome';
 import type { PickupResetAppliedReceipt, PickupResetContext } from '../domain/statistics';
 import type { BackendAuth, BackendDatabase, BackendPickupResetRequest, BackendPickupResetResult, BackendSdk, CaughtFailure } from './backend-types';
+import { quietFailure, quietly } from '../core/quiet';
 
 type ResetBackend = 'native' | 'supabase';
 type ResetAuthority = { tenant: string | null; backend: ResetBackend };
@@ -171,7 +172,7 @@ function retireSettledJournal(key: string, encoded: string) {
     try {
         const stored = storedJournal(key);
         if (stored && stored.value.settled && stored.encoded === encoded) safeStoreRemove(appLocalStore, key);
-    } catch (error) {}
+    } catch (error) { quietFailure('pickup-reset', error); }
 }
 
 function settle(value: ResetJournal) {
@@ -282,7 +283,7 @@ export async function runPickupResetBatch(dates: string[], isCurrent = () => tru
                         if (!definiteRejection(error as CaughtFailure)) {
                             if (write && dbOpStalled(error)) {
                                 answering.add(key);
-                                Promise.resolve(write).then(saved => annotateLate(owner, key, token, request, saved), () => {}).catch(() => {}).finally(() => answering.delete(key));
+                                Promise.resolve(write).then(saved => annotateLate(owner, key, token, request, saved), quietly('pickup-reset')).catch(quietly('pickup-reset')).finally(() => answering.delete(key));
                             }
                             break days;
                         }
@@ -310,7 +311,7 @@ export async function runPickupResetBatch(dates: string[], isCurrent = () => tru
         return owner.current() ? summary : { ...summary, status: 'stale' };
     });
     for (const acknowledgement of deferredAcknowledgements) {
-        try { await annotateLate(owner, acknowledgement.key, acknowledgement.token, acknowledgement.request, acknowledgement.saved); } catch (error) {}
+        try { await annotateLate(owner, acknowledgement.key, acknowledgement.token, acknowledgement.request, acknowledgement.saved); } catch (error) { quietFailure('pickup-reset', error); }
     }
     return result || { ...summary, status: refusalStatus(owner) };
 }

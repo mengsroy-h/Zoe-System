@@ -25,6 +25,7 @@ import type { LookupConfig, LookupReplyBody } from '../services/lookup-types';
 import type { BackendDatabase } from '../services/backend-types';
 import { cleanupHistoryForRecovery } from '../domain/cleanup-collected';
 import { cleanupPartialTrashId } from '../domain/cleanup-row';
+import { quietFailure, quietly } from '../core/quiet';
 
 type SignReply = { res: { status: number; ok: boolean }; body?: LookupReplyBody | null };
 type MaybeSignReply = SignReply | null | undefined;
@@ -353,7 +354,7 @@ async function reconcileHeldSign(op: NonNullable<ReturnType<typeof context>>, va
         const out = await request(op, { stage: 'status', barcode: value.job.code, requestId: value.job.requestId });
         applyFreshSignStatus(check, out, value.job);
         if (await retainSignedJob(op, value, check)) return;
-    } catch {}
+    } catch (e) { quietFailure('palm-sign-outbox', e); }
     if (op.current()) await updateJob(op, value, { recoveryCheck: check, ...(!check.statusUnavailable && check.signed === false ? { signedCleanupConfirmed: false, signedCleanupAt: undefined, signedVerifiedAt: undefined } : {}) });
 }
 
@@ -405,7 +406,7 @@ async function checkTrashedParent(op: NonNullable<ReturnType<typeof context>>, v
                 }
             }
         }
-    } catch {}
+    } catch (e) { quietFailure('palm-sign-outbox', e); }
     if (op.current()) await updateJob(op, value, { phase: 'action', manualReviewReason: 'parent_in_trash', readOnlyProbe: true,
         continuationAllowed: false, continueRequested: false, recoveryCheck: { at: Date.now(), signed, photoVerified: verified, statusChecked, statusUnavailable },
         message: '⚠️ កញ្ចប់ដើមនេះបង្ហាញក្នុងធុងសំរាម ZoeW។ ' + (verified ? 'Sign និងរូបដើមនៅ ZTO បានផ្ទៀង តែស្ថានភាពកញ្ចប់ក្នុង ZoeW មិនទាន់បញ្ជាក់។' : signed ? 'Sign រួច · មិនទាន់ផ្ទៀងរូបដើមរបស់ការងារនេះ។' : 'មិនទាន់បានស្ថានភាព Sign ថ្មី និងភស្តុតាងរូបដើមរបស់ការងារនេះ។')
@@ -441,7 +442,7 @@ async function finishLocal(op: NonNullable<ReturnType<typeof context>>, value: S
     if (!known && (!confirmedAt || elapsedSince(confirmedAt) > SIGNED_CLOSE_FRESH_MS)) {
         try {
             signedAt = signedStatusTime(await request(op, { stage: 'status', barcode: value.job.code, requestId: value.job.requestId }, current), value.job);
-        } catch {}
+        } catch (e) { quietFailure('palm-sign-outbox', e); }
         if (!current()) return;
     }
     if (await recordPalmSignResult(value.job.itemId, value.job.code, current, value.job.parcelIdentity, signedAt ? signedAt : undefined, true) && current()) {
@@ -572,7 +573,7 @@ async function refreshDispatchProof(op: NonNullable<ReturnType<typeof context>>,
     const due = pendingDeadline(retryAfter, Date.now(), DISPATCH_REFRESH_GAP_MS) ? Date.now() + 15000 : 0;
     await updateJob(op, value, { dispatchRefreshRetryAfter: Date.now() + DISPATCH_REFRESH_GAP_MS }, 0, value.row.leaseUntil);
     let status;
-    try { status = await request(op, { stage: 'status', barcode: value.job.code, requestId: value.job.requestId }, current); } catch {}
+    try { status = await request(op, { stage: 'status', barcode: value.job.code, requestId: value.job.requestId }, current); } catch (e) { quietFailure('palm-sign-outbox', e); }
     if (!op.current()) return;
     const proof = freshDispatchProof(status, value.job);
     if (proof) { await updateJob(op, value, { ...waiting, dispatchProof: proof }, due); return; }
@@ -697,7 +698,7 @@ async function processJob(op: NonNullable<ReturnType<typeof context>>, value: St
                     const status = await request(op, { stage: 'status', barcode: job.code, requestId: job.requestId }, parcelCurrent);
                     applyFreshSignStatus(check, status, job);
                     if (parcelCurrent() && await retainSignedJob(op, value, check)) return;
-                } catch {}
+                } catch (e) { quietFailure('palm-sign-outbox', e); }
                 if (!parcelCurrent()) return;
                 await updateJob(op, value, { recoveryCheck: check }, 0, value.row.leaseUntil);
             }
@@ -729,7 +730,7 @@ async function processJob(op: NonNullable<ReturnType<typeof context>>, value: St
         }
     } catch (_) {
         if (op.current()) {
-            try { await waitForPhoto(op, value, '⏳ បណ្ដាញ ឬការរក្សាទុកមិនទាន់បញ្ជាក់ · ការងារនៅរង់ចាំ'); } catch {}
+            try { await waitForPhoto(op, value, '⏳ បណ្ដាញ ឬការរក្សាទុកមិនទាន់បញ្ជាក់ · ការងារនៅរង់ចាំ'); } catch (e) { quietFailure('palm-sign-outbox', e); }
         }
     }
 }
@@ -810,7 +811,7 @@ export function runPalmSignOutbox(warmed = false): Promise<void> {
         if (!persisting) void holdSignKeepAlive(false);
         const local = localContext();
         if (!local) return refreshPalmSignQueue();
-        return (async () => { await maintainQueueLifecycle(local, (await readJobs(local)).jobs); await refreshPalmSignQueue(); })().catch(() => {});
+        return (async () => { await maintainQueueLifecycle(local, (await readJobs(local)).jobs); await refreshPalmSignQueue(); })().catch(quietly('palm-sign-outbox'));
     }
     if (palmSignOutboxState.owner !== op.owner) { palmSignOutboxState.owner = op.owner; palmSignOutboxState.rows = []; palmSignOutboxState.recoveryRows = []; }
     running = (async () => {
@@ -828,7 +829,7 @@ export function runPalmSignOutbox(warmed = false): Promise<void> {
                         && queuedStatusDue(value.job, Date.now()) && retainedParcelCurrent(value.job);
                     if (activeJobs.has(value.row.id) || busyActions.has(value.row.id) || !observedSign && (value.job.recovery || value.job.phase === 'action' || value.job.verificationRequired) || !sameConnection(value.job, op)
                         || waiting(value.row, Date.now(), value.job)) continue;
-                    const work = (observedSign ? reconcileHeldSign(op, value) : processJob(op, value)).catch(() => {}).finally(() => {
+                    const work = (observedSign ? reconcileHeldSign(op, value) : processJob(op, value)).catch(quietly('palm-sign-outbox')).finally(() => {
                         activeJobs.delete(value.row.id);
                         endInterruptedLease(op, value);
                         void runPalmSignOutbox();
@@ -930,7 +931,7 @@ async function deleteQueuedSign(id: string) {
                         && result.body.originalFingerprint === job.originalFingerprint && result.body.reservationProtocol === job.reservationProtocol
                         && result.body.reservationOwner === capability.reservationOwner && result.body.reservationToken === capability.reservationToken;
                 }
-            } catch {}
+            } catch (e) { quietFailure('palm-sign-outbox', e); }
         }
         if (await replaceSignJob(value.row, null, () => op.current() && !activeJobs.has(id))) {
             showToast(cancelled ? '✅ លុបការងារ និងរូបដើមរួច។ Server បានបោះបង់សំណើមិនទាន់ផ្ញើ។'
@@ -941,7 +942,7 @@ async function deleteQueuedSign(id: string) {
     } finally {
         busyActions.delete(id);
         endInterruptedLease(local, value);
-        if (local.current()) await connectionView(local).then(publish).catch(() => {});
+        if (local.current()) await connectionView(local).then(publish).catch(quietly('palm-sign-outbox'));
     }
 }
 
@@ -961,7 +962,7 @@ async function archiveQueuedSign(id: string) {
         if (op.current()) showToast('⚠️ ផ្លាស់ទៅការងារត្រូវសង្គ្រោះមិនបាន។ រូប និងការងារដើមនៅដដែល។');
     } finally {
         busyActions.delete(id);
-        if (op.current()) await connectionView(op).then(publish).catch(() => {});
+        if (op.current()) await connectionView(op).then(publish).catch(quietly('palm-sign-outbox'));
     }
 }
 
@@ -995,7 +996,7 @@ async function inspectRecovery(op: NonNullable<ReturnType<typeof context>>, valu
         const status = await request(op, { stage: 'status', barcode: job.code, requestId: job.requestId });
         if (op.current()) applyFreshSignStatus(check, status, job);
         if (seen && op.current()) seen.signedAt = signedStatusTime(status, job);
-    } catch {}
+    } catch (e) { quietFailure('palm-sign-outbox', e); }
     if (!op.current()) return check;
     check.reason = manualReview(out, value.job) ? out.body.reason : out.body?.requestId && out.body.requestId !== job.requestId ? 'different_request'
         : palmKeyRefused(out) ? 'key_refused' : out.res.status >= 500 || !out.res.ok && !out.body?.code ? 'server_unavailable' : check.photoVerified ? undefined : 'photo_unverified';
@@ -1050,12 +1051,12 @@ async function recoverQueuedSign(id: string, resume: boolean) {
     } catch {
         if (value && op.current()) {
             const check: SignRecoveryCheck = { ...previousSignCheck(value.job), reason: 'server_unavailable' };
-            try { await updateJob(op, value, { phase: 'action', recoveryCheck: check, message: recoveryMessage(check) }); } catch {}
+            try { await updateJob(op, value, { phase: 'action', recoveryCheck: check, message: recoveryMessage(check) }); } catch (e) { quietFailure('palm-sign-outbox', e); }
         }
     } finally {
         busyActions.delete(id);
         endInterruptedLease(op, value);
-        if (op.current()) await publish(op).catch(() => {});
+        if (op.current()) await publish(op).catch(quietly('palm-sign-outbox'));
     }
     if (start) void runPalmSignOutbox();
 }
@@ -1142,12 +1143,12 @@ async function restartQueuedSign(id: string) {
         }
     } catch {
         if (value && session.current()) {
-            try { await updateJob(session, value, { phase: 'action', readOnlyProbe: true, message: '⚠️ មិនទាន់ដឹងលទ្ធផលចាប់ផ្ដើមថ្មី។ សូមចុចពិនិត្យការចាប់ផ្ដើមថ្មី; មិនផ្ញើរូប ឬ Sign ស្ទួន។ រូបដើមនៅរក្សាទុក។' }); } catch {}
+            try { await updateJob(session, value, { phase: 'action', readOnlyProbe: true, message: '⚠️ មិនទាន់ដឹងលទ្ធផលចាប់ផ្ដើមថ្មី។ សូមចុចពិនិត្យការចាប់ផ្ដើមថ្មី; មិនផ្ញើរូប ឬ Sign ស្ទួន។ រូបដើមនៅរក្សាទុក។' }); } catch (e) { quietFailure('palm-sign-outbox', e); }
         }
     } finally {
         busyActions.delete(id);
         endInterruptedLease(session, value);
-        if (session.current()) await publish(session).catch(() => {});
+        if (session.current()) await publish(session).catch(quietly('palm-sign-outbox'));
     }
 }
 
@@ -1163,7 +1164,7 @@ async function setRetainedVisibility(id: string, dismissed: boolean) {
         if (op.current()) showToast('⚠️ ប្ដូរបញ្ជីមិនបាន។ រូប និងការងារដើមនៅដដែល។');
     } finally {
         busyActions.delete(id);
-        if (op.current()) await connectionView(op).then(publish).catch(() => {});
+        if (op.current()) await connectionView(op).then(publish).catch(quietly('palm-sign-outbox'));
     }
 }
 
@@ -1204,7 +1205,7 @@ export async function actOnQueuedSign(id: string, action: 'approve' | 'cancel' |
         if (op.current()) showToast('⚠️ រក្សាទុកការសម្រេចមិនបាន។ សូមសាកម្ដងទៀត។');
     } finally {
         busyActions.delete(id);
-        if (op.current()) await publish(op).catch(() => {});
+        if (op.current()) await publish(op).catch(quietly('palm-sign-outbox'));
     }
     void runPalmSignOutbox();
 }
@@ -1256,7 +1257,7 @@ export async function discardUnreadablePalmSignJobs() {
         if (op?.current()) showToast('⚠️ លុបការងារ Sign ដែលអានមិនបាន មិនបានសម្រេច។ សូមសាកម្ដងទៀត។');
     } finally {
         discardingUnreadable = false;
-        if (op?.current()) await publish(op).catch(() => {});
+        if (op?.current()) await publish(op).catch(quietly('palm-sign-outbox'));
     }
 }
 

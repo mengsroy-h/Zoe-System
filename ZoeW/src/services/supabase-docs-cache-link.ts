@@ -1,5 +1,6 @@
 import { elapsedSince } from '../core/elapsed';
 import { SB_DOCS_CACHE_VERSION } from './supabase-docs-cache';
+import { quietFailure, quietly } from '../core/quiet';
 
 export const SB_DOCS_CACHE_LOAD_MAX_MS = 3000;
 export const SB_DOCS_CACHE_FIRST_SAVE_MS = 1500;
@@ -75,7 +76,7 @@ export function createDocsCacheLink(opt: DocsCacheOptions, view: DocsCacheView) 
 
     const clearDocsCache = () => {
         if (!docsCache) return;
-        try { Promise.resolve(docsCache.clear()).catch(() => {}); } catch (e) {}
+        try { Promise.resolve(docsCache.clear()).catch(quietly('supabase-docs-cache-link')); } catch (e) { quietFailure('supabase-docs-cache-link', e); }
     };
 
     const saveDocsCacheNow = () => {
@@ -89,8 +90,8 @@ export function createDocsCacheLink(opt: DocsCacheOptions, view: DocsCacheView) 
         try {
             Promise.resolve((docsCache as DocsCacheStore).save(scope, { v: SB_DOCS_CACHE_VERSION, scope, tenant: view.serverTenant, cursor: view.cursor, docs })).then(() => {
                 if (generation !== cacheGeneration) clearDocsCache();
-            }, () => {});
-        } catch (e) {}
+            }, quietly('supabase-docs-cache-link'));
+        } catch (e) { quietFailure('supabase-docs-cache-link', e); }
     };
 
     function scheduleCacheSave() {

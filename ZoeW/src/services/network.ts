@@ -7,6 +7,7 @@ import { captureConnectionOperation } from './connection-flow';
 import { safeLookupReason, getLookupApiConfig } from './lookup-mode';
 import { afterHistorySync, probeDatabaseLiveness, showToast, warnUnfinishedRestores } from '../core/app-calls';
 import type { BackendConfig, BackendSdk, CaughtFailure } from './backend-types';
+import { quietFailure } from '../core/quiet';
 export { lookupFailureCooldownMs } from '../core/app-calls';
 
 type Timer = ReturnType<typeof setTimeout> | null;
@@ -21,7 +22,7 @@ export function preconnectToOrigin(rawUrl: string | null | undefined) {
         const parsed = new URL(rawUrl);
         if (!/^https?:$/.test(parsed.protocol)) return;
         addPreconnectHint(parsed.origin);
-    } catch (e) {}
+    } catch (e) { quietFailure('network', e); }
 }
 
 export function preconnectToLookupHost() {
@@ -34,13 +35,13 @@ export function preconnectToDatabaseHost(cfg: BackendConfig | null | undefined) 
     try {
         if (!cfg || !cfg.databaseURL) return;
         addPreconnectHint(new URL(cfg.databaseURL).origin);
-    } catch (e) {}
+    } catch (e) { quietFailure('network', e); }
 }
 
 export function waitForFirebaseSDK(timeoutMs = 15000): Promise<BackendSdk> {
     if (window.firebaseSDK) return Promise.resolve(window.firebaseSDK);
     if (typeof window.loadFirebaseSDK === 'function') {
-        try { window.loadFirebaseSDK(); } catch (e) {}
+        try { window.loadFirebaseSDK(); } catch (e) { quietFailure('network', e); }
     }
     return new Promise<BackendSdk>((resolve, reject) => {
         const notReadyErr: Error & { code?: string } = new Error('Firebase SDK failed to load (network/CDN issue)');
@@ -197,7 +198,7 @@ export function fetchWithTimeout<Body = undefined>(url: string, options: FetchOp
         const abortFromSource = () => {
             if (settled) return;
             settled = true;
-            if (controller) { try { controller.abort(); } catch (e) {} }
+            if (controller) { try { controller.abort(); } catch (e) { quietFailure('network', e); } }
             cleanup();
             const error = new Error('Aborted');
             error.name = 'AbortError';
@@ -206,7 +207,7 @@ export function fetchWithTimeout<Body = undefined>(url: string, options: FetchOp
         const abortFromScope = () => {
             if (settled) return;
             settled = true;
-            if (controller) { try { controller.abort(); } catch (e) {} }
+            if (controller) { try { controller.abort(); } catch (e) { quietFailure('network', e); } }
             cleanup();
             reject(Object.assign(new Error('Connection session changed'), { code: 'CONNECTION_SCOPE_CHANGED', noRetry: true }));
         };
@@ -222,7 +223,7 @@ export function fetchWithTimeout<Body = undefined>(url: string, options: FetchOp
         timer = setTimeout(() => {
             if (settled) return;
             settled = true;
-            if (controller) { try { controller.abort(); } catch (e) {} }
+            if (controller) { try { controller.abort(); } catch (e) { quietFailure('network', e); } }
             cleanup();
             reject(timeoutErr);
         }, ms);

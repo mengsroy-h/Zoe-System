@@ -33,6 +33,7 @@ import type { CleanupOperation } from '../domain/cleanup-types';
 import { cleanupInFlight, beginCleanupOperation, releaseCleanupOperation, CLEANUP_STAGE_SLOT, readCleanupJournal, noteCleanupJournalEntry, patchCleanupJournalEntry, clearCleanupJournalEntry, markCleanupJournalLive } from '../domain/cleanup-journal';
 import { restoreClaimedItemToScanHistory, awaitReturnedItem, prepareCleanupTrashGeneration, claimCleanupTrashSlot, trashSendTracker } from '../domain/cleanup-trash-slot';
 import { cleanupAdmissionMatches } from '../domain/cleanup-row';
+import { quietFailure } from '../core/quiet';
 
 type RowFailure = { message?: string; txOutcome?: unknown; trashNotSent?: unknown } | null | undefined;
 type RowResult = BackendTransactionResult<ParcelRow> | null | undefined;
@@ -505,7 +506,7 @@ function openDeletion(id: string, opts: DeletionOptions | undefined, clock: Dele
 
 function noteDeleteSessionSwitch(deletion: Deletion) {
     const { id, preparedTrash, operation } = deletion;
-    try { patchCleanupJournalEntry(preparedTrash?.id || id, { switchReported: true }, preparedTrash, operation?.scope); } catch (journalErr) {}
+    try { patchCleanupJournalEntry(preparedTrash?.id || id, { switchReported: true }, preparedTrash, operation?.scope); } catch (journalErr) { quietFailure('entry-ops', journalErr); }
     if (window.ZoeErrors) ZoeErrors.capture(new Error('Delete stopped after a database switch'), { zone: 'data', context: 'deleteSingleItem session switch', itemId: id });
 }
 

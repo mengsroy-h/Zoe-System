@@ -14,6 +14,7 @@ import { ENTRY_SEARCH_FIELDS, entrySearchMovesField } from './entry-search';
 import { catchIOSSearchSyntheticTap, tapEndedInPlace } from './ios-viewport';
 import { PANEL_GLIDE_HOLD_MAX_MS, PANEL_SEARCH_GLIDE, PANEL_SEARCH_GLIDE_MS, beginPanelGlideSnapPause, panelGlideFrom, stopPanelGlide, type PanelGlide } from './panel-motion';
 import { activePanelSections, panelIsCollapsed, usesIOSPanelHandoff } from './panels';
+import { quietFailure, quietly } from '../../core/quiet';
 
 export const MODAL_FIELD_MARGIN_PX = 12;
 export const MODAL_KEYBOARD_GAP_PX = 8;
@@ -521,14 +522,14 @@ function stopModalGlide(): void {
     const glide = modalGlide;
     modalGlide = null;
     if (!glide) return;
-    try { glide.anim.cancel(); } catch (e) {}
+    try { glide.anim.cancel(); } catch (e) { quietFailure('modal-keyboard', e); }
 }
 
 function stopLayerGlide(): void {
     const glide = layerGlide;
     layerGlide = null;
     if (!glide) return;
-    try { glide.anim.cancel(); } catch (e) {}
+    try { glide.anim.cancel(); } catch (e) { quietFailure('modal-keyboard', e); }
 }
 
 function layerGlideSupported(): boolean {
@@ -904,7 +905,7 @@ function showCaret(refresh: boolean): void {
     const hide = caretHide;
     caretHide = null;
     if (!hide) return;
-    try { hide.anim.cancel(); } catch {}
+    try { hide.anim.cancel(); } catch (e) { quietFailure('modal-keyboard', e); }
     if (refresh && document.activeElement === hide.field) refreshFieldCaret(hide.field);
 }
 
@@ -916,7 +917,7 @@ function hideCaretWhileGliding(field: HTMLElement): void {
     showCaret(false);
     const anim = animateElement(field, [{ caretColor: 'transparent' }, { caretColor: 'transparent' }], { duration: PAGE_CARET_HIDE_MAX_MS });
     if (!anim) return;
-    if (anim.finished && typeof anim.finished.then === 'function') anim.finished.then(() => {}, () => {});
+    if (anim.finished && typeof anim.finished.then === 'function') anim.finished.then(() => {}, quietly('modal-keyboard'));
     const hide = { field, anim };
     caretHide = hide;
     const settle = () => {

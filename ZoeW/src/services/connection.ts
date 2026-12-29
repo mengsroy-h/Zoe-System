@@ -17,6 +17,7 @@ import { watchFirebaseWebsocket, firebaseWebsocketIsBlocked, FIREBASE_WEBSOCKET_
 import { resumeZtoStatusSweep, noteConnectionTransition, refreshLiveToasts, runSessionExpiryCheck, retryPendingActivation } from '../core/app-calls';
 import type { BackendDatabase, BackendReference, BackendSdk, CaughtFailure } from './backend-types';
 import { DB_LIVENESS_PROBE_PATH, DB_LIVENESS_PROBE_TIMEOUT_MS } from './listener-health';
+import { quietFailure, quietly } from '../core/quiet';
 
 export const RECONNECT_FORCE_MIN_GAP_MS = 3000;
 
@@ -106,7 +107,7 @@ export function forceDatabaseReconnect() {
             firebaseState.networkJustReturned = false;
             firebaseState.fb.goOffline(firebaseState.db);
         }
-    } catch (e) {}
+    } catch (e) { quietFailure('connection', e); }
     try { firebaseState.fb.goOnline(firebaseState.db); } catch (e) { return false; }
     return true;
 }
@@ -127,7 +128,7 @@ export function scheduleReconnectWatchdog() {
 
 export function nudgeDatabaseConnection() {
     if (!firebaseState.fb || !firebaseState.db || typeof firebaseState.fb.goOnline !== 'function') return;
-    if (firebaseState.isDatabaseConnected) { try { firebaseState.fb.goOnline(firebaseState.db); } catch (e) {} return; }
+    if (firebaseState.isDatabaseConnected) { try { firebaseState.fb.goOnline(firebaseState.db); } catch (e) { quietFailure('connection', e); } return; }
     if ((navigator.onLine as boolean) === false) return;
     forceDatabaseReconnect();
     scheduleReconnectWatchdog();
@@ -215,7 +216,7 @@ export function setupConnectionRecovery() {
         ztoState.ztoStatusFailStreak = 0;
         resumeZtoStatusSweep();
         if (window.ZoeLicense && typeof ZoeLicense.syncServerTime === 'function') {
-            ZoeLicense.syncServerTime().catch(() => {});
+            ZoeLicense.syncServerTime().catch(quietly('connection'));
         }
         requestServerClockRefresh();
     };
@@ -298,8 +299,8 @@ export function handleInfoListenerError(err: unknown, pathKey?: string) {
 export function detachInfoListeners() {
     firebaseState.infoListenerGeneration++;
     if (!firebaseState.fb) return;
-    if (firebaseState.dbRefConnected) { try { firebaseState.fb.off(firebaseState.dbRefConnected); } catch (e) {} }
-    if (firebaseState.dbRefServerTimeOffset) { try { firebaseState.fb.off(firebaseState.dbRefServerTimeOffset); } catch (e) {} }
+    if (firebaseState.dbRefConnected) { try { firebaseState.fb.off(firebaseState.dbRefConnected); } catch (e) { quietFailure('connection', e); } }
+    if (firebaseState.dbRefServerTimeOffset) { try { firebaseState.fb.off(firebaseState.dbRefServerTimeOffset); } catch (e) { quietFailure('connection', e); } }
 }
 
 export function attachInfoListeners() {
@@ -344,13 +345,13 @@ export function attachInfoListeners() {
             const synced = await library.syncServerTime({ priority: true });
             if (!synced || !current() || library !== window.ZoeLicense) return;
             acceptVerifiedTime(library);
-        } catch (e) {} finally {
+        } catch (e) { quietFailure('connection', e); } finally {
             timeSyncPending = false;
             if (timeSyncAgain && current()) requestServerClockRefresh();
         }
     };
     const observeNativeTime = (lineReturned = false) => {
-        try { acceptVerifiedTime(window.ZoeLicense); } catch (e) {}
+        try { acceptVerifiedTime(window.ZoeLicense); } catch (e) { quietFailure('connection', e); }
         if (lineReturned) requestServerClockRefresh();
         else serverClockIsTrustworthy();
     };

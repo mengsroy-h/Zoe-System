@@ -9,6 +9,7 @@ import { createScanEvidenceJournal, type ScanEvidencePhase, type ScanEvidencePro
 import { viewState } from '../core/view-state';
 import { showToast } from '../core/app-calls';
 import type { BackendDatabase, BackendSdk } from '../services/backend-types';
+import { quietFailure, quietly } from '../core/quiet';
 
 export type PendingScanHandle = { record: ScanEvidenceRecord; clock?: ReturnType<typeof captureClockOperation>; db: BackendDatabase; auth: number; sdk: BackendSdk; claimed?: boolean; unsaved?: boolean; settlement?: Promise<boolean> };
 
@@ -31,8 +32,8 @@ function holdScanEvidenceLock(handle: PendingScanHandle) {
         Promise.resolve(locks.request(SCAN_EVIDENCE_LOCK_PREFIX + id, () => new Promise<void>((resolve) => {
             if (scanEvidenceLive.get(id) !== handle) resolve();
             else scanEvidenceLocks.set(id, resolve);
-        }))).catch(() => {});
-    } catch (e) {}
+        }))).catch(quietly('scan-pending'));
+    } catch (e) { quietFailure('scan-pending', e); }
 }
 
 export function withIdleScanEvidence<T>(id: string, run: () => Promise<T>): Promise<T | undefined> {
@@ -89,7 +90,7 @@ export function releasePendingScan(handle: PendingScanHandle | null | undefined)
 
 export function releasePendingScanAfter(handle: PendingScanHandle | null | undefined, pending?: Promise<unknown> | null) {
     if (!pending) { releasePendingScan(handle); return; }
-    Promise.resolve(pending).catch(() => {}).finally(() => releasePendingScan(handle));
+    Promise.resolve(pending).catch(quietly('scan-pending')).finally(() => releasePendingScan(handle));
 }
 
 export function finishPendingScan(handle: PendingScanHandle | null | undefined, proof: ScanEvidenceProof) {

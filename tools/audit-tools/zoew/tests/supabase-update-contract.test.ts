@@ -201,7 +201,7 @@ describe('SUPABASE-6 ៖ អ្នកហៅ fb.update( គ្រប់កន្�
         ['sdk', 'cleanupEventAt'], ['api', 'cleanupEventAt'], ['(firebaseState.fb as BackendSdk)', 'cleanupEventAt'],
         ['sdk', 'cleanupScanDateOf'], ['api', 'cleanupScanDateOf']
     ])('mutation ៖ %s.increment ក្នុង %s ត្រូវបានរកឃើញ ហើយមិនទទួលជា BOUNDED', (receiver, caller) => {
-        const file = 'domain/cleanup.ts', original = fs.readFileSync(path.join(SRC, file), 'utf8');
+        const file = 'domain/cleanup-row.ts', original = fs.readFileSync(path.join(SRC, file), 'utf8');
         const declaration = original.indexOf('export function ' + caller + '(');
         expect(declaration).toBeGreaterThanOrEqual(0);
         const body = original.indexOf('{', declaration) + 1;

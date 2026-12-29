@@ -8,6 +8,7 @@ import { elementOf, searchByPhone, triggerScanAction, showToast } from '../core/
 
 export { NATIVE_SCAN_QR_FORMAT_NAMES, SCAN_FORMAT_NAMES, buildReaderOptions, nativeScanResults, pickScanCode, scanQrReader };
 import type { ScanDetector, ScanReaderOptions } from '../core/state';
+import { quietFailure } from '../core/quiet';
 
 type CropRect = ReturnType<typeof getCoverCropRect>;
 type ScanSymbol = { text?: unknown; isValid?: boolean; format?: unknown };
@@ -109,7 +110,7 @@ export function scheduleScanFrame(videoElement: HTMLVideoElement | null | undefi
         try {
             videoElement.requestVideoFrameCallback((now) => fn(now));
             return;
-        } catch (e) {}
+        } catch (e) { quietFailure('scan-engine', e); }
     }
     requestAnimationFrame(fn);
 }
@@ -175,7 +176,7 @@ export function prepareScanEngineModule() {
 
 export function noteScanEngineLoadFailed(e: unknown) {
     scanState.scanEngineDown = true;
-    try { if (typeof ZXingWASM.purgeZXingModule === 'function') ZXingWASM.purgeZXingModule(); } catch (err) {}
+    try { if (typeof ZXingWASM.purgeZXingModule === 'function') ZXingWASM.purgeZXingModule(); } catch (err) { quietFailure('scan-engine', err); }
     scanState.scanEngineFailures++;
     if (!scanState.scanEngineFailureReported) {
         scanState.scanEngineFailureReported = true;

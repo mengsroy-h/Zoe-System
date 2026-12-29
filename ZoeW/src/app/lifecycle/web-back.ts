@@ -7,6 +7,7 @@ import { isNativeAndroid } from '../../platform/native';
 import { isSideDrawerOpen } from '../../ui/page-nav';
 import { closeTopmostLayer, topmostModal } from './layers';
 import type { LifecycleScope } from '../../platform/lifecycle-scope';
+import { quietFailure } from '../../core/quiet';
 
 interface BackWatcher {
     onclose: (() => void) | null;
@@ -45,7 +46,7 @@ export function setupWebBack(scope: LifecycleScope): void {
                 sync();
             };
             watcher = next;
-        } catch {}
+        } catch (e) { quietFailure('web-back', e); }
     };
     scope.listen(window, 'keydown', (e) => { if (e.key === 'Escape') escapeAt = performance.now(); }, { capture: true, passive: true });
     scope.onDispose(uiState.subscribe(sync));

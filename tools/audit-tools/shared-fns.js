@@ -97,7 +97,11 @@ for (const app of APPS) {
     const src = fs.readFileSync(path.join(root, app, 'app.js'), 'utf8');
     modulePrograms(src, path.join(root, app, 'app.js'), { ecmaVersion: 2022, sourceType: 'script' }).forEach(ast => walk(ast, (node) => {
         if (node.type !== 'FunctionDeclaration' || !node.id) return;
-        const body = src.slice(node.start, node.end).split('\n').map((l) => l.trim()).join('\n');
+        // ⛔ ZoeW កត់កំហុសស្ងាត់ (`quietFailure()` · `quietly()`) ចំណែក ZoeKeyGen ទុក handler ទទេ ➜ ការប្រៀបធៀបមើលរំលងតែការកត់នោះ
+        const body = src.slice(node.start, node.end)
+            .replace(/catch\s*(?:\(\w+\))?\s*\{\s*(?:quietFailure\([^;\n]*\);\s*)?\}/g, 'catch {}')
+            .replace(/quietly\((["'])[\w-]+\1\)|\(\) => \{\s*\}/g, '() => {}')
+            .split('\n').map((l) => l.trim()).join('\n');
         (fns[node.id.name] = fns[node.id.name] || {})[app] = body;
     }));
 }

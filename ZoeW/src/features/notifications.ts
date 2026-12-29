@@ -19,6 +19,7 @@ import { trashReasonOf } from '../domain/trash-reason';
 import { isNativeApp, nativeWebOrigin } from '../platform/native';
 import { fetchWithTimeout, linkIsFrugal, withTimeout } from '../services/network';
 import { dbListenerViewIsStale, emptyViewMessage } from '../services/listener-health';
+import { quietFailure, quietly } from '../core/quiet';
 type RawFeed = { items?: unknown } | null | undefined;
 type RawNotice = { id?: unknown; kind?: unknown; title?: unknown; body?: unknown; points?: unknown; version?: unknown; date?: unknown; at?: unknown } | null | undefined;
 
@@ -540,8 +541,8 @@ export function fetchNotifyFeed(userAsked?: boolean, versionFeedOnly?: boolean) 
 export function clearAppBadge() {
     try {
         const nav = navigator;
-        if (nav && typeof nav.clearAppBadge === 'function') Promise.resolve(nav.clearAppBadge()).catch(() => {});
-    } catch (e) {}
+        if (nav && typeof nav.clearAppBadge === 'function') Promise.resolve(nav.clearAppBadge()).catch(quietly('notifications'));
+    } catch (e) { quietFailure('notifications', e); }
 }
 
 export function openNotifyDrawer() {

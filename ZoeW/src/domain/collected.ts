@@ -15,6 +15,7 @@ import type { ParcelBarcode, ParcelRow } from './parcel';
 import type { CollectedAmount, CollectedAmountView, CollectedMark, CollectedMarkBatch, PickupApplied, PickupMark } from './statistics';
 import type { BackendSnapshot } from '../services/backend-types';
 import { dbListenerViewIsStale } from '../services/listener-health';
+import { quietFailure } from '../core/quiet';
 
 type Stamp = number | string | null | undefined;
 type MoneyView = Pick<ParcelBarcode, 'cod' | 'dod'>;
@@ -276,7 +277,7 @@ export async function reconcileCollectedHistory(itemId: string | undefined, keys
             }
             state = next;
         }
-    } catch (error) {}
+    } catch (error) { quietFailure('collected', error); }
     if (!isCurrent()) return null;
     if (latePending) {
         if (!quiet) showToast("⏳ ស្ថានភាពបានរក្សាទុក — ចំណូលប្រចាំថ្ងៃនឹង Sync ដោយស្វ័យប្រវត្តិពេលបណ្តាញត្រឡប់មកវិញ។");

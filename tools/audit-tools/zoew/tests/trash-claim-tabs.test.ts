@@ -59,7 +59,8 @@ function tab(locks?: ReturnType<typeof lockManager>, start: { historyPending?: b
         },
         './barcode': barcodes,
         '../services/network': { dbOp: (p: Promise<any>) => p, dbOpStalled: () => false },
-        '../services/db-listeners': { dbListenerViewIsStale: () => start.historyPending === true },
+        '../core/quiet': { quietFailure: () => {}, quietly: () => () => {} },
+        '../services/listener-health': { dbListenerViewIsStale: () => start.historyPending === true },
         '../core/text': { DB_LISTENER_KEY_HISTORY: 'history' }
     };
     state.fb = {

@@ -28,6 +28,7 @@ import { showToast } from '../ui/toast';
 import { getLookupApiConfig } from '../services/lookup-mode';
 import type { BackendDatabase, BackendScanCommitItem, BackendScanCommitResult } from '../services/backend-types';
 import { SCAN_MONEY_MAX } from '../domain/parcel-number';
+import { quietFailure, quietly } from '../core/quiet';
 
 type SavedQueue = { shop: string; uid: string; codes: unknown[] };
 type EvidenceRefusal = { code?: unknown; reason?: unknown };
@@ -401,7 +402,7 @@ function runScanQueueLookup(queuedRow: QueueEntry) {
         busy() { if (live()) outcome = 'busy'; },
         locked() { if (live()) outcome = 'locked'; }
     };
-    Promise.resolve().then(() => attemptAutoLookup(queuedRow.code, sink)).catch(() => {}).then(() => {
+    Promise.resolve().then(() => attemptAutoLookup(queuedRow.code, sink)).catch(quietly('scan-queue')).then(() => {
         if (owner === runOwner) lookupsRunning = Math.max(0, lookupsRunning - 1);
         if (!live()) { if (owner === runOwner) pumpScanQueueLookups(); return; }
         if (outcome === 'fill') {
@@ -646,7 +647,7 @@ export async function importScanQueue() {
                     if (!current()) return;
                     const late = commit.then((answer) => settleLateScanAnswer(items.map((x) => x.handle), answer));
                     items.forEach(({ queuedRow, handle }) => {
-                        try { notePendingScan(handle, 'hold'); } catch (x) {}
+                        try { notePendingScan(handle, 'hold'); } catch (x) { quietFailure('scan-queue', x); }
                         releasePendingScanAfter(handle, late);
                         settle(queuedRow, 'pending');
                     });
@@ -675,7 +676,7 @@ export async function importScanQueue() {
                     } else if (SCAN_COMMIT_NOT_STARTED.has(verdict.status) && finishPendingScan(handle, 'not-started')) {
                         settle(queuedRow, 'failed');
                     } else {
-                        try { notePendingScan(handle, 'hold'); } catch (x) {}
+                        try { notePendingScan(handle, 'hold'); } catch (x) { quietFailure('scan-queue', x); }
                         settle(queuedRow, 'pending');
                     }
                     releasePendingScan(handle);
@@ -802,7 +803,7 @@ export async function importScanQueue() {
     if (missing) parts.push('⚠️ រកមិនឃើញ ' + missing + ' (នៅក្នុងជួរ)');
     showToast(parts.join(' · ') + (refusal ? ' — ' + refusal : ''));
     if (origins.length) {
-        try { await saveBarcodeOrigins(origins); } catch (e) {}
+        try { await saveBarcodeOrigins(origins); } catch (e) { quietFailure('scan-queue', e); }
     }
 }
 

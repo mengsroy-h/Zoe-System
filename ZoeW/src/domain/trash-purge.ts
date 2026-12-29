@@ -17,6 +17,7 @@ import { isActiveRestoreClaim, activeRestoreClaims } from './restore-claim';
 import { DB_OP_TIMEOUT_MS, withTimeout } from '../services/network';
 import { purgeTrashWithRegistry } from '../services/registry-purge';
 import { cleanupScanDateOf } from './cleanup-row';
+import { quietFailure } from '../core/quiet';
 
 type PurgeOwner = { db: typeof firebaseState.db; sdk: typeof firebaseState.fb; generation?: number; uid: string | undefined; scope: string };
 
@@ -66,7 +67,7 @@ export async function settlePurgeDeduction(candidate: PurgeCandidate | null | un
     const wait = purgeDeductionWaits.get(purgeDeductionWaitKey(local));
     if (wait && samePurgeOwner(wait.owner, owner) && elapsedSince(wait.at) < wait.gap) return null;
     let journaled = true;
-    try { journaled = cleanupJournalLive.has(id) || readCleanupJournal().some(entry => entry.trashItem.id === id); } catch (journalError) {}
+    try { journaled = cleanupJournalLive.has(id) || readCleanupJournal().some(entry => entry.trashItem.id === id); } catch (journalError) { quietFailure('trash-purge', journalError); }
     if (journaled) return null;
     let item;
     try { item = await readRestoreServerNode(owner.sdk as BackendSdk, owner.db as BackendDatabase, `zoew_recently_deleted_cod_dod/${id}`); } catch (readError) { return null; }
@@ -170,7 +171,7 @@ export async function runAutomaticDeletedCleanup() {
                     else if (settled) purgeDeductionWaits.delete(purgeDeductionWaitKey(candidate.source));
                     return settled;
                 }), TRASH_PURGE_ROW_MAX_MS, 'Trash purge stalled');
-            } catch (error) {}
+            } catch (error) { quietFailure('trash-purge', error); }
             if (!current()) return;
             if (done === false) holdTrashPurge(owner, candidate.source);
             if (!done) continue;

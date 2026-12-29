@@ -205,7 +205,7 @@ function appZoneParts(ms) {
                 if (parts.hour === '24') parts.hour = '00';
                 return parts;
             }
-        } catch (e) {}
+        } catch (e) { quietFailure('timezone', e); }
         const shifted = new Date(at + APP_TIME_ZONE_OFFSET_MINUTES * 60000);
         return {
             year: String(shifted.getUTCFullYear()),

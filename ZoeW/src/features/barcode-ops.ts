@@ -38,6 +38,7 @@ import { deductCleanupRevenue, settleCleanupDeduction } from '../domain/cleanup-
 import { restoreClaimedItemToScanHistory, awaitReturnedItem, prepareCleanupTrashGeneration, claimCleanupTrashSlot, trashSendTracker, prepareCleanupClaim } from '../domain/cleanup-trash-slot';
 import { remarkCleanupCollectedKept } from '../domain/cleanup-collected';
 import { cleanupAdmissionMatches, cleanupPartialTrashId } from '../domain/cleanup-row';
+import { quietFailure, quietly } from '../core/quiet';
 
 type RowFailure = { message?: string; txOutcome?: unknown; trashNotSent?: unknown } | null | undefined;
 type RowResult = BackendTransactionResult<ParcelRow> | null | undefined;
@@ -174,7 +175,7 @@ function openRemoval(itemId: string, barcodeCode: string, removeClock: RemovalCl
 }
 
 function noteRemoveSessionSwitch(removal: Removal, trashId: string | null | undefined) {
-    if (trashId) { try { patchCleanupJournalEntry(trashId, { switchReported: true }, removal.preparedEntry?.trashItem, removal.operation?.scope); } catch (journalErr) {} }
+    if (trashId) { try { patchCleanupJournalEntry(trashId, { switchReported: true }, removal.preparedEntry?.trashItem, removal.operation?.scope); } catch (journalErr) { quietFailure('barcode-ops', journalErr); } }
     if (window.ZoeErrors) ZoeErrors.capture(new Error('Remove stopped after a database switch'), { zone: 'money', context: 'removeSingleBarcode session switch', itemId: removal.itemId });
 }
 
@@ -369,7 +370,7 @@ async function finishRemoval(removal: Removal, result: RowResult, late: boolean)
             if (awaiting(collectedSaved) && awaiting(pickupSaved)) removal.collectedHold = Promise.all([collectedServer || true, pickupServer || true]).then(async ([saved, picked]) => {
                 if (saved !== true || picked !== true) return;
                 if ((!needsCollectedCheck || await remarkCleanupCollectedKept(removal.preparedEntry as CleanupJournalEntry, removeIsCurrent, removeDb) === true) && removeIsCurrent()) clearCleanupJournalEntry(itemToTrash.id, itemToTrash);
-            }, () => {});
+            }, quietly('barcode-ops'));
         }
         showToast(late ? `✅ បណ្តាញត្រឡប់មកវិញ — បានដកកញ្ចប់ (${barcodeCode}) រួចរាល់!`
             : removal.claimedBarcode.isDeducted ? '✅ បានដកកញ្ចប់អីវ៉ាន់រួចរាល់!' : '✅ បានដកកញ្ចប់អីវ៉ាន់ និងកាត់ប្រាក់ចេញពីស្ថិតិរួចរាល់!');
@@ -866,7 +867,7 @@ export async function saveEditedBarcodePrice() {
             const shown = shownRow();
             const row = await readRestoreServerNode<ParcelRow>(handle.sdk, handle.db, 'zoew_scan_history_cod_dod/' + handle.itemId);
             if (row) showRow(row, shown);
-        } catch (readError) {}
+        } catch (readError) { quietFailure('barcode-ops', readError); }
     };
     try {
         await withPriceOperationLock(handle.marker.token, async () => {

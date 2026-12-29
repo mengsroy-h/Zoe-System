@@ -19,6 +19,7 @@ import { closeModal, openModalHelper } from '../ui/modal';
 import { showLiveToast, showToast } from '../ui/toast';
 import type { BackendConfig } from '../services/backend-types';
 import type { LookupConfig } from '../services/lookup-types';
+import { quietFailure } from '../core/quiet';
 
 type SetupLink = Omit<BackendConfig, 'supabaseUrl'> & { supabaseUrl?: string; dsn?: unknown; invite?: unknown; lookup?: ReturnType<typeof normalizeSetupLookup> };
 type SetupLinkResult = { parsed?: SetupLink; error?: 'not-link' | 'bad' };
@@ -344,7 +345,7 @@ export function setupParamFromText(text: unknown) {
         if (fromHash) return decodeURIComponent(fromHash[1]);
         const fromUrl = link.searchParams.get('setup');
         if (fromUrl) return fromUrl;
-    } catch (e) {}
+    } catch (e) { quietFailure('config', e); }
     const bare = value.replace(/^[?#]?setup=/, '');
     if (!/^[A-Za-z0-9+/=_%-]{16,}$/.test(bare)) return '';
     try {
@@ -387,7 +388,7 @@ export function setupLinkSummary(parsed: SetupLink | null | undefined): ConfigLi
         const url = new URL(raw);
         host = url.host || raw;
         hostname = url.hostname;
-    } catch (e) {}
+    } catch (e) { quietFailure('config', e); }
     return {
         backend: lookupOnly ? 'lookup' : supabase ? 'supabase' : 'firebase',
         lookupHost,

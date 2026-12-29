@@ -9,6 +9,7 @@ import { barcodeRegistryKey } from './barcode-key';
 import type { PendingScanHandle } from '../services/scan-pending';
 import type { ParcelRow } from './parcel';
 import { dbListenerViewIsStale } from '../services/listener-health';
+import { quietly } from '../core/quiet';
 export { barcodeRegistryKey } from './barcode-key';
 
 type RegistryRelease = [key: string, entry: { attempts: number }];
@@ -94,7 +95,7 @@ export function releaseLateBarcodeClaim(claimPromise: Promise<unknown> | null | 
                 else settlePendingScanClaim(captured, lateClaim, () => releaseBarcodesInRegistry([code]));
             }
         } else if (lateClaim === 'claimed') releaseBarcodesInRegistry([code]);
-    }, () => {});
+    }, quietly('registry'));
     return true;
 }
 

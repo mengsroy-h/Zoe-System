@@ -473,11 +473,25 @@ const storeDefinitions = memoBySource((src) => {
  * អត្ថបទ runtime React សម្រាប់ `vm` ៖ `createStore` + ឃ្លាំង + helper។ `exclude` ៖ ឈ្មោះដែល checker ផ្គត់ផ្គង់
  * ដោយខ្លួនឯង (ឧ. checker ដែលក្លែង `commitNow` ដើម្បីរាប់វា)។ ⛔ ត្រូវការ `queueMicrotask` ក្នុង sandbox។
  */
+// ⛔ `core/quiet.ts` ៖ កន្លែងចាប់កំហុសហើយបន្ត ហៅវាស្ទើរគ្រប់ឯកសារ ➜ sandbox នីមួយៗត្រូវការវា។ ដាក់លើ `globalThis` ពី IIFE (មិនជាន់
+// ឈ្មោះដែល checker ស្រង់ខ្លួនឯង) ហើយ sandbox គ្មាន `console.debug` ➜ កត់ចោល។ រកប្រភពមិនឃើញ ➜ បោះកំហុស (មិន stub)។
+const QUIET_CONSTS = ['QUIET_KINDS_MAX', 'QUIET_DETAIL_MAX_CHARS', 'quietFailuresSeen'];
+const QUIET_FNS = ['quietFailureKind', 'quietFailure', 'quietly'];
+function quietRuntime(src) {
+    const parts = QUIET_CONSTS.map((name) => [name, sliceConst(src, name)]).concat(QUIET_FNS.map((name) => [name, sliceFunction(src, name)]));
+    const lost = parts.filter((part) => !part[1]).map((part) => part[0]);
+    if (lost.length) throw new Error('react-view ៖ រក ' + lost.join(' · ') + ' មិនឃើញ (src/core/quiet.ts)');
+    return '(() => {\nconst console = globalThis.console && typeof globalThis.console.debug === "function" ? globalThis.console : { debug() {} };\n'
+        + parts.map((part) => part[1]).join('\n')
+        + '\nfor (const [name, real] of Object.entries({ quietFailure, quietly })) if (typeof globalThis[name] === "undefined") globalThis[name] = real;\n})();';
+}
+
 function reactRuntime(src, options) {
     const exclude = new Set((options && options.exclude) || []);
     // ⛔ ឈ្មោះដែល sandbox របស់ checker ផ្គត់ផ្គង់រួច (stub) មិនត្រូវ function ពិតសរសេរជាន់
     if (options && options.context) for (const k of Object.keys(options.context)) exclude.add(k);
     const parts = [];
+    parts.push(quietRuntime(src));
     const store = sliceFunction(src, 'createStore');
     if (!store) throw new Error('react-view ៖ រក createStore មិនឃើញ');
     parts.push('let immediateCommit = null;\nlet immediateDepth = 0;');
@@ -862,6 +876,6 @@ async function waitAuditBridge(page, name = 'initScanEngine', budgetMs = AUDIT_B
 
 module.exports = {
     auditAcorn, appCodeLabel, readAppCode, scanEvidenceRuntime, scanRecoveryRuntime, moduleRuntime, memoryStorage, wrappedTransactionCallSites, swShell, auditModuleSourceRanges, auditModuleSources, actionUsages, waitAuditBridge, AUDIT_BRIDGE_WAIT_MS,
-    REACT_HELPERS, REACT_CONSTS, sliceFunction, sliceConst, storeDefinitions, reactRuntime, dailyWindowRuntime, DAILY_WINDOW_FNS, DAILY_WINDOW_CONSTS, DAILY_WINDOW_TEST_FROM,
+    REACT_HELPERS, REACT_CONSTS, sliceFunction, sliceConst, storeDefinitions, quietRuntime, QUIET_FNS, reactRuntime, dailyWindowRuntime, DAILY_WINDOW_FNS, DAILY_WINDOW_CONSTS, DAILY_WINDOW_TEST_FROM,
     renderComponent, renderFromContext, renderedContainer, renderedElement, topLevelElements, elementById, jsxHandler
 };

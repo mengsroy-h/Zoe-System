@@ -13,6 +13,7 @@ import { TX_ROOT_READ_TIMEOUT_MS, txReadServerValue, txRestUrl } from './tx-outc
 import type { DeletedParcelRow, ParcelBarcode } from '../domain/parcel';
 import type { ScanOperation } from '../domain/scan-protocol';
 import type { BackendDatabase, BackendSdk } from './backend-types';
+import { quietFailure } from '../core/quiet';
 
 type PurgeSource = DeletedParcelRow | null | undefined;
 type PurgeEntry = { slot: string; code: string; registryKey: string; birth: number; scanIntent: string | null };
@@ -166,7 +167,7 @@ export async function purgeTrashWithRegistry(source: PurgeSource, isCurrent = ()
         if (otherHolder(history, false) || otherHolder(trash, true) || !current() || sourceHeld(latest)
             || JSON.stringify(sourceBasis(latest)) !== JSON.stringify(basis)
             || Object.keys(latest as DeletedParcelRow).filter(key => key !== 'barcodes').sort().join('/') !== fields.slice().sort().join('/')) return false;
-        try { await dbOp(owner.sdk.update(owner.sdk.ref(owner.db), updates)); } catch (error) {}
+        try { await dbOp(owner.sdk.update(owner.sdk.ref(owner.db), updates)); } catch (error) { quietFailure('registry-purge', error); }
         if (!current()) return false;
         const settled = await receiptState();
         if (!current()) return false;

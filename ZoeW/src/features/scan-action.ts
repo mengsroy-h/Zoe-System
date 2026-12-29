@@ -35,6 +35,7 @@ import type { LedgerCompanion } from '../domain/ledger';
 import { SCAN_MONEY_MAX } from '../domain/parcel-number';
 import { warmZtoLookupProxyNow } from '../core/app-calls';
 import type { ScanConfirmationOutcome, ScanReport, ManualScanFill } from '../core/scan-report';
+import { quietFailure, quietly } from '../core/quiet';
 
 type HeldAnswer = { phone?: unknown; cod?: unknown; dod?: unknown } | null | undefined;
 type ScanFailure = CaughtFailure & { scanReleaseHandled?: boolean; scanSettlement?: Promise<unknown> | null };
@@ -64,7 +65,7 @@ async function commitScanOnServer(handle: PendingScanHandle, phone: string, lock
     try {
         out = await commitScanBatchOnServer(handle.db, [item], current);
     } catch (error) {
-        if (pendingScanIsCurrent(handle)) { try { notePendingScan(handle, 'hold'); } catch (e) {} }
+        if (pendingScanIsCurrent(handle)) { try { notePendingScan(handle, 'hold'); } catch (e) { quietFailure('scan-action', e); } }
         return 'pending';
     }
     if (!out) return null;
@@ -86,7 +87,7 @@ async function commitScanOnServer(handle: PendingScanHandle, phone: string, lock
         returnCancelledScan(handle.record);
         return result.status === 'busy' || result.status === 'held' ? 'held' : 'refused';
     }
-    try { notePendingScan(handle, 'hold'); } catch (e) {}
+    try { notePendingScan(handle, 'hold'); } catch (e) { quietFailure('scan-action', e); }
     return result.status === 'busy' || result.status === 'held' || result.status === 'in_progress' ? 'held' : 'pending';
 }
 const scanConfirmationReports = new WeakMap<object, ScanReport>();
@@ -342,7 +343,7 @@ function followLateServerSave(save: ServerSave, serverSave: Promise<ServerScanOu
         const notSent = late === null && finishPendingScan(evidence, 'not-started');
         if (notSent) returnCancelledScan((evidence as PendingScanHandle).record);
         announceServerSave(save, notSent ? 'refused' : late, heldAnswer);
-    }, () => {});
+    }, quietly('scan-action'));
     closeModal('phoneModal');
     showToast(`⏳ កំពុងរក្សាទុក (${barcode})… សូមកុំស្កេនម្ដងទៀត។`);
 }
@@ -536,7 +537,7 @@ export function inScanSaveLane<T>(db: object | null | undefined, key: string, ta
         prior.then(() => { clearTimeout(ceiling); resolve(); });
     }) : Promise.resolve();
     const result = ready.then(task);
-    const tail = result.then(() => {}, () => {});
+    const tail = result.then(() => {}, quietly('scan-action'));
     lanes.set(key, tail);
     tail.then(() => { if (lanes.get(key) === tail) lanes.delete(key); });
     return result;
@@ -698,7 +699,7 @@ export function addOrUpdateEntry(barcode: string, phone: string, cod: number, do
                     return revertRevenueOnSaveFailure(err);
                 }
                 if (state !== 'unread') return reconcileSavedScanRevenue();
-                try { notePendingScan(scanEvidence, otherLifecycleSeen ? 'hold' : 'pending'); } catch (e) {}
+                try { notePendingScan(scanEvidence, otherLifecycleSeen ? 'hold' : 'pending'); } catch (e) { quietFailure('scan-action', e); }
                 if (window.ZoeErrors) ZoeErrors.capture(err, { zone: 'money', context: 'addOrUpdateEntry save outcome unknown', barcode, itemId: targetItemId });
                 showToast(`⏳ មិនទាន់ដឹងថា (${barcode}) បានរក្សាទុកឬអត់ទេ — App នឹងបង្ហាញតាម Server ពេលភ្ជាប់វិញ។ កុំស្កេនម្ដងទៀត។`);
                 settleScanLater(SCAN_SETTLE_READ_GAP_MS);

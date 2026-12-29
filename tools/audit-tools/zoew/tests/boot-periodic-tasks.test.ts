@@ -24,7 +24,8 @@ vi.mock('../../../../ZoeW/src/services/crypto', async (load) => ({ ...(await loa
 vi.mock('../../../../ZoeW/src/services/connection', async (load) => ({ ...(await spied('probeDatabaseLivenessIfIdle')(load)), setupConnectionRecovery: () => () => {} }));
 vi.mock('../../../../ZoeW/src/services/scan-engine', async (load) => ({ ...(await spied('initScanEngine upgradeNativeDetectorForQr')(load)), scanEngineReady: () => ran.engineReady }));
 vi.mock('../../../../ZoeW/src/features/license-invitations', spied('routeLicenseInvitation resumeLicenseInvitation cancelLicenseInvitation'));
-vi.mock('../../../../ZoeW/src/domain/cleanup', spied('runScheduledCleanup resumeInterruptedCleanups'));
+vi.mock('../../../../ZoeW/src/domain/cleanup', spied('runScheduledCleanup'));
+vi.mock('../../../../ZoeW/src/domain/cleanup-recovery', spied('resumeInterruptedCleanups'));
 vi.mock('../../../../ZoeW/src/services/scan-operation', spied('resumePendingScanOperations'));
 vi.mock('../../../../ZoeW/src/services/price-operation', spied('resumePriceOperations'));
 vi.mock('../../../../ZoeW/src/features/restore', spied('warnUnfinishedRestores'));

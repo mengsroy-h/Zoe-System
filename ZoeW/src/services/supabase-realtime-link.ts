@@ -1,3 +1,5 @@
+import { quietFailure } from '../core/quiet';
+
 export const SB_REALTIME_RETRY_STEPS_MS = [5000, 15000, 30000, 60000];
 export const SB_SELF_ECHO_GRACE_MS = 200;
 
@@ -97,7 +99,7 @@ export function createRealtimeLink(transport: RealtimeTransport, view: RealtimeV
         realtimeHealthy = false;
         clearDeferredSync();
         if (realtimeRetryTimer) { clearTimeout(realtimeRetryTimer); realtimeRetryTimer = null; }
-        if (unsubscribeRealtime) { try { unsubscribeRealtime(); } catch (e) {} }
+        if (unsubscribeRealtime) { try { unsubscribeRealtime(); } catch (e) { quietFailure('supabase-realtime-link', e); } }
         unsubscribeRealtime = null;
     };
 

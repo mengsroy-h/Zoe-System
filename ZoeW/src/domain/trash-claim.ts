@@ -9,6 +9,7 @@ import { DB_LISTENER_KEY_HISTORY } from '../core/text';
 import type { BackendDatabase, BackendSdk } from '../services/backend-types';
 import type { ParcelBarcode, ParcelRow } from './parcel';
 import { dbListenerViewIsStale } from '../services/listener-health';
+import { quietFailure, quietly } from '../core/quiet';
 
 type ClaimView = Pick<ParcelBarcode, 'trashClaim' | 'trashClaimAt'> | null | undefined;
 type TrashClaimOwner = ReturnType<typeof trashClaimOwner>;
@@ -158,7 +159,7 @@ export function claimTrashBarcodes(itemId: string | null | undefined, token: str
         if (allowEmptySource && committed && typeof committed === 'object' && !Array.isArray(committed) && emptyBarcodes(committed.barcodes)) return { state: 'idle', codes: [], reason, source: committed };
         return { state: present ? 'idle' : 'none', codes: [], reason };
     }, (error) => {
-        if (dbOpStalled(error)) Promise.resolve(tx).then((late) => { if (late && late.committed) void releaseTrashClaims(itemId, token, owner); }, () => {});
+        if (dbOpStalled(error)) Promise.resolve(tx).then((late) => { if (late && late.committed) void releaseTrashClaims(itemId, token, owner); }, quietly('trash-claim'));
         return current() ? { state: 'failed', codes: [], error } : { state: 'stale', codes: [] };
     });
 }
@@ -262,7 +263,7 @@ export async function releaseLeftoverTrashClaims(scope: string, isCurrent: () =>
             } else {
                 await releaseTrashClaims(record.itemId, record.token, owner, true);
             }
-        } catch (e) {}
+        } catch (e) { quietFailure('trash-claim', e); }
     }
 }
 

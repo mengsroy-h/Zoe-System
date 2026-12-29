@@ -8,6 +8,7 @@ import { askInApp } from '../ui/ask';
 import { showToast } from '../ui/toast';
 import { isNativeApp } from '../platform/native';
 import { endAppLockExcuse, noteAppLockExcuse } from '../services/app-lock-state';
+import { quietly } from '../core/quiet';
 export type BiometricRecord = { mode: string; credentialId: string; wrapped: { iv: string; data: string } };
 type PrfResults = { prf?: { enabled?: boolean; results?: { first?: BufferSource | null } | null } | null } | null | undefined;
 
@@ -53,7 +54,7 @@ export function writeBiometricRecord(rec: BiometricRecord) {
 export function clearBiometricRecord() {
     try {
         (appLocalStore as Storage).removeItem(BIOMETRIC_STORAGE_KEY);
-        if (isNativeApp()) import('../platform/native-biometric').then((m) => m.nativeForgetPin(), () => {});
+        if (isNativeApp()) import('../platform/native-biometric').then((m) => m.nativeForgetPin(), quietly('biometric'));
         return true;
     } catch (e) {
         return false;

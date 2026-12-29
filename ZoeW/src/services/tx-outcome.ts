@@ -8,6 +8,7 @@ import { dailyScopeLoaded } from './daily-window';
 import { assertPickupResetApplied, pickupResetBoundReceipt, pickupResetCasOf, pickupResetReceiptMatches } from '../domain/pickup-reset-proof';
 import type { PickupDayView, PickupResetAppliedReceipt } from '../domain/statistics';
 import type { BackendPickupResetRequest, BackendPickupResetResult, BackendReference, BackendResetOwner, BackendSdk, BackendSnapshot, BackendTransactionResult, BackendUpdater, CaughtFailure } from './backend-types';
+import { quietFailure } from '../core/quiet';
 
 type TxOutcome = 'applied' | 'not-applied' | 'unknown';
 type TxResolution = { outcome: TxOutcome; server: unknown; committed?: unknown };
@@ -216,7 +217,7 @@ export function reportTxOutcomeUnknown(restUrl: string, context = 'runTransactio
         const url = new URL(restUrl);
         path = url.pathname;
         origin = url.origin;
-    } catch (e) {}
+    } catch (e) { quietFailure('tx-outcome', e); }
     noteTxOutcomeUnknown(origin, path, context);
 }
 
@@ -279,7 +280,7 @@ export function txHoldServerValue(sdk: BackendSdk, ref: BackendReference): Promi
             if (typeof off !== 'function') return;
             const stop = off;
             off = null;
-            try { stop(); } catch (e) {}
+            try { stop(); } catch (e) { quietFailure('tx-outcome', e); }
         };
         const finish = (error?: unknown) => {
             if (settled) return;
@@ -367,7 +368,7 @@ function runTransactionLoaded(sdk: BackendSdk, ref: BackendReference, updater: B
     if (updater && updater.txAdvisory === true) {
         return settled.catch((error: CaughtFailure) => {
             if (error && typeof error === 'object' && !/permission[_ ]denied/i.test(String(error.code || error.message))) {
-                try { error.txOutcome = 'not-applied'; } catch (e) {}
+                try { error.txOutcome = 'not-applied'; } catch (e) { quietFailure('tx-outcome', e); }
             }
             throw error;
         });
@@ -388,9 +389,9 @@ function runTransactionLoaded(sdk: BackendSdk, ref: BackendReference, updater: B
                 const committed = 'committed' in resolved ? resolved.committed : resolved.server;
                 return { committed: true, snapshot: txSnapshotOf(ref, committed) as BackendSnapshot, txOutcome: 'applied' };
             }
-            try { (error as NonNullable<CaughtFailure>).txOutcome = resolved.outcome; } catch (e) {}
+            try { (error as NonNullable<CaughtFailure>).txOutcome = resolved.outcome; } catch (e) { quietFailure('tx-outcome', e); }
             if (resolved.outcome === 'unknown' && resolved.server === undefined) {
-                try { (error as NonNullable<CaughtFailure>).txServerUnread = true; } catch (e) {}
+                try { (error as NonNullable<CaughtFailure>).txServerUnread = true; } catch (e) { quietFailure('tx-outcome', e); }
             }
             if (resolved.outcome === 'unknown') reportTxOutcomeUnknown(restUrl);
             throw error;

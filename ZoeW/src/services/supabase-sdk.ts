@@ -7,6 +7,7 @@ import { SESSION_ENDED_TEXT as SB_SESSION_ENDED_TEXT, localAuthSessionCurrent, l
 import type { BackendAccount, BackendApp, BackendAuth, BackendConfig, BackendPersistence, BackendPickupCleanupItem, BackendPickupResetRequest, BackendQueryConstraint, BackendReference, BackendScanCommitItem, BackendSnapshot, BackendUser } from './backend-types';
 import type { SupabaseApp, SupabaseAuth, SupabaseDatabase, SupabaseEnv, SupabaseReference, SupabaseSdk, SupabaseSession, SupabaseTransport, SupabaseUser } from './supabase-types';
 import { SbNetworkError, SbRpcError, SbIncrement, sbOrderByKey, sbStartAt, sbEndBefore, sbQuery } from './supabase-rtdb-nodes';
+import { quietFailure, quietly } from '../core/quiet';
 
 type BlockedReason = keyof typeof SB_ACCOUNT_BLOCKED_TEXT;
 type AuthFailure = { code?: unknown; error_code?: unknown; status?: unknown; message?: unknown } | null | undefined;
@@ -125,7 +126,7 @@ function createAuth(app: SupabaseApp, env: SupabaseEnv): WiredAuth {
             auth.currentUser = null;
             auth._account = null;
             auth._accountUnverified = false;
-            try { transport.writeAccount(null); } catch (e) {}
+            try { transport.writeAccount(null); } catch (e) { quietFailure('supabase-sdk', e); }
             if (app._db) app._db.setAuthed(false);
             noteTenant(before);
             return;
@@ -150,7 +151,7 @@ function createAuth(app: SupabaseApp, env: SupabaseEnv): WiredAuth {
         auth._account = row;
         app._tenantTopic = row && row.tenant_id ? 'zoe:' + row.tenant_id : null;
         if (persist && auth.currentUser) {
-            try { transport.writeAccount({ uid: auth.currentUser.uid, row }); } catch (e) {}
+            try { transport.writeAccount({ uid: auth.currentUser.uid, row }); } catch (e) { quietFailure('supabase-sdk', e); }
         }
         if (app._db) app._db.setTenantTopic(app._tenantTopic);
         noteTenant(before);
@@ -205,13 +206,13 @@ function createAuth(app: SupabaseApp, env: SupabaseEnv): WiredAuth {
             row = await accountOf();
         } catch (e) {
             if (!current()) throw ended();
-            await ownSignOut().catch(() => {});
+            await ownSignOut().catch(quietly('supabase-sdk'));
             throw new Error(authErrorMessage(e));
         }
         if (!current()) throw ended();
         const reason = blockedReason(row);
         if (reason) {
-            await ownSignOut().catch(() => {});
+            await ownSignOut().catch(quietly('supabase-sdk'));
             throw new Error(SB_ACCOUNT_BLOCKED_TEXT[reason]);
         }
         setUser(session);
@@ -301,7 +302,7 @@ function createAuth(app: SupabaseApp, env: SupabaseEnv): WiredAuth {
         auth.currentUser = null;
         auth._account = null;
         auth._listeners.clear();
-        cleanups.forEach((off) => { if (typeof off === 'function') { try { off(); } catch (e) {} } });
+        cleanups.forEach((off) => { if (typeof off === 'function') { try { off(); } catch (e) { quietFailure('supabase-sdk', e); } } });
         cleanups.length = 0;
     };
     return auth;
@@ -338,9 +339,9 @@ export function createSupabaseSdk(makeTransport: (config: BackendConfig) => Supa
             const i = apps.indexOf(app);
             if (i !== -1) apps.splice(i, 1);
             if (app._auth) (app._auth as WiredAuth)._close();
-            if (app._unlisten) { try { app._unlisten(); } catch (e) {} app._unlisten = null; }
+            if (app._unlisten) { try { app._unlisten(); } catch (e) { quietFailure('supabase-sdk', e); } app._unlisten = null; }
             if (app._db) app._db.close('deleted');
-            try { app._transport.close(); } catch (e) {}
+            try { app._transport.close(); } catch (e) { quietFailure('supabase-sdk', e); }
         },
         getAuth(app: SupabaseApp) {
             if (!app._auth) app._auth = createAuth(app, env);

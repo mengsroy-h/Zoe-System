@@ -24,6 +24,7 @@ import type { DeletedParcelRow, ParcelRow } from '../domain/parcel';
 import type { BackendFinalization, CaughtFailure } from '../services/backend-types';
 import { getFilteredDataByDate } from '../domain/date-filter';
 import { cleanupAdmissionMatches, cleanupTrashLifecycleMatches } from '../domain/cleanup-row';
+import { quietly } from '../core/quiet';
 type ClearFailure = CaughtFailure & { clearFinalUnknown?: unknown };
 type ClearReceipts = Record<string, { token?: unknown; scope?: unknown }>;
 
@@ -282,7 +283,7 @@ export async function clearHistory() {
                 }
                 if (!clearIsCurrent()) return;
                 forgetClearToken(id, token, clearOwner);
-                await clearClearHistoryFinalization(id, token, clearOwner).then(() => noteClearReceipt(id, null), () => {});
+                await clearClearHistoryFinalization(id, token, clearOwner).then(() => noteClearReceipt(id, null), quietly('clear-history'));
                 clearedCount++;
             } catch (error) {
                 if (!clearIsCurrent()) return;

@@ -1,3 +1,5 @@
+import { quietFailure } from '../core/quiet';
+
 type ScopeEvent<Type extends string> = Type extends keyof WindowEventMap ? WindowEventMap[Type]
     : Type extends keyof DocumentEventMap ? DocumentEventMap[Type] : Event;
 
@@ -46,7 +48,7 @@ export function createLifecycleScope(): LifecycleScope {
             disposed = true;
             while (cleanups.length) {
                 const fn = cleanups.pop() as () => void;
-                try { fn(); } catch { }
+                try { fn(); } catch (e) { quietFailure('lifecycle-scope', e); }
             }
         }
     };

@@ -2367,7 +2367,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/app-lock-ownership-fixes.test.ts` | ផ្នែក ១ | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/apps-script-key-encrypted.test.tsx` | ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/apps-script-key-redaction.test.ts` | — | ផ្នែក ៨ |
-| `tools/audit-tools/zoew/tests/ask-dialog-scanner.test.tsx` | ផ្នែក ១ | — |
+| `tools/audit-tools/zoew/tests/ask-dialog-scanner.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/audit-checker-outcomes.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/audit-daily-report.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/audit-dom-cleanup-reachability.test.ts` | — | ផ្នែក ៩ |
@@ -2856,7 +2856,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/supabase-transport-hang.test.ts` | — | ផ្នែក ៧ |
 | `tools/audit-tools/zoew/tests/supabase-tx-outcome.test.ts` | — | ផ្នែក ៧ |
 | `tools/audit-tools/zoew/tests/supabase-unsent-tx.test.ts` | — | ផ្នែក ៧ |
-| `tools/audit-tools/zoew/tests/supabase-update-contract.test.ts` | — | ផ្នែក ៨ |
+| `tools/audit-tools/zoew/tests/supabase-update-contract.test.ts` | ផ្នែក ២ | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/supabase-write-bad-body.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/supabase-write-recovery.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/supabase-write-retry-backoff.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |

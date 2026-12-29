@@ -1938,6 +1938,7 @@ testToastAdmissionFixture();
             shippedDecl(sliceConst('SCAN_FLOW_MODALS'), 'SCAN_FLOW_MODALS', 'const SCAN_FLOW_MODALS = [];'),
             sliceFn('endScanFlow') || 'function endScanFlow() {}',
             omitSessionCleanup ? sliceFn('tearDownBackend').replace('endSessionUi();', '') : sliceFn('tearDownBackend'),
+            sliceFn('appCallsRegistered'),
             initSrc.replace('firebaseConfig = JSON.parse(savedConfig);',
                 'firebaseConfig = JSON.parse(savedConfig); __log.inits.push(firebaseConfig.databaseURL);'),
             'globalThis.__start = () => initFirebase();',

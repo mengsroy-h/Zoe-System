@@ -88,7 +88,7 @@ async function build() {
     const entry = [
         "export { createSupabaseSdk } from './ZoeW/src/services/supabase-sdk';",
         "export { acceptLocalAuthSession } from './ZoeW/src/services/local-logout-intent';",
-        "export { loginBackendScope } from './ZoeW/src/features/login-memory';",
+        "export { loginBackendScope } from './ZoeW/src/services/backend-scope';",
         "export { createSupabaseTransport } from './ZoeW/src/services/supabase-transport';",
         "export { withConnectionOwnership,captureConnectionOperation,connectionFlowSnapshot } from './ZoeW/src/services/connection-flow';",
         "export { appLocalStore,appSessionStore } from './ZoeW/src/core/storage';",
@@ -97,7 +97,8 @@ async function build() {
         "export { firebaseState,dataState,uiState } from './ZoeW/src/core/state';",
         "export * from './ZoeW/src/domain/pickup-reset-proof';",
         "export { pickupResetRecord,buildPickupRecordFromSet,capturePickupContext,commitPickupMarks } from './ZoeW/src/domain/pickup';",
-        "export { resetPickupStats } from './ZoeW/src/domain/collected';",
+        "export { resetPickupStats } from './ZoeW/src/features/pickup-reset-flow';",
+        "import { connectAppCalls } from './ZoeW/src/app/lifecycle/app-calls'; connectAppCalls();",
         "export { noteDbListenerAlive } from './ZoeW/src/services/db-listeners';",
         "export { dropOldestToast } from './ZoeW/src/ui/toast';",
         "export { runPickupResetBatch,resumePickupResetOutcomes,pickupResetPendingState } from './ZoeW/src/services/pickup-reset';"

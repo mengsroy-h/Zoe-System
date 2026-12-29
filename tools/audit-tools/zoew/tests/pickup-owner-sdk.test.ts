@@ -15,6 +15,7 @@ beforeAll(async () => {
     const output = await build({ stdin: { contents: `
         export * as sdk from 'firebase/database';
         export { initializeApp } from 'firebase/app';
+        import { connectAppCalls } from './src/app/lifecycle/app-calls'; connectAppCalls();
         export { firebaseState, dataState } from './src/core/state';
         export { appLocalStore } from './src/core/storage';
         export { liveShopScope } from './src/core/shop-scope';

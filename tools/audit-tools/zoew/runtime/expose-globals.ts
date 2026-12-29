@@ -5,7 +5,8 @@ import { commitNow } from '../../../../ZoeW/src/app/flush';
 
 export function exposeGlobals() {
     const modules = import.meta.glob(
-        ['../../../../ZoeW/src/core/**/*.ts', '../../../../ZoeW/src/domain/**/*.ts', '../../../../ZoeW/src/features/**/*.ts', '../../../../ZoeW/src/services/**/*.ts', '../../../../ZoeW/src/ui/**/*.ts',
+        // `core/app-calls.ts` បញ្ជូនបន្តទៅ function ឈ្មោះដដែល ➜ `window.<ឈ្មោះ>` ត្រូវជា function ពិត មិនមែនអ្នកបញ្ជូនបន្ត
+        ['../../../../ZoeW/src/core/**/*.ts', '!../../../../ZoeW/src/core/app-calls.ts', '../../../../ZoeW/src/domain/**/*.ts', '../../../../ZoeW/src/features/**/*.ts', '../../../../ZoeW/src/services/**/*.ts', '../../../../ZoeW/src/ui/**/*.ts',
             '../../../../ZoeW/src/app/behaviors/**/*.ts', '../../../../ZoeW/src/app/lifecycle/layers.ts', '../../../../ZoeW/src/app/refs.ts', '../../../../ZoeW/src/app/flush.ts'],
         { eager: true }
     );

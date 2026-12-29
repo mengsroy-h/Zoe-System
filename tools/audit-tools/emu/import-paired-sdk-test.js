@@ -44,13 +44,14 @@ function observeSdk(raw,state){
 }
 function journalRows(store){return store.entries().filter(([key])=>key.startsWith('zoew_connection_writes_v1:')||key.startsWith('zoew_scan_evidence_'));}
 function request(url,init={}){const promise=new Promise((resolve,reject)=>{const req=http.request(url,{method:init.method||'GET',headers:init.headers||{},timeout:15000},res=>{let body='';res.on('data',p=>body+=p);res.on('end',()=>resolve(new Response(body,{status:res.statusCode,headers:res.headers})));});req.on('error',reject);req.on('timeout',()=>req.destroy(new Error('loopback request timeout')));if(init.body!==undefined)req.write(init.body);req.end();});wirePending.add(promise);promise.then(()=>wirePending.delete(promise),()=>wirePending.delete(promise));return promise;}
-function bundle(){const {buildSync}=require(path.join(DEPS,'esbuild'));const exports=`export { importZtoListRows, ZTO_LIST_IMPORT_CONCURRENCY } from './ZoeW/src/features/zto-list-sync';
+function bundle(){const {buildSync}=require(path.join(DEPS,'esbuild'));const exports=`import { connectAppCalls } from './ZoeW/src/app/lifecycle/app-calls'; connectAppCalls();
+export { importZtoListRows, ZTO_LIST_IMPORT_CONCURRENCY } from './ZoeW/src/features/zto-list-sync';
 export { initDatabaseListeners, detachDatabaseListeners, resetDbListenerHealthState, anyDbListenerViewIsStale } from './ZoeW/src/services/db-listeners';
 export { withTransactionOutcomeResolution } from './ZoeW/src/services/tx-outcome';
 export { withConnectionOwnership } from './ZoeW/src/services/connection-flow';
 export { createSupabaseSdk } from './ZoeW/src/services/supabase-sdk';
 export { acceptLocalAuthSession } from './ZoeW/src/services/local-logout-intent';
-export { loginBackendScope } from './ZoeW/src/features/login-memory';
+export { loginBackendScope } from './ZoeW/src/services/backend-scope';
 export { createSupabaseTransport } from './ZoeW/src/services/supabase-transport';
 export { resumePendingScanOperations } from './ZoeW/src/services/scan-operation';
 export { createScanEvidenceJournal } from './ZoeW/src/services/scan-evidence';

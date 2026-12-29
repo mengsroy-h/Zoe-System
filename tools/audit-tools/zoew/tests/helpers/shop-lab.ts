@@ -153,7 +153,8 @@ export class Shop {
     }
 }
 
-const ENTRY = `export * from './src/core/state'; export { getServerNow } from './src/core/clock'; export { liveShopScope } from './src/core/shop-scope';
+const ENTRY = `import { connectAppCalls } from './src/app/lifecycle/app-calls'; connectAppCalls();
+export * from './src/core/state'; export { getServerNow } from './src/core/clock'; export { liveShopScope } from './src/core/shop-scope';
 export { initFirebase } from './src/services/firebase-init'; export { performLogin } from './src/features/auth'; export { executeRestoreItem, restoreInFlight } from './src/features/restore';
 export { removeSingleBarcode, applyBarcodeCloseChange } from './src/features/barcode-ops'; export { deleteSingleItem, toggleCloseStatus } from './src/features/entry-ops'; export { confirmScannedRemoval } from './src/features/scan-remove'; export { clearHistory } from './src/features/clear-history';
 export { confirmPhone, triggerScanAction } from './src/features/scan-action'; export { refTo } from './src/app/refs'; export { viewState } from './src/core/view-state'; export { resumePickupIntents, readPickupJournal } from './src/domain/pickup';

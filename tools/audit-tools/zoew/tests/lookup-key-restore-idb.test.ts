@@ -10,12 +10,14 @@ beforeAll(async () => {
     const built = await build({ stdin: { contents: `
         export { restoreLookupSecretKey, rememberLookupSecretKey } from './src/services/crypto';
         export { securityState, firebaseState } from './src/core/state';
-        export { showAppLockScreen, appLockShouldArm } from './src/features/app-lock';
+        export { showAppLockScreen } from './src/features/app-lock';
+        export { appLockShouldArm } from './src/services/app-lock-state';
+        import { connectAppCalls } from './src/app/lifecycle/app-calls'; connectAppCalls();
         export { logoutApp, setupAuthListener } from './src/features/auth';
         export { clearSensitiveModalFields } from './src/features/session';
         export { appLocalStore, appSessionStore } from './src/core/storage';
         export { acceptLocalAuthSession } from './src/services/local-logout-intent';
-        export { loginBackendScope } from './src/features/login-memory';
+        export { loginBackendScope } from './src/services/backend-scope';
     `, resolveDir: path.resolve('.') }, bundle: true, write: false, format: 'iife', globalName: 'keyAudit',
         define: { __APP_VERSION__: '"test"', __CACHE_VERSION__: '"test"', __FCM_CONFIGURED__: 'false', 'import.meta.env.DEV': 'false', 'import.meta.env.VITE_NATIVE_WEB_ORIGIN': '""' } });
     bundle = built.outputFiles[0].text;

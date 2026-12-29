@@ -1972,6 +1972,9 @@
     "ZoeW/src/app/hooks/useStore.ts": {
       "policy": "zoew-react-ui"
     },
+    "ZoeW/src/app/lifecycle/app-calls.ts": {
+      "policy": "zoew-react-ui"
+    },
     "ZoeW/src/app/lifecycle/back-history.ts": {
       "policy": "zoew-react-ui"
     },
@@ -1982,9 +1985,6 @@
       "policy": "zoew-react-ui"
     },
     "ZoeW/src/app/lifecycle/native-shell.ts": {
-      "policy": "zoew-react-ui"
-    },
-    "ZoeW/src/app/lifecycle/scope.ts": {
       "policy": "zoew-react-ui"
     },
     "ZoeW/src/app/lifecycle/status-bar-tone.ts": {
@@ -2012,6 +2012,9 @@
       "policy": "zoew-app"
     },
     "ZoeW/src/core/actions.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/core/app-calls.ts": {
       "policy": "zoew-app"
     },
     "ZoeW/src/core/clock.ts": {
@@ -2077,10 +2080,16 @@
     "ZoeW/src/domain/cleanup.ts": {
       "policy": "zoew-app"
     },
+    "ZoeW/src/domain/clear-claim.ts": {
+      "policy": "zoew-app"
+    },
     "ZoeW/src/domain/collected.ts": {
       "policy": "zoew-app"
     },
     "ZoeW/src/domain/ledger.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/domain/phone-match.ts": {
       "policy": "zoew-app"
     },
     "ZoeW/src/domain/pickup-reset-proof.ts": {
@@ -2095,11 +2104,17 @@
     "ZoeW/src/domain/registry.ts": {
       "policy": "zoew-app"
     },
+    "ZoeW/src/domain/restore-claim.ts": {
+      "policy": "zoew-app"
+    },
     "ZoeW/src/domain/scan-protocol.ts": {
       "policy": "zoew-self-verification"
     },
     "ZoeW/src/domain/scan-transport-proof.ts": {
       "policy": "zoew-self-verification"
+    },
+    "ZoeW/src/domain/snapshot-rows.ts": {
+      "policy": "zoew-app"
     },
     "ZoeW/src/domain/time-limits.ts": {
       "policy": "zoew-app"
@@ -2182,9 +2197,6 @@
     "ZoeW/src/features/health-check.ts": {
       "policy": "zoew-app"
     },
-    "ZoeW/src/features/health-database-read.ts": {
-      "policy": "zoew-app"
-    },
     "ZoeW/src/features/health-license-status.ts": {
       "policy": "zoew-app"
     },
@@ -2204,6 +2216,9 @@
       "policy": "zoew-app"
     },
     "ZoeW/src/features/lookup-config.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/features/lookup-cooldown.ts": {
       "policy": "zoew-app"
     },
     "ZoeW/src/features/monthly-report.ts": {
@@ -2233,6 +2248,9 @@
     "ZoeW/src/features/phone-suggest.ts": {
       "policy": "zoew-app"
     },
+    "ZoeW/src/features/pickup-reset-flow.ts": {
+      "policy": "zoew-app"
+    },
     "ZoeW/src/features/pin.ts": {
       "policy": "zoew-app"
     },
@@ -2246,6 +2264,9 @@
       "policy": "zoew-app"
     },
     "ZoeW/src/features/scan-action.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/features/scan-image.ts": {
       "policy": "zoew-app"
     },
     "ZoeW/src/features/scan-queue.ts": {
@@ -2293,6 +2314,9 @@
     "ZoeW/src/features/zto-returned.ts": {
       "policy": "zoew-app"
     },
+    "ZoeW/src/features/zto-signed-hold.ts": {
+      "policy": "zoew-app"
+    },
     "ZoeW/src/features/zto-status.ts": {
       "policy": "zoew-app"
     },
@@ -2310,6 +2334,9 @@
     },
     "ZoeW/src/platform/haptics.ts": {
       "policy": "zoew-app"
+    },
+    "ZoeW/src/platform/lifecycle-scope.ts": {
+      "policy": "zoew-react-ui"
     },
     "ZoeW/src/platform/native-biometric.ts": {
       "policy": "zoew-app"
@@ -2330,6 +2357,15 @@
       "policy": "zoew-self-verification"
     },
     "ZoeW/src/platform/sign-keep-alive.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/services/app-lock-state.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/services/backend-scope.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/services/camera-stream.ts": {
       "policy": "zoew-app"
     },
     "ZoeW/src/services/camera.ts": {
@@ -2362,7 +2398,13 @@
     "ZoeW/src/services/firebase-sdk.ts": {
       "policy": "zoew-app"
     },
+    "ZoeW/src/services/health-database-read.ts": {
+      "policy": "zoew-app"
+    },
     "ZoeW/src/services/history-write.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/services/lookup-mode.ts": {
       "policy": "zoew-app"
     },
     "ZoeW/src/services/native-write-recovery.ts": {
@@ -2421,6 +2463,9 @@
     },
     "ZoeW/src/services/scan-pending.ts": {
       "policy": "zoew-self-verification"
+    },
+    "ZoeW/src/services/server-node.ts": {
+      "policy": "zoew-app"
     },
     "ZoeW/src/services/setup-lookup.ts": {
       "policy": "setup-lookup"
@@ -2561,6 +2606,9 @@
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/adaptive-refresh.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/app-calls.test.ts": {
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/app-icon-logo.test.tsx": {
@@ -4605,7 +4653,7 @@
     },
     "tools/audit-tools/emu/import-paired-sdk-test.js": {
       "policy": "import-paired-harness-integrity",
-      "sha256": "d00f60b3ae25c50ab6e6dabc205ecc303af53402c1e8b98a67166594c49afccb"
+      "sha256": "2fb9ce4ecc4da18e654661c8d15ea4fef0bb6732bd67d8aadb0f556e134e2a53"
     },
     "tools/audit-tools/emu/ledger-revert-emu-test.js": {
       "policy": "guard-1"

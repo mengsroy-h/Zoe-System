@@ -108,6 +108,23 @@
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
 
+### ZoeW [2.50.328] — 2026-12-29 · 🧹 ច្បាប់លុយ និងសេវាកម្មលែង import ឡើងលើ (ឥរិយាបថ App មិនប្តូរ)
+
+**ZoeW** (`zoew-v591` ➜ `zoew-v592`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ លុយ barcode «យករួច» ការសម្អាត និងសាលក្រម ZTO ដើរតាមកូដដដែល នៅទីតាំងថ្មី។
+
+- **`src/domain`** ៖ import ឡើងលើ ១៨ ➜ ០។ **`src/services`** ៖ ៦៥ ➜ ៦ (នៅតែ `palm-sign-transport.ts`)។ វង់ជុំ import ធំបំផុត ៖ ១២០ ➜ ៧៧ ឯកសារ។
+- **`src/core/app-calls.ts`** · **`src/app/lifecycle/app-calls.ts`** (ថ្មី) ៖ សារ ការគូរ PIN និងសាលក្រម ZTO ដែលស្រទាប់ក្រោមត្រូវហៅ ចុះឈ្មោះក្នុង `main.tsx` មុន App គូរលើកដំបូង។
+- **`src/domain/restore-claim.ts`** · **`clear-claim.ts`** · **`phone-match.ts`** · **`snapshot-rows.ts`** (ថ្មី) ៖ ច្បាប់សុទ្ធដែលផ្លាស់ចុះពី `src/features`។
+- **`src/services/server-node.ts`** · **`lookup-mode.ts`** · **`camera-stream.ts`** · **`backend-scope.ts`** · **`app-lock-state.ts`** (ថ្មី) ៖ ការអាន Server របៀបធុងសំរាម កាមេរ៉ា និងសោ App ដែលប្រើរួម។
+- **`src/features/pickup-reset-flow.ts`** (ថ្មី) ៖ PIN សំណួរ និងសារនៃ Reset ចេញពី `src/domain/collected.ts`។
+- **ឯកសារជាប់សោ** (ZTO · កាយវិការ) ៖ មិនប៉ះ។ ឈ្មោះដែលវាអានពីកន្លែងចាស់នៅ re-export។
+
+#### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
+
+- អ្នកប្រើមិនឃើញអ្វីប្តូរទេ។
+- អ្នកយាម ៖ `structure-ratchet.test.ts` ចាក់សោ `src/services` ដូច `src/domain` ដែរ · `tools/audit-tools/zoew/tests/app-calls.test.ts` (ថ្មី) ក្រហមពេលភ្លេចចុះឈ្មោះ ចុះខុស function ឬរំលងស្ងាត់ៗ។
+- **ធ្វើដោយដៃ** ៖ គ្មាន។
+
 ### ZoeW [2.50.327] — 2026-12-29 · 🧹 Type តឹងសម្រាប់កូដ App ទាំងមូល (ឥរិយាបថ App មិនប្តូរ)
 
 **ZoeW** (`zoew-v590` ➜ `zoew-v591`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ លុយ barcode «យករួច» និងលំដាប់សរសេរទៅ Server នៅដដែល ព្រោះ JavaScript ដែល build ចេញដូចដើម លើកលែងលេខកំណែ។
@@ -1153,6 +1170,17 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
 
+### 2026-12-29 · សំណើម្ចាស់គម្រោង ៖ កាត់ import ពីច្បាប់លុយ និងសេវាកម្មឡើងលើ (ZoeW 2.50.328)
+
+- **លេខវាស់** ៖ `src/domain` ១៨ គូឯកសារ (៣៦ ឈ្មោះ) ➜ ០ · `src/services` ៦៥ ➜ ៦ (១០ ឈ្មោះ) · វង់ជុំរត់ពិតធំបំផុត ១២០ ➜ ៧៧ ឯកសារ (នៅក្នុង `src/features`) · វង់ជុំបន្ទាប់ ៣៤ នៅក្នុង domain និង services ខ្លួនឯង។
+- **រកមិនឃើញកំហុស App ពិតទេ** ក្នុងការងារនេះ។
+- **ទុក ៦ ក្នុង `palm-sign-transport.ts`** ៖ Sign ត្រូវបិទ barcode និងកត់សាលក្រមតាមច្បាប់ដដែល ហើយ header និងស្ថានភាពចូល Palm រស់នៅក្នុងឯកសារជាប់សោ។
+- **ការចុះឈ្មោះ** ៖ ៤៧ function។ មិនទាន់ចុះឈ្មោះ ➜ `APP_CALL_NOT_REGISTERED` ទៅ Sentry និង `initFirebase()` ត្រឡប់ `false` មុនអាន Config។ គ្មានម៉ូឌុលណាហៅវាពេលកំពុងផ្ទុក (ផ្ទុកម៉ូឌុលទាំងអស់មុនចុះឈ្មោះ ➜ ០ ការហៅ)។
+- **ខូចដោយចេតនា ៤** ៖ ដក `connectAppCalls()` ចេញពី `main.tsx` · ចម្លើយក្លែងជំនួស `originProbeAvailable()` · ដកច្រកក្នុង `initFirebase()` · រំលងការហៅស្ងាត់ៗ ➜ ក្រហមទាំង ៤ ក្នុង `app-calls.test.ts`។
+- **ឧបករណ៍វាស់តាមទីតាំងថ្មី** ៖ checker ដែលអានម៉ូឌុលតាមផ្លូវ (`moduleRuntime`) ប្តូរតែផ្លូវ។ `restore-race-test` និង `clear-history-claim-test` លែងកាត់អត្ថបទឆ្លងម៉ូឌុល ព្រោះលំដាប់ម៉ូឌុលក្នុង `app.js` ប្តូរពេល import ប្តូរ។
+- **Bundle តេស្តដែលគ្មាន `main.tsx`** ៖ ហៅ `connectAppCalls()` ខ្លួនឯង · `setup.ts` របស់ vitest ធ្វើដូចគ្នា ហើយឯកសារតេស្តដែល mock App មិនគ្រប់ ធ្លាក់ពេលមានការហៅដែលមិនបានចុះឈ្មោះ។
+- **`react-purity-check.mjs`** ៖ `lifecycle/scope.ts` ផ្លាស់ទៅ `src/platform/lifecycle-scope.ts` ➜ ការលើកលែងចាស់ផ្លាស់តាម បូក `document.readyState` ១ កន្លែង ដែលមុននេះមិនត្រូវការព្រោះនៅក្នុង `src/app`។
+
 ### 2026-12-29 · សំណើម្ចាស់គម្រោង ៖ កូដ App ទាំងមូលឆ្លង type តឹង (ZoeW 2.50.327)
 
 - **លេខវាស់ `services` និង `features`** ៖ ៣១៥៧ កំហុស type · ២៣៧ `any` · ៣៦ សញ្ញា `!` ➜ ០ ក្នុង ១២០ ឯកសារ។ នៅសល់តែ ZTO ជាប់សោ ៧។
@@ -2136,7 +2164,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `checker-location-test` | ផ្នែក ២ | — |
 | `cleanup-clock-guard-test` | — | ផ្នែក ១ · ផ្នែក ៤ · ផ្នែក ៦ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `cleanup-interrupt-atomicity-test` | ផ្នែក ២ | ផ្នែក ២ · ផ្នែក ៥ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
-| `clear-history-claim-test` | — | ផ្នែក ៨ · ផ្នែក ៩ |
+| `clear-history-claim-test` | ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `clear-history-finalization-fence-test` | — | ផ្នែក ៣ · ផ្នែក ៤ |
 | `clock-basis-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៥ · ផ្នែក ៩ |
 | `clock-hygiene` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៥ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
@@ -2365,6 +2393,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/android-page-field-raise.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/android-signing-preflight.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/android-web-keyboard.test.tsx` | — | ផ្នែក ៨ · ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/app-calls.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/app-icon-logo.test.tsx` | — | ផ្នែក ៧ |
 | `tools/audit-tools/zoew/tests/app-lock-absence.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/app-lock-excuse-end.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |

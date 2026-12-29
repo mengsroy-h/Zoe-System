@@ -146,6 +146,10 @@ rmSync(entry);
             elementOf: 'function elementOf(name) {\n        const sel = ' + JSON.stringify(refSelectors) + '[name];\n' +
                 '        return sel === undefined ? document.getElementById(name) : (sel ? document.querySelector(sel) : null);\n    }'
         },
+        // ⛔ ទិដ្ឋភាពគ្មាន `main.tsx` ➜ គ្មាននរណាចុះឈ្មោះ។ ក្នុង App ពិត `connectAppCalls()` រត់មុន render ជានិច្ច (`app-calls.test.ts`)
+        'src/core/app-calls.ts': {
+            appCallsRegistered: 'function appCallsRegistered(where) { return true; }'
+        },
         'src/app/flush.ts': {
             commitNow: 'function commitNow() {}',
             renderNow: 'function renderNow(store) {}'
@@ -185,6 +189,9 @@ rmSync(entry);
     for (const rel of order) {
         const file = path.join(ROOT, rel);
         const traced = moduleViewTraced(readFileSync(file, 'utf8'), file);
+        // ⛔ `core/app-calls.ts` ៖ `showToast()` … បញ្ជូនបន្តទៅ function **ឈ្មោះដដែល** ដែលស្រទាប់ App ចុះឈ្មោះ។ `app.js` ដើមជា scope តែមួយ
+        //    ➜ ឈ្មោះនោះជា function ពិតរួចហើយ ➜ ដកតែជួរបញ្ជូនបន្ត (ឈ្មោះស្ទួន)។ ជួររូបរាងផ្សេងនៅដដែល ➜ ការប្រកាសស្ទួនធ្វើឲ្យ build ធ្លាក់។
+        if (rel === 'src/core/app-calls.ts') traced.replace(/^ {4}const (\w+) = \(\.\.\.args\) => appCall\('\1'\)\(\.\.\.args\);\n/gm, (line) => { originals.push('{ ' + line.trim() + ' }'); return ''; });
         for (const [name, replacement] of Object.entries(VIEW_OVERRIDES[rel] || {})) {
             traced.edit([overrideEdit(traced.text, name, replacement, originals)]);
             overrides.push(replacement);

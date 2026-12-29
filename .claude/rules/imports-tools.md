@@ -8,7 +8,7 @@ paths:
   - "ZoeKeyGen/netlify.toml"
   - "ZoeW/{package.json,package-lock.json,tsconfig*.json,eslint.config.mjs,vite.config.mts}"
   - "ZoeW/src/features/{sheet-*,customer-table*,config,config-qr,export,lookup-config}.ts"
-  - "ZoeW/src/services/setup-lookup.ts"
+  - "ZoeW/src/services/{lookup-mode,setup-lookup}.ts"
   - "ZoeW/src/app/components/sheet/**"
   - "ZoeW/src/app/components/modals/SheetImportModal.tsx"
   - "ZoeW/src/app/behaviors/sheet-drop.ts"

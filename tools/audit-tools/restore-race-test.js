@@ -145,9 +145,11 @@ function extractFn(src, name) {
 
 function tabFor(app, shared, suffix) {
     const source = fs.readFileSync(path.join(APP_ROOT, app, 'app.js'), 'utf8');
-    const start = source.indexOf('    const RESTORE_CLAIM_LEASE_MS =');
-    const end = source.indexOf('    async function executeRestoreItem()', start);
-    if (start === -1 || end === -1) throw new Error(app + ': restore helper block not found');
+    // ⛔ ប្លុកមកពីម៉ូឌុលផ្ទាល់ ៖ លំដាប់ម៉ូឌុលក្នុង `app.js` ប្តូរពេល import ប្តូរ ➜ មិនកាត់ពីម៉ូឌុលមួយទៅមួយទៀត
+    const views = JSON.parse(fs.readFileSync(path.join(APP_ROOT, app, 'audit-module-views.json'), 'utf8'));
+    const [node, claims, restore] = ['src/services/server-node.ts', 'src/domain/restore-claim.ts', 'src/features/restore.ts'].map((name) => views[name] || '');
+    const end = restore.indexOf('    async function executeRestoreItem()');
+    if (!node || !claims.includes('    const RESTORE_CLAIM_LEASE_MS =') || end === -1) throw new Error(app + ': restore helper block not found');
     // ⛔ ពិដានការហៅ Firebase (db-stall-guard) ស្ថិត **ក្រៅ** ប្លុកនេះ ➜
     // ត្រូវស្រង់បន្ថែម បើមិនដូច្នេះ sandbox ធ្លាក់ដោយ `dbOp is not defined`។
     const guardBlock = [
@@ -163,7 +165,7 @@ function tabFor(app, shared, suffix) {
         // helper ក្រៅប្លុកស្តារ ដែលមុខងារស្តារហៅ (ខ្វះ = ReferenceError ដែល catch លេបទៅជា 'pending')
         'barcodeEntriesOf', 'txRestUrl', 'txReadServerValue']
         .map((name) => extractFn(source, name)).filter(Boolean).join('\n');
-    const restoreHelpers = guardBlock + '\n' + policyHelpers + '\n' + source.slice(start, end);
+    const restoreHelpers = guardBlock + '\n' + policyHelpers + '\n' + [node, claims, restore.slice(0, end)].join('\n');
     let seq = 0;
     const context = vm.createContext({ ztoState: { ztoTrashMode: { state: 'off', palmAt: 0, cookieAt: 0, failedAt: 0 }, ztoTrashModeWrote: { palmAt: 0, cookieAt: 0 } }, ZTO_TRASH_MODE_ACTIVE_MS: 7 * 24 * 60 * 60 * 1000, 
         console,

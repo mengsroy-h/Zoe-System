@@ -39,6 +39,7 @@ beforeAll(async () => {
                 import { openViewListModal } from './src/features/barcode-ops';
                 import { enqueueScannedBarcodes, openScanQueueModal, scanQueueState } from './src/features/scan-queue';
                 import { closeModal, openModalHelper } from './src/ui/modal';
+                import { connectAppCalls } from './src/app/lifecycle/app-calls'; connectAppCalls();
                 const day = '2026-12-23';
                 window.under = [];
                 window.downs = [];

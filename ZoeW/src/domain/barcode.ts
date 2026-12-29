@@ -163,6 +163,17 @@ export function latestBarcodeCloseStamp(item: BarcodeHolder, at: number) {
         barcode?.isClosed === true && Number.isSafeInteger(barcode.closedAt) && (barcode.closedAt as number) > latest ? barcode.closedAt as number : latest, at);
 }
 
+export function settleRemovedRow<T extends DeletedParcelRow>(row: T): T {
+    const barcode = Array.isArray(row.barcodes) ? row.barcodes[0] : undefined;
+    if (!barcode) return row;
+    row.locker = barcode.locker || 'N/A';
+    row.time = barcode.time || row.time;
+    row.isClosed = barcode.isClosed || false;
+    if (row.isClosed) row.closedAt = latestBarcodeCloseStamp(row, 0) || row.closedAt || row.deletedAt;
+    else delete row.closedAt;
+    return row;
+}
+
 export function settleRowCloseState<T extends ParcelRow>(item: T, nowFn: () => number): T {
     const entries = barcodeEntriesOf(item.barcodes);
     item.isClosed = entries.length > 0 && entries.every(({ barcode }) => !!barcode.isClosed);

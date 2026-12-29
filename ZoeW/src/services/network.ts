@@ -94,6 +94,10 @@ export const debouncedRenderAfterHistorySync = debounce(() => {
     refreshOpenParcelWindows();
 }, 120);
 
+export const RECONNECT_REMINDER_DELAY_MS = 1000;
+
+export const remindUnfinishedRestoresSoon = debounce(() => warnUnfinishedRestores(), RECONNECT_REMINDER_DELAY_MS);
+
 export function withTimeout(promise, ms, timeoutMsg) {
     const timeoutErr = new Error(timeoutMsg || 'Timed out');
     let timer;

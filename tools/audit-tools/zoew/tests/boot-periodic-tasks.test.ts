@@ -27,6 +27,8 @@ vi.mock('../../../../ZoeW/src/features/license-invitations', spied('routeLicense
 vi.mock('../../../../ZoeW/src/domain/cleanup', spied('runScheduledCleanup resumeInterruptedCleanups'));
 vi.mock('../../../../ZoeW/src/services/scan-operation', spied('resumePendingScanOperations'));
 vi.mock('../../../../ZoeW/src/services/price-operation', spied('resumePriceOperations'));
+vi.mock('../../../../ZoeW/src/features/restore', spied('warnUnfinishedRestores'));
+vi.mock('../../../../ZoeW/src/features/landed-receipts', spied('settleLandedReceipts'));
 vi.mock('../../../../ZoeW/src/services/zto-shop-sweep', spied('retryZtoShopSweepListener'));
 vi.mock('../../../../ZoeW/src/services/zto-trash-mode', spied('retryZtoTrashModeListener'));
 vi.mock('../../../../ZoeW/src/services/zto-sweep-lane', spied('retryZtoSweepLaneListener'));
@@ -47,7 +49,7 @@ vi.mock('../../../../ZoeW/src/ui/history-refresh', spied('refreshViewsOnNewDay s
 const BOTH = ['runSessionExpiryCheck', 'sweepRecallHighlights', 'refreshViewsOnNewDay', 'noteShopDevice', 'retryZtoShopSweepListener', 'retryZtoTrashModeListener',
     'retryZtoSweepLaneListener', 'refreshZtoTrashModeMark', 'runScheduledCleanup', 'resumeInterruptedCleanups', 'resumePendingScanOperations', 'resumePriceOperations',
     'scheduleZtoStatusSweep', 'scheduleZtoFinalMarks', 'refreshZtoPalmSession', 'runShopExpiryLicenseCheck'];
-const EVERY_MINUTE = [...BOTH, 'probeDatabaseLivenessIfIdle', 'checkPackageCountGuard'];
+const EVERY_MINUTE = [...BOTH, 'probeDatabaseLivenessIfIdle', 'checkPackageCountGuard', 'warnUnfinishedRestores', 'settleLandedReceipts'];
 const ON_RETURN = [...BOTH, 'notifyPeriodicTick', 'resyncPush', 'syncExpirySchedule'];
 const LONGER: Array<[number, string]> = [[CUSTOMER_TABLE_CACHE_MS, 'prefetchCustomerDataTableRowsIfConfigured'], [LICENSE_RECHECK_INTERVAL_MS, 'runPeriodicLicenseCheck'],
     [NOTIFY_FEED_INTERVAL_MS, 'notifyPeriodicTick'], [NOTIFY_FEED_INTERVAL_MS, 'syncExpirySchedule']];

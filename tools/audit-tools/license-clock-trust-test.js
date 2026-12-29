@@ -65,7 +65,7 @@ function sliceFn(src, name) {
 const STUBBED = new Set([
     'clearInfoListenerRecovery', 'clearReconnectWatchdog', 'retryFailedDbListenersNow',
     'flushPendingHistoryPatches', 'flushPendingRegistryReleases', 'scheduleReconnectWatchdog', 'renderConnectionStatus',
-    'handleInfoListenerError', 'retryPendingRoleCheck', 'runSessionExpiryCheck', 'resumePriceOperations', 'forceDatabaseReconnect', 'retryPendingActivation', 'onValue', 'off', 'val',
+    'handleInfoListenerError', 'retryPendingRoleCheck', 'runSessionExpiryCheck', 'resumePriceOperations', 'remindUnfinishedRestoresSoon', 'forceDatabaseReconnect', 'retryPendingActivation', 'onValue', 'off', 'val',
     'setServerTimeOffset', 'splice', 'forEach', 'catch', 'then', 'get'
 ]);
 
@@ -196,6 +196,7 @@ function buildEnv(app, opts) {
         function runSessionExpiryCheck() {}
         function retryPendingActivation() {}
         function resumePriceOperations() {}
+        function remindUnfinishedRestoresSoon() {}
         function forceDatabaseReconnect() {}
         ${collectHelpers(appSrc, body, moduleNames)}
         ${body}

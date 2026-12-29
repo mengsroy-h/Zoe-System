@@ -144,7 +144,7 @@ const REAL_FNS = ['barcodeRegistryKey', 'getZtoPickupVerdict', 'resolveZtoPickup
     'recalcItemMoneyFromBarcodes',
     'normalizeBarcodesOf',
     'applyBarcodeCloseState',
-    'latestBarcodeCloseStamp', 'settleRowCloseState', 'barcodeCloseIsRipe',
+    'latestBarcodeCloseStamp', 'settleRemovedRow', 'settleRowCloseState', 'barcodeCloseIsRipe',
     'barcodeAbandonIsRipe', 'barcodeAbandonBasis', 'itemAbandonRipeAt',
     'itemHasRestoreMarkers',
     'stripHistoryOnlyMarkers', 'trashClaimPolicy', 'newTrashClaimToken', 'trashClaimAge', 'trashClaimHeldByOther', 'ownLeftoverTrashClaim', 'trashClaimOwned', 'stripTrashClaim', 'itemHasLiveTrashClaim', 'trashClaimRecords', 'writeTrashClaimRecords', 'noteTrashClaim', 'forgetTrashClaim', 'pendingTrashClaims', 'trashClaimOwner', 'trashClaimOwnerIsCurrent', 'claimTrashBarcodes', 'releaseTrashClaims', 'beginTrashClaim', 'releaseLeftoverTrashClaims',

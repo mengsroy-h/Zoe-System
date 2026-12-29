@@ -169,6 +169,7 @@ const ELAPSED_HELPER = sliceFn('elapsedSince') ||
         'const flushPendingHistoryPatches = () => {};\n' +
         'const flushPendingRegistryReleases = () => {};\n' +
         'const resumePriceOperations = () => {};\n' +
+        'const remindUnfinishedRestoresSoon = () => {};\n' +
         'const pendingRegistryReleases = new Map();\n' +
         'let registryReleaseFlushInFlight = false;\n' +
         'let serverClockTrusted = false;\n' +
@@ -412,6 +413,7 @@ function buildContext(backend = 'supabase') {
         'const flushPendingHistoryPatches = () => {};\n' +
         'const flushPendingRegistryReleases = () => {};\n' +
         'const resumePriceOperations = () => {};\n' +
+        'const remindUnfinishedRestoresSoon = () => {};\n' +
         'const pendingRegistryReleases = new Map();\n' +
         'let registryReleaseFlushInFlight = false;\n' +
         'let serverClockTrusted = false;\n' +

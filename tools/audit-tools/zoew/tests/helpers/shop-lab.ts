@@ -155,7 +155,7 @@ export class Shop {
 
 const ENTRY = `export * from './src/core/state'; export { getServerNow } from './src/core/clock'; export { liveShopScope } from './src/core/shop-scope';
 export { initFirebase } from './src/services/firebase-init'; export { performLogin } from './src/features/auth'; export { executeRestoreItem, restoreInFlight } from './src/features/restore';
-export { removeSingleBarcode, applyBarcodeCloseChange } from './src/features/barcode-ops'; export { deleteSingleItem, toggleCloseStatus } from './src/features/entry-ops'; export { confirmScannedRemoval } from './src/features/scan-remove';
+export { removeSingleBarcode, applyBarcodeCloseChange } from './src/features/barcode-ops'; export { deleteSingleItem, toggleCloseStatus } from './src/features/entry-ops'; export { confirmScannedRemoval } from './src/features/scan-remove'; export { clearHistory } from './src/features/clear-history';
 export { confirmPhone, triggerScanAction } from './src/features/scan-action'; export { refTo } from './src/app/refs'; export { viewState } from './src/core/view-state'; export { resumePickupIntents, readPickupJournal } from './src/domain/pickup';
 export { claimAndCleanupItem, cleanupInFlight, cleanupJournalLive, readCleanupJournal, resumeInterruptedCleanups } from './src/domain/cleanup';
 export { createSupabaseSdk, SbNetworkError, SbRpcError } from './src/services/supabase-sdk'; export { createLifecycleScope } from './src/app/lifecycle/scope'; export { bootApplication } from './src/app/lifecycle/boot'; export { setupConnectionRecovery } from './src/services/connection';`;
@@ -186,6 +186,8 @@ export class ShopLab {
     devices: Device[] = [];
     disks = new Map<string, Map<string, string>>();
     downMs = 4000;
+    /** Wi-Fi នៅភ្ជាប់ តែគ្មានអ៊ីនធឺណិត ៖ App មិនទទួលសញ្ញាដាច់ ឬភ្ជាប់វិញទេ។ */
+    silentLink = false;
     /** Server Supabase ដែលមិនទាន់មាន RPC ស្កេន ➜ App ស្កេនតាមផ្លូវដូច Firebase។ */
     oldServer = false;
     readonly random: () => number;
@@ -204,7 +206,7 @@ export class ShopLab {
     }
     cancel(id: number) { this.timers.delete(id); }
     cancelOf(device: Device) { for (const [id, timer] of this.timers) if (timer.device === device) this.timers.delete(id); }
-    delay() { return 4 + Math.floor(this.random() * 36); }
+    delay(_what = '') { return 4 + Math.floor(this.random() * 36); }
     settle() { return new Promise<void>((resolve) => setImmediate(resolve)); }
     async run(ms: number, done: () => boolean = () => false) {
         const end = this.now + Math.ceil(ms);
@@ -247,6 +249,15 @@ export class ShopLab {
             collected: Object.keys(shop.raw(`${ROOTS.collected}/${LAB_DAY}`)?.b || shop.raw(`${ROOTS.collected}/${LAB_DAY}`) || {}).sort(),
             half: [...rows(ROOTS.trash).filter((row) => row.restoreClaim), ...rows(ROOTS.history).filter((row) => row.restoreClaimId)].length };
     }
+    /** សភាពចុងក្រោយទាំងមូល ៖ ជួរនីមួយៗក្នុងប្រវត្តិ និងធុងសំរាម (វាល · តម្លៃដែលបុគ្គលិកឃើញ) · បង្កាន់ដៃលើ Server · ការងារដែលទូរស័ព្ទនៅចាំ។ */
+    whole(name = 'a') {
+        const shop = this.shop(name), keys = (root: string) => Object.keys(shop.raw(root) || {});
+        const rows = (root: string) => (Object.values(shop.raw(root) || {}) as Json[]).map((row) => ({ codes: Object.values(row.barcodes || {}).map((barcode: Json) => barcode.code).sort(),
+            fields: Object.keys(row).sort(), phone: row.phone, locker: row.locker, timed: Object.values(row.barcodes || {}).some((barcode: Json) => barcode.time === row.time), count: row.count, cod: row.cod, dod: row.dod, isClosed: row.isClosed }))
+            .sort((a, b) => a.codes.join().localeCompare(b.codes.join()));
+        const kept = [...this.disks.values()].flatMap((disk) => ['zoew_restore_intents_v1', 'zoew_clear_receipts_v1'].flatMap((key) => Object.keys(JSON.parse(disk.get(key) || '{}'))));
+        return { history: rows(ROOTS.history), trash: rows(ROOTS.trash), receipts: [...keys('zoew_restore_finalizations'), ...keys('zoew_clear_history_finalizations')], kept };
+    }
 }
 
 const require = createRequire(path.join(REPO, 'ZoeW/package.json'));
@@ -286,11 +297,11 @@ export class Device {
         this.lab.say(this, 'link down');
         this.up = false;
         for (const flight of [...this.flights]) { this.flights.delete(flight); flight.drop(); }
-        for (const tell of this.linkEvents) tell();
+        if (!this.lab.silentLink) for (const tell of this.linkEvents) tell();
         this.later(this.lab.downMs, () => {
             this.up = true;
             this.lab.say(this, 'link up');
-            for (const tell of this.linkEvents) tell();
+            if (!this.lab.silentLink) for (const tell of this.linkEvents) tell();
             for (const go of this.waiting.splice(0)) go();
         });
     }
@@ -323,12 +334,12 @@ export class Device {
                 const swallow = vanish, cutAfter = fault?.how === 'cut-after' && !(fault as Json).cut;
                 vanish = false;
                 this.flights.add(flight);
-                lab.later(lab.delay(), () => {
+                lab.later(lab.delay(kind + ' ' + at), () => {
                     if (swallow) return;
                     let value: Json, error: Json = null;
                     try { value = apply(); } catch (e) { error = e; }
                     if (cutAfter) { (fault as Json).cut = true; this.drop(); return; }
-                    this.later(lab.delay(), () => {
+                    this.later(lab.delay(kind + ' ' + at), () => {
                         if (!this.flights.delete(flight) || !alive()) return;
                         if (error) reject(error); else resolve(clone(value));
                     });
@@ -503,7 +514,7 @@ function firebaseSdk(device: Device): Json {
                 return one.stop;
             }
             const shop = shopOf(ref.app), deliver = () => { if (!one.live || !device.up) return; const value = pick(ref, shop.get(ref.path)), text = JSON.stringify(value); if (one.loaded && one.text === text) return; one.loaded = true; one.text = text; one.value = value; callback(snap(ref, value)); };
-            const wake = () => device.later(lab.delay(), deliver), off = device.watch(shop, wake);
+            const wake = () => device.later(lab.delay('watch ' + ref.path), deliver), off = device.watch(shop, wake);
             device.linkEvents.add(wake); listeners.add(one); wake();
             one.stop = () => { one.live = false; off(); device.linkEvents.delete(wake); listeners.delete(one); };
             void failed;
@@ -580,7 +591,7 @@ function supabaseTransport(device: Device, cfg: Json): Json {
             try {
                 const written = shop.write(caller, args.p_ops.map((op: Json) => [op.p, op.k === 'inc' ? { '.sv': { increment: op.d } } : op.v ?? null]));
                 const reply = { ok: true, seq: shop.seq, startSeq, now, docs: written };
-                shop.ops.set(args.p_op_id, clone(reply));
+                shop.ops.set(args.p_op_id, { ok: true, seq: shop.seq, docs: written.map(({ r, k, s }) => ({ r, k, s })) });
                 return reply;
             } catch (e) { throw e instanceof Refused ? new SbRpcError(e.message, '42501', 403, '') : e; }
         }

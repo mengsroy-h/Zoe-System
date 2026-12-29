@@ -934,6 +934,87 @@ describe('ការស្តារដែល App ត្រូវបិទពា�
     });
 
     it.each([
+        ['អ៊ីនធឺណិតដាច់', new Error('Database operation stalled'), 'មិនទាន់បានចម្លើយថាស្តារចប់ឬនៅ', 'បរាជ័យ'],
+        ['Server បដិសេធច្បាស់', Object.assign(new Error('permission_denied'), { code: 'PERMISSION_DENIED' }), 'ស្តារទិន្នន័យបរាជ័យ', 'មិនទាន់បានចម្លើយ'],
+        ['សំណើមិនបានផ្ញើ', Object.assign(new Error('write_journal_unavailable'), { txOutcome: 'not-applied' }), 'ស្តារទិន្នន័យបរាជ័យ', 'មិនទាន់បានចម្លើយ']
+    ])('⛔ ការសរសេរចុងក្រោយ ៖ %s ហើយអានធុងសំរាមមិនបាន ➜ សារប្រាប់តាមអ្វីដែលដឹង', async (_name, failure, says, never) => {
+        halfRestored();
+        const api: any = firebaseState.fb, read = api.get;
+        let sent = false;
+        api.update = async () => { sent = true; throw failure; };
+        api.get = async (r: any) => { if (sent) throw new Error('Client is offline.'); return read(r); };
+        await restore();
+        expect(sent).toBe(true);
+        expect(toasts().join('\n')).toContain(says);
+        expect(toasts().join('\n')).not.toContain(never);
+        expect(at(`${T}/source`)?.restoreClaim, 'claim នៅ ➜ ចុច ⏳🔄 បន្តបាន').toBeTruthy();
+        expect(at(`${D}/${DAY}`)).toMatchObject({ codDollar: 93, totalCount: 9 });
+    });
+
+    it.each([
+        ['អានធុងសំរាមមិនបាន ➜ ការព្យាយាមទី 1 អាចចប់រួច', true, 'មិនទាន់បានចម្លើយថាស្តារចប់ឬនៅ', 'បរាជ័យ'],
+        ['ធុងសំរាមនៅមាន claim ➜ បដិសេធច្បាស់', false, 'ស្តារទិន្នន័យបរាជ័យ', 'មិនទាន់បានចម្លើយ']
+    ])('⛔ ការព្យាយាមទី 1 គ្មានចម្លើយ ហើយទី 2 ត្រូវបដិសេធ ៖ %s', async (_name, blind, says, never) => {
+        halfRestored();
+        const api: any = firebaseState.fb, read = api.get;
+        let sent = 0;
+        api.update = async () => { sent++; throw sent === 1 ? new Error('Database operation stalled') : Object.assign(new Error('permission_denied'), { code: 'PERMISSION_DENIED' }); };
+        api.get = async (r: any) => { if (blind && sent > 1) throw new Error('Client is offline.'); return read(r); };
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        try { const done = restore(); await vi.advanceTimersByTimeAsync(5000); await done; } finally { vi.useRealTimers(); }
+        expect(sent).toBe(blind ? 2 : 3);
+        expect(toasts().join('\n')).toContain(says);
+        expect(toasts().join('\n')).not.toContain(never);
+    });
+
+    it.each([
+        ['ចម្លើយមកដល់ពេល App កំពុងផ្ទៀង ➜ ស្តារចប់ហើយ មិនរំលឹក', false, 0],
+        ['ចម្លើយនៃការស្តារលើកមុន មកដល់ពេលការស្តារលើកថ្មីដាច់ ➜ រំលឹកលើកថ្មី', true, 1]
+    ])('⛔ ការសរសេរចុងក្រោយឆ្លើយយឺត ៖ %s', async (_name, renewed, reminders) => {
+        halfRestored();
+        const api: any = firebaseState.fb, read = api.get;
+        let land: null | (() => void) = null;
+        api.update = () => new Promise<void>((resolve) => { land = resolve; });
+        api.get = async (r: any) => { if (!land) return read(r); if (!renewed) land(); throw new Error('Client is offline.'); };
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        try { const done = restore(); await vi.advanceTimersByTimeAsync(20000); await done; } finally { vi.useRealTimers(); }
+        expect(toasts().join('\n')).toContain('មិនទាន់បានចម្លើយថាស្តារចប់ឬនៅ');
+        if (renewed) {
+            const claim = { token: 'new_token', targetId: 'neighbor' };
+            saveRestoreClaim('source', claim);
+            activeRestoreClaims.set('source', { ...claim, interrupted: true });
+            Object.assign(dataState.deletedItems[0].restoreClaim, claim);
+            land!();
+        }
+        await sync();
+        expect(told()).toHaveLength(reminders);
+    });
+
+    it('⛔ ការសរសេរចុងក្រោយគ្មានចម្លើយ 3 ដង ហើយ claim នៅ ➜ មិនប្រាប់ថាបរាជ័យ · រំលឹកតែពេលគ្មានការសរសេររង់ចាំ · ចុចម្តងទៀតចប់ ប្រាក់បូកតែម្តង', async () => {
+        halfRestored();
+        const api: any = firebaseState.fb, write = api.update;
+        let sent = 0, pending = 1;
+        api.update = async () => { sent++; throw new Error('Database operation stalled'); };
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        try { const done = restore(); await vi.advanceTimersByTimeAsync(5000); await done; } finally { vi.useRealTimers(); }
+        expect(sent).toBe(3);
+        expect(toasts().join('\n')).toContain('មិនទាន់បានចម្លើយថាស្តារចប់ឬនៅ');
+        expect(toasts().join('\n')).not.toContain('បរាជ័យ');
+        (firebaseState.db as any).recoveryState = () => ({ blocked: 0, recovering: false, pending, pendingSince: 1 });
+        try {
+            await sync();
+            expect(told(), 'ការសរសេរចុងក្រោយនៅរង់ចាំ ➜ អាចចប់ខ្លួនឯង').toEqual([]);
+            pending = 0;
+            await sync(); await sync();
+            expect(told(), 'គ្មានអ្វីរង់ចាំ ហើយនៅពាក់កណ្តាល ➜ រំលឹកម្តង').toHaveLength(1);
+        } finally { delete (firebaseState.db as any).recoveryState; }
+        api.update = write;
+        await restore();
+        expect(at(`${T}/source`)).toBeNull();
+        expect(at(`${D}/${DAY}`)).toMatchObject({ codDollar: 100, totalCount: 10 });
+    });
+
+    it.each([
         ['ដក', () => removeSingleBarcode('neighbor', CODE)],
         ['លុប', () => deleteSingleItem('neighbor', { confirmed: true })],
         ['កែតម្លៃ', () => openEditBarcodePriceModal('neighbor', CODE)]

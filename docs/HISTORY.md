@@ -108,6 +108,29 @@
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
 
+### ZoeW [2.50.326] — 2026-12-29 · 🔄 អ៊ីនធឺណិតដាច់កណ្តាលការងារ ➜ សារ ចំនួន «យក» និងបញ្ជីត្រូវ
+
+**ZoeW** (`zoew-v589` ➜ `zoew-v590`)។ ⛔ **ZoeKeyGen មិនប្រែ**។
+
+- **`src/features/restore.ts`** ៖ `warnUnfinishedRestores()` រំលឹកការស្តារដែលដាច់ក្នុងវគ្គនេះដែរ។ ការសរសេរចុងក្រោយដែលគ្មានចម្លើយ ➜ `RESTORE_FINAL_UNKNOWN_TEXT` ជំនួស «❌ បរាជ័យ» (A1031)។
+- **`src/services/connection.ts`** · **`src/services/network.ts`** · **`src/app/lifecycle/boot.ts`** ៖ ហៅការរំលឹក ១ វិនាទីក្រោយភ្ជាប់វិញ និងរៀងរាល់នាទី។
+- **`src/features/restore.ts`** ៖ `findRestoreTargetId()` ឈប់ពេលអានបញ្ជីមិនបាន ជំនួសការទាយថាគ្មានជួរ (A1033)។
+- **`src/domain/collected.ts`** `revertPickupMarks()` · **`src/domain/pickup.ts`** `resumePickupIntents()` ៖ ត្រឡប់ចំនួន «យករួច» តាមទិន្នន័យពិតលើ Server មិនមែនតាមអេក្រង់ចាស់ (A1034)។ `pickupCloseAddsNothingAdmitted()` ៖ ការបិទដែលមិនដល់ Server ចប់ខ្លួនឯង (A1038)។
+- **`src/features/clear-history.ts`** ៖ ការលុបចុងក្រោយគ្មានចម្លើយ ➜ `CLEAR_FINAL_UNKNOWN_TEXT` (A1035)។
+- **`src/features/landed-receipts.ts`** (ថ្មី) `settleLandedReceipts()` ៖ រៀងរាល់នាទី លុបបង្កាន់ដៃរបស់ការងារដែលចប់ហើយ (A1036)។
+- **`src/domain/barcode.ts`** `settleRemovedRow()` ៖ កញ្ចប់ដែល App បន្តដកឲ្យចប់ រក្សាលេខទូ និងម៉ោងយករបស់ខ្លួន (A1037)។
+
+#### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
+
+- អ៊ីនធឺណិតដាច់កណ្តាលការស្តារ ➜ ពេលភ្ជាប់វិញ App រំលឹកថាកញ្ចប់ណាមិនទាន់ចប់ និងកន្លែងបញ្ចប់ (⏳🔄 ក្នុង 🗑️)។ មុននេះ App រំលឹកតែក្រោយបិទ ហើយបើកវិញ។
+- អ៊ីនធឺណិតដាច់នៅជំហានចុងក្រោយ ➜ App ប្រាប់ថាមិនទាន់បានចម្លើយថាស្តារចប់ឬនៅ។ មុននេះ App ប្រាប់ថា «❌ ស្តារទិន្នន័យបរាជ័យ!» ទោះ Server បញ្ចប់ការស្តារ។
+- ទូរស័ព្ទពីរបិទ ឬបើកបញ្ជីតែមួយពេលអ៊ីនធឺណិតដាច់ (Firebase) ➜ ចំនួន «យក» របស់ថ្ងៃដូចបញ្ជីពិត។ មុននេះ អាចត្រឡប់ទៅ 0។
+- ស្តារកញ្ចប់ពេលអានបញ្ជីមិនបាន ➜ App ប្រាប់ឲ្យសាកម្តងទៀត។ មុននេះ អតិថិជនតែមួយអាចចេញជាពីរជួរ (លុយត្រូវ)។
+- «លុបប្រវត្តិ» គ្មានចម្លើយ ➜ App ប្រាប់ឲ្យរង់ចាំ Sync។ មុននេះ App ប្រាប់ថា «លុបមិនបានទេ» ទោះលុបចប់។
+- សញ្ញា «កំពុងផ្ទៀង» ចេញខ្លួនឯង ពេលទូរស័ព្ទផ្សេងលុប ឬដកកញ្ចប់ដែលការបិទមិនដល់ Server។
+- អ្នកយាម ៖ `tools/audit-tools/zoew/tests/restore-outcome-told.test.ts` (ថ្មី ៣២) · `tools/audit-tools/zoew/tests/restore-terminal-cancel.test.ts` (ថ្មី ៨) · `tools/audit-tools/zoew/tests/boot-periodic-tasks.test.ts` · `tools/audit-tools/zoew/tests/toggle-two-phones.test.ts` (ថ្មី ២៨) · `tools/audit-tools/zoew/tests/landed-receipts.test.ts` (ថ្មី ៤៧) · `tools/audit-tools/zoew/tests/clear-interruptions-firebase.test.ts` និង `tools/audit-tools/zoew/tests/clear-interruptions-supabase.test.ts` (ថ្មី ២២)។ តេស្តរំខានទាំងអស់ប្រៀបធៀបទិន្នន័យទាំងមូល (Server និងទូរស័ព្ទ) មិនមែនតែលុយ។
+- គ្មានជំហានដោយដៃ ៖ rules · SQL · env · Edge Function នៅដដែល។
+
 ### ZoeW [2.50.325] — 2026-12-29 · 🔌 សារ «Database link unresponsive» ខុសពេលទូរស័ព្ទភ្ញាក់ពីដេក (A1032)
 
 **ZoeW** (`zoew-v588` ➜ `zoew-v589`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ គ្មាន SQL · rules · env · package ថ្មី · Function · Android native · ឯកសារជាប់សោ។
@@ -1114,6 +1137,28 @@ iPhone ៖ ផ្ទាំង Sign លេចមកដោយរលាយ (មិ�
 App បិទ ឬបណ្តាញដាច់ពេលការសម្អាតស្វ័យប្រវត្តិទើបចាប់ផ្តើមលើថ្ងៃ ឬខែដែលគ្មាន ring ➜ បើកវិញ ការស្កេន និងការរក្សាទុកដំណើរការធម្មតា (មុននេះ ៖ ហាង Firebase ពេលឧបករណ៍ផ្សេងស្កេនថ្ងៃនោះមុនបើកវិញ ឬឧបករណ៍គ្មាន Web Locks ➜ រាល់ការសរសេរ «រង់ចាំផ្ទៀងផ្ទាត់» រហូតម្ចាស់ចុច ☰ ឧបករណ៍ ➜ «លុបការសរសេររង់ចាំ» · ហាង Supabase ៖ ការផ្ញើម្តងទៀតត្រូវបដិសេធ ឬបើកវិញក្រោយ ២៤ ម៉ោងហើយថ្ងៃនោះប្រែ ➜ ដូចគ្នា)។ អ្នកយាម ៖ `tools/audit-tools/zoew/tests/cleanup-anchor-recovery.test.ts` (ថ្មី ១៣ ករណី · `cleanupLedgerPrior()` · `commitDailyRevenueDelta()` ពិត · Firebase `withTransactionOutcomeResolution` + native write recovery · Supabase adapter ពិត) ៖ `main` `d91ae18` FAIL ៦ · វិធី `txAdvisory` (`ad6b0cb`) FAIL ៧ លើ ១១ ករណីដំបូង · ក្រោយកែ 13/13។ សកម្មភាពដោយដៃ ៖ គ្មាន។ ជួរ anchor ដែល 2.50.264 កត់រួចលើឧបករណ៍សាកល្បង មានរាងដូចគ្នា ➜ បើក 2.50.265 ម្តង ➜ recovery ដោះស្រាយដោយខ្លួនឯង។ ករណីដែលនៅសល់ (ការសរសេរ ledger ផ្សេងគណនាលើ anchor ហើយ anchor មិនដែលចុះ ហើយឧបករណ៍ផ្សេងប្តូរថ្ងៃនោះមុនបើកវិញ) នៅ HOLD ដូចមុន ➜ «លុបការសរសេររង់ចាំ»។
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
+
+### 2026-12-29 · អ៊ីនធឺណិតដាច់កណ្តាលការងារ ៖ សារខុស ចំនួន «យក» ខុស និងអ្វីដែលនៅសល់ (ZoeW 2.50.326 · A1031–A1038)
+
+- **A1031 · App មិនប្រាប់ការពិតក្រោយអ៊ីនធឺណិតដាច់ពេលស្តារ (Medium · សារ)** ៖ ឃើញពេលសាកក្នុង browser ពិត។ ទិន្នន័យ និងលុយត្រូវទាំងអស់ មានតែសារដែលខុស។
+- **មូលហេតុ (១)** ៖ `warnUnfinishedRestores()` រំលងកញ្ចប់ដែលនៅក្នុង `activeRestoreClaims` ដោយសន្មតថាអ្នកប្រើដឹងលទ្ធផលរួច។ ការស្តារដែលដាច់នៅក្នុងបញ្ជីនោះរហូតបិទ App ➜ គ្មានការរំលឹក។
+- **មូលហេតុ (២)** ៖ `finalizeClaimedRestore()` បោះកំហុសបណ្តាញឆៅ ពេលអានធុងសំរាមមិនបាន ➜ App ចាត់ទុកថាបរាជ័យ ទោះសំណើចុងក្រោយនៅរង់ចាំក្នុង SDK ឬ journal ហើយចុះក្រោយភ្ជាប់វិញ។
+- **វាស់លើគ្រប់ការហៅ Server** (ស្តារ ៤ បែប · Firebase និង Supabase · ដាច់មុន ឬក្រោយ · ៨ ឬ ៦០ វិនាទី · ៥៥២ ករណី) ៖ នៅពាក់កណ្តាលតែគ្មានការរំលឹក ៨០ ➜ ០ · ស្តារចប់តែប្រាប់ថាបរាជ័យ ១៦ ➜ ០ · រំលឹកខុស ០។ ចំនួនសំណើទៅ Server ក្នុងការស្តារនៅដដែល។
+- **ការរំលឹកខុសដែល browser បង្ហាញ** ៖ ភ្ជាប់វិញ ➜ ចម្លើយនៃសំណើចុងក្រោយមកដល់មុនបញ្ជីធុងសំរាមថ្មី ➜ App រំលឹកការស្តារដែល Server បញ្ចប់រួច។ `followFinalWrite()` កត់ថាចប់ ពេលចម្លើយយឺតមកដល់ ➜ រំលឹកខុស ០ លើ ៥៦០ ករណី។ Server ក្លែងក្នុង `shop-lab.ts` ឆ្លើយសំណើដដែលដូច SQL ពិត (គ្មានតម្លៃឯកសារ) ➜ តេស្តឃើញកំហុសនេះ។
+- **ស្តារកញ្ចប់ដដែលម្តងទៀត** ៖ លទ្ធផលនៃការស្តារលើកមុនមិនបិទបាំងការដាច់លើកថ្មីទេ។ **ការព្យាយាមទី ១ គ្មានចម្លើយ ទី ២ ត្រូវបដិសេធ ហើយអានធុងសំរាមមិនបាន** ➜ សារថាមិនទាន់បានចម្លើយ ព្រោះទី ១ អាចចុះរួច។
+- **តេស្តក្រហមមុនកែ** ៖ ៣៨ (ទាំង ៣២ ក្នុងឯកសារថ្មី · ៥ ក្នុង `restore-terminal-cancel` · ១ ក្នុង `boot-periodic-tasks`)។ **ខូចដោយចេតនា** ៖ ២៣ បែប ➜ ២៣ ក្រហម។
+- **រង់ចាំតែអ្វីដែលអាចចប់ខ្លួនឯង** ៖ ការសរសេរចុងក្រោយគ្មានចម្លើយ ហើយនៅរង់ចាំ ➜ មិនរំលឹក។ ការសរសេរផ្សេងដែលរង់ចាំមិនបង្អាក់ការរំលឹកទេ (Firebase រក្សាសំណើចាស់យូរក្រោយភ្ជាប់វិញ ➜ បើរង់ចាំវា ការរំលឹកយឺត ៥៦ វិនាទី)។
+- **ចុចស្តារម្តងទៀតពេលនៅដាច់** ៖ សារនៅតែថាមិនទាន់បានចម្លើយ ព្រោះសំណើទី ១ អាចនៅចុះ · លុយបូកតែម្តង។
+- **A1033 · អានបញ្ជីមិនបាន ➜ App ទាយថាគ្មានជួរ (Medium · បញ្ជី)** ៖ ខ្សែដាច់នៅការហៅទី ៣ នៃការស្តារ ➜ `findRestoreTargetId()` លេបកំហុស ហើយឆ្លើយ id ថ្មី ➜ អតិថិជនតែមួយមានពីរជួរ។ លុយត្រូវ។ កែ ៖ កំហុសអានឡើងដល់អ្នកហៅ ➜ ការស្តារឈប់មុនសរសេរ។
+- **A1034 · «យក» ត្រឡប់ទៅ 0 (Medium · ចំនួន · Firebase)** ៖ ទូរស័ព្ទពីរបិទ ឬបើកជួរតែមួយ ហើយខ្សែដាច់ ➜ ការបើកវិញដែល Server បដិសេធ ដាក់តម្លៃចាស់លើអេក្រង់ត្រឡប់ ជំនួសទិន្នន័យពិត។ ចំណូលមិនប៉ះ។ កែ ៖ គ្រប់ key តាមទិន្នន័យពិតលើ Server · key ដែលការងារនេះបើក ត្រឡប់មកវិញតែពេលបង្កាន់ដៃក្នុងវគ្គ Reset ដដែលបញ្ជាក់ ទាំងភ្លាមៗ ទាំងក្រោយបើក App វិញ។ Reset កណ្តាលទី ២ ៨៦៤ ករណី ➜ ចំនួនចាស់មិនត្រឡប់មកវិញ។
+- **A1035 · «លុបប្រវត្តិ» ប្រាប់ថាលុបមិនបាន ទោះលុបចប់ (Medium · សារ)** ៖ ការលុបចុងក្រោយគ្មានចម្លើយ ឬអានផ្ទៀងមិនបាន ➜ សារថាមិនទាន់បានចម្លើយ។
+- **A1036 · បង្កាន់ដៃនៅសល់លើ Server (Low)** ៖ App ដាច់មុនលុប `zoew_restore_finalizations/<id>` ឬ `zoew_clear_history_finalizations/<id>` ➜ នៅជាប់រហូត (តូច មិនប៉ះលុយ)។ កែ ៖ ទូរស័ព្ទចាំ token មុនផ្ញើ ហើយ `settleLandedReceipts()` លុបក្រោយ Server បញ្ជាក់ថាជួរចេញហើយ។ បង្កាន់ដៃដែលនៅសល់ពីកំណែមុនមិនលុបទេ ៖ ត្រូវការ SQL។
+- **A1037 · កញ្ចប់ដកក្នុងធុងសំរាមខ្វះលេខទូ និងម៉ោងយក (Low)** ៖ ការដកដាច់ ហើយ App បន្តឲ្យចប់ ➜ ធុងសំរាមទទួលលេខទូ ម៉ោង និង `closedAt` របស់ជួរ មិនមែនរបស់ barcode។ កែ ៖ ផ្លូវទាំងពីរប្រើ `settleRemovedRow()`។
+- **A1038 · «កំពុងផ្ទៀង» ជាប់រហូត (Low · Firebase)** ៖ ការបិទមិនដល់ Server ហើយទូរស័ព្ទផ្សេងលុប ឬដកកញ្ចប់នោះ ➜ កំណត់ត្រាក្នុងទូរស័ព្ទមិនចេញ ព្រោះការសរសេរថ្ងៃចប់ហើយ (`pickupDone`)។ លុយ និង «យក» ត្រូវ។ កែ ៖ `pickupDone` មិនរាំងការចូលនិវត្តន៍ ៖ target បើក ➜ មិនជំពាក់ key ណា។
+- **តេស្តក្រហមលើកូដចាស់ (A1033–A1038)** ៖ `restore-interruptions-*` ៦៨ ក្នុង ៨៨ · `remove-interruptions-*` ៣៦ ក្នុង ៧២ · `clear-interruptions-*` ១៦ ក្នុង ២២ · `toggle-two-phones` ១០ ក្នុង ២៨។ `landed-receipts` ៖ ខូចដោយចេតនា ២៨ បែប ➜ ២៨ ក្រហម។ ដក epoch ចេញពីការបន្តការងារ ➜ ការសាក Reset ក្រហម ៥៨៣ និង ៣២៨។ `money-guardian-test` ៖ mutation «ការដកវិញមិនស្តារស្ថានភាពដើម» ចង្អុលបន្ទាត់ថ្មីរបស់ `revertPickupMarks()` ហើយនៅត្រូវចាប់បាន។ `three-device-recovery` ៖ ទូរស័ព្ទ ៣ រត់ `settleLandedReceipts()` ដូច App ហើយតេស្តទាមទារបន្ថែមថា Server គ្មានបង្កាន់ដៃនៅសល់។
+- **របៀបរក** ៖ រំខាននៅគ្រប់ការហៅ Server ហើយប្រៀបធៀបទិន្នន័យ «ទាំងមូល» លើ Server និងទូរស័ព្ទ ជាមួយការងារដដែលដែលគ្មានរំខាន។ កូដចុងក្រោយ ៖ ដាច់ម្តង ៤ ០៥៦ · ដាច់ពីរដង ៨ ៤៤០ · ទូរស័ព្ទពីរ ៨ ៤៤០ · លុប ហើយស្តារវិញជាវដ្ត ១៩ ៨៧២ · ការងារពីរមុខលើជួរតែមួយ ២ ៣៥០ · Reset កណ្តាលទី ២ ៨៦៤ ➜ ខុស ០។ សារធៀបនឹងលទ្ធផលពិត ២ ៥៣២ ➜ សារខុស ០។ Server យឺត ៧ វិនាទី ១៨ វិនាទី ឬមិនស្មើ ១៥ ០៧២ ➜ ខុសតែ ២ ដែលជាកំហុសរបស់តេស្ត (ខាងក្រោម)។
+- **កំហុសរបស់តេស្ត មិនមែនរបស់ App** ៖ Server ក្លែងយឺតបង្ហាញករណីប្លែក ៖ (១) ការរំខានដែលចុះក្រោយការងារចប់ បិទទូរស័ព្ទដោយគ្មានអ្នកបើកវិញ (២) បញ្ជីមកក្រោយចម្លើយនៃការសរសេររបស់ខ្លួន ដែល SDK ពិតមិនធ្វើ (៣) ប្តូរគណនីពីរដងជាន់គ្នា។ កែតេស្ត ➜ ០។
+- **ដែនកំណត់** ៖ Server ក្លែង និងម៉ោងក្លែង រួមទាំង browser ពិតលើ Server ក្លែង។ ទូរស័ព្ទពិតជាមួយ Server ពិតមិនទាន់សាក។
 
 ### 2026-12-29 · «Database link unresponsive» ពេលទូរស័ព្ទភ្ញាក់ពីដេក (A1032 · ZoeW 2.50.325)
 
@@ -2320,6 +2365,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/bell-over-window.test.tsx` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/biometric-android-prf.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/biometric-no-device-mode.test.tsx` | — | ផ្នែក ៨ |
+| `tools/audit-tools/zoew/tests/boot-periodic-tasks.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/born-closed-public-baseline.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/breadcrumb-redaction-copy.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/browser-clock-fixture-contract.test.ts` | — | ផ្នែក ៩ |
@@ -2341,6 +2387,8 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/cleanup-sweep-batch.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/cleanup-trash-unreadable.test.ts` | ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/clear-history-foreign-slot.test.ts` | ផ្នែក ១ | ផ្នែក ៨ · ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/clear-interruptions-firebase.test.ts` | ផ្នែក ១ | — |
+| `tools/audit-tools/zoew/tests/clear-interruptions-supabase.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/close-late-answer.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/close-pickup-key-race.test.ts` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/close-restamp-idempotent.test.ts` | ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
@@ -2443,6 +2491,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/keygen-setup-link-output.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/keygen-supabase-code-output.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/label-printer.test.ts` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/landed-receipts.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/late-answer-view.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/late-commit-stale-session.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/late-return-firebase.test.ts` | ផ្នែក ១ | — |
@@ -2631,6 +2680,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/restore-interruptions-firebase.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/restore-interruptions-supabase.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/restore-merge-origin.test.ts` | ផ្នែក ១ | — |
+| `tools/audit-tools/zoew/tests/restore-outcome-told.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/restore-prepared-retry.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/restore-resync-read-gate.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/restore-terminal-cancel.test.ts` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
@@ -2797,6 +2847,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/toast-live-expiry.test.tsx` | — | ផ្នែក ៧ |
 | `tools/audit-tools/zoew/tests/toast-parity.test.tsx` | — | ផ្នែក ៦ |
 | `tools/audit-tools/zoew/tests/toast-visibility.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ |
+| `tools/audit-tools/zoew/tests/toggle-two-phones.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/trash-claim-tabs.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/trash-cleanup-pace.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/trash-reason-filter.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ |

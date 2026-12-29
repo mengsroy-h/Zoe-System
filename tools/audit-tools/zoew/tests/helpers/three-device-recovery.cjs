@@ -35,7 +35,7 @@ function set(p, v) {
 const snap = (p, v) => ({ key: p.split("/").at(-1), val: () => clone(v), exists: () => v != null });
 const root = fs.mkdtempSync(path.join(require("os").tmpdir(), "zoe-three-device-"));
 const build = require("esbuild");
-const bundle = build.buildSync({ stdin: { contents: `export {dataState,firebaseState,uiState} from './src/core/state'; export {acceptLocalAuthSession} from './src/services/local-logout-intent'; export {getServerNow} from './src/core/clock'; export {readCleanupJournal,resumeCleanupJournalEntry,resumeInterruptedCleanups} from './src/domain/cleanup'; export {executeRestoreItem} from './src/features/restore'; export {removeSingleBarcode} from './src/features/barcode-ops'; export {deleteSingleItem} from './src/features/entry-ops'; export {addRevenueToDailyAndMonthlyRecord} from './src/domain/ledger';`, resolveDir: path.resolve(__dirname, "../../../../../ZoeW"), loader: "ts" }, bundle: true, write: false, format: "iife", globalName: "APP", platform: "browser", define: { __APP_VERSION__: '"test"', __CACHE_VERSION__: '"test"', __FCM_CONFIGURED__: "true", "import.meta.env.VITE_NATIVE_WEB_ORIGIN": '""' } }).outputFiles[0].text;
+const bundle = build.buildSync({ stdin: { contents: `export {dataState,firebaseState,uiState} from './src/core/state'; export {acceptLocalAuthSession} from './src/services/local-logout-intent'; export {getServerNow} from './src/core/clock'; export {readCleanupJournal,resumeCleanupJournalEntry,resumeInterruptedCleanups} from './src/domain/cleanup'; export {executeRestoreItem} from './src/features/restore'; export {settleLandedReceipts} from './src/features/landed-receipts'; export {removeSingleBarcode} from './src/features/barcode-ops'; export {deleteSingleItem} from './src/features/entry-ops'; export {addRevenueToDailyAndMonthlyRecord} from './src/domain/ledger';`, resolveDir: path.resolve(__dirname, "../../../../../ZoeW"), loader: "ts" }, bundle: true, write: false, format: "iife", globalName: "APP", platform: "browser", define: { __APP_VERSION__: '"test"', __CACHE_VERSION__: '"test"', __FCM_CONFIGURED__: "true", "import.meta.env.VITE_NATIVE_WEB_ORIGIN": '""' } }).outputFiles[0].text;
 const deviceLocks = new Map();
 async function device(name, reset = false) {
   const { Window } = await import(require("url").pathToFileURL(require.resolve("happy-dom")).href);
@@ -316,6 +316,13 @@ async function scenario(seed, point, mode) {
   assert.equal(Object.keys(get(T) || {}).length, 0);
   let all = Object.values(get(H)).flatMap((x) => x.barcodes || []);
   assert.equal(all.filter((x) => x.code === "C").length, 1);
+  const settled = clone(store);
+  for (const d of [a, b, c]) {
+    d.sync();
+    await d.app.settleLandedReceipts();
+  }
+  assert.deepEqual(get("zoew_restore_finalizations") || {}, {});
+  assert.deepEqual({ ...clone(store), zoew_restore_finalizations: null }, { ...settled, zoew_restore_finalizations: null });
   for (const d of [a, b, c]) {
     d.sync();
     assert.deepEqual(clone(d.app.dataState.scanHistory), Object.values(get(H)));

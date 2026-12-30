@@ -117,7 +117,7 @@ Archive v2 រក្សា `zoe_docs` និងប្រវត្តិ `zoe_bus
 
 Audit នាំចូលជាបាច់តាម `zoe_admin_audit_restore` មុន document writes ហើយក្រោយសរសេរ CLI បង្ហាញ `AUDIT VERIFIED` បន្ថែមលើ document `VERIFIED`។ Archive ទាំងមូលមិនមែន transaction តែមួយទេ៖ failure កណ្ដាលទីអាចទុកបាច់ដែល commit រួច; exit មិនស្មើ 0 ហើយត្រូវរត់ input ដដែលឡើងវិញ ដើម្បី reconcile ដោយ event ID ដដែល។ Audit RPC ខ្វះ ឬខ្លឹមសារប្រវត្តិប៉ះទង្គិច មិនអនុញ្ញាតឱ្យចាត់ជា restore ជោគជ័យទេ។
 
-ពិដានសរុប audit ក្នុង CLI៖ **១០០,០០០ event និង 160 MiB compact JSON ក្នុង tenant មួយ** សម្រាប់ archive/target export។ គណនាមុនសន្សំក្នុង memory និងមុន serialize/hash; merged historical audit ដែលលើសក៏បដិសេធមុននាំចូល។ មិនកាត់/លុប audit ដើម្បីឱ្យឆ្លងទេ។ អត្រាប្រតិបត្តិការខ្ពស់អាចដល់ពិដាននេះលឿន; មិនទាន់មានភស្តុតាងសមត្ថភាពទំហំធំពីការកំណត់ពិដាននេះទេ។ ប្រវត្តិធំជាងនេះត្រូវការ database backup ដោយម្ចាស់ប្រព័ន្ធ ឬការងារ export/restore តាមទំព័រដែលមានការគ្រប់គ្រងដាច់ដោយឡែក; CLI full archive នេះមិនមានការចែកផ្នែកស្វ័យប្រវត្តិទេ។ ការរក្សា audit និងសកម្មភាពអាជីវកម្មក្នុង DB មិនត្រូវបានកំណត់ដោយពិដាន backup នេះទេ។
+Archive ដែលមាន `audit.omitted` ៖ កំណត់ហេតុរបស់ហាងវែងជាង archive មួយ ➜ CLI ប្រាប់ចំនួន event ចាស់ដែលមិននៅក្នុងឯកសារ ហើយស្តារអ្វីដែលមាន។ CLI អានពីហាងគោលដៅតែ event ដែល archive ដាក់ឈ្មោះ ដូច្នេះកំណត់ហេតុវែងរបស់គោលដៅមិនរារាំងការនាំចូលទេ។ Event ដែលនាំចូលរស់ ៦០ ថ្ងៃគិតពីពេលនាំចូល។
 
 Firebase export ដែលមាន `zoew_business_audit_v1` ឬ `zoew_business_audit_failures_v1` ត្រូវបដិសេធ ទោះមាន `--skip-invalid` ព្រោះ provenance របស់ Firebase មិនទាន់មានការបម្លែងដែលគាំទ្រទៅ audit Supabase។ រក្សាឯកសារដើម; កុំលុប namespace ដើម្បីរំលងការពិនិត្យ។
 
@@ -151,7 +151,6 @@ node tools/supabase-migrate/migrate.js backups/<target>/<tenant-id>/ --branch <�
 | `CHANGED BY OTHERS` | ឧបករណ៍មួយកំពុងបើក ZoeW ➜ បិទ រួចរត់ម្តងទៀត |
 | `HTTP 401` | Secret key ខុស ឬត្រូវលុប |
 | `HTTP 404 PGRST202` | Project មិនទាន់មាន migration សម្រាប់ document/audit RPC ដែល CLI ត្រូវការ |
-| `aggregate … budget exceeded` | រក្សា backup/DB ដដែល; ប្រវត្តិលើសពិដាន full archive និងត្រូវការទម្រង់ចែកផ្នែក មិនត្រូវកាត់ប្រវត្តិចោល |
 | `timed out` | បណ្តាញយឺត ➜ រត់ម្តងទៀត ឬបង្កើន `--timeout-ms` |
 
 ## ប្រព័ន្ធសុវត្ថិភាព

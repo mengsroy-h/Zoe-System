@@ -329,6 +329,18 @@ order by s.bytes desc;
 update public.zoe_tenant_state set quota_bytes = 2147483648 where tenant_id = '<id ហាង>';
 ```
 
+### កំណត់ហេតុសកម្មភាព (`zoe_business_audit`)
+
+រាល់ការប្តូរលុយ កញ្ចប់ ធុងសំរាម និង «យករួច» បន្សល់ព្រឹត្តិការណ៍ ១ (អ្នកណា · ពេលណា · មុន និងក្រោយ)។ វាមិនរាប់ក្នុង `bytes` របស់ហាងទេ តែប្រើទំហំរួមរបស់ Project។
+
+- ព្រឹត្តិការណ៍ចាស់ជាង ៦០ ថ្ងៃ ត្រូវលុបម្តងមិនលើស ១,០០០ ពេលហាងនោះកំពុងប្រើ App ➜ ទំហំឈប់រីកក្រោយ ៦០ ថ្ងៃ។ ត្រូវការយូរជាងនេះ ➜ ទុក backup ([`tools/firebase-backup/`](../tools/firebase-backup/README.md))។
+- គិតប្រហែល ៣០ KB ក្នុងមួយកញ្ចប់ ៖ ហាង ៤០ កញ្ចប់/ថ្ងៃ ≈ ៧០ MB · ១០០ កញ្ចប់/ថ្ងៃ ≈ ១៨០ MB។ Free (500 MB) គ្រប់តែហាងពីរបី ➜ ហាងច្រើនត្រូវការ Pro។
+- ទំហំតារាងមិនថយក្រោយលុប; កន្លែងទំនេរត្រូវប្រើឡើងវិញ។
+
+```sql
+select pg_size_pretty(pg_total_relation_size('public.zoe_business_audit')) as audit, pg_size_pretty(pg_database_size(current_database())) as project;
+```
+
 ### គណនីកំព្រា
 
 ករណីកម្រ (បណ្តាញដាច់ចំពេលចុះឈ្មោះ) អាចបន្សល់គណនី auth គ្មានហាង — វា **មើលអ្វីមិនឃើញ** (RLS) តែ username នោះជាប់។ រាយវា ៖

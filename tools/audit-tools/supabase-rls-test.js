@@ -165,6 +165,7 @@ const EXPECT_PRIVATE_EXEC = {
     zoe_audit_codes_v1: [],
     zoe_audit_summary_v1: [],
     zoe_audit_status_v1: [],
+    zoe_audit_marks_only_v1: [],
     zoe_business_audit_capture_v1: [],
     zoe_audit_export_row_v1: [],
     zoe_audit_archive_summary_v1: [],

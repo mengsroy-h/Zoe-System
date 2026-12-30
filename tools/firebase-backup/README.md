@@ -38,11 +38,12 @@ HTTPS/OAuth REST ➜ **គ្មាន third-party dependency**។
 
 - `data` ៖ មែកធាងរូបរាងដូច **Firebase RTDB export របស់ហាងមួយ** (`{"<root>": {"<key>": <តម្លៃ>}}`) — record ដែលលុបរួចមិនរួម។
 - `manifest` ៖ `tenant` (id · ឈ្មោះ · លេខសាខា · ថ្ងៃផុត · បិទ/បើក) · `seq` (ចំណុច snapshot) · `docs` · `roots` (ចំនួនតាម root) · `exported_at` · `source`។
-- `audit` ៖ ប្រវត្តិ `zoe_business_audit` ទាំងមូលដល់ cursor `through` ដែលកំណត់នៅទំព័រដំបូង។ រក្សា event ID, operation, actor, ពេលដើមដល់ microsecond និង `origin_tenant_id`; `seq` និង cursor ជា decimal string ដើម្បីរក្សា bigint។ `manifest.audit` មាន version, ចំនួន event និង SHA-256 សម្រាប់ផ្ទៀងភាពពេញលេញ។
+- `audit` ៖ ប្រវត្តិ `zoe_business_audit` ដែល Supabase កំពុងរក្សា ដល់ cursor `through` ដែលកំណត់នៅទំព័រដំបូង។ រក្សា event ID, operation, actor, ពេលដើមដល់ microsecond និង `origin_tenant_id`; `seq` និង cursor ជា decimal string ដើម្បីរក្សា bigint។ `manifest.audit` មាន version, ចំនួន event និង SHA-256 សម្រាប់ផ្ទៀងភាពពេញលេញ។
 - ម្ចាស់ audit ដែលហាងត្រូវបានលុប ឬហាងដែលគ្មាន document តែមានប្រវត្តិ៖ archive មាន `audit_only: true` ក្នុង manifest។ មិនប្រឌិតឈ្មោះ/សាខារបស់ហាងដែលបាត់ទេ; ស្តារតែប្រវត្តិដោយមិនលុប document របស់គោលដៅ។
 - ⛔ គ្មានគណនី · ពាក្យសម្ងាត់ · hash កូដអញ្ជើញ/កូដប្តូរពាក្យសម្ងាត់ · secret key។
 - ការ export តាមទំព័រមានព្រំដែន (ជួរ · byte)។ `manifest.seq` របស់ document និង `audit.through` ជា watermark ពីរផ្សេងគ្នា មិនមែន transaction snapshot តែមួយទេ; បញ្ឈប់ការសរសេរបើត្រូវការចំណុចពេលដូចគ្នា។
-- Audit មានពិដានសរុបក្នុង CLI **១០០,០០០ event និង 160 MiB compact JSON ក្នុង tenant មួយ**។ ពិនិត្យទំហំសរុបមុនរក្សា event បន្ថែម និងមុន serialize/hash។ លើសពិដាន៖ backup បរាជ័យជាក់លាក់, មិនកាត់ប្រវត្តិ, មិនបោះពុម្ព archive មានតែ document និងមិនលុប backup មុន។ អត្រាប្រតិបត្តិការខ្ពស់អាចដល់ពិដាននេះលឿន; នេះមិនមែនភស្តុតាងសមត្ថភាពទ្រទ្រង់ទំហំធំទេ។ ប្រវត្តិធំជាងនេះត្រូវការ database backup ដោយម្ចាស់ប្រព័ន្ធ ឬការងារ export/restore តាមទំព័រដែលមានការគ្រប់គ្រងដាច់ដោយឡែក។ CLI full archive នេះមិនទាន់គាំទ្រការចែកផ្នែកស្វ័យប្រវត្តិទេ; ពិដាននេះមិនហាមសកម្មភាពអាជីវកម្ម ឬការរក្សា audit ក្នុង DB ទេ។
+- Archive មួយផ្ទុក audit បានដល់ **១០០,០០០ event និង 160 MiB compact JSON** ក្នុង tenant មួយ។ កំណត់ហេតុវែងជាងនេះ ➜ backup នៅតែសរសេរ ៖ document ទាំងអស់ និង event ថ្មីៗបំផុតដែលដាក់បាន។ `audit.omitted` ប្រាប់ចំនួន event ចាស់ដែលមិននៅក្នុងឯកសារ ហើយ `backup.js` បង្ហាញជួរ `[NOTE]`។ Migrator ដែលមិនស្គាល់ `omitted` បដិសេធឯកសារនោះ។
+- Supabase រក្សា event ៦០ ថ្ងៃ (event នាំចូល ៖ ៦០ ថ្ងៃគិតពីពេលនាំចូល)។ ត្រូវការប្រវត្តិយូរជាងនេះ ➜ ទុក backup ចាស់។
 - Archive v2 ត្រូវការ migrator ថ្មី; ឧបករណ៍ចាស់ដែលគាំទ្រតែ v1 បដិសេធ v2។ Migrator ថ្មីនៅតែអាន v1 ដែលគ្មាន audit ដោយមិនប្រឌិតប្រវត្តិចាស់។
 - ស្តារ/ផ្ទេរ ៖ CLI [`tools/supabase-migrate/`](../supabase-migrate/README.md) (ទទួលឯកសារ `.json.gz` និង `.enc` ផ្ទាល់)។
 

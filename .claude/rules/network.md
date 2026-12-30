@@ -93,7 +93,7 @@ raw `Date.now()` on purpose.
   ⛔ never `d.setDate(d.getDate() - 1)` · `getFormattedClockTime(ms)` for `item.time`. ⛔ Old data never recomputed;
   stored format `HH:MM:SS (YYYY-MM-DD)` never changes; sorting via `formatScanStamp(raw)` (fail-open).
 - `elapsedSince(mark)`: `!mark` or `delta < 0` ➜ `Infinity` (fail-open); shared byte-identical in both apps. Deadline
-  comparisons (`Date.now() < lockoutUntil`) stay.
+  comparisons (the PIN lockout's `until`) stay.
 - Destructive cleanup requires `serverClockIsTrustworthy()` and `isDatabaseConnected`; never remove either gate from
   `runAutomaticCleanupRules()` or `runAutomaticDeletedCleanup()`. Central clock validation compares wall and monotonic
   elapsed time only to detect uncertainty, never to prove tampering or parcel age. Suspension and clock changes wait for

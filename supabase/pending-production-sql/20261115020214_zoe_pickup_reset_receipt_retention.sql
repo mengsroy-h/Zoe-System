@@ -32,6 +32,13 @@ begin
     if freed_docs + freed_ops > 0 then
         update public.zoe_tenant_state s set bytes = greatest(s.bytes - freed_docs - freed_ops, 0) where s.tenant_id = p_tenant;
     end if;
+    with old as materialized (
+        select a.event_id, a.archive_imported_at from public.zoe_business_audit a
+        where a.tenant_id = p_tenant and a.committed_at < now() - interval '60 days'
+        order by a.committed_at limit 1000
+    )
+    delete from public.zoe_business_audit a using old
+    where a.tenant_id = p_tenant and a.event_id = old.event_id and coalesce(old.archive_imported_at, '-infinity') < now() - interval '60 days';
 end
 $$;
 

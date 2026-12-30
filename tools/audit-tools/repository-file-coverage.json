@@ -6782,6 +6782,9 @@
     "tools/audit-tools/zoew/tests/supabase-audit-archive-order.pg.test.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/supabase-audit-retention.pg.test.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/pickup-reopen-delete-race.test.ts": {
       "policy": "zoew-self-verification"
     },
@@ -6864,6 +6867,9 @@
       "policy": "supabase-db"
     },
     "supabase/migrations/20261222010003_zoe_drop_unused.sql": {
+      "policy": "supabase-db"
+    },
+    "supabase/migrations/20261230090000_zoe_audit_retention.sql": {
       "policy": "supabase-db"
     },
     "supabase/pending-production-sql/20261115020214_zoe_pickup_reset_receipt_retention.sql": {

@@ -110,7 +110,7 @@ for (const base of [FAKE, TMP]) fs.symlinkSync(path.join(REPO, 'supabase'), path
 fs.symlinkSync(path.join(REPO, 'ZoeKeyGen'), path.join(FAKE, 'ZoeKeyGen'));
 for (const name of ['netlify', 'package.json', 'public', 'index.html']) fs.symlinkSync(path.join(REPO, 'ZoeW', name), path.join(TMP, 'ZoeW', name));
 fs.symlinkSync(path.dirname(path.dirname(require.resolve('acorn', { paths: [path.join(REPO, 'ZoeW'), path.join(__dirname, '../../ZoeW'), __dirname] }))).replace(/\/acorn$/, ''), path.join(TMP, 'ZoeW/node_modules'));
-for (const name of ['source-locator.js', 'react-view.js', 'runall-exit-guard.cjs', 'runall-report.cjs']) if (fs.existsSync(path.join(TOOLS, name))) fs.copyFileSync(path.join(TOOLS, name), path.join(FAKE_TOOLS, name));
+for (const name of ['source-locator.js', 'react-view.js', 'runall-exit-guard.cjs', 'missing-name-guard.cjs', 'app-sandbox.cjs', 'runall-report.cjs']) if (fs.existsSync(path.join(TOOLS, name))) fs.copyFileSync(path.join(TOOLS, name), path.join(FAKE_TOOLS, name));
 function runFixture(name, source, env, preload = ['--require', path.join(FAKE_TOOLS, 'runall-exit-guard.cjs')]) {
     const file = path.join(FAKE_TOOLS, name);
     fs.writeFileSync(file, source);
@@ -159,7 +159,10 @@ for (const name of SAMPLES.slice(0, 4)) {
         'vm.runInContext(' + JSON.stringify(name + '({}, {}, {})') + ', context);'
     ].join('\n'));
     const place = /📍 កន្លែងបោះកំហុស ៖ (\S+):(\d+)/.exec(r.out);
-    const shown = (/evalmachine\.<anonymous>:\d+\n(.*)\n/.exec(r.out) || [])[1] || '';
+    // ⛔ អានបន្ទាត់ពីលេខក្នុង stack មិនមែនពីបន្ទាត់ដែល Node បោះពុម្ព ៖ ពេល inspector ភ្ជាប់ (`missing-name-guard.cjs`) Node មិនបោះពុម្ពវា
+    const view = read(path.join(VIEWS, 'app.js')), at = view.search(new RegExp('^ *(?:async )?function ' + name + '\\(', 'm'));
+    const script = ['', ''].concat(view.slice(at).split('\n'));
+    const shown = script[Number((/\(evalmachine\.<anonymous>:(\d+):/.exec(r.out) || [])[1]) - 1] || '';
     const original = place ? sourceLines(place[1])[Number(place[2]) - 1] || '' : '';
     check(r.status !== 0 && !!place && place[1] === file && words(shown).length > 0 && words(shown).every((word) => original.includes(word)),
         'error ដែលបោះក្នុង vm ពី ' + name + '() ➜ បន្ទាត់ប្រភពពិតដែលបោះ' + (place ? ' (' + place[1] + ':' + place[2] + ')' : ''), r.out.trim().slice(0, 700));

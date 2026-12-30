@@ -44,8 +44,10 @@ function runnerFixture() {
     const dir = temporary(), sh = fs.readFileSync(path.join(runnerRoot, 'tools/audit-tools/run-all.sh'), 'utf8');
     const block = sh.slice(sh.search(/^#@runner-begin$/m), sh.search(/^#@runner-end$/m));
     fs.mkdirSync(path.join(dir, 'tools/audit-tools/emu'), { recursive: true });
-    const exitGuard = path.join(runnerRoot, 'tools/audit-tools/runall-exit-guard.cjs');
-    if (fs.existsSync(exitGuard)) fs.copyFileSync(exitGuard, path.join(dir, 'tools/audit-tools/runall-exit-guard.cjs'));
+    for (const name of ['runall-exit-guard.cjs', 'missing-name-guard.cjs']) {
+        const guard = path.join(runnerRoot, 'tools/audit-tools', name);
+        if (fs.existsSync(guard)) fs.copyFileSync(guard, path.join(dir, 'tools/audit-tools', name));
+    }
     const original = path.join(dir, 'old-engine.json'), records = path.join(dir, 'records.jsonl');
     fs.writeFileSync(original, JSON.stringify({ owner: 'prestarted-global', members: ['prior-checker'] }));
     const child = `const fs=require('fs');const f=process.env.FX_ENGINE;const x=JSON.parse(fs.readFileSync(f));fs.appendFileSync(process.env.FX_RECORDS,JSON.stringify({owner:x.owner,before:x.members.slice()})+'\\n');x.members.push(process.argv[1]);fs.writeFileSync(f,JSON.stringify(x));console.log('   ok    original child completed');process.exitCode=0;`;

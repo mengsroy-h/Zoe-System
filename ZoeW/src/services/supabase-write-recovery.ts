@@ -22,6 +22,7 @@ type RecoveryHooks = { onWriteRecovery?: (report: { blocked: number; retired?: R
 export function createRecoveryState(hooks: RecoveryHooks) {
     const companionRecoveries = new Map<string, () => boolean>();
     let companionRetryRequired = false;
+    let storageRetryRequired = false;
     let recoveryBlocked = 0;
     let recoveredContext: string | null = null;
     let recoveringWrites: Promise<void> | null = null;
@@ -34,9 +35,13 @@ export function createRecoveryState(hooks: RecoveryHooks) {
         finish: (context: string) => { recoveredContext = context; },
         forget: () => { recoveredContext = null; },
         reset: () => { recoveredContext = null; recoveryBlocked = 0; },
-        begin: () => { recoveryBlocked = 0; companionRetryRequired = false; },
-        retryRequired: () => companionRetryRequired,
+        begin: () => {
+            if (storageRetryRequired) recoveredContext = null;
+            recoveryBlocked = 0; companionRetryRequired = false; storageRetryRequired = false;
+        },
+        retryRequired: () => companionRetryRequired || storageRetryRequired,
         requireRetry: () => { companionRetryRequired = true; },
+        blockForStorage: () => { recoveryBlocked++; storageRetryRequired = true; },
         running: () => recoveringWrites,
         track: (running: Promise<void>) => { recoveringWrites = running; },
         untrack: (running: Promise<void>) => { if (recoveringWrites === running) recoveringWrites = null; },
@@ -97,9 +102,10 @@ export function recoverWrites(view: WriteRecoveryView, state: RecoveryState, too
     const scope = view.authScope; const topic = view.tenantTopic; const epoch = view.sessionEpoch;
     const current = () => !view.closed && view.authed && scope === view.authScope && topic === view.tenantTopic && epoch === view.sessionEpoch && admitted();
     const followUps: Array<{ intent: LedgerJournalIntent; opId: string }> = [];
-    const holdRow = (row: RecoveryRow) => {
+    const holdRow = (row: RecoveryRow, error?: unknown) => {
         const owner = retireUnproven(row);
         if (owner) state.retire({ owner, ops: row.ops, context });
+        else if (failureOf(error).code === 'write_journal') state.blockForStorage();
         else state.block();
     };
     const running = (async () => {
@@ -172,7 +178,7 @@ export function recoverWrites(view: WriteRecoveryView, state: RecoveryState, too
                             requestSync();
                         } else if (current()) {
                             if (failureOf(error).code === 'purge_context') state.block();
-                            else holdRow(row);
+                            else holdRow(row, error);
                             hooks.onListenerError(error);
                         }
                     }
@@ -230,7 +236,7 @@ export function recoverWrites(view: WriteRecoveryView, state: RecoveryState, too
                             const unsent = sbReplayRefusalProvesUnsent(error);
                             if (standaloneDeltaRow(row) && (unsent || neverSentRow(row))) undecided = unsentRow(row);
                             else if (unsent) writeJournal.remove(scope, topic, row.opId);
-                            else holdRow(row);
+                            else holdRow(row, error);
                         }
                         hooks.onListenerError(error);
                         continue;

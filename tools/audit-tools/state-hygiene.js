@@ -280,7 +280,7 @@ const CONTAINERS = {
         ['ម៉ោងជួលនៃការងារ Sign ដែលការចាក់សោ App បានកាត់ ៖ key ជា hash ហើយប្រើតែពេលម៉ោងជួលលើថាសដូចគ្នា · គ្មាន Barcode ឬប្រាក់', 'endedLeases'],
         ['path ដែលបានរាយការណ៍ម្ដង មានពិដាន ២០០', 'txOutcomeUnknownReported'],
         ['លំដាប់បន្ថែម key «យករួច» មានពិដាន ៖ ប្រៀបធៀបតែលើលំដាប់កើន', 'pickupKeyLastAdd'],
-        ['key មានឈ្មោះហាង និង authGeneration ៖ session ថ្មីមិនប៉ះតម្លៃចាស់', 'sightings pickupSightings reported'],
+        ['key មានឈ្មោះហាង និង authGeneration ៖ session ថ្មីមិនប៉ះតម្លៃចាស់', 'sightings pickupSightings reported notesRead'],
         ['timer និងកូនសោរបស់ toast ដែលបិទខ្លួនឯង', 'toastTimers expiredLiveKeys'],
         ['callback ដែលរង់ចាំ ៖ អ្នកដាក់ដកចេញវិញ', 'dailyArchiveWatchers palmSignLocationListeners signOutboxActivity'],
         ['ត្រូវបានដាក់ថ្មីពេល db · generation ឬម្ចាស់ប្ដូរ', 'dailyWindow originProbeState evidenceSweep shopDeviceState shopDeviceDirectory'],

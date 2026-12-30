@@ -31,7 +31,9 @@ it('trusted restore authentication retains the verified Firebase actor and origi
     expect(actor.uid).toBe('owned-actor');
     expect(actor.expiresAt).toBe(claims.exp * 1000);
     expect(actor.authTime).toBe(claims.auth_time * 1000);
-    expect((await context.module.exports.verifyActor(token.slice(0, -3) + 'bad', ['restore-proof-test'], 1000)).ok).toBe(false);
+    // ⛔ ប្តូរតួទី ១ នៃហត្ថលេខា (៦ bit ពេញ) ៖ ៣ តួចុងក្រោយស្មើ «bad» ដោយចៃដន្យ ១ ក្នុង ១៦ ៣៨៤ ➜ ហត្ថលេខាមិនប្តូរ ហើយតេស្តក្រហមខុស
+    const at = token.lastIndexOf('.') + 1, forged = token.slice(0, at) + (token[at] === 'A' ? 'B' : 'A') + token.slice(at + 1);
+    expect((await context.module.exports.verifyActor(forged, ['restore-proof-test'], 1000)).ok).toBe(false);
 });
 
 const uid = 'f843c456-c820-4c3d-8da0-a1cb9208b50f';

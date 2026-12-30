@@ -84,7 +84,7 @@ const GOOD_COOKIE = 'BOS-MAN-SESSION=' + 'c'.repeat(48);
 function fakeBlobs() {
     return {
         connectLambda() {},
-        getStore() { return { get: async () => '', set: async () => {} }; }
+        getStore() { return { get: async () => '', getWithMetadata: async () => null, set: async () => {} }; }
     };
 }
 

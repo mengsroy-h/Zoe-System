@@ -1,10 +1,11 @@
 import { firebaseState } from '../core/state';
-import { ledgerAppliedDelta, ledgerDeltaWithClamp, ledgerLatestMonths, ledgerOpRing, ledgerOpRingOf, ledgerTokenSeen, ledgerTotalsOf } from '../domain/ledger';
+import { alignMonthlyLedgerToDaily, ledgerAppliedDelta, ledgerDeltaWithClamp, ledgerLatestMonths, ledgerManualNotes, ledgerOpRing, ledgerOpRingOf, ledgerTokenSeen, ledgerTotalsOf } from '../domain/ledger';
+import { getServerNow } from '../core/clock';
 import { dbOp } from './network';
 import { monthlyRootMutation } from './scan-operation';
 import { txReadServerValue, txRestUrl } from './tx-outcome';
 import { tellMoneyOutcome } from '../core/app-calls';
-import type { LedgerMap } from '../domain/ledger';
+import type { correctRevenueLedgerToActual, LedgerMap } from '../domain/ledger';
 import type { LedgerBucketView, LedgerTotals } from '../domain/statistics';
 import type { BackendSdk, BackendUpdateProof, CaughtFailure, LiveBackend } from './backend-types';
 import { failureOf } from '../core/check';
@@ -15,6 +16,7 @@ type AdjustOp = { p: string[]; v?: { '.sv'?: { increment?: unknown } } | null };
 export type ManualAdjustStatus = { ok: boolean, stale?: boolean, pending?: boolean };
 
 const MANUAL_ADJUST_TRIES_MAX = 3;
+const MONTH_CATCH_UP_MS = [1500, 4000];
 const DAILY_ROOT = 'zoew_daily_revenue_cod_dod/';
 const MONTHLY_ROOT = 'zoew_monthly_revenue_cod_dod';
 
@@ -29,7 +31,7 @@ function appendBucketIncrements(updates: Record<string, unknown>, sdk: Pick<Back
     updates[path + '/ops/' + token] = ring[token];
 }
 
-export function manualAdjustPlan(sdk: Pick<BackendSdk, 'increment'>, scanDate: string, day: AdjustRecord, months: LedgerMap | null | undefined, cod: number, dod: number, count: number, token: string, monthKept: boolean) {
+export function manualAdjustPlan(sdk: Pick<BackendSdk, 'increment'>, scanDate: string, day: AdjustRecord, months: LedgerMap | null | undefined, cod: number, dod: number, count: number, token: string, monthKept: boolean, at: number) {
     const month = scanDate.slice(0, 7);
     const path = DAILY_ROOT + scanDate;
     const before = ledgerTotalsOf(day);
@@ -38,6 +40,7 @@ export function manualAdjustPlan(sdk: Pick<BackendSdk, 'increment'>, scanDate: s
     appendBucketIncrements(updates, sdk, path, day, after, token);
     const proof: BackendUpdateProof = { token, before: [{ path, ops: ledgerOpRingOf(day) }] };
     const applied = ledgerAppliedDelta(before, after);
+    for (const [id, note] of Object.entries(ledgerManualNotes(before, after, token, at))) updates[path + '/ded/' + id] = note;
     let whole = applied.cod === cod && applied.dod === dod && applied.count === count;
     const held = months && typeof months === 'object' ? months : {};
     const latest = ledgerLatestMonths({ ...held, [month]: held[month] || {} });
@@ -57,21 +60,23 @@ export function manualAdjustPlan(sdk: Pick<BackendSdk, 'increment'>, scanDate: s
 export async function commitManualAdjustment(scanDate: string, cod: number, dod: number, count: number, monthKept: boolean): Promise<ManualAdjustStatus> {
     const { fb: sdk, db, authGeneration } = firebaseState as typeof firebaseState & LiveBackend;
     const current = () => firebaseState.db === db && firebaseState.authGeneration === authGeneration;
+    const adjustedAt = getServerNow();
     const token = 'op_e' + crypto.randomUUID().replace(/-/g, '');
     const read = (path: string, fresh: boolean): Promise<unknown> => {
         const ref = sdk.ref(db, path);
         return fresh ? txReadServerValue(txRestUrl(ref)) : dbOp(sdk.get(ref)).then((snapshot) => snapshot.val());
     };
-    let refused = '';
+    let refused = '', clamped = '';
     let sentWhole = false;
     for (let attempt = 0; attempt < MANUAL_ADJUST_TRIES_MAX; attempt++) {
         let sent: Promise<void> | null = null;
         try {
             const [day, months] = await Promise.all([DAILY_ROOT + scanDate, MONTHLY_ROOT].map((path) => read(path, attempt > 0))) as [AdjustRecord, LedgerMap | null | undefined];
             if ([day, months?.[scanDate.slice(0, 7)]].some((record) => ledgerTokenSeen(record, token))) return { ok: sentWhole };
-            const { updates, proof, whole } = manualAdjustPlan(sdk, scanDate, day, months, cod, dod, count, token, monthKept);
+            const { updates, proof, whole } = manualAdjustPlan(sdk, scanDate, day, months, cod, dod, count, token, monthKept, adjustedAt);
             const plan = JSON.stringify(updates);
             if (plan === refused) return { ok: false };
+            if (!whole && plan !== clamped && attempt < MANUAL_ADJUST_TRIES_MAX - 1) { clamped = plan; continue; }
             refused = plan;
             sentWhole = whole;
             await monthlyRootMutation(db, sdk, current, () => {
@@ -87,6 +92,22 @@ export async function commitManualAdjustment(scanDate: string, cod: number, dod:
         }
     }
     return { ok: false };
+}
+
+type TwoBucketStatus = Awaited<ReturnType<typeof correctRevenueLedgerToActual>> & { pending?: boolean };
+type Amounts = { cod: number, dod: number, count: number };
+const sameAmounts = (first: Amounts, second: Amounts) => first.cod === second.cod && first.dod === second.dod && first.count === second.count;
+
+export async function settleManualMonth(scanDate: string, saved: Promise<TwoBucketStatus>, wanted: Amounts, isCurrent: () => boolean): Promise<TwoBucketStatus> {
+    let status = await saved;
+    for (const wait of MONTH_CATCH_UP_MS) {
+        if (status.ok || status.stale || status.pending || status.monthly.unknown || sameAmounts(status.daily, status.monthly)) return status;
+        await new Promise((resolve) => setTimeout(resolve, wait));
+        if (!isCurrent()) return { ...status, stale: true };
+        const monthly = await alignMonthlyLedgerToDaily(scanDate.slice(0, 7), Promise.resolve(status.daily), Promise.resolve(status.monthly), isCurrent);
+        status = { ...status, monthly, ok: !monthly.unknown && sameAmounts(status.daily, wanted) && sameAmounts(monthly, wanted) };
+    }
+    return status;
 }
 
 export async function reportUnsavedAdjustment(ops: unknown[]) {

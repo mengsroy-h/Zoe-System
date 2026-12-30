@@ -1410,7 +1410,7 @@ console.log('\n=== ៦ឃ. ការអះអាង «គ្មានពាក�
         const unescape = (text) => text.replace(/\\u([0-9a-fA-F]{4})/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
         let corpus = '';
         for (const tree of trees) for (const file of listFiles(tree, SKIP_APP, TEXT)) corpus += '\n' + unescape(fs.readFileSync(file, 'utf8'));
-        for (const file of ['run-all.sh', 'runall-report.cjs', 'runall-exit-guard.cjs', ...[...NOT_CHECKERS].filter((name) => name !== 'checker-coverage.js')]) {
+        for (const file of ['run-all.sh', 'runall-report.cjs', 'runall-exit-guard.cjs', 'missing-name-guard.cjs', 'app-sandbox.cjs', ...[...NOT_CHECKERS].filter((name) => name !== 'checker-coverage.js')]) {
             try { corpus += '\n' + fs.readFileSync(path.join(TOOLS, file), 'utf8'); } catch (e) {}
         }
         const testRoot = trees.map((tree) => path.join(tree, 'tools/audit-tools')).reverse().find((dir) => fs.existsSync(path.join(dir, 'zoew/tests'))) || TOOLS;

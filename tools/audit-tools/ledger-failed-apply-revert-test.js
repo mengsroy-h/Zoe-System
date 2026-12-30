@@ -232,7 +232,7 @@ function makeSandbox(txPlan, opts) {
         + fnSrc.commitMonthlyRevenueDelta + '\n'
         + fnSrc.alignMonthlyLedgerToDaily + '\n',
         ctx);
-    return ctx;
+    return require('./app-sandbox.cjs').completeSandbox(ctx, ROOT);
 }
 
 const DATE = '2026-06-05';

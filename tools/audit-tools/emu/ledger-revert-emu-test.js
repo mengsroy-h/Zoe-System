@@ -140,7 +140,7 @@ function buildContext() {
             + '\n        (ឥរិយាបថចាស់ ៖ ដកវិញតាម delta ដែល *ស្នើ* ➜ ការ clamp បង្កើតចំណូល)');
     }
     vm.runInContext(leafRuntime(src) + '\n' + (src.match(/^\s*const LEDGER_OP_RING_MAX\s*=\s*[^;]+;/m) || [''])[0].trim() + '\n' + FNS.map((n) => extractFn(src, n)).join('\n'), ctx);
-    return ctx;
+    return require('../app-sandbox.cjs').completeSandbox(ctx, ROOT);
 }
 
 async function scenario(label, seedDaily, seedMonthly, delta, memoryDaily) {

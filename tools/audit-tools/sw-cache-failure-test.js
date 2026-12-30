@@ -33,7 +33,7 @@ function ok(label, cond, detail) {
 
 function makeResponse(status, tag) {
     return { status: status, ok: status >= 200 && status < 300, redirected: false, __tag: tag,
-             clone() { return makeResponse(status, tag); } };
+             headers: new Headers({ 'content-type': 'text/javascript' }), clone() { return makeResponse(status, tag); } };
 }
 
 // `caches` ដែលបរាជ័យតាមរបៀបដែលកំណត់៖

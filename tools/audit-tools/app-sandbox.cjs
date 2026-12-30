@@ -6,6 +6,7 @@
 //
 //   - `completeSandbox(ctx, root)` ៖ ឈ្មោះណាដែល context មិនទាន់មាន ➜ declaration ពិតពីម៉ូឌុលរបស់វា បង្កើតពេលត្រូវការ
 //     លើកដំបូង។ អ្វីដែល checker ផ្តល់ (stub · ស្ថានភាព) ឈ្នះជានិច្ច ទោះផ្តល់មុន ឬក្រោយការហៅនេះ។
+//   - `appNames(root)` ៖ ឈ្មោះកម្រិតកំពូលទាំងអស់នៃកូដដែលដឹក (`missing-name-guard.cjs` វិនិច្ឆ័យតាមវា)
 //
 // ⛔ ឈ្មោះដែលមានក្នុងម៉ូឌុលច្រើនជាងមួយ (`text` · `integer` …) មិនបង្ហាញជាសកលទេ ៖ function នីមួយៗឃើញច្បាប់ចម្លងនៃម៉ូឌុលខ្លួន។
 const fs = require('fs');
@@ -84,4 +85,18 @@ function completeSandbox(ctx, root) {
     return ctx;
 }
 
-module.exports = { completeSandbox };
+/** ឈ្មោះកម្រិតកំពូលនៃកូដ App ដែលដឹក ៖ ម៉ូឌុល ZoeW · អថេរស្ថានភាព · script របស់ App ទាំង ២ (`license-verify.js` …) */
+function appNames(root) {
+    const names = new Set(fs.existsSync(path.join(root, 'ZoeW/audit-module-views.json')) ? appIndex(root).keys() : []);
+    for (const app of ['ZoeW', 'ZoeKeyGen']) {
+        const dir = path.join(root, app);
+        if (!fs.existsSync(dir)) continue;
+        for (const file of fs.readdirSync(dir)) {
+            if (!file.endsWith('.js') || /^(?:view-originals|view-overrides|components|qrcode)\.js$/.test(file) || app === 'ZoeW' && file === 'app.js') continue;
+            for (const found of fs.readFileSync(path.join(dir, file), 'utf8').matchAll(/^ {0,4}(?:async function\*?|function\*?|const|let|var|class) ([A-Za-z_$][\w$]*)/gm)) names.add(found[1]);
+        }
+    }
+    return names;
+}
+
+module.exports = { completeSandbox, appNames };

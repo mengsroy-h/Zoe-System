@@ -478,6 +478,8 @@ const storeDefinitions = memoBySource((src) => {
 const LEAF_MODULES = [
     { file: 'src/core/quiet.ts', consts: ['QUIET_KINDS_MAX', 'QUIET_DETAIL_MAX_CHARS', 'quietFailuresSeen'], fns: ['quietFailureKind', 'quietFailure', 'quietly'], give: ['quietFailure', 'quietly'] },
     { file: 'src/core/check.ts', consts: ['NO_FIELDS'], fns: ['isRecord', 'hasFields', 'fieldsOf', 'failureOf', 'failureText', 'must'], give: ['isRecord', 'fieldsOf', 'failureOf', 'failureText', 'must'] },
+    { file: 'src/core/retry-pace.ts', consts: ['RETRY_REST_MAX_MS', 'RETRY_REST_STEPS'], fns: ['createRetryPace'], give: ['createRetryPace'],
+        needs: 'const elapsedSince = (at) => typeof globalThis.elapsedSince === "function" ? globalThis.elapsedSince(at) : Math.abs(Date.now() - at);' },
     { file: 'src/core/deferred.ts', consts: [], fns: ['deferred'], give: ['deferred'] },
     { file: 'src/features/money-messages.ts', consts: ['STORAGE_FULL_TEXT', 'SCAN_EVIDENCE_EXIT_HINT', 'CLOSE_REVERTED_TEXT', 'CLOSE_UNPROVEN_TEXT', 'PLAIN_TEXTS'], fns: ['adjustmentText', 'moneyOutcomeText', 'tellMoneyOutcome'], give: ['tellMoneyOutcome', 'CLOSE_REVERTED_TEXT'] },
     { file: 'src/domain/parcel-row.ts', consts: ['isParcelRow'], fns: ['parcelRowOf'], give: ['parcelRowOf'] },

@@ -7,7 +7,7 @@ import { verifyStoredPin } from '../services/crypto';
 import { askInApp } from '../ui/ask';
 import { showToast } from '../ui/toast';
 import { isNativeApp } from '../platform/native';
-import { endAppLockExcuse, noteAppLockExcuse } from '../services/app-lock-state';
+import { appLockLockoutSecondsLeft, endAppLockExcuse, noteAppLockExcuse } from '../services/app-lock-state';
 import { quietly } from '../core/quiet';
 import { must } from '../core/check';
 export type BiometricRecord = { mode: string; credentialId: string; wrapped: { iv: string; data: string } };
@@ -211,9 +211,8 @@ export async function runBiometricUnlock() {
     const isCurrent = capturePinFlow();
     if (!isCurrent()) return false;
     const savedPin = safeStoreGet(appLocalStore, 'zoew_security_pin_hash');
-    const lockoutUntil = parseInt(safeStoreGet(appLocalStore, 'zoew_pin_lockout_until') || '0');
-    if (lockoutUntil && Date.now() < lockoutUntil) {
-        const secondsLeft = Math.ceil((lockoutUntil - Date.now()) / 1000);
+    const secondsLeft = appLockLockoutSecondsLeft();
+    if (secondsLeft > 0) {
         showToast(`⚠️ បញ្ចូល PIN ខុសច្រើនដងពេក! សូមរង់ចាំ ${secondsLeft} វិនាទី។`);
         return false;
     }

@@ -109,6 +109,29 @@
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
 
+### ZoeW [2.50.331] · ZoeKeyGen [2.25.7] — 2026-12-30 · 🔎 Audit ទាំងមូល ៖ ការព្រមានចំនួនត្រូវ · ការសាកម្តងទៀតមិនជាប់ៗគ្នា · កញ្ចប់ត្រឡប់ពេលហាងបិទ ចូលធុងពេលបើកវិញ (A1052–A1063)
+
+**ZoeW** (`zoew-v594` ➜ `zoew-v595`) · **ZoeKeyGen** (`zoekeygen-v178` ➜ `zoekeygen-v179`)។ គ្មាន rules · SQL · Function · env ថ្មី។
+
+- **`src/domain/ledger.ts`** `ledgerManualNotes()` · **`src/services/manual-adjust.ts`** ៖ ការកែដោយដៃទុកចំនួនដែលកែក្នុង `ded/man_<op>` នៃថ្ងៃនោះ ក្នុងការសរសេរដដែលនឹងលុយ (A1052)។
+- **`src/services/day-count-note.ts`** (ថ្មី) `noteTrashGone()` · `forgetTrashGone()` ៖ ការលុបអចិន្ត្រៃយ៍ទុកចំនួនកញ្ចប់មិនទាន់យកក្នុង `ded/gone_<trashId>` (A1053) · **`src/domain/package-count-guard.ts`** ៖ អ្នកយាមចំនួនដកកំណត់ត្រាទាំងពីរចេញមុនធៀប។
+- **`src/services/manual-adjust.ts`** `commitManualAdjustment()` · `settleManualMonth()` ៖ ទូរស័ព្ទ ២ កែថ្ងៃចាស់ដដែលព្រមគ្នា ➜ ថ្ងៃ និងខែស្មើគ្នា (A1063)។
+- **`src/services/registry-purge.ts`** ៖ ការលុបអចិន្ត្រៃយ៍អានតែជួរដែលកាន់ barcode នោះ លែងទាញប្រវត្តិ និងធុងទាំងមូល (A1054)។
+- **`src/core/retry-pace.ts`** (ថ្មី) `createRetryPace()` ៖ «យករួច» (`domain/pickup.ts`) · ការកែតម្លៃ (`services/price-operation.ts`) · ការស្តារដែលទូរស័ព្ទផ្សេងទុកចោល (`features/restore.ts`) សាកម្តងៗ (A1055 · A1057)។
+- **`src/services/supabase-write-recovery.ts`** `holdRow` ៖ ទូរស័ព្ទពេញទំហំ ➜ មានទំហំវិញ ➜ ការសរសេរបន្តដោយខ្លួនឯង (A1056)។
+- **`src/features/zto-status.ts`** (ឯកសារចាក់សោ · ម្ចាស់គម្រោងអនុញ្ញាត 2026-12-30 ៖ «កែចូលក្នុង PR រួម») ៖ ចន្លោះអានបញ្ជីត្រឡប់គ្របថ្ងៃដែលទូរស័ព្ទទាំងអស់បិទ (A1058)។
+- **`src/services/app-lock-state.ts`** `appLockLockoutSecondsLeft()` · **`ZoeKeyGen/app.js`** `pinLockoutSecondsLeft()` ៖ ការចាក់សោក្រោយ PIN ខុស ៥ ដង មិនលើស ១ នាទី ទោះម៉ោងទូរស័ព្ទថយក្រោយ (A1062)។
+
+#### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
+
+- កែចំនួនដោយដៃ ឬលុបអចិន្ត្រៃយ៍កញ្ចប់ដែល «លុប» មុនយក ➜ គ្មានការព្រមាន។ មុននេះ គ្រប់ទូរស័ព្ទព្រមានក្រោយ ១០ នាទី ហើយព្រមានម្តងទៀតរាល់ពេលបើក App រហូតដល់ ២៩ ថ្ងៃ។ កញ្ចប់បាត់ពិត ➜ នៅព្រមានដដែល។
+- ទូរស័ព្ទពេញទំហំ ហើយបុគ្គលិកលុបរូបចេញ ➜ ស្កេន បិទ ដក បានភ្លាម ដោយមិនបាច់បិទបើក App (Supabase)។
+- Mode Cookie ៖ ហាងបិទ ឬ Cookie ផុតលើស ២ ថ្ងៃ ➜ កញ្ចប់ដែល ZTO ស្កេនត្រឡប់ពេលនោះ ចូលធុង «ត្រឡប់» ពេលបើកវិញ មិនរង់ចាំ ៧ ថ្ងៃ។ ត្រឡប់ហើយមកដល់វិញ ➜ នៅបើក។
+- ហាងរវល់លុបធុងសំរាមច្រើន ➜ ប្រើអ៊ីនធឺណិត និង Supabase egress តិចជាងមុន។
+- វាយ PIN ខុស ៥ ដងពេលម៉ោងទូរស័ព្ទលឿន ហើយម៉ោងត្រូវវិញ ➜ រង់ចាំ ១ នាទី។ មុននេះ រង់ចាំស្មើចំនួនម៉ោងដែលលឿន។
+- អ្នកយាមថ្មី ៖ `day-count-note.test.ts` · `purge-traffic.test.ts` · `pickup-retry-pace.test.ts` · `storage-full-recovery.test.ts` · `zto-shop-day.test.ts` · `listener-soak.test.ts` · `random-shop-days.test.ts` · `pin-lockout-clock.test.ts` · `manual-adjust-two-phones.test.ts` (ក្នុង `tools/audit-tools/zoew/tests/`) · `tools/audit-tools/missing-name-guard.cjs`។
+- សកម្មភាពដោយដៃ ៖ update ទូរស័ព្ទទាំងអស់របស់ហាង។ ការកែ និងការលុបដែលធ្វើដោយកំណែចាស់ គ្មានកំណត់ត្រា ➜ ថ្ងៃទាំងនោះអាចនៅព្រមានរហូតដល់ហួស ២៩ ថ្ងៃ។
+
 ### ZoeW [2.50.330] — 2026-12-30 · 💰 អ៊ីនធឺណិតដាច់កណ្តាលការដក លុប ឬបិទ ➜ លុយកាត់តែម្តង និង «យករួច» ត្រូវ ទោះទូរស័ព្ទត្រឡប់មកយឺត (A1041–A1051)
 
 **ZoeW** (`zoew-v593` ➜ `zoew-v594`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ គ្មាន rules · SQL · Function ថ្មី។
@@ -1226,6 +1249,33 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
 
+### 2026-12-30 · Audit ៖ ការព្រមានចំនួនកញ្ចប់ដែលខុស (ZoeW 2.50.331 · A1052 · A1053)
+
+- **A1052 · កែចំនួនដោយដៃ ➜ គ្រប់ទូរស័ព្ទព្រមានថាចំនួនមិនត្រូវគ្នា (Medium · សារខុស · backend ទាំង ២)** ៖ អ្នកយាមធៀប `totalCount` ជាមួយកញ្ចប់ពិត ហើយមិនដឹងថាផ្នែកណាជាការកែដោយដៃ។ ប្រហែល ៤៥% នៃថ្ងៃចៃដន្យដែលមានការកែ។ កែ ៖ ចំនួនដែលកែទុកជា `ded/man_<op>_b` (បូក) និង `_d` (ដក)។
+  - **ត្រូវនៅក្នុងការសរសេរដដែលនឹងលុយ** ៖ ការសរសេរដាច់ដោយឡែកក្រោយលុយ ➜ App បិទភ្លាម ➜ គ្មានកំណត់ត្រា ➜ ព្រមាន (Supabase seed `60011`)។ កំណត់ហេតុលុយកាន់ `manualAt` ➜ ការចាក់ឡើងវិញក្រោយដាច់សរសេរកំណត់ត្រាដដែល។
+- **A1053 · លុបអចិន្ត្រៃយ៍កញ្ចប់ដែល «លុប» មុនយក ➜ ព្រមាន (Medium · សារខុស · backend ទាំង ២ · រាល់ដង)** ៖ «លុប» រក្សាលុយ និងចំនួន ➜ ពេលធុងសំរាមទទេ គ្មានអ្វីពន្យល់ចំនួននោះ។ កែ ៖ `ded/gone_<trashId>` សរសេរមុនលុប ហើយរាប់តែពេលច្បាប់ចម្លងក្នុងធុងបាត់ពិត ➜ ការលុបដែលមិនបានសម្រេចមិនបិទបាំងអ្វី។ ស្តារ ➜ ដកកំណត់ត្រា។ ទូរស័ព្ទមួយបិទកណ្តាលការ «ដក» (លុយកាត់រួច តែកញ្ចប់មិនទាន់បោះត្រា) រួចទូរស័ព្ទផ្សេងលុបអចិន្ត្រៃយ៍ ➜ ចំនួនដែលកាត់រួចក្នុង `ded/<trashId>` មិនរាប់ម្តងទៀត។
+- **ហេតុអ្វីប្រើ `ded`** ៖ node ថ្មី (`man` · `gone`) ធ្វើឲ្យឯកសារ rules លើសដែន `RULES_PUBLISH_MAX_BYTES` (នៅសល់ ៤៧ byte)។ rules និង SQL បច្ចុប្បន្នទទួល `ded/<id>` ១–៦៤ តួ ហើយកំណែចាស់រក្សាវាទុក (`ledgerCarryDed()`)។ ⛔ `ledgerReceiptsStand()` មិនរាប់កំណត់ត្រាទាំងនេះជាភស្តុតាងនៃការដក។
+- **នៅព្រមានដោយត្រឹមត្រូវ** ៖ ទូរស័ព្ទដាច់រវាងការផ្លាស់ចេញពីបញ្ជី និងច្បាប់ចម្លងក្នុងធុង ➜ កញ្ចប់មិននៅទីណាលើ Server រហូតដល់ទូរស័ព្ទនោះបើកវិញ (ពេលនោះចប់ក្នុង ១០ នាទី)។
+- **អ្នកយាម** ៖ `tools/audit-tools/zoew/tests/day-count-note.test.ts` ៖ ១២ ក្នុង ១៦ ធ្លាក់លើកូដចាស់។
+
+### 2026-12-30 · Audit ផ្នែកដែលនៅសល់ ៖ អ៊ីនធឺណិត · ZTO · backup · checker (ZoeW 2.50.331 · ZoeKeyGen 2.25.7 · A1054–A1063)
+
+- **A1054 · លុបអចិន្ត្រៃយ៍ ១ កញ្ចប់ ទាញប្រវត្តិ និងធុងទាំងមូល (Medium · egress · backend ទាំង ២)** ៖ `purgeTrashWithRegistry()` អាន root ទាំងពីររាល់កញ្ចប់ ដើម្បីរកអ្នកកាន់ barcode។ ហាង ១០០ កញ្ចប់ក្នុងមួយថ្ងៃ ៖ ២.៣ MB ក្នុងមួយកញ្ចប់; ហាងសាកល្បង ៖ ១០.៩ MB ➜ ១៨ KB។ កែ ៖ អានតែជួរដែលបញ្ជីលើទូរស័ព្ទ និង registry ប្រាប់ថាកាន់ barcode នោះ។ អ្នកកាន់ផ្សេង ➜ មិនលុប ដូចមុន។
+- **A1055 · «យករួច» និងការកែតម្លៃដែល Server បដិសេធ សាកជាប់ៗគ្នាមិនឈប់ (Medium · backend ទាំង ២)** ៖ ការសរសេរបរាជ័យនីមួយៗដាស់ការសាកបន្ទាប់ ➜ ~៣ ដងក្នុងមួយវិនាទី; ការកែតម្លៃដែលទូរស័ព្ទផ្សេងទុកចោល ➜ ~១ ២០០ ការហៅក្នុង ១ នាទីលើ Supabase។ កែ ៖ `createRetryPace()` ៖ ដងដំបូងភ្លាម រួចសម្រាកវែងទៅៗ · ព្រឹត្តិការណ៍ថ្មី (បណ្តាញ · session) ចាប់ផ្តើមឡើងវិញ។
+- **A1056 · ទូរស័ព្ទពេញទំហំម្តង ➜ ការសរសេរជាប់គាំងរហូតដល់បិទបើក App (Medium · Supabase)** ៖ ពេលបើកវិញ កំណត់ហេតុចាស់រក្សាទុកមិនបាន ➜ `blocked` គ្មានអ្នកសាកម្តងទៀត ➜ គ្រប់ការស្កេន បិទ និងដកត្រូវបដិសេធ ទោះមានទំហំវិញ។
+- **A1057 · ការស្តារដែលដាច់កណ្តាល ធ្វើឲ្យទូរស័ព្ទផ្សេងហៅ `zto-restore-proof` មិនឈប់ (Medium · Netlify · Palm និង Cookie)**។ កែ ៖ ចង្វាក់ដដែល ➜ តិចជាង ៤០ ក្នុង ៥ នាទីដំបូង និង ២០ នាទីបន្ទាប់។ ការរំលឹក «ការស្តារមិនទាន់ចប់» ចេញម្តងទៀតក្រោយភ្ជាប់វិញ។
+- **A1058 · Cookie ៖ កញ្ចប់ត្រឡប់ពេលហាងបិទ ≥ ២ ថ្ងៃ នៅបើករហូតដល់ច្បាប់ ៧ ថ្ងៃ (Medium · គ្មានការបាត់លុយ · ឯកសារចាក់សោ ម្ចាស់គម្រោងអនុញ្ញាត)** ៖ ការអានបញ្ជី Sign ជួរវែងបញ្ចប់មុន ➜ កត់ `ztoSignedSweepOkAt` ➜ ការអានបញ្ជីត្រឡប់ក្នុងជុំដដែលគិតជួរបង្រួម (ម្សិលមិញ–ថ្ងៃនេះ)។ កែ ៖ `ztoReturnedOwed` កាន់ថ្ងៃដើមដែលនៅជំពាក់ រហូតការអានត្រឡប់ចប់ពេញ (បរាជ័យ ➜ រក្សាទុក)។ ការកែ ២ បន្ទាត់ដំបូងនៅខុស ពេលការអានត្រឡប់លើកទី ១ បរាជ័យ។ ត្រឡប់មុនម្សិលមិញ ➜ ពិនិត្យបញ្ជីមកដល់ម្តងមុនដក ➜ កញ្ចប់ដែលមកដល់វិញមិនត្រូវដក។ ត្រឡប់ ➜ មកដល់វិញ ➜ ផ្ញើចេញ ពេលហាងបិទ ៖ បញ្ជីរួមលាក់ការផ្ញើចេញក្រោយស្កេនត្រឡប់ ➜ `ztoSentAfterArrival()` អានបញ្ជីផ្ញើចេញម្តង សម្រាប់តែកញ្ចប់បែបនេះ ➜ ចូលធុង «ផ្ញើចេញ» ឬ «ខុសទីតាំង»។
+  - **រកឃើញដោយ** ថ្ងៃ ZTO ចៃដន្យ (Firebase seed `1` · Supabase seed `9`)។ អ្នកយាម ៖ `zto-shop-day.test.ts` «ហាងបិទ ៤ ថ្ងៃ» (Cookie ធ្លាក់លើកូដចាស់ · Palm ឆ្លងរួច)។
+- **A1059 · backup បដិសេធហាងដែលមាន audit លើស ២០ ០០០ ព្រឹត្តិការណ៍ ឬ ៣២ MiB (High ពេលប្រើ · `tools/firebase-backup`)** ៖ ហាង ១០០ កញ្ចប់ក្នុងមួយថ្ងៃដល់ដែននេះក្នុងប្រហែល ២ សប្តាហ៍។ ដែនថ្មី ១០០ ០០០ · ១៦០ MiB (វាស់ ៖ ១៥២ MiB JSON · ៣.៤ MiB ក្រោយបង្រួម · ១៨ វិនាទី · RAM ១.៥ GB)។
+- **A1060 · checker ដែលឈប់ពាក់កណ្តាលទីហើយនៅបៃតង (ឧបករណ៍វាស់)** ៖ checker ស្រង់ function ខ្វះឈ្មោះពិតរបស់ App ➜ `ReferenceError` ដែលកូដ App លេប។ `missing-name-guard.cjs` (គំនិតដើមពី session Claude Code · commit `fdc54b2`) ចាប់រាល់ `ReferenceError` ក្នុង `run-all` ➜ ក្រហម។ រកឃើញ ៨ ៖ `license-grace-test` · `keygen-session-security-test` · `keygen-biometric-test` · `lookup-prefetch-test` · `adaptive-link-test` · `restore-marker-hygiene-test` · `emu/restore-mutation-emu-test` (ការសម្អាត) · `emu/tx-disconnect-emu-test` (ការចុះបញ្ជី barcode ពេលសំណើបាត់ ៖ ការអះអាងទទួល throw ➜ ឥឡូវទាមទារ `unknown` ឬ `taken`)។ ៩ ទៀតមាន fixture ខ្វះវត្ថុ browser ពិត (`location` · `headers` · `randomUUID` …) ➜ បំពេញ។ ទិសផ្ទុយ ៖ `zto-restore-proof.test.ts` ក្រហមខុសដោយចៃដន្យ ១ ក្នុង ១៦ ៣៨៤ (ហត្ថលេខា «ក្លែង» ស្មើហត្ថលេខាពិត) ➜ ប្តូរតួដែលផ្លាស់ហត្ថលេខាជានិច្ច។
+- **A1061 · ឧបករណ៍វាស់ថ្មី ៖ ថ្ងៃធ្វើការចៃដន្យក្នុង repo** ៖ `helpers/random-days.ts` បូកលុយ ចំនួន កន្លែង និងអេក្រង់ឡើងវិញពីជួរឆៅ ដោយមិនហៅកូដ App។
+  - **គ្មានកំហុស** ក្រោយវាស់ ៖ listener ស្ទួន (៧៥ ជុំ ដាច់ · ប្តូរហាង · ចេញចូល) · ចុចប៊ូតុង ២–៣ ដង (២១០ ថ្ងៃ) · ការកែលុយ ចំនួន និងថ្ងៃ (១ ០៥៨ ដង) · លេខលើរបាយការណ៍ខែ សង្ខេបមុខ និង Export · ហាងផ្សេងអានទិន្នន័យ (៧ ២៩៦ ការហៅផ្ទាល់) · សោសម្ងាត់ក្នុងប្រវត្តិ Git (២ ១៨៨ commit) · ចំនួនហៅ Server ដូច 2.50.330។
+- **A1062 · PIN ខុស ៥ ដងពេលម៉ោងទូរស័ព្ទលឿន ➜ ចាក់សោច្រើនម៉ោង (Low · ZoeW និង ZoeKeyGen)** ៖ `zoew_pin_lockout_until` ជាម៉ោងដាច់ខាត ➜ ម៉ោងលឿន ៦ ម៉ោងត្រូវបានកែ ➜ នៅសល់ ២១ ៦៦០ វិនាទី។ កែ ៖ នៅសល់លើស ១ នាទី ➜ រាប់ ១ នាទីពេញពីពេលអាន។ ការការពារមិនថយ ៖ ការថយម៉ោងមិនបើកសោមុនពេល។
+- **A1063 · ទូរស័ព្ទ ២ កែលុយថ្ងៃចាស់ដដែលក្នុងវិនាទីតែមួយ ➜ សរុបខែខុសពីថ្ងៃ (Low · លុយ · backend ទាំង ២)** ៖ ក បូក 6.89 លើថ្ងៃនៃខែដែលគ្មានលុយ ហើយ ខ ដក 6.81 ចំពេលអេក្រង់ ខ ឃើញថ្ងៃថ្មី តែខែនៅចាស់ ➜ ការដកលើខែជាប់ 0 ➜ ថ្ងៃ 0.08 · ខែ 6.89។ App ប្រាប់ «មិនទាន់រក្សាទុកពេញលេញ» រួចហើយ តែគ្មានផ្លូវកែខែ។ Firebase ៖ អានថ្ងៃពី Server តែអានខែពី listener។ Supabase ៖ ថ្ងៃរបស់ ក ទៅដល់មុនខែរបស់វា។
+  - **កែ** ៖ Firebase ៖ ការកែដែលជាប់ 0 ផ្ញើតែពេលការអានពីរដងជាប់គ្នាឲ្យផែនការដូចគ្នា។ Supabase ៖ `settleManualMonth()` តម្រឹមខែម្តងទៀតក្រោយ ១.៥ និង ៤ វិនាទី។ ការកែធម្មតាមិនហៅ Server បន្ថែម។
+  - **រកឃើញដោយ** ថ្ងៃចៃដន្យ (Firebase seed `21176`)។ អ្នកយាម ៖ `tools/audit-tools/zoew/tests/manual-adjust-two-phones.test.ts` (ធ្លាក់លើកូដចាស់ទាំង ២ backend)។
+- **នៅបើក** ៖ ផ្លូវស្កេន v1 ក្នុង `addOrUpdateEntry()` គ្មានអ្នកហៅ (គ្រប់ `preparePendingScan()` ប្រើ version 2)។ ការដកវាត្រូវលុបអ្នកយាមលុយចាស់ (`ledger-failed-apply-revert-test` …) ➜ ទុករហូតម្ចាស់សម្រេច។
+
 ### 2026-12-30 · Audit លុយ barcode និងធុងសំរាម ៖ ទូរស័ព្ទដែលដាច់កណ្តាលទី ហើយត្រឡប់មកយឺត (ZoeW 2.50.330 · A1041–A1051)
 
 រាល់កំហុសត្រូវធ្វើឡើងវិញលើ `main` ដែលមិនទាន់កែ (`0e14c817`) តាម function ដែល App ហៅពិត លើ Firebase និង Supabase មុនកែ។
@@ -1243,9 +1293,8 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 - **A1049 · Server បដិសេធការបិទ ➜ App ប្រាប់ថាត្រឡប់ រួចបិទខ្លួនឯង (Medium · សារ និងស្ថានភាព)** ៖ rules បដិសេធម្តង (`permission_denied`) ➜ កំណត់ហេតុនៅរស់ ហើយចាក់ផែនការម្តងទៀតប្រហែល ១ នាទីក្រោយ។ កែ ៖ បដិសេធ = មិនបានចុះ ➜ បោះបង់កំណត់ហេតុ។ ស្ថានភាពមិនដឹង ➜ `CLOSE_UNPROVEN_TEXT`។ SDK Firebase ពិតបដិសេធ transaction ដោយ `Error('permission_denied')` គ្មាន `code` (set និង update មាន) ➜ `pickupTransactionDenied()` អានទាំងពីរ · មុននេះពិដានព្យាយាមនៃការសរសេរ «យករួច» ដែល rules បដិសេធ (A654) ក៏មិនដែលរាប់លើ Firebase ដែរ។ រកឃើញដោយ `toast-action-truth-test` លើ browser ពិត ខណៈ `shop-lab.ts` ធ្លាប់ដាក់ `code` ដោយខុស។
 - **A1050 · អតិថិជនរាប់ពីរដងក្រោយលុបអចិន្ត្រៃយ៍ (កូដខុស តែធ្វើឲ្យកើតមិនបាន)** ៖ កូនសោ `'__item_' + id` ក្នុង `pickupEndedMarks()` ខុសទម្រង់។ ០ ក្នុងប្រហែល ២៧០ ថ្ងៃចៃដន្យធ្ងន់។ កែ ១ បន្ទាត់។
 - **A1051 · ឧបករណ៍វាស់ខុសពីរ** ៖ (១) checker លុយដែលស្រង់ function តាមបញ្ជីឈ្មោះ ឈប់ពាក់កណ្តាលទីដោយ `ReferenceError` ដែលកូដ App លេប ហើយនៅបៃតង ➜ `app-sandbox.cjs` បំពេញ declaration ពិត។ (២) `shop-lab.ts` ៖ ref របស់ Firebase ខ្វះ `.parent` ➜ ថ្ងៃក្រៅបង្អួចមិនដែលកាន់តម្លៃ Server ហើយបញ្ជីលុយហាក់ជាប់ (seed `1410`) ខណៈ App ត្រូវ។
-- **App ចាស់ និងថ្មីលាយគ្នា** ៖ ថ្ងៃធ្វើការចៃដន្យ ៥៥៣ ថ្ងៃ (Firebase និង Supabase · ទូរស័ព្ទ ២–៣ គ្រឿង · រាល់ការបើក App ជា `2.50.329` ឬ `2.50.330` · ចុងថ្ងៃ update ទាំងអស់ ឬត្រឡប់កំណែទាំងអស់) ➜ លុយ កន្លែង barcode «យករួច» និងកំណត់ហេតុខុស ០ (៩ ថ្ងៃឃើញតែការព្រមានចំនួនក្រោយលុបជាអចិន្ត្រៃយ៍ ដែលនៅបើកខាងក្រោម)។ ការសរសេរកណ្តាលទីរបស់កំណែចាស់នៅមានម្ចាស់ (`unprovenWriteOwner()`) ➜ ទូរស័ព្ទមិនជាប់សោក្រោយ update។
+- **App ចាស់ និងថ្មីលាយគ្នា** ៖ ថ្ងៃធ្វើការចៃដន្យ ៥៥៣ ថ្ងៃ (Firebase និង Supabase · ទូរស័ព្ទ ២–៣ គ្រឿង · រាល់ការបើក App ជា `2.50.329` ឬ `2.50.330` · ចុងថ្ងៃ update ទាំងអស់ ឬត្រឡប់កំណែទាំងអស់) ➜ លុយ កន្លែង barcode «យករួច» និងកំណត់ហេតុខុស ០ (៩ ថ្ងៃឃើញតែការព្រមានចំនួនក្រោយលុបជាអចិន្ត្រៃយ៍ ➜ A1053)។ ការសរសេរកណ្តាលទីរបស់កំណែចាស់នៅមានម្ចាស់ (`unprovenWriteOwner()`) ➜ ទូរស័ព្ទមិនជាប់សោក្រោយ update។
 - **ព្រំដែនដែលទទួលស្គាល់** ៖ ទូរស័ព្ទពីរងាប់ទាំងពីររវាងការផ្លាស់ និងច្បាប់ចម្លងក្នុងធុង ឆ្ងាយគ្នាលើស ២៤ ម៉ោង។
-- **នៅបើក** ៖ ការព្រមាន «ចំនួនកញ្ចប់ថ្ងៃ … មិនត្រូវគ្នា» ខុស ២ ករណី (ក្រោយកែចំនួនដោយដៃ · ក្រោយលុបអចិន្ត្រៃយ៍នូវកញ្ចប់ដែល «លុប» មុនយក) ត្រូវការ rules និង migration ➜ PR បន្ទាប់។
 
 ### 2026-12-29 · សំណើម្ចាស់គម្រោង ៖ Key សុវត្ថិភាពរាប់មិនត្រូវ និង Firebase ថ្មីគ្មានរបៀបស្តារ (ZoeKeyGen 2.25.6 · A1039 · A1040)
 
@@ -2240,7 +2289,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | Checker | HISTORY.md | HISTORY-ARCHIVE.md |
 |---|---|---|
 | `action-binding-test` | — | ផ្នែក ១ · ផ្នែក ៧ |
-| `adaptive-link-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៥ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៩ |
+| `adaptive-link-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៥ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៩ |
 | `animation-cost` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ |
 | `app-lock-test` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៤ · ផ្នែក ៥ · ផ្នែក ៦ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `audit-module-ast` | — | ផ្នែក ៩ |
@@ -2298,7 +2347,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `emu/scan-operation-rules-test` | ផ្នែក ១ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `emu/supabase-adapter-parity-test` | ផ្នែក ២ | — |
 | `emu/supabase-rules-parity-test` | — | ផ្នែក ៨ · ផ្នែក ៩ |
-| `emu/tx-disconnect-emu-test` | — | ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៩ |
+| `emu/tx-disconnect-emu-test` | ផ្នែក ២ | ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៩ |
 | `exit-code-integrity` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៩ |
 | `export-cells-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៨ |
 | `field-shape-test` | — | ផ្នែក ១ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
@@ -2319,7 +2368,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `inline-handler-xss-test` | — | ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ |
 | `ios-panel-glide-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `item-money-integrity-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ៨ · ផ្នែក ៩ |
-| `keygen-biometric-test` | — | ផ្នែក ៧ · ផ្នែក ៨ |
+| `keygen-biometric-test` | ផ្នែក ២ | ផ្នែក ៧ · ផ្នែក ៨ |
 | `keygen-modal-scroll-test` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ |
 | `keygen-notice-test` | — | ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `keygen-pin-flow-test` | — | ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
@@ -2336,7 +2385,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `license-app-code-test` | — | ផ្នែក ១ · ផ្នែក ៥ |
 | `license-clock-rollback-test` | — | ផ្នែក ១ · ផ្នែក ៤ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `license-clock-trust-test` | — | ផ្នែក ១ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
-| `license-grace-test` | ផ្នែក ១ | ផ្នែក ១ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
+| `license-grace-test` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `license-invitation-default-ui-test` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `license-network-pressure-test` | — | ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៧ |
 | `license-record-race-test` | — | ផ្នែក ២ · ផ្នែក ៨ · ផ្នែក ៩ |
@@ -2564,6 +2613,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/daily-stats-mixed-pickup.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/daily-window.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/dark-theme.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/day-count-note.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/db-liveness.test.ts` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/deep-audit-matrix-and-scale.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/deep-audit-wave1-money-restore.test.ts` | ផ្នែក ២ | ផ្នែក ៩ |
@@ -2676,6 +2726,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/list-text-fit-browser.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/listener-leak-coverage.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/listener-recovery-after-expiry.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
+| `tools/audit-tools/zoew/tests/listener-soak.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/listener-store-vm.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/locker-assign-session.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/locker-occupant.test.ts` | — | ផ្នែក ៩ |
@@ -2696,6 +2747,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/manual-adjust-number-browser.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/manual-adjust-old-month.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/manual-adjust-single-flight.test.ts` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ |
+| `tools/audit-tools/zoew/tests/manual-adjust-two-phones.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/merge-into-deleted-item.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/meta-checker-modules.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/migration-registry-union.test.ts` | — | ផ្នែក ៩ |
@@ -2790,6 +2842,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/pickup-reset-pending.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/pickup-reset-session.test.ts` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/pickup-resume-owner.test.ts` | — | ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/pickup-retry-pace.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/pickup-self-heal-firebase.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/pickup-self-heal-supabase.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/pickup-stats-measurable.test.ts` | ផ្នែក ១ | ផ្នែក ៨ · ផ្នែក ៩ |
@@ -2798,6 +2851,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/pin-change-outbox-idb.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/pin-change.test.tsx` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/pin-flow-race.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/pin-lockout-clock.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/pin-salted-hash-only.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/pin-setup-confirm.test.tsx` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/pin-unlock-continues.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | — |
@@ -2809,6 +2863,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/print-relayout.test.tsx` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/purge-deduction-pending.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/purge-restore-registry-race.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/purge-traffic.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/push-client.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៧ · ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/push-online-resync.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/push-schedule-session.test.ts` | — | ផ្នែក ៩ |
@@ -2818,6 +2873,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/queued-sign-photo-layout.test.ts` | ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/queued-sign-photo-ui.test.tsx` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/queued-sign-photo.test.ts` | — | ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/random-shop-days.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/receipt-public-config.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/reclaim-strips-trash-claim.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/reconfig-invite-seam.test.tsx` | — | ផ្នែក ៧ |
@@ -2919,6 +2975,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/staff-error-language.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/static-checker-contracts.test.ts` | ផ្នែក ២ | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/storage-full-messages.test.ts` | ផ្នែក ២ | — |
+| `tools/audit-tools/zoew/tests/storage-full-recovery.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/structure-ratchet.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/supabase-account-transport.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/supabase-account.test.tsx` | ផ្នែក ២ | ផ្នែក ៧ · ផ្នែក ៩ |
@@ -3100,7 +3157,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/zto-recheck-bar-first.test.tsx` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/zto-remind-days.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/zto-restore-proof-entry.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
-| `tools/audit-tools/zoew/tests/zto-restore-proof.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/zto-restore-proof.test.ts` | ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/zto-restore-protocol.pg.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/zto-restore-verification.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/zto-return-basis-boundary.test.ts` | — | ផ្នែក ៩ |
@@ -3108,6 +3165,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/zto-returned-evidence-age.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/zto-returned.test.tsx` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/zto-session-race.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/zto-shop-day.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/zto-shop-sweep-marker.test.tsx` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/zto-sign-evidence-refresh.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/zto-signed-cadence.test.tsx` | — | ផ្នែក ៨ · ផ្នែក ៩ |

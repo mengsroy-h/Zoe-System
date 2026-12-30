@@ -7,6 +7,7 @@ const { moduleRuntime, memoryStorage, LEAF_FNS } = require('../react-view');
 const { localAuthRuntime } = require('../local-auth-runtime.cjs');
 const acorn = require('acorn');
 const { isDeepStrictEqual } = require('util');
+const { completeSandbox } = require('../app-sandbox.cjs');
 const { emuNamespace } = require('./ns.js');
 const { localRestorePolicy } = require('../fixtures/trusted-restore-policy.cjs');
 process.exitCode = 1;
@@ -167,6 +168,7 @@ function tab(suffix, hooks, fixedTime = false) {
         openRecentlyDeletedModal() {}, refreshCurrentHistoryView() {}, updateRecentPhonesList() {}, renderRecentlyDeleted() {},
         viewListModalShowing: () => false, modalIsOpen: () => false
     });
+    completeSandbox(context, ROOT);
     if (!scenarioClock) context.getServerNow = () => NOW;
     const setTime = (at) => {
         if (!scenarioClock) throw new Error('Fixed fixture clock required');

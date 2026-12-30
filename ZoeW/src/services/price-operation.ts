@@ -2,6 +2,7 @@ import { dataState, firebaseState } from '../core/state';
 import { viewState } from '../core/view-state';
 import { liveShopScope, shopScopePending } from '../core/shop-scope';
 import { elapsedSince } from '../core/elapsed';
+import { createRetryPace } from '../core/retry-pace';
 import { DB_LISTENER_KEY_HISTORY } from '../core/text';
 import { syncCollectedValueForBarcode } from '../domain/collected';
 import { ledgerMonthTrimmed } from '../domain/ledger';
@@ -35,6 +36,7 @@ export const livePriceTokens = new Set<string>();
 export const priceOperationSeen = new Map<string, number>();
 
 let priceResumeOwner: PriceOwner | null = null;
+const priceResumePace = createRetryPace(5);
 
 async function readPriceNode<T = ParcelRow>(handle: PriceSource, current: () => boolean, path: string): Promise<T | null> {
     if (!current()) throw new Error('PRICE_OPERATION_SESSION');
@@ -199,8 +201,10 @@ export async function resumePriceOperations() {
     notePriceOperationsStuck(operations);
     const recovery = typeof owner.sdk.recoveryState === 'function' ? owner.sdk.recoveryState(owner.db) : null;
     if (recovery && (recovery.recovering || recovery.blocked)) return;
+    const turnOf = (operation: { marker: PriceOperationMarker }) => owner.generation + '|' + operation.marker.token;
     const due = operations.filter((operation) => operation.protocol === 'v2' && !livePriceTokens.has(operation.marker.token)
-        && elapsedSince(priceOperationSeen.get(operation.marker.token)) >= PRICE_RESUME_GRACE_MS);
+        && elapsedSince(priceOperationSeen.get(operation.marker.token)) >= PRICE_RESUME_GRACE_MS && !priceResumePace.resting(turnOf(operation)));
+    priceResumePace.keepOnly(operations.map(turnOf));
     if (!due.length) return;
     priceResumeOwner = owner;
     const current = () => priceOwnerCurrent(owner);
@@ -213,6 +217,7 @@ export async function resumePriceOperations() {
                 if (!handle || handle.marker.token !== operation.marker.token || priceOperationProtocol(handle.marker) !== 'v2') return null;
                 return finishPriceOperation(handle, current);
             }, true).catch(() => null);
+            priceResumePace.tried(turnOf(operation));
             if (!current()) return;
             if (verdict === 'committed') tellMoneyOutcome({ kind: 'price-resumed', code: operation.marker.code });
             else if (verdict === 'cancelled' || verdict === 'underflow') tellMoneyOutcome({ kind: 'price-not-resumed', code: operation.marker.code });

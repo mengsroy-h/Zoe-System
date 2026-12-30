@@ -1,7 +1,18 @@
 import { securityState } from '../core/state';
-import { appLocalStore, appSessionStore, safeStoreGet } from '../core/storage';
+import { appLocalStore, appSessionStore, safeStoreGet, safeStoreSet } from '../core/storage';
 import { APP_LOCK_PREF_KEY, APP_LOCK_SESSION_KEY } from '../core/storage-keys';
 import { must } from '../core/check';
+
+export const APP_LOCK_LOCKOUT_MS = 60000;
+
+export function appLockLockoutSecondsLeft() {
+    const until = parseInt(safeStoreGet(appLocalStore, 'zoew_pin_lockout_until') || '0');
+    const left = until ? until - Date.now() : 0;
+    if (left <= 0) return 0;
+    if (left <= APP_LOCK_LOCKOUT_MS) return Math.ceil(left / 1000);
+    safeStoreSet(appLocalStore, 'zoew_pin_lockout_until', String(Date.now() + APP_LOCK_LOCKOUT_MS));
+    return APP_LOCK_LOCKOUT_MS / 1000;
+}
 
 export function appLockPinIsSet() {
     try {

@@ -178,12 +178,14 @@ describe('កែស្ថិតិដោយដៃ៖ មួយប្រតិប
         const first = pending.splice(0);
         commit(first.filter((operation) => operation.path === DAILY));
         first.filter((operation) => operation.path === MONTHLY).forEach(({ resolve }) => resolve({ committed: false }));
-        for (let i = 0; i < 6; i++) {
+        for (let i = 0; i < 16 && viewState.manualAdjustBusy; i++) {
             await flush();
             pending.splice(0).forEach(({ path, resolve }) => {
                 expect(path).toBe(MONTHLY);
                 resolve({ committed: false });
             });
+            await flush();
+            if (viewState.manualAdjustBusy) await vi.advanceTimersByTimeAsync(1500);
         }
         await flush();
         expect(viewState.manualAdjustBusy).toBe(false);
@@ -193,6 +195,22 @@ describe('កែស្ថិតិដោយដៃ៖ មួយប្រតិប
         expect(warning).toBeDefined();
         expect(warning!.msg).not.toContain('សាកល្បងម្ដងទៀត');
         expect(uiState.toasts.some((toast: any) => /^✅/.test(toast.msg))).toBe(false);
+    });
+
+    it('ខែបដិសេធភ្លាមៗ រួចទទួលក្រោយ 1.5 វិនាទី (A1063) ➜ បូកខែម្តងគត់ · ប្រាប់ជោគជ័យ', async () => {
+        submitManualAdjustment();
+        const first = pending.splice(0);
+        commit(first.filter((operation) => operation.path === DAILY));
+        first.filter((operation) => operation.path === MONTHLY).forEach(({ resolve }) => resolve({ committed: false }));
+        for (await flush(); pending.length; await flush()) pending.splice(0).forEach(({ resolve }) => resolve({ committed: false }));
+        expect(viewState.manualAdjustBusy, 'ចាំខែ មិនទាន់ប្រាប់ថាខុស').toBe(true);
+        await vi.advanceTimersByTimeAsync(1500);
+        expect(pending.map(({ path }) => path)).toEqual([MONTHLY]);
+        commit(pending.splice(0));
+        await flush();
+        expect(viewState.manualAdjustBusy).toBe(false);
+        expect(server[MONTHLY][MONTH]).toMatchObject({ codDollar: 15, dodDollar: 3.25, totalCount: 3 });
+        expect(uiState.toasts.some((toast: any) => /^✅/.test(toast.msg))).toBe(true);
     });
 
     for (const [field, value] of [

@@ -179,7 +179,7 @@ function buildWorld(store, now) {
         crypto: require('crypto').webcrypto, TextEncoder, console: auditConsole, queueMicrotask, performance, setTimeout, clearTimeout, Promise, Math, Date: class extends Date { static now() { return world.now; } }, JSON, window: {},
         db: { app: { options: { databaseURL: 'https://marker-fixture.invalid' } } }, fb, authGeneration: 0, appLocalStore,
         auth: { currentUser: { uid: 'fixture-user' } }, isInitializingFirebase: false,
-        dataState: { pickupPendingVersion: 0 }, dailyPickupData: {},
+        dataState: { pickupPendingVersion: 0, get scanHistory() { return context.scanHistory; }, get deletedItems() { return context.deletedItems; } }, dailyPickupData: {},
         getLookupApiConfig: () => null,
         dbRefDeleted: fb.ref({}, 'zoew_recently_deleted_cod_dod'),
         dbRefHistory: fb.ref({}, 'zoew_scan_history_cod_dod'),

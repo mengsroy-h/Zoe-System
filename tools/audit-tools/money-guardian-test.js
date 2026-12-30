@@ -132,8 +132,8 @@ const MUTATIONS = [
     },
     {
         name: 'ledger ថ្ងៃលែងផ្ទុក token `op` (wrapper ច្រឡំការសរសេរតម្លៃដូចគ្នារបស់ឧបករណ៍ផ្សេង ➜ ការដកបាត់)',
-        from: '            return ledgerTagged(serverAfter, op, ring);',
-        to: '            return serverAfter;'
+        from: '        return ledgerTagged(ledgerManualNoted(serverBefore, serverAfter, op, manualAt), op, ring);',
+        to: '        return ledgerManualNoted(serverBefore, serverAfter, op, manualAt);'
     },
     {
         name: 'ledger ៖ token របស់យើងក្នុង ring លែងជាភស្តុតាង «applied» (MONEY-4 ៖ ឧបករណ៍ផ្សេងសរសេរចន្លោះ commit និងការអាន ➜ ដកពីរដង)',

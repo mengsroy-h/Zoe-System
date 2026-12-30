@@ -55,8 +55,8 @@ ok('ជាន់អប្បបរមា ៖ អាន ZoeKeyGen/app.js · index
 const FNS = ['safeStoreGet', 'safeStoreSet', 'safeStoreRemove', 'requestPinBeforeConfig', 'bytesToB64', 'b64ToBytes',
     'readBiometricRecord', 'clearBiometricRecord', 'isBiometricEnabled', 'biometricPlatformAvailable', 'wrapPinWithRawKey',
     'unwrapPinWithRawKey', 'biometricPrfFirst', 'biometricPrfEval', 'biometricPrfBytes', 'enrollBiometricRecord', 'biometricUnlockPin', 'setBiometricBusy',
-    'refreshBiometricUi', 'runBiometricUnlock', 'startBiometricEnrollment', 'toggleBiometricUnlock', 'completePinUnlock',
-    'isPinFlowPending', 'adminOwnerIsCurrent', 'adminOperationIsCurrent', 'invalidateSensitiveSession', ...(src.indexOf('function lookupSetupScrubUrl(') !== -1 ? ['lookupSetupScrubUrl', 'lookupSetupSecretName'] : []), 'captureSensitiveSession', 'isSensitiveSessionCurrent'];
+    'refreshBiometricUi', 'pinLockoutSecondsLeft', 'runBiometricUnlock', 'startBiometricEnrollment', 'toggleBiometricUnlock', 'completePinUnlock',
+    'isPinFlowPending', 'adminOwnerIsCurrent', 'adminOperationIsCurrent', 'invalidateSensitiveSession', 'clearSecureKeySetup', ...(src.indexOf('function lookupSetupScrubUrl(') !== -1 ? ['lookupSetupScrubUrl', 'lookupSetupSecretName'] : []), 'captureSensitiveSession', 'isSensitiveSessionCurrent'];
 const sliced = slice(FNS);
 ok('រាល់ function ជីវមាត្រមានក្នុង ZoeKeyGen/app.js (' + FNS.length + ')', sliced.missing.length === 0, sliced.missing);
 
@@ -73,7 +73,7 @@ function build(opts) {
         if (!els[id]) {
             const classes = new Set(id === 'pinBiometricBtn' ? ['hidden'] : []);
             els[id] = {
-                id, value: '', textContent: '', disabled: false,
+                id, value: '', textContent: '', disabled: false, replaceChildren() {},
                 classList: {
                     add: (c) => classes.add(c), remove: (c) => classes.delete(c), contains: (c) => classes.has(c),
                     toggle: (c, on) => { if (on === undefined ? !classes.has(c) : on) classes.add(c); else classes.delete(c); }
@@ -139,7 +139,7 @@ function build(opts) {
         var appLocalStore = { getItem: (k) => __store.has(k) ? __store.get(k) : null, setItem: (k, v) => { __store.set(k, String(v)); }, removeItem: (k) => { __store.delete(k); }, get length() { return __store.size; }, key: i => [...__store.keys()][i] ?? null };
         var sensitiveSessionGeneration = 0; var authGeneration = 1; var isSignedInUiActive = true; var isVerifyingPin = false;
         var pinTargetAction = null; var signingKeySessionKey = null;`, ctx);
-    vm.runInContext([realDecl('BIOMETRIC_STORAGE_KEY'), realDecl('BIOMETRIC_PRF_SALT'), 'var biometricUnlockInFlight = false;'].join('\n'), ctx);
+    vm.runInContext([realDecl('BIOMETRIC_STORAGE_KEY'), realDecl('BIOMETRIC_PRF_SALT'), realDecl('PIN_LOCKOUT_MS'), 'var biometricUnlockInFlight = false;'].join('\n'), ctx);
     vm.runInContext(keygenLogoutRuntime(src), ctx);
     vm.runInContext(sliced.code, ctx);
     // The fixture starts after the SDK's authenticated callback accepted this actor.

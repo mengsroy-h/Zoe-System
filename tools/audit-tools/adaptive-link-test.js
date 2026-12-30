@@ -73,14 +73,14 @@ for (const app of APPS) {
     // មិនមែនចាក់ក្នុង sandbox — ការប្តូរតម្លៃរបស់វាត្រូវហូរមកដល់ការវាស់ដោយស្វ័យប្រវត្តិ
     // ⛔ helper ដែល revalidateShell() ហៅ (ឧ. `shellDeployIsCurrent()` ៖ មិនចាក់កំណែ deploy ថ្មីចូល cache ចាស់)
     //    ត្រូវស្រង់ពី sw.js ពិតដែរ — stub វា = ស្នាមភ្ជាប់គ្មានអ្នកវាស់
-    const helpers = ['shellDeployIsCurrent'].filter((n) => new RegExp('\\b' + n + '\\(').test(revalidate))
+    const helpers = ['shellDeployIsCurrent', 'noteShellArrival', 'responseFitsKey'].filter((n) => new RegExp('\\b' + n + '\\(').test(revalidate))
         .map((n) => sliceFn(sw, n)).filter(Boolean);
     const referenced = [revalidate].concat(helpers).join('\n');
     const stringConsts = (sw.match(/^const [A-Z_][A-Z0-9_]* = '[^'\n]*';$/gm) || [])
         .filter((line) => new RegExp('\\b' + line.split(' ')[1] + '\\b').test(referenced))
         .join('\n');
     const numberConsts = (sw.match(/^const DEPLOY_[A-Z0-9_]* = \d+;$/gm) || []).join('\n');
-    const lets = helpers.length ? (sw.match(/^let deployCheck = null;$/m) || [''])[0] : '';
+    const lets = helpers.length ? (sw.match(/^let (?:deployCheck = null|shellArrivals = 0);$/gm) || []).join('\n') : '';
     const swCode = [stringConsts, numberConsts, lets, frugal].concat(helpers, [revalidate]).join('\n');
 
     for (const [label, connection, shouldFetch] of LINKS) {
@@ -93,7 +93,7 @@ for (const app of APPS) {
             fetch: function (url) {
                 if (url === SW_URL) return Promise.resolve({ ok: true, text: () => Promise.resolve(sw) });
                 fetched++;
-                return Promise.resolve({ ok: true, redirected: false, clone: () => ({}) });
+                return Promise.resolve({ ok: true, redirected: false, headers: new Headers({ 'content-type': 'text/javascript' }), clone: () => ({}) });
             },
             REVALIDATE_TIMEOUT_MS: 6000,
             REVALIDATE_MAX_IN_FLIGHT: 4,
@@ -115,7 +115,7 @@ for (const app of APPS) {
         navigator: { onLine: false, connection: { effectiveType: '4g', saveData: false } },
         setTimeout: setTimeout, clearTimeout: clearTimeout, Set: Set, String: String,
         AbortController: function () { this.signal = {}; this.abort = function () {}; },
-        fetch: function () { offFetched++; return Promise.resolve({ ok: true, redirected: false, clone: () => ({}) }); },
+        fetch: function () { offFetched++; return Promise.resolve({ ok: true, redirected: false, headers: new Headers({ 'content-type': 'text/javascript' }), clone: () => ({}) }); },
         REVALIDATE_TIMEOUT_MS: 6000, REVALIDATE_MAX_IN_FLIGHT: 4, revalidateInFlight: new Set()
     };
     vm.createContext(offBox);

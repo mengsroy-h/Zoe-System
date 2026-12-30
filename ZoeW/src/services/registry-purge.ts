@@ -1,4 +1,5 @@
-import { firebaseState } from '../core/state';
+import { dataState, firebaseState } from '../core/state';
+import { DB_LISTENER_KEY_DELETED, DB_LISTENER_KEY_HISTORY } from '../core/text';
 import { liveShopScope } from '../core/shop-scope';
 import { getFormattedDate } from '../core/timezone';
 import { canonicalBarcodeRegistryKey } from '../domain/barcode-key';
@@ -7,6 +8,7 @@ import { ledgerDedOf, ledgerMonthTrimmed } from '../domain/ledger';
 import { REGISTRY_RELEASES_ROOT, registryPurgeReceiptMatches, slotRegistryPurgeIntent, type RegistryPurgeReceipt } from '../domain/registry-purge-proof';
 import { TRASH_CONSUMPTIONS_ROOT, purgeCertificateOf, trashConsumptionOf, trashConsumptionValid, trashGenerationOf, trashSourceUnconsumed } from '../domain/trash-generation';
 import { SCAN_OPERATIONS_ROOT, scanOperationValid, scanRegistryOwned } from '../domain/scan-protocol';
+import { anyDbListenerViewIsStale } from './listener-health';
 import { dbOp } from './network';
 import { rowOperationActive } from './row-operation-lock';
 import { TX_ROOT_READ_TIMEOUT_MS, txReadServerValue, txRestUrl } from './tx-outcome';
@@ -22,6 +24,11 @@ type PurgeBasis = { generation: number; deletedAt: number; rowBirth: number; row
 type PurgeRead = <T = unknown>(path: string, root?: boolean) => Promise<T | null | undefined>;
 type PurgeMember = { id: string; registryKey: string };
 type PurgeRows = Record<string, DeletedParcelRow | null>;
+type PurgeRoots = [PurgeRows | null | undefined, PurgeRows | null | undefined];
+
+const HISTORY_ROOT = 'zoew_scan_history_cod_dod';
+const TRASH_ROOT = 'zoew_recently_deleted_cod_dod';
+const HOLDER_LOOKUP_MAX = 20;
 
 const integer = (value: unknown, minimum = 0): value is number => Number.isSafeInteger(value) && value >= minimum && value <= 9007199254740990;
 const legacyNumber = (value: number | null | undefined) => value === undefined || value === null ? 0 : value;
@@ -73,6 +80,24 @@ async function deductionSettled(source: DeletedParcelRow, sourceId: string, read
     return landed(monthRecord) || monthRecord === null && ledgerMonthTrimmed(await read('zoew_monthly_revenue_cod_dod'), month);
 }
 
+async function rowsHoldingBarcodes(sdk: BackendSdk, db: BackendDatabase, codes: string[], read: PurgeRead): Promise<PurgeRoots> {
+    const whole = () => Promise.all([read<PurgeRows>(HISTORY_ROOT, true), read<PurgeRows>(TRASH_ROOT, true)]);
+    if (typeof sdk.findBarcodeHolders === 'function') {
+        if (codes.length > HOLDER_LOOKUP_MAX) return whole();
+        const find = sdk.findBarcodeHolders.bind(sdk);
+        const found = await Promise.all(codes.map(code => dbOp(find(db, code))));
+        const history: PurgeRows = {}, trash: PurgeRows = {};
+        if (found.every(pair => Array.isArray(pair) && pair.length === 2)) {
+            for (const pair of found) { Object.assign(history, pair?.[0]); Object.assign(trash, pair?.[1]); }
+            return [history, trash];
+        }
+    } else if (!anyDbListenerViewIsStale([DB_LISTENER_KEY_HISTORY, DB_LISTENER_KEY_DELETED])) {
+        const live = async (path: string) => (await dbOp(sdk.get(sdk.ref<PurgeRows>(db, path)))).val();
+        return Promise.all([live(HISTORY_ROOT), live(TRASH_ROOT)]);
+    }
+    return whole();
+}
+
 export async function purgeTrashWithRegistry(source: PurgeSource, isCurrent = () => true): Promise<boolean | null> {
     const owner = { db: firebaseState.db, sdk: firebaseState.fb, generation: firebaseState.authGeneration,
         uid: firebaseState.auth?.currentUser?.uid, scope: liveShopScope() };
@@ -93,7 +118,7 @@ export async function purgeTrashWithRegistry(source: PurgeSource, isCurrent = ()
         const captured = sourceBasis(JSON.parse(JSON.stringify(source)));
         if (!captured || sourceIdentity(captured) !== sourceIdentity(original)) return false;
         const purgedElsewhere = async (expected: PurgeBasis) => {
-            const [left, consumed] = await Promise.all([read('zoew_recently_deleted_cod_dod/' + sourceId), read(TRASH_CONSUMPTIONS_ROOT + '/' + sourceId)]);
+            const [left, consumed] = await Promise.all([read(TRASH_ROOT + '/' + sourceId), read(TRASH_CONSUMPTIONS_ROOT + '/' + sourceId)]);
             if (!current() || left !== null && left !== undefined || !trashConsumptionValid(consumed) || consumed.kind !== 'purge'
                 || consumed.sourceId !== sourceId || consumed.scope !== owner.scope || consumed.generation !== expected.generation
                 || consumed.deletedAt !== expected.deletedAt || consumed.rowBirth !== expected.rowBirth) return false;
@@ -111,7 +136,7 @@ export async function purgeTrashWithRegistry(source: PurgeSource, isCurrent = ()
                     && receipt.deletedAt === expected.deletedAt && receipt.rowBirth === expected.rowBirth && receipt.rowCount === expected.rowCount;
             });
         };
-        const authoritative = await read<DeletedParcelRow>('zoew_recently_deleted_cod_dod/' + sourceId);
+        const authoritative = await read<DeletedParcelRow>(TRASH_ROOT + '/' + sourceId);
         if (current() && (authoritative === null || authoritative === undefined)) return await purgedElsewhere(captured);
         const basis = sourceBasis(authoritative);
         if (!current() || sourceHeld(authoritative) || !basis || sourceIdentity(basis) !== sourceIdentity(captured)) return false;
@@ -140,11 +165,11 @@ export async function purgeTrashWithRegistry(source: PurgeSource, isCurrent = ()
         if (!certificate || !fields.length || fields.some(key => !text(key, 768) || /[.#$\[\]\/]/.test(key))) return false;
         const updates: Record<string, unknown> = {};
         for (const receipt of receipts) {
-            updates['zoew_recently_deleted_cod_dod/' + sourceId + '/barcodes/' + receipt.slot] = null;
+            updates[TRASH_ROOT + '/' + sourceId + '/barcodes/' + receipt.slot] = null;
             updates['zoew_barcode_registry/' + receipt.registryKey] = null;
             updates[REGISTRY_RELEASES_ROOT + '/' + receipt.id] = receipt;
         }
-        for (const field of fields) updates['zoew_recently_deleted_cod_dod/' + sourceId + '/' + field] = null;
+        for (const field of fields) updates[TRASH_ROOT + '/' + sourceId + '/' + field] = null;
         updates[TRASH_CONSUMPTIONS_ROOT + '/' + sourceId] = { ...consumption, ...certificate };
         if (!slotRegistryPurgeIntent(Object.entries(updates).map(([path, value]) => ({ k: 'set', p: path.split('/'), v: value })))) return false;
         const receiptState = async () => {
@@ -157,15 +182,15 @@ export async function purgeTrashWithRegistry(source: PurgeSource, isCurrent = ()
         if (prior !== 'empty') return prior === 'done';
         const owners = await Promise.all(basis.entries.map(entry => read('zoew_barcode_registry/' + entry.registryKey)));
         if (!current() || owners.some((value, index) => basis.entries[index].scanIntent ? !scanRegistryOwned(value, operations.get(basis.entries[index].scanIntent) as ScanOperation) : value !== true && value !== null && value !== undefined)) return false;
-        const [history, trash] = await Promise.all([read<PurgeRows>('zoew_scan_history_cod_dod', true), read<PurgeRows>('zoew_recently_deleted_cod_dod', true)]);
+        const [[history, trash], latest] = await Promise.all([rowsHoldingBarcodes(owner.sdk, owner.db, basis.entries.map(entry => entry.code), read), read<DeletedParcelRow>(TRASH_ROOT + '/' + sourceId)]);
         const wanted = new Set(basis.entries.map(entry => entry.registryKey));
+        const looked = new Set(basis.entries.map(entry => entry.code));
+        const holds = (item: { barcodes?: unknown } | null | undefined, known?: Set<unknown>) => barcodeEntriesOf(item?.barcodes).some(({ barcode }) => !known?.has(barcode?.code) && wanted.has(canonicalBarcodeRegistryKey(barcode?.code)));
         const otherHolder = (rows: PurgeRows | null | undefined, inTrash: boolean) => {
             if (rows !== null && rows !== undefined && typeof rows !== 'object') return true;
-            return Object.entries(rows || {}).some(([id, item]) => !(inTrash && id === sourceId)
-                && barcodeEntriesOf(item?.barcodes).some(({ barcode }) => wanted.has(canonicalBarcodeRegistryKey(barcode?.code))));
+            return Object.entries(rows || {}).some(([id, item]) => !(inTrash && id === sourceId) && holds(item));
         };
-        const latest = trash?.[sourceId];
-        if (otherHolder(history, false) || otherHolder(trash, true) || !current() || sourceHeld(latest)
+        if (otherHolder(history, false) || otherHolder(trash, true) || [...dataState.scanHistory, ...dataState.deletedItems].some(item => item?.id !== sourceId && holds(item, looked)) || !current() || sourceHeld(latest)
             || JSON.stringify(sourceBasis(latest)) !== JSON.stringify(basis)
             || Object.keys(latest as DeletedParcelRow).filter(key => key !== 'barcodes').sort().join('/') !== fields.slice().sort().join('/')) return false;
         try { await dbOp(owner.sdk.update(owner.sdk.ref(owner.db), updates)); } catch (error) { quietFailure('registry-purge', error); }

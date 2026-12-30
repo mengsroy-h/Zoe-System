@@ -20,6 +20,7 @@ if (process.env.ZOE_RUNALL_EXIT_GUARD === '1') {
                 + ' / `process.exit(0)` ➜ exit 1\n');
         } catch (e) {}
     });
+    require('./missing-name-guard.cjs').install();
 }
 // ⛔ `run-all.sh` preload ឯកសារនេះទៅ checker `node` គ្រប់ job ➜ សារ FAIL នីមួយៗប្រាប់កន្លែងពិត (`source-locator.js`)
 try { require('./source-locator.js').install(); } catch (e) {}

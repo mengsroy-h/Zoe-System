@@ -94,6 +94,23 @@ describe('Security PIN', () => {
         expect([open(), localStorage.getItem('zoew_pin_lockout_until')]).toEqual([['configModal'], null]);
     });
 
+    it('PIN ខុស ៥ ដងពេលម៉ោងលឿន ៦ ម៉ោង ➜ ម៉ោងត្រូវវិញ ➜ ចាក់សោត្រឹម ១ នាទី', async () => {
+        const REAL = 1_800_000_000_000;
+        const now = vi.fn(() => REAL + 6 * 3_600_000);
+        class Clock extends Date { static now() { return now(); } }
+        mount({ Date: Clock });
+        await setPin();
+        run("closeModal('configModal'); openConfigFlow();");
+        for (let i = 0; i < 5; i++) await enter('wrong-pin-' + i);
+        alerts();
+        now.mockReturnValue(REAL);
+        await enter(PIN);
+        expect([open(), alerts()]).toEqual([['pinModal'], ['បញ្ចូល PIN ខុសច្រើនដងពេក! សូមរង់ចាំ 60 វិនាទី។']]);
+        now.mockReturnValue(REAL + 60_000);
+        await enter(PIN);
+        expect([open(), localStorage.getItem('zoew_pin_lockout_until')]).toEqual([['configModal'], null]);
+    });
+
     it('បិទប្រអប់ ឬចាកចេញក្នុងពេលកំពុងពិនិត្យ ➜ PIN ត្រូវក៏មិនបើកអ្វី', async () => {
         await setPin();
         run("closeModal('configModal')");

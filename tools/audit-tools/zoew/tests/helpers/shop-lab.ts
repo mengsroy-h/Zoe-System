@@ -9,7 +9,7 @@
  *   · ការសរសេរទាំងអស់ឆ្លង `firebase-database.rules.json` ពិត (ប្រភពច្បាប់របស់ backend ទាំងពីរ)។
  * ⛔ ម៉ាស៊ីនវាយតម្លៃច្បាប់ខាងក្រោមជាការធ្វើត្រាប់ ➜ ច្បាប់ពិតវាស់លើ emulator និង PostgreSQL ក្នុង `tools/audit-tools/emu/`។
  */
-import { createHash } from 'node:crypto';
+import { createHash, webcrypto } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -80,12 +80,12 @@ class RuleNode {
     isBoolean() { return typeof this.val() === 'boolean'; }
 }
 
-function allows(rule: Json, vars: Record<string, string>, uid: string, now: number, before: Json, after: Json, segs: string[]) {
+function allows(rule: Json, vars: Record<string, string>, auth: Json, now: number, before: Json, after: Json, segs: string[]) {
     if (typeof rule === 'boolean') return rule;
     const names = Object.keys(vars), key = names.join(',') + '|' + rule;
     let test = compiled.get(key);
     if (!test) compiled.set(key, test = vm.runInContext(`((auth,now,root,data,newData${names.map((name) => ',' + name).join('')})=>(${rule}))`, RULE_WORLD) as any);
-    try { return test!({ uid }, now, new RuleNode(before, []), new RuleNode(before, segs), new RuleNode(after, segs), ...names.map((name) => vars[name])) === true; }
+    try { return test!(auth, now, new RuleNode(before, []), new RuleNode(before, segs), new RuleNode(after, segs), ...names.map((name) => vars[name])) === true; }
     catch { return false; }
 }
 
@@ -98,6 +98,8 @@ export class Shop {
     docs = new Map<string, { v: Json; s: number }>();
     ops = new Map<string, Json>();
     watchers = new Set<() => void>();
+    /** វិនាទីនៃការចូលគណនី (`auth_time` ក្នុង ID token) ➜ ច្បាប់ស្តារប្រៀបវាជាមួយភស្តុតាងរបស់ Server។ */
+    loginAt = () => Math.floor(this.now() / 1000);
     constructor(readonly name: string, private now: () => number) {}
     get(at: string) { return clone(served(dig(this.tree, segments(at)))); }
     raw(at: string) { return dig(this.tree, segments(at)); }
@@ -111,6 +113,7 @@ export class Shop {
         return normal(Object.fromEntries(Object.keys(value).map((key) => [key, this.resolve(at.concat(key), value[key])])));
     }
     private judge(uid: string, after: Json, at: string[]) {
+        const auth = { uid, token: { auth_time: this.loginAt() } };
         let rule = RULES, granted = false;
         const vars: Record<string, string> = {}, now = this.now();
         const step = (key: string) => {
@@ -118,8 +121,8 @@ export class Shop {
             else { const wild = rule && Object.keys(rule).find((name) => name.startsWith('$')); if (wild) vars[wild] = key; rule = wild ? rule[wild] : null; }
         };
         const check = (segs: string[], validateOnly = false) => {
-            if (!validateOnly && rule && rule['.write'] !== undefined && allows(rule['.write'], vars, uid, now, this.tree, after, segs)) granted = true;
-            if (rule && rule['.validate'] !== undefined && dig(after, segs) !== null && !allows(rule['.validate'], vars, uid, now, this.tree, after, segs)) throw new Refused('permission_denied ' + segs.join('/'));
+            if (!validateOnly && rule && rule['.write'] !== undefined && allows(rule['.write'], vars, auth, now, this.tree, after, segs)) granted = true;
+            if (rule && rule['.validate'] !== undefined && dig(after, segs) !== null && !allows(rule['.validate'], vars, auth, now, this.tree, after, segs)) throw new Refused('permission_denied ' + segs.join('/'));
         };
         check([]);
         at.forEach((key, i) => { step(key); check(at.slice(0, i + 1)); });
@@ -161,13 +164,13 @@ export class Shop {
     }
 }
 
-const ENTRY = `import { connectAppCalls } from './src/app/lifecycle/app-calls'; connectAppCalls();
-export * from './src/core/state'; export { getServerNow } from './src/core/clock'; export { liveShopScope } from './src/core/shop-scope';
+export const ENTRY = `import { connectAppCalls } from './src/app/lifecycle/app-calls'; connectAppCalls();
+export * from './src/core/state'; export { getServerNow } from './src/core/clock'; export { dbListenerFailedPaths } from './src/core/text'; export { liveShopScope } from './src/core/shop-scope';
 export { initFirebase } from './src/services/firebase-init'; export { performLogin } from './src/features/auth'; export { executePermanentDelete, executeRestoreItem, restoreInFlight } from './src/features/restore';
-export { removeSingleBarcode, applyBarcodeCloseChange } from './src/features/barcode-ops'; export { deleteSingleItem, openEditModal, saveEditedPhone, toggleCloseStatus } from './src/features/entry-ops'; export { confirmScannedRemoval } from './src/features/scan-remove'; export { clearHistory } from './src/features/clear-history';
+export { removeSingleBarcode, applyBarcodeCloseChange, openEditBarcodePriceModal, saveEditedBarcodePrice } from './src/features/barcode-ops'; export { deleteSingleItem, openEditModal, saveEditedPhone, toggleCloseStatus } from './src/features/entry-ops'; export { confirmScannedRemoval } from './src/features/scan-remove'; export { clearHistory } from './src/features/clear-history';
 export { confirmPhone, triggerScanAction } from './src/features/scan-action'; export { refTo } from './src/app/refs'; export { viewState } from './src/core/view-state'; export { resumePickupIntents, readPickupJournal } from './src/domain/pickup';
 export { claimAndCleanupItem, cleanupInFlight, cleanupJournalLive, readCleanupJournal, resumeInterruptedCleanups } from './src/domain/cleanup';
-export { createSupabaseSdk, SbNetworkError, SbRpcError } from './src/services/supabase-sdk'; export { createLifecycleScope } from './src/platform/lifecycle-scope'; export { bootApplication } from './src/app/lifecycle/boot'; export { setupConnectionRecovery } from './src/services/connection';`;
+export { createSupabaseSdk, SbNetworkError, SbRpcError } from './src/services/supabase-sdk'; export { createLifecycleScope } from './src/platform/lifecycle-scope'; export { bootApplication } from './src/app/lifecycle/boot'; export { setupConnectionRecovery } from './src/services/connection'; export { openManualAdjustModal, submitManualAdjustment } from './src/features/stats-modals';`;
 
 /** ឈ្មោះដែលអ្នកតេស្តសុំពី App ៖ ឈ្មោះដែលឯកសារប្រភពគ្មាន = `undefined` ស្ងាត់ៗ ➜ ការងារនោះមិនរត់សោះ តែតេស្តនៅបៃតង។ */
 const WANTED = new WeakMap<vm.Script, string[]>();
@@ -197,6 +200,10 @@ export class ShopLab {
     now = 0;
     trace: string[] = [];
     faults: Fault[] = [];
+    /** ទូរស័ព្ទដែលពេញទំហំ (តាមឈ្មោះ) ➜ ការរក្សាទុកដែលធំជាងមុនត្រូវ browser បដិសេធ (`QuotaExceededError`)។ */
+    fullPhones = new Set<string>();
+    /** នាឡិកាទូរស័ព្ទដែលខុស (ms ធៀបនឹងម៉ោងពិត តាមឈ្មោះទូរស័ព្ទ) ៖ `Date` របស់ទូរស័ព្ទនោះខុស តែ Server ត្រូវ។ */
+    wallSkew = new Map<string, number>();
     shops = new Map<string, Shop>();
     devices: Device[] = [];
     disks = new Map<string, Map<string, string>>();
@@ -205,6 +212,11 @@ export class ShopLab {
     silentLink = false;
     /** Server Supabase ដែលមិនទាន់មាន RPC ស្កេន និង RPC សម្អាត «យករួច» ➜ App ធ្វើតាមផ្លូវដូច Firebase។ */
     oldServer = false;
+    /** ផ្លូវ `/.netlify/functions/*` (ឧ. ZTO ក្លែង ➜ `zto-world.ts`) · `null` = មិនមែនរបស់វា ➜ «Failed to fetch»។ */
+    web: null | ((device: Device, url: URL, init: Json) => Promise<Response> | null) = null;
+    /** ID token ដែល Function ពិតផ្ទៀងផ្ទាត់បាន (`null` = token សាមញ្ញរបស់ហាងសាកល្បង)។ */
+    idToken: null | ((device: Device, uid: string) => string) = null;
+    private held = 0;
     readonly random: () => number;
     private timers = new Map<number, Timer>();
     private nextId = 0;
@@ -222,7 +234,9 @@ export class ShopLab {
     cancel(id: number) { this.timers.delete(id); }
     cancelOf(device: Device) { for (const [id, timer] of this.timers) if (timer.device === device) this.timers.delete(id); }
     delay(_what = '') { return 4 + Math.floor(this.random() * 36); }
-    settle() { return new Promise<void>((resolve) => setImmediate(resolve)); }
+    async settle() { do await new Promise<void>((resolve) => setImmediate(resolve)); while (this.held); }
+    /** ការងារ async ពិត (គូសម្ងាត់ · Function) ➜ នាឡិកាក្លែងឈប់រហូតវាចប់។ */
+    hold<T>(work: Promise<T>) { this.held++; return work.finally(() => { this.held--; }); }
     async run(ms: number, done: () => boolean = () => false) {
         const end = this.now + Math.ceil(ms);
         let spins = 0;
@@ -287,7 +301,7 @@ export class Device {
     private flights = new Set<Flight>();
     private waiting: (() => void)[] = [];
     private outage = 0;
-    linkEvents = new Set<() => void>();
+    linkEvents = new Set<(up?: boolean) => void>();
     private life: number;
     constructor(readonly lab: ShopLab, readonly name: string, public account: string, public shopName: string) {
         this.life = lab.devices.filter((device) => device.name === name).length;
@@ -376,7 +390,8 @@ export class Device {
 
     async boot() {
         const lab = this.lab, closed = () => { if (this.dead) throw new Error('closed'); }, w = this.window = new Window({ url: 'https://zoew.test/', settings: { disableJavaScriptFileLoading: true, disableCSSFileLoading: true } });
-        const store = (rows: Map<string, string>) => ({ getItem: (key: string) => rows.get(String(key)) ?? null, setItem(key: string, value: Json) { closed(); rows.set(String(key), String(value)); },
+        const room = (key: string, value: string, rows: Map<string, string>) => { if (lab.fullPhones.has(this.name) && value.length > (rows.get(key) || '').length) throw new DOMException('quota', 'QuotaExceededError'); };
+        const store = (rows: Map<string, string>) => ({ getItem: (key: string) => rows.get(String(key)) ?? null, setItem: (key: string, value: Json) => { closed(); room(String(key), String(value), rows); rows.set(String(key), String(value)); },
             removeItem(key: string) { closed(); rows.delete(String(key)); }, clear() { rows.clear(); }, key: (i: number) => [...rows.keys()][i] ?? null, get length() { return rows.size; } });
         const local = store(this.disk), session = store(new Map());
         const random = rng((lab.seed + 1) * 1009 + this.life * 97 + [...this.name].reduce((sum, letter) => sum * 31 + letter.charCodeAt(0), 7));
@@ -396,27 +411,39 @@ export class Device {
         Object.defineProperty(w.navigator, 'locks', { value: lockApi });
         Object.defineProperty(w.navigator, 'onLine', { get: () => true });
         for (const [key, value] of Object.entries({ localStorage: local, sessionStorage: session })) Object.defineProperty(w, key, { value });
-        const LabDate = class extends Date { constructor(...args: Json[]) { super(...(args.length ? args : [LAB_NOW + lab.now]) as []); } static now() { return LAB_NOW + lab.now; } };
+        const skew = () => lab.wallSkew.get(this.name) || 0;
+        const LabDate = class extends Date { constructor(...args: Json[]) { super(...(args.length ? args : [LAB_NOW + lab.now + skew()]) as []); } static now() { return LAB_NOW + lab.now + skew(); } };
         const setLater = (run: Json, ms?: number, ...args: Json[]) => this.later(ms || 0, () => run(...args));
         const every = (run: Json, ms: number) => { const job = { id: 0 }; const again = () => { job.id = this.later(ms, () => { run(); again(); }); }; again(); return job; };
         const stop = (id: Json) => lab.cancel(id && typeof id === 'object' ? id.id : id);
         const bytes = (view: Json) => { for (let i = 0; i < view.length; i++) view[i] = Math.floor(random() * 2 ** 32); return view; };
         const uuid = () => 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () => Math.floor(random() * 16).toString(16));
         const digest = (_name: string, data: Json) => Promise.resolve(new Uint8Array(createHash('sha256').update(Buffer.from(data.buffer ?? data)).digest()).buffer);
-        const sample = Object.freeze({ source: 'nonce', generation: 1, observation: 1, uncertaintyMs: 0, epochMs: LAB_NOW + lab.now, wallMs: LAB_NOW + lab.now, monotonicMs: lab.now });
-        const license = { getServerTimeSample: () => sample, getServerTimeGeneration: () => 1, syncServerTime: async () => true, getStatus: async () => ({ state: 'active' }), checkOnline: async () => ({ ok: true }), getTrustedServerNow: () => LAB_NOW + lab.now };
+        let seen = 0;
+        const timed = () => Object.freeze({ source: 'nonce', generation: 1, observation: ++seen, uncertaintyMs: 0, epochMs: LAB_NOW + lab.now, wallMs: LAB_NOW + lab.now + skew(), monotonicMs: lab.now });
+        let sample = timed();
+        const license = { getServerTimeSample: () => sample, getServerTimeGeneration: () => 1, syncServerTime: async () => { if (!lab.wallSkew.has(this.name)) return true; await new Promise<void>((done) => this.later(120, done)); if (this.up) sample = timed(); return this.up; }, getStatus: async () => ({ state: 'active' }), checkOnline: async () => ({ ok: true }), getTrustedServerNow: () => LAB_NOW + lab.now };
         const errors = { capture: (error: Json, extra: Json) => lab.say(this, 'capture ' + (extra?.zone || '') + ' ' + (extra?.context || '') + ' ' + String(error?.message || error).slice(0, 160)), setTag() {} };
-        const fetchRest = (input: Json) => {
-            const url = new URL(String(input)), host = /^shop-(\w+)\.firebaseio\.com$/.exec(url.hostname);
+        // REST តាមទំព័រ (`orderBy="$key"`) ដូច server ពិត
+        const page = (body: Json, query: URLSearchParams) => {
+            const from = query.get('startAt'), most = Number(query.get('limitToFirst')) || Infinity;
+            if (query.get('orderBy') !== '"$key"' || !body || typeof body !== 'object') return body;
+            const kept = Object.entries(body).sort(([a], [b]) => a < b ? -1 : 1).filter(([key]) => !from || key >= JSON.parse(from)).slice(0, most);
+            return kept.length ? Object.fromEntries(kept) : null;
+        };
+        const fetchRest = (input: Json, init?: Json) => {
+            const url = new URL(String(input), 'https://zoew.test/'), answer = lab.web?.(this, url, init);
+            if (answer) return answer;
+            const host = /^shop-(\w+)\.firebaseio\.com$/.exec(url.hostname);
             if (!host || lab.backend !== 'firebase') return Promise.reject(new TypeError('Failed to fetch'));
             const at = decodeURIComponent(url.pathname).replace(/^\//, '').replace(/\.json$/, '');
-            return this.exchange('rest', at, undefined, () => ({ body: lab.shop(host[1]).get(at) }), () => new TypeError('Failed to fetch'), () => true).then((out) => new Response(JSON.stringify(out.body), { status: 200 }));
+            return this.exchange('rest', at, undefined, () => ({ body: page(lab.shop(host[1]).get(at), url.searchParams) }), () => new TypeError('Failed to fetch'), () => true).then((out) => new Response(JSON.stringify(out.body), { status: 200 }));
         };
         const quiet = () => {};
         const shared = { setTimeout: setLater, clearTimeout: stop, setInterval: every, clearInterval: stop, fetch: fetchRest, queueMicrotask, requestAnimationFrame: () => 0, cancelAnimationFrame: quiet, confirm: () => true, alert: quiet };
         Object.assign(w, shared, { ZoeErrors: errors, ZoeLicense: license });
         const context: Json = vm.createContext({ window: w, document: w.document, navigator: w.navigator, location: w.location, localStorage: local, sessionStorage: session, Date: LabDate,
-            performance: { now: () => lab.now, mark: quiet, measure: quiet }, crypto: { getRandomValues: bytes, randomUUID: uuid, subtle: { digest } }, console: { log: quiet, warn: quiet, info: quiet, debug: quiet, error: quiet },
+            performance: { now: () => lab.now, mark: quiet, measure: quiet }, crypto: { getRandomValues: bytes, randomUUID: uuid, subtle: lab.web ? { digest, encrypt: (...args: Json[]) => lab.hold((webcrypto.subtle as Json).encrypt(...args)), decrypt: (...args: Json[]) => lab.hold((webcrypto.subtle as Json).decrypt(...args)) } : { digest } }, console: { log: quiet, warn: quiet, info: quiet, debug: quiet, error: quiet },
             URL, URLSearchParams, Response, Request, Headers, TextEncoder, TextDecoder, AbortController, AbortSignal, DOMException, Blob, atob, btoa, structuredClone, Event: w.Event, CustomEvent: w.CustomEvent,
             HTMLElement: w.HTMLElement, Element: w.Element, Node: w.Node, MutationObserver: w.MutationObserver, ...shared, ZoeErrors: errors, ZoeLicense: license, innerWidth: 390, innerHeight: 800,
             addEventListener: w.addEventListener.bind(w), removeEventListener: w.removeEventListener.bind(w), matchMedia: w.matchMedia.bind(w),
@@ -459,8 +486,8 @@ function firebaseSdk(device: Device): Json {
     const lab = device.lab, apps: Json[] = [];
     const denied = (e: Json) => e instanceof Refused ? Object.assign(new Error('PERMISSION_DENIED: Permission denied'), { code: 'PERMISSION_DENIED' }) : e;
     const shopOf = (app: Json) => lab.shop(/shop-(\w+)\./.exec(app.options.databaseURL)![1]);
-    const userOf = (app: Json, uid: string) => ({ uid, email: uid + '@zoew.test', emailVerified: true, app, getIdToken: async () => 'token-' + uid,
-        getIdTokenResult: async () => ({ token: 'token-' + uid, authTime: new Date(LAB_NOW + lab.now).toISOString(), claims: { aud: app.options.projectId, auth_time: Math.floor((LAB_NOW + lab.now) / 1000) } }) });
+    const userOf = (app: Json, uid: string) => ({ uid, email: uid + '@zoew.test', emailVerified: true, app, getIdToken: async () => lab.idToken?.(device, uid) ?? 'token-' + uid,
+        getIdTokenResult: async () => ({ token: lab.idToken?.(device, uid) ?? 'token-' + uid, authTime: new Date(LAB_NOW + lab.now).toISOString(), claims: { aud: app.options.projectId, auth_time: Math.floor((LAB_NOW + lab.now) / 1000) } }) });
     const snap = (ref: Json, value: Json) => ({ ref, key: ref.key, exists: () => value !== null, val: () => clone(value), forEach: () => false });
     const pick = (ref: Json, value: Json) => {
         if (!ref.limits) return value;
@@ -477,9 +504,11 @@ function firebaseSdk(device: Device): Json {
         }
         return null;
     };
+    const heard = (ref: Json) => [...listeners].some((one) => one.live && one.loaded && !one.ref.limits && one.ref.app === ref.app && (ref.path + '/').startsWith(one.ref.path + '/'));
     // SDK ពិតបដិសេធ transaction ដោយ `new Error('permission_denied')` គ្មាន `code` ខុសពី set និង update
     const refusal = (kind: string, e: Json) => kind === 'tx' && e instanceof Refused ? new Error('permission_denied') : denied(e);
-    const send = (ref: Json, kind: string, sent: Json, apply: () => Json, lost: Json) => device.exchange(kind, ref.path, sent, () => { try { return apply(); } catch (e) { throw refusal(kind, e); } }, lost, () => !ref.app.closed);
+    const send = (ref: Json, kind: string, sent: Json, apply: () => Json, lost: Json) => device.exchange(kind, ref.path, sent, () => { try { return apply(); } catch (e) { throw refusal(kind, e); } }, lost, () => !ref.app.closed)
+        .then((answer: Json) => { if (kind !== 'get') for (const one of [...listeners]) if (one.loaded && one.ref.app === ref.app) one.deliver(); return answer; });
     const uidOf = (ref: Json) => ref.app.auth?.currentUser?.uid || '';
     const makeRef = (app: Json, at: string, limits?: Json): Json => ({ app, path: segments(at).join('/'), key: segments(at).pop() || null, limits, toString: () => app.options.databaseURL + '/' + segments(at).join('/'),
         get parent() { return segments(at).length ? makeRef(app, segments(at).slice(0, -1).join('/')) : null; } });
@@ -491,7 +520,7 @@ function firebaseSdk(device: Device): Json {
         async deleteApp(app: Json) { app.closed = true; apps.splice(apps.indexOf(app), 1); for (const one of [...listeners]) if (one.ref.app === app) one.stop(); device.cutOff(); },
         getAuth(app: Json) { return app.auth ||= { app, currentUser: null, callbacks: new Set() }; },
         getDatabase(app: Json) { return app.db ||= { app }; },
-        goOnline() {}, goOffline() {},
+        goOnline() { if (lab.wallSkew.size) for (const tell of [...device.linkEvents]) tell(); }, goOffline() { if (lab.wallSkew.size) for (const tell of [...device.linkEvents]) tell(false); },
         onAuthStateChanged(auth: Json, callback: Json) {
             auth.callbacks.add(callback);
             device.later(2, () => { if (!auth.ready) { auth.ready = true; auth.currentUser = device.account ? userOf(auth.app, device.account) : null; } if (auth.callbacks.has(callback)) callback(auth.currentUser); });
@@ -510,7 +539,9 @@ function firebaseSdk(device: Device): Json {
         orderByKey: () => ({ order: true }), orderByChild: (child: string) => ({ child }),
         startAt: (value: Json) => limit({ from: true, value }), endBefore: (value: Json) => limit({ value }), equalTo: (value: Json) => limit({ value }),
         increment: (by: number) => ({ '.sv': { increment: by } }), serverTimestamp: () => ({ '.sv': 'timestamp' }),
-        get: async (ref: Json) => snap(ref, await send(ref, 'get', undefined, () => pick(ref, shopOf(ref.app).get(ref.path)), 'resend')),
+        // SDK ពិត (វាស់លើ emulator) ៖ `get` លើកន្លែងដែល listener កំពុងស្តាប់ ➜ ឆ្លើយពីអ្វីដែលមានស្រាប់ គ្មានសំណើទៅ server ·
+        // ការសរសេររបស់ខ្លួនឯងចូលដល់ listener មុនចម្លើយ (`one.deliver()` ក្នុង `send`)
+        get: async (ref: Json) => heard(ref) ? snap(ref, pick(ref, cached(ref))) : snap(ref, await send(ref, 'get', undefined, () => pick(ref, shopOf(ref.app).get(ref.path)), 'resend')),
         set: (ref: Json, value: Json) => { const uid = uidOf(ref), kept = clone(value ?? null); return send(ref, 'set', kept, () => { shopOf(ref.app).write(uid, [[segments(ref.path), kept]]); }, 'resend'); },
         update: (ref: Json, values: Json) => { const uid = uidOf(ref), kept = clone(values); return send(ref, 'update', kept, () => { shopOf(ref.app).write(uid, Object.keys(kept).map((key) => [segments(ref.path).concat(segments(key)), kept[key]])); }, 'resend'); },
         async runTransaction(ref: Json, updater: Json) {
@@ -532,15 +563,16 @@ function firebaseSdk(device: Device): Json {
             throw new Error('maxretry');
         },
         onValue(ref: Json, callback: Json, failed?: Json) {
-            const one: Json = { ref, live: true, loaded: false, value: null, stop: () => {} };
+            const one: Json = { ref, live: true, loaded: false, value: null, stop: () => {}, deliver: () => {} };
             if (ref.path.startsWith('.info/')) {
-                const tell = () => device.later(1, () => { if (one.live) callback(snap(ref, ref.path === '.info/connected' ? device.up : 0)); });
+                const tell = (up = true) => device.later(1, () => { if (one.live) callback(snap(ref, ref.path === '.info/connected' ? device.up && up : -(lab.wallSkew.get(device.name) || 0))); });
                 device.linkEvents.add(tell); tell();
                 one.stop = () => { one.live = false; device.linkEvents.delete(tell); listeners.delete(one); };
                 return one.stop;
             }
             const shop = shopOf(ref.app), deliver = () => { if (!one.live || !device.up) return; const value = pick(ref, shop.get(ref.path)), text = JSON.stringify(value); if (one.loaded && one.text === text) return; one.loaded = true; one.text = text; one.value = value; callback(snap(ref, value)); };
             const wake = () => device.later(lab.delay('watch ' + ref.path), deliver), off = device.watch(shop, wake);
+            one.deliver = deliver;
             device.linkEvents.add(wake); listeners.add(one); wake();
             one.stop = () => { one.live = false; off(); device.linkEvents.delete(wake); listeners.delete(one); };
             void failed;
@@ -599,7 +631,7 @@ function supabaseTransport(device: Device, cfg: Json): Json {
     const { SbNetworkError, SbRpcError } = device.app;
     let closed = false, uid = device.account;
     const shopOf = (caller: string) => lab.shop(caller === 'u2' ? name + '-u2' : name), sessions = new Set<Json>();
-    const token = () => 'x.' + Buffer.from(JSON.stringify({ sub: uid, aud: 'authenticated', amr: [{ method: 'password', timestamp: Math.floor((LAB_NOW + lab.now) / 1000) }] })).toString('base64url') + '.y';
+    const token = () => lab.idToken?.(device, uid) ?? 'x.' + Buffer.from(JSON.stringify({ sub: uid, aud: 'authenticated', amr: [{ method: 'password', timestamp: Math.floor((LAB_NOW + lab.now) / 1000) }] })).toString('base64url') + '.y';
     const session = () => ({ accessToken: token(), user: { id: uid, email: uid + '@zoew.test' } });
     const lost = (sent: boolean) => new SbNetworkError(sent ? 'lost' : 'offline', !sent);
     const serve = (caller: string, fn: string, args: Json): Json => {

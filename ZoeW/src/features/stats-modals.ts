@@ -14,7 +14,7 @@ import { collectedValueIsMeasurable, collectedValueOf, uncollectedValueByDate } 
 import { statsCount } from './monthly-report';
 import { requestDailyArchive } from '../services/db-listeners';
 import { dailyArchiveNote, dailyScopeLoaded, watchDailyArchive } from '../services/daily-window';
-import { commitManualAdjustment } from '../services/manual-adjust';
+import { commitManualAdjustment, settleManualMonth } from '../services/manual-adjust';
 import { askInApp } from '../ui/ask';
 import { refreshCurrentHistoryView } from '../ui/history-refresh';
 import { closeModal, openModalHelper } from '../ui/modal';
@@ -137,7 +137,8 @@ export async function submitManualAdjustment(oldMonthAgreed = '') {
     const reconciled = native
         ? commitManualAdjustment(dateVal, codChange, dodChange, countChange, monthKept)
         : monthKept
-            ? correctRevenueLedgerToActual(dateVal, manualRevenueApplied, codChange, dodChange, countChange)
+            ? settleManualMonth(dateVal, correctRevenueLedgerToActual(dateVal, manualRevenueApplied, codChange, dodChange, countChange),
+                { cod: codChange, dod: dodChange, count: countChange }, manualRevenueApplied.isCurrent)
             : correctDailyLedgerToActual(dateVal, codChange, dodChange, countChange, manualAt);
     reconciled.then((status) => {
         if (!manualRevenueApplied.isCurrent() || (status && status.stale)) return;

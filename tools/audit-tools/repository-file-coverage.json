@@ -3310,6 +3310,9 @@
     "tools/audit-tools/zoew/tests/random-shop-days.test.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/manual-adjust-two-phones.test.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/pin-lockout-clock.test.ts": {
       "policy": "zoew-self-verification"
     },

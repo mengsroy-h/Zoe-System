@@ -1,11 +1,11 @@
 import { firebaseState } from '../core/state';
-import { ledgerAppliedDelta, ledgerDeltaWithClamp, ledgerLatestMonths, ledgerManualNotes, ledgerOpRing, ledgerOpRingOf, ledgerTokenSeen, ledgerTotalsOf } from '../domain/ledger';
+import { alignMonthlyLedgerToDaily, ledgerAppliedDelta, ledgerDeltaWithClamp, ledgerLatestMonths, ledgerManualNotes, ledgerOpRing, ledgerOpRingOf, ledgerTokenSeen, ledgerTotalsOf } from '../domain/ledger';
 import { getServerNow } from '../core/clock';
 import { dbOp } from './network';
 import { monthlyRootMutation } from './scan-operation';
 import { txReadServerValue, txRestUrl } from './tx-outcome';
 import { tellMoneyOutcome } from '../core/app-calls';
-import type { LedgerMap } from '../domain/ledger';
+import type { correctRevenueLedgerToActual, LedgerMap } from '../domain/ledger';
 import type { LedgerBucketView, LedgerTotals } from '../domain/statistics';
 import type { BackendSdk, BackendUpdateProof, CaughtFailure, LiveBackend } from './backend-types';
 import { failureOf } from '../core/check';
@@ -16,6 +16,7 @@ type AdjustOp = { p: string[]; v?: { '.sv'?: { increment?: unknown } } | null };
 export type ManualAdjustStatus = { ok: boolean, stale?: boolean, pending?: boolean };
 
 const MANUAL_ADJUST_TRIES_MAX = 3;
+const MONTH_CATCH_UP_MS = [1500, 4000];
 const DAILY_ROOT = 'zoew_daily_revenue_cod_dod/';
 const MONTHLY_ROOT = 'zoew_monthly_revenue_cod_dod';
 
@@ -65,7 +66,7 @@ export async function commitManualAdjustment(scanDate: string, cod: number, dod:
         const ref = sdk.ref(db, path);
         return fresh ? txReadServerValue(txRestUrl(ref)) : dbOp(sdk.get(ref)).then((snapshot) => snapshot.val());
     };
-    let refused = '';
+    let refused = '', clamped = '';
     let sentWhole = false;
     for (let attempt = 0; attempt < MANUAL_ADJUST_TRIES_MAX; attempt++) {
         let sent: Promise<void> | null = null;
@@ -75,6 +76,7 @@ export async function commitManualAdjustment(scanDate: string, cod: number, dod:
             const { updates, proof, whole } = manualAdjustPlan(sdk, scanDate, day, months, cod, dod, count, token, monthKept, adjustedAt);
             const plan = JSON.stringify(updates);
             if (plan === refused) return { ok: false };
+            if (!whole && plan !== clamped && attempt < MANUAL_ADJUST_TRIES_MAX - 1) { clamped = plan; continue; }
             refused = plan;
             sentWhole = whole;
             await monthlyRootMutation(db, sdk, current, () => {
@@ -90,6 +92,22 @@ export async function commitManualAdjustment(scanDate: string, cod: number, dod:
         }
     }
     return { ok: false };
+}
+
+type TwoBucketStatus = Awaited<ReturnType<typeof correctRevenueLedgerToActual>>;
+type Amounts = { cod: number, dod: number, count: number };
+const sameAmounts = (first: Amounts, second: Amounts) => first.cod === second.cod && first.dod === second.dod && first.count === second.count;
+
+export async function settleManualMonth(scanDate: string, saved: Promise<TwoBucketStatus>, wanted: Amounts, isCurrent: () => boolean): Promise<TwoBucketStatus> {
+    let status = await saved;
+    for (const wait of MONTH_CATCH_UP_MS) {
+        if (status.ok || status.stale || status.pending || status.monthly.unknown || sameAmounts(status.daily, status.monthly)) return status;
+        await new Promise((resolve) => setTimeout(resolve, wait));
+        if (!isCurrent()) return { ...status, stale: true };
+        const monthly = await alignMonthlyLedgerToDaily(scanDate.slice(0, 7), Promise.resolve(status.daily), Promise.resolve(status.monthly), isCurrent);
+        status = { ...status, monthly, ok: !monthly.unknown && sameAmounts(status.daily, wanted) && sameAmounts(monthly, wanted) };
+    }
+    return status;
 }
 
 export async function reportUnsavedAdjustment(ops: unknown[]) {

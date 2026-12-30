@@ -109,12 +109,13 @@
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
 
-### ZoeW [2.50.331] · ZoeKeyGen [2.25.7] — 2026-12-30 · 🔎 Audit ទាំងមូល ៖ ការព្រមានចំនួនត្រូវ · ការសាកម្តងទៀតមិនជាប់ៗគ្នា · កញ្ចប់ត្រឡប់ពេលហាងបិទ ចូលធុងពេលបើកវិញ (A1052–A1062)
+### ZoeW [2.50.331] · ZoeKeyGen [2.25.7] — 2026-12-30 · 🔎 Audit ទាំងមូល ៖ ការព្រមានចំនួនត្រូវ · ការសាកម្តងទៀតមិនជាប់ៗគ្នា · កញ្ចប់ត្រឡប់ពេលហាងបិទ ចូលធុងពេលបើកវិញ (A1052–A1063)
 
 **ZoeW** (`zoew-v594` ➜ `zoew-v595`) · **ZoeKeyGen** (`zoekeygen-v178` ➜ `zoekeygen-v179`)។ គ្មាន rules · SQL · Function · env ថ្មី។
 
 - **`src/domain/ledger.ts`** `ledgerManualNotes()` · **`src/services/manual-adjust.ts`** ៖ ការកែដោយដៃទុកចំនួនដែលកែក្នុង `ded/man_<op>` នៃថ្ងៃនោះ ក្នុងការសរសេរដដែលនឹងលុយ (A1052)។
 - **`src/services/day-count-note.ts`** (ថ្មី) `noteTrashGone()` · `forgetTrashGone()` ៖ ការលុបអចិន្ត្រៃយ៍ទុកចំនួនកញ្ចប់មិនទាន់យកក្នុង `ded/gone_<trashId>` (A1053) · **`src/domain/package-count-guard.ts`** ៖ អ្នកយាមចំនួនដកកំណត់ត្រាទាំងពីរចេញមុនធៀប។
+- **`src/services/manual-adjust.ts`** `commitManualAdjustment()` · `settleManualMonth()` ៖ ទូរស័ព្ទ ២ កែថ្ងៃចាស់ដដែលព្រមគ្នា ➜ ថ្ងៃ និងខែស្មើគ្នា (A1063)។
 - **`src/services/registry-purge.ts`** ៖ ការលុបអចិន្ត្រៃយ៍អានតែជួរដែលកាន់ barcode នោះ លែងទាញប្រវត្តិ និងធុងទាំងមូល (A1054)។
 - **`src/core/retry-pace.ts`** (ថ្មី) `createRetryPace()` ៖ «យករួច» (`domain/pickup.ts`) · ការកែតម្លៃ (`services/price-operation.ts`) · ការស្តារដែលទូរស័ព្ទផ្សេងទុកចោល (`features/restore.ts`) សាកម្តងៗ (A1055 · A1057)។
 - **`src/services/supabase-write-recovery.ts`** `holdRow` ៖ ទូរស័ព្ទពេញទំហំ ➜ មានទំហំវិញ ➜ ការសរសេរបន្តដោយខ្លួនឯង (A1056)។
@@ -128,7 +129,7 @@
 - Mode Cookie ៖ ហាងបិទ ឬ Cookie ផុតលើស ២ ថ្ងៃ ➜ កញ្ចប់ដែល ZTO ស្កេនត្រឡប់ពេលនោះ ចូលធុង «ត្រឡប់» ពេលបើកវិញ មិនរង់ចាំ ៧ ថ្ងៃ។ ត្រឡប់ហើយមកដល់វិញ ➜ នៅបើក។
 - ហាងរវល់លុបធុងសំរាមច្រើន ➜ ប្រើអ៊ីនធឺណិត និង Supabase egress តិចជាងមុន។
 - វាយ PIN ខុស ៥ ដងពេលម៉ោងទូរស័ព្ទលឿន ហើយម៉ោងត្រូវវិញ ➜ រង់ចាំ ១ នាទី។ មុននេះ រង់ចាំស្មើចំនួនម៉ោងដែលលឿន។
-- អ្នកយាមថ្មី ៖ `day-count-note.test.ts` · `purge-traffic.test.ts` · `pickup-retry-pace.test.ts` · `storage-full-recovery.test.ts` · `zto-shop-day.test.ts` · `listener-soak.test.ts` · `random-shop-days.test.ts` · `pin-lockout-clock.test.ts` (ក្នុង `tools/audit-tools/zoew/tests/`) · `tools/audit-tools/missing-name-guard.cjs`។
+- អ្នកយាមថ្មី ៖ `day-count-note.test.ts` · `purge-traffic.test.ts` · `pickup-retry-pace.test.ts` · `storage-full-recovery.test.ts` · `zto-shop-day.test.ts` · `listener-soak.test.ts` · `random-shop-days.test.ts` · `pin-lockout-clock.test.ts` · `manual-adjust-two-phones.test.ts` (ក្នុង `tools/audit-tools/zoew/tests/`) · `tools/audit-tools/missing-name-guard.cjs`។
 - សកម្មភាពដោយដៃ ៖ update ទូរស័ព្ទទាំងអស់របស់ហាង។ ការកែ និងការលុបដែលធ្វើដោយកំណែចាស់ គ្មានកំណត់ត្រា ➜ ថ្ងៃទាំងនោះអាចនៅព្រមានរហូតដល់ហួស ២៩ ថ្ងៃ។
 
 ### ZoeW [2.50.330] — 2026-12-30 · 💰 អ៊ីនធឺណិតដាច់កណ្តាលការដក លុប ឬបិទ ➜ លុយកាត់តែម្តង និង «យករួច» ត្រូវ ទោះទូរស័ព្ទត្រឡប់មកយឺត (A1041–A1051)
@@ -1257,7 +1258,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 - **នៅព្រមានដោយត្រឹមត្រូវ** ៖ ទូរស័ព្ទដាច់រវាងការផ្លាស់ចេញពីបញ្ជី និងច្បាប់ចម្លងក្នុងធុង ➜ កញ្ចប់មិននៅទីណាលើ Server រហូតដល់ទូរស័ព្ទនោះបើកវិញ (ពេលនោះចប់ក្នុង ១០ នាទី)។
 - **អ្នកយាម** ៖ `tools/audit-tools/zoew/tests/day-count-note.test.ts` ៖ ១២ ក្នុង ១៦ ធ្លាក់លើកូដចាស់។
 
-### 2026-12-30 · Audit ផ្នែកដែលនៅសល់ ៖ អ៊ីនធឺណិត · ZTO · backup · checker (ZoeW 2.50.331 · ZoeKeyGen 2.25.7 · A1054–A1062)
+### 2026-12-30 · Audit ផ្នែកដែលនៅសល់ ៖ អ៊ីនធឺណិត · ZTO · backup · checker (ZoeW 2.50.331 · ZoeKeyGen 2.25.7 · A1054–A1063)
 
 - **A1054 · លុបអចិន្ត្រៃយ៍ ១ កញ្ចប់ ទាញប្រវត្តិ និងធុងទាំងមូល (Medium · egress · backend ទាំង ២)** ៖ `purgeTrashWithRegistry()` អាន root ទាំងពីររាល់កញ្ចប់ ដើម្បីរកអ្នកកាន់ barcode។ ហាង ១០០ កញ្ចប់ក្នុងមួយថ្ងៃ ៖ ២.៣ MB ក្នុងមួយកញ្ចប់; ហាងសាកល្បង ៖ ១០.៩ MB ➜ ១៨ KB។ កែ ៖ អានតែជួរដែលបញ្ជីលើទូរស័ព្ទ និង registry ប្រាប់ថាកាន់ barcode នោះ។ អ្នកកាន់ផ្សេង ➜ មិនលុប ដូចមុន។
 - **A1055 · «យករួច» និងការកែតម្លៃដែល Server បដិសេធ សាកជាប់ៗគ្នាមិនឈប់ (Medium · backend ទាំង ២)** ៖ ការសរសេរបរាជ័យនីមួយៗដាស់ការសាកបន្ទាប់ ➜ ~៣ ដងក្នុងមួយវិនាទី; ការកែតម្លៃដែលទូរស័ព្ទផ្សេងទុកចោល ➜ ~១ ២០០ ការហៅក្នុង ១ នាទីលើ Supabase។ កែ ៖ `createRetryPace()` ៖ ដងដំបូងភ្លាម រួចសម្រាកវែងទៅៗ · ព្រឹត្តិការណ៍ថ្មី (បណ្តាញ · session) ចាប់ផ្តើមឡើងវិញ។
@@ -1270,6 +1271,9 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 - **A1061 · ឧបករណ៍វាស់ថ្មី ៖ ថ្ងៃធ្វើការចៃដន្យក្នុង repo** ៖ `helpers/random-days.ts` បូកលុយ ចំនួន កន្លែង និងអេក្រង់ឡើងវិញពីជួរឆៅ ដោយមិនហៅកូដ App។
   - **គ្មានកំហុស** ក្រោយវាស់ ៖ listener ស្ទួន (៧៥ ជុំ ដាច់ · ប្តូរហាង · ចេញចូល) · ចុចប៊ូតុង ២–៣ ដង (២១០ ថ្ងៃ) · ការកែលុយ ចំនួន និងថ្ងៃ (១ ០៥៨ ដង) · លេខលើរបាយការណ៍ខែ សង្ខេបមុខ និង Export · ហាងផ្សេងអានទិន្នន័យ (៧ ២៩៦ ការហៅផ្ទាល់) · សោសម្ងាត់ក្នុងប្រវត្តិ Git (២ ១៨៨ commit) · ចំនួនហៅ Server ដូច 2.50.330។
 - **A1062 · PIN ខុស ៥ ដងពេលម៉ោងទូរស័ព្ទលឿន ➜ ចាក់សោច្រើនម៉ោង (Low · ZoeW និង ZoeKeyGen)** ៖ `zoew_pin_lockout_until` ជាម៉ោងដាច់ខាត ➜ ម៉ោងលឿន ៦ ម៉ោងត្រូវបានកែ ➜ នៅសល់ ២១ ៦៦០ វិនាទី។ កែ ៖ នៅសល់លើស ១ នាទី ➜ រាប់ ១ នាទីពេញពីពេលអាន។ ការការពារមិនថយ ៖ ការថយម៉ោងមិនបើកសោមុនពេល។
+- **A1063 · ទូរស័ព្ទ ២ កែលុយថ្ងៃចាស់ដដែលក្នុងវិនាទីតែមួយ ➜ សរុបខែខុសពីថ្ងៃ (Low · លុយ · backend ទាំង ២)** ៖ ក បូក 6.89 លើថ្ងៃនៃខែដែលគ្មានលុយ ហើយ ខ ដក 6.81 ចំពេលអេក្រង់ ខ ឃើញថ្ងៃថ្មី តែខែនៅចាស់ ➜ ការដកលើខែជាប់ 0 ➜ ថ្ងៃ 0.08 · ខែ 6.89។ App ប្រាប់ «មិនទាន់រក្សាទុកពេញលេញ» រួចហើយ តែគ្មានផ្លូវកែខែ។ Firebase ៖ អានថ្ងៃពី Server តែអានខែពី listener។ Supabase ៖ ថ្ងៃរបស់ ក ទៅដល់មុនខែរបស់វា។
+  - **កែ** ៖ Firebase ៖ ការកែដែលជាប់ 0 ផ្ញើតែពេលការអានពីរដងជាប់គ្នាឲ្យផែនការដូចគ្នា។ Supabase ៖ `settleManualMonth()` តម្រឹមខែម្តងទៀតក្រោយ ១.៥ និង ៤ វិនាទី។ ការកែធម្មតាមិនហៅ Server បន្ថែម។
+  - **រកឃើញដោយ** ថ្ងៃចៃដន្យ (Firebase seed `21176`)។ អ្នកយាម ៖ `tools/audit-tools/zoew/tests/manual-adjust-two-phones.test.ts` (ធ្លាក់លើកូដចាស់ទាំង ២ backend)។
 - **នៅបើក** ៖ ផ្លូវស្កេន v1 ក្នុង `addOrUpdateEntry()` គ្មានអ្នកហៅ (គ្រប់ `preparePendingScan()` ប្រើ version 2)។ ការដកវាត្រូវលុបអ្នកយាមលុយចាស់ (`ledger-failed-apply-revert-test` …) ➜ ទុករហូតម្ចាស់សម្រេច។
 
 ### 2026-12-30 · Audit លុយ barcode និងធុងសំរាម ៖ ទូរស័ព្ទដែលដាច់កណ្តាលទី ហើយត្រឡប់មកយឺត (ZoeW 2.50.330 · A1041–A1051)
@@ -2743,6 +2747,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/manual-adjust-number-browser.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/manual-adjust-old-month.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/manual-adjust-single-flight.test.ts` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ |
+| `tools/audit-tools/zoew/tests/manual-adjust-two-phones.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/merge-into-deleted-item.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/meta-checker-modules.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/migration-registry-union.test.ts` | — | ផ្នែក ៩ |

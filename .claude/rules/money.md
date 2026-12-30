@@ -164,10 +164,12 @@ Path, reason, flags and money behavior are defined only in the scenario table ab
 
 - `ledgerAppliedDelta(before, after)` is the single revert basis — revert the applied delta.
 - Verdict `null` = not applied: `ledgerServerVerdict(serverPromise)` (rejection or `committed: false`) ➜
-  `{cod:0,dod:0,count:0}` (an `unknown` rejection, read or unread, adds `unknown: true` ➜ same arithmetic, never `ok`). In-memory revert is idempotent
-  (`ledgerMemoryCompensationClaimed`) in both orders.
-- Server-side revert waits for the server verdict: `commitDailyRevenueDelta` / `commitMonthlyRevenueDelta` capture
-  `serverBefore`/`serverAfter` inside the transaction.
+  `{cod:0,dod:0,count:0}` (an `unknown` rejection, read or unread, adds `unknown: true` ➜ same arithmetic, never `ok`).
+- Memory goes back in one place: the failure path of the commit itself (`revertLedgerRecordInMemory()` · original session · same record
+  object) ⛔ a caller never reverts it again.
+- A corrective server write starts from what the server reported: `commitDailyRevenueDelta` / `commitMonthlyRevenueDelta` capture
+  `serverBefore`/`serverAfter` inside the transaction; `correctRevenueLedgerToActual()` waits for both verdicts, writes only the
+  difference and stays `pending` while one is unknown.
 - Every stats-node write clamps before returning (day · month · pickup). `ZoeErrors.capture('… clamped to 0')` is not a
   clamp. `pickedUpPhones/$phoneKey` requires `> 0` ➜ delete keys reaching 0.
 - Keep the reverse: `50 - 12.5` writes exactly `37.5`.

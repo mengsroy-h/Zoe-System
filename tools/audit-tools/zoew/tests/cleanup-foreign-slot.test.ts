@@ -9,7 +9,7 @@ import { deleteSingleItem } from '../../../../ZoeW/src/features/entry-ops';
 import { dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
 import { ABANDON_AGE_MS, TWO_HOURS_MS } from '../../../../ZoeW/src/domain/time-limits';
 
-// ⛔ «បញ្ចូលទៅក្នុងធាតុដែលបាត់» (`mergeBarcodeIntoHistoryItem()` ៖ server ឃើញ null ➜ ធាតុថ្មីក្រោម id ចាស់) បង្កើត history/<id> ម្តងទៀត
+// ⛔ «បញ្ចូលទៅក្នុងធាតុដែលបាត់» (`stagedScanRow()` ៖ server ឃើញ null ➜ ធាតុថ្មីក្រោម id ចាស់) បង្កើត history/<id> ម្តងទៀត
 //    ខណៈ trash/<id> នៅកាន់ច្បាប់ចម្លងនៃជីវិតមុន (លុប · ត្រឡប់ · យករួច) ➜ slot របស់ id នោះមិនទំនេរ ហើយម្ចាស់វាមិនមែនជាការ claim ដដែលទេ
 //    (barcode ខុសគ្នាទាំងស្រុង)។ ការសម្អាតមិនត្រូវបោះ barcode ដែល claim ចោល (មិននៅប្រវត្តិ · មិននៅធុងសំរាម · មិនដកលុយ) ហើយការលុបមិនត្រូវ
 //    សរសេរជាន់ច្បាប់ចម្លងចាស់ទេ។

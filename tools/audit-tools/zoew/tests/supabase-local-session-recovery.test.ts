@@ -2,7 +2,7 @@ import { webcrypto } from 'node:crypto';
 import { pickupResetAttemptId, pickupResetBoundReceipt, pickupResetCasOf, pickupResetReceiptMatches } from '../../../../ZoeW/src/domain/pickup-reset-proof';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createSupabaseSdk, docsCacheScope } from '../../../../ZoeW/src/services/supabase-sdk';
-import { LEDGER_COMPANION_RULES, ledgerDeltaCompanion, ledgerDeltaIntent, ledgerOpRing, ledgerTagged } from '../../../../ZoeW/src/domain/ledger';
+import { LEDGER_JOURNAL_RULES, ledgerDeltaIntent, ledgerOpRing, ledgerTagged } from '../../../../ZoeW/src/domain/ledger';
 import { SbNetworkError } from '../../../../ZoeW/src/services/supabase-rtdb';
 import { createLocalWriteJournal } from '../../../../ZoeW/src/services/write-journal';
 import { withConnectionOwnership, connectionFlowSnapshot } from '../../../../ZoeW/src/services/connection-flow';
@@ -111,7 +111,7 @@ function fixture() {
         const sdk = withConnectionOwnership(createSupabaseSdk((() => transport) as any, {
             onListenerError: (e: any) => errors.push(String(e.message || e)), onTenantChanged() {},
             onAccountBlocked() {}, docsCache: null, writeJournal: journal,
-            ledgerCompanion: LEDGER_COMPANION_RULES,
+            ledgerJournal: LEDGER_JOURNAL_RULES,
             pickupReset: { cas: pickupResetCasOf, receiptMatches: pickupResetReceiptMatches, boundReceipt: async (...args: any[]) => {
                 if (beforeHash) await beforeHash();
                 return (pickupResetBoundReceipt as any)(...args);
@@ -293,14 +293,14 @@ it('an old response after explicit re-login cannot erase the original unknown jo
     expect(f.journal.list(scope, TOPIC)).toEqual([]); expect(f.effects).toEqual([operationId]);
 });
 
-it('logout defers a real uncertain revenue-companion journal and its financial follow-up until accepted re-login', async () => {
+it('logout defers a real uncertain manual ledger delta and its financial follow-up until accepted re-login', async () => {
     const f = fixture(), day = '2026-11-14', ledgerPath = 'zoew_daily_revenue_cod_dod/' + day;
     f.seed(ledgerPath, { codDollar: 40, dodDollar: 0, totalCount: 2 });
     f.seed('zoew_scan_history_cod_dod/item1', { id: 'item1', phone: '012000111', scanDate: day,
         barcodes: [{ code: 'B1', cod: 15, dod: 0, isClosed: false, createdAt: 1 }] });
     const first = f.open('original');
     await until(() => first.db.isReady() && !!first.auth.currentUser);
-    const intent = { ...ledgerDeltaIntent('daily', day, 5, 0, 0, ledgerDeltaCompanion('item1', 'B1', 15, 0, 10, 0, 1)), token: 'op_logout_companion' };
+    const intent = { ...ledgerDeltaIntent('daily', day, 5, 0, 0), token: 'op_logout_delta1' };
     const updater = Object.assign((value: any) => ledgerTagged({ ...value, codDollar: value.codDollar + 5 }, intent.token, ledgerOpRing(value, intent.token)),
         { connectionIntent: intent });
     f.failWrites(new SbNetworkError('synthetic commit outcome unavailable'));
@@ -308,7 +308,7 @@ it('logout defers a real uncertain revenue-companion journal and its financial f
     const scope = docsCacheScope(first.app, UID)!;
     await until(() => f.journal.list(scope, TOPIC).some(row => row.uncertain === true));
     const original = structuredClone(f.journal.list(scope, TOPIC)[0]);
-    expect(original.intent).toMatchObject({ kind: 'revenue-delta', companion: { code: 'B1' }, token: intent.token });
+    expect(original.intent).toMatchObject({ kind: 'revenue-delta', token: intent.token });
     expect(f.effects).toEqual([]);
     expect(localLogoutIntent.note(loginBackendScope(), UID)).toBe(true);
     firebaseState.authUnsubscribe?.(); firebaseState.authUnsubscribe = null;
@@ -322,7 +322,7 @@ it('logout defers a real uncertain revenue-companion journal and its financial f
     await until(() => f.journal.list(scope, TOPIC).length === 0);
     expect(f.effects).toHaveLength(1); expect(f.sent).toHaveLength(1);
     expect(f.sent[0]).toMatchObject({ locallyBlocked: false, accepted: true });
-    expect(f.sent[0].operationId).not.toBe(original.opId);
+    expect(f.sent[0].operationId).toBe(original.opId);
     expect(f.values.get(ledgerPath)).toMatchObject({ codDollar: 45, dodDollar: 0, totalCount: 2 });
     await second.db.retryWriteRecovery(); await turn();
     expect(f.effects).toHaveLength(1); expect(f.values.get(ledgerPath).codDollar).toBe(45);

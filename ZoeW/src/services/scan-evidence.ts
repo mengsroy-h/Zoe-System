@@ -30,7 +30,7 @@ const textOf = (value: unknown, max: number) => typeof value === 'string' && val
 const failure = (message: string, reason?: 'unresolved') => Object.assign(new Error(message), { code: 'scan_evidence_unavailable', noRetry: true, ...(reason ? { reason } : {}) });
 const epochOf = (value: unknown) => Number.isSafeInteger(value) && Number(value) >= 0 && Number(value) <= 9007199254740990;
 
-export function createScanEvidenceJournal(storage: Storage | null | undefined, version: 1 | 2 = 1) {
+export function createScanEvidenceJournal(storage: Storage | null | undefined, version: 1 | 2 = 2) {
     const prefix = version === 2 ? SCAN_EVIDENCE_V2_PREFIX : SCAN_EVIDENCE_PREFIX;
     const scopePrefix = (scope: string) => {
         if (!textOf(scope, 2048)) throw failure('Scan evidence scope unavailable');

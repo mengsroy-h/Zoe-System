@@ -91,9 +91,9 @@ const REQUIRED_FNS = [
     'generateUniqueId', 'safeStoreGet', 'safeStoreSet', 'safeStoreRemove',
     'ledgerNumber', 'ledgerAppliedDelta', 'ledgerDeltaWithClamp', 'revertLedgerRecordInMemory',
     'applyLedgerBucketDelta', 'commitRevenueBucketDelta',
-    'ledgerZeroDelta', 'ledgerRejectionVerdict', 'ledgerMarkUnknown', 'ledgerServerVerdict', 'ledgerMemoryCompensationClaimed', 'alignMonthlyLedgerToDaily', 'revertLedgerBucketOnServer', 'revertRevenueLedgerDelta', 'correctRevenueLedgerToActual',
+    'ledgerZeroDelta', 'ledgerRejectionVerdict', 'ledgerMarkUnknown', 'ledgerServerVerdict', 'alignMonthlyLedgerToDaily', 'correctRevenueLedgerToActual',
     'addRevenueToDailyAndMonthlyRecord', 'runLedgerTransaction', 'ledgerDedOf', 'ledgerDedValue', 'ledgerCarryDed', 'ledgerLatestMonths', 'ledgerMonthTrimmed', 'captureLedgerSession', 'commitDailyRevenueDelta', 'commitMonthlyRevenueDelta',
-    'ledgerTokenSeen', 'ledgerRecordTokens', 'ledgerTotalsOf', 'ledgerOpRingOf', 'ledgerOpRing', 'ledgerOpWitness', 'ledgerTagged', 'ledgerDeltaIntent', 'ledgerDeltaCompanion', 'ledgerCompanionState',
+    'ledgerTokenSeen', 'ledgerRecordTokens', 'ledgerTotalsOf', 'ledgerOpRingOf', 'ledgerOpRing', 'ledgerOpWitness', 'ledgerTagged', 'ledgerDeltaIntent',
     'barcodeRegistryKey', 'pickupBarcodeKey', 'pickupSetSize', 'tallyPickupPhones',
     'pickupSetFromRecord', 'buildPickupRecordFromSet', 'applyPickupMarksToSet',
     'applyPickupMarksInMemory', 'commitPickupMarks', 'notePickupKeyAdds', 'markPickupBarcodes', 'revertPickupMarks', 'reapplyPickupMarks', 'getFormattedDate'
@@ -384,9 +384,6 @@ function makeSandbox(seed) {
         + fnSrc.ledgerRejectionVerdict + '\n'
         + fnSrc.ledgerMarkUnknown + '\n'
         + fnSrc.ledgerServerVerdict + '\n'
-        + fnSrc.ledgerMemoryCompensationClaimed + '\n'
-        + fnSrc.revertLedgerBucketOnServer + '\n'
-        + fnSrc.revertRevenueLedgerDelta + '\n'
         + fnSrc.correctRevenueLedgerToActual + '\n'
         + fnSrc.addRevenueToDailyAndMonthlyRecord + '\n'
         + (SRC.match(/^\s*const LEDGER_OP_RING_MAX\s*=\s*[^;]+;/m) || [''])[0].trim() + '\n'
@@ -398,8 +395,6 @@ function makeSandbox(seed) {
         + fnSrc.ledgerOpWitness + '\n'
         + fnSrc.ledgerTagged + '\n'
         + fnSrc.ledgerDeltaIntent + '\n'
-        + fnSrc.ledgerDeltaCompanion + '\n'
-        + fnSrc.ledgerCompanionState + '\n'
         + fnSrc.runLedgerTransaction + '\n'
         + fnSrc.ledgerDedOf + '\n'
         + fnSrc.ledgerDedValue + '\n'

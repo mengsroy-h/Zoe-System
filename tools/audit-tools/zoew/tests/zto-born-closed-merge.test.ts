@@ -13,8 +13,6 @@ import { dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/
 import { cleanupInFlight } from '../../../../ZoeW/src/domain/cleanup';
 import { clearCustomerDataTableCache } from '../../../../ZoeW/src/features/customer-table';
 import { addOrUpdateEntry } from '../../../../ZoeW/src/features/scan-action';
-import { preparePendingScan, notePendingScan } from '../../../../ZoeW/src/services/scan-pending';
-import { claimBarcodeInRegistry } from '../../../../ZoeW/src/domain/registry';
 import { clearZtoPickupStatusStore } from '../../../../ZoeW/src/features/zto-status';
 
 const HISTORY = 'zoew_scan_history_cod_dod';
@@ -229,26 +227,6 @@ describe('ZTO-4 ៖ ជួរ born-closed របស់អតិថិជនដ�
         const bornClosed = live().find((item: any) => item.id !== id);
         expect(bornClosed.barcodes.map((b: any) => [b.code, b.isClosed])).toEqual([['ZTB0000032', true]]);
         expect(getPath('zoew_daily_revenue_cod_dod/' + dayKey)).toMatchObject({ codDollar: 15, dodDollar: 0, totalCount: 2 });
-    });
-
-    it('legacy v1 handle៖ server បើកជួរវិញ ➜ mixed merge មិនបិទ sibling ដែលបើក', async () => {
-        expect(await addOrUpdateEntry('ZTB0000041', PHONE, 10, 0, 'N/A', D, D + H)).toBe(true);
-        const id = live()[0].id;
-        const server = getPath(HISTORY + '/' + id);
-        server.isClosed = false; delete server.closedAt;
-        server.barcodes[0].isClosed = false; delete server.barcodes[0].closedAt;
-        setPath(HISTORY + '/' + id, server);
-        const handle = preparePendingScan('ZTB0000042', 5, 0, D + 60000, 'direct', 1);
-        expect(handle.record.v).not.toBe(2);
-        notePendingScan(handle, 'claim-pending');
-        expect(await claimBarcodeInRegistry('ZTB0000042', handle)).toBe('claimed');
-        notePendingScan(handle, 'claimed');
-        expect(await addOrUpdateEntry('ZTB0000042', PHONE, 5, 0, 'N/A', D + 60000, D + 2 * H, handle)).toBe(true);
-        await settle();
-        const merged = getPath(HISTORY + '/' + id);
-        expect(merged.barcodes.map((b: any) => [b.code, b.isClosed])).toEqual([['ZTB0000041', false], ['ZTB0000042', true]]);
-        expect(merged.isClosed).toBe(false);
-        expect(merged.closedAt).toBeUndefined();
     });
 
 });

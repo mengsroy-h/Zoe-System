@@ -13,7 +13,7 @@ const APPS = ['ZoeW'];
 
 const MEMORY_ARRAYS = ['scanHistory', 'deletedItems'];
 
-const HISTORY_SINKS = ['saveSingleHistoryItemToFirebase', 'claimCleanupTrashSlot'];
+const HISTORY_SINKS = ['claimCleanupTrashSlot'];
 
 const WRITE_PATHS = ['zoew_scan_history_cod_dod', 'zoew_recently_deleted_cod_dod'];
 
@@ -211,7 +211,7 @@ APPS.forEach((app) => {
 // ប្តូរឈ្មោះឯកសារ · ការផ្លាស់កូដទៅឯកសារថ្មី · ឬ override ថត ដែលខុស នឹង
 // ធ្វើឲ្យវាបៃតង **ខណៈវាមិនបានពិនិត្យអ្វីសោះ**។
 // មើល `checker-coverage.js` — វាភ្ជាប់ថតទទេចូល checker នេះ រួចអះអាងថាវាធ្លាក់។
-const MIN_WRITE_SITES = 8;
+const MIN_WRITE_SITES = 7;
 if (checked < MIN_WRITE_SITES || refsSeen < WRITE_PATHS.length) {
     console.log('  FAIL  ជាន់អប្បបរមា៖ រំពឹង >= ' + MIN_WRITE_SITES + ' កន្លែងសរសេរ និង ref ' + WRITE_PATHS.length + ' តែឃើញ ' + checked + ' និង ' + refsSeen
         + ' — checker នេះមិនបានឃើញកូដទេ (ឯកសារបាត់ ឬឈ្មោះ function ប្តូរ)');

@@ -170,11 +170,6 @@ function buildRunner(appFile) {
             };
             return { scanDate: d, daily: applied, monthly: applied, dailyServer: Promise.resolve(applied), monthlyServer: Promise.resolve(applied) };
         }
-        function revertRevenueLedgerDelta(applied) {
-            if (!applied || !applied.daily) return null;
-            addRevenueToDailyAndMonthlyRecord(applied.scanDate, -applied.daily.cod, -applied.daily.dod, -applied.daily.count);
-            return applied;
-        }
         var stats = { cod: 0, dod: 0, count: 0 };
     `;
 
@@ -286,7 +281,7 @@ for (const app of ['ZoeW']) {
     // ---------- ⛔ ប៊ូតុងលុបដោយដៃ ៖ មិនត្រូវប៉ះលុយសោះ (រចនាសម្ព័ន្ធ) ----------
     console.log('\n-- ⛔ លុបដោយដៃ / លុបទាំងអស់ ៖ គ្មានការសរសេរលុយក្នុង function ទាំងមូល --');
     const REVENUE_SINKS = [
-        'applyLedgerBucketDelta', 'commitRevenueBucketDelta', 'ledgerZeroDelta', 'ledgerRejectionVerdict', 'ledgerMarkUnknown', 'ledgerServerVerdict', 'ledgerMemoryCompensationClaimed', 'revertLedgerBucketOnServer', 'revertRevenueLedgerDelta', 'correctRevenueLedgerToActual', 'addRevenueToDailyAndMonthlyRecord',
+        'applyLedgerBucketDelta', 'commitRevenueBucketDelta', 'ledgerZeroDelta', 'ledgerRejectionVerdict', 'ledgerMarkUnknown', 'ledgerServerVerdict', 'correctRevenueLedgerToActual', 'addRevenueToDailyAndMonthlyRecord',
         'appendRestoreRevenueIncrements',
         'zoew_daily_revenue_cod_dod',
         'zoew_monthly_revenue_cod_dod'

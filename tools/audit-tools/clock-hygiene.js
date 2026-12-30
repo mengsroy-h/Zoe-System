@@ -143,7 +143,7 @@ const LOCAL_CLOCK_OK = {
         attachInfoListeners: 'ត្រាពេលដែល `.info/connected` ក្លាយជា true (round trip ថ្មី) — local វាស់តាម `elapsedSince()` · មិនប៉ះ retention ឬលុយ',
         createJournalRpc: 'adapter Supabase ៖ RTT របស់ RPC (t0/t1 ➜ offset នាឡិកា server ដូច `.info/serverTimeOffset` ៖ ត្រង់នេះជាអ្នកផ្តល់ getServerNow() មិនមែនអ្នកប្រើ) · ត្រា `queuedAt` របស់ជួរ journal — local សុទ្ធសាធ មិនប៉ះ retention ឬលុយ',
         createPurgeRpc: 'adapter Supabase ៖ RTT របស់ RPC លុបអចិន្ត្រៃយ៍ (ដូច `createJournalRpc`) — local សុទ្ធសាធ មិនសម្រេច retention',
-        createCompanionRows: 'ត្រា `queuedAt` របស់ជួរ journal ដៃគូ — local សុទ្ធសាធ មិនប៉ះ retention ឬលុយ',
+        createLedgerRows: 'ត្រា `queuedAt` របស់ជួរ journal នៃការកែលុយដោយដៃ — local សុទ្ធសាធ មិនប៉ះ retention ឬលុយ',
         createWriteQueue: 'ត្រា `queuedAt` របស់ជួរ journal ដែលរង់ចាំ recovery — local សុទ្ធសាធ មិនប៉ះ retention ឬលុយ',
         generateUniqueId: 'salt នៃ id — មិនមែនការសម្រេច retention',
         syncZtoFinalMarks: 'ត្រាពេលបរាជ័យ/rules បដិសេធ នៃការកត់ Sign · ត្រឡប់ ZTO លើ barcode (`ztoFinalFailedAt` · `ztoFinalRefusedAt`) — គម្លាតសាកម្តងទៀត local វាស់តាម `elapsedSince()` (ថយក្រោយ ➜ Infinity ➜ សាកម្តងទៀត) · តម្លៃដែលសរសេរទៅ server (`ztoSignedAt`) មកពី `getServerNow()` · មិនប៉ះ retention ឬលុយ',

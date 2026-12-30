@@ -66,7 +66,7 @@ function scanEvidenceRuntime(root, src) {
         return view;
     });
     const names = ['createScanEvidenceJournal', 'pendingScanScope', 'preparePendingScan', 'pendingScanIsCurrent', 'pendingScanIsLive',
-        'notePendingScan', 'releasePendingScan', 'releasePendingScanAfter', 'finishPendingScan', 'settlePendingScanRelease', 'settlePendingScanClaim', 'warnPendingScans', 'scanEvidenceRefusalText'];
+        'notePendingScan', 'releasePendingScan', 'releasePendingScanAfter', 'finishPendingScan', 'warnPendingScans', 'scanEvidenceRefusalText'];
     return leafRuntime(src) + '\nconst {' + names.join(',') + '} = (() => {\n' + parts.join('\n')
         + '\nreturn {' + names.join(',') + '};\n})();';
 }

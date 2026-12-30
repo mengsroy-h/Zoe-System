@@ -14,7 +14,7 @@ export { SB_DOCS_CACHE_FIRST_SAVE_MS, SB_DOCS_CACHE_LOAD_MAX_MS, SB_DOCS_CACHE_M
 import { createRealtimeLink } from './supabase-realtime-link';
 export { SB_REALTIME_RETRY_STEPS_MS, SB_SELF_ECHO_GRACE_MS } from './supabase-realtime-link';
 import { createBatchRpc } from './supabase-batch-rpc';
-import { createCompanionRows } from './supabase-companion';
+import { createLedgerRows } from './supabase-ledger-rows';
 import { attachDbReads } from './supabase-db-reads';
 import { attachDbRecovery, attachDbSession } from './supabase-db-session';
 import { attachDbWrites } from './supabase-db-writes';
@@ -34,8 +34,7 @@ import type { TransactionUpdater } from './supabase-transaction';
 import type { PendingWrite, SbNode, SupabaseDatabase, SupabaseDatabaseOptions, SupabaseHooks, SupabaseReference, SupabaseRules, SupabaseTransport } from './supabase-types';
 
 function checkedRules(opt: SupabaseDatabaseOptions) {
-    const ledgerRules = opt.ledgerCompanion && typeof opt.ledgerCompanion.state === 'function' && typeof opt.ledgerCompanion.witness === 'function'
-        && typeof opt.ledgerCompanion.update === 'function' ? opt.ledgerCompanion : null;
+    const ledgerRules = opt.ledgerJournal || null;
     const purgeRules = opt.registryPurge && typeof opt.registryPurge.intent === 'function' && typeof opt.registryPurge.hash === 'function'
         ? opt.registryPurge : null;
     const pickupResetRules = opt.pickupReset && typeof opt.pickupReset.boundReceipt === 'function'
@@ -64,7 +63,7 @@ export function createSupabaseDatabase(transport: SupabaseTransport, hooks: Supa
     const slot = createWriteSlot((epoch) => !live.closed && epoch === live.sessionEpoch, () => new SbNetworkError('local session closed', true));
     const realtime = createRealtimeLink(transport, live, requestSync, () => sync.schedulePoll());
     const cache = createDocsCacheLink(opt, Object.assign(live, { server: docs.server }));
-    const rows = createCompanionRows(db, hooks, writeJournal, ledgerRules, docs.serverValueAt);
+    const rows = createLedgerRows(db, hooks, writeJournal, ledgerRules, docs.serverValueAt);
     const rpc = createJournalRpc(live, transport, hooks, writeJournal, rpcTimeoutMs, { ...rows, ...clock, ...slot, ...wait, ...realtime });
     const purge = createPurgeRpc(live, writeJournal, purgeRules, { ...clock, ...wait, rpc });
     const sync = createSync(live, transport, hooks, { rpcTimeoutMs, retrySteps, pollFallbackMs, pullPage },
@@ -98,7 +97,7 @@ export function createSupabaseDatabase(transport: SupabaseTransport, hooks: Supa
     const recoveryTools = { ...wait, ...queue, ...locks, ...purge, ...clock, ...rows, ...sync, hooks, writeJournal, purgeRules, rpc };
     const transactionTools = {
         ...queue, ...wait, ...rows, ...locks, ...sync, ...docs, ...clock, db, hooks, writeJournal, ledgerRules, retrySteps, pending, rpc, assertWritable, rpcFailureToError,
-        requireCompanionRetry: recovery.requireRetry,
+        requireLedgerRetry: recovery.requireRetry,
         putDocFromConflict: (path: string[], value: SbNode) => {
             if (path.length !== 2) return;
             const entry = docs.server.get(path[0])?.get(path[1]);

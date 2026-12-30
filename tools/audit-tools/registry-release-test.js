@@ -1,7 +1,7 @@
 // ⛔ ថ្នាក់កំហុស៖ **ការដោះ barcode ចេញពី `zoew_barcode_registry` ដែលធ្លាក់
 // ដោយស្ងាត់ ➜ barcode នោះស្កេនចូលមិនបានទៀត *ជារៀងរហូត*។**
 //
-// `claimBarcodeInRegistry()` ត្រឡប់ `'taken'` ពេលកូនសោមានក្នុង registry ➜
+// `claimScanOperation()` ត្រឡប់ `'taken'` ពេលកូនសោមានក្នុង registry ➜
 // `confirmPhone()` បដិសេធការស្កេនដោយសារ «ត្រូវបានបញ្ចូលរួចហើយ»។ ដូច្នេះ
 // កូនសោដែល **គ្មានម្ចាស់** (កញ្ចប់ត្រូវលុបជាអចិន្ត្រៃយ៍រួច ឬការរក្សាទុក
 // ធ្លាក់រួច rollback) ជា **អន្ទាក់ស្ថាពរ** ៖ អ្នកប្រើឃើញសារថាកញ្ចប់មាន
@@ -64,7 +64,7 @@ function sliceFn(name) {
 console.log('\n=== ០. ជាន់អប្បបរមា ===');
 ok('ZoeW/src/** មិនទទេ (>= 4000 បន្ទាត់)', SRC.split('\n').length >= 4000, SRC.split('\n').length);
 const releaseCallSites = (SRC.match(/releaseBarcodesInRegistry\(/g) || []).length;
-ok('ឃើញកន្លែងហៅ releaseBarcodesInRegistry >= 4', releaseCallSites >= 4, releaseCallSites);
+ok('ឃើញ releaseBarcodesInRegistry និងកន្លែងហៅរបស់វា (ការនាំចូលពី ZTO)', releaseCallSites >= 2, releaseCallSites);
 
 const REQUIRED = ['canonicalBarcodeRegistryKey', 'barcodeRegistryKey', 'releaseBarcodesInRegistry', 'releaseRegistryKeys',
     'queueRegistryReleaseRetry', 'flushPendingRegistryReleases', 'retryAsync',

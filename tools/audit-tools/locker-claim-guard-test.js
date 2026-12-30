@@ -281,7 +281,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
             && guarded(expression('currentItem && (currentItem.clearClaim || rowOperationActive(currentItem))'))
             && !guarded(expression('!currentItem.clearClaim'))
             && !guarded(expression('isActiveClearHistoryClaim(currentItem.clearClaim)')));
-        ok('ជាន់អប្បបរមា ៖ ផ្លូវសរសេរដែលប្រើលំនាំដដែល >= ៨', peers >= 8, peers);
+        ok('ជាន់អប្បបរមា ៖ ផ្លូវសរសេរដែលប្រើលំនាំដដែល >= ៧', peers >= 7, peers);
     }
 
     // ── ５. ទិសផ្ទុយ ៖ ការស្តារ **មិនត្រូវ** ទប់ការកំណត់ Locker ──────────────

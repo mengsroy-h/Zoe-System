@@ -5,13 +5,13 @@ import { sbLedgerIntent, sbPlainCasRow, sbReplayRefusalProvesUnsent } from './su
 import { writeSlotPriority } from './supabase-write-slot';
 import type { createWriteSlot } from './supabase-write-slot';
 import type { createServerClock } from './supabase-server-clock';
-import type { CompanionRows } from './supabase-companion';
+import type { LedgerRows } from './supabase-ledger-rows';
 import type { LiveState } from './supabase-live';
 import type { SupabaseHooks, SupabaseRpc, SupabaseRules, SupabaseTransport } from './supabase-types';
 import type { WriteJournalIntent, WriteJournalRow } from './write-journal';
 import { isRecord, must } from '../core/check';
 
-export type JournalRpcTools = Pick<CompanionRows, 'soleDeltaRow' | 'unsentRow'>
+export type JournalRpcTools = Pick<LedgerRows, 'soleDeltaRow' | 'unsentRow'>
     & Pick<ReturnType<typeof createServerClock>, 'noteServerTime' | 'serverNowSeen'>
     & Pick<ReturnType<typeof createWriteSlot>, 'acquireWriteSlot'>
     & { writeSessionWitness: () => () => boolean; flushDeferredSync: () => void };

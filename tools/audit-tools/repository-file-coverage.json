@@ -3268,7 +3268,7 @@
     "tools/audit-tools/zoew/tests/ledger-op-ring.test.ts": {
       "policy": "zoew-self-verification"
     },
-    "tools/audit-tools/zoew/tests/ledger-replay-companion.test.ts": {
+    "tools/audit-tools/zoew/tests/ledger-replay.test.ts": {
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/leftover-timers.test.ts": {
@@ -4066,10 +4066,10 @@
     "tools/audit-tools/zoew/tests/supabase-journal-recovery.test.ts": {
       "policy": "zoew-self-verification"
     },
-    "tools/audit-tools/zoew/tests/supabase-ledger-replay-companion.test.ts": {
+    "tools/audit-tools/zoew/tests/supabase-ledger-replay.test.ts": {
       "policy": "zoew-self-verification"
     },
-    "tools/audit-tools/zoew/tests/supabase-companion-ring-evicted.test.ts": {
+    "tools/audit-tools/zoew/tests/supabase-ledger-ring-evicted.test.ts": {
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/supabase-live-op-retention.test.ts": {
@@ -6977,7 +6977,7 @@
     "ZoeW/src/ui/money-text.ts": {
       "policy": "zoew-app"
     },
-    "ZoeW/src/services/supabase-companion.ts": {
+    "ZoeW/src/services/supabase-ledger-rows.ts": {
       "policy": "zoew-supabase-adapter"
     },
     "ZoeW/src/services/supabase-db-reads.ts": {

@@ -6,18 +6,12 @@ const { moduleRuntime } = require('./react-view');
 const unexpectedErrors = [];
 const auditConsole = { ...console, error: (...args) => unexpectedErrors.push(args.map(String).join(' ')) };
 
-// ⛔ **stub ledger ត្រូវស៊ីនឹងកិច្ចសន្យាពិត។** `addRevenueToDailyAndMonthlyRecord()`
-// ពិត clamp ត្រឹម 0 ហើយ **ត្រឡប់ delta ដែលអនុវត្តពិត** ដែល
-// `revertRevenueLedgerDelta()` ត្រូវការ។ stub ដែលត្រឡប់ `undefined` ឬលទ្ធផល
-// របស់ `.push()` (ជា *លេខ*) ធ្វើឲ្យផ្លូវដកវិញក្លាយជា **no-op ស្ងាត់** ➜
-// checker បៃតងខណៈវាមើលមិនឃើញការដកវិញសោះ (វាស់បាន 2026-09-03)។
-// ជាគូ ៖ ការអនុវត្ត និងការដកវិញត្រូវចែក ledger **តែមួយ** បើមិនដូច្នេះ
-// ការដកវិញមិនប៉ះអ្វីដែលការអនុវត្តបានធ្វើទេ ➜ ការវាស់ក្លាយជាការក្លែង។
+// ⛔ **stub ledger ត្រូវស៊ីនឹងកិច្ចសន្យាពិត។** `addRevenueToDailyAndMonthlyRecord()` ពិត clamp ត្រឹម 0 ហើយ **ត្រឡប់ delta
+// ដែលអនុវត្តពិត**។ stub ដែលត្រឡប់ `undefined` ឬលទ្ធផលរបស់ `.push()` (ជា *លេខ*) ធ្វើឲ្យ checker បៃតងដោយមិនវាស់អ្វីសោះ។
 function ledgerStubEntries(onEntry) {
     const s = makeLedgerStub(onEntry);
     return {
-        addRevenueToDailyAndMonthlyRecord: s.add,
-        revertRevenueLedgerDelta: s.revert
+        addRevenueToDailyAndMonthlyRecord: s.add
     };
 }
 
@@ -40,13 +34,6 @@ function makeLedgerStub(onEntry) {
         };
         return { scanDate: d, daily: applied, monthly: applied, dailyServer: Promise.resolve(applied), monthlyServer: Promise.resolve(applied) };
     };
-    const revert = function (applied) {
-        if (!applied || !applied.scanDate || !applied.daily) return null;
-        const dd = applied.daily;
-        if (!dd.cod && !dd.dod && !dd.count) return applied;
-        add(applied.scanDate, -dd.cod, -dd.dod, -dd.count);
-        return applied;
-    };
     const addPickup = function (d, key, cust, pkg) {
         return { scanDate: d, phoneKey: key || null, packages: parseFloat(pkg) || 0, customer: parseFloat(cust) || 0 };
     };
@@ -55,7 +42,7 @@ function makeLedgerStub(onEntry) {
         if (!applied.packages && !applied.customer) return applied;
         return applied;
     };
-    return { add: add, revert: revert, addPickup: addPickup, revertPickup: revertPickup, buckets: buckets };
+    return { add: add, addPickup: addPickup, revertPickup: revertPickup, buckets: buckets };
 }
 
 

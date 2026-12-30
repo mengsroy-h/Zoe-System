@@ -4,7 +4,7 @@ paths:
   - "firebase-database.rules.json"
   - "firebase-database.rules.min.json"
   - "ZoeKeyGen/firebase-database.rules.json"
-  - "ZoeW/src/services/{supabase-rtdb,supabase-sdk,supabase-transport,supabase-backend,supabase-types,supabase-config,supabase-docs-cache,supabase-write-slot,supabase-server-clock,supabase-docs-cache-link,supabase-realtime-link,supabase-batch-rpc,supabase-pickup-reset-rpc,supabase-transaction,supabase-write-recovery,supabase-companion,supabase-db-reads,supabase-db-session,supabase-db-writes,supabase-doc-view,supabase-journal-rpc,supabase-limits,supabase-node,supabase-wire,supabase-live,supabase-pull-apply,supabase-purge-rpc,supabase-refusals,supabase-rtdb-nodes,supabase-session-wait,supabase-sync-timers,supabase-sync,supabase-write-locks,supabase-write-outcome,supabase-write-queue,setup-lookup}.ts"
+  - "ZoeW/src/services/{supabase-rtdb,supabase-sdk,supabase-transport,supabase-backend,supabase-types,supabase-config,supabase-docs-cache,supabase-write-slot,supabase-server-clock,supabase-docs-cache-link,supabase-realtime-link,supabase-batch-rpc,supabase-pickup-reset-rpc,supabase-transaction,supabase-write-recovery,supabase-ledger-rows,supabase-db-reads,supabase-db-session,supabase-db-writes,supabase-doc-view,supabase-journal-rpc,supabase-limits,supabase-node,supabase-wire,supabase-live,supabase-pull-apply,supabase-purge-rpc,supabase-refusals,supabase-rtdb-nodes,supabase-session-wait,supabase-sync-timers,supabase-sync,supabase-write-locks,supabase-write-outcome,supabase-write-queue,setup-lookup}.ts"
   - "ZoeW/src/features/{account,shop-device,device-info,login-memory,password-memory,license-invitations}.ts"
   - "tools/supabase-migrate/**"
   - "tools/audit-tools/{supabase,reviewed}*"

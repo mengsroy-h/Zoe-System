@@ -75,7 +75,6 @@ const OLD_LONG: Record<string, string> = {
     'features/auto-lookup.ts › attemptAutoLookup': 'តំបន់ ZTO ចាក់សោ (`zto-lock`)',
     'features/barcode-ops.ts › applyBarcodeCloseChange': 'បិទ/បើក barcode មួយ',
     'features/entry-ops.ts › toggleCloseStatus': 'បិទ/បើកកញ្ចប់ទាំងមូល',
-    'features/scan-action.ts › addOrUpdateEntry': 'រក្សាទុកការស្កេន',
     'features/scan-queue.ts › importScanQueue': 'បញ្ចូលជួរស្កេន',
     'features/zto-list-sync.ts › fetchZtoPalmListAllPages': 'តំបន់ ZTO ចាក់សោ (`zto-lock`)',
     'features/zto-list-sync.ts › importZtoListRows': 'តំបន់ ZTO ចាក់សោ (`zto-lock`)',

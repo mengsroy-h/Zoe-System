@@ -10,6 +10,7 @@ import { PRICE_RESUME_GRACE_MS, priceOperationSeen, resumePriceOperations } from
 import { PRICE_PROTOCOL_V2_TAG } from '../../../../ZoeW/src/services/row-operation-lock';
 import { claimAndCleanupItem, cleanupInFlight, cleanupJournalLive, clearCleanupJournalEntry, readCleanupJournal, noteCleanupJournalEntry, resumeCleanupJournalEntry, runAutomaticCleanupRules, runAutomaticDeletedCleanup } from '../../../../ZoeW/src/domain/cleanup';
 import { claimBarcodeInRegistry, releaseBarcodesInRegistry } from '../../../../ZoeW/src/domain/registry';
+import { preparePendingScan } from '../../../../ZoeW/src/services/scan-pending';
 import { ledgerEventToken } from '../../../../ZoeW/src/domain/ledger';
 import { trashConsumptionOf } from '../../../../ZoeW/src/domain/trash-generation';
 import { pickupResetBoundReceipt, pickupResetCasOf, pickupResetReceiptMatches } from '../../../../ZoeW/src/domain/pickup-reset-proof';
@@ -381,7 +382,7 @@ const SCENARIOS: Scenario[] = [
     { name: 'ជួរ «📥» បញ្ចូលតាម RPC Supabase (importScanQueue ➜ zoe_scan_commit_v3)', prepare: () => seedScanQueue(true), run: () => runScanQueueImport(['Q3', 'Q4']) },
     { name: 'សម្អាត «យករួច» ជាក្រុមតាម RPC Supabase (runServerPickupCleanup ➜ zoe_pickup_cleanup_v1)', prepare: () => { (firebaseState.fb as any).__supabase = true; },
         run: () => runServerPickupCleanup(dataState.scanHistory.filter((item: any) => item.id === ID3)) },
-    { name: 'claim registry (claimBarcodeInRegistry)', run: () => claimBarcodeInRegistry('N2') },
+    { name: 'claim registry (claimBarcodeInRegistry)', run: () => claimBarcodeInRegistry('N2', preparePendingScan('N2', 1, 0)) },
     { name: 'ដោះ registry (releaseBarcodesInRegistry)', run: () => releaseBarcodesInRegistry(['C']) },
     { name: 'ភស្តុតាង ZTO (syncZtoFinalMarks)', prepare: () => { resetZtoFinalMarks(); ztoState.ztoFinalInFlight = false; setZtoPickupVerdict('F', true); }, run: () => syncZtoFinalMarks() },
     { name: 'ប្រភពកញ្ចប់ (saveBarcodeOrigins)', run: () => saveBarcodeOrigins([{ itemId: ID1, code: 'C', from: 'Shenzhen' }]) },

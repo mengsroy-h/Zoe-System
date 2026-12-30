@@ -75,10 +75,10 @@ const APP_FNS = ['appZoneParts', 'getZoneDateKey', 'getFormattedDate', 'elapsedS
     'generateUniqueId', 'retryAsync', 'cloneRestoreItem', 'prepareCleanupClaim', 'cleanupLockManager', 'beginCleanupOperation', 'releaseCleanupOperation', 'markCleanupJournalLive', 'releaseCleanupJournalLive', 'holdCleanupJournalLive', 'isActiveRestoreClaim',
     'recalcItemMoneyFromBarcodes', 'armLateCommit', 'notifyIfSlow', 'settleLockWithin',
     'ledgerNumber', 'ledgerZeroDelta', 'ledgerRejectionVerdict', 'ledgerMarkUnknown', 'ledgerServerVerdict', 'alignMonthlyLedgerToDaily', 'correctRevenueLedgerToActual',
-    'ledgerDeltaWithClamp', 'ledgerAppliedDelta', 'revertLedgerRecordInMemory', 'ledgerMemoryCompensationClaimed',
+    'ledgerDeltaWithClamp', 'ledgerAppliedDelta', 'revertLedgerRecordInMemory',
     'applyLedgerBucketDelta', 'commitRevenueBucketDelta', 'ledgerDedOf', 'ledgerDedValue', 'ledgerCarryDed', 'captureLedgerSession', 'commitDailyRevenueDelta', 'commitMonthlyRevenueDelta',
-    'addRevenueToDailyAndMonthlyRecord', 'revertRevenueLedgerDelta', 'restoreClaimedItemToScanHistory', 'runLedgerTransaction',
-    'ledgerOpRingOf', 'ledgerOpRing', 'ledgerOpWitness', 'ledgerTagged', 'ledgerDeltaIntent', 'ledgerDeltaCompanion', 'ledgerCompanionState',
+    'addRevenueToDailyAndMonthlyRecord', 'restoreClaimedItemToScanHistory', 'runLedgerTransaction',
+    'ledgerOpRingOf', 'ledgerOpRing', 'ledgerOpWitness', 'ledgerTagged', 'ledgerDeltaIntent',
     'noteCleanupJournalEntry', 'markCleanupJournalStage', 'clearCleanupJournalEntry',
     'readCleanupJournal', 'writeCleanupJournal', 'shopScope', 'liveShopScope', 'shopScopePending', 'cleanupJournalScope', 'cleanupJournalScopeMismatch',
     'resumeInterruptedCleanups', 'resumeCleanupJournalEntry', 'cleanupCollectedKept', 'cleanupDropsMirror', 'dropCleanupCollected', 'remarkCleanupCollectedKept', 'finishCleanupCollected', 'cleanupStoredOutcome', 'trashReasonDeducted', 'restorePendingCode', 'pickupCopyMarks', 'trashReasonOf', 'withCleanupEntryOwnership',
@@ -212,7 +212,7 @@ function makeRun(opts) {
         removeItem: (k) => { delete storage[k]; }
     };
     const toasts = [];
-    const box = { ztoState: { ztoTrashMode: { state: 'off', palmAt: 0, cookieAt: 0, failedAt: 0 }, ztoTrashModeWrote: { palmAt: 0, cookieAt: 0 } }, ZTO_TRASH_MODE_ACTIVE_MS: 7 * 24 * 60 * 60 * 1000, 
+    const box = { ztoState: { ztoTrashMode: { state: 'off', palmAt: 0, cookieAt: 0, failedAt: 0 }, ztoTrashModeWrote: { palmAt: 0, cookieAt: 0 } }, ZTO_TRASH_MODE_ACTIVE_MS: 7 * 24 * 60 * 60 * 1000,
         console: { log: () => {}, error: () => {}, warn: () => {} },
         Date: class extends Date { static now() { return NOW; } }, JSON, Math, Object, Set, Map, Array, String, Number, Boolean, Proxy, Reflect, URL, TypeError,
         parseFloat, parseInt, isNaN, isFinite, Promise, RegExp, Intl, Error, encodeURIComponent, decodeURIComponent,
@@ -845,36 +845,37 @@ function runTx(run, p, updaterSrc) {
         await settle(200);
     }
 
-    console.log('\n── ៥. ⛔⛔ registry barcode ៖ តម្លៃ `true` ថេរ ➜ «ស្មើតម្លៃដែលផ្ញើ» មិនមែនភស្តុតាងថាជារបស់យើង ──');
-    //    ការសរសេរ **true** ដដែលដោយអ្នកណាក៏បាន ➜ ការអាន server ដែលឃើញ `true` មិនអាចបែងចែក «យើងចាប់បាន» ពី
-    //    «barcode ចុះឈ្មោះរួចដោយកញ្ចប់ផ្សេង» ➜ `'claimed'` ក្លែងក្លាយ ➜ barcode ស្ទួន ➜ **COD បូក ២ ដង**
-    //    (ជាន់ទី ៤ ជាសាលក្រម server តែមួយ)។ ⛔ ច្បាប់ «ផ្ទៀងផ្ទាត់មិនបាន ≠ គ្មានស្ទួន» ➜ `'unknown'`។
-    const claim = async (run) => {
-        run.box.__verdict = null;
-        vm.runInContext('claimBarcodeInRegistry("ZT7788990011").then((v) => { __verdict = v; }, (e) => { __verdict = "throw:" + e.message; });', run.ctx);
+    console.log('\n── ៥. ⛔⛔ registry barcode ៖ មានតែសញ្ញាម្ចាស់របស់ការស្កេននេះទេ ដែលជាភស្តុតាង ──');
+    //    `claimScanOperation()` សរសេរម្ចាស់ `{v, intent, actorUid, birth}` ហើយផ្តល់ witness `scanRegistryOwned()` ឲ្យ wrapper។
+    //    កូនសោរបស់កញ្ចប់ផ្សេង (`true` ពីកំណែចាស់ ឬម្ចាស់ផ្សេង) ក្រោយ `disconnect` មិនត្រូវរាប់ថា «ចុះរួច» ➜ barcode ស្ទួន ➜ **COD បូក ២ ដង**។
+    const REGISTRY = 'zoew_barcode_registry/ZT7788990011';
+    const claimSource = `(() => {
+        const operation = { id: 'scan_' + 'a'.repeat(32), actorUid: 'fixture-user', birth: 1 };
+        return Object.assign((value) => (value === null || scanRegistryOwned(value, operation) ? scanRegistryOwner(operation) : undefined),
+            { txOutcomeWitness: (value) => (scanRegistryOwned(value, operation) ? 'applied' : null) });
+    })()`;
+    const claim = async (mode, kept) => {
+        const run = makeRun({ plan: [mode] });
+        if (kept !== undefined) run.server.zoew_barcode_registry = { ZT7788990011: kept };
+        runTx(run, REGISTRY, claimSource);
         await settle(120);
-        return run.box.__verdict;
+        return { won: !!(run.box.__result && run.box.__result.committed), outcome: (run.box.__result || run.box.__error || {}).txOutcome,
+            server: (run.server.zoew_barcode_registry || {}).ZT7788990011, read: run.log.rest.length };
     };
-    {
-        const run = makeRun({ plan: ['cold-disconnect'] });
-        run.server.zoew_barcode_registry = { ZT7788990011: true };
-        const verdict = await claim(run);
-        ok('លក្ខខណ្ឌចាំបាច់ ៖ wrapper បានអាន server (REST)', run.log.rest.length >= 1, run.log.rest);
-        ok('⛔⛔ barcode ចុះឈ្មោះរួចដោយកញ្ចប់ផ្សេង + disconnect ➜ **មិនមែន** `claimed`', verdict !== 'claimed', verdict);
-        ok('⛔ ... ហើយជា `unknown` (មិនរក្សាទុក តែមិនដោះកូនសោរបស់គេ)', verdict === 'unknown', verdict);
+    const FOREIGN = { v: 2, intent: 'scan_' + 'b'.repeat(32), actorUid: 'fixture-user', birth: 2 };
+    for (const [label, kept] of [['`true` ពីកំណែចាស់', true], ['ម្ចាស់ផ្សេង', FOREIGN]]) {
+        const lost = await claim('cold-disconnect', kept);
+        ok('លក្ខខណ្ឌចាំបាច់ ៖ wrapper បានអាន server (REST) · ' + label, lost.read >= 1, lost);
+        ok('⛔⛔ កូនសោរបស់កញ្ចប់ផ្សេង (' + label + ') + disconnect ➜ **មិនមែន** ជារបស់យើង ហើយមិនសរសេរជាន់',
+            !lost.won && JSON.stringify(lost.server) === JSON.stringify(kept), lost);
+        const plain = await claim('ok', kept);
+        ok('⛔ ទិសផ្ទុយ ៖ គ្មាន disconnect · ' + label + ' ➜ មិនបាន', !plain.won && JSON.stringify(plain.server) === JSON.stringify(kept), plain);
     }
     {
-        const run = makeRun({ plan: ['applied-disconnect'] });
-        const verdict = await claim(run);
-        ok('លក្ខខណ្ឌចាំបាច់ ៖ server មានកូនសោ (ការសរសេររបស់យើងចុះ)', !!(run.server.zoew_barcode_registry && run.server.zoew_barcode_registry.ZT7788990011), run.server.zoew_barcode_registry);
-        ok('⛔ ការសរសេររបស់យើងចុះពិត តែបញ្ជាក់ម្ចាស់មិនបាន ➜ `unknown` (អន្ទាក់ថ្លៃតិចជាងលុយស្ទួន)', verdict === 'unknown', verdict);
-    }
-    {
-        const run = makeRun({ plan: ['ok'] });
-        ok('⛔ ទិសផ្ទុយ ៖ commit ធម្មតា ➜ `claimed`', await claim(run) === 'claimed');
-        const again = makeRun({ plan: ['ok'] });
-        again.server.zoew_barcode_registry = { ZT7788990011: true };
-        ok('⛔ ទិសផ្ទុយ ៖ កូនសោមានរួច (គ្មាន disconnect) ➜ `taken`', await claim(again) === 'taken');
+        const landed = await claim('applied-disconnect');
+        ok('⛔ ការសរសេររបស់យើងចុះពិត + disconnect ➜ សញ្ញាម្ចាស់បញ្ជាក់ ➜ បាន', landed.won && landed.outcome === 'applied' && landed.server?.intent === 'scan_' + 'a'.repeat(32), landed);
+        const plain = await claim('ok');
+        ok('⛔ ទិសផ្ទុយ ៖ commit ធម្មតា ➜ បាន', plain.won && plain.server?.v === 2, plain);
     }
 
     console.log('\n' + (fail ? '❌ ធ្លាក់ ' + fail + ' / ok ' + pass : '✅ ជោគជ័យ ' + pass + ' ការអះអាង'));

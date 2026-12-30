@@ -12,10 +12,10 @@ import { pathToFileURL } from 'node:url';
 import { parse } from 'acorn';
 import { simple } from 'acorn-walk';
 
-it.each(['claimed', 'taken', 'release-failed', 'release-pending', 'stale-session'] as const)(
-    'scan evidence VM exposes actual late-claim settlement and durable outcome: %s', async (scenario) => {
+it.each(['finished', 'stale-session'] as const)(
+    'scan evidence VM exposes the actual journal and its durable outcome: %s', async (scenario) => {
         const require = createRequire(import.meta.url);
-        const { scanEvidenceRuntime, sliceFunction, memoryStorage } = require('../../react-view.js');
+        const { scanEvidenceRuntime, memoryStorage } = require('../../react-view.js');
         const sourceRoot = process.cwd();
         const { moduleView, aliasStateFields } = await import(pathToFileURL(path.join(sourceRoot, '../tools/audit-tools/zoew/scripts/checker-view.mjs')).href);
         const groups = JSON.parse(readFileSync(path.join(sourceRoot, '../tools/audit-tools/zoew/runtime/generated-state.json'), 'utf8'));
@@ -28,43 +28,25 @@ it.each(['claimed', 'taken', 'release-failed', 'release-pending', 'stale-session
         writeFileSync(path.join(root, 'ZoeW/audit-module-views.json'), JSON.stringify(views));
         try {
             const storage = memoryStorage({ zoew_firebase_config: JSON.stringify({ databaseURL: 'https://scan-runtime.invalid' }) });
-            let resolveRelease!: (value: boolean) => void;
-            const release = new Promise<boolean>(resolve => { resolveRelease = resolve; });
-            const releaseRegistry = vi.fn(() => scenario === 'release-pending' ? release : Promise.resolve(scenario !== 'release-failed'));
             firebaseState.serverClockTrusted = true;
             const context = vm.createContext({
                 captureClockOperation,
                 window: { localStorage: storage, sessionStorage: memoryStorage() }, crypto: require('node:crypto'),
                 db: {}, fb: {}, auth: { currentUser: { uid: 'runtime-user' } }, authGeneration: 1, isInitializingFirebase: false,
-                getFormattedDate: () => '2026-10-30', getServerNow: () => 1793358000000,
-                showToast: vi.fn(), releaseBarcodesInRegistry: releaseRegistry
+                getFormattedDate: () => '2026-10-30', getServerNow: () => 1793358000000, showToast: vi.fn()
             });
-            vm.runInContext(scanEvidenceRuntime(root, source) + '\n' + sliceFunction(source, 'releaseLateBarcodeClaim'), context);
-            expect(vm.runInContext('typeof settlePendingScanClaim', context)).toBe('function');
-            vm.runInContext(`globalThis.handle = preparePendingScan('LATE_RUNTIME', 5, 2);
+            vm.runInContext(scanEvidenceRuntime(root, source), context);
+            vm.runInContext(`globalThis.handle = preparePendingScan('VM_RUNTIME', 5, 2);
                 notePendingScan(handle, 'claim-pending');
                 globalThis.journal = createScanEvidenceJournal(window.localStorage);
                 globalThis.scope = handle.record.scope;`, context);
-            expect(vm.runInContext('typeof pendingScanIsLive', context)).toBe('function');
             expect(vm.runInContext('pendingScanIsLive(handle.record.id, handle)', context)).toBe(true);
             expect(vm.runInContext('pendingScanIsLive(handle.record.id, { ...handle })', context)).toBe(false);
             const before = JSON.stringify(vm.runInContext('journal.list(scope)', context));
-            expect(JSON.parse(before)).toHaveLength(1);
-            let resolveClaim!: (value: string) => void;
-            context.claimPromise = new Promise<string>(resolve => { resolveClaim = resolve; });
-            expect(vm.runInContext("releaseLateBarcodeClaim(claimPromise, 'LATE_RUNTIME', handle)", context)).toBe(true);
+            expect(JSON.parse(before)).toMatchObject([{ v: 2, barcode: 'VM_RUNTIME', phase: 'claim-pending' }]);
             if (scenario === 'stale-session') context.authGeneration++;
-            resolveClaim(scenario === 'taken' ? 'taken' : 'claimed');
-            await new Promise<void>(resolve => setImmediate(resolve));
-            if (scenario === 'release-pending') {
-                expect(JSON.stringify(vm.runInContext('journal.list(scope)', context))).toBe(before);
-                resolveRelease(true);
-                await new Promise<void>(resolve => setImmediate(resolve));
-            }
-            expect(releaseRegistry).toHaveBeenCalledTimes(scenario === 'taken' || scenario === 'stale-session' ? 0 : 1);
-            if (scenario === 'release-failed' || scenario === 'stale-session') {
-                expect(JSON.stringify(vm.runInContext('journal.list(scope)', context))).toBe(before);
-            } else expect(vm.runInContext('journal.list(scope)', context)).toEqual([]);
+            expect(vm.runInContext("finishPendingScan(handle, 'saved-and-ledger-confirmed')", context)).toBe(scenario === 'finished');
+            expect(JSON.stringify(vm.runInContext('journal.list(scope)', context))).toBe(scenario === 'finished' ? '[]' : before);
             vm.runInContext('releasePendingScan(handle)', context);
             expect(vm.runInContext('pendingScanIsLive(handle.record.id, handle)', context)).toBe(false);
         } finally { rmSync(root, { recursive: true, force: true }); }

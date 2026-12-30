@@ -52,13 +52,8 @@ try { acorn = require('acorn'); } catch (e) {
     process.exit(0);
 }
 
-// ⛔ **stub ledger ត្រូវស៊ីនឹងកិច្ចសន្យាពិត។** `addRevenueToDailyAndMonthlyRecord()`
-// ពិត clamp ត្រឹម 0 ហើយ **ត្រឡប់ delta ដែលអនុវត្តពិត** ដែល
-// `revertRevenueLedgerDelta()` ត្រូវការ។ stub ដែលត្រឡប់ `undefined` ឬលទ្ធផល
-// របស់ `.push()` (ជា *លេខ*) ធ្វើឲ្យផ្លូវដកវិញក្លាយជា **no-op ស្ងាត់** ➜
-// checker បៃតងខណៈវាមើលមិនឃើញការដកវិញសោះ (វាស់បាន 2026-09-03)។
-// ជាគូ ៖ ការអនុវត្ត និងការដកវិញត្រូវចែក ledger **តែមួយ** បើមិនដូច្នេះ
-// ការដកវិញមិនប៉ះអ្វីដែលការអនុវត្តបានធ្វើទេ ➜ ការវាស់ក្លាយជាការក្លែង។
+// ⛔ **stub ledger ត្រូវស៊ីនឹងកិច្ចសន្យាពិត។** `addRevenueToDailyAndMonthlyRecord()` ពិត clamp ត្រឹម 0 ហើយ **ត្រឡប់ delta
+// ដែលអនុវត្តពិត**។ stub ដែលត្រឡប់ `undefined` ឬលទ្ធផលរបស់ `.push()` (ជា *លេខ*) ធ្វើឲ្យ checker បៃតងដោយមិនវាស់អ្វីសោះ។
 function makeLedgerStub(onEntry) {
     const buckets = {};
     const add = function (d, cod, dod, count) {
@@ -78,13 +73,6 @@ function makeLedgerStub(onEntry) {
         };
         return { scanDate: d, daily: applied, monthly: applied, dailyServer: Promise.resolve(applied), monthlyServer: Promise.resolve(applied) };
     };
-    const revert = function (applied) {
-        if (!applied || !applied.scanDate || !applied.daily) return null;
-        const dd = applied.daily;
-        if (!dd.cod && !dd.dod && !dd.count) return applied;
-        add(applied.scanDate, -dd.cod, -dd.dod, -dd.count);
-        return applied;
-    };
     const addPickup = function (d, key, cust, pkg) {
         return { scanDate: d, phoneKey: key || null, packages: parseFloat(pkg) || 0, customer: parseFloat(cust) || 0 };
     };
@@ -93,7 +81,7 @@ function makeLedgerStub(onEntry) {
         if (!applied.packages && !applied.customer) return applied;
         return applied;
     };
-    return { add: add, revert: revert, addPickup: addPickup, revertPickup: revertPickup, buckets: buckets };
+    return { add: add, addPickup: addPickup, revertPickup: revertPickup, buckets: buckets };
 }
 
 const ROOT = process.env.DBSTALL_APP_DIR || path.join(__dirname, '../..');
@@ -123,20 +111,12 @@ const DATA_OPS = ['runTransaction', 'update', 'get', 'set', 'remove'];
 const GUARD_NAMES = ['withTimeout', 'dbOp'];
 
 // ⛔ បញ្ជីលើកលែង — **រាល់ធាតុត្រូវមានហេតុផលសរសេរជាប់** (ទម្លាប់គម្រោង)។
-// ធាតុទាំងនេះជាកម្មសិទ្ធិរបស់ **ផ្លូវស្កេន-រក្សាទុក** ដែលមានការរចនា
-// ពិដានពេញលេញរួចហើយនៅ **កន្លែងហៅ** ៖
-//     const claimPromise = claimBarcodeInRegistry(...);
-//     claim = await withTimeout(claimPromise, 15000, 'Barcode claim timed out');
-//     catch: claimPromise.then((lateClaim) => { … releaseBarcodesInRegistry(…) });
-// ⛔ **ការដាក់ពិដានខាងក្នុងនឹងបំផ្លាញការរាយការណ៍យឺតនោះ** ៖ promise នឹង
-// **បដិសេធ** នៅ ១៥ វិ. ជំនួសការដោះយឺតជា `'claimed'` ➜ barcode ដែល claim
-// ជោគជ័យយឺត **មិនដែលត្រូវដោះចេញពី `zoew_barcode_registry`** ➜ barcode នោះ
-// **ស្កេនចូលមិនបានទៀតជារៀងរហូត** (ថ្នាក់ដដែលនឹងមេរៀន «claim ងាប់» 2.18.0)។
+// ផ្លូវស្កេន-រក្សាទុកមានពិដាននៅ **កន្លែងហៅ** (`withTimeout(claimPromise, 15000, …)`) ហើយ `releaseLateBarcodeClaim()` ទទួលចម្លើយយឺត ៖
+// ⛔ **ពិដានខាងក្នុងនឹងបំផ្លាញការរាយការណ៍យឺតនោះ** (promise បដិសេធ ជំនួសការដោះយឺតជា `'claimed'` ➜ barcode ស្កេនចូលមិនបានទៀត)។
 // ⛔ `sdk.<op>` · `owner.sdk.<op>` (SDK ដែលចាប់ទុកជាមួយ session) ជា SDK ដដែល ➜ រាប់ដូច `fb.<op>` ៖ ជំនាន់មុនមើលតែ `fb` ➜ ការសរសេរ
 // ភាគច្រើននៃ service ថ្មីៗនៅក្រៅការវាស់។ ធាតុខាងក្រោមមានពិដាន ឬភស្តុតាងយូរអង្វែងនៅ **ស្រទាប់ហៅ** ៖
 const STALL_GUARD_EXEMPT = {
     ZoeW: [
-        'claimBarcodeInRegistry',
         // ការកែតម្លៃ ៖ marker `pricePending` លើ server ជាភស្តុតាង · `notifyIfSlow()` ប្រាប់អ្នកប្រើ · `resumePriceOperations()` បញ្ចប់ពេលភ្ជាប់វិញ
         'admitPriceOperation', 'movePriceOperation',
         // ស្កេន ៖ `scan-action.ts` ដាក់ `withTimeout()` លើការ claim និងការរក្សាទុក · ចម្លើយយឺតត្រូវដោះស្រាយតាម `zoew_scan_operations`
@@ -146,7 +126,7 @@ const STALL_GUARD_EXEMPT = {
         // Reset ស្ថិតិយក ៖ `pickup-reset.ts` ដាក់ពិដាន ហើយទុក marker HOLD
         'executeNativePickupReset',
         // journal Firebase ៖ ការសរសេរថ្មីរង់ចាំ recovery ដោយចេតនា · ការសម្អាត receipt រត់ផ្ទៃខាងក្រោយ
-        // `replay` = transaction តែមួយរបស់ `settleRow` និង `undoAppliedDelta` (A997) ៖ អានតម្លៃពី server សិន · វគ្គប្តូរ ➜ ឈប់ភ្លាម
+        // `replay` = transaction តែមួយរបស់ `settleRow` (A997) ៖ អានតម្លៃពី server សិន · វគ្គប្តូរ ➜ ឈប់ភ្លាម
         'purgeReceipts', 'replay'
     ]
 };
@@ -563,7 +543,6 @@ function runAbandonCleanup(mode) {
         getServerNow: () => NOW,
         getFormattedDate: () => '2026-08-21',
         addRevenueToDailyAndMonthlyRecord: ledger.add,
-        revertRevenueLedgerDelta: ledger.revert,
         console: { ...console, error: (...args) => { errors.push(args.map(String).join(' ')); console.error(...args); } },
         commitRevenueBucketDelta: () => { throw new Error('Unexpected ledger correction'); },
         commitMonthlyRevenueDelta: () => { throw new Error('Unexpected monthly correction'); },

@@ -11,7 +11,7 @@ import { tellMoneyOutcome } from '../core/app-calls';
 import type { BackendDatabase, BackendSdk } from '../services/backend-types';
 import { quietFailure, quietly } from '../core/quiet';
 
-export type PendingScanHandle = { record: ScanEvidenceRecord; clock?: ReturnType<typeof captureClockOperation>; db: BackendDatabase; auth: number; sdk: BackendSdk; claimed?: boolean; unsaved?: boolean; settlement?: Promise<boolean> };
+export type PendingScanHandle = { record: ScanEvidenceRecord; clock?: ReturnType<typeof captureClockOperation>; db: BackendDatabase; auth: number; sdk: BackendSdk; claimed?: boolean; unsaved?: boolean };
 
 const scanEvidenceLive = new Map<string, PendingScanHandle>();
 const scanEvidenceLocks = new Map<string, () => void>();
@@ -44,7 +44,7 @@ export function withIdleScanEvidence<T>(id: string, run: () => Promise<T>): Prom
     } catch (e) { return Promise.resolve(undefined); }
 }
 
-export function preparePendingScan(barcode: string, cod: number, dod: number, stampMs: number | string | null | undefined = 0, mode = 'direct', version: 1 | 2 = 1, importProof?: ScanImportProof, pickupEpoch?: number, clock = captureClockOperation(), source?: 'zto' | 'sheet'): PendingScanHandle {
+export function preparePendingScan(barcode: string, cod: number, dod: number, stampMs: number | string | null | undefined = 0, mode = 'direct', version: 2 = 2, importProof?: ScanImportProof, pickupEpoch?: number, clock = captureClockOperation(), source?: 'zto' | 'sheet'): PendingScanHandle {
     const scope = pendingScanScope();
     if (!scope || !firebaseState.db || !firebaseState.fb) throw Object.assign(new Error('Scan evidence scope unavailable'), { code: 'scan_evidence_unavailable', reason: 'account' });
     if (!clock.current()) throw Object.assign(new Error('Scan clock uncertain'), { code: 'clock_uncertain', noRetry: true });
@@ -71,12 +71,12 @@ export function sameScanIsLive({ barcode, mode }: { barcode?: string; mode?: str
 
 export function pendingScanIsCurrent(handle: PendingScanHandle | null | undefined): handle is PendingScanHandle {
     return !!handle && handle.db === firebaseState.db && handle.auth === firebaseState.authGeneration && handle.record.scope === pendingScanScope()
-        && (handle.record.v !== 2 || handle.sdk === firebaseState.fb);
+        && handle.sdk === firebaseState.fb;
 }
 
 export function notePendingScan(handle: PendingScanHandle | null | undefined, phase: Exclude<ScanEvidencePhase, 'prepared'>, itemId?: string) {
     if (!pendingScanIsCurrent(handle)) throw new Error('Scan evidence session changed');
-    createScanEvidenceJournal(appLocalStore, handle.record.v === 2 ? 2 : 1).appendPhase(handle.record, { phase, ...(itemId ? { itemId } : {}) });
+    createScanEvidenceJournal(appLocalStore).appendPhase(handle.record, { phase, ...(itemId ? { itemId } : {}) });
     if (phase === 'claimed') handle.claimed = true;
 }
 
@@ -96,7 +96,7 @@ export function releasePendingScanAfter(handle: PendingScanHandle | null | undef
 export function finishPendingScan(handle: PendingScanHandle | null | undefined, proof: ScanEvidenceProof) {
     if (!pendingScanIsCurrent(handle)) return false;
     try {
-        const finished = createScanEvidenceJournal(appLocalStore, handle.record.v === 2 ? 2 : 1).finish(handle.record, proof);
+        const finished = createScanEvidenceJournal(appLocalStore).finish(handle.record, proof);
         releasePendingScan(handle);
         if (finished === true && proof !== 'saved-and-ledger-confirmed') handle.unsaved = true;
         return finished === true;
@@ -104,42 +104,6 @@ export function finishPendingScan(handle: PendingScanHandle | null | undefined, 
         releasePendingScan(handle);
         return false;
     }
-}
-
-export function settlePendingScanRelease(handle: PendingScanHandle | null | undefined, compensation: unknown, releaseRegistry?: (() => unknown) | null): Promise<boolean> {
-    if (handle?.settlement) return handle.settlement;
-    if (pendingScanIsCurrent(handle)) tellMoneyOutcome({ kind: 'scan-refunding', code: handle.record.barcode });
-    const settlement = Promise.resolve(compensation).then(async (money) => {
-        if (money !== true || !pendingScanIsCurrent(handle) || typeof releaseRegistry !== 'function') return false;
-        const registry = await releaseRegistry();
-        if (registry === true && finishPendingScan(handle, 'compensated-and-release-confirmed')) {
-            tellMoneyOutcome({ kind: 'scan-refunded', code: handle.record.barcode });
-            return true;
-        }
-        return false;
-    }).catch(() => false).finally(() => releasePendingScan(handle));
-    if (handle) handle.settlement = settlement;
-    return settlement;
-}
-
-
-export function settlePendingScanClaim(handle: PendingScanHandle, claim: unknown, releaseRegistry: () => unknown): Promise<boolean> {
-    const unchanged = () => {
-        if (!pendingScanIsCurrent(handle) || handle.claimed) return false;
-        try {
-            const saved = createScanEvidenceJournal(appLocalStore, handle.record.v === 2 ? 2 : 1).list(handle.record.scope).find((entry) => entry.id === handle.record.id);
-            return saved && !saved.corrupt && saved.phase === 'claim-pending'
-                && (['barcode', 'createdAt', 'cod', 'dod', 'scanDate', 'itemId', 'mode'] as const).every((key) => saved[key] === handle.record[key]);
-        } catch (e) { return false; }
-    };
-    if (!unchanged()) return Promise.resolve(false);
-    if (claim === 'taken') return Promise.resolve(finishPendingScan(handle, 'not-started'));
-    if (claim !== 'claimed') return Promise.resolve(false);
-    return settlePendingScanRelease(handle, Promise.resolve(true), async () => {
-        if (!unchanged()) return false;
-        const released = await releaseRegistry();
-        return released === true && unchanged();
-    });
 }
 
 export function retainedPendingScans(scope = pendingScanScope()) {

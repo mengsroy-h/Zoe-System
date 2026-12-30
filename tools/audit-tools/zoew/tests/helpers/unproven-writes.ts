@@ -12,7 +12,6 @@ import { finalizeClaimedHistoryClear } from '../../../../../ZoeW/src/features/cl
 import { saveExchangeRate } from '../../../../../ZoeW/src/features/exchange-rate';
 import { finalizeClaimedRestore } from '../../../../../ZoeW/src/features/restore';
 import { runEvidenceRetentionSweep, evidenceSweep } from '../../../../../ZoeW/src/services/evidence-retention';
-import { saveSingleHistoryItemToFirebase } from '../../../../../ZoeW/src/services/history-write';
 import { commitManualAdjustment } from '../../../../../ZoeW/src/services/manual-adjust';
 import { createNativeWriteRecovery, nativeWriteRecoveryState } from '../../../../../ZoeW/src/services/native-write-recovery';
 import { commitPriceOperation } from '../../../../../ZoeW/src/services/price-operation';
@@ -77,7 +76,8 @@ export async function realWrites(): Promise<Record<string, RealWrite>> {
         ztoState.ztoShopSweepWrote = { activeAt: 0, completeAt: 0 } as any;
         await take('sweep', () => markZtoShopSweep(BIRTH));
 
-        await take('historyRow', () => saveSingleHistoryItemToFirebase(parcel('row_h')));
+        // ⛔ ទម្រង់ដែលតែកំណែ ≤ 2.50.330 សរសេរ (ជួរប្រវត្តិទាំងមូល) ៖ ដូច `binRow` ខាងក្រោម
+        out.historyRow = { method: 'update', path: H, value: { row_h: parcel('row_h') } };
         // ⛔ ទម្រង់ដែលតែកំណែ ≤ 2.50.329 សរសេរ (ច្បាប់ចម្លងធុងសំរាមទាំងជួរ) ៖ ទូរស័ព្ទដែល update កណ្តាលការងារនៅមានវា
         out.binRow = { method: 'update', path: T, value: { row_b: binRow('row_b') } };
 

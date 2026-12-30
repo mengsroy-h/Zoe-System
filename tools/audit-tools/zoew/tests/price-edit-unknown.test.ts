@@ -5,7 +5,6 @@ import { refTo } from '../../../../ZoeW/src/app/refs';
 import { dataState, firebaseState, uiState } from '../../../../ZoeW/src/core/state';
 import { getFormattedDate } from '../../../../ZoeW/src/core/timezone';
 import { saveEditedBarcodePrice } from '../../../../ZoeW/src/features/barcode-ops';
-import { ledgerCompanionState } from '../../../../ZoeW/src/domain/ledger';
 import { runTransactionResolved } from '../../../../ZoeW/src/services/tx-outcome';
 import { acceptFixtureSession } from './helpers/accepted-session';
 
@@ -147,15 +146,12 @@ describe('M3 ៖ a price commit that answered «unknown» is decided by the serv
 });
 
 describe('C6 · C5 ៖ ការកែតម្លៃពិតគ្មាន ledger delta ដាច់ដោយឡែក ៖ commit តែមួយមាន COD និង DOD (A526)', () => {
-    it('DOD-only edit (0 ➜ 5) ➜ one update carries the row and both day/month DOD increments · no revenue-delta intent · companion still decides prior/holds', async () => {
+    it('DOD-only edit (0 ➜ 5) ➜ one update carries the row and both day/month DOD increments · no revenue-delta intent', async () => {
         input('editBcCodInput', '10'); input('editBcDodInput', '5');
         saveEditedBarcodePrice();
         await settle();
-        expect(lab.intents.filter((i: any) => i.kind === 'revenue-delta' || i.companion)).toEqual([]);
+        expect(lab.intents.filter((i: any) => i.kind === 'revenue-delta')).toEqual([]);
         expect([getAt(D + '/' + DAY()).dodDollar, getAt(M + '/' + DAY().slice(0, 7)).dodDollar, lab.commits]).toEqual([5, 5, 1]);
-        const companion = { path: H + '/itemI', code: 'A100000001', wantCod: 10, wantDod: 5, priorCod: 10, priorDod: 0 };
-        expect(['holds', 'prior'].map((_, i) => ledgerCompanionState({ barcodes: [{ code: 'A100000001', cod: 10, dod: i ? 0 : 5 }] }, companion)))
-            .toEqual(['holds', 'prior']);
     });
 });
 

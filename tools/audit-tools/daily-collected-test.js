@@ -329,7 +329,7 @@ scenario('១០. ⛔ វា *មិនមែន* លុយ ៖ គ្មាន�
     ok('⛔ ជាន់អប្បបរមា ៖ ស្រង់តួទាំង ' + FNS.length + ' បាន',
         FNS.every((n) => !!sliceFn(SRC, n)), FNS.filter((n) => !sliceFn(SRC, n)));
     ['isDeducted', 'addRevenueToDailyAndMonthlyRecord', 'ledgerDedOf', 'ledgerDedValue', 'ledgerCarryDed', 'ledgerLatestMonths', 'commitDailyRevenueDelta',
-        'commitMonthlyRevenueDelta', 'revertRevenueLedgerDelta', 'packagesPickedUp',
+        'commitMonthlyRevenueDelta', 'packagesPickedUp',
         'zoew_daily_revenue_cod_dod', 'zoew_monthly_revenue_cod_dod',
         'zoew_daily_pickup_cod_dod'].forEach((name) => {
         ok('⛔ ផ្លូវចំណូលប្រចាំថ្ងៃ មិនប៉ះ `' + name + '`', joined.indexOf(name) === -1, name);

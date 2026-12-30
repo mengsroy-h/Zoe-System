@@ -2460,7 +2460,6 @@ function firstBody(requests) {
     // ═════════════════════════════════════════════════════════════════════
     console.log('\n== ១៧. \u26d4 `addOrUpdateEntry()` \u1796\u17b7\u178f \u17d6 \u178f\u17d2\u179a\u17b6 ZTO \u1793\u17b6\u17c6\u179b\u17bb\u1799\u1791\u17c5\u1790\u17d2\u1784\u17c3\u178e\u17b6 ==');
     // ═════════════════════════════════════════════════════════════════════
-    // Legacy v1 journal replay remains covered here; public v2 entry is exercised separately below.
     // ⛔ **នេះជាស្នាមភ្ជាប់ដែលប៉ះលុយ** ៖ `addOrUpdateEntry()` យក `dateString`
     // ទៅ `addRevenueToDailyAndMonthlyRecord()` ➜ ថ្ងៃណាដែលវាជ្រើស គឺជាថ្ងៃ
     // ដែល **លុយចុះ** និងជាថ្ងៃដែល **ledger ខែ** បូកចូល។ checker ដែលវាស់តែ
@@ -2469,7 +2468,7 @@ function firstBody(requests) {
     const ENTRY_NAMES = ['addOrUpdateEntry', 'barcodeRegistryKey', 'getZoneDateKey', 'getFormattedClockTime',
         'appZoneParts', 'appZoneWallClockToMillis', 'ztoScanStampMillis',
         'getFormattedDate', 'normalizeBarcodesOf', 'barcodeEntriesOf',
-        'recalcItemMoneyFromBarcodes', 'applyBarcodeCloseState', 'ledgerDeltaCompanion', 'inScanSaveLane'];
+        'recalcItemMoneyFromBarcodes', 'applyBarcodeCloseState', 'inScanSaveLane'];
     const entryParts = ENTRY_NAMES.map((name) => fnOrStub(APP_SRC, name));
     const entryMissingNames = ENTRY_NAMES.filter((name) => !extractFn(APP_SRC, name));
     ok('ជាន់អប្បបរមា ៖ ស្រង់ `addOrUpdateEntry` និងផ្លូវនាឡិកាពិតបាន',
@@ -2478,116 +2477,6 @@ function firstBody(requests) {
     const entryConsts = ENTRY_CONST_NAMES.map((name) => constOrStub(APP_SRC, name));
     ok('ជាន់អប្បបរមា ៖ ថេរតំបន់ម៉ោងអានចេញពីកូដពិត',
         ENTRY_CONST_NAMES.every((name) => !!extractConst(APP_SRC, name)), entryConsts);
-
-    {
-        const seen = { ledgerDays: [], saved: [], merged: [] };
-        const ebox = {
-            console: console,
-            db: { app: { options: { databaseURL: 'https://zto-entry-fixture.invalid' } } },
-            auth: { currentUser: { uid: 'fixture-importer' } }, fb: {}, authGeneration: 0,
-            localStorage: memoryStorage(), crypto: crypto.webcrypto,
-            scanHistory: [],
-            getServerNow: () => ebox.__now,
-            addRevenueToDailyAndMonthlyRecord: (dateStr, cod, dod, count) => {
-                seen.ledgerDays.push(dateStr);
-                return { scanDate: dateStr, cod, dod, count };
-            },
-            correctRevenueLedgerToActual: () => Promise.resolve({ ok: true }),
-            revertRevenueLedgerDelta: () => {},
-            generateUniqueId: () => 'id-' + (seen.saved.length + 1),
-            mergeBarcodeIntoHistoryItem: (id, apply, item) => Promise.resolve(apply(item)),
-            saveSingleHistoryItemToFirebase: (item) => { seen.saved.push(item); return Promise.resolve(item); },
-            refreshCurrentHistoryView: () => {},
-            showToast: () => {},
-            updateRecentPhonesList: () => {},
-            viewState: {}
-        };
-        ebox.globalThis = ebox;
-        ebox.window = ebox;
-        let runEntry = null;
-        try {
-            vm.createContext(ebox);
-            vm.runInContext(require('./react-view').leafRuntime(APP_SRC), ebox);
-            installListClockFixture(ebox);
-            vm.runInContext(require('./react-view').moduleRuntime(ROOT, APP_SRC, ['src/domain/barcode-key.ts']).code, ebox);
-            vm.runInContext(scanEvidenceRuntime(ROOT, APP_SRC) + '\n' + entryConsts.join('\n') + '\n' + entryParts.join('\n')
-                + '\nglobalThis.__entry = addOrUpdateEntry;globalThis.__legacyPrepare = preparePendingScan;'
-                + '\nglobalThis.__stamp2 = ztoScanStampMillis;'
-                + '\nglobalThis.__zoneOffsetMin = APP_TIME_ZONE_OFFSET_MINUTES;'
-                + '\nglobalThis.__dayKey = getZoneDateKey;', ebox);
-            runEntry = (code, phone, cod, dod, locker, stamp = 0) => {
-                const evidence = ebox.__legacyPrepare(code, cod, dod, stamp, 'legacy-import', 1);
-                return ebox.__entry(code, phone, cod, dod, locker, stamp, 0, evidence);
-            };
-        } catch (e) {
-            ok('sandbox នៃ `addOrUpdateEntry` រត់បាន', false, String(e && e.message));
-        }
-        ok('⛔ `addOrUpdateEntry` រត់ក្នុង sandbox បាន', typeof runEntry === 'function', typeof runEntry);
-
-        if (typeof runEntry === 'function') {
-            // ⛔ ត្រាត្រូវគណនា **ដោយឯករាជ្យ** ពី `ztoScanStampMillis()` ៖ បើ
-            // checker ប្រើវាជាទាំងប្រភព និងជាអ្វីដែលវាវាស់ នោះជាការស៊ីគ្នា
-            // ដោយចៃដន្យ។ offset ដេរីវេពីថេរក្នុងកូដពិត មិនមែនលេខរឹង។
-            const zoneMs = (y, mo, d, h, mi, se) =>
-                Date.UTC(y, mo - 1, d, h, mi, se) - ebox.__zoneOffsetMin * 60000;
-            const SYNC_AT = zoneMs(2026, 9, 12, 8, 30, 0);
-            const ZTO_AT = zoneMs(2026, 9, 10, 14, 23, 11);
-            ok('⛔ ផ្លូវបម្លែង ២ ឯករាជ្យឲ្យត្រាដដែល (`ztoScanStampMillis` ↔ offset ក្នុងកូដ)',
-                ebox.__stamp2('2026-09-10 14:23:11') === ZTO_AT, ebox.__stamp2('2026-09-10 14:23:11'));
-            ebox.__now = SYNC_AT;
-
-            await runEntry('77130500000701', '0960000901', 7.23, 0, 'N/A', ZTO_AT);
-            const first = seen.saved[0] || {};
-            ok('⛔ actual entry clears persistent evidence only after fixture history + ledger confirmation',
-                ebox.localStorage.length === 0, ebox.localStorage.length);
-            ok('⛔ **លុយចុះលើថ្ងៃស្កេន ZTO** មិនមែនថ្ងៃ sync',
-                seen.ledgerDays[0] === '2026-09-10', seen.ledgerDays);
-            ok('⛔ `scanDate` = ថ្ងៃស្កេន ZTO', first.scanDate === '2026-09-10', first.scanDate);
-            ok('⛔ `time` = ម៉ោងស្កេន ZTO បេះបិទ (ទម្រង់រក្សាដដែល)',
-                first.time === '14:23:11 (2026-09-10)', first.time);
-            ok('⛔ `createdAt` = ត្រា ZTO (នាឡិកា ៨ ថ្ងៃដើរតាមវា)',
-                first.createdAt === ZTO_AT, first.createdAt);
-            ok('⛔ `barcodes[0].createdAt` ក៏ជាត្រា ZTO ដែរ',
-                first.barcodes && first.barcodes[0] && first.barcodes[0].createdAt === ZTO_AT,
-                first.barcodes && first.barcodes[0]);
-            ok('⛔ `barcodes[0].time` ក៏ជាម៉ោង ZTO ដែរ',
-                first.barcodes && first.barcodes[0] && first.barcodes[0].time === '14:23:11 (2026-09-10)',
-                first.barcodes && first.barcodes[0]);
-
-            // ⛔ ទិសផ្ទុយ ៖ ផ្លូវស្កេនដោយដៃ (គ្មានអាគុយម៉ង់ទី ៦) **មិនត្រូវប្រែ**
-            seen.ledgerDays.length = 0; seen.saved.length = 0; ebox.scanHistory.length = 0;
-            await runEntry('77130500000702', '0960007346', 1, 0, 'N/A');
-            ok('⛔ ទិសផ្ទុយ ៖ គ្មានត្រា ➜ ថ្ងៃ sync ដដែល (ការស្កេនដោយដៃមិនប្រែ)',
-                seen.ledgerDays[0] === '2026-09-12'
-                && (seen.saved[0] || {}).createdAt === SYNC_AT, [seen.ledgerDays, (seen.saved[0] || {}).createdAt]);
-
-            seen.ledgerDays.length = 0; seen.saved.length = 0; ebox.scanHistory.length = 0;
-            await runEntry('77130500000703', '0960007347', 1, 0, 'N/A', 0);
-            await runEntry('77130500000704', '0960007348', 1, 0, 'N/A', NaN);
-            await runEntry('77130500000705', '0960007349', 1, 0, 'N/A', -5);
-            ok('⛔ ត្រាមិនត្រឹមត្រូវ (`0` · `NaN` · អវិជ្ជមាន) ➜ ធ្លាក់ចុះទៅម៉ោង sync',
-                seen.ledgerDays.join(',') === '2026-09-12,2026-09-12,2026-09-12', seen.ledgerDays);
-
-            // ⛔ អតិថិជនម្នាក់ · ថ្ងៃ ZTO ២ ➜ ជួរដេក ២ · ថ្ងៃ ledger ២
-            seen.ledgerDays.length = 0; seen.saved.length = 0; ebox.scanHistory.length = 0;
-            await runEntry('77130500000706', '0960007350', 2, 0, 'N/A', zoneMs(2026, 9, 9, 8, 0, 0));
-            await runEntry('77130500000707', '0960007350', 3, 0, 'N/A', zoneMs(2026, 9, 10, 8, 0, 0));
-            ok('⛔ អតិថិជនតែម្នាក់ · ថ្ងៃស្កេន ZTO ២ ➜ **មិន merge** (កូនសោ merge = `phone`+`scanDate`)',
-                seen.saved.length === 2, seen.saved.length);
-            ok('⛔ ហើយលុយបែកចូល ledger **២ ថ្ងៃ** តាម ZTO',
-                seen.ledgerDays.join(',') === '2026-09-09,2026-09-10', seen.ledgerDays);
-
-            // ⛔ អតិថិជនម្នាក់ · ថ្ងៃ ZTO តែមួយ ➜ merge ចូលជួរដេកតែមួយ
-            seen.ledgerDays.length = 0; seen.saved.length = 0; ebox.scanHistory.length = 0;
-            await runEntry('77130500000708', '0960007351', 2, 0, 'N/A', zoneMs(2026, 9, 10, 8, 0, 0));
-            await runEntry('77130500000709', '0960007351', 3, 0, 'N/A', zoneMs(2026, 9, 10, 19, 45, 0));
-            ok('⛔ ថ្ងៃស្កេន ZTO ដដែល ➜ merge ចូលជួរដេកតែមួយ (`count` = 2)',
-                ebox.scanHistory.length === 1 && ebox.scanHistory[0].count === 2,
-                ebox.scanHistory.map((i) => i.count));
-            ok('⛔ លុយសរុបរបស់ជួរដេក = ផលបូក barcodes ($5.00)',
-                ebox.scanHistory[0] && ebox.scanHistory[0].cod === 5, ebox.scanHistory[0]);
-        }
-    }
 
     // ══════════════════════════════════════════════════════════════════════
     // v2 public entry uses the actual coordinator and an atomic fake SDK, not ledger callback stubs.
@@ -2620,10 +2509,13 @@ function firstBody(requests) {
             { path: 'src/services/scan-operation.ts', expose: ['claimScanOperation', 'saveScanOperation', 'cancelScanOperation', 'scanImportCollectedOwned'] }
         ]);
         vm.runInContext(runtime.code + '\n' + scanEvidenceRuntime(ROOT, APP_SRC) + '\n' + entryConsts.join('\n') + '\n'
-            + runtime.withoutBindings(entryParts.join('\n')) + '\nglobalThis.__publicEntry = addOrUpdateEntry;', vbox);
+            + runtime.withoutBindings(entryParts.join('\n')) + '\nglobalThis.__publicEntry = addOrUpdateEntry;globalThis.__stampOf = ztoScanStampMillis;', vbox);
         const zoneMs = (y, mo, d, h, mi, se) => Date.UTC(y, mo - 1, d, h, mi, se) - Number((extractConst(APP_SRC, 'APP_TIME_ZONE_OFFSET_MINUTES').match(/= ([-0-9]+)/) || [])[1]) * 60000;
         vbox.__now = zoneMs(2026, 9, 12, 8, 30, 0);
         const stamp = zoneMs(2026, 9, 10, 14, 23, 11);
+        // ត្រាគណនាដោយឯករាជ្យពី `ztoScanStampMillis()` ៖ បើប្រើវាជាប្រភពផង និងជាអ្វីដែលវាស់ផង ការស៊ីគ្នាជារឿងចៃដន្យ
+        ok('⛔ ផ្លូវបម្លែង ២ ឯករាជ្យឲ្យត្រាដដែល (`ztoScanStampMillis` ↔ offset ក្នុងកូដ)',
+            vbox.__stampOf('2026-09-10 14:23:11') === stamp, vbox.__stampOf('2026-09-10 14:23:11'));
         const done = await vbox.__publicEntry('TESTV2IMPORT01', '060000011', 7.23, 2, 'A1', stamp);
         const store = vbox.__fakeStore, rows = Object.values(store.zoew_scan_history_cod_dod || {}), row = rows[0];
         const owner = (store.zoew_barcode_registry || {}).TESTV2IMPORT01;
@@ -2634,7 +2526,7 @@ function firstBody(requests) {
             JSON.stringify(store.zoew_daily_revenue_cod_dod?.['2026-09-10']) === JSON.stringify({ codDollar: 7.23, dodDollar: 2, totalCount: 1 })
             && !store.zoew_daily_revenue_cod_dod?.['2026-09-12'], store.zoew_daily_revenue_cod_dod);
         ok('⛔ public entry v2 preserves scan birth and exact formatted scan time', row?.scanDate === '2026-09-10' && row?.createdAt === stamp
-            && row?.time === '14:23:11 (2026-09-10)' && row?.barcodes?.[0]?.createdAt === stamp, row?.scanDate);
+            && row?.time === '14:23:11 (2026-09-10)' && row?.barcodes?.[0]?.createdAt === stamp && row?.barcodes?.[0]?.time === '14:23:11 (2026-09-10)', row?.scanDate);
         ok('⛔ public entry v2 clears local journal only after terminal server receipt', vbox.localStorage.length === 0 && receipt?.phase === 'committed', vbox.localStorage.length);
         const again = await vbox.__publicEntry('TESTV2IMPORT02', '060000011', 3, 0, 'A1', stamp + 1000);
         const merged = Object.values(store.zoew_scan_history_cod_dod || {});
@@ -2646,8 +2538,12 @@ function firstBody(requests) {
             && Object.values(store.zoew_scan_history_cod_dod || {}).length === 3
             && store.zoew_daily_revenue_cod_dod?.['2026-09-12']?.totalCount === 1
             && store.zoew_daily_revenue_cod_dod?.['2026-09-09']?.totalCount === 1, store.zoew_daily_revenue_cod_dod);
+        const strayed = [];
+        for (const [code, phone, bad] of [['TESTV2STAMP0', '060000015', 0], ['TESTV2STAMPN', '060000016', NaN], ['TESTV2STAMPM', '060000017', -5]]) strayed.push(await vbox.__publicEntry(code, phone, 1, 0, 'A1', bad));
+        ok('⛔ ត្រាមិនត្រឹមត្រូវ (`0` · `NaN` · អវិជ្ជមាន) ➜ ធ្លាក់ចុះទៅថ្ងៃ sync', strayed.every((answer) => answer === true)
+            && store.zoew_daily_revenue_cod_dod?.['2026-09-12']?.totalCount === 4, store.zoew_daily_revenue_cod_dod);
         const { invariant, invariantBroken } = require('./money-multidevice-core');
-        const codes = ['TESTV2IMPORT01', 'TESTV2IMPORT02', 'TESTV2IMPORT04', 'TESTV2IMPORT05'];
+        const codes = ['TESTV2IMPORT01', 'TESTV2IMPORT02', 'TESTV2IMPORT04', 'TESTV2IMPORT05', 'TESTV2STAMP0', 'TESTV2STAMPN', 'TESTV2STAMPM'];
         const inspect = value => invariant(value, '2026-09-10', '2026-09', codes, 'https://v2-entry-fixture.invalid');
         ok('⛔ public entry v2 independent money/count/pickup/lifecycle oracle agrees', !invariantBroken(inspect(store)), inspect(store));
         const wrongBirth = JSON.parse(JSON.stringify(store));

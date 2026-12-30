@@ -6,8 +6,6 @@ import { getFormattedDate } from '../../../../ZoeW/src/core/timezone';
 import { dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
 import { appLocalStore } from '../../../../ZoeW/src/core/storage';
 import { refTo } from '../../../../ZoeW/src/app/refs';
-import { preparePendingScan, notePendingScan } from '../../../../ZoeW/src/services/scan-pending';
-import { claimBarcodeInRegistry } from '../../../../ZoeW/src/domain/registry';
 import { addOrUpdateEntry } from '../../../../ZoeW/src/features/scan-action';
 import { removeSingleBarcode } from '../../../../ZoeW/src/features/barcode-ops';
 import { uncollectedValueByDate } from '../../../../ZoeW/src/features/export';
@@ -289,27 +287,6 @@ describe('scan merge into an item the server no longer holds (removed/deleted by
         expect(getPath(DAILY + '/' + today).codDollar).toBe(20);
         expect(getPath(DAILY + '/' + today).totalCount).toBe(1);
 
-    }, 20000);
-    it('legacy v1 handle: cold cache + the server already holds the barcode ➜ duplicate verdict, ledger reverted (no state leaks between runs)', async () => {
-        const held = seedStaleItem();
-        held.barcodes.push({ ...seedOldBarcode(), code: NEW, cod: 5, createdAt: staleCreatedAt + 1000 });
-        held.count = 2;
-        held.cod = 15;
-        held.price = 15;
-        setPath(HISTORY + '/itemI', held);
-        lab.coldPaths.add(HISTORY + '/itemI');
-        const handle = preparePendingScan(NEW, 5, 0, Date.now(), 'direct', 1);
-        notePendingScan(handle, 'claim-pending');
-        expect(await claimBarcodeInRegistry(NEW, handle)).toBe('claimed');
-        notePendingScan(handle, 'claimed');
-        const status = await addOrUpdateEntry(NEW, PHONE, 5, 0, 'N/A', handle.record.createdAt, undefined, handle);
-        expect(status).toBeNull();
-        expect(historyProposals().length).toBe(2);
-        expect(codesOf(getPath(HISTORY + '/itemI'))).toEqual([OLD, NEW]);
-        await sleep(40);
-        expect(getPath(DAILY + '/' + today).codDollar).toBe(20);
-        expect(getPath(DAILY + '/' + today).totalCount).toBe(1);
-        expect(uiState.toasts.some((t: any) => String(t && t.msg || t).includes('មានក្នុងប្រព័ន្ធរួចហើយ'))).toBe(true);
     }, 20000);
 });
 

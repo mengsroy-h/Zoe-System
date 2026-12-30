@@ -8,7 +8,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { firebaseState } from '../../../../ZoeW/src/core/state';
-import { LEDGER_COMPANION_RULES, addRevenueToDailyAndMonthlyRecord, correctRevenueLedgerToActual, ledgerDeltaIntent, ledgerJournalUpdate } from '../../../../ZoeW/src/domain/ledger';
+import { LEDGER_JOURNAL_RULES, addRevenueToDailyAndMonthlyRecord, correctRevenueLedgerToActual, ledgerDeltaIntent, ledgerJournalUpdate } from '../../../../ZoeW/src/domain/ledger';
 import { SbNetworkError, SbRpcError, createSupabaseDatabase } from '../../../../ZoeW/src/services/supabase-rtdb';
 
 type Bucket = 'daily' | 'monthly';
@@ -95,7 +95,7 @@ class Phone {
 
     open(shop = true): any {
         const hooks = { onListenerError: (e: any) => { if (e instanceof TypeError || e instanceof ReferenceError) throw e; }, onSynced: () => {}, onForbidden: () => {}, onTxOutcomeUnknown: () => {}, writeSessionWitness: this.witness };
-        const db: any = createSupabaseDatabase(this.transport as any, hooks as any, { retryStepsMs: [1, 1, 600000], pollFallbackMs: 600000, rpcTimeoutMs: 1000, writeJournal: this.journal, ledgerCompanion: LEDGER_COMPANION_RULES } as any);
+        const db: any = createSupabaseDatabase(this.transport as any, hooks as any, { retryStepsMs: [1, 1, 600000], pollFallbackMs: 600000, rpcTimeoutMs: 1000, writeJournal: this.journal, ledgerJournal: LEDGER_JOURNAL_RULES } as any);
         if (shop) { db.setTenantTopic('zoe:t1'); db.setAuthed(true, 'scope'); }
         db.onValue(db.ref(DAILY), () => {}); db.onValue(db.ref(MONTHS), () => {});
         return db;

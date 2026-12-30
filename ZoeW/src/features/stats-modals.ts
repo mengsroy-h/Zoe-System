@@ -132,7 +132,7 @@ export async function submitManualAdjustment(oldMonthAgreed = '') {
     const native = !firebaseState.fb?.__supabase;
     const manualAt = getServerNow();
     const manualRevenueApplied = !native && monthKept
-        ? addRevenueToDailyAndMonthlyRecord(dateVal, codChange, dodChange, countChange, null, undefined, manualAt)
+        ? addRevenueToDailyAndMonthlyRecord(dateVal, codChange, dodChange, countChange, undefined, manualAt)
         : { isCurrent: () => operationDb === firebaseState.db && operationAuth === firebaseState.authGeneration };
     const reconciled = native
         ? commitManualAdjustment(dateVal, codChange, dodChange, countChange, monthKept)

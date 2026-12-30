@@ -220,7 +220,7 @@ if (!probeFailed && Object.keys(results).length === ZONES.length) {
         !!filtered && /getZoneDateKey\s*\(/.test(filtered) && !/setDate\s*\(/.test(filtered),
         filtered.slice(0, 200));
 
-    const entry = extractFn(src, 'addOrUpdateEntry') || '';
+    const entry = extractFn(src, 'stagedScanRow') || '';
     ok('⛔ ម៉ោងដែលបោះត្រាមកពី `getFormattedClockTime()` មិនមែន `toLocaleTimeString()`',
         !!entry && /getFormattedClockTime\s*\(/.test(entry) && !/toLocaleTimeString\s*\(/.test(entry),
         entry.slice(0, 240));

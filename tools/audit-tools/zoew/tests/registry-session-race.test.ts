@@ -3,7 +3,7 @@ import { dataState, firebaseState, scanState } from '../../../../ZoeW/src/core/s
 import { viewState } from '../../../../ZoeW/src/core/view-state';
 import { pendingRegistryReleases } from '../../../../ZoeW/src/core/clock';
 import { appLocalStore } from '../../../../ZoeW/src/core/storage';
-import { claimBarcodeInRegistry, releaseBarcodesInRegistry, releaseLateBarcodeClaim, releaseRegistryKeys } from '../../../../ZoeW/src/domain/registry';
+import { releaseBarcodesInRegistry, releaseRegistryKeys } from '../../../../ZoeW/src/domain/registry';
 import { initFirebase } from '../../../../ZoeW/src/services/firebase-init';
 import { setupAuthListener } from '../../../../ZoeW/src/features/auth';
 
@@ -251,28 +251,6 @@ describe('Registry ៖ ការងារចាស់មិនសរសេរគ
         expect(newCb).toBeTypeOf('function');
         try { newCb(null); } catch { void 0; }
         expect(firebaseState.authGeneration).toBe(before + 2);
-    });
-
-    it('claim ត្រឡប់ក្រោយប្ដូរគម្រោង ➜ មិនអនុញ្ញាតឲ្យរក្សាទុកក្នុងគម្រោងថ្មី', async () => {
-        const result = deferred<any>();
-        firebaseState.fb = { ref: (db: any, path: string) => ({ db, path }), runTransaction: () => result.promise } as any;
-        const running = claimBarcodeInRegistry('ZTO123');
-        firebaseState.db = { name: 'next' } as any;
-        firebaseState.authGeneration++;
-        result.resolve({ committed: true });
-        expect(await running).toBe('unknown');
-    });
-
-    it('late claim ➜ មិនដោះលេខដូចគ្នានៅគម្រោងថ្មី', async () => {
-        const result = deferred<string>();
-        const update = vi.fn(async () => {});
-        firebaseState.fb = { ref: (db: any, path: string) => ({ db, path }), update } as any;
-        releaseLateBarcodeClaim(result.promise, 'ZTO123');
-        firebaseState.db = { name: 'next' } as any;
-        firebaseState.authGeneration++;
-        result.resolve('claimed');
-        await vi.advanceTimersByTimeAsync(0);
-        expect(update).not.toHaveBeenCalled();
     });
 
     it('retry ដោះលេខ ➜ មិនបន្តសរសេរ ឬដាក់ជួរក្នុងគម្រោងថ្មី', async () => {

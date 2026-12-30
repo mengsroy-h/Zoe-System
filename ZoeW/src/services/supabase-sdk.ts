@@ -440,7 +440,7 @@ export function createSupabaseSdk(makeTransport: (config: BackendConfig) => Supa
                     onClockSkew: (offsetMs: number) => { if (env.onClockSkew) env.onClockSkew(sbClockSkewText(offsetMs)); }
                 }, Object.assign({ docsCache: env.docsCache === undefined ? createIdbDocsCache() : env.docsCache,
                     writeJournal: env.writeJournal === undefined ? availableWriteJournal() : env.writeJournal,
-                    ledgerCompanion: env.ledgerCompanion, unprovenWrite: env.unprovenWrite, registryPurge: env.registryPurge, pickupReset: env.pickupReset }, env.dbOptions));
+                    ledgerJournal: env.ledgerJournal, unprovenWrite: env.unprovenWrite, registryPurge: env.registryPurge, pickupReset: env.pickupReset }, env.dbOptions));
                 const user = app._auth && app._auth.currentUser;
                 app._db.setAuthed(!!user, user ? docsCacheScope(app, user.uid) : null);
                 if (app._tenantTopic) app._db.setTenantTopic(app._tenantTopic);

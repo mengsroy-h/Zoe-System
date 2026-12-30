@@ -739,7 +739,7 @@ export async function importScanQueue() {
                     try {
                         const status = await withTimeout(savePromise, SCAN_QUEUE_ROW_TIMEOUT_MS, 'Save timed out');
                         if (!current()) return 'lost';
-                        settle(queuedRow, status === true || status === false ? 'saved' : 'pending');
+                        settle(queuedRow, status === true ? 'saved' : 'pending');
                     } catch (e) {
                         if (!current()) return 'lost';
                         if (e && failureOf(e).message === 'Save timed out') {

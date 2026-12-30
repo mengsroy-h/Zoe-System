@@ -79,7 +79,7 @@ async function boot(options: { replies?: Reply[]; hold?: ReturnType<typeof gate>
             if (reply === 'lost-applied') throw new SbNetworkError('timeout');
             return answer;
         }
-    } as any, hooks as any, { pollFallbackMs: 600000, rpcTimeoutMs: 600000, retryStepsMs: [RETRY], ledgerCompanion: rules, writeJournal: options.journal || (options.rows ? memoryJournal(options.rows) : null) } as any);
+    } as any, hooks as any, { pollFallbackMs: 600000, rpcTimeoutMs: 600000, retryStepsMs: [RETRY], ledgerJournal: rules, writeJournal: options.journal || (options.rows ? memoryJournal(options.rows) : null) } as any);
     databases.push(db);
     const views: any[] = [];
     db.onValue(db.ref(H), (snap: any) => views.push(snap.val()));

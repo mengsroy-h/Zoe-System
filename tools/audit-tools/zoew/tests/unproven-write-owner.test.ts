@@ -152,7 +152,7 @@ const SITES: Record<string, string[]> = {
     'features/clear-history.ts#finalizeClaimedHistoryClear': ['clear'], 'features/exchange-rate.ts#saveExchangeRate': ['rate'],
     'features/restore.ts#finalizeClaimedRestore': ['restore', 'restoreDrop'],
     'services/evidence-retention.ts#retireEvidence': ['evidence'],
-    'services/history-write.ts#saveSingleHistoryItemToFirebase': ['historyRow'], 'services/manual-adjust.ts#commitManualAdjustment': ['statsBoth'],
+    'services/manual-adjust.ts#commitManualAdjustment': ['statsBoth'],
     'services/native-write-recovery.ts#createNativeWriteRecovery': ['transport'],
     'services/price-operation.ts#commitPriceOperation': ['price'], 'services/registry-purge.ts#purgeTrashWithRegistry': ['purge', 'purgeLarge'],
     'services/scan-operation.ts#admittedOperation': ['scanAdmit'], 'services/scan-operation.ts#cancelScanOperation': ['scanCancel'],
@@ -180,5 +180,5 @@ it('កន្លែងសរសេរគ្រប់កន្លែងក្ន�
     expect([...found].sort()).toEqual(Object.keys(SITES).sort());
     const samples = Object.values(SITES).flat().filter(name => name !== 'transport' && name !== 'legacy');
     expect(samples.every(name => name in OWNERS)).toBe(true);
-    expect(Object.keys(OWNERS).filter(name => !samples.includes(name)).sort()).toEqual(['binRow', 'cleanupDay', 'cleanupMonth', 'statsAdjust']);
+    expect(Object.keys(OWNERS).filter(name => !samples.includes(name)).sort()).toEqual(['binRow', 'cleanupDay', 'cleanupMonth', 'historyRow', 'statsAdjust']);
 });

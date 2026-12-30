@@ -239,7 +239,6 @@ function makeSandbox(store, now) {
             daily: { cod: 0, dod: 0, count: 0 },
             monthly: { cod: 0, dod: 0, count: 0 }
         }),
-        revertRevenueLedgerDelta: (applied) => applied || null,
         dailyPickupData: {},
         dailyCollectedData: {},
         showToast: (m) => w.toasts.push(m), reannounceOrShowToast: (m) => w.toasts.push(m), confirm: () => true, askInApp: async () => true, alert: () => {},

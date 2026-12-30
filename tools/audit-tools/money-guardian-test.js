@@ -72,9 +72,9 @@ const MUTATIONS = [
     },
     {
         needs: 'RTDB emulator',
-        name: 'ការដកវិញខាង server មិនគោរពសាលក្រម server',
-        from: '        return ledgerServerVerdict(serverPromise).then((d) => {',
-        to: '        return Promise.resolve(memoryApplied).then((d) => {'
+        name: 'ចំនួនដែលរាយថា server អនុវត្ត យកពីសតិ (សតិឃ្លាតពី server ➜ ខែ និងការកែតម្រូវគណនាខុស)',
+        from: 'return ledgerAppliedDelta(serverBefore, serverAfter);',
+        to: 'return applied;'
     },
     {
         needs: 'RTDB emulator',
@@ -126,9 +126,9 @@ const MUTATIONS = [
         to: '        const live = null;'
     },
     {
-        name: 'claim registry ជឿ «ស្មើតម្លៃដែលផ្ញើ» ក្រោយ `disconnect` (barcode ស្ទួន ➜ COD បូក ២ ដង)',
-        from: "            return result.txOutcome === 'applied' && result.txProven !== true ? 'unknown' : 'claimed';",
-        to: "            return 'claimed';"
+        name: 'registry ៖ កូនសោណាក៏រាប់ជារបស់ការស្កេននេះ (ម្ចាស់មិនប្រៀប ➜ barcode ស្ទួន ➜ COD បូក ២ ដង)',
+        from: '            && Object.keys(expected).every(key => value[key] === expected[key]);',
+        to: '            && true;'
     },
     {
         name: 'ledger ថ្ងៃលែងផ្ទុក token `op` (wrapper ច្រឡំការសរសេរតម្លៃដូចគ្នារបស់ឧបករណ៍ផ្សេង ➜ ការដកបាត់)',
@@ -176,9 +176,9 @@ const MUTATIONS = [
         to: ''
     },
     {
-        name: 'ការដកវិញត្រូវដកចេញទាំងស្រុង',
-        from: '    function revertRevenueLedgerDelta(applied) {',
-        to: '    function revertRevenueLedgerDelta(applied) { return applied; }\n    function revertRevenueLedgerDeltaDead(applied) {'
+        name: 'ការសរសេរ ledger ធ្លាក់ តែសតិមិនដកវិញ (អេក្រង់បង្ហាញលុយដែល server គ្មាន)',
+        from: 'recordRef.codDollar = Math.round((ledgerNumber(recordRef.codDollar) - applied.cod) * 100) / 100;',
+        to: 'recordRef.codDollar = ledgerNumber(recordRef.codDollar);'
     }
 ];
 

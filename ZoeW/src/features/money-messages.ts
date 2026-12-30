@@ -42,8 +42,6 @@ export function moneyOutcomeText(outcome: MoneyOutcome): string {
         case 'scans-unconfirmed': return `⏳ ការស្កេន ${outcome.count} មិនទាន់មានភស្តុតាងបញ្ចប់៖ ${outcome.codes.join(', ')}។ វាអាចកំពុងរក្សាទុកក្នុងផ្ទាំងផ្សេង។ កុំស្កេនម្ដងទៀត រហូតដល់ផ្ទៀងប្រាក់ និងបញ្ជីបាន។ ${SCAN_EVIDENCE_EXIT_HINT}`;
         case 'price-resumed': return '✅ បានបញ្ចប់ការកែតម្លៃដែលនៅរង់ចាំ (' + outcome.code + ')';
         case 'price-not-resumed': return '⚠️ ការកែតម្លៃដែលនៅរង់ចាំ (' + outcome.code + ') មិនបានរក្សាទុក — តម្លៃកញ្ចប់ និងស្ថិតិប្រាក់នៅដដែល';
-        case 'scan-refunding': return '⏳ (' + outcome.code + ') មិនបានរក្សាទុក។ កំពុងផ្ទៀងការសងប្រាក់ និងដោះសោ Barcode — សូមកុំស្កេនម្ដងទៀត។';
-        case 'scan-refunded': return '⚠️ (' + outcome.code + ') មិនបានរក្សាទុក។ ស្ថិតិប្រាក់បានផ្ទៀង និងសោ Barcode បានដោះរួច — អាចស្កេនម្ដងទៀត។';
         case 'scan-cancelled': return '⚠️ (' + outcome.code + ') មិនបានរក្សាទុក។ បានផ្ទៀងថាមិនបូកប្រាក់ និងចំនួនកញ្ចប់ — អាចពិនិត្យហើយសាកម្ដងទៀត។';
         case 'scan-proof-expired': return '⚠️ (' + outcome.code + ') បានផ្ទៀងការរក្សាទុក និងប្រាក់រួច។ ភស្តុតាង ZTO ចាស់ហួសរយៈរក្សា — ត្រូវពិនិត្យស្ថានភាព ZTO ថ្មី។';
         default: return PLAIN_TEXTS[outcome.kind];

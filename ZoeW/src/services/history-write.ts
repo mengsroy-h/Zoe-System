@@ -9,11 +9,9 @@ import { armLateCommit, dbOp, dbOpStalled } from './network';
 import { transactionDisconnectPending } from './tx-outcome';
 import { refreshCurrentHistoryView, scheduleHistoryViewRefresh, showToast } from '../core/app-calls';
 import type { BackendTransactionResult, CaughtFailure } from './backend-types';
-import { dropStaleRestoreMarkers } from '../domain/restore-markers';
 import { quietFailure, quietly } from '../core/quiet';
 import { failureOf } from '../core/check';
 
-type HistoryMerge = (target: ParcelRow) => ParcelRow | null | undefined;
 type HistoryFields = Record<string, unknown>;
 export type HistoryPatchResult = ParcelRow | boolean | 'queued' | 'pending';
 export interface HistoryPatchOptions {
@@ -23,71 +21,6 @@ export interface HistoryPatchOptions {
     onRowBusy?: () => void;
     onNotApplied?: () => void;
     onLateSettled?: (saved: ParcelRow | boolean) => void;
-}
-
-export function freshHistoryItemShell(item: ParcelRow | null | undefined) {
-    const shell: ParcelRow = { barcodes: [] };
-    if (!item || typeof item !== 'object') return shell;
-    if (item.id !== undefined) shell.id = item.id;
-    if (item.phone !== undefined) shell.phone = item.phone;
-    if (item.createdAt !== undefined) shell.createdAt = item.createdAt;
-    return shell;
-}
-
-export function freshHistoryItemFrom(item: ParcelRow | null | undefined, mergeFn: HistoryMerge) {
-    const fresh = mergeFn(freshHistoryItemShell(item));
-    if (!fresh || typeof fresh !== 'object') return fresh;
-    const only = Array.isArray(fresh.barcodes) && fresh.barcodes.length === 1 ? fresh.barcodes[0] : null;
-    const born = only && typeof only === 'object' ? Number(only.createdAt) : 0;
-    if (born > 0) fresh.createdAt = born;
-    return fresh;
-}
-
-export function mergeBarcodeIntoHistoryItem(id: string | undefined, mergeFn: HistoryMerge, fallbackItem: ParcelRow | null | undefined): Promise<ParcelRow | null> {
-    if (!firebaseState.db || !firebaseState.fb || !id || !/^[a-zA-Z0-9_-]+$/.test(id)) {
-        const err = new Error('Refusing to merge barcode into history item with missing/unsafe id');
-        console.error(err.message, id);
-        if (window.ZoeErrors) ZoeErrors.capture(err, { zone: 'data', context: 'mergeBarcodeIntoHistoryItem' });
-        showToast("⚠️ បរាជ័យក្នុងការ Save ទៅ Firebase! (ID មិនត្រឹមត្រូវ)");
-        return Promise.reject(err);
-    }
-    return firebaseState.fb.runTransaction(firebaseState.fb.ref<ParcelRow>(firebaseState.db, `zoew_scan_history_cod_dod/${id}`), (currentItem) => {
-        if (rowOperationActive(currentItem)) return;
-        if (currentItem && currentItem.clearClaim) return;
-        if (!currentItem) return fallbackItem ? freshHistoryItemFrom(fallbackItem, mergeFn) : fallbackItem;
-        dropStaleRestoreMarkers(currentItem);
-        return mergeFn(currentItem);
-    }).then((result) => {
-        if (!result || !result.committed) {
-            throw new Error('Barcode merge transaction was not committed');
-        }
-        const committed = result.snapshot ? result.snapshot.val() : null;
-        if (committed && !committed.id) committed.id = id;
-        return committed;
-    }).catch((error) => {
-        console.error("Error merging barcode into history item: ", error);
-        if (window.ZoeErrors) ZoeErrors.capture(error, { zone: 'data', context: "Error merging barcode into history item: " });
-        showToast("⚠️ បរាជ័យក្នុងការ Save ទៅ Firebase!");
-        throw error;
-    });
-}
-
-export function saveSingleHistoryItemToFirebase(item: ParcelRow): Promise<void> {
-    if (rowOperationActive(item)) return Promise.reject(new Error('ROW_OPERATION_BUSY'));
-    if (!firebaseState.dbRefHistory || !firebaseState.db || !firebaseState.fb) return Promise.reject(new Error('History Firebase reference unavailable'));
-    if (!item || !item.id || !/^[a-zA-Z0-9_-]+$/.test(item.id)) {
-        const err = new Error('Refusing to save history item with missing/unsafe id');
-        console.error(err.message, item && item.id);
-        if (window.ZoeErrors) ZoeErrors.capture(err, { zone: 'data', context: 'saveSingleHistoryItemToFirebase' });
-        showToast("⚠️ បរាជ័យក្នុងការ Save ទៅ Firebase! (ID មិនត្រឹមត្រូវ)");
-        return Promise.reject(err);
-    }
-    return firebaseState.fb.update(firebaseState.dbRefHistory, { [item.id]: item }).catch((error) => {
-        console.error("Error saving history item: ", error);
-        if (window.ZoeErrors) ZoeErrors.capture(error, { zone: 'data', context: "Error saving history item: " });
-        showToast("⚠️ បរាជ័យក្នុងការ Save ទៅ Firebase!");
-        throw error;
-    });
 }
 
 export function historyPatchErrorIsDisconnect(error: unknown) {

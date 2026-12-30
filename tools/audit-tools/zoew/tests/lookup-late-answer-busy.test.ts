@@ -8,7 +8,6 @@ const h = vi.hoisted(() => ({
     claim: null as any,
     save: null as any,
     ledgerOk: true,
-    protocol: 1 as 1 | 2,
     preparedVersions: [] as number[],
     finals: 0,
 }));
@@ -16,7 +15,7 @@ const h = vi.hoisted(() => ({
 vi.mock('../../../../ZoeW/src/services/scan-pending', async (load) => {
     const original = await load<any>();
     return { ...original, preparePendingScan: (barcode: string, cod: number, dod: number, stamp: number, mode: string) => {
-        const handle = original.preparePendingScan(barcode, cod, dod, stamp, mode, h.protocol);
+        const handle = original.preparePendingScan(barcode, cod, dod, stamp, mode);
         h.preparedVersions.push(handle.record.v === 2 ? 2 : 1);
         return handle;
     } };
@@ -26,14 +25,6 @@ vi.mock('../../../../ZoeW/src/ui/toast', async (orig) => ({ ...(await orig<any>(
 vi.mock('../../../../ZoeW/src/services/history-write', async (orig) => ({
     ...(await orig<any>()),
     playBeep: () => {},
-    saveSingleHistoryItemToFirebase: (item: any) => {
-        h.saves.push(JSON.parse(JSON.stringify(item)));
-        return h.save ? h.save.promise.then(() => item) : Promise.resolve(item);
-    },
-    mergeBarcodeIntoHistoryItem: (_id: string, merge: (t: any) => any, item: any) => (h.save ? h.save.promise : Promise.resolve()).then(() => {
-        const serverCopy = JSON.parse(JSON.stringify(item));
-        return merge(serverCopy);
-    }),
 }));
 vi.mock('../../../../ZoeW/src/domain/registry', async (orig) => {
     const original = await orig<any>();
@@ -41,10 +32,8 @@ vi.mock('../../../../ZoeW/src/domain/registry', async (orig) => {
     ...original,
     isBarcodeAlreadyUsed: () => false,
     claimBarcodeInRegistry: (code: string, handle: any) => {
-        const first = !h.claims.includes(code);
         h.claims.push(code);
-        if (h.protocol === 2) return h.claim.promise.then(() => original.claimBarcodeInRegistry(code, handle));
-        return first ? h.claim.promise : h.claim.promise.then(() => 'taken');
+        return h.claim.promise.then(() => original.claimBarcodeInRegistry(code, handle));
     },
     releaseBarcodesInRegistry: () => {},
     releaseLateBarcodeClaim: () => {},
@@ -53,7 +42,6 @@ vi.mock('../../../../ZoeW/src/domain/ledger', async (orig) => ({
     ...(await orig<any>()),
     addRevenueToDailyAndMonthlyRecord: () => ({ isCurrent: () => true }),
     correctRevenueLedgerToActual: () => Promise.resolve({ ok: h.ledgerOk }),
-    revertRevenueLedgerDelta: () => {},
 }));
 
 import { refTo, fieldValue, setFieldValue } from '../../../../ZoeW/src/app/refs';
@@ -124,7 +112,7 @@ const answer = (body: any) => fetchGate.resolve({ ok: true, status: 200, json: a
 beforeEach(() => {
     firebaseState.sessionExpiryCheck = 'live'; firebaseState.serverClockTrusted = true; firebaseState.serverTimeOffsetMs = 0;
     vi.stubGlobal('crypto', countedCrypto);
-    h.protocol = 1; h.preparedVersions.length = 0; h.finals = 0;
+    h.preparedVersions.length = 0; h.finals = 0;
     h.toasts.length = 0; h.saves.length = 0; h.claims.length = 0;
     h.claim = deferred<any>(); h.save = null; h.ledgerOk = true;
     for (const n of ['modalPhoneInput', 'modalLockerInput', 'modalCodInput', 'modalDodInput'] as const) {
@@ -157,10 +145,8 @@ afterEach(() => {
     viewState.phoneModalBusy = false;
 });
 
-// ⛔ ស្កេនពិតប្រើ v2 តែប៉ុណ្ណោះ (`preparePendingScan(…, 2)`) ➜ ករណីនីមួយៗរត់លើ v2 ជាមួយ backend atomic · v1 ទុកសម្រាប់ផ្លូវចាស់។
-//    `if (version === 1)` ៖ លទ្ធផលដែលមានតែ v1 (ប្រវត្តិចុះ តែ ledger មិនទាន់ · server ឆ្លើយ «មានរួច» ក្រោយ save)
-describe.each([1, 2] as const)('v%s ៖ ចម្លើយ Lookup មកដល់ពេល dialog លេខទូរស័ព្ទកំពុងរក្សាទុក', (version) => {
-    beforeEach(() => { if (version === 2) useAtomicV2Backend(); });
+describe('ចម្លើយ Lookup មកដល់ពេល dialog លេខទូរស័ព្ទកំពុងរក្សាទុក', () => {
+    beforeEach(() => { useAtomicV2Backend(); });
 
     it('🔒 ភ្ជាប់ ZTO ៖ ចុច រំលង ឬ យល់ព្រម មុន ZTO ឆ្លើយ ➜ មិន claim · មិនរក្សាទុក COD $0 ជាប់សោ · Barcode ចូលជួរ «📥»', async () => {
         useConfig(true, ZTO_LOOKUP_URL);
@@ -319,24 +305,7 @@ describe.each([1, 2] as const)('v%s ៖ ចម្លើយ Lookup មកដល�
         expect(fieldValue('modalDodInput')).toBe('2');
     });
 
-    if (version === 1) it('រក្សាទុករួច តែស្ថិតិប្រាក់មិនទាន់ Sync ➜ នៅតែព្រមានលុយ ZTO ម្ដង', async () => {
-        h.ledgerOk = false;
-        const bc = 'ZTLEDGER' + String(100000 + (++seq));
-        triggerScanAction(bc, batchRun);
-        setFieldValue('modalPhoneInput', '098765432');
-        const pressed = confirmPhone(false);
-        answer({ found: true, phone: '012345678', cod: 6, dod: 0 });
-        await flush();
-        h.claim.resolve('claimed');
-        await pressed; await flush();
-        expect(h.saves.length).toBe(1);
-        expect(uiState.isModalOpen).toBe(false);
-        const warnings = h.toasts.filter(isMoneyWarning);
-        expect(warnings.length).toBe(1);
-        expect(warnings[0]).toContain('COD 6');
-    });
-
-    it('save អស់ពេល ➜ ព្រមានលុយ ZTO តែពេល save មកដល់ជោគជ័យ', async () => {
+    it('save លើសពេល ហើយចុះពេលក្រោយ ➜ ប្រាប់កុំស្កេនម្ដងទៀត · រក្សាទុកតែម្តង · គ្មានសារបរាជ័យ', async () => {
         vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
         fakeTimers = true;
         h.save = deferred<any>();
@@ -347,27 +316,19 @@ describe.each([1, 2] as const)('v%s ៖ ចម្លើយ Lookup មកដល�
         answer({ found: true, phone: '012345678', cod: 4, dod: 0 });
         await flush();
         h.claim.resolve('claimed');
-        if (version === 2) await vi.waitFor(() => expect(h.finals).toBe(1));
-        else await flush();
+        await vi.waitFor(() => expect(h.finals).toBe(1));
         await vi.advanceTimersByTimeAsync(15001);
         await pressed; await flush();
         expect(uiState.isModalOpen).toBe(false);
         expect(h.toasts.some((t) => t.startsWith('⏳ កំពុងរក្សាទុក'))).toBe(true);
         expect(h.toasts.filter(isMoneyWarning)).toEqual([]);
         h.save.resolve(true);
-        if (version === 2) {
-            // v2 លើ Firebase ៖ ពេលកំណត់នៃការសរសេរ = ១៥ វិ. ដដែល ➜ លទ្ធផល «មិនទាន់ដឹង» ហើយការសង្គ្រោះបញ្ចប់វា
-            await vi.waitFor(() => expect(h.saves).toHaveLength(1));
-            await flush();
-            expect(h.finals).toBe(1);
-            expect(h.toasts.some((t) => t.includes('កុំស្កេនម្ដងទៀត'))).toBe(true);
-            expect(h.toasts.some((t) => t.includes('បរាជ័យ'))).toBe(false);
-            return;
-        }
+        // ពេលកំណត់នៃការសរសេរលើ Firebase = ១៥ វិ. ដដែល ➜ លទ្ធផល «មិនទាន់ដឹង» ហើយការស្តារបញ្ចប់វា
+        await vi.waitFor(() => expect(h.saves).toHaveLength(1));
         await flush();
-        const warnings = h.toasts.filter(isMoneyWarning);
-        expect(warnings.length).toBe(1);
-        expect(warnings[0]).toContain('COD 4');
+        expect(h.finals).toBe(1);
+        expect(h.toasts.some((t) => t.includes('កុំស្កេនម្ដងទៀត'))).toBe(true);
+        expect(h.toasts.some((t) => t.includes('បរាជ័យ'))).toBe(false);
     });
 
     it('save អស់ពេល ហើយបរាជ័យពេលក្រោយ ➜ គ្មានសារព្រមានលុយ', async () => {
@@ -382,73 +343,11 @@ describe.each([1, 2] as const)('v%s ៖ ចម្លើយ Lookup មកដល�
         answer({ found: true, phone: '012345678', cod: 4, dod: 0 });
         await flush();
         h.claim.resolve('claimed');
-        if (version === 2) await vi.waitFor(() => expect(h.finals).toBe(1));
-        else await flush();
+        await vi.waitFor(() => expect(h.finals).toBe(1));
         await vi.advanceTimersByTimeAsync(15001);
         await pressed; await flush();
         h.save.reject(new Error('late fail'));
         await flush();
-        expect(h.toasts.filter(isMoneyWarning)).toEqual([]);
-    });
-
-    if (version === 1) it('save អស់ពេល ហើយមកដល់ពេលក្រោយ (ស្ថិតិប្រាក់មិនទាន់ Sync) ➜ នៅតែព្រមានលុយ ZTO', async () => {
-        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-        fakeTimers = true;
-        h.save = deferred<any>();
-        h.ledgerOk = false;
-        const bc = 'ZTSLOWL' + String(100000 + (++seq));
-        triggerScanAction(bc, batchRun);
-        setFieldValue('modalPhoneInput', '098765432');
-        const pressed = confirmPhone(false);
-        answer({ found: true, phone: '012345678', cod: 4, dod: 0 });
-        await flush();
-        h.claim.resolve('claimed');
-        await flush();
-        await vi.advanceTimersByTimeAsync(15001);
-        await pressed; await flush();
-        h.save.resolve(true);
-        await flush();
-        expect(h.toasts.filter(isMoneyWarning).length).toBe(1);
-    });
-
-    if (version === 1) it('Barcode មានក្នុងកញ្ចប់នៅ Server រួច (save ឆ្លើយ null) ➜ គ្មានសារព្រមានលុយ ទាំងលឿន និងយឺត', async () => {
-        const today = () => dataState.scanHistory.find((i: any) => i.phone === '098765432');
-        const bc = 'ZTDUP' + String(100000 + (++seq));
-        triggerScanAction('ZTSEED' + seq, batchRun);
-        setFieldValue('modalPhoneInput', '098765432');
-        const seed = confirmPhone(false);
-        h.claim.resolve('claimed');
-        await seed; await flush();
-        expect(today()).toBeTruthy();
-
-        h.claim = deferred<any>(); h.claims.length = 0; fetchGate = deferred<any>(); h.toasts.length = 0;
-        triggerScanAction(bc, batchRun);
-        setFieldValue('modalPhoneInput', '098765432');
-        const pressed = confirmPhone(false);
-        answer({ found: true, phone: '012345678', cod: 8, dod: 0 });
-        await flush();
-        h.claim.resolve('claimed');
-        await pressed; await flush();
-        expect(h.toasts.some((t) => t.includes('មានក្នុងប្រព័ន្ធរួចហើយ'))).toBe(true);
-        expect(h.toasts.filter(isMoneyWarning)).toEqual([]);
-
-        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-        fakeTimers = true;
-        h.save = deferred<any>();
-        h.claim = deferred<any>(); h.claims.length = 0; fetchGate = deferred<any>(); h.toasts.length = 0;
-        const bcLate = 'ZTDUPL' + String(100000 + (++seq));
-        triggerScanAction(bcLate, batchRun);
-        setFieldValue('modalPhoneInput', '098765432');
-        const pressedLate = confirmPhone(false);
-        answer({ found: true, phone: '012345678', cod: 8, dod: 0 });
-        await flush();
-        h.claim.resolve('claimed');
-        await flush();
-        await vi.advanceTimersByTimeAsync(15001);
-        await pressedLate; await flush();
-        h.save.resolve(true);
-        await flush();
-        expect(h.toasts.some((t) => t.includes('មានក្នុងប្រព័ន្ធរួចហើយ'))).toBe(true);
         expect(h.toasts.filter(isMoneyWarning)).toEqual([]);
     });
 
@@ -548,7 +447,6 @@ describe.each([1, 2] as const)('v%s ៖ ចម្លើយ Lookup មកដល�
 
 
 function useAtomicV2Backend() {
-    h.protocol = 2;
     const store: any = {};
     const copy = (value: any) => value === undefined ? undefined : JSON.parse(JSON.stringify(value));
     const pathOf = (path: string) => path.split('/').filter(Boolean);
@@ -630,7 +528,6 @@ describe('Supabase ៖ server ឆ្លើយយឺតជាង ១៥ វិន
     async function lateReply(status: string | null, change?: () => void) {
         vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
         fakeTimers = true;
-        h.protocol = 2;
         let sent: any[] = [];
         let reply!: (value: any) => void;
         Object.assign(firebaseState.fb as any, { __supabase: true,

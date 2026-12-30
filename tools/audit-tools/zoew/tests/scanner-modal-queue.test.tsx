@@ -22,11 +22,6 @@ const h = vi.hoisted(() => ({
 vi.mock('../../../../ZoeW/src/services/history-write', async (orig) => ({
     ...(await orig<any>()),
     playBeep: () => {},
-    saveSingleHistoryItemToFirebase: (item: any) => {
-        h.saves.push(JSON.parse(JSON.stringify(item)));
-        return Promise.resolve(item);
-    },
-    mergeBarcodeIntoHistoryItem: (_id: string, merge: (t: any) => any, item: any) => Promise.resolve().then(() => merge(JSON.parse(JSON.stringify(item)))),
 }));
 vi.mock('../../../../ZoeW/src/domain/registry', async (orig) => ({
     ...(await orig<any>()),
@@ -38,7 +33,6 @@ vi.mock('../../../../ZoeW/src/domain/ledger', async (orig) => ({
     ...(await orig<any>()),
     addRevenueToDailyAndMonthlyRecord: () => ({ isCurrent: () => true }),
     correctRevenueLedgerToActual: () => Promise.resolve({ ok: true }),
-    revertRevenueLedgerDelta: () => {},
 }));
 
 import { confirmPhone, triggerScanAction } from '../../../../ZoeW/src/features/scan-action';

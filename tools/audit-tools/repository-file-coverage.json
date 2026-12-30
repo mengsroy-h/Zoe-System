@@ -742,6 +742,14 @@
       "evidence": "runall-runner-test រត់ម៉ាស៊ីនរត់ពិតជាមួយ checker ក្លែង ៖ await មិនដែល settle · ចប់ដោយគ្មានការសម្រេច ➜ FAIL · សេចក្តីសង្ខេបបន្ថយ exit code ➜ PASS · កូន spawn/fork មិនទទួលកិច្ចសន្យា · ឯកសារបាត់ ➜ FAIL; exit-code-integrity ពុល checker កូនក្រោម preload ដដែល ហើយស្កេន AST ការបន្ថយ exit code ក្នុង listener exit ឬ top-level ក្រោយ async។",
       "limitation": "បញ្ជាក់តែកិច្ចសន្យា exit (សេចក្តីសង្ខេបត្រូវរត់ទើប exit 0); មិនបញ្ជាក់ថាការអះអាងរបស់ checker នីមួយៗគ្រប regression ទាំងអស់ ឬថាការបន្ថយក្នុង function async ឈរក្រោយ await ចុងក្រោយទេ។"
     },
+    "missing-name-guard": {
+      "category": "behavior",
+      "guards": [
+        "tools/audit-tools/runall-runner-test.js"
+      ],
+      "evidence": "runall-runner-test រត់ checker ក្លែងក្រោម preload ពិត ៖ ឈ្មោះពិតរបស់ ZoeW ឬ ZoeKeyGen ដែលខ្វះក្នុង vm ហើយ catch លេប ➜ FAIL ដោយប្រាប់ឈ្មោះ · ឈ្មោះបរិស្ថាន ឬ sandbox គ្រប់ឈ្មោះ ➜ PASS · process.exit(0) ➜ នៅតែ FAIL។",
+      "limitation": "ចាប់តែ ReferenceError ដែលកើតពិតក្នុង process របស់ checker; stub ដែលឆ្លើយខុសពី App ពិត ឬកូដដែលមិនត្រូវបានហៅ មិនចាប់ទេ។"
+    },
     "server-time-json": {
       "category": "behavior",
       "guards": [
@@ -2036,6 +2044,9 @@
     "ZoeW/src/core/palm-sign-state.ts": {
       "policy": "zoew-self-verification"
     },
+    "ZoeW/src/core/retry-pace.ts": {
+      "policy": "zoew-app"
+    },
     "ZoeW/src/core/rtdb-key.ts": {
       "policy": "zoew-self-verification"
     },
@@ -2379,6 +2390,9 @@
       "policy": "zoew-app"
     },
     "ZoeW/src/services/daily-window.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/services/day-count-note.ts": {
       "policy": "zoew-app"
     },
     "ZoeW/src/services/db-listeners.ts": {
@@ -2747,6 +2761,9 @@
     "tools/audit-tools/zoew/tests/cleanup-journal-restored-retire.test.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/day-count-note.test.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/daily-window.test.ts": {
       "policy": "zoew-self-verification"
     },
@@ -3086,6 +3103,9 @@
     "tools/audit-tools/zoew/tests/helpers/leftover-timers.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/helpers/zto-world.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/helpers/palm-cross-route.ts": {
       "policy": "zoew-self-verification"
     },
@@ -3273,6 +3293,30 @@
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/listener-leak-coverage.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/listener-soak.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/pickup-retry-pace.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/purge-traffic.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/helpers/random-days.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/random-shop-days.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/pin-lockout-clock.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/storage-full-recovery.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/zto-shop-day.test.ts": {
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/locker-assign-session.test.ts": {
@@ -5079,6 +5123,9 @@
     },
     "tools/audit-tools/runall-exit-guard.cjs": {
       "policy": "runall-exit-guard"
+    },
+    "tools/audit-tools/missing-name-guard.cjs": {
+      "policy": "missing-name-guard"
     },
     "tools/audit-tools/runall-runner-test.js": {
       "policy": "guard-1"

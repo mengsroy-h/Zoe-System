@@ -94,7 +94,7 @@ export async function commitManualAdjustment(scanDate: string, cod: number, dod:
     return { ok: false };
 }
 
-type TwoBucketStatus = Awaited<ReturnType<typeof correctRevenueLedgerToActual>>;
+type TwoBucketStatus = Awaited<ReturnType<typeof correctRevenueLedgerToActual>> & { pending?: boolean };
 type Amounts = { cod: number, dod: number, count: number };
 const sameAmounts = (first: Amounts, second: Amounts) => first.cod === second.cod && first.dod === second.dod && first.count === second.count;
 

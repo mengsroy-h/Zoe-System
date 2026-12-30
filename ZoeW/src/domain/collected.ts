@@ -20,8 +20,8 @@ import { failureOf } from '../core/check';
 
 type Stamp = number | string | null | undefined;
 type MoneyView = Pick<ParcelBarcode, 'cod' | 'dod'>;
-type CollectedSource = MoneyView & { code?: unknown; closedAt?: Stamp } | null | undefined;
-type CollectedState = { code?: string; cod: number; dod: number; isClosed: boolean; closedAt: number | null };
+type CollectedSource = MoneyView & { code?: unknown; closedAt?: Stamp; createdAt?: Stamp } | null | undefined;
+type CollectedState = { code?: string; cod: number; dod: number; isClosed: boolean; closedAt: number | null; createdAt: number | null };
 
 export const DAILY_COLLECTED_KEEP_DAYS = 7;
 
@@ -47,12 +47,16 @@ export function collectedDayOfStamp(stamp: Stamp) {
     return isFinite(ms) && ms > 0 ? getZoneDateKey(ms, 0) : '';
 }
 
-export function collectedDayHoldingKey(key: string) {
+export function collectedDayOfThisScan(day: string, createdAt: Stamp) {
+    return day >= collectedDayOfStamp(createdAt);
+}
+
+export function collectedDayHoldingKey(key: string, createdAt?: Stamp) {
     if (!key || !dataState.dailyCollectedData || typeof dataState.dailyCollectedData !== 'object') return '';
     const days = Object.keys(dataState.dailyCollectedData).sort().reverse();
     for (let i = 0; i < days.length; i++) {
         const record = dataState.dailyCollectedData[days[i]];
-        if (record && typeof record === 'object' && Object.prototype.hasOwnProperty.call(record, key)) return days[i];
+        if (record && typeof record === 'object' && Object.prototype.hasOwnProperty.call(record, key)) return collectedDayOfThisScan(days[i], createdAt) ? days[i] : '';
     }
     return '';
 }
@@ -60,7 +64,7 @@ export function collectedDayHoldingKey(key: string) {
 export function collectedMarksFor(barcode: CollectedSource, desiredClosed: unknown, previousClosedAt?: Stamp): CollectedMark[] {
     const key = pickupBarcodeKey(barcode && barcode.code);
     if (!key) return [];
-    const priorDay = collectedDayHoldingKey(key) || collectedDayOfStamp(previousClosedAt);
+    const priorDay = collectedDayHoldingKey(key, barcode?.createdAt) || collectedDayOfStamp(previousClosedAt);
     if (!desiredClosed) return priorDay ? [{ key: key, day: priorDay, value: null }] : [];
     const day = collectedDayOfStamp(barcode && barcode.closedAt);
     if (!day) return [];
@@ -151,7 +155,7 @@ export async function reconcileCollectedHistory(itemId: string | undefined, keys
         const barcodes = barcodesOf(item);
         return targetKeys.map((key) => {
             const barcode = barcodes.find((entry) => entry && pickupBarcodeKey(entry.code) === key);
-            return barcode ? { code: barcode.code, cod: statsMoney(barcode.cod), dod: statsMoney(barcode.dod), isClosed: !!barcode.isClosed, closedAt: barcode.closedAt || null } : null;
+            return barcode ? { code: barcode.code, cod: statsMoney(barcode.cod), dod: statsMoney(barcode.dod), isClosed: !!barcode.isClosed, closedAt: barcode.closedAt || null, createdAt: barcode.createdAt || null } : null;
         });
     };
     const readState = (snapshot: BackendSnapshot<ParcelRow> | null | undefined) => stateOf(snapshot && snapshot.val());
@@ -216,7 +220,7 @@ export async function reconcileCollectedHistory(itemId: string | undefined, keys
                 };
                 const writeBarcode = async (barcode: CollectedState) => {
                     const key = pickupBarcodeKey(barcode.code);
-                    const first = await Promise.all(days.map((day) => writeLeaf(day, key, (current) => reconcileCollectedPriceState(current, barcode, true))));
+                    const first = await Promise.all(days.filter((day) => collectedDayOfThisScan(day, barcode.createdAt)).map((day) => writeLeaf(day, key, (current) => reconcileCollectedPriceState(current, barcode, true))));
                     if (first.some((entry) => !entry.committed)) return false;
                     const heldDays = first.filter((entry) => entry.held).map((entry) => entry.day);
                     if (!barcode.isClosed || heldDays.length < 2) return true;
@@ -239,7 +243,7 @@ export async function reconcileCollectedHistory(itemId: string | undefined, keys
                 const marks: CollectedMark[] = [];
                 barcodes.forEach((barcode) => {
                     const key = pickupBarcodeKey(barcode.code);
-                    days.forEach((day) => { marks.push({ key: key, day: day, value: null }); });
+                    days.forEach((day) => { if (collectedDayOfThisScan(day, barcode.createdAt)) marks.push({ key: key, day: day, value: null }); });
                     if (barcode.isClosed) marks.push(...collectedMarksFor(barcode, true, barcode.closedAt).filter((mark) => !mark.value || mark.day >= cutoff));
                 });
                 applied = markCollectedRevenue(marks, quiet);

@@ -207,6 +207,8 @@ export class ShopLab {
     shops = new Map<string, Shop>();
     devices: Device[] = [];
     disks = new Map<string, Map<string, string>>();
+    /** Web Locks រួមនៃ tab ទាំងអស់លើទូរស័ព្ទតែមួយ។ */
+    locks = new Map<string, Map<string, LockTurn[]>>();
     downMs = 4000;
     /** Wi-Fi នៅភ្ជាប់ តែគ្មានអ៊ីនធឺណិត ៖ App មិនទទួលសញ្ញាដាច់ ឬភ្ជាប់វិញទេ។ */
     silentLink = false;
@@ -294,6 +296,8 @@ export class ShopLab {
 const require = createRequire(path.join(REPO, 'ZoeW/package.json'));
 const { Window } = require('happy-dom');
 
+type LockTurn = { run: Json; ok: Json; no: Json; device: Device };
+
 export class Device {
     dead = false;
     up = true;
@@ -305,12 +309,15 @@ export class Device {
     private outage = 0;
     linkEvents = new Set<(up?: boolean) => void>();
     private life: number;
+    /** ឈ្មោះចប់ដោយ `+` = tab ទី ២ លើទូរស័ព្ទដដែល (ឃ្លាំង សោ និងនាឡិការួមគ្នា)។ */
+    readonly phone: string;
     constructor(readonly lab: ShopLab, readonly name: string, public account: string, public shopName: string) {
         this.life = lab.devices.filter((device) => device.name === name).length;
-        if (!lab.disks.has(name)) lab.disks.set(name, new Map([['zoew_firebase_config', this.config(shopName)]]));
+        this.phone = name.replace(/\+$/, '');
+        if (!lab.disks.has(this.phone)) lab.disks.set(this.phone, new Map([['zoew_firebase_config', this.config(shopName)]]));
     }
     get shop() { return this.lab.shop(this.lab.backend === 'supabase' && this.account === 'u2' ? this.shopName + '-u2' : this.shopName); }
-    get disk() { return this.lab.disks.get(this.name)!; }
+    get disk() { return this.lab.disks.get(this.phone)!; }
     config(shop: string) {
         return JSON.stringify(this.lab.backend === 'firebase' ? { apiKey: 'lab', databaseURL: `https://shop-${shop}.firebaseio.com`, projectId: 'shop-' + shop }
             : { supabaseUrl: `https://shop${shop}abcdefghijklmnop.supabase.co`, supabaseKey: 'sb_publishable_lab' });
@@ -323,6 +330,33 @@ export class Device {
         this.lab.cancelOf(this);
         for (const shop of this.lab.shops.values()) for (const wake of [...shop.watchers]) if ((wake as Json).device === this) shop.watchers.delete(wake);
         this.window.happyDOM.close().catch(() => {});
+        for (const key of [...this.held.keys()]) this.leave(key, (turn) => turn.device === this);
+    }
+    private get held() { if (!this.lab.locks.has(this.phone)) this.lab.locks.set(this.phone, new Map()); return this.lab.locks.get(this.phone)!; }
+    private grant(key: string) {
+        const next = this.held.get(key)?.[0];
+        if (!next) { this.held.delete(key); return; }
+        Promise.resolve().then(() => next.run({ name: key })).then(next.ok, next.no).then(() => next.device.leave(key, (turn) => turn === next));
+    }
+    private leave(key: string, gone: (turn: LockTurn) => boolean) {
+        const line = this.held.get(key), first = line?.[0];
+        if (!line) return;
+        for (const turn of line.filter(gone)) line.splice(line.indexOf(turn), 1);
+        if (line[0] !== first) this.grant(key);
+    }
+    /** Web Locks API ៖ សោរួមរវាង tab · tab ដែលបិទ លែងកាន់សោ · `signal` បោះបង់ការរង់ចាំ។ */
+    private lockApi = { request: (key: string, options: Json, run: Json) => new Promise((ok, no) => {
+        if (typeof options === 'function') { run = options; options = {}; }
+        const line = this.held.get(key);
+        if (line && options.ifAvailable) { Promise.resolve().then(() => run(null)).then(ok, no); return; }
+        const one: LockTurn = { run, ok, no, device: this };
+        if (!line) { this.held.set(key, [one]); this.grant(key); return; }
+        line.push(one);
+        options.signal?.addEventListener('abort', () => { if ((this.held.get(key) || []).indexOf(one) > 0) { this.leave(key, (turn) => turn === one); no(new DOMException('aborted', 'AbortError')); } });
+    }) };
+    /** tab ផ្សេងលើទូរស័ព្ទដដែលឮ `storage` ពេលឃ្លាំងប្រែ។ */
+    private wrote(key: string | null, oldValue: string | null, newValue: string | null) {
+        for (const tab of this.lab.devices) if (tab !== this && !tab.dead && tab.phone === this.phone && tab.window) tab.later(1, () => tab.window.dispatchEvent(Object.assign(new tab.window.Event('storage'), { key, oldValue, newValue, storageArea: tab.window.localStorage })));
     }
     drop() {
         if (!this.up || this.dead) return;
@@ -392,28 +426,16 @@ export class Device {
 
     async boot() {
         const lab = this.lab, closed = () => { if (this.dead) throw new Error('closed'); }, w = this.window = new Window({ url: 'https://zoew.test/', settings: { disableJavaScriptFileLoading: true, disableCSSFileLoading: true } });
-        const room = (key: string, value: string, rows: Map<string, string>) => { if (lab.fullPhones.has(this.name) && value.length > (rows.get(key) || '').length) throw new DOMException('quota', 'QuotaExceededError'); };
-        const store = (rows: Map<string, string>) => ({ getItem: (key: string) => rows.get(String(key)) ?? null, setItem: (key: string, value: Json) => { closed(); room(String(key), String(value), rows); rows.set(String(key), String(value)); },
-            removeItem(key: string) { closed(); rows.delete(String(key)); }, clear() { rows.clear(); }, key: (i: number) => [...rows.keys()][i] ?? null, get length() { return rows.size; } });
-        const local = store(this.disk), session = store(new Map());
+        const room = (key: string, value: string, rows: Map<string, string>) => { if (lab.fullPhones.has(this.phone) && value.length > (rows.get(key) || '').length) throw new DOMException('quota', 'QuotaExceededError'); };
+        const store = (rows: Map<string, string>, tell: (key: string, was: string | null, now: string | null) => void = () => {}) => ({ getItem: (key: string) => rows.get(String(key)) ?? null,
+            setItem: (key: string, value: Json) => { closed(); room(String(key), String(value), rows); const was = rows.get(String(key)) ?? null; rows.set(String(key), String(value)); if (was !== String(value)) tell(String(key), was, String(value)); },
+            removeItem(key: string) { closed(); const was = rows.get(String(key)) ?? null; rows.delete(String(key)); if (was !== null) tell(String(key), was, null); }, clear() { rows.clear(); }, key: (i: number) => [...rows.keys()][i] ?? null, get length() { return rows.size; } });
+        const local = store(this.disk, (key, was, now) => this.wrote(key, was, now)), session = store(new Map());
         const random = rng((lab.seed + 1) * 1009 + this.life * 97 + [...this.name].reduce((sum, letter) => sum * 31 + letter.charCodeAt(0), 7));
-        const locks = new Map<string, Json[]>();
-        const grant = (key: string) => {
-            const next = locks.get(key)?.[0];
-            if (!next) { locks.delete(key); return; }
-            Promise.resolve().then(() => next.run({ name: key })).then(next.ok, next.no).then(() => { locks.get(key)!.shift(); grant(key); });
-        };
-        const lockApi = { request: (key: string, options: Json, run: Json) => new Promise((ok, no) => {
-            if (typeof options === 'function') { run = options; options = {}; }
-            const line = locks.get(key);
-            if (line && options.ifAvailable) { Promise.resolve().then(() => run(null)).then(ok, no); return; }
-            const one = { run, ok, no };
-            if (line) line.push(one); else { locks.set(key, [one]); grant(key); }
-        }) };
-        Object.defineProperty(w.navigator, 'locks', { value: lockApi });
+        Object.defineProperty(w.navigator, 'locks', { value: this.lockApi });
         Object.defineProperty(w.navigator, 'onLine', { get: () => true });
         for (const [key, value] of Object.entries({ localStorage: local, sessionStorage: session })) Object.defineProperty(w, key, { value });
-        const skew = () => lab.wallSkew.get(this.name) || 0;
+        const skew = () => lab.wallSkew.get(this.phone) || 0;
         const LabDate = class extends Date { constructor(...args: Json[]) { super(...(args.length ? args : [LAB_NOW + lab.now + skew()]) as []); } static now() { return LAB_NOW + lab.now + skew(); } };
         const setLater = (run: Json, ms?: number, ...args: Json[]) => this.later(ms || 0, () => run(...args));
         const every = (run: Json, ms: number) => { const job = { id: 0 }; const again = () => { job.id = this.later(ms, () => { run(); again(); }); }; again(); return job; };
@@ -424,7 +446,7 @@ export class Device {
         let seen = 0;
         const timed = () => Object.freeze({ source: 'nonce', generation: 1, observation: ++seen, uncertaintyMs: 0, epochMs: LAB_NOW + lab.now, wallMs: LAB_NOW + lab.now + skew(), monotonicMs: lab.now });
         let sample = timed();
-        const license = { getServerTimeSample: () => sample, getServerTimeGeneration: () => 1, syncServerTime: async () => { if (!lab.wallSkew.has(this.name)) return true; await new Promise<void>((done) => this.later(120, done)); if (this.up) sample = timed(); return this.up; }, getStatus: async () => ({ state: 'active' }), checkOnline: async () => ({ ok: true }), getTrustedServerNow: () => LAB_NOW + lab.now };
+        const license = { getServerTimeSample: () => sample, getServerTimeGeneration: () => 1, syncServerTime: async () => { if (!lab.wallSkew.has(this.phone)) return true; await new Promise<void>((done) => this.later(120, done)); if (this.up) sample = timed(); return this.up; }, getStatus: async () => ({ state: 'active' }), checkOnline: async () => ({ ok: true }), getTrustedServerNow: () => LAB_NOW + lab.now };
         const errors = { capture: (error: Json, extra: Json) => lab.say(this, 'capture ' + (extra?.zone || '') + ' ' + (extra?.context || '') + ' ' + String(error?.message || error).slice(0, 160)), setTag() {} };
         // REST តាមទំព័រ (`orderBy="$key"`) ដូច server ពិត
         const page = (body: Json, query: URLSearchParams) => {
@@ -567,7 +589,7 @@ function firebaseSdk(device: Device): Json {
         onValue(ref: Json, callback: Json, failed?: Json) {
             const one: Json = { ref, live: true, loaded: false, value: null, stop: () => {}, deliver: () => {} };
             if (ref.path.startsWith('.info/')) {
-                const tell = (up = true) => device.later(1, () => { if (one.live) callback(snap(ref, ref.path === '.info/connected' ? device.up && up : -(lab.wallSkew.get(device.name) || 0))); });
+                const tell = (up = true) => device.later(1, () => { if (one.live) callback(snap(ref, ref.path === '.info/connected' ? device.up && up : -(lab.wallSkew.get(device.phone) || 0))); });
                 device.linkEvents.add(tell); tell();
                 one.stop = () => { one.live = false; device.linkEvents.delete(tell); listeners.delete(one); };
                 return one.stop;
@@ -605,7 +627,8 @@ function commitScan(shop: Shop, actorUid: string, item: Json): Json {
     const rows = Object.entries(at(ROOTS.history) || {}) as [string, Json][];
     const found = phone === 'គ្មានលេខ' ? undefined : rows.filter(([, row]) => row.phone === phone && row.scanDate === scanDate && row.isClosed !== true).sort(([x], [y]) => x < y ? -1 : 1)[0];
     const targetId = found ? found[0] : item.newTargetId, row = found?.[1], list = Object.values(row?.barcodes || {}) as Json[];
-    if (row && (['scanPending', 'pricePending', 'clearClaim', 'restoreClaim', 'restoreClaimId', 'restoreClaimToken', 'restoreAddedCodes', 'trashClaim', 'trashClaimAt'].some((mark) => row[mark] != null)
+    const settled = row?.pricePending?.phase === 'settled' && ['committed', 'compensated'].includes(row.pricePending.outcome);
+    if (row && (row.pricePending != null && !settled || ['scanPending', 'clearClaim', 'restoreClaim', 'restoreClaimId', 'restoreClaimToken', 'restoreAddedCodes', 'trashClaim', 'trashClaimAt'].some((mark) => row[mark] != null)
         || list.some((barcode) => barcode.trashClaim != null || barcode.trashClaimAt != null))) return said('busy', { reason: 'row_active' });
     const time = new Date(birth + 7 * 3600000).toISOString().slice(11, 19) + ` (${scanDate})`;
     const barcode = { code, scanIntent: opId, time, cod, dod, locker, isClosed: false, isDeducted: false, isFromDeletion: false, createdAt: birth, ...(item.src ? { src: item.src } : {}) };

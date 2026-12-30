@@ -70,13 +70,15 @@ export class ZtoWorld {
         const lab = this.lab, made = new Map<string, Json>();
         const LabDate = class extends Date { constructor(...args: Json[]) { super(...(args.length ? args : [LAB_NOW + lab.now]) as []); } static now() { return LAB_NOW + lab.now; } };
         const proc = new Proxy(process, { get: (target, name) => name === 'env' ? env : (target as Json)[name] });
+        // ការសម្រាក 250 ms មុនសួរ ZTO ម្តងទៀត ជានាឡិកាពិត ➜ 1 ms (លំដាប់ដដែល) · ពេលកំណត់ (≥ 3 វិនាទី) ដដែល
+        const soon = (run: () => void, ms: number) => setTimeout(run, ms === 250 ? 1 : ms);
         const take = (file: string): Json => {
             if (made.has(file)) return made.get(file).exports;
             const module = { exports: {} as Json }, full = path.join(FUNCTIONS, file);
             made.set(file, module);
             const near = (name: string) => name.startsWith('./') ? take(/\.c?js$/.test(name) ? name.slice(2) : name.slice(2) + '.js') : nodeRequire(name);
-            vm.compileFunction(readFileSync(full, 'utf8'), ['exports', 'require', 'module', '__filename', '__dirname', 'Date', 'fetch', 'process'], { filename: full })(
-                module.exports, near, module, full, FUNCTIONS, LabDate, (url: Json, init: Json) => this.outside(String(url), init), proc);
+            vm.compileFunction(readFileSync(full, 'utf8'), ['exports', 'require', 'module', '__filename', '__dirname', 'Date', 'fetch', 'process', 'setTimeout'], { filename: full })(
+                module.exports, near, module, full, FUNCTIONS, LabDate, (url: Json, init: Json) => this.outside(String(url), init), proc, soon);
             return module.exports;
         };
         return take;
@@ -209,7 +211,7 @@ export class ZtoWorld {
         if (device.disk.get('lab-lookup') === mode) { app.refreshShopBoundUi(); app.scheduleZtoStatusSweep(1500); return; }
         const base = 'https://zoew.test/.netlify/functions/zto-order-detail?', shop = app.liveShopScope(), seal = (text: string) => lab.hold(app.encryptLookupSecret(text));
         let config: Json = { enabled: true, url: 'https://script.google.com/macros/s/LAB/exec?code={barcode}' };
-        if (mode !== 'local') config = { enabled: true, fastMode: true, url: `${base}${mode === 'palm' ? 'palm=1&' : ''}barcode={barcode}`, headerName: 'X-Zoe-Proxy-Key', headerValueEnc: await seal(KEY), shop };
+        if (mode !== 'local') config = { enabled: true, fastMode: true, url: `${base}${mode === 'palm' ? 'palm=1&' : ''}barcode={barcode}`, headerName: 'X-Zoe-Proxy-Key', headerValueEnc: await seal(KEY), phoneField: 'phone', codField: 'cod', dodField: 'dod', shop };
         if (mode === 'palm') {
             const login = await lab.hold(this.core.handler({ httpMethod: 'POST', headers: { 'x-zoe-proxy-key': KEY, 'x-zoe-id-token': this.idToken(device, device.account) }, queryStringParameters: { palm: 'login' }, blobs: 'lab',
                 body: JSON.stringify({ username: 'lab-user', password: 'lab-pass', deviceSn: 'zoew-lab-device-1' }) })) as Json, opened = JSON.parse(login.body);

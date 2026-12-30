@@ -108,7 +108,7 @@ it('ការសរសេរបានបញ្ចប់មុនម៉ោងម�
 });
 
 it('ម៉ោងដែលបានផ្ទៀងនៅតែអនុញ្ញាតឱ្យដកចំណូលលើសអាយុ', async () => {
-    const old = '2026-10-29'; tree[H].item1.barcodes[0].closedAt = NOW - 10 * DAY_MS;
+    const old = '2026-10-29'; Object.assign(tree[H].item1.barcodes[0], { createdAt: NOW - 11 * DAY_MS, closedAt: NOW - 10 * DAY_MS });
     tree[C] = { [old]: { ONE: { c: 12.5, d: 0 } } }; dataState.dailyCollectedData = clone(tree[C]);
     expect(await reconcileCollectedHistory('item1', ['ONE'])).toBe(true);
     expect(get(C + '/' + old + '/ONE')).toBeNull(); expect(writes).toBe(1);

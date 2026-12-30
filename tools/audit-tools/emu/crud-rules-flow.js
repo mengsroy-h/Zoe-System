@@ -83,7 +83,7 @@ const FNS = ['resolveZtoPickupSignTime', 'trashClaimMayBeLive', 'getZtoPickupVer
     'canonicalBarcodeRegistryKey', 'originText', 'originCountry', 'originHoldMs', 'itemStoredOrigin', 'originProbeScoped', 'resetOriginProbe', 'barcodeOrigin', 'barcodeHoldMs',
     'generateUniqueId', 'retryAsync', 'cloneRestoreItem', 'prepareCleanupClaim', 'isActiveRestoreClaim', 'collectItemBarcodes',
     'getPickupPhoneKey', 'barcodeRegistryKey', 'pickupBarcodeKey', 'collectPickupMarks', 'pickupTruthMarks',
-    'collectedDayOfStamp', 'collectedDayHoldingKey', 'collectedMarkValueOf', 'collectedMarksFor',
+    'collectedDayOfStamp', 'collectedDayOfThisScan', 'collectedDayHoldingKey', 'collectedMarkValueOf', 'collectedMarksFor',
     'markCollectedRevenue', 'reconcileCollectedHistory', 'reconcileCollectedPriceState', 'collectedSetFromRecord', 'commitCollectedMarks',
     'getZoneDateKey', 'appZoneParts', 'statsMoney', 'statsPositive', 'ledgerNumber',
     // Extract the real standalone token CAS; a moduleRuntime descriptor includes every restore UI entry point.

@@ -51,9 +51,9 @@ const WANT = ['ledgerNumber', 'statsMonthOf', 'statsPositive', 'statsMoney', 'st
     'pickupBarcodeKey', 'collectedMarkValueOf', 'appZoneParts', 'getZoneDateKey',
     'canonicalBarcodeRegistryKey', 'scanProtocolText', 'scanProtocolInteger', 'scanProtocolMoney',
     'isRecord', 'scanOperationValid', 'scanRegistryOwner', 'scanRegistryOwned', 'scanPendingSlot', 'scanConfirmedBarcodes', 'scanPendingMatches',
-    'parseParcelNumber', 'units', 'notedCount', 'findPackageCountGaps'];
+    'parseParcelNumber', 'units', 'notedCount', 'replacedPickupCount', 'findPackageCountGaps'];
 const WANT_CONST = ['APP_TIME_ZONE', 'APP_TIME_ZONE_OFFSET_MINUTES', 'SCAN_PROTOCOL_MAX_INTEGER',
-    'DAY_MS', 'TRASH_RETENTION_MS', 'DAY_NOTE_MANUAL', 'DAY_NOTE_GONE', 'DAY_RE', 'isOpen', 'keepsMoney'];
+    'DAY_MS', 'TRASH_RETENTION_MS', 'DAY_NOTE_MANUAL', 'DAY_NOTE_GONE', 'DAY_NOTE_PAID', 'DAY_RE', 'isOpen', 'keepsMoney'];
 function extractMoneyCore(src) {
     const missing = [];
     const consts = WANT_CONST.map((n) => { const line = sliceConst(src, n); if (!line) missing.push(n); return line; });

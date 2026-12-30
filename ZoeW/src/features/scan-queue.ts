@@ -18,7 +18,7 @@ import { requestPinBeforeConfig } from './pin';
 import { SCAN_COMMIT_NOT_STARTED, addOrUpdateEntry, triggerScanAction } from './scan-action';
 import { playBeep } from '../services/history-write';
 import { armLateWrite, withTimeout } from '../services/network';
-import { finishPendingScan, notePendingScan, pendingScanIsCurrent, preparePendingScan, releasePendingScan, releasePendingScanAfter, sameScanIsLive, scanEvidenceRefusalText, warnPendingScans, type PendingScanHandle } from '../services/scan-pending';
+import { finishPendingScan, notePendingScan, pendingScanIsCurrent, preparePendingScan, releasePendingScan, releasePendingScanAfter, retainedPendingScans, sameScanIsLive, scanEvidenceRefusalText, warnPendingScans, type PendingScanHandle } from '../services/scan-pending';
 import { cancelScanOperation, commitScanBatchOnServer, scanCommitItem } from '../services/scan-operation';
 import { writeLocked } from '../services/write-lock';
 import { refreshCurrentHistoryView } from '../ui/history-refresh';
@@ -334,6 +334,11 @@ function filledRowUnsaved(queuedRow: QueueEntry) {
     return Object.assign(queuedRow, { state: queuedRow.phone ? 'found' : 'missing', note: SCAN_QUEUE_UNSAVED_NOTE });
 }
 
+function scansClosedElsewhere(codes: string[]) {
+    const waiting = new Set(codes.length ? retainedPendingScans().filter((record) => record.mode === SCAN_QUEUE_MODE).map((record) => record.barcode) : []);
+    return new Set(codes.filter((code) => !waiting.has(code) && !sameScanIsLive({ barcode: code, mode: SCAN_QUEUE_MODE }) && !isBarcodeAlreadyUsed(code)));
+}
+
 export function returnCancelledScan(record: { id: string; barcode?: string; mode?: string }) {
     const code = record.barcode;
     if (!code || record.mode !== SCAN_QUEUE_MODE || isBarcodeAlreadyUsed(code)) return;
@@ -528,7 +533,8 @@ export function fillScanQueueRow(code: string) {
         if (entries.indexOf(queuedRow) === -1) return;
         if (outcome === 'saving') filledRows.set(queuedRow.key, Object.assign(queuedRow, typed, { state: 'saving', note: '', src: source, operation: '' }));
         else filledRowUnsaved(queuedRow);
-        if (outcome === 'saved' || outcome === 'pending' || isBarcodeAlreadyUsed(queuedRow.code)) entries = entries.filter((e) => e !== queuedRow);
+        const awaited = outcome === 'pending' && !scansClosedElsewhere([queuedRow.code]).size;
+        if (outcome === 'saved' || awaited || isBarcodeAlreadyUsed(queuedRow.code)) entries = entries.filter((e) => e !== queuedRow);
         publishScanQueue();
     }, { phone: queuedRow.phone, cod: queuedRow.cod, dod: queuedRow.dod, src: queuedRow.src });
 }
@@ -588,6 +594,7 @@ export async function importScanQueue() {
     let stop = false;
     const done = new Set<QueueEntry>();
     const takenRows = new Set<QueueEntry>();
+    const waitingRows = new Set<QueueEntry>();
     const origins: { code: string; from: string }[] = [];
     const settle = (queuedRow: QueueEntry, kind: 'saved' | 'existing' | 'taken' | 'pending' | 'failed') => {
         if (kind === 'failed' || kind === 'pending' && queuedRow.state === 'found') {
@@ -601,7 +608,7 @@ export async function importScanQueue() {
         if (kind === 'saved') { saved++; if (queuedRow.from) origins.push({ code: queuedRow.code, from: queuedRow.from }); }
         else if (kind === 'existing') existing++;
         else if (kind === 'taken') { taken++; takenRows.add(queuedRow); }
-        else pending++;
+        else { pending++; waitingRows.add(queuedRow); }
     };
     try {
         const serialized = !!runSdk && typeof runSdk === 'object' && runSdk.__supabase === true;
@@ -776,7 +783,8 @@ export async function importScanQueue() {
             await Promise.all(workers);
         }
     } finally {
-        done.forEach((e) => { if (e.state === 'found' && done.delete(e)) { pending--; settle(e, 'failed'); } });
+        const closedElsewhere = current() ? scansClosedElsewhere(Array.from(waitingRows, (e) => e.code)) : new Set<string>();
+        done.forEach((e) => { if ((e.state === 'found' || waitingRows.has(e) && closedElsewhere.has(e.code)) && done.delete(e)) { pending--; settle(e, 'failed'); } });
         takenRows.forEach((e) => { if (e.freed && done.delete(e)) { taken--; settle(e, 'failed'); } });
         if (importRun === run) {
             importRun = null;

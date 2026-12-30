@@ -9,7 +9,7 @@ import { dbOp } from '../services/network';
 import { rowOperationActive } from '../services/row-operation-lock';
 import { readRestoreServerNode } from '../services/server-node';
 import { barcodeEntriesOf, itemHasRestoreMarkers } from './barcode';
-import { DAILY_COLLECTED_KEEP_DAYS, collectedDayOfStamp, collectedMarkValueOf, collectedRetentionCutoffKey, collectedSetFromRecord, commitCollectedMarks, reconcileCollectedHistory } from './collected';
+import { DAILY_COLLECTED_KEEP_DAYS, collectedDayOfStamp, collectedDayOfThisScan, collectedMarkValueOf, collectedRetentionCutoffKey, collectedSetFromRecord, commitCollectedMarks, reconcileCollectedHistory } from './collected';
 import type { DeletedParcelRow, ParcelBarcode } from './parcel';
 import { capturePickupContext, commitPickupMarks, getPickupPhoneKey, pickupBarcodeKey, pickupClosedReceiptKeys, pickupContextIsCurrent, pickupMetadata, pickupSetFromRecord } from './pickup';
 import type { CollectedMark, PickupDayView, PickupMark } from './statistics';
@@ -87,9 +87,9 @@ function pickupOwedOf(item: PickupRow, inTrash: boolean, day: PickupDay | null, 
             }
         }
         if (!views.leaves) continue;
-        const held = views.leaves.get(key);
+        const held = views.leaves.get(key)?.filter((leaf) => collectedDayOfThisScan(leaf.day, barcode.createdAt));
         if (!closed) {
-            if (held) owed.dropped.push(...held.map((leaf) => ({ ...leaf, value: null })));
+            if (held?.length) owed.dropped.push(...held.map((leaf) => ({ ...leaf, value: null })));
             continue;
         }
         const closing = barcode.isDeducted === true ? '' : closingDayOf(barcode, views);

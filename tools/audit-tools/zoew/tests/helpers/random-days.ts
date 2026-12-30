@@ -4,29 +4,34 @@
  *   លុយតាមថ្ងៃ និងខែ · «យករួច» · អតិថិជន · barcode នៅកន្លែងតែមួយ · កំណត់ហេតុចប់ · អ្វីដែលអេក្រង់ របាយការណ៍ខែ និង Export បង្ហាញ · ZTO។
  * App ពិត (`shop-lab.ts`) · Function ZTO ពិត (`zto-world.ts`)។ seed ដដែល = ថ្ងៃដដែល ➜ កំហុសណាក៏ធ្វើឡើងវិញបាន។
  */
-import { type Backend, type Device, ENTRY, type FaultKind, LAB_NOW, ROOTS, type Shop, ShopLab, bundleApp } from './shop-lab';
+import { type Backend, type Device, ENTRY, type FaultKind, LAB_NOW, ROOTS, type Shop, ShopLab, bundleApp, canonical } from './shop-lab';
 import { scanIn } from './shop-scenes';
 import { ZTO_ENTRY, ZTO_SITE, type ZtoMode, ZtoWorld } from './zto-world';
 
 type Json = any;
-export type DayPlan = { backend: Backend; mode?: ZtoMode; steps?: number; edits?: boolean; taps?: boolean; clocks?: boolean; full?: boolean; edge?: boolean; visits?: boolean };
+export type DayPlan = { backend: Backend; mode?: ZtoMode; steps?: number; edits?: boolean; taps?: boolean; clocks?: boolean; full?: boolean; edge?: boolean; visits?: boolean; again?: boolean; wipes?: boolean; tabs?: boolean; more?: boolean };
 export type DayResult = { seed: number; wrong: string[]; done: string[]; trace: string[] };
-type Life = { code: string; birth: number; where: '' | 'history' | 'trash'; reason: string; cod: number; dod: number; closed: boolean; closedAt: number; phone: string; day: string; gone: boolean; back: number; lost: boolean };
+type Life = { code: string; birth: number; where: '' | 'history' | 'trash'; reason: string; cod: number; dod: number; closed: boolean; closedAt: number; phone: string; day: string; gone: boolean; back: number; lost: boolean; row: string; deletedAt: number; cleared: boolean; unsure: boolean };
 type Edit = { cod: number; dod: number; count: number; day: string; from: number; by: string; saved: boolean; refused: boolean };
 
 const MINUTE = 60_000, HOUR = 60 * MINUTE, DAY = 24 * HOUR;
 const CUTS: FaultKind[] = ['cut-before', 'cut-after', 'close-before', 'close-after'];
 const LEFT_SHOP = /^(remove|returned)$/;
 const WORK = ['scan', 'close', 'close', 'open', 'toggle', 'remove', 'remove', 'remove', 'delete', 'restore', 'restore', 'purge', 'price', 'phone', 'adjust'];
+const AGAIN = ['rescan', 'rescan', 'rescan', 'clash', 'clash', 'purge', 'remove'], WIPES = ['clear', 'reset', 'reset', 'close', 'open'];
+const MORE = ['queue', 'queue', 'queue', 'locker', 'locker', 'locker', 'call', 'call', 'scanout', 'scanout', 'list', 'list'], SHEET_HOST = 'script.google.com';
+const KEPT_MS = 30 * DAY, RETURNED_KEPT_MS = 2 * DAY;
 const list = (record: unknown) => Object.values(record || {}).filter(Boolean) as Json[];
 const cents = (value: number) => Math.round(value * 100) / 100;
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 const dayOf = (at: number) => new Date(at + 7 * HOUR).toISOString().slice(0, 10);
 const dice = (seed: number) => () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 
-export const randomDayScript = () => bundleApp(undefined, ENTRY + ZTO_ENTRY
+export const randomDayScript = (edit?: (code: string) => string) => bundleApp(undefined, ENTRY + ZTO_ENTRY
     + `export { modalIsOpen } from './src/core/modals'; export { buildMonthlyReport } from './src/features/monthly-report'; export { requestDailyArchive } from './src/services/db-listeners';
-export { updateDailyScheduleStats } from './src/features/daily-stats'; export { buildExportRows } from './src/features/export'; export { getFilteredDataByDate } from './src/domain/date-filter';`);
+export { updateDailyScheduleStats } from './src/features/daily-stats'; export { buildExportRows } from './src/features/export'; export { getFilteredDataByDate } from './src/domain/date-filter'; export { resetPickupStats } from './src/features/pickup-reset-flow';
+export { importScanQueue, retryScanQueueLookups, scanQueueState } from './src/features/scan-queue'; export { confirmLocationChange, handleLockerScan } from './src/features/locker-assign'; export { handleCallAction, openCallMarkModal, setCallMark } from './src/features/entry-ops';
+export { pullSheetListToScanQueue } from './src/features/sheet-list-pull'; export { handleRemoveScan } from './src/features/scan-remove';`, edit);
 
 export async function randomDay(seed: number, plan: DayPlan, script = randomDayScript(), spoil?: (shop: Shop, daily: string) => void): Promise<DayResult> {
     const day = new RandomDay(seed, plan, script);
@@ -74,10 +79,14 @@ class RandomDay {
     private readonly asleep = new Map<string, number>();
     private readonly lives = new Map<string, Life>();
     private readonly gaps: [number, Record<string, number>][] = [];
-    private readonly began = new Map<string, number>();
+    private readonly began = new Map<string, number[]>();
+    private readonly epochs = new Map<string, { epoch: number; at: number }>();
     private readonly edits: Edit[] = [];
+    private readonly queued = new Map<string, string>();
+    private readonly sheet = new Map<string, Json>();
     private scans = 0;
     private visits = 0;
+    private readonly scope: string;
 
     constructor(readonly seed: number, readonly plan: DayPlan, script: ReturnType<typeof bundleApp>) {
         this.roll = dice(seed * 7919 + 13);
@@ -85,13 +94,20 @@ class RandomDay {
         this.lab = new ShopLab(plan.backend, script, seed);
         this.shop = this.lab.shop();
         this.zto = this.mode === 'local' ? null : new ZtoWorld(this.lab);
-        const scope = plan.backend === 'firebase' ? 'https://shop-a.firebaseio.com' : 'https://shopaabcdefghijklmnop.supabase.co#tenant-a';
+        const scope = this.scope = plan.backend === 'firebase' ? 'https://shop-a.firebaseio.com' : 'https://shopaabcdefghijklmnop.supabase.co#tenant-a';
         this.shop.seed('zoew_restore_policy/shop', { v: 1, mode: this.mode, scope, branch: this.zto ? ZTO_SITE : '', epoch: 1 });
         if (plan.edge) this.lab.now = this.pick([Date.UTC(2026, 11, 31, 14, 0), Date.UTC(2026, 11, 31, 16, 40), Date.UTC(2026, 8, 30, 16, 30), Date.UTC(2026, 8, 20, 16, 50)]) - LAB_NOW;
-        this.names = this.roll() < .5 ? ['A', 'B'] : ['A', 'B', 'C'];
+        this.names = plan.tabs ? ['A', 'A+', 'B'] : this.roll() < .5 ? ['A', 'B'] : ['A', 'B', 'C'];
         if (plan.clocks) for (const name of this.names) this.lab.wallSkew.set(name, this.skew());
+        if (plan.more && !this.zto) this.lab.web = (device, url) => this.serveSheet(device, url);
         const commit = (this.shop as Json).commit.bind(this.shop);
         (this.shop as Json).commit = (change: Json) => { const out = commit(change); this.watch(); return out; };
+    }
+    /** Google Sheet ៖ ឆ្លើយម្តងមួយលេខ ឬបញ្ជីទាំងមូល ដូច `google-sheets-api/Code.gs`។ */
+    private serveSheet(device: Device, url: URL): Promise<Response> | null {
+        if (url.hostname !== SHEET_HOST) return null;
+        const row = this.sheet.get(url.searchParams.get('code') || ''), body = url.searchParams.has('list') ? { rows: [...this.sheet.values()] } : row ? { found: true, ...row } : { found: false };
+        return device.exchange('web', 'sheet' + url.search, undefined, () => body, () => new TypeError('Failed to fetch'), () => true, false).then((out) => new Response(JSON.stringify(out), { status: 200, headers: { 'Content-Type': 'application/json' } }));
     }
     private get now() { return LAB_NOW + this.lab.now; }
     private pick<T>(from: T[]) { return from[Math.floor(this.roll() * from.length)]; }
@@ -102,22 +118,34 @@ class RandomDay {
 
     /** រាល់ការសរសេរលើ Server ➜ កត់ជោគវាសនារបស់ barcode នីមួយៗ (ប្រវត្តិ · ធុង · លុបចោល)។ */
     private watch() {
-        const seen = new Map<string, { where: 'history' | 'trash'; row: Json; one: Json }[]>();
-        for (const where of ['history', 'trash'] as const) for (const [, row] of this.rows(where)) for (const one of list(row.barcodes)) {
+        const seen = new Map<string, { id: string; where: 'history' | 'trash'; row: Json; one: Json }[]>();
+        for (const where of ['history', 'trash'] as const) for (const [id, row] of this.rows(where)) for (const one of list(row.barcodes)) {
             const key = one.code + '@' + one.createdAt;
-            seen.set(key, [...(seen.get(key) || []), { where, row, one }]);
+            seen.set(key, [...(seen.get(key) || []), { id, where, row, one }]);
         }
         for (const [key, places] of seen) {
-            const { where, row, one } = places.find((place) => place.where === 'history') || places[0], first = !this.lives.has(key);
-            const life = this.lives.get(key) || { code: one.code, birth: one.createdAt, gone: false, back: 0 } as Life;
+            const { id, where, row, one } = places.find((place) => place.where === 'history') || places[0], first = !this.lives.has(key);
+            const life = this.lives.get(key) || { code: one.code, birth: one.createdAt, gone: false, back: 0, closed: false, cleared: false, unsure: false } as Life;
             if (life.gone) { life.back++; life.gone = false; }
-            Object.assign(life, { where, reason: where === 'trash' ? row.trashReason : '', cod: +one.cod || 0, dod: +one.dod || 0, closed: !!one.isClosed, closedAt: +one.closedAt || 0, phone: row.phone, day: row.scanDate, lost: false });
-            const at = this.began.get(one.code);
-            if (first && at !== undefined && (row.scanDate !== dayOf(LAB_NOW + at) || Math.abs(one.createdAt - LAB_NOW - at) > 2 * MINUTE)) this.wrong.push(`${one.code} ស្កេនថ្ងៃ ${dayOf(LAB_NOW + at)} តែចុះថ្ងៃ ${row.scanDate}`);
+            if (one.isClosed && !life.closed) { life.cleared = false; life.unsure = this.now - (this.epochs.get(row.scanDate)?.at ?? -Infinity) < 3 * MINUTE; }
+            Object.assign(life, { row: id, deletedAt: where === 'trash' ? +row.deletedAt || 0 : 0, where, reason: where === 'trash' ? row.trashReason : '', cod: +one.cod || 0, dod: +one.dod || 0, closed: !!one.isClosed, closedAt: +one.closedAt || 0, phone: row.phone, day: row.scanDate, lost: false });
+            const began = this.began.get(one.code);
+            if (first && began && !began.some((at) => row.scanDate === dayOf(LAB_NOW + at) && Math.abs(one.createdAt - LAB_NOW - at) <= 2 * MINUTE)) this.wrong.push(`${one.code} ស្កេនថ្ងៃ ${began.map((at) => dayOf(LAB_NOW + at))} តែចុះថ្ងៃ ${row.scanDate}`);
             this.lives.set(key, life);
         }
-        for (const [key, life] of this.lives) if (!seen.has(key) && life.where) { if (life.where === 'trash') life.gone = true; else life.lost = true; life.where = ''; }
+        for (const [key, life] of this.lives) if (!seen.has(key) && life.where) { if (life.where === 'trash') { life.gone = true; this.judgePurge(life); } else life.lost = true; life.where = ''; }
+        for (const [day, book] of Object.entries(this.shop.raw(ROOTS.pickup) || {}) as [string, Json][]) {
+            const epoch = +book?.pickupResetEpoch || 0;
+            if (epoch <= (this.epochs.get(day)?.epoch || 0)) continue;
+            this.epochs.set(day, { epoch, at: this.now });
+            for (const life of this.lives.values()) if (life.day === day && life.closed) { life.unsure = life.where === 'trash' && LEFT_SHOP.test(life.reason); life.cleared = true; }
+        }
         this.gaps.push([this.lab.now, this.trueGaps()]);
+    }
+    /** ការលុបអចិន្ត្រៃយ៍ ៖ បុគ្គលិកចុច ឬហួសពេលរក្សាទុក (30 ថ្ងៃ · «ត្រឡប់» 2 ថ្ងៃ) ប៉ុណ្ណោះ។ */
+    private judgePurge(life: Life) {
+        const kept = this.now - life.deletedAt, least = life.reason === 'returned' ? RETURNED_KEPT_MS : KEPT_MS;
+        if (kept < least && !this.done.some((line) => line.includes(` purge ${life.row}`))) this.wrong.push(`${life.code} (${life.reason}) ចេញពីធុងសំរាមក្រោយ ${Math.round(kept / HOUR)} ម៉ោង ដោយគ្មានអ្នកចុច`);
     }
     /** ចំនួនដែលខ្វះ **ពិត** តាមថ្ងៃ (កញ្ចប់កណ្តាលទីលើទូរស័ព្ទដែលបិទ) ➜ សារ «មិនត្រូវគ្នា» ពេលនោះត្រឹមត្រូវ។ កញ្ចប់ដែលដករួច តែរង់ចាំកាត់លុយ មិនខ្វះទេ ៖ ធុងសំរាមបង្ហាញវា។ */
     private trueGaps() {
@@ -135,36 +163,45 @@ class RandomDay {
     private async open(name: string) {
         this.lab.faults = [];
         const phone = this.phones[name] = await this.lab.open(name);
-        if (this.zto) await this.zto.arm(phone, this.mode); else phone.disk.set('zoew_lookup_api_config', JSON.stringify({ enabled: true, url: 'https://script.google.com/macros/s/LAB/exec' }));
+        if (this.zto) await this.zto.arm(phone, this.mode); else phone.disk.set('zoew_lookup_api_config', JSON.stringify({ shop: this.scope, enabled: true, url: 'https://script.google.com/macros/s/LAB/exec' + (this.plan.more ? '?code={barcode}&key=k' : ''), phoneField: 'phone', codField: 'cod', dodField: 'dod' }));
     }
 
     /** ការងារមួយរបស់បុគ្គលិកម្នាក់ (អាចចុច 2–3 ដងជាប់គ្នា)។ */
-    private job(phone: Device) {
-        const have = this.held(), bin = this.rows('trash'), menu = this.plan.edits ? [...WORK, 'adjust', 'adjust', 'adjust', 'price', 'price', 'price'] : WORK;
-        let what = have.length < 2 ? 'scan' : this.pick(menu);
+    private job(phone: Device, same = '') {
+        const have = this.held(), bin = this.rows('trash'), menu = [...WORK, ...(this.plan.edits ? ['adjust', 'adjust', 'adjust', 'price', 'price', 'price'] : []), ...(this.plan.again ? AGAIN : []), ...(this.plan.wipes ? WIPES : []), ...(this.plan.more ? MORE : [])];
+        let what = same ? 'scan' : have.length < 2 && !(this.plan.again && this.lives.size > 2 && this.roll() < .5) ? 'scan' : this.pick(menu);
         if ((what === 'restore' || what === 'purge') && !bin.length) what = have.length ? 'remove' : 'scan';
         const at = have.length ? this.pick(have) : { id: 'none', code: 'none', closed: false }, trash = bin.length ? this.pick(bin)[0] : 'none';
         const cod = String(5 + Math.floor(this.roll() * 40)), dod = String(Math.floor(this.roll() * 6)), number = '09600010' + (10 + Math.floor(this.roll() * 5));
         const taps = this.plan.taps ? this.pick([1, 2, 2, 3]) : 1, gap = this.pick([0, 0, 1, 90, 400, 1500]);
         const tap = (press: () => Json) => pressAgain(phone, press, taps, gap);
         const field = (app: Json, name: string, value: string) => app.refTo(name)({ value, focus() {}, isConnected: true });
-        const code = (this.zto ? 'KH10000' : 'PX10000') + String(what === 'scan' ? ++this.scans : 0).padStart(3, '0');
+        const again = what === 'rescan' && this.lives.size ? this.pick([...this.lives.values()]).code : '';
+        if (what === 'rescan' || what === 'clash') what = 'scan';
+        const code = same || again || (this.zto ? 'KH10000' : 'PX10000') + String(what === 'scan' ? ++this.scans : 0).padStart(3, '0');
         this.done.push(`${phone.name} ${what} ${what === 'scan' ? code : what === 'restore' || what === 'purge' ? trash : at.code}${taps > 1 ? ` ×${taps}/${gap}` : ''}`);
-        const age = Math.floor(this.roll() * 3 * HOUR), from = this.pick(['ZTO ឃ្លាំងក្វាងចូវអន្តរជាតិ', 'Shopee SHPE', 'ភ្នំពេញ', '']), edit = what === 'adjust' ? this.drawEdit(phone.name) : null;
+        const age = Math.floor(this.roll() * 3 * HOUR), from = this.pick(['ZTO ឃ្លាំងក្វាងចូវអន្តរជាតិ', 'Shopee SHPE', 'ភ្នំពេញ', '']), edit = what === 'adjust' ? this.drawEdit(phone.name) : null, filter = this.plan.wipes ? this.pick(['today', 'today', 'all']) : 'today';
         return phone.start(this.done[this.done.length - 1], async (app: Json) => {
             switch (what) {
                 case 'scan': {
-                    this.began.set(code, this.lab.now);
+                    this.began.set(code, [...(this.began.get(code) || []), this.lab.now]);
                     this.zto?.arrive(code, number, +cod, +dod, this.now - age, from);
                     const first = scanIn(app, code, number, cod, dod);
                     return taps === 1 ? first : Promise.all([first, tap(() => app.scanState.pendingBarcode === code ? app.confirmPhone(false) : scanIn(app, code, number, cod, dod))]);
                 }
+                case 'queue': return this.queue(phone, app, number, +cod, +dod, tap);
+                case 'list': return this.zto ? this.ztoList(app, number, +cod, +dod, tap) : this.sheetList(phone, app, number, +cod, +dod, tap);
+                case 'scanout': return tap(() => { app.handleRemoveScan(at.code); return app.confirmScannedRemoval(); });
+                case 'locker': app.uiState.activeLocker = this.lockerOf(taps + +cod); return tap(() => { app.handleLockerScan(at.code); if (app.uiState.pendingLockerCode) app.confirmLocationChange(); return new Promise<void>((done) => phone.later(3000, done)); });
+                case 'call': app.openCallMarkModal(at.id); return tap(() => +cod % 3 ? app.setCallMark(+cod % 3 === 1 ? 'no-answer' : '') : app.handleCallAction(at.id));
                 case 'close': case 'open': return tap(() => app.applyBarcodeCloseChange(at.id, at.code, what === 'close', { showModal: false }));
                 case 'toggle': return tap(() => app.toggleCloseStatus(at.id));
                 case 'remove': return tap(() => app.removeSingleBarcode(at.id, at.code));
                 case 'delete': return tap(() => app.deleteSingleItem(at.id));
                 case 'restore': app.uiState.pendingRestoreId = trash; return tap(() => { if (gap >= 400 && !app.uiState.pendingRestoreId) app.uiState.pendingRestoreId = trash; return app.executeRestoreItem(); });
                 case 'purge': app.uiState.pendingPermanentDeleteId = trash; return tap(() => { if (gap >= 400 && !app.uiState.pendingPermanentDeleteId) app.uiState.pendingPermanentDeleteId = trash; return app.executePermanentDelete(); });
+                case 'clear': app.uiState.currentFilterMode = filter; return tap(() => app.clearHistory());
+                case 'reset': app.uiState.currentFilterMode = filter; return tap(() => app.resetPickupStats());
                 case 'price':
                     for (const name of ['editBcCodInput', 'editBcDodInput']) field(app, name, '');
                     app.openEditBarcodePriceModal(at.id, at.code);
@@ -186,6 +223,47 @@ class RandomDay {
                 }
             }
         });
+    }
+    private lockerOf(n: number) { return 'A' + (1 + n % 9); }
+    /** ជួរ «📥» ៖ ស្កេនជាប់ៗគ្នា ➜ App រកលេខទូរស័ព្ទ និងលុយពី Lookup ➜ «📥 បញ្ចូល»។ */
+    private async queue(phone: Device, app: Json, number: string, cod: number, dod: number, tap: (press: () => Json) => Json) {
+        const codes = Array.from({ length: 1 + cod % 6 }, () => (this.zto ? 'KH20000' : 'PX20000') + String(++this.scans).padStart(3, '0'));
+        for (const [turn, code] of codes.entries()) {
+            if (phone.dead) return;
+            const to = number.slice(0, -1) + (turn % 3);
+            if (this.zto) this.zto.arrive(code, to, cod + turn, dod, this.now - HOUR); else this.sheet.set(code, { barcode: code, phone: to, cod: cod + turn, dod });
+            app.triggerScanAction(code);
+            if (!this.lab.fullPhones.has(phone.phone) && app.scanQueueState.rows.some((row: Json) => row.code === code)) this.queued.set(code, phone.phone);
+            await new Promise<void>((done) => phone.later(400, done));
+        }
+        return this.queueReady(phone, app, tap);
+    }
+    private async queueReady(phone: Device, app: Json, tap: (press: () => Json) => Json) {
+        for (let turn = 0; turn < 40 && app.scanQueueState.rows.some((row: Json) => row.state === 'wait' || row.state === 'looking'); turn++) await new Promise<void>((done) => phone.later(1000, done));
+        return tap(() => this.importQueue(app));
+    }
+    /** «📗 ទាញបញ្ជីពី Sheet» ➜ ជួរ «📥» ➜ បញ្ចូល។ */
+    private async sheetList(phone: Device, app: Json, number: string, cod: number, dod: number, tap: (press: () => Json) => Json) {
+        for (let turn = 0; turn <= cod % 4; turn++) { const code = 'PX30000' + String(++this.scans).padStart(3, '0'); this.sheet.set(code, { barcode: code, phone: number.slice(0, -1) + (turn % 3), cod: cod + turn, dod }); }
+        await app.pullSheetListToScanQueue();
+        return this.queueReady(phone, app, tap);
+    }
+    /** «📋 បញ្ជី ZTO» ៖ កញ្ចប់មកដល់សាខា (ខ្លះ Sign ឬត្រឡប់រួចមុនបញ្ចូល) ➜ ទាញបញ្ជី ➜ «បញ្ចូល»។ */
+    private async ztoList(app: Json, number: string, cod: number, dod: number, tap: (press: () => Json) => Json) {
+        const zto = this.zto!, fresh = Array.from({ length: 1 + cod % 6 }, () => 'KH30000' + String(++this.scans).padStart(3, '0'));
+        for (const [turn, code] of fresh.entries()) {
+            const at = this.now - (1 + (cod * 7 + turn * 5) % 30) * HOUR;
+            zto.arrive(code, number.slice(0, -1) + (turn % 3), cod + turn, dod, at);
+            if ((cod + turn) % 5 === 0) zto.scan(code, 'sign', at + HOUR / 2); else if ((cod + turn) % 7 === 0) zto.scan(code, 'return', at + HOUR / 2);
+        }
+        for (const [name, back] of [['ztoListSyncFrom', 2], ['ztoListSyncTo', 0]] as const) app.refTo(name)({ value: dayOf(this.now - back * DAY), focus() {}, isConnected: true });
+        await app.runZtoListSyncPreview();
+        for (const [code, parcel] of zto.parcels) this.began.set(code, [...(this.began.get(code) || []), ...parcel.scans.map((scan) => scan.at - LAB_NOW)]);
+        return tap(() => app.importZtoListRows());
+    }
+    private importQueue(app: Json) {
+        for (const row of app.scanQueueState.rows) if (row.state === 'found') this.began.set(row.code, [...(this.began.get(row.code) || []), this.lab.now]);
+        return app.importScanQueue();
     }
     /** ការកែស្ថិតិ ៖ បូក ឬដក ថ្ងៃនេះ ឬថ្ងៃមុន ⛔ មិនដកលើសពីអ្វីដែលមិនមែនជារបស់កញ្ចប់ (App ទប់ត្រឹម 0)។ */
     private drawEdit(by: string) {
@@ -226,7 +304,8 @@ class RandomDay {
             lab.faults = this.roll() < .4 ? [{ device: phone.name, call: 1 + Math.floor(this.roll() * 20), how: this.pick(CUTS) }] : [];
             if (this.zto && this.roll() < .55) this.scanAtZto();
             const jobs = [this.job(phone)];
-            if (this.roll() < .35 && awake.length > 1) { const other = this.phones[this.pick(awake.filter((name) => name !== phone.name))]; await lab.run(Math.floor(this.roll() * 300)); jobs.push(this.job(other)); }
+            if (plan.again && awake.length > 1 && / scan /.test(this.done[this.done.length - 1]) && this.roll() < .6) { const code = this.done[this.done.length - 1].split(' ')[2], other = this.phones[this.pick(awake.filter((name) => name !== phone.name))]; await lab.run(this.pick([0, 0, 40, 300, 3000])); jobs.push(this.job(other, code)); }
+            else if (this.roll() < .35 && awake.length > 1) { const other = this.phones[this.pick(awake.filter((name) => name !== phone.name))]; await lab.run(Math.floor(this.roll() * 300)); jobs.push(this.job(other)); }
             await lab.finish(...jobs);
             this.closeModals();
             await lab.run(this.pick([100, 2000, 20000, 60000]));
@@ -241,8 +320,9 @@ class RandomDay {
             if (this.roll() < .15) { const hours = this.pick([3, 25, 25, 74, 24 * 8, 24 * 10, 24 * 33]); this.done.push(`+${hours} ម៉ោង`); lab.now += hours * HOUR; await lab.run(4 * MINUTE); }
         }
     }
-    private closeModals() { if (this.zto) for (const name of this.names) this.zto.backToList(this.phones[name]); }
+    private closeModals() { for (const { app, dead } of Object.values(this.phones)) if (!dead) for (const id of [...app.openModalIds(), 'recentlyDeletedModal'].reverse()) app.closeModal(id); }
     /** ទូរស័ព្ទមួយប្តូរទៅហាងផ្សេង ស្កេនមួយកញ្ចប់ រួចត្រឡប់មកវិញ (ពេលខ្លះកណ្តាលការងារ)។ */
+    /** ទៅហាង b ហើយមកវិញ ៖ App សួរ PIN ម្តង (សោ Lookup ចេញពីអង្គចងចាំពេលប្តូរហាង) ➜ បុគ្គលិកវាយ PIN។ */
     private async visit() {
         const awake = this.names.filter((name) => !this.asleep.has(name) && !this.phones[name].dead);
         if (!awake.length) return;
@@ -255,6 +335,7 @@ class RandomDay {
         if (!phone.dead) { const code = 'QB' + String(++this.visits).padStart(6, '0'); await this.lab.finish(phone.start('visitor', (app: Json) => scanIn(app, code, '0977000111', '3', '1'))); await this.lab.run(5000); }
         if (busy && !busy.done) await this.lab.finish(busy);
         if (!phone.dead) { await phone.moveTo('project', 'a'); await this.lab.run(20000); }
+        if (!phone.dead && this.zto) { await this.zto.arm(phone, this.mode); phone.app.retryScanQueueLookups(); await this.lab.run(5000); }
         if (phone.dead) { phone.disk.set('zoew_firebase_config', phone.config('a')); phone.shopName = 'a'; await this.open(phone.name); }
     }
 
@@ -271,6 +352,14 @@ class RandomDay {
             if (this.mode === 'palm') for (const name of names) await this.zto.loginAgain(phones[name]);
             await lab.run(60 * MINUTE);
         }
+        for (let turn = 0; this.plan.more && turn < 5; turn++) for (const name of names) {
+            const app = phones[name].app;
+            if (!app.scanQueueState.rows.length) continue;
+            app.retryScanQueueLookups();
+            await lab.run(MINUTE);
+            await lab.finish(phones[name].start('📥 ចុងថ្ងៃ', () => this.importQueue(app)));
+            await lab.run(2 * MINUTE);
+        }
         await finishRestores(lab, names.map((name) => phones[name]));
         if (this.zto) { lab.now += 30 * MINUTE; await lab.run(65 * MINUTE); }
         await lab.run(35 * MINUTE);
@@ -280,11 +369,26 @@ class RandomDay {
 
     async judge() {
         this.judgePlaces();
+        this.judgeQueues();
         this.judgeMoney();
         this.judgePhones();
         for (const name of this.names) this.judgeScreens(name, this.phones[name].app);
         if (this.zto) this.judgeZto();
         if (this.plan.visits) this.judgeOtherShop();
+    }
+    /** កញ្ចប់ក្នុងជួរ «📥» មិនដែលបាត់ ៖ ចូលប្រវត្តិ ឬនៅតែក្នុងជួរ · ទូរស័ព្ទទាំងអស់ឃើញជួរដូច Server គ្រប់វាល។ */
+    private judgeQueues() {
+        const known = new Set([...this.lives.values()].map((life) => life.code));
+        for (const [code, phone] of this.queued) if (!known.has(code)) this.wrong.push(`${code} បាត់ពីជួរ «📥» របស់ ${phone}`);
+        for (const name of this.names) {
+            const app = this.phones[name].app, left = app.scanQueueState.rows;
+            if (left.length) this.wrong.push(`${name} ជួរ «📥» នៅសល់ ${left.map((row: Json) => `${row.code}:${row.state}:${row.note}`)}`);
+            for (const [root, shown] of [['history', app.dataState.scanHistory], ['trash', app.dataState.deletedItems]] as const) {
+                const plain = (row: Json) => canonical({ ...row, id: undefined, barcodes: list(row.barcodes) }), server = new Map(this.rows(root).map(([id, row]) => [id, plain(row)])), mine = new Map((shown as Json[]).map((row) => [row.id as string, plain(row)]));
+                const off = [...new Set([...server.keys(), ...mine.keys()])].filter((id) => server.get(id) !== mine.get(id));
+                if (off.length) this.wrong.push(`${name} ${root} ខុសពី Server ${off.length} ជួរ ៖ ${off[0]} បង្ហាញ ${mine.get(off[0])} ត្រូវ ${server.get(off[0])}`);
+            }
+        }
     }
     private judgePlaces() {
         for (const life of this.lives.values()) {
@@ -294,6 +398,9 @@ class RandomDay {
         const places = new Map<string, number>();
         for (const where of ['history', 'trash'] as const) for (const [, row] of this.rows(where)) for (const one of list(row.barcodes)) places.set(one.code, (places.get(one.code) || 0) + 1);
         for (const [code, count] of places) if (count > 1) this.wrong.push(`${code} នៅ ${count} កន្លែង`);
+        for (const [id, row] of this.rows('trash')) if (this.now - row.deletedAt > (row.trashReason === 'returned' ? RETURNED_KEPT_MS : KEPT_MS) + 4 * HOUR) this.wrong.push(`${id} (${row.trashReason}) នៅក្នុងធុងសំរាម ${Math.round((this.now - row.deletedAt) / DAY)} ថ្ងៃ`);
+        const locked = Object.keys(this.shop.raw('zoew_barcode_registry') || {}).filter((key) => !key.startsWith('__')).sort(), standing = [...places.keys()].sort();
+        if (!same(locked, standing)) this.wrong.push(`សោ barcode លើស [${locked.filter((key) => !places.has(key))}] ខ្វះ [${standing.filter((key) => !locked.includes(key))}]`);
         for (const [id, row] of [...this.rows('trash'), ...this.rows('history')]) if (row.restoreClaim || row.restoreClaimId !== undefined || row.restoreClaimToken !== undefined) this.wrong.push(`${id} ការស្តារនៅពាក់កណ្តាល`);
     }
     private judgeMoney() {
@@ -313,8 +420,8 @@ class RandomDay {
             const unsure = edits.filter((edit) => !edit.saved), possible = Array.from({ length: 1 << unsure.length }, (_, mask) => unsure.reduce((sum, edit, bit) => mask >> bit & 1 ? [sum[0] + edit.cod, sum[1] + edit.dod, sum[2] + edit.count] : sum, base).map(cents));
             if (!possible.some((sum) => same(sum, got))) this.wrong.push(`លុយថ្ងៃ ${day} គឺ ${got} ត្រូវ ${base.map(cents)}`);
             months[day.slice(0, 7)] = (months[day.slice(0, 7)] || [0, 0, 0]).map((sum, index) => cents(sum + got[index]));
-            const pickup = this.shop.raw(`${ROOTS.pickup}/${day}`), want = mine.filter((life) => life.closed), codes = [...new Set(want.map((life) => life.code))].sort();
-            if (!same(Object.keys(pickup?.pickedUpBarcodes || {}).sort(), codes) || (pickup?.packagesPickedUp || 0) !== want.length) this.wrong.push(`យករួចថ្ងៃ ${day} គឺ [${Object.keys(pickup?.pickedUpBarcodes || {})}] (${pickup?.packagesPickedUp || 0}) ត្រូវ [${codes}]`);
+            const pickup = this.shop.raw(`${ROOTS.pickup}/${day}`), marked = Object.keys(pickup?.pickedUpBarcodes || {}).sort(), want = this.pickedOf(mine, marked), codes = want.map((life) => life.code).sort();
+            if (!same(marked, codes) || (pickup?.packagesPickedUp || 0) !== want.length) this.wrong.push(`យករួចថ្ងៃ ${day} គឺ [${Object.keys(pickup?.pickedUpBarcodes || {})}] (${pickup?.packagesPickedUp || 0}) ត្រូវ [${codes}]`);
             const customers = new Set(want.map((life) => life.phone)).size;
             if (Object.keys(pickup?.pickedUpPhones || {}).length !== customers) this.wrong.push(`អតិថិជនថ្ងៃ ${day} គឺ ${Object.keys(pickup?.pickedUpPhones || {}).length} ត្រូវ ${customers}`);
         }
@@ -322,8 +429,19 @@ class RandomDay {
             const book = this.shop.raw(`${ROOTS.monthly}/${month}`);
             if (book && !same([book.codDollar || 0, book.dodDollar || 0, book.totalCount || 0].map(cents), sum)) this.wrong.push(`ខែ ${month} គឺ ${[book.codDollar, book.dodDollar, book.totalCount]} ផលបូកថ្ងៃ ${sum}`);
         }
-        const book = this.leaves(this.shop.raw(ROOTS.collected)), must = all.filter((life) => life.closed && this.recentDays().has(dayOf(life.closedAt))).map((life) => `${dayOf(life.closedAt)} ${life.code} ${life.cod}/${life.dod}`).sort();
+        const book = this.leaves(this.shop.raw(ROOTS.collected)), must = all.filter((life) => life.closed && this.recentDays().has(dayOf(life.closedAt)) && !this.takenOver(life, book)).map((life) => `${dayOf(life.closedAt)} ${life.code} ${life.cod}/${life.dod}`).sort();
         if (!same(book, must)) this.wrong.push(`លុយតាមថ្ងៃយក លើស [${book.filter((leaf) => !must.includes(leaf))}] ខ្វះ [${must.filter((leaf) => !book.includes(leaf))}]`);
+    }
+    /** «យករួច» ៖ កូនសោមួយក្នុងមួយលេខ ➜ លេខដែលស្កេនម្តងទៀតក្នុងថ្ងៃតែមួយ (ក្រោយលុបអចិន្ត្រៃយ៍) ជារបស់កញ្ចប់ចុងក្រោយ · ខណៈវានៅបើក កូនសោចាស់នៅ ឬចេញ សុទ្ធតែត្រូវ។ */
+    private pickedOf(lives: Life[], marked: string[]) {
+        const newest = new Map<string, Life>(), closed = new Map<string, Life>();
+        for (const life of [...this.lives.values()].sort((a, b) => a.birth - b.birth)) if (life.day === lives[0]?.day) { newest.set(life.code, life); if (life.closed && lives.includes(life)) closed.set(life.code, life); }
+        return [...closed.values()].filter((life) => life.unsure || newest.get(life.code) !== life ? marked.includes(life.code) : !life.cleared);
+    }
+    /** លេខដដែលស្កេនម្តងទៀតមុន ឬក្នុងថ្ងៃយកដដែល ៖ កត់ត្រាមួយក្នុង `<ថ្ងៃ>/<លេខ>` ជារបស់កញ្ចប់ថ្មី។ */
+    private takenOver(life: Life, book: string[]) {
+        const day = dayOf(life.closedAt), next = [...this.lives.values()].filter((other) => other.code === life.code && other.birth > life.birth && dayOf(other.birth) <= day);
+        return next.length > 0 && (next.some((other) => other.closed && dayOf(other.closedAt) === day) || !book.includes(`${day} ${life.code} ${life.cod}/${life.dod}`));
     }
     private recentDays() { return new Set(Array.from({ length: 6 }, (_, back) => dayOf(this.now - back * DAY))); }
     private leaves(book: Json) {
@@ -351,7 +469,7 @@ class RandomDay {
             }
         }
         const busiest = Math.max(0, ...Object.values(calls));
-        if (busiest > 260) this.wrong.push(`ហៅ Server ${busiest} ដងក្នុង 1 នាទី`);
+        if (busiest > (this.plan.more ? 520 : 260)) this.wrong.push(`ហៅ Server ${busiest} ដងក្នុង 1 នាទី`);
     }
     /** របាយការណ៍ខែ · សង្ខេបមុខ · Export · «ចំណូលតាមថ្ងៃយក» លើទូរស័ព្ទមួយ ធៀបនឹងជួរឆៅ។ */
     private judgeScreens(name: string, app: Json) {

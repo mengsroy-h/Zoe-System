@@ -166,7 +166,8 @@ describe('Supabase ៖ ការកែដោយដៃដែលដាច់កណ
             if (prior) return { ...prior, replayed: true, now: Date.now() };
             const op = args.p_ops[0], k = op.p.join('/');
             const [root, key] = op.p, whole = op.p.length === 1;
-            const held = whole ? Object.fromEntries([...docs.entries()].filter(([name]) => name.startsWith(root + '/')).map(([name, v]) => [name.split('/')[1], v])) : docOf(k);
+            const children = [...docs.entries()].filter(([name]) => name.startsWith(root + '/')).map(([name, v]) => [name.split('/')[1], v]);
+            const held = whole ? children.length ? Object.fromEntries(children) : null : docOf(k);
             if (JSON.stringify(op.x ?? null) !== JSON.stringify(held)) { writes.push({ opId: args.p_op_id, k, ok: false }); return { ok: false, conflict: true, now: Date.now(), value: held }; }
             seq++;
             const changed = whole ? Object.entries(op.v) : [[key, op.v]];
@@ -455,20 +456,29 @@ describe('Supabase ៖ ការកែដោយដៃដែលដាច់កណ
         busy(server, LATER);
         expect(await reopen(server, kept)).toEqual(both(LATER));
     });
-    it('control ៖ App នៅបើក · ថ្ងៃផ្ញើរួច ចម្លើយបាត់ · ការសួរឡើងវិញត្រូវបដិសេធ ➜ មិនដឹង ➜ ជួរនៅ (ភស្តុតាងមិនត្រូវដក)', async () => {
+    it.each([['ចុះរួច', true], ['មិនដល់ server', false]])('⛔ App នៅបើក · ថ្ងៃផ្ញើ ចម្លើយបាត់ (%s) · ការសួរឡើងវិញត្រូវបដិសេធ ➜ «មិនដឹង» ➜ ជួរនៅ រហូត recovery សម្រេចក្នុងវគ្គដដែល ➜ បូកម្តងគត់', async (_name, landed) => {
         const { server, journal, rpc } = stage();
-        let first = '';
+        let first = '', refused = 0;
         server.transport.rpc = async (fn: string, args: any) => {
             if (fn !== 'zoe_write_v2' || args.p_ops[0].p[0] === MONTHLY || first && args.p_op_id !== first) return rpc(fn, args);
-            if (first) throw new SbRpcError('internal error', 'XX000', 500, '');
-            first = args.p_op_id; await rpc(fn, args); throw new SbNetworkError('reply lost');
+            if (first) { refused++; throw new SbRpcError('internal error', 'XX000', 500, ''); }
+            first = args.p_op_id;
+            if (landed) await rpc(fn, args);
+            throw new SbNetworkError('reply lost');
         };
-        const page = await open(server, journal), done = press(page);
-        const online = setInterval(() => page.onBrowserOnline(), 10);
-        const [day1] = await done; clearInterval(online);
+        const page = await open(server, journal), taken: string[] = [], remove = journal.remove;
+        journal.remove = (scope: string, topic: string, id: string) => { if (id === first) taken.push(server.get(DAILY).codDollar + ''); return remove(scope, topic, id); };
+        const done = press(page), online = setInterval(() => page.onBrowserOnline(), 10);
+        const [day1] = await done;
         expect((day1 as any).value).toMatchObject({ unknown: true });
-        expect([...journal.rows.values()].map((r) => [r.opId, r.uncertain])).toEqual([[first, true]]);
-        page.close('test');
+        expect(refused).toBeGreaterThan(0);
+        for (let i = 0; i < 100 && journal.rows.size; i++) await wait(5);
+        for (let i = 0; i < 10; i++) await wait(5);
+        clearInterval(online);
+        expect({ day: server.get(DAILY).codDollar, month: server.get(MONTHLY + '/' + MONTH).codDollar, rows: journal.rows.size, blocked: page.recoveryState().blocked }).toEqual(both(0));
+        expect(taken.length && taken.every((cod) => cod === '46.5'), 'ភស្តុតាងត្រូវដកតែក្រោយលុយឈរក្នុងថ្ងៃ').toBe(true);
+        page.close('test'); server.transport.rpc = rpc;
+        expect(await reopen(server, journal)).toEqual(both(0));
     });
     it('control ៖ App នៅបើក ហើយ server បដិសេធមុនផ្ញើ ➜ គ្មានជួរនៅសល់ (បើកវិញមិនបូកអ្វីដែល App ប្រាប់ថាមិនបានរក្សាទុក)', async () => {
         const { server, journal, rpc } = stage();
@@ -509,6 +519,48 @@ describe('Supabase ៖ ការកែដោយដៃដែលដាច់កណ
         }
         page.close('test');
         expect(stages, 'ការកែដោយដៃ ៖ កត់ពេលចុច · កត់តម្លៃពិតពេលដល់វេន · ផ្ញើ').toEqual(['companion sent', 'ledger-event sent', 'revenue-delta queued', 'revenue-delta queued', 'revenue-delta sent']);
+    });
+    /**
+     * ⛔ App នៅបើក តែគ្មានអ៊ីនធឺណិតលើស ២៤ ម៉ោង (A1067) ៖ ចម្លើយបាត់ ហើយលេខ op ផុតកំណត់ ➜ transaction ឆ្លើយ «មិនដឹង» ។
+     *    ធ្លាប់ ៖ ជួរ journal រង់ចាំដល់បើក App ម្តងទៀត ➜ ថ្ងៃមានការកែ ខែគ្មាន។ ច្បាប់ ៖ ជួរដែលនៅសល់ក្នុងវគ្គរស់ ត្រូវ recovery
+     *    សម្រេចភ្លាម ដូចពេលបើក App (ring បញ្ជាក់ ➜ បូកម្តងគត់ · ring បាត់ ➜ HOLD មិនទាយ)។
+     */
+    it.each<[string, { root: string, landed: boolean, fresh: boolean, later: number }, { day: number, month: number, rows: number, blocked: number }]>([
+        ['⛔ ខែថ្មី · ខែមិនដល់ server', { root: MONTHLY, landed: false, fresh: true, later: 0 }, { day: 3.5, month: 3.5, rows: 0, blocked: 0 }],
+        ['ខែថ្មី · ខែចុះរួច (ចម្លើយបាត់)', { root: MONTHLY, landed: true, fresh: true, later: 0 }, { day: 3.5, month: 3.5, rows: 0, blocked: 0 }],
+        ['⛔ ថ្ងៃថ្មី · ថ្ងៃមិនដល់ server', { root: DAILY.split('/')[0], landed: false, fresh: true, later: 0 }, { day: 3.5, month: 3.5, rows: 0, blocked: 0 }],
+        ['ខែចាស់ · មិនដល់ server · ឧបករណ៍ផ្សេងសរសេរ ៥', { root: MONTHLY, landed: false, fresh: false, later: 5 }, { ...both(5), rows: 0, blocked: 0 }],
+        ['ខែចាស់ · ចុះរួច · ឧបករណ៍ផ្សេងសរសេរ ៥', { root: MONTHLY, landed: true, fresh: false, later: 5 }, { ...both(5), rows: 0, blocked: 0 }],
+        ['⛔ ខែចាស់ · មិនដល់ server · ring រុញ token ចេញអស់ ➜ HOLD មិនទាយ', { root: MONTHLY, landed: false, fresh: false, later: LATER }, { day: 43 + LATER + 3.5, month: 93 + LATER, rows: 1, blocked: 1 }],
+        ['⛔ ខែចាស់ · ចុះរួច · ring រុញ token ចេញអស់ ➜ HOLD មិនបូកលើកទី ២', { root: MONTHLY, landed: true, fresh: false, later: LATER }, { day: 43 + LATER + 3.5, month: 93 + LATER + 3.5, rows: 1, blocked: 1 }],
+    ])('App នៅបើកដោយគ្មានអ៊ីនធឺណិតលើស ២៤ ម៉ោង ➜ ចប់ក្នុងវគ្គដដែល · %s', async (_name, { root, landed, fresh, later }, want) => {
+        const { server, journal } = fresh ? (() => { const s = fakeServer(); return { server: s, journal: makeJournal() }; })() : stage();
+        const rpc = server.transport.rpc;
+        let asked = 0;
+        server.transport.rpc = async (fn: string, args: any) => {
+            if (fn === 'zoe_now') return Date.now();
+            if (fn !== 'zoe_write_v2' || args.p_ops[0].p[0] !== root || asked) return rpc(fn, args);
+            asked++;
+            if (landed) await rpc(fn, args);
+            vi.setSystemTime(Date.now() + OLD);
+            server.done.clear(); busy(server, later);
+            throw new SbNetworkError('reply lost');
+        };
+        vi.useFakeTimers({ toFake: ['Date'] });
+        try {
+            const page: any = await open(server, journal);
+            page.onValue(page.ref(MONTHLY), () => {});
+            for (let i = 0; i < 20; i++) await wait(5);
+            const online = setInterval(() => page.onBrowserOnline(), 10);
+            await press(page);
+            for (let i = 0; i < 100 && journal.rows.size > want.rows; i++) await wait(5);
+            for (let i = 0; i < 20; i++) await wait(5);
+            clearInterval(online);
+            const seen = () => ({ day: server.get(DAILY)?.codDollar ?? 0, month: server.get(MONTHLY + '/' + MONTH)?.codDollar ?? 0, rows: journal.rows.size });
+            expect({ ...seen(), blocked: page.recoveryState().blocked }, 'វគ្គដដែល').toEqual(want);
+            page.close('test');
+            expect(await reopen(server, journal), 'បើកវិញ ➜ មិនបូកលើកទី ២').toEqual(want);
+        } finally { vi.useRealTimers(); }
     });
     it.each([['មិនទាន់ដល់ Server', false], ['ចុះរួច (ចម្លើយបាត់)', true]])('⛔ បើកវិញ ៖ ជួរកែដោយដៃដែលកត់មុន (មិនដែលផ្ញើ) រង់ចាំការដករបស់ទូរស័ព្ទដដែលដែលផ្ញើរួច ➜ ការដកមិនបាត់ · ការដក %s', async (_name, landed) => {
         const { server, journal } = stage(), at = Date.now() - FRESH, base = { [MONTH]: server.get(MONTHLY + '/' + MONTH) };

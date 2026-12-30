@@ -338,10 +338,15 @@ describe('ទ្វារនៃការសាកឡើងវិញ', () => {
     ] as const)('%s ៖ ចម្លើយបាត់ រួច Server បដិសេធការផ្ញើឡើងវិញ (%s) ➜ មានតែការបដិសេធដែលជាភស្តុតាងទើបថាមិនចុះ', async (kind, reply, error, left, told) => {
         const rows: any[] = [];
         const t = await boot({ rows, replies: ['lost-unapplied', reply] });
-        const box = settled(t.db.runTransaction(t.db.ref(kind === 'លុយ' ? D + '/' + DAY : H + '/r1'), KINDS[kind]()));
+        const running = t.db.runTransaction(t.db.ref(kind === 'លុយ' ? D + '/' + DAY : H + '/r1'), KINDS[kind]());
+        const atAnswer = running.then(() => [], () => [rowsOf(rows), t.writes().length]);
+        const box = settled(running);
         await pass(RETRY * 3);
         expect([box.error.code, box.error.txOutcome, box.error.noRetry]).toEqual(error);
-        expect([rowsOf(rows), t.writes().length, t.hooks.onTxOutcomeUnknown.mock.calls.length, t.hooks.onListenerError.mock.calls.length]).toEqual([left, 2, told, 0]);
+        expect([...await atAnswer, t.hooks.onTxOutcomeUnknown.mock.calls.length, t.hooks.onListenerError.mock.calls.length]).toEqual([left, 2, told, 0]);
+        // ⛔ លុយដែល «មិនដឹង» មិនរង់ចាំបើក App ម្តងទៀត (A1067) ៖ recovery ក្នុងវគ្គដដែលសម្រេចជួរនោះ ➜ បូកម្តងគត់
+        const undecided = left.length > 0;
+        expect([rowsOf(rows), t.writes().length, t.docs.get(D + '/' + DAY).cod]).toEqual([[], undecided ? 3 : 2, undecided ? 13 : 10]);
     });
 
     it.each([['លុយ', true], ['ធម្មតា', undefined]] as const)('%s ៖ ចម្លើយបាត់ រួចប្តូរហាង ➜ ជួរភស្តុតាងនៅដដែល', async (kind, noRetry) => {

@@ -266,7 +266,7 @@ export function runTransaction(view: TransactionView, tools: TransactionTools, r
             if (i !== -1) pending.splice(i, 1);
             release();
             if (outer) txDisconnectResolving.delete(outer);
-            if (queued && !view.closed && view.authed && view.authScope === txScope && view.tenantTopic === txTopic && (view.sessionEpoch !== txEpoch || !admitted())) {
+            if (queued && !view.closed && view.authed && view.authScope === txScope && view.tenantTopic === txTopic && (view.sessionEpoch !== txEpoch || !admitted() || ownRows().length)) {
                 requireCompanionRetry();
                 requestSync();
             }

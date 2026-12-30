@@ -110,18 +110,20 @@
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
 
-### ZoeW [2.50.332] — 2026-12-30 · 🧹 ចន្លោះចុងក្រោយនៃ audit ៖ «⏳ ការផ្ទៀងទិន្នន័យ» លែងជាប់ (A1064–A1066)
+### ZoeW [2.50.332] — 2026-12-30 · 🧹 ចន្លោះចុងក្រោយនៃ audit ៖ «⏳ ការផ្ទៀងទិន្នន័យ» លែងជាប់ · ខែស្មើថ្ងៃក្រោយដាច់អ៊ីនធឺណិតយូរ (A1064–A1067)
 
 **ZoeW** (`zoew-v595` ➜ `zoew-v596`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ Supabase ៖ migration ថ្មី ១ (`20261230090000_zoe_audit_retention.sql` · A1064)។ គ្មាន rules Firebase · Function · env · package ថ្មី។
 
 - **`src/features/barcode-ops.ts`** `applyBarcodeCloseChange()` ៖ កញ្ចប់ដែលចេញពីបញ្ជីរបស់ទូរស័ព្ទរួច ➜ ការបិទ ឬបើកឈប់មុនចាប់ផ្តើម · **`src/domain/pickup.ts`** `pickupUnplannedKnown()` ៖ កំណត់ហេតុ «យករួច» ដែលគ្មានផែនការ ចប់ដោយខ្លួនឯងតាម Server (A1066)។
 
+- **`src/services/supabase-transaction.ts`** `runTransaction()` ៖ ការកែលុយដោយដៃដែលចប់ដោយ «មិនដឹង» ត្រូវ recovery សម្រេចភ្លាមក្នុងវគ្គដដែល មិនរង់ចាំបើក App ម្តងទៀត (A1067)។
 - **`src/styles/app.css`** (forbidden-zone) · **`theme-dark.css`** ៖ ដករចនា ៤ ឈ្មោះដែលគ្មានអេក្រង់ណាប្រើ (`btn-view-list` · `manual-adjust-btn` · `recently-deleted-btn` · `security-btn`)។ ម្ចាស់គម្រោងអនុញ្ញាតតែ ៤ ឈ្មោះនេះ ៖ «Ok ធ្វើ 1»។ រូបរាង App ដដែល។
 
 #### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
 
 - «⏳ ការផ្ទៀងទិន្នន័យ» ដែលជាប់លើទូរស័ព្ទណាមួយ រលាយក្នុងប៉ុន្មាននាទីក្រោយបើក App។
-- អ្នកយាម ៖ `close-journal-ends.test.ts`។
+- សរុបប្រចាំខែស្មើនឹងផលបូកថ្ងៃភ្លាម ពេលអ៊ីនធឺណិតត្រឡប់មកវិញក្រោយលើស ២៤ ម៉ោង។
+- អ្នកយាម ៖ `close-journal-ends.test.ts` · `interrupted-adjust.test.ts` · `supabase-transaction-session.test.ts`។
 
 ### ZoeW [2.50.331] · ZoeKeyGen [2.25.7] — 2026-12-30 · 🔎 Audit ទាំងមូល ៖ ការព្រមានចំនួនត្រូវ · ការសាកម្តងទៀតមិនជាប់ៗគ្នា · កញ្ចប់ត្រឡប់ពេលហាងបិទ ចូលធុងពេលបើកវិញ (A1052–A1063)
 
@@ -1263,7 +1265,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
 
-### 2026-12-30 · កែចន្លោះដែលនៅសល់ក្រោយផ្ទៀងផ្ទាត់ 2.50.331 (A1064–A1066)
+### 2026-12-30 · កែចន្លោះដែលនៅសល់ក្រោយផ្ទៀងផ្ទាត់ 2.50.331 (A1064–A1067)
 
 ម្ចាស់គម្រោងស្នើ ៖ «កែចន្លោះទាំងនេះអោយអស់»។ រាល់ចំណុចមានតេស្តដែលធ្លាក់លើកូដមុនកែ។
 
@@ -1279,6 +1281,9 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 - **A1066 · កំណត់ហេតុ «យករួច» គ្មានផែនការ ជាប់ជារៀងរហូត (Low · backend ទាំង ២ · លុយ និងចំនួនត្រូវ)** ៖ ការបិទ ឬបើកលើ barcode ដែលចេញពីបញ្ជីរបស់ទូរស័ព្ទ ឬមានត្រាមិនពេញ (គ្មាន `createdAt` · បិទតែគ្មាន `closedAt`) ចុះកំណត់ហេតុ `started` ដោយគ្មាន `closePlan`។ App បិទកណ្តាលទី ➜ គ្មានផែនការធ្វើបន្ត គ្មានបង្កាន់ដៃបញ្ជាក់ ➜ `recovery-pending` រហូត · «⏳ ការផ្ទៀងទិន្នន័យ» នៅបង្ហាញ · ទូរស័ព្ទនោះអានប្រវត្តិ និងធុងទាំងមូល ២ ដងរៀងរាល់ ~៦ នាទី (វាស់លើ Supabase)។ ប៊ូតុងពិតពិនិត្យបញ្ជីមុន ➜ ក្នុង App ពិត វាកើតតែលើ barcode ដែលត្រាមិនពេញ។
   - **កែ** ៖ ជួរ ឬ barcode បាត់ ➜ ឈប់មុនបើកកំណត់ហេតុ។ កំណត់ហេតុគ្មានផែនការ ➜ ក្រោយ `PICKUP_PHONE_HOLD_MS` លើនាឡិកា Server ហើយគ្មានការសរសេរណារបស់ទូរស័ព្ទនោះនៅរង់ចាំ ➜ យកតាមជួរលើ Server។ កំណត់ហេតុដែលជាប់ពីមុន ចប់ដូចគ្នា។
   - **អ្នកយាម** ៖ `close-journal-ends.test.ts` (១១ ក្នុង ១២ ករណីថ្មីធ្លាក់លើកូដមុនកែ)។
+- **A1067 · ខែខុសពីផលបូកថ្ងៃ រហូតដល់បើក App ម្តងទៀត (Low · Supabase · លុយត្រូវវិញពេលបើក)** ៖ «កែទឹកប្រាក់» សរសេរថ្ងៃ និងខែជា ២ ជំហាន។ ថ្ងៃចុះ · ចម្លើយខែបាត់ · App នៅបើកដោយគ្មានអ៊ីនធឺណិតលើស `SB_OP_REPLAY_SAFE_MS` (២៤ ម៉ោង) ហើយខែនោះទើបថ្មី (គ្មាន ring សម្រាប់បញ្ជាក់) ➜ «មិនដឹង» ➜ កំណត់ហេតុរង់ចាំការបើក App លើកក្រោយ ➜ App ព្រមានថាខែមិនស្មើថ្ងៃ។ រកឃើញដោយថ្ងៃចៃដន្យ (១ ក្នុង ~៩០០ ថ្ងៃដែលមានការកែញឹកញាប់)។
+  - **កែ** ៖ `runTransaction()` ចប់ដោយមានជួរ journal នៅសល់ក្នុងវគ្គរស់ ➜ `requireCompanionRetry()` ➜ recovery សម្រេចតាមច្បាប់ដដែលនឹងពេលបើក App ៖ ring បញ្ជាក់ ឬខែមិនទាន់មាន ➜ បូកម្តងគត់ · ring រុញឈ្មោះចេញអស់ ➜ HOLD មិនទាយ។
+  - **អ្នកយាម** ៖ `interrupted-adjust.test.ts` (៧ ករណីថ្មី និង ២ ករណីដែលពង្រឹង ៖ ៦ ធ្លាក់លើកូដមុនកែ) · `supabase-transaction-session.test.ts`។ ក្រោយកែ ៖ ៩៨៩ ថ្ងៃចៃដន្យ ខុស ០។
 - **ដកសំណល់គ្មានអ្នកប្រើ** ៖ `CleanupFields` · ច្រកទីពីរ `reannounceOrShowToast()` ក្នុង `src/core/app-calls.ts` (អ្នកហៅពិតប្រើ `src/ui/toast.ts`) · រចនា CSS ៤ ឈ្មោះក្នុង `app.css` និង `theme-dark.css`។ sha256 ថ្មីក្នុង `forbidden-zone-lock.test.ts` · `DEAD_ALLOWED` ក្នុង `css-classes.js` ទទេ ➜ CSS ស្លាប់ថ្មីណាមួយក្រហមភ្លាម។
 
 ### 2026-12-30 · Audit ៖ ការព្រមានចំនួនកញ្ចប់ដែលខុស (ZoeW 2.50.331 · A1052 · A1053)
@@ -3078,7 +3083,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/supabase-stale-server-time.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/supabase-sync-owner.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/supabase-tenant-switch.test.ts` | — | ផ្នែក ៨ |
-| `tools/audit-tools/zoew/tests/supabase-transaction-session.test.ts` | ផ្នែក ១ | — |
+| `tools/audit-tools/zoew/tests/supabase-transaction-session.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/supabase-transport-hang.test.ts` | — | ផ្នែក ៧ |
 | `tools/audit-tools/zoew/tests/supabase-tx-outcome.test.ts` | — | ផ្នែក ៧ |
 | `tools/audit-tools/zoew/tests/supabase-unsent-tx.test.ts` | — | ផ្នែក ៧ |

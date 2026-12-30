@@ -2953,6 +2953,9 @@
     "tools/audit-tools/zoew/tests/collected-price-day-scope.test.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/collected-scanned-again.test.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/collected-clock-admission.test.ts": {
       "policy": "zoew-self-verification"
     },
@@ -3917,6 +3920,9 @@
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/scan-queue-fill-refused.test.tsx": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/scan-queue-two-tabs.test.ts": {
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/scan-reboot-closure.test.ts": {

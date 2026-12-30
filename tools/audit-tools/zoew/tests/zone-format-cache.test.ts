@@ -4,9 +4,15 @@
  * ⛔ formatter បង្កើតម្តង ហើយប្រើឡើងវិញ · ទុកលើ function ខ្លួនវា (checker `extractFn` ស្រង់តែ function ➜ ⛔ គ្មានអថេរ module) ·
  *    `Intl.DateTimeFormat` ប្តូរ (ឬបាត់/បោះ) ➜ បង្កើតថ្មី ឬត្រឡប់ទៅ fallback UTC+7 ដូចដើម · លទ្ធផលដូចការបង្កើតថ្មីរាល់ដង។
  *    វាស់តាមចំនួនការបង្កើត មិនមែនតាមម៉ោង។
+ * ⛔ ការពិនិត្យ «យករួច» រាល់នាទី គិតថ្ងៃម្តងក្នុងមួយចន្លោះ ១៥ នាទី ⛔ មិនមែនម្តងក្នុងមួយកញ្ចប់ (ហាងធំលើទូរស័ព្ទយឺតគាំង)។
  */
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { dataState } from '../../../../ZoeW/src/core/state';
 import { appZoneParts, getFormattedClockTime, getZoneDateKey } from '../../../../ZoeW/src/core/timezone';
+import { findPickupMismatches } from '../../../../ZoeW/src/domain/pickup-heal';
+
+const HEAL_NOW = Date.UTC(2026, 11, 30, 5), MINUTE = 60_000;
+vi.mock('../../../../ZoeW/src/core/clock', async (load) => ({ ...(await load<any>()), getServerClockBounds: () => ({ lowerMs: HEAL_NOW, upperMs: HEAL_NOW }) }));
 
 const RealDTF = Intl.DateTimeFormat;
 let built = 0;
@@ -52,4 +58,20 @@ describe('SCALE-7 ៖ formatter ម៉ោងកម្ពុជាបង្កើ
         for (const ms of PROBES) expect(getFormattedClockTime(ms)).toBe(reference(ms).hour + ':' + reference(ms).minute + ':' + reference(ms).second);
         expect(built).toBe(1);
     });
+});
+
+it('⛔ ពិនិត្យ «យករួច» កញ្ចប់យករួច ៤០០ ដែលត្រូវអស់ ➜ គិតថ្ងៃតាមចន្លោះម៉ោងបិទ មិនមែនតាមចំនួនកញ្ចប់', () => {
+    const day = getZoneDateKey(HEAL_NOW, 0), codes = Array.from({ length: 400 }, (_, i) => 'SA' + (100000000 + i)), before = { ...dataState };
+    Object.assign(dataState, {
+        scanHistory: codes.map((code, i) => ({ id: 'id_' + i, phone: '096' + (1000000 + i), scanDate: day, createdAt: HEAL_NOW - 200 * MINUTE + i * 1000, isClosed: true,
+            barcodes: [{ code, cod: 5, dod: 1, createdAt: HEAL_NOW - 200 * MINUTE + i * 1000, isClosed: true, isDeducted: false, closedAt: HEAL_NOW - 60 * MINUTE + i * 1000 }] })),
+        deletedItems: [],
+        dailyPickupData: { [day]: { packagesPickedUp: 400, pickedUpBarcodes: Object.fromEntries(codes.map((code, i) => [code, '096' + (1000000 + i)])) } },
+        dailyCollectedData: { [day]: Object.fromEntries(codes.map((code) => [code, { c: 5, d: 1 }])) }
+    });
+    const dated = vi.spyOn(RealDTF.prototype, 'formatToParts');
+    try {
+        expect(findPickupMismatches()).toEqual([]);
+        expect(dated.mock.calls.length).toBeLessThanOrEqual(10);
+    } finally { dated.mockRestore(); Object.assign(dataState, before); }
 });

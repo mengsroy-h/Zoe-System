@@ -348,11 +348,17 @@ function notedCount(record, inTrash) {
     }
 
 function replacedPickupCount(day, record, pickup, rows, inTrash) {
-        const purged = Object.keys(record?.ded || {}).reduce((sum, id) =>
-            sum + (id.startsWith(DAY_NOTE_PAID) && !inTrash.has(id.slice(DAY_NOTE_PAID.length)) ? ledgerDedOf(record, id)?.count || 0 : 0), 0);
-        if (!purged) return 0;
+        let purged = 0, purgedOnScanDay = 0;
+        Object.keys(record?.ded || {}).forEach((id) => {
+            const note = id.startsWith(DAY_NOTE_PAID) && !inTrash.has(id.slice(DAY_NOTE_PAID.length)) ? ledgerDedOf(record, id) : null;
+            if (!note) return;
+            purged += note.count;
+            if (getZoneDateKey(note.at, 0) === day) purgedOnScanDay += note.count;
+        });
+        if (!purgedOnScanDay) return 0;
         const held = new Set(rows.flatMap((item) => item && item.scanDate === day ? barcodeEntriesOf(item.barcodes).map(({ barcode }) => barcodeRegistryKey(barcode?.code)) : []));
-        return Math.max(0, purged - Object.keys(pickup?.pickedUpBarcodes || {}).filter((key) => !held.has(key)).length);
+        const missing = purged - Object.keys(pickup?.pickedUpBarcodes || {}).filter((key) => !held.has(key)).length;
+        return Math.max(0, Math.min(purgedOnScanDay, missing));
     }
 
 function findPackageCountGaps(input) {

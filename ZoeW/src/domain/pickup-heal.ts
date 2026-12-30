@@ -87,12 +87,12 @@ function pickupOwedOf(item: PickupRow, inTrash: boolean, day: PickupDay | null, 
             }
         }
         if (!views.leaves) continue;
-        const held = views.leaves.get(key)?.filter((leaf) => collectedDayOfThisScan(leaf.day, barcode.createdAt));
+        const closing = closed && barcode.isDeducted !== true ? closingDayOf(barcode, views) : '';
+        const held = views.leaves.get(key)?.filter((leaf) => leaf.day === closing || collectedDayOfThisScan(leaf.day, barcode.createdAt));
         if (!closed) {
             if (held?.length) owed.dropped.push(...held.map((leaf) => ({ ...leaf, value: null })));
             continue;
         }
-        const closing = barcode.isDeducted === true ? '' : closingDayOf(barcode, views);
         if (!closing || closing < views.cutoff) continue;
         const value = collectedMarkValueOf(barcode), leaf = held?.[0];
         if (held?.length !== 1 || leaf?.day !== closing || leaf.value?.c !== value.c || leaf.value.d !== value.d) owed.written.push(key);

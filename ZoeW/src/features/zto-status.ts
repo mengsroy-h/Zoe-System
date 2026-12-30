@@ -23,7 +23,7 @@ import { noteZtoPalmSessionRejected } from './zto-palm-login';
 import { getLookupApiConfig } from './lookup-config';
 import { requestPinBeforeConfig } from './pin';
 import { trashReasonOf } from './trash';
-import { ZTO_FAST_MODE_HINT, ZTO_LIST_CLIENT_MAX_PAGES, fetchZtoListPage, fetchZtoReturnedPages, fetchZtoSignedCodes, ztoListPageLimit, ztoListPositiveCount, ztoListReasonIsDefinitive, ztoListSignedEvidence, ztoListSignedProbe } from './zto-list-sync';
+import { ZTO_FAST_MODE_HINT, ZTO_LIST_CLIENT_MAX_PAGES, fetchZtoListPage, fetchZtoReturnedPages, fetchZtoScanPages, fetchZtoSignedCodes, ztoListPageLimit, ztoListPositiveCount, ztoListReasonIsDefinitive, ztoListSignedEvidence, ztoListSignedProbe } from './zto-list-sync';
 import { removeReturnedZtoBarcodes } from './zto-returned';
 import { scheduleZtoFinalMarks, trashRestoreBlockOf, trashZtoTerminalDecision } from './zto-final-marks';
 import { anyDbListenerViewIsStale, emptyViewMessage } from '../services/db-listeners';
@@ -101,7 +101,20 @@ function settleZtoReturnedOwed(back) {
     ztoReturnedOwed = { from: '', partials: 0 };
 }
 
-async function ztoReturnedStanding(cfg, returned, dataToScan) {
+async function ztoSentAfterArrival(cfg, arrived, from) {
+    const to = getZoneDateKey(getServerNow(), 0);
+    const [sent, problem] = await Promise.all([fetchZtoScanPages(cfg, from, to, 'sent'), fetchZtoScanPages(cfg, from, to, 'problem')]);
+    const problemAt = new Map(problem.returned.map((row) => [pickupBarcodeKey(row.barcode), row.at]));
+    const unsure = problem.state === 'ok' ? null : { sentUnverified: true };
+    const rows = sent.returned.filter((row) => ztoScanStampMillis(row.at) >= arrived.get(pickupBarcodeKey(row.barcode))).map((row) => {
+        const wrongPlace = problemAt.get(pickupBarcodeKey(row.barcode));
+        return typeof wrongPlace === 'string' && wrongPlace <= row.at && ztoScanStampMillis(wrongPlace) >= arrived.get(pickupBarcodeKey(row.barcode))
+            ? { ...row, misplaced: true, problemAt: wrongPlace, ...unsure } : { ...row, sentOut: true, ...unsure };
+    });
+    return { rows, checked: sent.state !== 'failed' };
+}
+
+async function ztoReturnedStanding(cfg, { returned, state }, dataToScan) {
     const recent = getZoneDateKey(getServerNow(), -1);
     const open = new Set((Array.isArray(dataToScan) ? dataToScan : []).flatMap((item) => (Array.isArray(item?.barcodes) ? item.barcodes : [])
         .filter((barcode) => barcode && !barcode.isClosed).map((barcode) => pickupBarcodeKey(barcode.code))));
@@ -122,7 +135,12 @@ async function ztoReturnedStanding(cfg, returned, dataToScan) {
     } catch (_) {
         return { returned: returned.filter((row) => !old.has(row)), checked: false };
     }
-    return { returned: returned.filter((row) => !old.has(row) || !(arrived.get(pickupBarcodeKey(row.barcode)) > ztoScanStampMillis(row.at))), checked: true };
+    const back = returned.filter((row) => old.has(row) && arrived.get(pickupBarcodeKey(row.barcode)) > ztoScanStampMillis(row.at));
+    const standing = returned.filter((row) => !back.includes(row));
+    const again = new Map(back.filter((row) => !row.sentOut && !row.misplaced).map((row) => [pickupBarcodeKey(row.barcode), arrived.get(pickupBarcodeKey(row.barcode))]));
+    if (!again.size || state !== 'ok') return { returned: standing, checked: true };
+    const gone = await ztoSentAfterArrival(cfg, again, from);
+    return { returned: standing.concat(gone.rows), checked: gone.checked };
 }
 
 export const ZTO_ABANDON_RESUME_GAP_MS = 5 * 60 * 1000;
@@ -1260,7 +1278,7 @@ export async function runZtoStatusSweep(force, dataToScan = dataState.scanHistor
                 const range = ztoReturnedOwedRange(oldestOpen);
                 const back = await fetchZtoReturnedPages(cfg, range.from, range.to, ztoOpenSinceDay(oldestOpen, range.from));
                 if (!session.current()) return 0;
-                const standing = await ztoReturnedStanding(cfg, back.returned, dataToScan);
+                const standing = await ztoReturnedStanding(cfg, back, dataToScan);
                 if (!session.current()) return 0;
                 if (standing.checked) settleZtoReturnedOwed(back);
                 if (signedEntries.length) {

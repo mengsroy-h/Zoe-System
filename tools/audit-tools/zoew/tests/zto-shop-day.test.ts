@@ -112,13 +112,15 @@ describe.each(modes)('%s · %s', (backend, mode) => {
     }, LONG);
 
     it('ហាងបិទ 4 ថ្ងៃ ហើយ ZTO ស្កេនត្រឡប់ពេលនោះ ➜ ចូលធុងមានត្រា ពេលបើកវិញ ទោះការអានបញ្ជីត្រឡប់លើកដំបូងបរាជ័យ', async () => {
-        await open(4);
+        await open(6);
         await lab.run(5 * MINUTE);
         for (const phone of phones) phone.kill();
         lab.now += 20 * HOUR; zto.scan(code(1), 'return'); const back = now();
-        zto.scan(code(2), 'send'); zto.scan(code(4), 'return');
-        lab.now += DAY; zto.scan(code(4), 'arrive');
-        lab.now += 2 * DAY + 4 * HOUR;
+        zto.scan(code(2), 'send'); for (const n of [4, 5, 6]) zto.scan(code(n), 'return');
+        lab.now += DAY; for (const n of [4, 5, 6]) zto.scan(code(n), 'arrive');
+        lab.now += HOUR; zto.scan(code(6), 'misplaced');
+        lab.now += HOUR; zto.scan(code(5), 'send'); zto.scan(code(6), 'send'); const left = now();
+        lab.now += 2 * DAY + 2 * HOUR;
         const web = lab.web!, refused: Record<string, number> = {};
         lab.web = (device, url, init) => /[?&](returned|sent)=1/.test(url.search) && (refused[device.name] = (refused[device.name] || 0) + 1) <= 2 ? Promise.resolve(new Response('{}', { status: 503 })) : web(device, url, init);
         for (const name of ['A', 'B', 'C']) { const phone = await lab.open(name); await zto.arm(phone, mode); phones['ABC'.indexOf(name)] = phone; }
@@ -128,6 +130,9 @@ describe.each(modes)('%s · %s', (backend, mode) => {
         expect(parcelOf(4, 'history'), 'ត្រឡប់ហើយមកដល់វិញ ➜ នៅហាង').toMatchObject({ isClosed: false });
         expect(parcelOf(1, 'trash').ztoReturnedAt).toBe(Math.floor(back / 1000) * 1000);
         expect(parcelOf(2, 'trash')).toMatchObject({ ztoSentOutAt: expect.any(Number) });
+        expect([rowOf(5, 'trash')?.trashReason, rowOf(6, 'trash')?.trashReason], 'ត្រឡប់ ➜ មកដល់វិញ ➜ ផ្ញើចេញ ៖ លែងនៅហាង').toEqual(['returned', 'returned']);
+        expect(parcelOf(5, 'trash')).toMatchObject({ ztoSentOutAt: Math.floor(left / 1000) * 1000 });
+        expect(parcelOf(6, 'trash')).toMatchObject({ ztoMisplacedAt: expect.any(Number) });
         expect(money(), 'ដកម្តងក្នុងមួយកញ្ចប់').toEqual([27, 2, 2]);
     }, LONG);
 

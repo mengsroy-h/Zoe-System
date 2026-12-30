@@ -335,7 +335,10 @@ function filledRowUnsaved(queuedRow: QueueEntry) {
 }
 
 function scansClosedElsewhere(codes: string[]) {
-    const waiting = new Set(codes.length ? retainedPendingScans().filter((record) => record.mode === SCAN_QUEUE_MODE).map((record) => record.barcode) : []);
+    let retained: ReturnType<typeof retainedPendingScans>;
+    try { retained = codes.length ? retainedPendingScans() : []; } catch (e) { quietFailure('scan-queue', e); return new Set<string>(); }
+    if (retained.some((record) => record.corrupt)) return new Set<string>();
+    const waiting = new Set(retained.filter((record) => record.mode === SCAN_QUEUE_MODE).map((record) => record.barcode));
     return new Set(codes.filter((code) => !waiting.has(code) && !sameScanIsLive({ barcode: code, mode: SCAN_QUEUE_MODE }) && !isBarcodeAlreadyUsed(code)));
 }
 

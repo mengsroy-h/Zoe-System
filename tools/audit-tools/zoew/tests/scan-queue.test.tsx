@@ -431,6 +431,27 @@ describe('ជួរ «📥» ៖ Lookup បើក ➜ ស្កេនចូល�
         expect(scanQueueState.rows).toEqual([]);
     });
 
+    it.each(['អានមិនបាន', 'ខូច'])('A1079 ៖ លទ្ធផលមិនដឹង ហើយ journal %s ➜ ការបញ្ចូលចប់ធម្មតា · កញ្ចប់រង់ចាំការផ្ទៀង ⛔ មិនជាប់ មិនផ្ញើម្ដងទៀត', async (fault) => {
+        upstream = { [A1]: { billCode: A1, consigneeMobile: '081000101', agentAmount: 2.5 } };
+        triggerScanAction(A1);
+        await until(() => expect(scanQueueState.rows.map((r) => r.state)).toEqual(['found']));
+        const commit = memory.sdk.runTransaction, key = appLocalStore.key;
+        let broken = false;
+        memory.sdk.runTransaction = ((ref: any, update: any) => {
+            if (!ref.path.startsWith(H + '/')) return commit(ref, update);
+            broken = true;
+            if (fault === 'ខូច') for (let i = 0; i < appLocalStore.length; i++) { const name = appLocalStore.key(i)!; if (name.includes('scan_') && name.endsWith(':prepared')) appLocalStore.setItem(name, '{'); }
+            return Promise.reject(Object.assign(new Error('disconnect'), { txOutcome: 'unknown' }));
+        }) as any;
+        const spy = vi.spyOn(appLocalStore, 'key').mockImplementation((i: number) => { if (broken && fault === 'អានមិនបាន') throw new Error('storage'); return key.call(appLocalStore, i); });
+        try {
+            await importScanQueue();
+            expect(broken, 'លក្ខខណ្ឌមុន').toBe(true);
+            expect([scanQueueState.importing, scanQueueState.rows]).toEqual([false, []]);
+            expect(toasts.join(' | ')).toContain('⏳ កំពុងរក្សាទុក 1');
+        } finally { spy.mockRestore(); }
+    });
+
     it('បញ្ចូលម្ដងមួយៗ ៖ server ឆ្លើយយឺតជាង ១៥ វិនាទី ➜ ឈប់ផ្ញើ · កញ្ចប់មិនទាន់ផ្ញើនៅក្នុងជួរ · ចុះយឺត ➜ ប្រវត្តិមានម្ដង', async () => {
         vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
         upstream = {

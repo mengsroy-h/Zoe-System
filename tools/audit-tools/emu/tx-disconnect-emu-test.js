@@ -271,6 +271,7 @@ const settle = (ms) => new Promise((r) => setTimeout(r, ms));
     FNS.forEach((n) => { const s = sliceFrom(SRC, n); if (s) parts.push(s); });
     if (missing.indexOf('runTransactionResolved') !== -1) parts.push('function runTransactionResolved(sdk, ref, fn) { return sdk.runTransaction(ref, fn); }');
     vm.runInContext(authRuntime.code + '\n' + authRuntime.withoutBindings(parts.join('\n\n')), ctx);
+    require('../app-sandbox.cjs').completeSandbox(ctx, ROOT);
     authRuntime.seed(ctx, app.options);
     check(vm.runInContext('localAuthSessionCurrent(auth, loginBackendScope(), auth.currentUser)', ctx)
         && box.db === db && box.auth.app === app, 'លក្ខខណ្ឌចាំបាច់ ៖ wrapper auth actor និង backend ជារបស់ SDK ដែលកំពុងសាក');
@@ -360,7 +361,7 @@ const settle = (ms) => new Promise((r) => setTimeout(r, ms));
         let verdict = null;
         try { verdict = await vm.runInContext('claimBarcodeInRegistry("ZT7788990011")', ctx); } catch (e) { verdict = 'throw:' + (e && e.message); }
         check(await restRead('zoew_barcode_registry/ZT7788990011') === true, 'លក្ខខណ្ឌចាំបាច់ ៖ server នៅ `true` (ជារបស់កញ្ចប់ផ្សេង)');
-        check(verdict !== 'claimed', '⛔⛔ claim ពិតរបស់ App ➜ **មិនមែន** `claimed` (barcode ស្ទួន ➜ COD បូក ២ ដង)', verdict);
+        check(verdict === 'unknown' || verdict === 'taken', '⛔⛔ claim ពិតរបស់ App ➜ `unknown` ឬ `taken` **មិនមែន** `claimed` (barcode ស្ទួន ➜ COD បូក ២ ដង) ឬ throw', verdict);
 
         console.log('\n── ឃ. ledger ៖ ឧបករណ៍ផ្សេងដកចំនួនដូចគ្នា + សំណើរបស់យើងបាត់ ──');
         await restWrite('ledger/c', { codDollar: 10, dodDollar: 0, totalCount: 2 });

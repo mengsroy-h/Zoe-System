@@ -5,6 +5,7 @@ import { shopScope } from '../core/shop-scope';
 import { modalIsOpen } from '../core/modals';
 import { isMobileDevice } from '../core/timezone';
 import { STORAGE_FULL_TEXT, appLocalStore, safeStoreGet, safeStoreRemove, safeStoreSet } from '../core/storage';
+import { appLockLockoutSecondsLeft } from '../services/app-lock-state';
 import { markAppUnlockedForSession, refreshAppLockUi } from './app-lock';
 import { clearBiometricRecord, isBiometricEnabled, refreshBiometricUi, runBiometricUnlock } from './biometric';
 import { openConfigModal } from './config';
@@ -254,9 +255,8 @@ export async function verifySecurityPin() {
     setFieldValue('securityPinInput', '');
     let savedPin = safeStoreGet(appLocalStore, 'zoew_security_pin_hash');
 
-    const lockoutUntil = parseInt(safeStoreGet(appLocalStore, 'zoew_pin_lockout_until') || '0');
-    if (lockoutUntil && Date.now() < lockoutUntil) {
-        const secondsLeft = Math.ceil((lockoutUntil - Date.now()) / 1000);
+    const secondsLeft = appLockLockoutSecondsLeft();
+    if (secondsLeft > 0) {
         alert(`បញ្ចូល PIN ខុសច្រើនដងពេក! សូមរង់ចាំ ${secondsLeft} វិនាទី មុននឹងសាកល្បងម្តងទៀត។`);
         return;
     }

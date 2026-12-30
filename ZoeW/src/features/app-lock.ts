@@ -17,14 +17,12 @@ import { localLogoutIntent } from '../core/local-logout-intent';
 import { drawerAction } from '../ui/page-nav';
 import { reannounceOrShowToast, releaseHeldToasts, showToast } from '../ui/toast';
 import { loginBackendScope } from '../core/backend-scope';
-import { appLockPinIsSet, appLockIsEnabled, appLockShouldArm, noteAppLockExcuse, endAppLockExcuse } from '../services/app-lock-state';
+import { APP_LOCK_LOCKOUT_MS, appLockLockoutSecondsLeft, appLockPinIsSet, appLockIsEnabled, appLockShouldArm, noteAppLockExcuse, endAppLockExcuse } from '../services/app-lock-state';
 import { LOCAL_LOGOUT_UNPERSISTED_TOAST } from '../core/text';
 import { clearCustomerDataTableCache } from '../core/app-calls';
 import { must } from '../core/check';
 
 export const APP_LOCK_MAX_FAILS = 5;
-
-export const APP_LOCK_LOCKOUT_MS = 60000;
 
 let appLockPinFocus: () => FocusOptions | undefined = () => undefined;
 let appLockUnlockGeneration = 0;
@@ -145,12 +143,6 @@ export function hideAppLockScreen() {
     setAppLockMsg('');
     setAppLockBusy(false);
     releaseHeldToasts();
-}
-
-export function appLockLockoutSecondsLeft() {
-    const until = parseInt(safeStoreGet(appLocalStore, 'zoew_pin_lockout_until') || '0');
-    if (!until || Date.now() >= until) return 0;
-    return Math.ceil((until - Date.now()) / 1000);
 }
 
 export function registerAppLockFailure() {

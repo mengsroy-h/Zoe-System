@@ -232,7 +232,7 @@ function makeCtx(server, fbSet) {
         return { cod: revenue.cod + (day?.codDollar || 0), dod: revenue.dod + (day?.dodDollar || 0), count: revenue.count + (day?.totalCount || 0) };
     } });
     ctx.committed = () => Object.values(fbSet.store.zoew_scan_operations || {}).filter(op => op.phase === 'committed');
-    return ctx;
+    return require('./app-sandbox.cjs').completeSandbox(ctx, ROOT);
 }
 
 function seedOrder(server, codes) {

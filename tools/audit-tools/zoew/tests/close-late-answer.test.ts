@@ -4,7 +4,7 @@
  *    ការស្តារ ⛔ មិនបិទកញ្ចប់ដោយខ្លួនឯងក្រោយ App ប្រាប់ថាត្រឡប់ដើមវិញ (A832)។
  *    ចម្លើយមិនច្បាស់ ➜ journal អាន server ហើយបញ្ចប់បំណងដើម។ «ចុះហើយ» យឺត ➜ បញ្ចប់ដូចធម្មតា។
  *    ចម្លើយទាន់ពេល និងចម្លើយយឺត ត្រូវបញ្ចប់ដូចគ្នាបេះបិទ។ «បើកវិញ» ដែលត្រូវបដិសេធ ក៏ដូចគ្នា ៖
- *    កញ្ចប់នៅបិទ ហើយ «យករួច» នៅដដែល។
+ *    កញ្ចប់នៅបិទ ហើយ «យករួច» តាមប្រាក់ ៖ នៅដដែល លើកលែងតែទូរស័ព្ទផ្សេងដក Barcode នោះ។
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { acceptFixtureSession } from './helpers/accepted-session';
@@ -228,24 +228,45 @@ describe('បញ្ជី Barcode បើក ពេល server បដិសេធ�
     });
 });
 
+/** អ្វីដែលទូរស័ព្ទផ្សេងសរសេរពិតលើ Server ក្នុងប្រតិបត្តិការនីមួយៗ ៖ លុប = ទុក key និងប្រាក់យក · ដក = យកចេញទាំងពីរ · ✖️ = លែង key ក្នុងបញ្ជី Barcode។ */
+const registry = (code: string) => 'zoew_barcode_registry/' + pickupBarcodeKey(code);
+const leaf = (code: string) => `${COLLECTED}/${getZoneDateKey(closedBefore, 0)}/${pickupBarcodeKey(code)}`;
+function otherPhoneMoves(codes: string[], reason: 'delete' | 'remove', where: 'ក្នុងធុង' | 'កំពុងផ្លាស់' | 'លុបចោលរួច') {
+    const item = row(), left = item.barcodes.filter((barcode: any) => !codes.includes(barcode.code));
+    memory.put(HISTORY + '/' + ID, left.length ? { ...item, barcodes: left, count: left.length, cod: 10 * left.length, price: 10 * left.length } : null);
+    if (where === 'ក្នុងធុង') memory.put('zoew_recently_deleted_cod_dod/' + ID + '_away', { ...item, id: ID + '_away', count: codes.length, trashReason: reason, isFromDeletion: reason === 'delete', deletedAt: getServerNow(),
+        barcodes: item.barcodes.filter((barcode: any) => codes.includes(barcode.code)).map((barcode: any) => ({ ...barcode, isFromDeletion: reason === 'delete', isDeducted: reason === 'remove' })) });
+    if (where === 'លុបចោលរួច') codes.forEach((code) => memory.put(registry(code), null));
+    if (reason !== 'remove') return;
+    const record = memory.get(PICKUP + '/' + day), keys = Object.keys(record.pickedUpBarcodes || {}).filter((key) => !codes.map(pickupBarcodeKey).includes(key));
+    memory.put(PICKUP + '/' + day, { packagesPickedUp: keys.length, pickupRevision: record.pickupRevision + 1, pickupResetEpoch: record.pickupResetEpoch,
+        ...(keys.length ? { pickedUpPhones: { '012345678': keys.length }, pickedUpBarcodes: Object.fromEntries(keys.map((key) => [key, '012345678'])) } : {}) });
+    codes.forEach((code) => memory.put(leaf(code), null));
+}
+
 describe.each([
-    ['មួយ Barcode', () => toggleIndividualBarcodeClose(ID, 'LATEA'), ['LATEA']],
-    ['ទាំងជួរ', () => toggleCloseStatus(ID), ['LATEA', 'LATEB']]
-] as const)('បើកវិញ %s ៖ server បដិសេធ', (_name, run, reopened) => {
-    const changes: Array<[string, () => void]> = [
-        serverChanges[0],
-        serverChanges[1],
-        ['ទូរស័ព្ទផ្សេងដក Barcode នោះ', () => memory.put(HISTORY + '/' + ID, { ...row(), barcodes: row().barcodes.filter((barcode: any) => barcode.code !== reopened[0]), count: 1, cod: 10, price: 10 })],
-        serverChanges[3]
+    ['មួយ Barcode', () => toggleIndividualBarcodeClose(ID, 'LATEA')],
+    ['ទាំងជួរ', () => toggleCloseStatus(ID)]
+] as const)('បើកវិញ %s ៖ server បដិសេធ', (kind, run) => {
+    const reopened = kind === 'ទាំងជួរ' ? ['LATEA', 'LATEB'] : ['LATEA'], all = ['LATEA', 'LATEB'];
+    const changes: Array<[string, () => void, string[]]> = [
+        [...serverChanges[0], all],
+        [...serverChanges[1], all],
+        ['ទូរស័ព្ទផ្សេងដក Barcode នោះ ហើយវានៅក្នុងធុង', () => otherPhoneMoves(['LATEA'], 'remove', 'ក្នុងធុង'), ['LATEB']],
+        ['ទូរស័ព្ទផ្សេងដក Barcode នោះ ហើយលុបចោលពីធុងរួច', () => otherPhoneMoves(['LATEA'], 'remove', 'លុបចោលរួច'), ['LATEB']],
+        ['ទូរស័ព្ទផ្សេងលុបជួរ ហើយវានៅក្នុងធុង', () => otherPhoneMoves(all, 'delete', 'ក្នុងធុង'), all],
+        ['ទូរស័ព្ទផ្សេងកំពុងផ្លាស់ជួរចូលធុង', () => otherPhoneMoves(all, 'delete', 'កំពុងផ្លាស់'), all],
+        ['ទូរស័ព្ទផ្សេងលុបជួរ ហើយលុបចោលពីធុងរួច', () => otherPhoneMoves(all, 'delete', 'លុបចោលរួច'), all]
     ];
 
-    it.each(changes.flatMap(([name, change]) => [[name, 'ទាន់ពេល', change], [name, 'យឺត', change]] as const))('%s · %s ➜ កញ្ចប់នៅបិទ · «យករួច» នៅដដែល · ការស្តារមិនបើកវា', async (name, when, change) => {
+    it.each(changes.flatMap(([name, change, counted]) => [[name, 'ទាន់ពេល', change, counted], [name, 'យឺត', change, counted]] as const))('%s · %s ➜ កញ្ចប់នៅបិទ · «យករួច» តាមប្រាក់ · ការស្តារមិនបើកវា', async (name, when, change, kept) => {
         const closedAt = closedBefore + 1000;
         const { callMark: _mark, callMarkTime: _markTime, ...open } = row();
         const closed = { ...open, isClosed: true, closedAt, barcodes: open.barcodes.map((barcode: any) => ({ ...barcode, isClosed: true, closedAt: barcode.closedAt || closedAt, closedBy: OTHER })) };
         const counted = { packagesPickedUp: 2, pickedUpPhones: { '012345678': 2 }, pickedUpBarcodes: { [pickupBarcodeKey('LATEA')]: '012345678', [pickupBarcodeKey('LATEB')]: '012345678' }, pickupRevision: 4, pickupResetEpoch: 0 };
         memory.put(HISTORY + '/' + ID, closed);
         memory.put(PICKUP + '/' + day, counted);
+        all.forEach((code) => { memory.put(registry(code), true); memory.put(leaf(code), { c: 10, d: 0 }); });
         dataState.scanHistory = [JSON.parse(JSON.stringify(closed))];
         dataState.dailyPickupData = { [day]: JSON.parse(JSON.stringify(counted)) };
         const before = local();
@@ -269,7 +290,10 @@ describe.each([
         if (truth?.pricePending) { delete truth.pricePending; memory.put(HISTORY + '/' + ID, truth); }
         await recover();
         expect(row()).toEqual(truth);
-        expect(memory.get(PICKUP + '/' + day)).toMatchObject({ packagesPickedUp: 2, pickedUpBarcodes: counted.pickedUpBarcodes });
+        const keys = kept.map(pickupBarcodeKey).sort();
+        expect(memory.get(PICKUP + '/' + day)).toMatchObject({ packagesPickedUp: keys.length, pickedUpBarcodes: Object.fromEntries(keys.map((key) => [key, '012345678'])) });
+        expect(pickedUp()).toEqual(keys);
+        expect(collectedCodes().sort()).toEqual(keys);
         expect(readPickupJournal()).toEqual([]);
     });
 });

@@ -77,8 +77,8 @@ function buildRunner(appFile) {
             if (${guard[1]}) {
                 ${event[0]}
                 const amounts = cleanupEventAmounts(revenue);
-                const decision = ledgerEventDecision(true, 'deduct', null, itemToTrash.id, itemToTrash.deletedAt, null);
-                deductionApplied = addRevenueToDailyAndMonthlyRecord(revenue.scanDate, decision.sign * amounts.cod, decision.sign * amounts.dod, decision.sign * amounts.count);
+                const decision = ledgerEventDecision(null, itemToTrash.id, itemToTrash.deletedAt, null);
+                if (decision.state === 'apply') deductionApplied = addRevenueToDailyAndMonthlyRecord(revenue.scanDate, -amounts.cod, -amounts.dod, -amounts.count);
                 const codes = new Set([removedBc.code]); const current = itemToTrash;
                 ${flip[0]}
             }
@@ -131,8 +131,8 @@ function buildRunner(appFile) {
         : '';
     const keyedCall = keyedStyle
         ? '{ ' + revenueLine[0] + ' const amounts = cleanupEventAmounts(revenue);'
-          + " const decision = ledgerEventDecision(true, 'deduct', null, trashItem.id, trashItem.deletedAt, null);"
-          + ' revenueApplied = addRevenueToDailyAndMonthlyRecord(revenue.scanDate, decision.sign * amounts.cod, decision.sign * amounts.dod, decision.sign * amounts.count); }'
+          + " const decision = ledgerEventDecision(null, trashItem.id, trashItem.deletedAt, null);"
+          + " if (decision.state === 'apply') revenueApplied = addRevenueToDailyAndMonthlyRecord(revenue.scanDate, -amounts.cod, -amounts.dod, -amounts.count); }"
         : null;
     const claimLedgerTail = pendingStyle
         ? '            let revenueApplied = null;\n'
@@ -199,7 +199,7 @@ ${restoreBlock}
     `);
     const ctx = vm.createContext({ console });
     script.runInContext(ctx);
-    return ctx;
+    return require('./app-sandbox.cjs').completeSandbox(ctx, ROOT);
 }
 
 const bc = (code, cod, dod, closed) => ({

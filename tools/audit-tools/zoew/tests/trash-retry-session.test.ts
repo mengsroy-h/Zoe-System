@@ -10,7 +10,7 @@ import { claimAndCleanupItem, cleanupInFlight, cleanupJournalLive, prepareCleanu
 import { claimDeletedItemForRestore, executeRestoreItem, findRestoreTargetId, restoreInFlight, restoreLedgerKeyFor, saveRestoreClaim } from '../../../../ZoeW/src/features/restore';
 import { removeSingleBarcode, saveEditedBarcodePrice } from '../../../../ZoeW/src/features/barcode-ops';
 import { refTo, setFieldValue } from '../../../../ZoeW/src/app/refs';
-import { addRevenueToDailyAndMonthlyRecord, commitMonthlyRevenueDelta, ledgerEventDecision, ledgerJournalUpdate } from '../../../../ZoeW/src/domain/ledger';
+import { addRevenueToDailyAndMonthlyRecord, commitMonthlyRevenueDelta, ledgerEventDecision, ledgerEventToken, ledgerJournalUpdate } from '../../../../ZoeW/src/domain/ledger';
 import { deleteSingleItem } from '../../../../ZoeW/src/features/entry-ops';
 import { ABANDON_AGE_MS } from '../../../../ZoeW/src/domain/time-limits';
 import { activeRestoreClaims } from '../../../../ZoeW/src/domain/restore-claim';
@@ -690,10 +690,14 @@ describe('សោ back និង undo ចាស់មិនបង្កើតប�
             expect(getAt(MONTHLY + '/2026-09').totalCount).toBe(10);
         });
     }
-    it('undo ខែចាស់ខ្វះ receipt ➜ unknown មិន throw ឬទាយពីថ្ងៃ', () => {
+    it('record គ្មានភស្តុតាង ➜ unknown មិន throw · ជួរចាស់ «បូកវិញ» (`op_ku…`) មិនក្លាយជាការដក', () => {
         install(getServerNow() - 3600000);
-        expect(ledgerEventDecision(false, 'undo', { codDollar: 0 }, 'old', 1, null, null).state).toBe('unknown');
-        expect(ledgerJournalUpdate({ '2026-09': { codDollar: 0 } }, { kind: 'ledger-event', bucket: 'monthly', key: '2026-09', mode: 'undo', trashId: 'old', at: 1, keyed: true, token: 'op_legacyundo01', amounts: { cod: 7, dod: 0, count: 1 } })).toBeUndefined();
+        const at = 1790000000000, amounts = { cod: 7, dod: 0, count: 1 };
+        expect(ledgerEventDecision({ codDollar: 0 } as any, 'old', at, ['op_seed00000001']).state).toBe('unknown');
+        const row = (kind: string): any => ({ kind: 'ledger-event', bucket: 'monthly', key: '2026-09', trashId: 'old', at, keyed: true, token: ledgerEventToken('old', at, kind), amounts });
+        const month = { '2026-09': { codDollar: 70, dodDollar: 0, totalCount: 10 } } as any;
+        expect(ledgerJournalUpdate(month, row('d'))).toMatchObject({ '2026-09': { codDollar: 63, totalCount: 9 } });
+        expect(ledgerJournalUpdate(month, { ...row('u'), mode: 'undo' })).toBeUndefined();
     });
 });
 

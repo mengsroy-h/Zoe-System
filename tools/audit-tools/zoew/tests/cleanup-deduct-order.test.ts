@@ -1,5 +1,6 @@
 import { acceptFixtureSession } from './helpers/accepted-session';
 import { cleanupServerRead } from './helpers/cleanup-server-read';
+import { ageNowhereHolds, resumeAfterHold } from './helpers/cleanup-hold';
 import { createRestoreAttestationFixture } from './helpers/restore-attestation';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { dataState, firebaseState, uiState } from '../../../../ZoeW/src/core/state';
@@ -279,9 +280,17 @@ it.each(['barcode-birth', 'daily-pending', 'legacy-ledger'])(
     }
 );
 
+/**
+ * ការស្តារបានបញ្ចប់រួច ហើយ copy របស់យើងលែងមាន (receipt ត្រូវបានបោស ឬជាន់ដោយជំនាន់ថ្មី · កញ្ចប់រស់នៅកន្លែងផ្សេង) ➜ គ្មានលុយណានៅជំពាក់ ➜ journal ចប់ដោយមិនសរសេរ។
+ * ភស្តុតាងមិនគ្រប់ ឬកំពុងប្រែប្រួល ➜ រង់ចាំ។ ជំនាន់ 0 (មុន protocol) ចប់បានតែពេល receipt ត្រូវនឹងវាបេះបិទ។
+ */
+const endedFaults: Record<string, readonly string[]> = {
+    current: ['consumption-missing', 'generation', 'deleted-at', 'row-birth', 'target-missing', 'barcode-birth'],
+    0: ['target-missing', 'barcode-birth']
+};
 it.each(['consumption-missing', 'foreign-scope', 'generation', 'deleted-at', 'row-birth', 'target-missing', 'barcode-birth', 'target-claim', 'duplicate-holder', 'missing-barcode-birth',
-    'daily-missing', 'daily-pending', 'monthly-missing', 'monthly-pending', 'malformed-amount', 'legacy-ledger', 'source-reused'].flatMap(fault => (['current', 0] as const).map(generation => ({ fault, generation }))))(
-    'ការសម្អាត generation $generation ដែល Restore បានបញ្ចប់៖ $fault រក្សា HOLD និងមិនសរសេរប្រាក់', async ({ fault, generation }) => {
+    'daily-missing', 'daily-pending', 'monthly-missing', 'monthly-pending', 'malformed-amount', 'legacy-ledger', 'source-reused'].flatMap(fault => (['current', 0] as const).map(generation => ({ fault, generation, verdict: endedFaults[generation].includes(fault) ? 'ចប់' : 'រក្សា HOLD' }))))(
+    'ការសម្អាត generation $generation ដែល Restore បានបញ្ចប់៖ $fault $verdict និងមិនសរសេរប្រាក់', async ({ fault, generation }) => {
         const entry = await interruptedCleanupRestored('ledger', 100, generation);
         const receipt = getAt('zoew_trash_consumptions/' + ID), target = getAt(HISTORY + '/' + receipt.targetId);
         if (fault === 'consumption-missing') setAt('zoew_trash_consumptions/' + ID, null);
@@ -308,8 +317,13 @@ it.each(['consumption-missing', 'foreign-scope', 'generation', 'deleted-at', 'ro
         syncLocalViewsFromServer();
         const before = clone(lab.store);
         await resumeCleanupJournalEntry(ID);
-        expect(readCleanupJournal()).toHaveLength(1);
-        expect(journalStage()).toBe('ledger');
+        if (endedFaults[generation].includes(fault)) {
+            expect(readCleanupJournal()).toEqual([]);
+            expect((window as any).ZoeErrors.capture).toHaveBeenCalledWith(expect.any(Error), expect.objectContaining({ zone: 'data', itemId: ID }));
+        } else {
+            expect(readCleanupJournal()).toHaveLength(1);
+            expect(journalStage()).toBe('ledger');
+        }
         expect(lab.store).toEqual(before);
         expect(lab.tx.filter(tx => ledgerPath(tx.path))).toEqual([]);
     }
@@ -353,7 +367,7 @@ it.each(['receipt-drift', 'session-change', 'ledger-drift'])(
         const before = clone(lab.store);
         if (fault !== 'session-change') {
             await resumeCleanupJournalEntry(ID);
-            expect(readCleanupJournal()).toHaveLength(1);
+            expect(readCleanupJournal(), 'receipt ជាន់ដោយជំនាន់ថ្មី ➜ ចប់ · ប្រាក់មិនទាន់សងវិញ ➜ រង់ចាំ').toHaveLength(fault === 'receipt-drift' ? 0 : 1);
         }
         expect(lab.store).toEqual(before);
         expect(lab.tx.filter(tx => ledgerPath(tx.path))).toEqual([]);
@@ -479,8 +493,9 @@ describe('7-day cleanup ៖ the trash flag follows the money (isDeducted:true on
         expect(readCleanupJournal().length).toBe(0);
     }, 20000);
 
-    it('6. stage flip៖ source បាត់គ្មាន receipt នៅ HOLD; matching PURGE receipt បញ្ចប់ journal ដោយប្រាក់នៅដដែល', async () => {
+    it.each(['purge', 'none'] as const)('6. stage flip៖ copy បាត់ ហើយកញ្ចប់រកមិនឃើញ ➜ រង់ចាំ · receipt %s ➜ journal ចប់ដោយប្រាក់នៅដដែល', async receipt => {
         seed([returnedItem()]);
+        setAt('zoew_barcode_registry/A', true);
         let injected = false;
         lab.beforeTx = (path) => {
             if (injected || path !== TRASH + '/' + ID || !getAt(path)) return;
@@ -492,23 +507,25 @@ describe('7-day cleanup ៖ the trash flag follows the money (isDeducted:true on
         expect(journalStage()).toBe('flip');
         setAt(TRASH + '/' + ID, null);
         syncLocalViewsFromServer();
+        const held = async (why: string) => {
+            expect(await resumeCleanupJournalEntry(ID)).toBe('');
+            expect(readCleanupJournal(), why).toHaveLength(1);
+            expect(ledger().codDollar).toBe(90);
+        };
         dbListenerPendingPaths.add(DB_LISTENER_KEY_HISTORY);
-        expect(await resumeCleanupJournalEntry(ID)).toBe('');
-        expect(readCleanupJournal().length).toBe(1);
-        expect(ledger().codDollar).toBe(90);
+        await held('បញ្ជីប្រវត្តិមិនទាន់ Sync');
+        expect(readCleanupJournal()[0].nowhere, 'មិនទាន់ដឹងថាបាត់ ➜ មិនទាន់រាប់ពេល').toBeUndefined();
         dbListenerPendingPaths.clear();
-        dataState.deletedItems = [{ id: ID }];
+        await held('រកមិនឃើញជាលើកដំបូង');
+        await held('មិនទាន់គ្រប់ពេលរង់ចាំ');
+        if (receipt === 'purge') {
+            const entry = readCleanupJournal()[0];
+            setAt('zoew_trash_consumptions/' + ID, trashConsumptionOf(entry.trashItem, 'purge', { uid: 'u1', scope: liveShopScope() }));
+        } else expect(ageNowhereHolds()).toBe(1);
+        const before = clone(lab.store);
         expect(await resumeCleanupJournalEntry(ID)).toBe('');
-        expect(readCleanupJournal().length).toBe(1);
-        dataState.deletedItems = [];
-        expect(await resumeCleanupJournalEntry(ID)).toBe('');
-        expect(ledger().codDollar).toBe(90);
-        expect(readCleanupJournal().length).toBe(1);
-        const entry = readCleanupJournal()[0];
-        setAt('zoew_trash_consumptions/' + ID, trashConsumptionOf(entry.trashItem, 'purge', { uid: 'u1', scope: liveShopScope() }));
-        expect(await resumeCleanupJournalEntry(ID)).toBe('');
-        expect(readCleanupJournal().length).toBe(0);
-        expect(ledger().codDollar).toBe(90);
+        expect(readCleanupJournal()).toEqual([]);
+        expect(lab.store, 'ប្រាក់ដករួចម្តង ➜ មិនសរសេរអ្វីទៀត').toEqual(before);
     }, 20000);
 
     it.each([0, 1])('7. journal ជំនាន់%s គ្មាន trash ប៉ុន្តែ history បានស្តារ៖ legacy HOLD ហើយថ្មីមិនកាត់ប្រាក់', async generation => {
@@ -532,7 +549,8 @@ describe('7-day cleanup ៖ the trash flag follows the money (isDeducted:true on
         const trashItem = { ...clone(item), trashGeneration: generation, deletedAt: getServerNow(), isFromDeletion: false, trashReason: 'returned', barcodes: item.barcodes.map((b) => ({ ...b, isDeducted: false })) };
         noteCleanupJournalEntry({ id: ID, reason: 'abandon', journalAt: getServerNow(), stage: 'moved', trashItem, revenue: { scanDate: DAY, cod: 10, dod: 0, count: 1 } });
         syncLocalViewsFromServer();
-        expect(await resumeCleanupJournalEntry(ID)).toBe(generation === 0 ? '' : 'restored');
+        setAt('zoew_barcode_registry/A', true);
+        expect(await (generation === 0 ? resumeCleanupJournalEntry(ID) : resumeAfterHold(ID))).toBe(generation === 0 ? '' : 'restored');
         await flush();
         if (generation === 0) expect(getAt(TRASH + '/' + ID)).toBeNull();
         else expect(getAt(TRASH + '/' + ID).barcodes[0].isDeducted).toBe(true);
@@ -547,11 +565,14 @@ describe('7-day cleanup ៖ the trash flag follows the money (isDeducted:true on
         const trashItem = { ...clone(item), trashGeneration: 1, deletedAt: getServerNow(), isFromDeletion: false, trashReason: 'returned', barcodes: item.barcodes.map((b) => ({ ...b, isDeducted: false })) };
         noteCleanupJournalEntry({ id: ID, reason: 'abandon', journalAt: getServerNow(), stage: 'moved', trashItem, revenue: { scanDate: DAY, cod: 10, dod: 0, count: 1 } });
         syncLocalViewsFromServer();
-        const api = firebaseState.fb as any, update = api.update;
+        setAt('zoew_barcode_registry/A', true);
+        expect(await resumeCleanupJournalEntry(ID)).toBe('');
+        expect(ageNowhereHolds()).toBe(1);
         let refused = 0;
-        api.update = async (ref: any, updates: any) => {
-            if (ref.path === TRASH && updates[ID]) { refused++; throw Object.assign(new Error('permission_denied'), { code: 'PERMISSION_DENIED', noRetry: true }); }
-            return update(ref, updates);
+        lab.hook = ({ path }) => {
+            if (path !== TRASH + '/' + ID) return undefined;
+            refused++;
+            return Promise.reject(Object.assign(new Error('permission_denied'), { code: 'PERMISSION_DENIED', noRetry: true }));
         };
         expect(await resumeCleanupJournalEntry(ID)).toBe('');
         await flush();
@@ -559,7 +580,7 @@ describe('7-day cleanup ៖ the trash flag follows the money (isDeducted:true on
         expect(getAt(TRASH + '/' + ID)).toBeNull();
         expect([ledger().codDollar, month().codDollar]).toEqual([100, 100]);
         expect(readCleanupJournal().length).toBe(1);
-        api.update = update;
+        lab.hook = null;
         expect(await resumeCleanupJournalEntry(ID)).toBe('restored');
         await flush();
         expect(getAt(TRASH + '/' + ID).barcodes[0].isDeducted).toBe(true);
@@ -573,7 +594,8 @@ describe('7-day cleanup ៖ the trash flag follows the money (isDeducted:true on
         dataState.scanHistory = [clone(item)];
         const trashItem = { ...clone(item), trashGeneration: generation, deletedAt: getServerNow(), isFromDeletion: false, trashReason: 'returned', barcodes: item.barcodes.map((b) => ({ ...b, isDeducted: false })) };
         noteCleanupJournalEntry({ id: ID, reason: 'abandon', journalAt: getServerNow(), stage: 'moved', trashItem, revenue: { scanDate: DAY, cod: 10, dod: 0, count: 1 } });
-        expect(await resumeCleanupJournalEntry(ID)).toBe(generation === 0 ? '' : 'restored');
+        setAt('zoew_barcode_registry/A', true);
+        expect(await (generation === 0 ? resumeCleanupJournalEntry(ID) : resumeAfterHold(ID))).toBe(generation === 0 ? '' : 'restored');
         await flush();
         if (generation === 0) expect(getAt(TRASH + '/' + ID)).toBeNull();
         else expect(getAt(TRASH + '/' + ID).barcodes[0].isDeducted).toBe(true);

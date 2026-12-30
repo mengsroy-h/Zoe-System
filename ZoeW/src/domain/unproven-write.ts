@@ -26,7 +26,7 @@ function ledgerEventOwner(ops: WriteOp[], intent: Fields): UnprovenWriteOwner {
     const op = ops.length === 1 ? ops[0] : null;
     const daily = intent.bucket === 'daily';
     return pathOf(op) === (daily ? DAILY_ROOT + '/' + intent.key : MONTHLY_ROOT) && op?.k === 'cas' && intent.kind === 'ledger-event' && (daily || intent.bucket === 'monthly')
-        && intent.token === ledgerEventToken(intent.trashId, intent.at, intent.mode === 'undo' ? 'u' : 'd')
+        && ['d', 'u'].some((kind) => intent.token === ledgerEventToken(intent.trashId, intent.at, kind))
         && ledgerJournalRecord(op.v, intent)?.op === intent.token ? 'cleanup' : '';
 }
 

@@ -188,6 +188,7 @@ function makeSandbox(state) {
     vm.runInContext(clock.withoutBindings(bodies) + '\n' + clock.code, box);
     box.acceptServerClockOffset(0, Object.freeze({ epochMs: Number.isFinite(opts.now) ? opts.now : Date.now(), wallMs: Date.now(), monotonicMs: performance.now(), uncertaintyMs: 0 }));
     if (opts.clockOk === false) box.resetServerClock();
+    require('./app-sandbox.cjs').completeSandbox(box, ROOT);
     box.__container = renderedContainer(ROOT, box, 'src/app/components/stats/StatsCards.tsx', 'CollectedStatsCards');
     return box;
 }
@@ -490,7 +491,7 @@ function makeOperationSandbox(initial, now = NOW_B, sharedStore) {
     vm.runInContext(operationFunctionCode, box);
     for (const name of ['APP_TIME_ZONE', 'APP_TIME_ZONE_OFFSET_MINUTES', 'PICKUP_PHONE_KEY_MAX',
         'RESTORE_INTENTS_KEY', 'CLEANUP_LIVE_LOCK_PREFIX', 'CLEANUP_JOURNAL_KEY', 'CLEANUP_JOURNAL_MAX',
-        'CLEANUP_STAGE_SLOT', 'CLEANUP_STAGE_MOVED', 'CLEANUP_STAGE_LEDGER', 'CLEANUP_STAGE_FLIP', 'CLEANUP_STAGE_UNDO',
+        'CLEANUP_STAGE_SLOT', 'CLEANUP_STAGE_MOVED', 'CLEANUP_STAGE_LEDGER', 'CLEANUP_STAGE_FLIP', 'CLEANUP_NOWHERE_HOLD_MS', 'CLEANUP_NOWHERE_BREAK_MS',
         'RESTORE_CLAIM_LEASE_MS', 'RESTORE_SAFE_ID', 'RESTORE_SHOP_MODE_UNSYNCED_TEXT', 'RESTORE_POLICY_UNSET_TEXT', 'RESTORE_ZTO_NEEDS_LOOKUP_TEXT', 'RESTORE_ZTO_UNCONFIRMED_TEXT', 'DB_OP_TIMEOUT_MS', 'TRASH_WRITE_SLOW_NOTICE_MS', 'DAILY_COLLECTED_KEEP_DAYS',
         'ABANDON_AGE_MS', 'TWO_HOURS_MS', 'TRASH_RETENTION_MS', 'RETURNED_TRASH_RETENTION_MS', 'LEDGER_OP_RING_MAX', 'ZTO_TRASH_MODE_ACTIVE_MS', 'TRASH_FINAL_CONFIRM_NOTE', 'RESTORE_IN_PROGRESS_CLOSE_TEXT', 'TRASH_CLAIM_CLOSE_TEXT', 'COLLECTED_SETTLE_HOLD_MS', 'TRASH_REASON_META',
         'PICKUP_KEY_ADD_MAX', 'pickupAddClock', 'pickupKeyLastAdd', 'monthlyQueues', 'livePriceTokens', 'priceOperationSeen', 'PRICE_HISTORY_ROOT', 'PRICE_LIVE_LOCK_PREFIX', 'SCAN_MONEY_MAX']) {
@@ -511,6 +512,7 @@ function makeOperationSandbox(initial, now = NOW_B, sharedStore) {
     vm.runInContext(require('./react-view').dailyWindowRuntime(SRC, { context: box }), box);
     box.acceptServerClockOffset(0, Object.freeze({ epochMs: now, wallMs: box.Date.now(), monotonicMs: box.performance.now(), uncertaintyMs: 0 }));
     box.sessionExpiryCheck = 'live';
+    require('./app-sandbox.cjs').completeSandbox(box, ROOT);
     return { box, server, calls, messages, read, write, advanceClock(ms) { now += ms; clockAdvanceMs += ms; }, sync() {
         box.scanHistory = Object.values(clone(server[HISTORY] || {}));
         box.deletedItems = Object.values(clone(server[TRASH] || {}));

@@ -99,7 +99,7 @@ function makeCtx(behaviour) {
     const calls = [];
     const ctx = {
         console, Math, JSON, Promise, setTimeout, clearTimeout, queueMicrotask, Object, Array, String, Number,
-        parseFloat, parseInt, isNaN, isFinite, Date, Error, Map, Set, window: {},
+        parseFloat, parseInt, isNaN, isFinite, Date, Error, Map, Set, window: {}, document: { getElementById: () => null },
         firebaseConfig: backendConfig,
         db: { app: fixtureApp }, auth: { app: fixtureApp, currentUser: { uid: 'registry-release-fixture' } }, fb: {
             ref: (_d, p) => ({ path: p }),
@@ -147,7 +147,7 @@ function makeCtx(behaviour) {
         + fnSrc.ownedRegistryKeys + '\n' + fnSrc.registryReleaseVerdict + '\n'
         + fnSrc.releaseRegistryKeys + '\n' + fnSrc.queueRegistryReleaseRetry + '\n'
         + fnSrc.releaseBarcodesInRegistry + '\n' + fnSrc.flushPendingRegistryReleases + '\n', ctx);
-    return ctx;
+    return require('./app-sandbox.cjs').completeSandbox(ctx, ROOT);
 }
 
 const tick = (n) => new Promise((resolve) => setTimeout(resolve, n || 0));

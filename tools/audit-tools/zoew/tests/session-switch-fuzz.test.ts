@@ -36,6 +36,7 @@ import { activeRestoreClaims } from '../../../../ZoeW/src/domain/restore-claim';
 import { activeClearHistoryClaims, releaseStaleClearHistoryClaim } from '../../../../ZoeW/src/domain/clear-claim';
 import { resetPickupStats } from '../../../../ZoeW/src/features/pickup-reset-flow';
 import { buildLockerBarcodeIndex } from '../../../../ZoeW/src/domain/locker-index';
+import { PICKUP_HEAL_CONFIRM_MS, healPickupMismatches } from '../../../../ZoeW/src/features/pickup-self-heal';
 
 // ⛔ fuzz ប្តូរ session ៖ ប្រតិបត្តិការសរសេរពិតនីមួយៗចាប់ផ្តើមក្នុងហាង A ➜ ចម្លើយនៃការហៅ Firebase ទី k មកដល់ក្រោយ macrotask ដែលប្តូរទៅហាង B
 //    (Database ថ្មី + authGeneration ថ្មី · k = ១ … N ៖ គ្រប់ចំណុច await · ការប្តូរកើតតែពេល event loop ទំនេរ ដូចសកម្មភាពអ្នកប្រើពិត) ➜ ដំណើរការ timer រហូត retry · ពិដាន dbOp · late commit អស់ ➜ **គ្មានការសរសេរណាមួយចេញក្រោយការប្តូរ**
@@ -347,7 +348,9 @@ const SCENARIOS: Scenario[] = [
             const trashItem = { ...clone(lab.store[HISTORY][ID2]), trashGeneration: 1, deletedAt: getServerNow() - 60000, isFromDeletion: false, trashReason: 'returned' };
             delete lab.store[HISTORY][ID2];
             dataState.scanHistory = dataState.scanHistory.filter((i: any) => i.id !== ID2);
-            noteCleanupJournalEntry({ id: ID2, reason: 'abandon', journalAt: trashItem.deletedAt, stage: 'moved', trashItem, revenue: { scanDate: lab.day, cod: 5, dod: 0, count: 1 } });
+            for (const { code } of trashItem.barcodes) setAt(REGISTRY + '/' + code, true);
+            noteCleanupJournalEntry({ id: ID2, reason: 'abandon', journalAt: trashItem.deletedAt, stage: 'moved', trashItem, revenue: { scanDate: lab.day, cod: 5, dod: 0, count: 1 },
+                nowhere: { since: getServerNow() - 11 * 60000, seen: getServerNow() } });
         },
         run: () => resumeCleanupJournalEntry(ID2)
     },
@@ -369,6 +372,8 @@ const SCENARIOS: Scenario[] = [
     },
     { name: 'លុបទាំងអស់ (clearHistory)', prepare: () => { uiState.currentFilterMode = 'all'; }, run: () => clearHistory() },
     { name: 'Reset ចំនួនយករួច (resetPickupStats)', prepare: () => { uiState.currentFilterMode = 'today'; }, run: () => resetPickupStats() },
+    { name: 'កែចំនួន «យករួច» ដែលខុស (healPickupMismatches)', prepare: () => { firebaseState.isDatabaseConnected = true; lab.store[PICKUP] = {}; dataState.dailyPickupData = {}; },
+        run: async () => { await healPickupMismatches(getServerNow() - PICKUP_HEAL_CONFIRM_MS); await healPickupMismatches(); } },
     { name: 'ស្កេនរក្សាទុក (addOrUpdateEntry)', run: () => addOrUpdateEntry('N1', '0960001111', 2, 0) },
     { name: 'ស្កេនរក្សាទុកតាម RPC Supabase (addOrUpdateEntry ➜ zoe_scan_commit_v3)', prepare: () => { (firebaseState.fb as any).__supabase = true; },
         run: () => addOrUpdateEntry('N4', '0960001111', 2, 0) },
@@ -692,7 +697,8 @@ it.each(['absent-source', 'changed-source', 'foreign-receipt'])(
         const result = await runScenario(scenario, Infinity);
         expect(result.writes).toBe(0);
         expect(result.late).toEqual([]);
-        expect(readCleanupJournal()).toEqual(journalBefore);
+        // ការរង់ចាំកញ្ចប់ដែលរកមិនឃើញ កត់តែពេលមើលឃើញលើកដំបូង (`nowhere`) ⛔ មិនប៉ះភស្តុតាងដើម
+        expect(readCleanupJournal().map(({ nowhere: _nowhere, ...entry }: any) => entry)).toEqual(journalBefore);
         expect({ daily: lab.store[DAILY], monthly: lab.store[MONTHLY] }).toEqual(moneyBefore);
         expect(getAt(DAILY + '/' + lab.day).codDollar).toBe(95);
         expect(getAt(MONTHLY + '/' + lab.day.substring(0, 7)).codDollar).toBe(95);

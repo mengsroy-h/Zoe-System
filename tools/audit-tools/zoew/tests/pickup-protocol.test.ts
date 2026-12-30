@@ -64,7 +64,7 @@ it('optimistic pickup before history; crash after history before reapply repairs
 it('Reset between optimistic and authoritative reapply wins; replay/revert preserve original epoch', async () => {
     history(true); const context = await intent(); const applied = pickup.markPickupBarcodes(DAY, [mark()], false, context); await applied.commit;
     store[PATH] = pickup.pickupResetRecord(get(PATH)); const reset = get(PATH);
-    expect(await reapplyPickupMarks(applied, [mark()], DAY).commit).toBeNull(); expect(await revertPickupMarks(applied, null, true).commit).toBeNull();
+    expect(await reapplyPickupMarks(applied, [mark()], DAY).commit).toBeNull(); expect(await revertPickupMarks(applied).commit).toBeNull();
     await pickup.resumePickupIntents(); expect(get(PATH)).toEqual(reset); expect(pickup.readPickupJournal()).toEqual([]);
 });
 it('delayed pre-Reset updater refuses changed epoch', async () => {

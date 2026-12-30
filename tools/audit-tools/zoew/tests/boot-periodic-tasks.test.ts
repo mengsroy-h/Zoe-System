@@ -44,13 +44,14 @@ vi.mock('../../../../ZoeW/src/features/zto-status', spied('scheduleZtoStatusSwee
 vi.mock('../../../../ZoeW/src/features/zto-final-marks', spied('scheduleZtoFinalMarks'));
 vi.mock('../../../../ZoeW/src/features/zto-palm-login', spied('refreshZtoPalmSession'));
 vi.mock('../../../../ZoeW/src/features/package-count-guard', spied('checkPackageCountGuard'));
+vi.mock('../../../../ZoeW/src/features/pickup-self-heal', spied('healPickupMismatches'));
 vi.mock('../../../../ZoeW/src/features/lookup-api', spied('warmZtoLookupProxyNow'));
 vi.mock('../../../../ZoeW/src/ui/history-refresh', spied('refreshViewsOnNewDay sweepRecallHighlights'));
 
 const BOTH = ['runSessionExpiryCheck', 'sweepRecallHighlights', 'refreshViewsOnNewDay', 'noteShopDevice', 'retryZtoShopSweepListener', 'retryZtoTrashModeListener',
     'retryZtoSweepLaneListener', 'refreshZtoTrashModeMark', 'runScheduledCleanup', 'resumeInterruptedCleanups', 'resumePendingScanOperations', 'resumePriceOperations',
     'scheduleZtoStatusSweep', 'scheduleZtoFinalMarks', 'refreshZtoPalmSession', 'runShopExpiryLicenseCheck'];
-const EVERY_MINUTE = [...BOTH, 'probeDatabaseLivenessIfIdle', 'checkPackageCountGuard', 'warnUnfinishedRestores', 'settleLandedReceipts'];
+const EVERY_MINUTE = [...BOTH, 'probeDatabaseLivenessIfIdle', 'healPickupMismatches', 'checkPackageCountGuard', 'warnUnfinishedRestores', 'settleLandedReceipts'];
 const ON_RETURN = [...BOTH, 'notifyPeriodicTick', 'resyncPush', 'syncExpirySchedule'];
 const LONGER: Array<[number, string]> = [[CUSTOMER_TABLE_CACHE_MS, 'prefetchCustomerDataTableRowsIfConfigured'], [LICENSE_RECHECK_INTERVAL_MS, 'runPeriodicLicenseCheck'],
     [NOTIFY_FEED_INTERVAL_MS, 'notifyPeriodicTick'], [NOTIFY_FEED_INTERVAL_MS, 'syncExpirySchedule']];

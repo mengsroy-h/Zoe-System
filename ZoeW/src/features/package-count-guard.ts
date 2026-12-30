@@ -6,14 +6,13 @@ import { DB_LISTENER_KEY_DAILY_PICKUP, DB_LISTENER_KEY_DAILY_REVENUE, DB_LISTENE
 import { findPackageCountGaps, type PackageCountGap } from '../domain/package-count-guard';
 import { dailyScopeLoaded } from '../services/daily-window';
 import { rowOperationActive } from '../services/row-operation-lock';
-import { TRASH_RETENTION_MS } from '../domain/time-limits';
+import { DAY_MS, TRASH_RETENTION_MS } from '../domain/time-limits';
 import { showToast } from '../ui/toast';
 import { cleanupInFlight, readCleanupJournal, cleanupJournalScope } from '../domain/cleanup-journal';
 import { dbListenerViewIsStale } from '../services/listener-health';
 
 export const PACKAGE_GUARD_CONFIRM_MS = 10 * 60 * 1000;
 export const PACKAGE_GUARD_BREAK_MS = 3 * 60 * 1000;
-const DAY_MS = 24 * 60 * 60 * 1000;
 const PACKAGE_GUARD_VIEWS = [DB_LISTENER_KEY_DAILY_REVENUE, DB_LISTENER_KEY_DAILY_PICKUP, DB_LISTENER_KEY_HISTORY, DB_LISTENER_KEY_DELETED];
 
 const sightings = new Map<string, { at: number; day: string }>();

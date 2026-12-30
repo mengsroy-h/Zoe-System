@@ -103,7 +103,7 @@ ok('⛔ ការ merge ស្កេនមិនបញ្ចេញ delta (គ្
     !/reopenedFromClosed/.test(SRC));
 
 // ── ４. ការវាស់ឥរិយាបថ — សេណារីយ៉ូពិតរបស់អ្នកប្រើ ─────────────────────
-const protocolRuntime = moduleRuntime(ROOT, SRC, ['src/domain/barcode-key.ts', 'src/services/row-operation-lock.ts', 'src/domain/trash-generation.ts', 'src/services/trash-generation.ts', 'src/core/storage-keys.ts', 'src/core/shop-scope.ts', { path: 'src/domain/pickup-reset-proof.ts', expose: ['assertPickupResetApplied', 'preservePickupResetApplied'] }, 'src/domain/pickup.ts', { path: 'src/domain/restore-claim.ts', expose: ['clearRestoreFinalization'] }]);
+const protocolRuntime = moduleRuntime(ROOT, SRC, ['src/domain/barcode-key.ts', { path: 'src/domain/barcode.ts', expose: ['barcodeEntriesOf', 'itemHasRestoreMarkers', 'restorePendingCode'] }, { path: 'src/domain/trash-reason.ts', expose: ['trashReasonDeducted'] }, 'src/services/row-operation-lock.ts', 'src/domain/trash-generation.ts', 'src/services/trash-generation.ts', 'src/core/storage-keys.ts', 'src/core/shop-scope.ts', { path: 'src/domain/pickup-reset-proof.ts', expose: ['assertPickupResetApplied', 'preservePickupResetApplied'] }, 'src/domain/pickup.ts', { path: 'src/domain/restore-claim.ts', expose: ['clearRestoreFinalization'] }]);
 const storage = memoryStorage({ zoew_firebase_config: JSON.stringify({ databaseURL: 'https://pickup-ledger.invalid' }) });
 const ctx = {
     console, Object, Math, parseFloat, String, Set, Map, Number, Date, Array, isNaN, JSON,
@@ -225,8 +225,9 @@ ok('⛔ បើក barcode ដែលបើករួច ➜ នៅ 0 (គ្មា
 
 // ── ６. ការដកវិញ (revert) ត្រូវត្រឡប់ស្ថានភាព **ដើម** មិនមែនលេខ ───────
 {
-    ctx.dailyPickupData = {}; ctx.serverPickup = {};
+    // ⛔ ការបិទដែល Server បដិសេធ ៖ កញ្ចប់នៅបើកក្នុងប្រវត្តិ Server ➜ ការដកវិញសម្រេចតាម Server មិនមែនតាមការចងចាំរបស់ទូរស័ព្ទ
     const r = { id: 'D', phone: '0111222333', scanDate: DAY, isClosed: false, barcodes: [{ code: 'Z1', isClosed: false }] };
+    ctx.dailyPickupData = {}; ctx.serverPickup = { zoew_scan_history_cod_dod: { D: r } };
     const key = API.pickupBarcodeKey('Z1');
     const applied = API.markPickupBarcodes(DAY, [{ key: key, phoneKey: API.getPickupPhoneKey(r), closed: true }]);
     ok('ការបិទបានបញ្ជាក់', !!applied && await applied.commit === true);
@@ -235,6 +236,14 @@ ok('⛔ បើក barcode ដែលបើករួច ➜ នៅ 0 (គ្មា
     ok('⛔ revert ➜ ត្រឡប់ទៅ 0 ពិតប្រាកដ', ledger().packages === 0 && ledger().customers === 0, JSON.stringify(ledger()));
     ok('ការដកវិញបានបញ្ជាក់', await API.revertPickupMarks(applied).commit === true);
     ok('⛔ revert ២ ដង ➜ នៅ 0 ដដែល (មិនធ្លាក់ក្រោម)', ledger().packages === 0, JSON.stringify(ledger()));
+    // ទិសផ្ទុយ ៖ ទូរស័ព្ទផ្សេងបានបិទកញ្ចប់នោះមុន ➜ ការដកវិញមិនលុបការរាប់របស់ទូរស័ព្ទនោះទេ
+    const again = API.markPickupBarcodes(DAY, [{ key: key, phoneKey: API.getPickupPhoneKey(r), closed: true }]);
+    ok('ការបិទលើកទី ២ បានបញ្ជាក់', !!again && await again.commit === true);
+    ctx.serverPickup.zoew_scan_history_cod_dod.D = { ...r, isClosed: true, barcodes: [{ code: 'Z1', isClosed: true }] };
+    await API.revertPickupMarks(again).commit;
+    const kept = ctx.serverPickup['zoew_daily_pickup_cod_dod/' + DAY];
+    ok('⛔ Server ថាកញ្ចប់បិទរួច ➜ revert មិនលុបការរាប់ (Server និងសតិនៅ 1)',
+        ledger().packages === 1 && !!kept && kept.packagesPickedUp === 1, JSON.stringify({ memory: ledger(), server: kept }));
 }
 
 console.log('\n' + (fail ? '❌ ធ្លាក់ ' + fail + ' (ជោគជ័យ ' + pass + ')' : '✅ ជោគជ័យ ' + pass));

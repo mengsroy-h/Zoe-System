@@ -479,7 +479,7 @@ const LEAF_MODULES = [
     { file: 'src/core/quiet.ts', consts: ['QUIET_KINDS_MAX', 'QUIET_DETAIL_MAX_CHARS', 'quietFailuresSeen'], fns: ['quietFailureKind', 'quietFailure', 'quietly'], give: ['quietFailure', 'quietly'] },
     { file: 'src/core/check.ts', consts: ['NO_FIELDS'], fns: ['isRecord', 'hasFields', 'fieldsOf', 'failureOf', 'failureText', 'must'], give: ['isRecord', 'fieldsOf', 'failureOf', 'failureText', 'must'] },
     { file: 'src/core/deferred.ts', consts: [], fns: ['deferred'], give: ['deferred'] },
-    { file: 'src/features/money-messages.ts', consts: ['STORAGE_FULL_TEXT', 'SCAN_EVIDENCE_EXIT_HINT', 'CLOSE_REVERTED_TEXT', 'PLAIN_TEXTS'], fns: ['adjustmentText', 'moneyOutcomeText', 'tellMoneyOutcome'], give: ['tellMoneyOutcome', 'CLOSE_REVERTED_TEXT'] },
+    { file: 'src/features/money-messages.ts', consts: ['STORAGE_FULL_TEXT', 'SCAN_EVIDENCE_EXIT_HINT', 'CLOSE_REVERTED_TEXT', 'CLOSE_UNPROVEN_TEXT', 'PLAIN_TEXTS'], fns: ['adjustmentText', 'moneyOutcomeText', 'tellMoneyOutcome'], give: ['tellMoneyOutcome', 'CLOSE_REVERTED_TEXT'] },
     { file: 'src/domain/parcel-row.ts', consts: ['isParcelRow'], fns: ['parcelRowOf'], give: ['parcelRowOf'] },
     { file: 'src/ui/dom-target.ts', consts: [], fns: ['elementTarget', 'htmlTarget', 'nodeTarget'], give: ['elementTarget', 'htmlTarget', 'nodeTarget'],
         // sandbox គ្មាន DOM ៖ object ណាក៏ចាត់ជាធាតុ (ដូច checker បញ្ជូន object ក្លែង)
@@ -630,7 +630,7 @@ function renderFromContext(root, ctx, rel, exportName) {
         }
         for (const k of (m.STATE_FIELDS[store] || [])) {
             if (!/^[A-Za-z_$][\w$]*$/.test(k)) continue;
-            const has = vm.runInContext('(function () { try { ' + k + '; return true; } catch (e) { return false; } })()', ctx);
+            const has = vm.runInContext('{ let has = true; try { ' + k + '; } catch (e) { has = false; } has; }', ctx);
             if (has) fields[k] = vm.runInContext(k, ctx);
         }
         stores[store] = fields;
@@ -643,7 +643,7 @@ function renderFromContext(root, ctx, rel, exportName) {
             for (const key of Object.keys(ns)) {
                 const local = ns[key];
                 if (!(local instanceof Set) && !(local instanceof Map)) continue;
-                const remote = vm.runInContext('(function () { try { return ' + key + '; } catch (e) { return undefined; } })()', ctx);
+                const remote = vm.runInContext('{ let value; try { value = ' + key + '; } catch (e) {} value; }', ctx);
                 if (!remote || typeof remote.forEach !== 'function') continue;
                 const previous = Array.from(local);
                 const next = [];

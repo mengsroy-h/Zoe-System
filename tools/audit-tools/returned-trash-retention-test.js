@@ -123,6 +123,8 @@ function build(items, ledgerDays, ledgerMonths, exitState = 'failed') {
         authGeneration: 0,
         getServerNow: () => NOW,
         serverClockTrusted: true, serverTimeOffsetMs: 0, isDatabaseConnected: true, sessionExpiryCheck: 'live',
+        // ទិដ្ឋភាពមកដល់រួច ៖ purge ផ្ទៀង «យករួច» របស់ច្បាប់ចម្លងមុនលុបវា (`settlePickupBeforeMove()`)
+        dbListenerPendingPaths: new Set(), dailyPickupData: {},
         activeRestoreClaims: new Map(),
         isActiveRestoreClaim: (claim) => !!(claim && NOW - claim.claimedAt < 2 * 60 * 1000),
         collectItemBarcodes: (item) => (item.barcodes || []).map((barcode) => barcode.code),
@@ -133,7 +135,8 @@ function build(items, ledgerDays, ledgerMonths, exitState = 'failed') {
         showToast: (message) => { log.toasts.push(message); },
         readCleanupJournal: () => [],
         cleanupJournalLive: new Map(),
-        Date: { now: () => NOW },
+        // ⛔ `Date` ត្រូវជា constructor ពិត ៖ គោលថ្ងៃរបស់ហាង (`getZoneDateKey()`) ប្រើ `Date.UTC` និង `new Date()`
+        Date: class extends Date { constructor(...args) { super(...(args.length ? args : [NOW])); } static now() { return NOW; } },
         deductCleanupLedgerKeyed: async (item, rev) => {
             log.exits.push({ id: item.id, at: item.deletedAt, rev: JSON.parse(JSON.stringify(rev)) });
             if (exitState !== 'deducted') return exitState;
@@ -184,6 +187,7 @@ function build(items, ledgerDays, ledgerMonths, exitState = 'failed') {
         'globalThis.__retention = trashRetentionMs;'
     ].join('\n');
     new vm.Script(runtime.code + '\n' + runtime.withoutBindings(code)).runInContext(context);
+    require('./app-sandbox.cjs').completeSandbox(context, ROOT);
     return { context, log, store };
 }
 

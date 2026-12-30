@@ -13,7 +13,8 @@ import { quietFailure, quietly } from '../core/quiet';
 
 type ClaimView = Pick<ParcelBarcode, 'trashClaim' | 'trashClaimAt'> | null | undefined;
 type TrashClaimOwner = ReturnType<typeof trashClaimOwner>;
-type TrashClaimRecord = { itemId: string; token: string; scope?: string; page?: string; locked?: boolean };
+type TrashClaimRecord = { itemId: string; token: string; scope?: string; page?: string; locked?: boolean; journaled?: boolean };
+type TrashClaimLookup = (token: string) => boolean;
 type RowUpdater = ((item: ParcelRow | null) => ParcelRow | null | undefined) & { txOutcomeWitness?: (server: ParcelRow | null) => 'applied' | 'not-applied' | 'unknown' };
 type ClaimedCode = string | undefined;
 type TrashClaimOutcome = { state: 'claimed' | 'busy' | 'idle' | 'none' | 'failed' | 'stale'; codes: ClaimedCode[]; blocked?: boolean; reason?: string; source?: ParcelRow | null; error?: unknown };
@@ -43,12 +44,26 @@ export function trashClaimHeldByOther(barcode: ClaimView, token: string | null |
 }
 
 export function ownLeftoverTrashClaim(claim: string) {
-    return !liveTrashClaims.has(claim) && trashClaimRecords().some((r) => r.token === claim && r.page === trashClaimPage && r.scope === liveShopScope());
+    return !liveTrashClaims.has(claim) && trashClaimRecords().some((r) => r.token === claim && r.page === trashClaimPage && r.scope === liveShopScope() && r.journaled !== true);
 }
 
 export function trashClaimOwned(barcode: ClaimView, token: string | null | undefined, _now?: number) {
     const bounds = getServerClockBounds();
     return !!bounds && !!barcode && !!token && barcode.trashClaim === token && trashClaimAge(barcode, bounds.upperMs) <= trashClaimPolicy().refreshMs;
+}
+
+export function trashClaimOnlyOurs(token: string) {
+    const bounds = getServerClockBounds(), birth = parseInt(token.split('_')[1] || '', 36);
+    return !!bounds && birth > 0 && bounds.upperMs - birth < trashClaimPolicy().staleMs - trashClaimPolicy().refreshMs;
+}
+
+export function trashMoveWitness(token: string, moved: () => readonly (ParcelBarcode | null | undefined)[]) {
+    return (server: ParcelRow | null) => {
+        const life = (barcode: ParcelBarcode | null | undefined) => (barcode?.code ? barcode.code + '|' + (barcode.createdAt ?? 0) : '');
+        const taken = new Set(moved().map(life).filter(Boolean));
+        if (barcodeEntriesOf(server && server.barcodes).some(({ barcode }) => barcode?.trashClaim === token || taken.has(life(barcode)))) return 'not-applied' as const;
+        return trashClaimOnlyOurs(token) ? 'applied' as const : 'unknown' as const;
+    };
 }
 
 export function itemHasLiveTrashClaim(item: Pick<ParcelRow, 'barcodes'> | null | undefined, now: number, token?: string) {
@@ -83,6 +98,12 @@ export function forgetTrashClaim(token: string) {
     const records = trashClaimRecords();
     const kept = records.filter((r) => r.token !== token);
     if (kept.length !== records.length) writeTrashClaimRecords(kept);
+}
+
+function handTrashClaimToJournal(token: string) {
+    const records = trashClaimRecords();
+    records.forEach((r) => { if (r.token === token) r.journaled = true; });
+    writeTrashClaimRecords(records);
 }
 
 export function pendingTrashClaims(scope: string) {
@@ -165,13 +186,19 @@ export function claimTrashBarcodes(itemId: string | null | undefined, token: str
 }
 
 export function releaseTrashClaims(itemId: string | null | undefined, token: string, owner = trashClaimOwner(), staleOnly = false): Promise<boolean> {
-    if (!trashClaimOwnerIsCurrent(owner) || !itemId || !/^[a-zA-Z0-9_-]+$/.test(itemId)) return Promise.resolve(false);
+    return dropTrashClaim(itemId, token, owner, staleOnly).then((dropped) => dropped !== 'kept');
+}
+
+export function dropTrashClaim(itemId: string | null | undefined, token: string, owner = trashClaimOwner(), staleOnly = false): Promise<'stripped' | 'absent' | 'unsure' | 'kept'> {
+    if (!trashClaimOwnerIsCurrent(owner) || !itemId || !/^[a-zA-Z0-9_-]+$/.test(itemId)) return Promise.resolve('kept');
     const clock = staleOnly ? captureClockOperation() : null;
-    if (clock && !clock.current()) return Promise.resolve(false);
+    if (clock && !clock.current()) return Promise.resolve('kept');
     let held = false;
     let blocked = false;
+    let changed = false;
     const updater: RowUpdater = (item) => {
         held = false;
+        changed = false;
         blocked = rowOperationActive(item) || !!clock && !clock.current();
         if (blocked) return;
         if (!trashClaimOwnerIsCurrent(owner)) return;
@@ -181,7 +208,6 @@ export function releaseTrashClaims(itemId: string | null | undefined, token: str
             held = true;
             return;
         }
-        let changed = false;
         barcodeEntriesOf(item.barcodes).forEach(({ barcode }) => {
             if (barcode && barcode.trashClaim === token) { stripTrashClaim(barcode); changed = true; }
         });
@@ -191,14 +217,16 @@ export function releaseTrashClaims(itemId: string | null | undefined, token: str
     updater.txOutcomeWitness = (server) => (barcodeEntriesOf(server && server.barcodes).some(({ barcode }) => barcode && barcode.trashClaim === token) ? 'not-applied' : 'applied');
     return dbOp(owner.api.runTransaction(owner.api.ref(owner.db, `zoew_scan_history_cod_dod/${itemId}`), updater))
         .then((result) => {
-            if (!trashClaimOwnerIsCurrent(owner) || held || blocked) return false;
-            if (!(result && result.committed) && dbListenerViewIsStale(DB_LISTENER_KEY_HISTORY)) return false;
+            const committed = !!result && result.committed === true;
+            if (!trashClaimOwnerIsCurrent(owner) || held || blocked) return 'kept';
+            if (!committed && dbListenerViewIsStale(DB_LISTENER_KEY_HISTORY)) return 'kept';
             forgetTrashClaim(token);
-            return true;
-        }, () => false);
+            if (!changed) return 'absent';
+            return committed && (result.txOutcome !== 'applied' || result.txProven === true) ? 'stripped' : 'unsure';
+        }, () => 'kept');
 }
 
-export function beginTrashClaim(itemId: string) {
+export function beginTrashClaim(itemId: string, journaled?: TrashClaimLookup) {
     const token = newTrashClaimToken();
     const owner = trashClaimOwner();
     let settled = false;
@@ -240,15 +268,20 @@ export function beginTrashClaim(itemId: string) {
                 releaseLock();
                 return Promise.resolve();
             }
+            if (journaled?.(token)) {
+                handTrashClaimToJournal(token);
+                releaseLock();
+                return Promise.resolve();
+            }
             return releaseTrashClaims(itemId, token, owner).then(() => {}).finally(releaseLock);
         }
     };
 }
 
-export async function releaseLeftoverTrashClaims(scope: string, isCurrent: () => boolean) {
+export async function releaseLeftoverTrashClaims(scope: string, isCurrent: () => boolean, journaled?: TrashClaimLookup) {
     for (const record of pendingTrashClaims(scope)) {
         if (!isCurrent()) return;
-        if (liveTrashClaims.has(record.token)) continue;
+        if (liveTrashClaims.has(record.token) || journaled?.(record.token)) continue;
         const owner = trashClaimOwner();
         if (record.page === trashClaimPage) {
             await releaseTrashClaims(record.itemId, record.token, owner);

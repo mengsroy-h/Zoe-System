@@ -480,9 +480,9 @@ it('control ៖ the rollback is refused, then a Remove copy appears ➜ the keys
 });
 
 // Review of A679 ៖ the in-flight hold waits for the Delete's trash copy. A copy that never comes (✖️ permanent delete · 2-day or
-// 30-day purge before the recovery) must not hold the entry forever: past PICKUP_KEY_INFLIGHT_HOLD_MS on the trusted server clock
-// the entry retires from truth without re-adding the key, with one Sentry `zone: 'data'` report. An untrusted clock keeps holding,
-// and a device clock that jumps while the server clock does not keeps holding too.
+// 30-day purge before the recovery) must not hold the entry forever: PICKUP_KEY_INFLIGHT_HOLD_MS after the first look that finds the key
+// nowhere, on the trusted server clock, the entry retires from truth without re-adding the key, with one Sentry `zone: 'data'` report. An
+// untrusted clock keeps holding, and a device clock that jumps while the server clock does not keeps holding too.
 function captureSpy() {
     const capture = vi.fn();
     (window as any).ZoeErrors = { capture };
@@ -540,42 +540,47 @@ it('A679 review ៖ the device clock jumps past the bound while the server clock
 });
 
 // Second review of A679 ៖ each part of the bound is pinned. The report is sent once even when the entry outlives the bound (its day write
-// refused) · the bound is read on the lower clock bound · the stamp is taken when the entry is created (an untrusted clock at the first
-// resume never restarts it) · a stamp ahead of the server clock is taken again from now (never held forever, never expired at once).
+// refused) · the bound is read on the lower clock bound · the stamp is taken by the first look on a trusted clock that finds the key nowhere
+// (a phone that slept for hours still waits its whole time) · a look that finds the key again drops it, so the next gap waits its whole time ·
+// a stamp ahead of the server clock is taken again from now (never held forever, never expired at once).
 const BOUND = pickup.PICKUP_KEY_INFLIGHT_HOLD_MS;
 const MIN = 60 * 1000;
-async function reopenWithTrashNeverLanding() {
+async function reopenWithTrashNeverLanding(look = true) {
     const landTrash = await reopenDuringDelete({ refuseRollback: true });
     landTrash();
     setAt(TRASH + '/' + ID, null);
-    const [entry] = pickup.readPickupJournal();
-    expect(entry && entry.serverAt, 'លក្ខខណ្ឌមុន ៖ journal មានត្រា Server').toBeTypeOf('number');
-    return entry;
+    expect(inFlightStamps(), 'លក្ខខណ្ឌមុន ៖ មិនទាន់រក ➜ គ្មានត្រារង់ចាំ').toEqual([undefined]);
+    if (!look) return;
+    await resumeNow();
+    expect([journalHolds(), inFlightStamps()], 'លក្ខខណ្ឌមុន ៖ រករួច មិនឃើញ ➜ ត្រារង់ចាំ').toEqual([['recovery-pending'], [NOW]]);
 }
 const journalHolds = () => pickup.readPickupJournal().map((e: any) => e.hold);
+const inFlightStamps = () => pickup.readPickupJournal().map((e: any) => e.inFlightAt);
+function refuseDayWrites() {
+    const adapter: any = firebaseState.fb, runTransaction = adapter.runTransaction, refusal = { count: 0, end: () => { adapter.runTransaction = runTransaction; } };
+    adapter.runTransaction = async (ref: any, updater: any) => {
+        if (ref.path !== PICKUP + '/' + DAY) return runTransaction(ref, updater);
+        refusal.count++;
+        return { committed: false, snapshot: snap(ref, getAt(ref.path)) };
+    };
+    return refusal;
+}
 
 it('A679 review ៖ past the bound the day write is refused ➜ the entry stays and the in-flight report is sent once across resumes', async () => {
     await reopenWithTrashNeverLanding();
     const capture = captureSpy();
     vi.setSystemTime(new Date(NOW + BOUND + MIN));
-    const adapter: any = firebaseState.fb;
-    const runTransaction = adapter.runTransaction;
-    let refused = 0;
-    adapter.runTransaction = async (ref: any, updater: any) => {
-        if (ref.path !== PICKUP + '/' + DAY) return runTransaction(ref, updater);
-        refused++;
-        return { committed: false, snapshot: snap(ref, getAt(ref.path)) };
-    };
+    const refusal = refuseDayWrites();
     await resumeNow();
-    expect(refused, 'លក្ខខណ្ឌមុន ៖ ការសរសេរថ្ងៃត្រូវបដិសេធ').toBeGreaterThan(0);
+    expect(refusal.count, 'លក្ខខណ្ឌមុន ៖ ការសរសេរថ្ងៃត្រូវបដិសេធ').toBeGreaterThan(0);
     expect(pickup.readPickupJournal().map((e: any) => e.inFlightExpired), 'entry នៅ ហើយកត់ថារាយការណ៍រួច').toEqual([true]);
     expect(dataReports(capture).length).toBe(1);
-    const before = refused;
+    const before = refusal.count;
     await resumeNow();
-    expect(refused, 'លក្ខខណ្ឌមុន ៖ resume ទីពីរបានដល់ការសរសេរម្តងទៀត').toBeGreaterThan(before);
+    expect(refusal.count, 'លក្ខខណ្ឌមុន ៖ resume ទីពីរបានដល់ការសរសេរម្តងទៀត').toBeGreaterThan(before);
     expect(pickup.readPickupJournal().length).toBe(1);
     expect(dataReports(capture).length, 'មិនរាយការណ៍ម្តងទៀតពេល entry នៅ').toBe(1);
-    adapter.runTransaction = runTransaction;
+    refusal.end();
     await resumeNow();
     expect(pickup.readPickupJournal()).toEqual([]);
     expect(pickupKeys()).toEqual([]);
@@ -597,30 +602,51 @@ it('A679 review ៖ the bound is read on the lower server clock bound ➜ past i
     expect(dataReports(capture).length).toBe(1);
 });
 
-it('A679 review ៖ the bound counts from the entry creation ➜ an untrusted clock at the first resume never restarts it', async () => {
-    const entry = await reopenWithTrashNeverLanding();
-    expect(entry.serverAt, 'ត្រាពេលបង្កើត entry').toBe(NOW);
-    const capture = captureSpy();
+it('A679 review ៖ the phone slept past the bound ➜ the count starts at its first trusted look, then the entry retires after its whole time', async () => {
+    await reopenWithTrashNeverLanding(false);
+    const capture = captureSpy(), woke = NOW + 3 * BOUND;
     firebaseState.serverClockTrusted = false;
-    vi.setSystemTime(new Date(NOW + 10 * MIN));
+    vi.setSystemTime(new Date(woke - MIN));
     await resumeNow();
-    expect(pickup.readPickupJournal().length, 'នាឡិកាមិនទុកចិត្ត ➜ នៅរង់ចាំ').toBe(1);
-    expect(pickup.readPickupJournal()[0].serverAt, 'នាឡិកាមិនទុកចិត្តមិនប្តូរត្រា').toBe(NOW);
+    expect([journalHolds(), inFlightStamps()], 'នាឡិកាមិនទុកចិត្ត ➜ រង់ចាំ គ្មានត្រា').toEqual([['recovery-pending'], [undefined]]);
     firebaseState.serverClockTrusted = true;
-    vi.setSystemTime(new Date(NOW + BOUND + MIN));
+    vi.setSystemTime(new Date(woke));
     await resumeNow();
-    expect(pickup.readPickupJournal(), 'ហួសរយៈពេលគិតពីការបង្កើត ➜ ចប់').toEqual([]);
+    expect([journalHolds(), inFlightStamps()], 'ការរកដំបូង ➜ ចាប់រាប់ពីពេលនេះ').toEqual([['recovery-pending'], [woke]]);
+    vi.setSystemTime(new Date(woke + BOUND - MIN));
+    await resumeNow();
+    expect(pickup.readPickupJournal().length, 'មិនទាន់ហួស ➜ នៅរង់ចាំ').toBe(1);
+    expect(dataReports(capture)).toEqual([]);
+    vi.setSystemTime(new Date(woke + BOUND + MIN));
+    await resumeNow();
+    expect(pickup.readPickupJournal(), 'ហួសរយៈពេលពីការរកដំបូង ➜ ចប់').toEqual([]);
     expect(pickupKeys()).toEqual([]);
     expect(dataReports(capture).length).toBe(1);
 });
 
-it('A679 review ៖ a stamp ahead of the server clock is taken again from now ➜ held, then retires past the bound from the new stamp', async () => {
-    const entry = await reopenWithTrashNeverLanding();
-    const capture = captureSpy();
-    expect(pickup.patchPickupJournalEntry(entry.id, { serverAt: NOW + H }), 'លក្ខខណ្ឌមុន ៖ ត្រានៅអនាគត').toBe(true);
+it('A679 review ៖ a look that finds the key again drops the count ➜ the next gap waits its whole time', async () => {
+    await reopenWithTrashNeverLanding();
+    const capture = captureSpy(), refusal = refuseDayWrites();
+    putKeysBackElsewhere();
+    vi.setSystemTime(new Date(NOW + BOUND - MIN));
     await resumeNow();
-    expect(journalHolds(), 'ត្រាអនាគត ➜ នៅរង់ចាំ មិនចប់ភ្លាម').toEqual(['recovery-pending']);
-    expect(pickup.readPickupJournal()[0].serverAt, 'ត្រាថ្មីពីពេលនេះ').toBe(NOW);
+    expect(refusal.count, 'លក្ខខណ្ឌមុន ៖ រកឃើញ ➜ ដល់ការសរសេរថ្ងៃ').toBeGreaterThan(0);
+    expect([pickup.readPickupJournal().length, inFlightStamps()], 'រកឃើញវិញ ➜ លុបត្រា').toEqual([1, [undefined]]);
+    const day = getAt(PICKUP + '/' + DAY);
+    setAt(PICKUP + '/' + DAY, { packagesPickedUp: 0, pickupRevision: day.pickupRevision + 1, pickupResetEpoch: day.pickupResetEpoch });
+    vi.setSystemTime(new Date(NOW + BOUND + MIN));
+    await resumeNow();
+    expect([journalHolds(), inFlightStamps()], 'បាត់ម្តងទៀត ➜ ចាប់រាប់ថ្មី').toEqual([['recovery-pending'], [NOW + BOUND + MIN]]);
+    expect(dataReports(capture)).toEqual([]);
+    refusal.end();
+});
+
+it('A679 review ៖ a stamp ahead of the server clock is taken again from now ➜ held, then retires past the bound from the new stamp', async () => {
+    await reopenWithTrashNeverLanding();
+    const capture = captureSpy();
+    expect(pickup.patchPickupJournalEntry(pickup.readPickupJournal()[0].id, { inFlightAt: NOW + H }), 'លក្ខខណ្ឌមុន ៖ ត្រានៅអនាគត').toBe(true);
+    await resumeNow();
+    expect([journalHolds(), inFlightStamps()], 'ត្រាអនាគត ➜ នៅរង់ចាំ មិនចប់ភ្លាម · ត្រាថ្មីពីពេលនេះ').toEqual([['recovery-pending'], [NOW]]);
     expect(dataReports(capture)).toEqual([]);
     vi.setSystemTime(new Date(NOW + BOUND + MIN));
     await resumeNow();
@@ -1559,7 +1585,7 @@ it.each<[string, () => Promise<void>]>([
     await resumeNow();
     expect(pickup.readPickupJournal()).toEqual([]);
     expect([pickupKeys(), mirrorKeys()]).toEqual([KEYS, CODES]);
-    expect([pickupCount(), (getAt(PICKUP + '/' + DAY) || {}).pickedUpPhones]).toEqual([3, { ['__item_' + ID]: 3 }]);
+    expect([pickupCount(), (getAt(PICKUP + '/' + DAY) || {}).pickedUpPhones]).toEqual([3, { [PHONE]: 3 }]);
 });
 it.each<[string, () => Promise<void> | void, string[]]>([
     ['a Reset came after it', async () => { deleteRowLeavingGap(ID, 'delete')(); purgeForGood(...CODES); await resetPickupDay(); }, []],

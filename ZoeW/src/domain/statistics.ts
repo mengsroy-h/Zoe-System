@@ -15,19 +15,16 @@ export interface LedgerDelta {
 export interface LedgerDeductionInput extends LedgerDelta {
     at: number;
     back?: boolean;
-    undo?: boolean;
 }
 
 export interface LedgerDeduction extends LedgerDelta {
     at: number;
     back: boolean;
-    undo: boolean;
 }
 
 export interface LedgerDeductionRecord extends LedgerDelta {
     at: number;
     back?: true;
-    undo?: true;
 }
 
 export interface LedgerBucketView extends Partial<LedgerTotals> {
@@ -86,7 +83,6 @@ export interface PickupApplied {
     earlier?: Promise<unknown> | null;
     context?: PickupContext | Promise<PickupContext> | null;
     existingOnly?: boolean;
-    compareRevision?: boolean;
     reverted?: boolean;
     excludedReverted?: boolean;
 }

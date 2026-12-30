@@ -465,8 +465,8 @@ describe('ledger rows (A497) ៖ a CAS of the whole monthly root decides exactly
   const writers: Record<string, () => Promise<any>> = {
     'daily revenue delta': () => commitDailyRevenueDelta(DAY, -5, 0, -1, null, true),
     'monthly revenue delta': () => commitMonthlyRevenueDelta(MONTH, -5, 0, -1, null, true),
-    'daily keyed cleanup deduction': () => commitLedgerEventStep('daily', DAY, TRASH, AT, 'deduct', amounts, null),
-    'monthly keyed cleanup deduction': () => commitLedgerEventStep('monthly', DAY, TRASH, AT, 'deduct', amounts, null),
+    'daily keyed cleanup deduction': () => commitLedgerEventStep('daily', DAY, TRASH, AT, amounts, null),
+    'monthly keyed cleanup deduction': () => commitLedgerEventStep('monthly', DAY, TRASH, AT, amounts, null),
     'plain CAS (registry claim)': () => firebaseState.fb.runTransaction(firebaseState.fb.ref(firebaseState.db, 'zoew_barcode_registry/BC1'), (v: any) => (v === null ? true : undefined))
   };
   const ledgerWriters = Object.keys(writers).filter((name) => !name.startsWith('plain'));
@@ -606,8 +606,8 @@ describe('live ledger transaction ៖ a resend whose conflict lands past the rep
   const writers: Record<string, () => Promise<any>> = {
     'daily revenue delta': () => commitDailyRevenueDelta(DAY, -5, 0, -1, null, true),
     'monthly revenue delta': () => commitMonthlyRevenueDelta(MONTH, -5, 0, -1, null, true),
-    'daily keyed cleanup deduction': () => commitLedgerEventStep('daily', DAY, TRASH, AT, 'deduct', { cod: 5, dod: 0, count: 1 }, null),
-    'monthly keyed cleanup deduction': () => commitLedgerEventStep('monthly', DAY, TRASH, AT, 'deduct', { cod: 5, dod: 0, count: 1 }, null)
+    'daily keyed cleanup deduction': () => commitLedgerEventStep('daily', DAY, TRASH, AT, { cod: 5, dod: 0, count: 1 }, null),
+    'monthly keyed cleanup deduction': () => commitLedgerEventStep('monthly', DAY, TRASH, AT, { cod: 5, dod: 0, count: 1 }, null)
   };
   const valueFor = (writer: string, record: any) => (writer.startsWith('monthly') ? { [MONTH]: record } : record);
 

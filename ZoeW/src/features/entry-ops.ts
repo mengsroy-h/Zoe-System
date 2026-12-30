@@ -12,7 +12,7 @@ import { getFormattedDate } from '../core/timezone';
 import { applyBarcodeCloseState, barcodeEntriesOf, barcodeZtoSigned, itemHasRestoreMarkers, normalizeBarcodesOf, rowCodes, stampBarcodeCloser, stampTrashPolicy, stripHistoryOnlyMarkers, trashEntryIsFinal } from '../domain/barcode';
 import { deviceCloserKey } from './device-info';
 import { healPickupKeysLeftRow, holdCollectedSettle, reapplyPickupMarks, reconcileCollectedHistory, revertPickupMarks } from '../domain/collected';
-import { beginTrashClaim, claimTrashBarcodes, trashClaimOwned } from '../domain/trash-claim';
+import { beginTrashClaim, claimTrashBarcodes, trashClaimOwned, trashMoveWitness } from '../domain/trash-claim';
 import { collectPickupMarks, getPickupPhoneKey, markPickupBarcodes, pickupBarcodeKey, pickupIntentTracker, preparePickupClose, failPickupClose } from '../domain/pickup';
 import { TRASH_WRITE_SLOW_NOTICE_MS } from '../domain/time-limits';
 import { updateRecentPhonesList } from '../services/db-listeners';
@@ -30,16 +30,16 @@ import type { HistoryPatchResult } from '../services/history-write';
 import type { TrashGenerationOwner } from '../services/trash-generation';
 import { applyCurrentFilter } from '../core/app-calls';
 import type { CleanupOperation } from '../domain/cleanup-types';
-import { cleanupInFlight, beginCleanupOperation, releaseCleanupOperation, CLEANUP_STAGE_SLOT, readCleanupJournal, noteCleanupJournalEntry, patchCleanupJournalEntry, clearCleanupJournalEntry, markCleanupJournalLive } from '../domain/cleanup-journal';
+import { cleanupInFlight, beginCleanupOperation, releaseCleanupOperation, CLEANUP_STAGE_SLOT, readCleanupJournal, noteCleanupJournalEntry, patchCleanupJournalEntry, clearCleanupJournalEntry, markCleanupJournalLive, cleanupClaimJournaled } from '../domain/cleanup-journal';
 import { restoreClaimedItemToScanHistory, awaitReturnedItem, prepareCleanupTrashGeneration, claimCleanupTrashSlot, trashSendTracker } from '../domain/cleanup-trash-slot';
 import { cleanupAdmissionMatches } from '../domain/cleanup-row';
 import { quietFailure } from '../core/quiet';
 import { failureOf, must } from '../core/check';
-import { CLOSE_REVERTED_TEXT } from './money-messages';
+import { CLOSE_REVERTED_TEXT, CLOSE_UNPROVEN_TEXT } from './money-messages';
 
 type RowFailure = { message?: string; txOutcome?: unknown; trashNotSent?: unknown } | null | undefined;
 type RowResult = BackendTransactionResult<ParcelRow> | null | undefined;
-type RowUpdater = { (current: ParcelRow | null): ParcelRow | null | undefined; txOutcomeWitness?: (server: ParcelRow | null) => 'applied' | 'not-applied' };
+type RowUpdater = { (current: ParcelRow | null): ParcelRow | null | undefined; txOutcomeWitness?: (server: ParcelRow | null) => 'applied' | 'not-applied' | 'unknown' };
 type RowFields = Record<string, unknown>;
 type WholeCloseChange = { changing: ParcelBarcode[] | null; itemUnchanged: boolean };
 type DeletedTrash = DeletedParcelRow & { id: string };
@@ -213,7 +213,7 @@ export async function saveEditedPhone() {
         const revertPickupRefMove = () => {
             if (!phoneSaveIsCurrent()) return;
             if (!pickupMoved) return;
-            phonePickupJournal.note(revertPickupMarks(pickupMoved, null, true));
+            phonePickupJournal.note(revertPickupMarks(pickupMoved));
             pickupMoved = null;
         };
         let serverPickupSource: ParcelRow | null = null;
@@ -386,7 +386,7 @@ export async function toggleCloseStatus(id?: string) {
             }
         }
         if (pickupApplied) {
-            const reverted = revertPickupMarks(pickupApplied, null, true);
+            const reverted = revertPickupMarks(pickupApplied);
             pickupJournal.note(reverted);
             pickupApplied = null;
         }
@@ -416,7 +416,7 @@ export async function toggleCloseStatus(id?: string) {
     const releaseSettle = desiredClosed ? holdCollectedSettle(id as string) : () => {};
     const healCollectedAfterFailure = (error: { txOutcome?: unknown } | null | undefined) => {
         if (!error || error.txOutcome === 'not-applied' || !closeIsCurrent()) { releaseSettle(); return undefined; }
-        const healed = reconcileCollectedHistory(id, closeKeys);
+        const healed = reconcileCollectedHistory(id, closeKeys, undefined, undefined, true);
         void healed.finally(releaseSettle);
         return healed;
     };
@@ -478,9 +478,8 @@ export async function toggleCloseStatus(id?: string) {
             if (lateResult) return settleClose(lateResult, true);
             if (!closeIsCurrent()) { releaseSettle(); pickupJournal.finish(); return; }
             revertCloseLocally();
-            if (lateErr?.txOutcome === 'not-applied') pickupJournal.cancel();
-            pickupJournal.finish(healCollectedAfterFailure(lateErr));
-            showToast("⚠️ បរាជ័យក្នុងការ Save ស្ថានភាពបញ្ជីទៅ Firebase! ស្ថានភាពត្រូវបានត្រឡប់ដើមវិញ។");
+            showToast(failPickupClose(pickupJournal, lateErr, healCollectedAfterFailure)
+                ? "⚠️ បរាជ័យក្នុងការ Save ស្ថានភាពបញ្ជីទៅ Firebase! ស្ថានភាពត្រូវបានត្រឡប់ដើមវិញ។" : CLOSE_UNPROVEN_TEXT);
             if (lateErr && window.ZoeErrors) ZoeErrors.capture(lateErr, { zone: 'money', context: 'toggleCloseStatus late transaction failed' });
         }, 'toggleCloseStatus')) {
             showToast("⏳ បណ្តាញឆ្លើយមិនចេញ — ស្ថានភាពបញ្ជីនឹងធ្វើបច្ចុប្បន្នភាពពេលបណ្តាញត្រឡប់មកវិញ។");
@@ -489,8 +488,7 @@ export async function toggleCloseStatus(id?: string) {
         console.error("Error toggling close status: ", error);
         if (window.ZoeErrors) ZoeErrors.capture(error, { zone: 'money', context: "Error toggling close status: " });
         revertCloseLocally();
-        failPickupClose(pickupJournal, error as RowFailure, healCollectedAfterFailure);
-        showToast(CLOSE_REVERTED_TEXT);
+        showToast(failPickupClose(pickupJournal, error as RowFailure, healCollectedAfterFailure) ? CLOSE_REVERTED_TEXT : CLOSE_UNPROVEN_TEXT);
         return false;
     }
 }
@@ -501,7 +499,7 @@ function openDeletion(id: string, opts: DeletionOptions | undefined, clock: Dele
     const deleteGeneration = firebaseState.authGeneration;
     const deleteMode = opts && ['palm', 'cookie', 'local'].includes(opts.trashMode as string) ? opts.trashMode as string : getManualZtoTrashMode();
     const deleteIsCurrent = () => trashGenerationOwnerCurrent(generationOwner) && firebaseState.db === deleteDb && firebaseState.authGeneration === deleteGeneration;
-    const trashClaim = beginTrashClaim(id);
+    const trashClaim = beginTrashClaim(id, cleanupClaimJournaled);
     return {
         id, clock, say, generationOwner, deleteMode, deleteIsCurrent, trashClaim, claimToken: trashClaim.token, settleClaim: trashClaim.settle,
         claimedWhole: null, clearClaimBlocked: false, restoreClaimBlocked: false, claimBusy: false,
@@ -549,8 +547,7 @@ function deletionUpdaterOf(deletion: Deletion) {
         deletion.claimedWhole = currentItem;
         return null;
     };
-    deleteUpdater.txOutcomeWitness = (server) => (barcodeEntriesOf(server && server.barcodes)
-        .some(({ barcode }) => barcode && barcode.trashClaim === claimToken) ? 'not-applied' : 'applied');
+    deleteUpdater.txOutcomeWitness = trashMoveWitness(claimToken, () => barcodeEntriesOf(deletion.claimedWhole?.barcodes).map(({ barcode }) => barcode));
     return deleteUpdater;
 }
 
@@ -613,7 +610,7 @@ function saveDeletedTrash(deletion: Deletion, removed: DeletedTrash, trashWrite:
 
 async function finishDeletion(deletion: Deletion, result: RowResult, late: boolean) {
     const { say, deleteIsCurrent, settleClaim } = deletion;
-    settleClaim(!!(result && result.committed && deletion.claimedWhole));
+    if (result && result.committed && deletion.claimedWhole) settleClaim(true);
     if (!deleteIsCurrent()) {
         if (deletion.claimedWhole) noteDeleteSessionSwitch(deletion);
         return 'stale';
@@ -645,12 +642,12 @@ async function finishDeletion(deletion: Deletion, result: RowResult, late: boole
 function armLateDeletion(deletion: Deletion, deleteTx: Promise<BackendTransactionResult<ParcelRow>>) {
     const { id, deleteIsCurrent, settleClaim } = deletion;
     armLateCommit(deleteTx, async (late) => {
-        try { return await finishDeletion(deletion, late, true); } finally { releaseCleanupOperation(id, deletion.operation); }
+        try { return await finishDeletion(deletion, late, true); } finally { settleClaim(false); releaseCleanupOperation(id, deletion.operation); }
     }, (lateErr, lateResult) => {
-        settleClaim(false);
         if (deleteIsCurrent() && (lateErr?.txOutcome === 'not-applied' || !lateErr && lateResult?.committed === false) && deletion.preparedTrash) {
             clearCleanupJournalEntry(deletion.preparedTrash.id, deletion.preparedTrash);
         }
+        settleClaim(false);
         releaseCleanupOperation(id, deletion.operation);
         refreshCurrentHistoryView();
         updateRecentPhonesList();
@@ -689,7 +686,7 @@ function prepareDeletedTrash(deletion: Deletion) {
         barcodes: Array.isArray(plannedSource.barcodes) ? plannedSource.barcodes.map(barcode => ({ ...barcode, isFromDeletion: true })) : plannedSource.barcodes } as DeletedTrash);
     stampTrashPolicy(preparedTrash, deletion.deleteMode);
     markCleanupJournalLive(preparedTrash.id, operation);
-    noteCleanupJournalEntry({ id, reason: 'delete', journalId: operation.journalId, journalAt: getServerNow(), stage: CLEANUP_STAGE_SLOT, trashItem: preparedTrash, revenue: null });
+    noteCleanupJournalEntry({ id, reason: 'delete', journalId: operation.journalId, claim: operation.claim, journalAt: getServerNow(), stage: CLEANUP_STAGE_SLOT, trashItem: preparedTrash, revenue: null });
     if (!readCleanupJournal().some(entry => entry.trashItem.id === preparedTrash.id && entry.trashItem.trashGeneration === preparedTrash.trashGeneration && entry.trashItem.deletedAt === preparedTrash.deletedAt)) throw new Error('write_journal_unavailable');
 }
 
@@ -727,7 +724,7 @@ export async function deleteSingleItem(id: string, opts?: DeletionOptions): Prom
     const { generationOwner, deleteIsCurrent, trashClaim, claimToken, settleClaim } = deletion;
     let pendingDelete = false;
     try {
-        deletion.operation = beginCleanupOperation(id);
+        deletion.operation = beginCleanupOperation(id, claimToken);
         await trashClaim.start();
         if (!clock.current()) return 'blocked';
         const claim = await claimTrashBarcodes(id, claimToken, (current) => barcodeEntriesOf(current.barcodes).map(({ barcode }) => barcode && barcode.code).filter(Boolean), true);

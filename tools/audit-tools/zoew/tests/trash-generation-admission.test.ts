@@ -6,13 +6,14 @@ import { dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/
 import { clearHistory, claimHistoryItemForClear, buildClearHistoryTrashItem, resetClearHistoryOperationState } from '../../../../ZoeW/src/features/clear-history';
 import { deleteSingleItem } from '../../../../ZoeW/src/features/entry-ops';
 import { removeSingleBarcode } from '../../../../ZoeW/src/features/barcode-ops';
-import { claimAndCleanupItem, cleanupInFlight, cleanupJournalLive, cleanupOperationOwners, cleanupPartialTrashId, claimCleanupTrashSlot, cleanupJournalEntryKey, resolveCleanupSlot, clearCleanupJournalEntry, noteCleanupJournalEntry, readCleanupJournal, resumeCleanupJournalEntry } from '../../../../ZoeW/src/domain/cleanup';
+import { claimAndCleanupItem, cleanupInFlight, cleanupJournalLive, cleanupOperationOwners, cleanupPartialTrashId, claimCleanupTrashSlot, cleanupJournalEntryKey, clearCleanupJournalEntry, noteCleanupJournalEntry, readCleanupJournal, resumeCleanupJournalEntry } from '../../../../ZoeW/src/domain/cleanup';
 import { TRASH_CONSUMPTIONS_ROOT } from '../../../../ZoeW/src/domain/trash-generation';
 import { preparePendingScan } from '../../../../ZoeW/src/services/scan-pending';
 import { claimScanOperation, saveScanOperation } from '../../../../ZoeW/src/services/scan-operation';
 import { executeRestoreItem } from '../../../../ZoeW/src/features/restore';
 import { purgeTrashWithRegistry } from '../../../../ZoeW/src/services/registry-purge';
 import { cleanupServerRead } from './helpers/cleanup-server-read';
+import { resumeAfterHold } from './helpers/cleanup-hold';
 import { activeClearHistoryClaims } from '../../../../ZoeW/src/domain/clear-claim';
 
 const H = 'zoew_scan_history_cod_dod', T = 'zoew_recently_deleted_cod_dod', D = 'zoew_daily_revenue_cod_dod', M = 'zoew_monthly_revenue_cod_dod';
@@ -20,7 +21,6 @@ const NOW = Date.UTC(2026, 9, 30, 9), DAY = '2026-10-30', HOST = 'https://genera
 const copy = <T,>(value: T): T => value === undefined ? value : JSON.parse(JSON.stringify(value));
 let store: Record<string, any>, effects: any[], admissions: any[];
 let readHook: ((path: string) => void) | null;
-let sdkReadHook: ((path: string) => void) | null;
 let beforeTransaction: ((path: string, prior: any) => void) | null;
 let afterTransaction: ((path: string, value: any) => void) | null;
 let afterUpdate: ((updates: any) => Promise<void> | void) | null;
@@ -32,7 +32,7 @@ const consumption = (id = ID, generation = 0) => ({ v: 1, sourceId: id, generati
 
 beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(NOW); localStorage.clear(); localStorage.setItem('zoew_firebase_config', JSON.stringify({ databaseURL: HOST }));
-    effects = []; admissions = []; readHook = null; sdkReadHook = null; beforeTransaction = null; afterTransaction = null; afterUpdate = null; cleanupInFlight.clear(); cleanupJournalLive.clear(); cleanupOperationOwners.clear(); activeClearHistoryClaims.clear();
+    effects = []; admissions = []; readHook = null; beforeTransaction = null; afterTransaction = null; afterUpdate = null; cleanupInFlight.clear(); cleanupJournalLive.clear(); cleanupOperationOwners.clear(); activeClearHistoryClaims.clear();
     dbListenerFailedPaths.clear(); dbListenerPendingPaths.clear();
     const barcode = { code: 'GEN0001', cod: 7, dod: 0, createdAt: NOW - 10 * 86400000, time: '08:00:00 (' + DAY + ')', locker: 'N/A', isClosed: false, isDeducted: false, isFromDeletion: false };
     const item = { id: ID, createdAt: barcode.createdAt, scanDate: DAY, time: barcode.time, phone: '012', count: 1, cod: 7, dod: 0, price: 7, barcode: barcode.code, barcodes: [barcode], isClosed: false };
@@ -40,7 +40,7 @@ beforeEach(() => {
     firebaseState.firebaseConfig = { databaseURL: HOST } as any;
     firebaseState.authGeneration++; firebaseState.db = { app: { options: { databaseURL: HOST } } } as any;
     firebaseState.auth = { currentUser: { uid: 'member', getIdToken: async () => 'fixture' } } as any;
-    firebaseState.fb = { ref, increment: (value: number) => ({ inc: value }), get: async (target: any) => { const saved = snap(at(target.path)); sdkReadHook?.(target.path); return saved; },
+    firebaseState.fb = { ref, increment: (value: number) => ({ inc: value }), get: async (target: any) => snap(at(target.path)),
         runTransaction: async (target: any, update: any) => {
             const prior = at(target.path); beforeTransaction?.(target.path, prior); const value = update(copy(prior));
             if (value === undefined) return { committed: false, snapshot: snap(prior) };
@@ -69,15 +69,13 @@ it.each(['delete', 'remove', 'auto', 'clear'])('generation ៖ %s ថ្មី�
     else expect(admissions[0][0].trashItem).toMatchObject({ trashGeneration: 1, deletedAt: NOW });
 });
 
-const purgeRetires = (stage: string) => stage !== 'collected' && stage !== 'undo';
-
-it.each(['slot', 'moved', 'ledger', 'flip', 'collected', 'undo'])('generation ៖ replay stage %s ដែល consumed មិនបង្កើត source ឬប៉ះ money/mirror (copy purge រួច ➜ journal បញ្ចប់ · collected/undo នៅកាន់)', async stage => {
+it.each(['slot', 'moved', 'ledger', 'flip', 'collected'])('generation ៖ replay stage %s ដែល consumed មិនបង្កើត source ឬប៉ះ money/mirror (copy purge រួច ➜ journal បញ្ចប់)', async stage => {
     const trash = { ...at(H + '/' + ID), deletedAt: NOW - 1000, trashReason: 'remove', trashMode: 'local', isFromDeletion: false };
     delete store[H][ID]; dataState.scanHistory = [];
     store[TRASH_CONSUMPTIONS_ROOT] = { [ID]: consumption() };
     noteCleanupJournalEntry({ id: ID, reason: 'remove', stage, trashItem: trash, revenue: null });
     const before = copy(store); await resumeCleanupJournalEntry(ID);
-    expect(store).toEqual(before); expect(effects).toEqual([]); expect(readCleanupJournal()).toHaveLength(purgeRetires(stage) ? 0 : 1);
+    expect(store).toEqual(before); expect(effects).toEqual([]); expect(readCleanupJournal()).toEqual([]);
 });
 
 
@@ -127,16 +125,25 @@ it('generation ៖ deletedAt ដូចគ្នា generation ថ្មីមិ
     const newer = { ...old, trashGeneration: 2 }; store[T][ID] = newer; store[TRASH_CONSUMPTIONS_ROOT] = { [ID]: consumption(ID, 1) };
     noteCleanupJournalEntry({ id: ID, reason: 'delete', stage: 'slot', trashItem: newer, revenue: null });
     clearCleanupJournalEntry(ID, old); expect(readCleanupJournal()).toHaveLength(1);
-    expect(await resolveCleanupSlot(old, ID)).toBe('wait'); await expect(claimCleanupTrashSlot(old)).rejects.toThrow('TRASH_GENERATION_HOLD');
+    await expect(claimCleanupTrashSlot(old)).rejects.toThrow('TRASH_GENERATION_HOLD');
     expect(at(T + '/' + ID)).toEqual(newer);
+    localStorage.clear(); localStorage.setItem('zoew_firebase_config', JSON.stringify({ databaseURL: HOST }));
+    delete store[H][ID]; dataState.scanHistory = [];
+    noteCleanupJournalEntry({ id: ID, reason: 'delete', stage: 'slot', trashItem: old, revenue: null });
+    const before = copy(store); await resumeCleanupJournalEntry(ID);
+    expect(store, 'copy ជំនាន់ថ្មីជារបស់ប្រតិបត្តិការក្រោយ ➜ journal ចាស់ចប់ដោយមិនប៉ះវា').toEqual(before);
+    expect(effects).toEqual([]); expect(readCleanupJournal()).toEqual([]);
 });
 
-it.each(['moved', 'ledger', 'flip', 'collected', 'undo'])('generation ៖ consumed កើតក្រោយ preflight read មិនឱ្យ stage %s បន្ត (copy purge រួច ➜ journal បញ្ចប់ · collected/undo នៅកាន់)', async stage => {
+it.each(['moved', 'ledger', 'flip', 'collected'])('generation ៖ consumed កើតក្រោយ preflight read មិនឱ្យ stage %s បន្ត (ជុំនោះរង់ចាំ · ជុំក្រោយ journal បញ្ចប់)', async stage => {
     const trash = { ...at(H + '/' + ID), deletedAt: NOW - 1000, trashReason: 'remove', trashMode: 'local', trashGeneration: 1 };
     delete store[H][ID]; store[T][ID] = copy(trash); dataState.scanHistory = []; noteCleanupJournalEntry({ id: ID, reason: 'remove', stage, trashItem: trash, revenue: null });
     readHook = path => { if (path === T + '/' + ID) { readHook = null; delete store[T][ID]; store[TRASH_CONSUMPTIONS_ROOT] = { [ID]: consumption(ID, 1) }; } };
     await resumeCleanupJournalEntry(ID);
-    expect(at(T + '/' + ID)).toBeNull(); expect(effects).toEqual([]); expect(readCleanupJournal()).toHaveLength(purgeRetires(stage) ? 0 : 1);
+    expect(readHook, 'ការ purge បានកើតកណ្តាលការអាន').toBeNull();
+    expect(at(T + '/' + ID)).toBeNull(); expect(effects).toEqual([]);
+    await resumeCleanupJournalEntry(ID);
+    expect(at(T + '/' + ID)).toBeNull(); expect(effects).toEqual([]); expect(readCleanupJournal()).toEqual([]);
 });
 
 it.each(['delete', 'remove', 'auto', 'clear'])('generation ៖ %s ប្រែ metadata ក្រោយ admission មិនលុប source ហើយ fresh retry រួច', async route => {
@@ -170,7 +177,7 @@ it.each(['delete', 'remove'])('generation ៖ %s read unknown មិនប៉ះ
     expect(uiState.toasts.some((toast: any) => String(toast.msg).includes('រង់ចាំ'))).toBe(true);
 });
 
-it.each(['slot', 'moved', 'ledger', 'flip', 'collected', 'undo'])('generation ៖ legacy0 stage %s គ្មាន authoritative source ត្រូវ HOLD មិនទាយមុន rollout', async stage => {
+it.each(['slot', 'moved', 'ledger', 'flip', 'collected'])('generation ៖ legacy0 stage %s គ្មាន authoritative source ត្រូវ HOLD មិនទាយមុន rollout', async stage => {
     const trash = { ...at(H + '/' + ID), deletedAt: NOW - 1000, trashReason: 'remove', trashMode: 'local' };
     delete store[H][ID]; dataState.scanHistory = [];
     noteCleanupJournalEntry({ id: ID, reason: 'remove', stage, trashItem: trash, revenue: null });
@@ -204,9 +211,9 @@ it.each([0, 1])('generation ៖ source ជំនាន់%s រស់ និង�
 
 it('generation ៖ journal ថ្មី1 អាចស្តារ source មិនទាន់សរសេរ ដោយមិន allocate ម្ដងទៀត', async () => {
     const trash = { ...at(H + '/' + ID), deletedAt: NOW - 1000, trashReason: 'delete', trashMode: 'local', trashGeneration: 1 };
-    delete store[H][ID]; dataState.scanHistory = [];
+    delete store[H][ID]; dataState.scanHistory = []; store.zoew_barcode_registry = { GEN0001: true };
     noteCleanupJournalEntry({ id: ID, reason: 'delete', stage: 'moved', trashItem: trash, revenue: null });
-    await resumeCleanupJournalEntry(ID); expect(at(T + '/' + ID)).toEqual(trash); expect(readCleanupJournal()).toEqual([]);
+    await resumeAfterHold(ID); expect(at(T + '/' + ID)).toEqual(trash); expect(readCleanupJournal()).toEqual([]);
 });
 
 
@@ -248,7 +255,7 @@ it.each(['uid', 'sdk', 'scope'])('generation ៖ resume slot មិនយក own
     delete store[H][ID]; dataState.scanHistory = [];
     noteCleanupJournalEntry({ id: ID, reason: 'delete', stage: 'slot', trashItem: trash, revenue: null });
     let switched = false;
-    sdkReadHook = path => {
+    readHook = path => {
         if (switched || path !== T + '/' + ID) return;
         switched = true;
         if (kind === 'uid') setPartialBackendFixtureValue(firebaseState.auth.currentUser, "uid", 'other-member');

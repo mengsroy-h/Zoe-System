@@ -243,6 +243,7 @@ function buildWorld(opts) {
     new vm.Script(clock.withoutBindings(recovery.withoutBindings(code))).runInContext(ctx);
     vm.runInContext(clock.code, ctx);
     vm.runInContext(recovery.code, ctx);
+    require('./app-sandbox.cjs').completeSandbox(ctx, ROOT);
     return { ctx, log, setDeviceNow: (ms) => { deviceNow = ms; }, advanceElapsed: (ms) => { elapsed += ms; } };
 }
 

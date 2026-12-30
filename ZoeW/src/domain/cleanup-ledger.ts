@@ -1,4 +1,4 @@
-import type { CleanupLedgerPrior, CleanupRevenue, CleanupCurrent, CleanupLedgerNode, CleanupLedgerUpdater, CleanupLedgerMonths, CleanupTrash, CleanupFailure, CleanupJournalRecord } from './cleanup-types';
+import type { CleanupLedgerPrior, CleanupRevenue, CleanupCurrent, CleanupLedgerNode, CleanupLedgerUpdater, CleanupLedgerMonths, CleanupTrash, CleanupFailure } from './cleanup-types';
 import { barcodeEntriesOf, normalizeBarcodesOf, stampTrashPolicy } from './barcode';
 import type { DeletedParcelRow } from './parcel';
 import { firebaseState, dataState } from '../core/state';
@@ -11,11 +11,9 @@ import type { BackendSdk, BackendDatabase, BackendReference } from '../services/
 import { dbOp, retryAsync, dbOpStalled } from '../services/network';
 import { shopScope } from '../core/shop-scope';
 import { readRestoreServerNode } from '../services/server-node';
-import { patchCleanupJournalEntry, CLEANUP_STAGE_LEDGER, CLEANUP_LEDGER_KEYED, readCleanupJournal, cleanupJournalClaimMatches, CLEANUP_STAGE_UNDO, clearCleanupJournalEntry, noteCleanupLedgerTry, CLEANUP_LEDGER_RETRY_MAX, cleanupJournalLive } from './cleanup-journal';
-import type { LedgerAmounts } from './ledger';
+import { patchCleanupJournalEntry, CLEANUP_STAGE_LEDGER, CLEANUP_LEDGER_KEYED, readCleanupJournal, cleanupJournalClaimMatches, clearCleanupJournalEntry, noteCleanupLedgerTry, CLEANUP_LEDGER_RETRY_MAX, cleanupJournalLive } from './cleanup-journal';
 import { captureConnectionOperation } from '../services/connection-flow';
-import { cleanupHistoryForRecovery } from './cleanup-collected';
-import { cleanupTrashLifecycleMatches, cleanupTrashCodes, cleanupBarcodesBackInHistory, cleanupScanDateOf, cleanupEventAt, cleanupEventAmounts, cleanupReadFailureTransient } from './cleanup-row';
+import { cleanupTrashLifecycleMatches, cleanupTrashCodes, cleanupScanDateOf, cleanupEventAt, cleanupEventAmounts, cleanupReadFailureTransient } from './cleanup-row';
 import { dbListenerViewIsStale } from '../services/listener-health';
 import { quietFailure } from '../core/quiet';
 import { fieldsOf } from '../core/check';
@@ -102,11 +100,11 @@ export async function deductCleanupLedgerKeyed(trashItem: CleanupTrash, rev: Cle
     const at = cleanupEventAt(trashItem);
     if (!at || !rev || !/^[a-zA-Z0-9_-]{1,64}$/.test(trashItem.id)) return 'refused';
     const amounts = cleanupEventAmounts(rev);
-    const monthly = await commitLedgerEventStep('monthly', rev.scanDate, trashItem.id, at, 'deduct', amounts, prior ? prior.m : null);
+    const monthly = await commitLedgerEventStep('monthly', rev.scanDate, trashItem.id, at, amounts, prior ? prior.m : null);
     if (firebaseState.db !== ledgerDb || firebaseState.authGeneration !== ledgerGeneration) return 'stale';
     if (monthly.state === 'restored') return 'deducted';
     if (monthly.state !== 'applied' && monthly.state !== 'already') return monthly.state;
-    const daily = await commitLedgerEventStep('daily', rev.scanDate, trashItem.id, at, 'deduct', amounts, prior ? prior.d : null);
+    const daily = await commitLedgerEventStep('daily', rev.scanDate, trashItem.id, at, amounts, prior ? prior.d : null);
     if (daily.state === 'applied' || daily.state === 'already' || daily.state === 'restored') return 'deducted';
     return (daily.state as string) === 'refused' ? 'failed' : daily.state;
 }
@@ -128,50 +126,6 @@ export async function deductCleanupRevenue(itemId: string, trashItem: CleanupTra
     return deductCleanupLedgerKeyed(trashItem, rev, null);
 }
 
-export async function undoCleanupLedgerKeyed(trashItem: CleanupTrash, rev: CleanupRevenue | null | undefined, prior: CleanupLedgerPrior, uprior: CleanupLedgerPrior | null | undefined): Promise<string> {
-    const at = cleanupEventAt(trashItem);
-    if (!at || !rev) return 'unknown';
-    const daily = await commitLedgerEventStep('daily', rev.scanDate, trashItem.id, at, 'undo', null, prior.d);
-    let amounts: LedgerAmounts | null = null;
-    let evidence: string[] | null = null;
-    if (daily.state === 'applied') {
-        amounts = daily.entry;
-    } else if (daily.state === 'already') {
-        if (!daily.undo) return 'done';
-        amounts = daily.entry || cleanupEventAmounts(rev);
-    } else if (daily.state === 'absent') {
-        amounts = cleanupEventAmounts(rev);
-        evidence = prior.m;
-    } else {
-        return (daily.state as string) === 'refused' ? 'failed' : daily.state;
-    }
-    const monthly = await commitLedgerEventStep('monthly', rev.scanDate, trashItem.id, at, 'undo', amounts, uprior ? uprior.m : null, evidence);
-    if (monthly.state === 'applied' || monthly.state === 'already' || monthly.state === 'absent') return 'done';
-    return (monthly.state as string) === 'refused' ? 'failed' : monthly.state;
-}
-
-export async function undoCleanupRevenue(entry: CleanupJournalRecord): Promise<string> {
-    const trashItem = entry.trashItem;
-    const rev = entry.revenue;
-    const rerun = entry.stage === CLEANUP_STAGE_UNDO;
-    let uprior = entry.uprior || CLEANUP_NO_PRIOR;
-    if (!rerun) {
-        const priorDb = firebaseState.db;
-        const priorGeneration = firebaseState.authGeneration;
-        try {
-            if (!rev) throw new TypeError('CLEANUP_REVENUE_MISSING');
-            uprior = await cleanupLedgerPrior(rev.scanDate);
-            if (firebaseState.db !== priorDb || firebaseState.authGeneration !== priorGeneration) return 'stale';
-            if (!patchCleanupJournalEntry(trashItem.id, { stage: CLEANUP_STAGE_UNDO, uprior }, trashItem)) return 'failed';
-            const stored = readCleanupJournal().find(candidate => candidate.trashItem.id === trashItem.id && cleanupJournalClaimMatches(candidate, trashItem));
-            if (!stored || stored.stage !== CLEANUP_STAGE_UNDO || JSON.stringify(stored.uprior) !== JSON.stringify(uprior)) return 'failed';
-        } catch (priorError) {
-            return firebaseState.db !== priorDb || firebaseState.authGeneration !== priorGeneration ? 'stale' : 'failed';
-        }
-    }
-    return undoCleanupLedgerKeyed(trashItem, rev, entry.prior || CLEANUP_NO_PRIOR, rerun ? uprior : null);
-}
-
 export function cleanupLedgerResult(trashId: string, state: string, expectedTrash?: DeletedParcelRow | null, expectedScope?: string) {
     if (state === 'done' || state === 'deducted') {
         clearCleanupJournalEntry(trashId, expectedTrash, expectedScope);
@@ -185,26 +139,16 @@ export function cleanupLedgerResult(trashId: string, state: string, expectedTras
     return 'unverified';
 }
 
-export async function settleCleanupDeduction(itemId: string, trashItem: CleanupTrash, rev: CleanupRevenue | null | undefined, decideGone: boolean, entry?: CleanupJournalRecord): Promise<boolean | string> {
+export async function settleCleanupDeduction(trashItem: CleanupTrash): Promise<boolean> {
     const settleDb = firebaseState.db;
     const settleGeneration = firebaseState.authGeneration;
     const settleIsCurrent = () => firebaseState.db === settleDb && firebaseState.authGeneration === settleGeneration;
-    let verdict;
     try {
-        verdict = await retryAsync(() => (settleIsCurrent() ? dbOp(markCleanupTrashDeducted(trashItem)) : Promise.reject(Object.assign(new Error('Cleanup session changed'), { noRetry: true }))), 3, 1500, captureConnectionOperation());
+        const verdict = await retryAsync(() => (settleIsCurrent() ? dbOp(markCleanupTrashDeducted(trashItem)) : Promise.reject(Object.assign(new Error('Cleanup session changed'), { noRetry: true }))), 3, 1500, captureConnectionOperation());
+        return settleIsCurrent() && verdict === 'flipped';
     } catch (flipErr) {
         return false;
     }
-    if (!settleIsCurrent()) return false;
-    if (verdict === 'flipped') return true;
-    if (verdict === 'claimed' || !decideGone) return false;
-    if (dataState.deletedItems.some((t) => t && t.id === trashItem.id)) return false;
-    const history = entry ? await cleanupHistoryForRecovery(entry.id, trashItem) : dataState.scanHistory;
-    if (!history || !settleIsCurrent()) return false;
-    const back = cleanupBarcodesBackInHistory(trashItem, history);
-    if (back === null) return false;
-    if (back && rev && entry) return undoCleanupRevenue(entry);
-    return true;
 }
 
 export const CLEANUP_KEY_SWEEP_GRACE_MS = 10 * 60 * 1000;

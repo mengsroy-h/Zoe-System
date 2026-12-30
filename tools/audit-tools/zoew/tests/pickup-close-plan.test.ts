@@ -347,14 +347,17 @@ it.each([true, false])('toast fixture៖ call-mark ACK=%s មិនត្រូ�
     const money = clone(tree.zoew_daily_revenue_cod_dod);
     const { sdk, control } = loadToastFixture();
     const paths: string[] = [], transact = sdk.runTransaction;
-    sdk.runTransaction = (ref: any, update: any) => { paths.push(ref.path); return transact(ref, update); };
+    let unanswered = false;
+    sdk.runTransaction = (ref: any, update: any) => { paths.push(ref.path); return transact(ref, update).catch((error: Error) => { throw unanswered ? new Error('disconnect') : error; }); };
     const flush = async () => { for (let i = 0; i < 100; i++) await Promise.resolve(); };
     const reload = async () => { dataState.scanHistory = Object.values((await sdk.get({ path: HISTORY })).val()); };
     await toggleCloseStatus('target'); await reload();
     control.holdHistory('target');
     const failedClose = toggleCloseStatus('target'); await flush();
+    unanswered = true;
     expect(control.resolveHistory(false, 'target')).toBe(true);
     await failedClose; await flush(); await reload();
+    unanswered = false;
     expect(readPickupJournal()).toHaveLength(1);
     expect(readPickupJournal()[0].outcome).not.toBe('not-applied');
     expect((await sdk.get({ path: HISTORY + '/target' })).val().isClosed).toBe(true);
@@ -800,8 +803,9 @@ it.each(['rollback', 'reset', 'context'])('original abort ជាមួយ %s ម
             if (historyAborted && kind === 'rollback') throw new Error('rollback unavailable');
             return transact(ref, updater);
         }
-        expect(updater(get(ref.path))).toBeDefined(); delete tree[HISTORY].target;
-        expect(updater(null)).toBeUndefined(); historyAborted = true;
+        expect(updater(get(ref.path))).toBeDefined();
+        tree.zoew_recently_deleted_cod_dod = { deleted: { ...clone(tree[HISTORY].target), trashReason: 'delete', isFromDeletion: true } };
+        delete tree[HISTORY].target; expect(updater(null)).toBeUndefined(); historyAborted = true;
         if (kind === 'reset') tree[PICKUP][DAY] = pickupResetRecord(tree[PICKUP][DAY]);
         if (kind === 'context') firebaseState.authGeneration++;
         return { committed: false, snapshot: { val: () => null } };

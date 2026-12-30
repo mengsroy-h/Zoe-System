@@ -1,5 +1,5 @@
 import { rowOperationActive } from './row-operation-lock';
-import type { DeletedParcelRow, ParcelRow } from '../domain/parcel';
+import type { ParcelRow } from '../domain/parcel';
 import { isNativeAndroid } from '../platform/native';
 import { playNativeScanBeep } from '../platform/scan-beep';
 import { dataState, firebaseState, uiState } from '../core/state';
@@ -299,23 +299,6 @@ export function patchHistoryItemFields(item: ParcelRow, fields: HistoryFields, p
         if (committedItem && !committedItem.id) committedItem.id = item.id;
         return committedItem || true;
     }, handlePatchFailure);
-}
-
-export function saveSingleDeletedItemToFirebase(item: DeletedParcelRow): Promise<void> {
-    if (!firebaseState.dbRefDeleted || !firebaseState.db || !firebaseState.fb) return Promise.reject(new Error('Trash Firebase reference unavailable'));
-    if (!item || !item.id || !/^[a-zA-Z0-9_-]+$/.test(item.id)) {
-        const err = new Error('Refusing to save deleted item with missing/unsafe id');
-        console.error(err.message, item && item.id);
-        if (window.ZoeErrors) ZoeErrors.capture(err, { zone: 'data', context: 'saveSingleDeletedItemToFirebase' });
-        showToast("⚠️ បរាជ័យក្នុងការ Save ធុងសំរាមទៅ Firebase! (ID មិនត្រឹមត្រូវ)");
-        return Promise.reject(err);
-    }
-    return firebaseState.fb.update(firebaseState.dbRefDeleted, { [item.id]: item }).catch((error) => {
-        console.error("Error saving deleted item: ", error);
-        if (window.ZoeErrors) ZoeErrors.capture(error, { zone: 'data', context: "Error saving deleted item: " });
-        showToast("⚠️ បរាជ័យក្នុងការ Save ធុងសំរាមទៅ Firebase!");
-        throw error;
-    });
 }
 
 const beepResumes = new WeakMap<AudioContext, Promise<void>>();

@@ -5,7 +5,7 @@
 // ឯកសារនោះវាស់សោ `deletedCleanupInFlight` (`runAutomaticDeletedCleanup`) និង
 // `staleRestoreMarkerSweeps` (`clearStaleRestoreMarkers`) — ទាំង ២ ឆ្លងកាត់
 // `dbOp()` ➜ សោដោះតាមពិដាន។ តែសោ **២ ផ្សេងទៀត** ឈរខាងក្រោយ
-// `await notifyIfSlow(retryAsync(() => saveSingleDeletedItemToFirebase(…)))`
+// `await notifyIfSlow(retryAsync(() => claimCleanupTrashSlot(…)))`
 // ដែល **គ្មានពិដានដោយចេតនា** (ច្បាប់ «⛔ កុំដាក់ `dbOp()` លើការសរសេរធុងសំរាម»
 // — `catch` របស់វាបញ្ច្រាសលុយ ➜ ការសរសេរដែលចូជួរចុះក្រោយមកនឹងធ្វើឲ្យធាតុនៅ
 // ទាំង ២ កន្លែង)។ ដូច្នេះ **ការសរសេរត្រូវនៅគ្មានពិដានដដែល តែសោមិនត្រូវជាប់**។
@@ -90,7 +90,7 @@ console.log('== ១. ជាន់អប្បបរមា ==');
 ok('អាន ZoeW/src/** បាន (>= ១០០ KB)', src.length > 100000, src.length);
 
 const NEEDED = ['stripHistoryOnlyMarkers', 'claimAndCleanupItem', 'confirmScannedRemoval', 'removeSingleBarcode',
-    'saveSingleDeletedItemToFirebase', 'withTimeout', 'dbOp', 'dbOpStalled',
+    'withTimeout', 'dbOp', 'dbOpStalled',
     'armLateCommit', 'notifyIfSlow', 'retryAsync', 'clearScannedRemovalInFlight'];
 const missing = NEEDED.filter((n) => !extractFn(src, n));
 ok('រកឃើញ function ដែលត្រូវវាស់ ' + NEEDED.length, missing.length === 0, { missing: missing });
@@ -198,12 +198,12 @@ function confirm() { return true; }
         'retryAsync', 'settleLockWithin', 'clearScannedRemovalInFlight', 'cloneRestoreItem', 'barcodeEntriesOf', 'latestBarcodeCloseStamp', 'settleRemovedRow', 'settleRowCloseState', 'prepareCleanupClaim', 'cleanupLockManager', 'beginCleanupOperation', 'releaseCleanupOperation', 'markCleanupJournalLive', 'releaseCleanupJournalLive', 'holdCleanupJournalLive',
         'shopScope', 'liveShopScope', 'safeStoreGet', 'safeStoreSet', 'safeStoreRemove', 'readCleanupJournal', 'writeCleanupJournal', 'cleanupJournalScope', 'cleanupJournalScopeMismatch', 'noteCleanupJournalEntry', 'markCleanupJournalStage', 'clearCleanupJournalEntry',
         'pickupBarcodeKey', 'barcodeRegistryKey', 'collectedMarksFor', 'collectedDayHoldingKey', 'collectedDayOfStamp', 'markCollectedRevenue',
-        'saveSingleDeletedItemToFirebase', 'claimCleanupTrashSlot', 'trashClaimPolicy', 'newTrashClaimToken', 'trashClaimAge', 'trashClaimHeldByOther', 'ownLeftoverTrashClaim', 'trashClaimOwned', 'stripTrashClaim', 'itemHasLiveTrashClaim', 'trashClaimRecords', 'writeTrashClaimRecords', 'noteTrashClaim', 'forgetTrashClaim', 'pendingTrashClaims', 'trashClaimOwner', 'trashClaimOwnerIsCurrent', 'claimTrashBarcodes', 'releaseTrashClaims', 'beginTrashClaim', 'releaseLeftoverTrashClaims', 'trashSlotSharesClaim', 'cleanupPartialTrashId', 'cleanupTrashCodes', 'markCleanupTrashDeducted', 'cleanupBarcodesBackInHistory', 'cleanupHistoryForRecovery', 'settleCleanupDeduction', 'ledgerEventToken', 'ledgerRecordTokens', 'ledgerTokenSeen', 'ledgerPriorSeen', 'ledgerReceiptsStand', 'ledgerDedOf', 'ledgerDedValue', 'ledgerCarryDed', 'ledgerTotalsOf', 'ledgerLatestMonths', 'ledgerMonthTrimmed', 'ledgerMirrorStep', 'ledgerEventDecision', 'commitLedgerEventStep', 'cleanupScanDateOf', 'cleanupEventAt', 'cleanupEventAmounts', 'cleanupLedgerUnanchored', 'anchorCleanupLedger', 'cleanupLedgerPrior', 'readRestoreServerNode', 'txRestUrl', 'txReadServerValue', 'deductCleanupLedgerKeyed', 'deductCleanupRevenue', 'cleanupJournalClaimMatches', 'patchCleanupJournalEntry', 'noteCleanupLedgerTry', 'undoCleanupLedgerKeyed', 'undoCleanupRevenue', 'cleanupLedgerResult', 'resolveCleanupSlot', 'collectedSettleHolds', 'collectedSettleHeld', 'claimAndCleanupItem', 'removeSingleBarcode', 'admitRemoval', 'openRemoval', 'noteRemoveSessionSwitch', 'takeBarcodeFromRow', 'removalUpdaterOf', 'releaseRemoval', 'dropRemovedFromView', 'removalTrashOf', 'returnUnsavedRemoval', 'saveRemovalTrash', 'finishRemoval', 'armLateRemoval', 'showRemovalRefused',
+        'claimCleanupTrashSlot', 'trashClaimPolicy', 'newTrashClaimToken', 'trashClaimAge', 'trashClaimHeldByOther', 'ownLeftoverTrashClaim', 'trashClaimOwned', 'stripTrashClaim', 'itemHasLiveTrashClaim', 'trashClaimRecords', 'writeTrashClaimRecords', 'noteTrashClaim', 'dropTrashClaim', 'handTrashClaimToJournal', 'trashClaimOnlyOurs', 'trashMoveWitness', 'forgetTrashClaim', 'pendingTrashClaims', 'trashClaimOwner', 'trashClaimOwnerIsCurrent', 'claimTrashBarcodes', 'releaseTrashClaims', 'beginTrashClaim', 'releaseLeftoverTrashClaims', 'trashSlotSharesClaim', 'cleanupPartialTrashId', 'cleanupTrashCodes', 'markCleanupTrashDeducted', 'cleanupHistoryForRecovery', 'settleCleanupDeduction', 'ledgerEventToken', 'ledgerRecordTokens', 'ledgerTokenSeen', 'ledgerPriorSeen', 'ledgerReceiptsStand', 'ledgerDedOf', 'ledgerDedValue', 'ledgerCarryDed', 'ledgerTotalsOf', 'ledgerLatestMonths', 'ledgerMonthTrimmed', 'ledgerMirrorStep', 'ledgerEventDecision', 'commitLedgerEventStep', 'cleanupScanDateOf', 'cleanupEventAt', 'cleanupEventAmounts', 'cleanupLedgerUnanchored', 'anchorCleanupLedger', 'cleanupLedgerPrior', 'readRestoreServerNode', 'txRestUrl', 'txReadServerValue', 'deductCleanupLedgerKeyed', 'deductCleanupRevenue', 'cleanupJournalClaimMatches', 'patchCleanupJournalEntry', 'noteCleanupLedgerTry', 'cleanupLedgerResult', 'cleanupMoveLanding', 'cleanupTrashStanding', 'cleanupWhereabouts', 'cleanupNowhereHeld', 'rekeyCleanupEntry', 'cleanupRestoreMovedOn', 'cleanupClaimJournaled', 'collectedSettleHolds', 'collectedSettleHeld', 'claimAndCleanupItem', 'removeSingleBarcode', 'admitRemoval', 'openRemoval', 'noteRemoveSessionSwitch', 'takeBarcodeFromRow', 'removalUpdaterOf', 'releaseRemoval', 'dropRemovedFromView', 'removalTrashOf', 'returnUnsavedRemoval', 'saveRemovalTrash', 'finishRemoval', 'armLateRemoval', 'showRemovalRefused',
         'confirmScannedRemoval'];
     const code = preamble
         + NEEDED_CONSTS.map(constSource).join('\n') + '\n'
         + (shippedDecl(extractConst(src, 'LEDGER_OP_RING_MAX'), 'LEDGER_OP_RING_MAX', 'const LEDGER_OP_RING_MAX = 12;')) + '\n'
-        + ['CLEANUP_LIVE_LOCK_PREFIX', 'cleanupJournalLive', 'cleanupResumeBarrier', 'CLEANUP_JOURNAL_KEY', 'CLEANUP_JOURNAL_MAX', 'CLEANUP_STAGE_SLOT', 'CLEANUP_STAGE_MOVED', 'CLEANUP_STAGE_LEDGER', 'CLEANUP_STAGE_FLIP', 'CLEANUP_STAGE_UNDO', 'CLEANUP_STAGE_COLLECTED', 'CLEANUP_LEDGER_KEYED', 'CLEANUP_LEDGER_RETRY_MAX', 'CLEANUP_NO_PRIOR'].map(constSource).join('\n') + '\n'
+        + ['CLEANUP_LIVE_LOCK_PREFIX', 'cleanupJournalLive', 'cleanupResumeBarrier', 'CLEANUP_JOURNAL_KEY', 'CLEANUP_JOURNAL_MAX', 'CLEANUP_STAGE_SLOT', 'CLEANUP_STAGE_MOVED', 'CLEANUP_STAGE_LEDGER', 'CLEANUP_STAGE_FLIP', 'CLEANUP_NOWHERE_HOLD_MS', 'CLEANUP_NOWHERE_BREAK_MS', 'CLEANUP_STAGE_COLLECTED', 'CLEANUP_LEDGER_KEYED', 'CLEANUP_LEDGER_RETRY_MAX', 'CLEANUP_NO_PRIOR'].map(constSource).join('\n') + '\n'
         + FNS.map(fnSource).join('\n')
         + `
 globalThis.__setFb = (i) => { fb = i; };
@@ -229,6 +229,7 @@ globalThis.__confirmRemove = confirmScannedRemoval;
     authRuntime.prepare(ctx, authConfig);
     vm.runInContext(authRuntime.withoutBindings(protocol.code + '\n' + protocol.withoutBindings(code)) + '\n' + authRuntime.code, ctx);
     authRuntime.seed(ctx, authConfig);
+    require('./app-sandbox.cjs').completeSandbox(ctx, ROOT);
 
     let CURRENT = null;
     const later = [];
@@ -446,11 +447,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
         const bodies = ['claimAndCleanupItem', 'saveRemovalTrash']
             .map((n) => ({ name: n, body: extractFn(src, n) || '' }));
         bodies.forEach(({ name, body }) => {
-            // ⛔ ទ្វារសរសេរធុងសំរាម ៖ `saveSingleDeletedItemToFirebase()` ឬ slot create-if-absent `claimCleanupTrashSlot()` (ការសម្អាត) ➜ ច្បាប់ដដែលលើទាំង ២
+            // ⛔ ទ្វារសរសេរធុងសំរាមតែមួយ ៖ slot create-if-absent `claimCleanupTrashSlot()`
             ok(name + ' ៖ ⛔ គ្មាន `dbOp(` លើការសរសេរធុងសំរាម',
-                !/dbOp\(\s*(?:retryAsync|notifyIfSlow|saveSingleDeletedItemToFirebase|claimCleanupTrashSlot)/.test(body));
+                !/dbOp\(\s*(?:retryAsync|notifyIfSlow|claimCleanupTrashSlot)/.test(body));
             ok(name + ' ៖ ជាន់អប្បបរមា — ការសរសេរធុងសំរាមមានពិត',
-                /(?:saveSingleDeletedItemToFirebase|claimCleanupTrashSlot)\s*\(/.test(body), body.length);
+                /claimCleanupTrashSlot\s*\(/.test(body), body.length);
         });
     }
 

@@ -7,12 +7,12 @@ import { elapsedSince } from '../core/elapsed';
 import { scanConfirmedBarcodes, scanPendingSlot } from './scan-protocol';
 import { barcodeEntriesOf } from './barcode';
 import { statsMoney } from './ledger';
-import { admitPickupKeysClosedAgain, applyPickupMarksInMemory, capturePickupContext, commitPickupMarks, markPickupBarcodes, pickupAddClockNow, pickupBarcodeKey, pickupCopyMarks, pickupKeyAddedSince, pickupTruthMarks, readPickupTruthViews } from './pickup';
+import { admitPickupKeysClosedAgain, applyPickupMarksInMemory, capturePickupContext, commitPickupMarks, markPickupBarcodes, notePickupIntentOwes, pickupAddClockNow, pickupBarcodeKey, pickupCopyMarks, pickupKeyAddedSince, pickupKeysReleased, pickupTruthMarks, readPickupTruthViews } from './pickup';
 import { armLateWrite, dbOp, dbOpStalled } from '../services/network';
 import { txReadServerValue, txRestUrl } from '../services/tx-outcome';
 import { tellMoneyOutcome } from '../core/app-calls';
 import type { ParcelBarcode, ParcelRow } from './parcel';
-import type { CollectedAmount, CollectedAmountView, CollectedMark, CollectedMarkBatch, PickupApplied, PickupMark } from './statistics';
+import type { CollectedAmount, CollectedAmountView, CollectedMark, CollectedMarkBatch, PickupApplied, PickupContext, PickupMark } from './statistics';
 import type { BackendSnapshot } from '../services/backend-types';
 import { dbListenerViewIsStale } from '../services/listener-health';
 import { quietFailure } from '../core/quiet';
@@ -393,7 +393,7 @@ export function reapplyPickupMarks(applied: PickupApplied | null | undefined, ma
         const requested = new Set(excluded.map((p) => p.key));
         const written = next.length ? markPickupBarcodes(day, next, onlyExisting, applied?.context) : null;
         const resolved = revertPickupMarks({ scanDate: day, existingOnly: onlyExisting, previous: excluded, context: applied?.context,
-            commit: Promise.all([applied && applied.commit, written && written.commit]), marks: ((applied && applied.marks) || []).filter((m) => m && requested.has(m.key)) }, null, true);
+            commit: Promise.all([applied && applied.commit, written && written.commit]), marks: ((applied && applied.marks) || []).filter((m) => m && requested.has(m.key)) });
         if (!resolved) throw new TypeError('PICKUP_REVERT_DAY_MISSING');
         const commit = Promise.all([resolved.commit, written ? written.commit : true]).then(([truth, saved]) => (truth === true && saved === true ? true : null));
         return { scanDate: day, marks: next, context: applied?.context, previous: written ? written.previous : [], changed: !!(written && written.changed), commit, excludedReverted: true, ...(onlyExisting ? { existingOnly: true } : {}) };
@@ -450,7 +450,10 @@ export function healPickupKeysLeftRow(itemId: string | undefined, applied: Picku
             const settled = differs.every((m) => m.closed || truth.has(m.key)) ? true : null;
             if (!repair.length) return settled;
             const back = repair.filter((m) => m.closed), drop = repair.filter((m) => !m.closed);
-            if (back.length) admitPickupKeysClosedAgain(fence.intent, back.map((m) => m.key), history, views.trash);
+            if (back.length) {
+                admitPickupKeysClosedAgain(fence.intent, back.map((m) => m.key), history, views.trash);
+                notePickupIntentOwes(fence.intent);
+            }
             if (drop.length) applyPickupMarksInMemory(healDay, drop, existingOnly);
             if (await commitPickupMarks(healDay, repair, existingOnly, true, keep, fence, true, existingOnly) === true) return settled;
         }
@@ -459,38 +462,33 @@ export function healPickupKeysLeftRow(itemId: string | undefined, applied: Picku
     return { ...applied, commit, pickupCommit: written.some((m) => m.closed) ? applied.commit : commit };
 }
 
-export function revertPickupMarks(applied: PickupApplied | null | undefined, truthMarks?: PickupMark[] | null, refreshFromServer = false): PickupApplied | null {
+export function revertPickupMarks(applied: PickupApplied | null | undefined): PickupApplied | null {
     if (!applied || !applied.scanDate || !applied.previous || !applied.previous.length) return null;
-    const previous = applied.previous, scanDate = applied.scanDate;
-    if (refreshFromServer) {
-        const rollbackDb = firebaseState.db;
-        const rollbackGeneration = firebaseState.authGeneration;
-        const commit = Promise.resolve(applied.context).then(async (owner) => {
-            if (!owner) return null;
-            await dbOp(Promise.resolve(applied.commit)).catch(() => null);
-            const fence = await capturePickupContext(scanDate, owner);
-            const views = await readPickupTruthViews();
-            if (rollbackDb !== firebaseState.db || rollbackGeneration !== firebaseState.authGeneration) return null;
-            const marks = pickupTruthMarks(applied.scanDate, previous.map((mark) => mark.key), views.history, views.trash);
-            const opened = new Set((applied.marks || []).filter((mark) => !mark.closed).map((mark) => mark.key));
-            admitPickupKeysClosedAgain(fence.intent, marks.filter((mark) => mark.closed && opened.has(mark.key)).map((mark) => mark.key), views.history, views.trash);
-            const reverted = revertPickupMarks({ ...applied, context: fence, compareRevision: true }, marks);
-            return reverted ? reverted.commit : null;
-        }).catch(() => null);
-        return Object.assign({}, applied, { commit, pickupCommit: undefined, marks: undefined, reverted: true });
-    }
-    const truth = new Map<string, PickupMark>();
-    (Array.isArray(truthMarks) ? truthMarks : []).forEach((mark) => { if (mark && mark.key) truth.set(mark.key, mark); });
-    const marks = previous.map((p) => {
-        if (p.unknown === true) {
-            const found = truth.get(p.key);
-            return found ? { key: p.key, phoneKey: found.phoneKey, closed: !!found.closed } : null;
-        }
-        const current = truth.get(p.key) || p;
-        return { key: p.key, phoneKey: current.phoneKey, closed: !!current.closed };
-    }).filter((mark): mark is PickupMark => Boolean(mark));
-    if (!marks.length) return Object.assign({}, applied, { commit: Promise.resolve(null), pickupCommit: undefined, marks: undefined, reverted: true });
-    applyPickupMarksInMemory(applied.scanDate, marks, applied.existingOnly === true);
-    const commit = commitPickupMarks(applied.scanDate, marks, applied.existingOnly === true, false, undefined, applied.context, applied.compareRevision === true);
-    return Object.assign({}, applied, { commit: commit, pickupCommit: undefined, marks: undefined, reverted: true });
+    const scanDate = applied.scanDate, keys = applied.previous.map((mark) => mark.key), existingOnly = applied.existingOnly === true;
+    const written = new Map((applied.marks || []).map((mark): [string, PickupMark] => [mark.key, mark]));
+    const rollbackDb = firebaseState.db;
+    const rollbackGeneration = firebaseState.authGeneration;
+    const commit = Promise.resolve(applied.context).then(async (owner) => {
+        if (!owner) return null;
+        await dbOp(Promise.resolve(applied.commit)).catch(() => null);
+        const fence = await capturePickupContext(scanDate, owner);
+        const views = await readPickupTruthViews();
+        const marks = pickupTruthMarks(scanDate, keys, views.history, views.trash);
+        admitPickupKeysClosedAgain(fence.intent, marks.filter((mark) => mark.closed && written.get(mark.key)?.closed === false).map((mark) => mark.key), views.history, views.trash);
+        const counted = (context: PickupContext, key: string) => Object.prototype.hasOwnProperty.call(context.present, key);
+        const nowhere = keys.filter((key) => !marks.some((mark) => mark.key === key)), atStake = nowhere.filter((key) => counted(owner, key));
+        const changedHere = atStake.filter((key) => {
+            const mark = written.get(key);
+            return !!mark && (mark.closed ? counted(fence, key) && fence.present[key] === mark.phoneKey : !counted(fence, key));
+        });
+        const ended = await pickupKeysReleased(changedHere, fence);
+        if (rollbackDb !== firebaseState.db || rollbackGeneration !== firebaseState.authGeneration) return null;
+        const undone = changedHere.filter((key) => !ended.includes(key));
+        marks.push(...undone.map((key) => ({ key, phoneKey: owner.present[key], closed: true })));
+        applyPickupMarksInMemory(scanDate, [...marks, ...nowhere.filter((key) => !undone.includes(key))
+            .map((key) => ({ key, phoneKey: counted(fence, key) ? fence.present[key] : null, closed: counted(fence, key) }))], existingOnly);
+        const saved = marks.length ? await commitPickupMarks(scanDate, marks, existingOnly, false, undefined, fence, true) : true;
+        return undone.length === atStake.length ? saved : null;
+    }).catch(() => null);
+    return { ...applied, commit, pickupCommit: undefined, marks: undefined, reverted: true };
 }

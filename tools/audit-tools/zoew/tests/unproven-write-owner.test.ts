@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { journaled, realWrites, unprovenWriteOwner, type RealWrite } from './helpers/unproven-writes';
 import { BIRTH } from './helpers/scan-operation-bench';
+import { ledgerEventToken } from '../../../../ZoeW/src/domain/ledger';
 import { plainSource } from './helpers/plain-source';
 
 /**
@@ -14,7 +15,7 @@ import { plainSource } from './helpers/plain-source';
  */
 const OWNERS: Record<string, string> = {
     collected: 'collected', collectedDays: 'collected', rate: 'rate', sweep: 'sweep', evidence: 'evidence', rowClaims: 'evidence',
-    binRow: 'cleanup', cleanupMonth: 'cleanup', cleanupDay: 'cleanup', cleanupDayUndo: 'cleanup', cleanupMonthUndo: 'cleanup',
+    binRow: 'cleanup', cleanupMonth: 'cleanup', cleanupDay: 'cleanup',
     purge: 'purge', purgeLarge: 'purge', scanAdmit: 'scan', scanCancel: 'scan', scanFinal: 'scan', price: 'price', restore: 'restore', restoreDrop: 'restore', clear: 'clear',
     historyRow: '', statsAdjust: '', statsBoth: ''
 };
@@ -115,13 +116,21 @@ it('ការលុបចេញពីធុងសំរាម ៖ ក្រុ�
     expect(unprovenWriteOwner([{ k: 'set', p: [BIN, 'row_g'], v: null }, ...old])).toBe('purge');
 });
 
+it.each(['cleanupMonth', 'cleanupDay'])('ការដាក់លុយវិញដែលកំណែ ≤ 2.50.329 ទុកកណ្តាលទី (%s) ➜ journal សម្អាតសម្រេច មិនចាក់សោទូរស័ព្ទ', async (name) => {
+    const [{ ops, intent }] = await journaled('firebase', writes[name]);
+    const token = ledgerEventToken(intent.trashId, intent.at, 'u'), rows = JSON.parse(JSON.stringify(ops));
+    (intent.bucket === 'daily' ? rows[0].v : rows[0].v[intent.key]).op = token;
+    expect(unprovenWriteOwner(rows, { ...intent, mode: 'undo', token })).toBe('cleanup');
+    expect(unprovenWriteOwner(rows, { ...intent, mode: 'undo', token: ledgerEventToken('other', intent.at, 'u') })).toBe('');
+});
+
 it('ប្រតិបត្តិការ ledger ៖ មានអ្នកសម្រេចតែពេលឈ្មោះព្រឹត្តិការណ៍ ធុង និង token ត្រូវគ្នាទាំងអស់', async () => {
-    for (const name of ['cleanupMonth', 'cleanupDay', 'cleanupDayUndo', 'cleanupMonthUndo']) {
+    for (const name of ['cleanupMonth', 'cleanupDay']) {
         const [{ ops, intent }] = await journaled('firebase', writes[name]);
         const token = (value: any) => { const next = JSON.parse(JSON.stringify(ops)); const record = intent.bucket === 'daily' ? next[0].v : next[0].v[intent.key]; record.op = value; return next; };
         expect(unprovenWriteOwner(ops, intent), name).toBe('cleanup');
         expect(unprovenWriteOwner(ops), name + ' គ្មាន intent').toBe('');
-        for (const change of [{ trashId: 'other' }, { at: intent.at + 1 }, { kind: 'revenue-delta' }, { mode: intent.mode === 'undo' ? 'deduct' : 'undo' }, { token: 'op_kd00000000000000' }, { bucket: intent.bucket === 'daily' ? 'monthly' : 'daily' }, { bucket: 'yearly' }])
+        for (const change of [{ trashId: 'other' }, { at: intent.at + 1 }, { kind: 'revenue-delta' }, { token: ledgerEventToken(intent.trashId, intent.at, 'u') }, { token: 'op_kd00000000000000' }, { bucket: intent.bucket === 'daily' ? 'monthly' : 'daily' }, { bucket: 'yearly' }])
             expect(unprovenWriteOwner(ops, { ...intent, ...change }), name + ' ' + JSON.stringify(change)).toBe('');
         expect(unprovenWriteOwner(token('op_kd00000000000000'), intent), name + ' token ក្នុងកំណត់ត្រា').toBe('');
         expect(unprovenWriteOwner([...ops, ...ops], intent), name + ' op ២').toBe('');
@@ -142,7 +151,7 @@ const SITES: Record<string, string[]> = {
     'domain/registry.ts#releaseRegistryKeys': ['legacy'],
     'features/clear-history.ts#finalizeClaimedHistoryClear': ['clear'], 'features/exchange-rate.ts#saveExchangeRate': ['rate'],
     'features/restore.ts#finalizeClaimedRestore': ['restore', 'restoreDrop'],
-    'services/evidence-retention.ts#retireEvidence': ['evidence'], 'services/history-write.ts#saveSingleDeletedItemToFirebase': ['binRow'],
+    'services/evidence-retention.ts#retireEvidence': ['evidence'],
     'services/history-write.ts#saveSingleHistoryItemToFirebase': ['historyRow'], 'services/manual-adjust.ts#commitManualAdjustment': ['statsBoth'],
     'services/native-write-recovery.ts#createNativeWriteRecovery': ['transport'],
     'services/price-operation.ts#commitPriceOperation': ['price'], 'services/registry-purge.ts#purgeTrashWithRegistry': ['purge', 'purgeLarge'],
@@ -171,5 +180,5 @@ it('កន្លែងសរសេរគ្រប់កន្លែងក្ន�
     expect([...found].sort()).toEqual(Object.keys(SITES).sort());
     const samples = Object.values(SITES).flat().filter(name => name !== 'transport' && name !== 'legacy');
     expect(samples.every(name => name in OWNERS)).toBe(true);
-    expect(Object.keys(OWNERS).filter(name => !samples.includes(name)).sort()).toEqual(['cleanupDay', 'cleanupDayUndo', 'cleanupMonth', 'cleanupMonthUndo', 'statsAdjust']);
+    expect(Object.keys(OWNERS).filter(name => !samples.includes(name)).sort()).toEqual(['binRow', 'cleanupDay', 'cleanupMonth', 'statsAdjust']);
 });

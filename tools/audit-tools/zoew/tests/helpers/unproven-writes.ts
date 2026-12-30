@@ -12,7 +12,7 @@ import { finalizeClaimedHistoryClear } from '../../../../../ZoeW/src/features/cl
 import { saveExchangeRate } from '../../../../../ZoeW/src/features/exchange-rate';
 import { finalizeClaimedRestore } from '../../../../../ZoeW/src/features/restore';
 import { runEvidenceRetentionSweep, evidenceSweep } from '../../../../../ZoeW/src/services/evidence-retention';
-import { saveSingleDeletedItemToFirebase, saveSingleHistoryItemToFirebase } from '../../../../../ZoeW/src/services/history-write';
+import { saveSingleHistoryItemToFirebase } from '../../../../../ZoeW/src/services/history-write';
 import { commitManualAdjustment } from '../../../../../ZoeW/src/services/manual-adjust';
 import { createNativeWriteRecovery, nativeWriteRecoveryState } from '../../../../../ZoeW/src/services/native-write-recovery';
 import { commitPriceOperation } from '../../../../../ZoeW/src/services/price-operation';
@@ -78,7 +78,8 @@ export async function realWrites(): Promise<Record<string, RealWrite>> {
         await take('sweep', () => markZtoShopSweep(BIRTH));
 
         await take('historyRow', () => saveSingleHistoryItemToFirebase(parcel('row_h')));
-        await take('binRow', () => saveSingleDeletedItemToFirebase(binRow('row_b')));
+        // ⛔ ទម្រង់ដែលតែកំណែ ≤ 2.50.329 សរសេរ (ច្បាប់ចម្លងធុងសំរាមទាំងជួរ) ៖ ទូរស័ព្ទដែល update កណ្តាលការងារនៅមានវា
+        out.binRow = { method: 'update', path: T, value: { row_b: binRow('row_b') } };
 
         const handle = bench.start();
         await take('scanAdmit', () => claimScanOperation(handle, CODE), updates);
@@ -105,10 +106,8 @@ export async function realWrites(): Promise<Record<string, RealWrite>> {
         await take('restoreDrop', () => finalizeClaimedRestore('row_e', 'restore-token', 'row_e_t', [], null, null, true, receipt('row_e')), updates);
 
         const amounts = { cod: 5, dod: 1, count: 1 }, at = BIRTH - 5000;
-        await take('cleanupMonth', () => commitLedgerEventStep('monthly', DAY, 'row_l', at, 'deduct', amounts, null));
-        await take('cleanupDay', () => commitLedgerEventStep('daily', DAY, 'row_l', at, 'deduct', amounts, null));
-        await take('cleanupDayUndo', () => commitLedgerEventStep('daily', DAY, 'row_l', at, 'undo', null, []));
-        await take('cleanupMonthUndo', () => commitLedgerEventStep('monthly', DAY, 'row_l', at, 'undo', amounts, null));
+        await take('cleanupMonth', () => commitLedgerEventStep('monthly', DAY, 'row_l', at, amounts, null));
+        await take('cleanupDay', () => commitLedgerEventStep('daily', DAY, 'row_l', at, amounts, null));
         await take('statsAdjust', () => commitDailyRevenueDelta(DAY, 3, 0, 1, null));
         await take('statsBoth', () => commitManualAdjustment(DAY, 3, 0, 1, true));
 

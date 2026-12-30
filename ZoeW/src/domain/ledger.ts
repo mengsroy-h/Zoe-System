@@ -14,7 +14,7 @@ type LedgerRing = Record<string, number>;
 type LedgerTokens = readonly string[] | null | undefined;
 type LedgerWitness = 'applied' | 'not-applied' | null;
 export type LedgerAmounts = { cod?: LedgerValue; dod?: LedgerValue; count?: LedgerValue };
-type LedgerDeductionView = LedgerAmounts & { at?: unknown; back?: unknown; undo?: unknown };
+type LedgerDeductionView = LedgerAmounts & { at?: unknown; back?: unknown };
 type LedgerApplied = LedgerDelta & { memoryCompensated?: boolean };
 type OperationCurrent = () => boolean;
 type LedgerCompanionItem = { barcodes?: unknown };
@@ -55,18 +55,15 @@ export interface LedgerJournalIntent {
     companion?: LedgerCompanion;
     trashId?: string;
     at?: number;
-    mode?: string;
     amounts?: LedgerAmounts | null;
     prior?: LedgerTokens;
-    deductionPrior?: LedgerTokens;
 }
 
 type LedgerSendIntent = Omit<LedgerJournalIntent, 'token' | 'keyed'>;
 
-type LedgerApplyDecision = { state: 'apply'; sign: 1 | -1; entry?: LedgerDeduction };
-type LedgerSettledDecision = { state: 'already' | 'restored' | 'absent' | 'unknown'; entry?: LedgerDeduction; undo?: boolean; trimmed?: boolean };
-type LedgerAppliedStep = { state: 'applied'; before: LedgerTotals; after: LedgerTotals; entry: LedgerDeductionInput | null };
-export type LedgerStepVerdict = LedgerSettledDecision | LedgerAppliedStep | { state: 'failed' | 'stale' | 'unknown'; entry?: undefined };
+type LedgerDecision = { state: 'apply' | 'already' | 'restored' | 'unknown'; entry?: LedgerDeduction; trimmed?: boolean };
+type LedgerAppliedStep = { state: 'applied'; before: LedgerTotals; after: LedgerTotals };
+export type LedgerStepVerdict = LedgerDecision | LedgerAppliedStep | { state: 'failed' | 'stale' };
 
 interface LedgerEventProof {
     token: string;
@@ -278,7 +275,7 @@ export function ledgerJournalWitness(value: unknown, prior: unknown, intent: Led
     const record = ledgerJournalRecord(value, intent);
     if (intent.kind === 'ledger-event') {
         const entry = ledgerDedOf(record, intent.trashId);
-        if (entry && entry.at === intent.at && (intent.mode !== 'undo' || entry.back && entry.undo)) return 'applied';
+        if (entry && entry.at === intent.at) return 'applied';
     }
     return ledgerOpWitness(record, ledgerJournalRecord(prior, intent), intent.token);
 }
@@ -294,25 +291,19 @@ export function ledgerJournalUpdate(value: unknown, intent: LedgerJournalIntent)
     const months: LedgerMap = !daily && value && typeof value === 'object' ? value : {};
     const record = daily ? value as LedgerRecord : months[intent.key] || null;
     const ring = ledgerOpRing(record, intent.token);
-    let cod = intent.cod; let dod = intent.dod; let count = intent.count; let undone: LedgerDeduction | undefined;
+    let cod = intent.cod; let dod = intent.dod; let count = intent.count;
     if (intent.kind === 'ledger-event') {
-        const decision = ledgerEventDecision(daily, intent.mode, record, intent.trashId, intent.at, intent.prior, intent.deductionPrior);
-        if (decision.state !== 'apply') return;
-        const size = intent.mode === 'undo' && decision.entry ? decision.entry : intent.amounts;
+        if (intent.token !== ledgerEventToken(intent.trashId, intent.at, 'd') || ledgerEventDecision(record, intent.trashId, intent.at, intent.prior).state !== 'apply') return;
+        const size = intent.amounts;
         if (!size) throw new TypeError('LEDGER_AMOUNTS_MISSING');
-        undone = decision.entry;
-        cod = decision.sign * ledgerNumber(size.cod); dod = decision.sign * ledgerNumber(size.dod); count = decision.sign * ledgerNumber(size.count);
+        cod = -ledgerNumber(size.cod); dod = -ledgerNumber(size.dod); count = -ledgerNumber(size.count);
     }
     const before = ledgerTotalsOf(record);
     const after = ledgerDeltaWithClamp(before, cod, dod, count, daily ? 'Daily' : 'Monthly', intent.key);
     let next: LedgerBucketView = ledgerCarryDed(record, after);
     if (intent.kind === 'ledger-event' && intent.keyed) {
         const applied = ledgerAppliedDelta(before, after);
-        if (intent.mode === 'undo' && !undone) throw new TypeError('LEDGER_UNDO_ENTRY_MISSING');
-        const entry = intent.mode === 'undo' && undone
-            ? { at: must(intent.at, 'event time'), cod: undone.cod, dod: undone.dod, count: undone.count, back: true, undo: true }
-            : { at: must(intent.at, 'event time'), cod: -applied.cod, dod: -applied.dod, count: -applied.count };
-        next = { ...next, ded: { ...(next.ded || {}), [must(intent.trashId, 'trash id')]: ledgerDedValue(entry) } };
+        next = { ...next, ded: { ...(next.ded || {}), [must(intent.trashId, 'trash id')]: ledgerDedValue({ at: must(intent.at, 'event time'), cod: -applied.cod, dod: -applied.dod, count: -applied.count }) } };
     }
     const tagged = ledgerTagged(next, intent.token, ring);
     if (daily) return tagged;
@@ -355,9 +346,9 @@ export function ledgerReceiptsStand(record: LedgerRecord) {
     if (tokens.length < LEDGER_OP_RING_MAX) return false;
     const receipts = Object.keys(record?.ded && typeof record.ded === 'object' ? record.ded : {}).flatMap((trashId) => {
         const entry = ledgerDedOf(record, trashId);
-        return entry ? [ledgerEventToken(trashId, entry.at, 'd'), ledgerEventToken(trashId, entry.at, 'u')] : [];
+        return entry ? [ledgerEventToken(trashId, entry.at, 'd')] : [];
     });
-    return tokens.every((token) => !/^op_k[du][0-9a-z]{14}$/.test(token) || receipts.includes(token))
+    return tokens.every((token) => !/^op_kd[0-9a-z]{14}$/.test(token) || receipts.includes(token))
         && (receipts.length > 0 || tokens.every((token) => /^op_m[0-9a-f]{32}$/.test(token)));
 }
 
@@ -370,15 +361,13 @@ export function ledgerDedOf(record: LedgerRecord, trashId: unknown): LedgerDeduc
         cod: Math.max(0, ledgerNumber(entry.cod)),
         dod: Math.max(0, ledgerNumber(entry.dod)),
         count: Math.max(0, ledgerNumber(entry.count)),
-        back: entry.back === true,
-        undo: entry.undo === true
+        back: entry.back === true
     };
 }
 
 export function ledgerDedValue(entry: LedgerDeductionInput): LedgerDeductionRecord {
     const value: LedgerDeductionRecord = { at: entry.at, cod: entry.cod, dod: entry.dod, count: entry.count };
     if (entry.back) value.back = true;
-    if (entry.undo) value.undo = true;
     return value;
 }
 
@@ -423,38 +412,18 @@ export function ledgerMirrorStep(map: LedgerMap | null | undefined, key: string,
     applyLedgerBucketDelta(map, key, delta.cod, delta.dod, delta.count);
 }
 
-export function ledgerEventDecision(daily: boolean, mode: string | undefined, record: LedgerRecord, trashId: unknown, at: number | undefined, prior: LedgerTokens, deductionPrior: LedgerTokens): LedgerApplyDecision | LedgerSettledDecision {
-    const tokenD = ledgerEventToken(trashId, at, 'd');
-    const tokenU = ledgerEventToken(trashId, at, 'u');
+export function ledgerEventDecision(record: LedgerRecord, trashId: unknown, at: number | undefined, prior: LedgerTokens): LedgerDecision {
     const entry = ledgerDedOf(record, trashId);
-    const same = !!entry && entry.at === at;
-    const untouchedSince = (tokens: LedgerTokens) => ledgerPriorSeen(record, tokens)
-        || Array.isArray(tokens) && tokens.length > 0 && !(entry && entry.at > Number(at)) && ledgerReceiptsStand(record);
-    if (mode !== 'undo') {
-        if (same) return { state: entry.back ? 'restored' : 'already', entry };
-        if (ledgerTokenSeen(record, tokenD)) return { state: 'already' };
-        if (prior && !untouchedSince(prior)) return { state: 'unknown' };
-        return { state: 'apply', sign: -1 };
-    }
-    if (same && entry.back) return { state: 'already', undo: entry.undo, entry };
-    if (same) return { state: 'apply', sign: 1, entry };
-    if (daily) {
-        if (ledgerTokenSeen(record, tokenU)) return { state: 'already', undo: true };
-        if (ledgerTokenSeen(record, tokenD)) return { state: 'unknown' };
-        return { state: untouchedSince(prior) ? 'absent' : 'unknown' };
-    }
-    if (ledgerTokenSeen(record, tokenU)) return { state: 'already' };
-    if (prior && !untouchedSince(prior)) return { state: 'unknown' };
-    if (deductionPrior && !ledgerTokenSeen(record, tokenD)) return { state: untouchedSince(deductionPrior) ? 'absent' : 'unknown' };
-    return { state: 'unknown' };
+    if (entry && entry.at === at) return { state: entry.back ? 'restored' : 'already', entry };
+    if (ledgerTokenSeen(record, ledgerEventToken(trashId, at, 'd'))) return { state: 'already' };
+    if (prior && !ledgerPriorSeen(record, prior) && !(prior.length && !(entry && entry.at > Number(at)) && ledgerReceiptsStand(record))) return { state: 'unknown' };
+    return { state: 'apply' };
 }
 
-export function commitLedgerEventStep(bucket: string, scanDateStr: string, trashId: string, at: number, mode: string, amounts: LedgerAmounts | null, prior: LedgerTokens,
-    deductionPrior?: LedgerTokens): Promise<LedgerStepVerdict> {
+export function commitLedgerEventStep(bucket: string, scanDateStr: string, trashId: string, at: number, amounts: LedgerAmounts, prior: LedgerTokens): Promise<LedgerStepVerdict> {
     const daily = bucket === 'daily';
-    const undo = mode === 'undo';
     const ymKey = String(scanDateStr).substring(0, 7);
-    const token = ledgerEventToken(trashId, at, undo ? 'u' : 'd');
+    const token = ledgerEventToken(trashId, at, 'd');
     const root = daily ? firebaseState.dbRefDailyRevenue : firebaseState.dbRefMonthlyRevenue;
     if (!firebaseState.fb || !firebaseState.db || !root) {
         return Promise.resolve({ state: 'failed' });
@@ -474,28 +443,18 @@ export function commitLedgerEventStep(bucket: string, scanDateStr: string, trash
             verdict = { state: 'already', trimmed: true };
             return undefined;
         }
-        const decision = ledgerEventDecision(daily, mode, record, trashId, at, prior, deductionPrior);
+        const decision = ledgerEventDecision(record, trashId, at, prior);
         if (decision.state !== 'apply') {
             verdict = decision;
             return undefined;
         }
-        const size = undo && decision.entry ? decision.entry : amounts;
-        if (!size) throw new TypeError('LEDGER_AMOUNTS_MISSING');
-        const sign = decision.sign;
         const before = ledgerTotalsOf(record);
-        const after = ledgerDeltaWithClamp(before, sign * ledgerNumber(size.cod), sign * ledgerNumber(size.dod), sign * ledgerNumber(size.count),
+        const after = ledgerDeltaWithClamp(before, -ledgerNumber(amounts.cod), -ledgerNumber(amounts.dod), -ledgerNumber(amounts.count),
             daily ? 'Daily' : 'Monthly', daily ? scanDateStr : ymKey);
         const applied = ledgerAppliedDelta(before, after);
         let next: LedgerBucketView = ledgerCarryDed(record, after);
-        let entry: LedgerDeductionInput | null = decision.entry || null;
-        if (keyed) {
-            if (undo && !decision.entry) throw new TypeError('LEDGER_UNDO_ENTRY_MISSING');
-            entry = undo && decision.entry
-                ? { at, cod: decision.entry.cod, dod: decision.entry.dod, count: decision.entry.count, back: true, undo: true }
-                : { at, cod: -applied.cod, dod: -applied.dod, count: -applied.count };
-            next = { ...next, ded: { ...(next.ded || {}), [trashId]: ledgerDedValue(entry) } };
-        }
-        verdict = { state: 'applied', before, after, entry };
+        if (keyed) next = { ...next, ded: { ...(next.ded || {}), [trashId]: ledgerDedValue({ at, cod: -applied.cod, dod: -applied.dod, count: -applied.count }) } };
+        verdict = { state: 'applied', before, after };
         const tagged = ledgerTagged(next, token, ring);
         if (daily) return tagged;
         months[ymKey] = tagged;
@@ -503,10 +462,10 @@ export function commitLedgerEventStep(bucket: string, scanDateStr: string, trash
     };
     const witness = (server: LedgerRecord, prior2: LedgerRecord): LedgerWitness => {
         const entry = ledgerDedOf(server, trashId);
-        if (entry && entry.at === at && (!undo || (entry.back && entry.undo))) return 'applied';
+        if (entry && entry.at === at) return 'applied';
         return ledgerOpWitness(server, prior2, token);
     };
-    return runLedgerTransaction(ref, update, 3, recordOf, { token, witness, requireReceipt: true }, { kind: 'ledger-event', bucket, key: daily ? scanDateStr : ymKey, trashId, at, mode, amounts, prior, deductionPrior }).then((result) => {
+    return runLedgerTransaction(ref, update, 3, recordOf, { token, witness, requireReceipt: true }, { kind: 'ledger-event', bucket, key: daily ? scanDateStr : ymKey, trashId, at, amounts, prior }).then((result) => {
         if (!current()) return { state: 'stale' };
         if (!verdict) return { state: 'failed' };
         if (verdict.state !== 'applied') return verdict;

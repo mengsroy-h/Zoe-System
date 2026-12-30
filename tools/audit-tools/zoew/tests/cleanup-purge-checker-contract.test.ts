@@ -41,6 +41,8 @@ it.each([
     ['callback ត្រូវបានរំលង', 'purgeTrashWithRegistry(candidate.source, candidateCurrent)', 'purgeTrashWithRegistry(candidate.source)'],
     ['source មិនមែនធាតុដើម', 'purgeTrashWithRegistry(candidate.source, candidateCurrent)', 'purgeTrashWithRegistry({}, candidateCurrent)'],
     ['ការហៅលើកទី២បាត់ callback', 'settled = await purgeTrashWithRegistry(candidate.source, candidateCurrent)', 'settled = await purgeTrashWithRegistry(candidate.source, () => true)'],
+    ['ជំហានកែ «យករួច» មុនលុបចោល បាត់', 'await settlePickupBeforeMove(candidate.source, candidateCurrent)', 'true'],
+    ['ជំហានកែ «យករួច» បាត់ម្ចាស់ដើម', 'settlePickupBeforeMove(candidate.source, candidateCurrent)', 'settlePickupBeforeMove(candidate.source, current)'],
     ['ព្រំអាយុស្មើគ្នាត្រូវបានទទួល', '> trashRetentionMs(candidate.source)', '>= trashRetentionMs(candidate.source)']
 ])('ទិសផ្ទុយ៖ %s', async (_label, before, after) => {
     expect(purgeBody).toContain(before);

@@ -497,7 +497,7 @@ it('⛔ mirror បដិសេធជាប់រហូត ➜ ប្រាក់
     expect(revenueDay()).toEqual([96, 9, 9]);
 });
 
-it.each(['delete', 'pickup'])('⛔ journal «ដក» ចាស់ (flip)៖ source បាត់គ្មាន receipt ហើយ copy បិទនៅធុងសំរាម «%s» ➜ mirror នៅដដែល និង journal នៅ HOLD', async (reason) => {
+it.each(['delete', 'pickup'])('⛔ journal «ដក» ចាស់ (flip)៖ source បាត់គ្មាន receipt ហើយ copy បិទនៅធុងសំរាម «%s» ➜ mirror នៅដដែល · ប្រាក់មិនប៉ះ · journal ចប់', async (reason) => {
     seedItem('x1', ['MX1X0001', 'MX1X0002'], ['MX1X0001']);
     seedRevenue();
     loadViewsFromServer();
@@ -527,7 +527,7 @@ it.each(['delete', 'pickup'])('⛔ journal «ដក» ចាស់ (flip)៖ sou
     const beforeRevenue = revenueDay();
     await resumeDoors();
     expect(actualMirror(), 'journal ចាស់មិនលុប mark របស់វដ្តថ្មី').toEqual(expectedMirror());
-    expect(cleanupJournal().map(entry => entry.stage)).toEqual(['flip']);
+    expect(cleanupJournal(), 'copy របស់យើងលែងមាន ហើយកញ្ចប់រស់នៅកន្លែងផ្សេង ➜ គ្មានអ្វីត្រូវធ្វើទៀត').toEqual([]);
     expect(revenueDay()).toEqual(beforeRevenue);
 });
 

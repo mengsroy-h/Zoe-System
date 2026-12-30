@@ -106,8 +106,8 @@ const MUTATIONS = [
     {
         // ⛔ ថ្នាក់ ៖ ការដកវិញលែងស្តារ **ស្ថានភាពដើម** ➜ ការដកវិញក្លាយជា no-op។
         name: 'ស្ថិតិយក ៖ ការដកវិញមិនស្តារស្ថានភាពដើម',
-        from: '        const current = truth.get(p.key) || p;',
-        to: '        const current = (applied.marks || []).find((mark) => mark.key === p.key) || p;'
+        from: '            const marks = pickupTruthMarks(scanDate, keys, views.history, views.trash);',
+        to: '            const marks = pickupTruthMarks(scanDate, keys, views.history, views.trash).map((mark) => ({ ...mark, ...(applied.marks || []).find((own) => own.key === mark.key) }));'
     },
     {
         name: 'transaction ដែលបដិសេធ `disconnect` ចាត់ទុកជា «មិនបានអនុវត្ត» (wrapper បិទ ➜ ដកលុយ ២ ដង)',
@@ -147,17 +147,17 @@ const MUTATIONS = [
     },
     {
         name: 'ការដកមានសោ ៖ token ការដកក្នុង ring លែងជាភស្តុតាង «រួចហើយ» (KC-15 ៖ ការស្តារដកខែលើកទី ២)',
-        from: "            if (ledgerTokenSeen(record, tokenD)) return { state: 'already' };",
+        from: "        if (ledgerTokenSeen(record, ledgerEventToken(trashId, at, 'd'))) return { state: 'already' };",
         to: ''
     },
     {
         name: 'ការដកមានសោ ៖ សោ `ded/<trashId>` ក្នុង ledger ថ្ងៃលែងជាភស្តុតាង (token ត្រូវរុញចេញ ➜ «unverified» មិន flip)',
-        from: "            if (same) return { state: entry.back ? 'restored' : 'already', entry };",
+        from: "        if (entry && entry.at === at) return { state: entry.back ? 'restored' : 'already', entry };",
         to: ''
     },
     {
         name: 'ការដកមានសោ ៖ ការរត់ម្តងទៀតមិនទាមទារ token មុនការដក (គ្មានភស្តុតាង ➜ ដកលើកទី ២)',
-        from: "            if (prior && !untouchedSince(prior)) return { state: 'unknown' };",
+        from: "        if (prior && !ledgerPriorSeen(record, prior) && !(prior.length && !(entry && entry.at > Number(at)) && ledgerReceiptsStand(record))) return { state: 'unknown' };",
         to: ''
     },
     {
@@ -167,13 +167,13 @@ const MUTATIONS = [
     },
     {
         name: 'ការដកមានសោ ៖ token មានសោដែលគ្មានបង្កាន់ដៃក្នុង `ded` លែងរារាំងការដកម្តងទៀត (A967)',
-        from: '!/^op_k[du][0-9a-z]{14}$/.test(token) || receipts.includes(token))',
+        from: '!/^op_kd[0-9a-z]{14}$/.test(token) || receipts.includes(token))',
         to: 'true)'
     },
     {
         name: 'ការដកមានសោ ៖ ring ពេញដោយការស្កេនថ្មី ➜ ការដកដែលដាច់កណ្តាលមិនដែលត្រូវបញ្ចប់ (A967 ៖ លុយលើសជារៀងរហូត)',
-        from: ' && !(entry && entry.at > Number(at)) && ledgerReceiptsStand(record);',
-        to: ' && false;'
+        from: ' && !(prior.length && !(entry && entry.at > Number(at)) && ledgerReceiptsStand(record))',
+        to: ''
     },
     {
         name: 'ការដកវិញត្រូវដកចេញទាំងស្រុង',

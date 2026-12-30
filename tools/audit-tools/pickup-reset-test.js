@@ -282,6 +282,7 @@ function makeCtx(opts) {
     vm.runInContext(require('./react-view').dailyWindowRuntime(SRC, { context: sandbox, window: opts.window || 'ready' }), ctx);
     ['getFilterTargetDateKey', 'getPickupResetTargetDates', 'getCurrentFilterLabel',
      'dbListenerViewIsStale', 'pickupStatsAreMeasurable', 'resetPickupStats'].filter((n) => !pickupRuntime.names.has(n)).forEach((n) => vm.runInContext(fnSrc[n], ctx));
+    require('./app-sandbox.cjs').completeSandbox(ctx, ROOT);
     return { ctx, sandbox };
 }
 

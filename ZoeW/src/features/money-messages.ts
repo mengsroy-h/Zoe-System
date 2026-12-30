@@ -4,6 +4,7 @@ import { reannounceOrShowToast, showToast } from '../ui/toast';
 import type { MoneyOutcome, MoneyOutcomeKind } from '../core/money-outcome';
 
 export const CLOSE_REVERTED_TEXT = '⚠️ បរាជ័យក្នុងការ Save ទៅ Firebase! ស្ថានភាពក្នុង App ត្រូវបានត្រឡប់ដើមវិញ។';
+export const CLOSE_UNPROVEN_TEXT = '⏳ Server មិនទាន់បញ្ជាក់ស្ថានភាពនេះ — App កំពុងផ្ទៀងផ្ទាត់ ហើយនឹងបញ្ចប់វាដោយស្វ័យប្រវត្តិ។';
 
 const PLAIN_TEXTS: Record<MoneyOutcomeKind, string> = {
     'daily-unsaved': '⚠️ បរាជ័យក្នុងការ Save Daily Revenue!',

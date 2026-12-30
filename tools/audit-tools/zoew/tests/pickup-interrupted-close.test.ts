@@ -266,7 +266,7 @@ it('rollback read បរាជ័យរក្សា journal ហើយស្ត�
     const applied = pickup.markPickupBarcodes(DAY, [{ key: barcodeRegistryKey(code), phoneKey: '0960007345', closed: false }], false, context);
     await applied.commit;
     const broken = vi.spyOn(firebaseState.fb as any, 'get').mockRejectedValue(new Error('offline'));
-    const reverted = revertPickupMarks(applied, null, true);
+    const reverted = revertPickupMarks(applied);
     pickup.endPickupIntent(id, reverted.commit);
     await waitForState(() => expect(pickup.pickupIntentsLive.has(id)).toBe(false));
     expect(journal()).toHaveLength(1);
@@ -320,7 +320,7 @@ it('Firebase rollback អាន REST no-store ជំនួស SDK cache ចា�
         return new Response(JSON.stringify(getPath(parsed.pathname.slice(1).replace(/\.json$/, ''))), { status: 200 });
     });
     vi.stubGlobal('fetch', fetch);
-    const reverted = revertPickupMarks(applied, null, true);
+    const reverted = revertPickupMarks(applied);
     expect(await reverted.commit).toBe(true);
     expect(recorded()).toBe(1);
     expect(fetch).toHaveBeenCalledTimes(3);
@@ -340,7 +340,7 @@ it('rollback read មកយឺតក្រោយប្ដូរ session មិ�
         releases.push(() => resolve({ val: () => raw }));
     }));
     const writesBefore = lab.writes.length;
-    const reverted = revertPickupMarks(applied, null, true);
+    const reverted = revertPickupMarks(applied);
     firebaseState.authGeneration++;
     firebaseState.db = { nextShop: true } as any;
     releases.forEach((release) => release());

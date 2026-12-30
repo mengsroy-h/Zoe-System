@@ -16,9 +16,9 @@ export const cleanupInFlight = new Set<string>();
 
 export const cleanupOperationOwners = new Map<string, CleanupOperation>();
 
-export function beginCleanupOperation(id: string | null | undefined): CleanupOperation | null {
+export function beginCleanupOperation(id: string | null | undefined, claim?: string): CleanupOperation | null {
     if (typeof id !== 'string' || !id) return null;
-    const owner = { clock: captureClockOperation(), journal: new Map(), scope: cleanupJournalScope(), journalId: ledgerEventToken(id, getServerNow() + '|' + Math.random(), 'j'), deletedAt: 0, trashGeneration: null, trashTargetId: null };
+    const owner = { clock: captureClockOperation(), journal: new Map(), scope: cleanupJournalScope(), journalId: ledgerEventToken(id, getServerNow() + '|' + Math.random(), 'j'), claim, deletedAt: 0, trashGeneration: null, trashTargetId: null };
     cleanupOperationOwners.set(id, owner);
     cleanupInFlight.add(id);
     return owner;
@@ -42,8 +42,6 @@ export const CLEANUP_STAGE_LEDGER = 'ledger';
 export const CLEANUP_STAGE_FLIP = 'flip';
 
 export const CLEANUP_STAGE_SLOT = 'slot';
-
-export const CLEANUP_STAGE_UNDO = 'undo';
 
 export const CLEANUP_STAGE_COLLECTED = 'collected';
 
@@ -152,6 +150,10 @@ export function clearCleanupJournalEntry(trashId: string | undefined, expectedTr
     const matched = readCleanupJournal().filter(entry => entry.trashItem.id === trashId && cleanupJournalClaimMatches(entry, expectedTrash, expectedScope));
     for (const entry of matched) safeStoreRemove(appLocalStore, cleanupJournalEntryKey(entry));
     if (matched.length) dataState.pickupPendingVersion++;
+}
+
+export function cleanupClaimJournaled(token: string) {
+    return readCleanupJournal().some((entry) => entry.claim === token && entry.stage === CLEANUP_STAGE_SLOT);
 }
 
 export function cleanupStoredOutcome(entry: CleanupJournalRecord | null | undefined) {

@@ -13,7 +13,7 @@ import { flushPendingRegistryReleases } from './registry';
 import { ABANDON_AGE_MS, TRASH_WRITE_SLOW_NOTICE_MS } from './time-limits';
 import { runEvidenceRetentionSweep } from '../services/evidence-retention';
 import { LOCK_STALL_RELEASE_MS, armLateCommit, dbOp, dbOpStalled, notifyIfSlow, retryAsync, settleLockWithin } from '../services/network';
-import { beginTrashClaim, claimTrashBarcodes, trashClaimHeldByOther, trashClaimOwned } from './trash-claim';
+import { beginTrashClaim, claimTrashBarcodes, trashClaimHeldByOther, trashClaimOwned, trashMoveWitness } from './trash-claim';
 import { shopScopePending } from '../core/shop-scope';
 import { pickupCleanupBatch, runServerPickupCleanup, serverPickupCleanupReady } from './pickup-cleanup-batch';
 import { sweepScanRowClaims } from '../services/scan-row-claim';
@@ -23,7 +23,7 @@ import { getManualZtoTrashMode, getShopZtoTrashMode } from '../services/lookup-m
 import { barcodeHoldMs, originProbeAvailable, originProbeHolds, ztoAbandonCleanupIsHeld, abandonZtoSignedHolds, tellMoneyOutcome } from '../core/app-calls';
 import { clearStaleRestoreMarkers } from './restore-markers';
 import type { CleanupRow, ClaimedParcel, ClaimedTrash, CleanupBarcode, CleanupHoldOf, CleanupFailure, CleanupUpdater, CleanupOptions, CleanupJournalEntry } from './cleanup-types';
-import { cleanupInFlight, beginCleanupOperation, releaseCleanupOperation, CLEANUP_JOURNAL_MAX, CLEANUP_STAGE_FLIP, CLEANUP_STAGE_SLOT, readCleanupJournal, noteCleanupJournalEntry, markCleanupJournalStage, patchCleanupJournalEntry, clearCleanupJournalEntry, markCleanupJournalLive } from './cleanup-journal';
+import { cleanupInFlight, beginCleanupOperation, releaseCleanupOperation, CLEANUP_JOURNAL_MAX, CLEANUP_STAGE_FLIP, CLEANUP_STAGE_SLOT, readCleanupJournal, noteCleanupJournalEntry, markCleanupJournalStage, patchCleanupJournalEntry, clearCleanupJournalEntry, markCleanupJournalLive, cleanupClaimJournaled } from './cleanup-journal';
 import { deductCleanupRevenue, settleCleanupDeduction, runCleanupLedgerKeySweep } from './cleanup-ledger';
 import { restoreClaimedItemToScanHistory, awaitReturnedItem, prepareCleanupTrashGeneration, claimCleanupTrashSlot, trashSendTracker, prepareCleanupClaim } from './cleanup-trash-slot';
 import { runAutomaticDeletedCleanup } from './trash-purge';
@@ -142,7 +142,9 @@ export async function claimAndCleanupItem(id: string, reason: string, opts?: Cle
     if (journalFull) return;
     const cleanupMode = reason === 'close' ? getShopZtoTrashMode() : getManualZtoTrashMode();
     if (!cleanupMode) return;
-    const operation = beginCleanupOperation(id);
+    const trashClaim = beginTrashClaim(id, cleanupClaimJournaled);
+    const claimToken = trashClaim.token;
+    const operation = beginCleanupOperation(id, claimToken);
     const generationOwner = captureTrashGenerationOwner();
     const cleanupDb = firebaseState.db;
     const cleanupGeneration = firebaseState.authGeneration;
@@ -157,8 +159,6 @@ export async function claimAndCleanupItem(id: string, reason: string, opts?: Cle
     const forced = reason === 'abandon' && opts && Array.isArray(opts.codes) ? new Set(opts.codes) : null;
     const forcedAt = forced && opts?.returnedAt instanceof Map ? opts.returnedAt : null;
     const held = reason === 'abandon' && !forced && opts && Array.isArray(opts.hold) ? new Set(opts.hold) : null;
-    const trashClaim = beginTrashClaim(id);
-    const claimToken = trashClaim.token;
     let claimPhase = true;
     const collectedReady = new Map<string | undefined, string>();
     const collectedBasis = (item: CleanupRow, barcode: CleanupBarcode) => JSON.stringify([item?.scanDate, item?.createdAt ?? 0, barcode?.code, barcode?.createdAt ?? 0,
@@ -234,10 +234,8 @@ export async function claimAndCleanupItem(id: string, reason: string, opts?: Cle
     let cleanupFinishing = false;
     let claimSent = false;
     const releasePreparedClaim = () => releaseCleanupOperation(null, operation);
-    let movedCodes: (string | undefined)[] = [];
     const settleClaim = trashClaim.settle;
     const durableCleanupUpdater: CleanupUpdater = (currentItem) => {
-        movedCodes = [];
         claimedWhole = null;
         claimedPartial = null;
         if (!cleanupIsCurrent()) { noteCleanupSessionSwitch('claim', preparedEntry && preparedEntry.trashItem.id); return; }
@@ -249,7 +247,7 @@ export async function claimAndCleanupItem(id: string, reason: string, opts?: Cle
         const claimed = claimedNow();
         if (claimed) {
             if (!cleanupAdmissionMatches(plannedSelection, claimed)) { claimedWhole = null; claimedPartial = null; return; }
-            barcodeEntriesOf(claimed.barcodes).forEach(({ barcode }) => { movedCodes.push(barcode.code); stripTrashClaim(barcode); });
+            barcodeEntriesOf(claimed.barcodes).forEach(({ barcode }) => stripTrashClaim(barcode));
         }
         const kept = next === undefined ? currentItem : next;
         const ours = kept ? barcodeEntriesOf(kept.barcodes).filter(({ barcode }) => barcode && barcode.trashClaim === claimToken) : [];
@@ -259,8 +257,7 @@ export async function claimAndCleanupItem(id: string, reason: string, opts?: Cle
         }
         return next;
     };
-    durableCleanupUpdater.txOutcomeWitness = (server) => (barcodeEntriesOf(server && server.barcodes)
-        .some(({ barcode }) => barcode && barcode.trashClaim === claimToken && movedCodes.includes(barcode.code)) ? 'not-applied' : 'applied');
+    durableCleanupUpdater.txOutcomeWitness = trashMoveWitness(claimToken, () => barcodeEntriesOf(claimedNow()?.barcodes).map(({ barcode }) => barcode));
     const finishCleanup = async (result: BackendTransactionResult<ParcelRow>) => {
         if (!result.committed || (!claimedWhole && !claimedPartial)) {
             if (!cleanupIsCurrent()) return;
@@ -337,6 +334,7 @@ export async function claimAndCleanupItem(id: string, reason: string, opts?: Cle
                 id: id,
                 reason: reason,
                 ...(preparedEntry?.journalId ? { journalId: preparedEntry.journalId } : {}),
+                ...(preparedEntry?.claim ? { claim: preparedEntry.claim } : {}),
                 journalAt: getServerNow(),
                 stage: CLEANUP_STAGE_SLOT,
                 trashItem: trashItem,
@@ -406,7 +404,7 @@ export async function claimAndCleanupItem(id: string, reason: string, opts?: Cle
             }
             if (deduction === 'deducted') {
                 try { markCleanupJournalStage(trashItem.id, CLEANUP_STAGE_FLIP, trashItem); } catch (journalErr) { quietFailure('cleanup', journalErr); }
-                const settled = await settleCleanupDeduction(id, trashItem, revenue, false);
+                const settled = await settleCleanupDeduction(trashItem);
                 if (!settled) return;
             } else {
                 if (deduction === 'unread') console.warn('Automatic cleanup ledger read deferred until the network returns', id);
@@ -421,8 +419,9 @@ export async function claimAndCleanupItem(id: string, reason: string, opts?: Cle
     };
     const finishDurableCleanup = async (result: BackendTransactionResult<ParcelRow>) => {
         cleanupFinishing = true;
-        settleClaim(!!(result && result.committed));
-        try { return await finishCleanup(result); } finally { releasePreparedClaim(); }
+        const committed = !!(result && result.committed);
+        if (committed) settleClaim(true);
+        try { return await finishCleanup(result); } finally { if (!committed) settleClaim(false); releasePreparedClaim(); }
     };
     try {
         if (reason === 'close' && cleanupMode === 'palm') {

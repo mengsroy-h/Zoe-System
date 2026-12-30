@@ -2343,7 +2343,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `emu/scan-operation-rules-test` | ផ្នែក ១ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `emu/supabase-adapter-parity-test` | ផ្នែក ២ | — |
 | `emu/supabase-rules-parity-test` | — | ផ្នែក ៨ · ផ្នែក ៩ |
-| `emu/tx-disconnect-emu-test` | — | ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៩ |
+| `emu/tx-disconnect-emu-test` | ផ្នែក ២ | ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៩ |
 | `exit-code-integrity` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៩ |
 | `export-cells-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៨ |
 | `field-shape-test` | — | ផ្នែក ១ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |

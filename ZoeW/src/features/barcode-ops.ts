@@ -524,6 +524,8 @@ function settleClaimedCloser(itemId: string, barcodeCode: string, committedItem:
     else delete local.closedBy;
 }
 
+const barcodeMovedOnText = (code: string) => `⚠️ Barcode (${code}) ត្រូវបានផ្លាស់ប្តូរ ឬលុបពីឧបករណ៍ផ្សេង — ស្ថានភាពថ្មីមិនត្រូវបានរក្សាទុក។`;
+
 export async function applyBarcodeCloseChange(itemId: string, barcodeCode: string, desiredClosed: boolean, options?: BarcodeCloseOptions | null) {
     const closeAuthGeneration = firebaseState.authGeneration;
     const closeDatabase = firebaseState.db;
@@ -540,16 +542,19 @@ export async function applyBarcodeCloseChange(itemId: string, barcodeCode: strin
     const freshItem = dataState.scanHistory.find(i => i.id === itemId);
     if (rowOperationActive(freshItem)) { if (!silent) showToast("⏳ កញ្ចប់នេះកំពុងផ្ទៀងប្រាក់ — សូមរង់ចាំប្រតិបត្តិការបញ្ចប់។"); return false; }
     const freshB = freshItem && freshItem.barcodes ? freshItem.barcodes.find(b => b.code === barcodeCode) : null;
-    if (opts.expectedSignIdentity !== undefined && (!freshB || barcodeSignIdentity(freshItem, freshB) !== opts.expectedSignIdentity)) return false;
+    if (!freshItem || !freshB) {
+        if (!silent) showToast(barcodeMovedOnText(barcodeCode));
+        return false;
+    }
+    if (opts.expectedSignIdentity !== undefined && barcodeSignIdentity(freshItem, freshB) !== opts.expectedSignIdentity) return false;
     if (!desiredClosed && barcodeZtoSigned(freshB)) {
         if (!silent) showToast(ZTO_SIGNED_REOPEN_TEXT);
         return false;
     }
-    const previousState = freshItem && freshB
-        ? { isClosed: freshB.isClosed, barcodeClosedAt: freshB.closedAt, barcodeClosedBy: freshB.closedBy, itemIsClosed: freshItem.isClosed, itemClosedAt: freshItem.closedAt, itemCallMark: freshItem.callMark, itemCallMarkTime: freshItem.callMarkTime }
-        : null;
-    const localUnchanged = !!(desiredClosed && previousState && previousState.isClosed && typeof previousState.barcodeClosedAt === 'number');
-    const closeStampFloor = freshB ? Math.max(Number(freshB.createdAt ?? must(freshItem, 'freshItem').createdAt) || 0, barcodeSignBasis(freshB, freshItem)) : 0;
+    const previousState = { isClosed: freshB.isClosed, barcodeClosedAt: freshB.closedAt, barcodeClosedBy: freshB.closedBy, itemIsClosed: freshItem.isClosed,
+        itemClosedAt: freshItem.closedAt, itemCallMark: freshItem.callMark, itemCallMarkTime: freshItem.callMarkTime };
+    const localUnchanged = !!(desiredClosed && previousState.isClosed && typeof previousState.barcodeClosedAt === 'number');
+    const closeStampFloor = Math.max(Number(freshB.createdAt ?? freshItem.createdAt) || 0, barcodeSignBasis(freshB, freshItem));
     const pinnedCloseAt = desiredClosed && Number.isSafeInteger(opts.closedAt) && closeStampFloor > 0
         && opts.closedAt >= closeStampFloor && opts.closedAt <= getServerNow() ? opts.closedAt : 0;
     let pickupPhoneKey: string | null = null;
@@ -564,7 +569,7 @@ export async function applyBarcodeCloseChange(itemId: string, barcodeCode: strin
     let basisHeld = false;
     let rowBusy = false;
     const pickupJournal = pickupIntentTracker(closeIsCurrent, itemId);
-    const pickupContext = await pickupJournal.prepare(freshItem?.scanDate || getFormattedDate(), [pickupBarcodeKey(barcodeCode)], false, desiredClosed && !freshB?.isClosed ? [pickupBarcodeKey(barcodeCode)] : []);
+    const pickupContext = await pickupJournal.prepare(freshItem.scanDate || getFormattedDate(), [pickupBarcodeKey(barcodeCode)], false, desiredClosed && !freshB.isClosed ? [pickupBarcodeKey(barcodeCode)] : []);
     if (!pickupContext || !closeIsCurrent() || !pickupJournal.startClose(freshItem, desiredClosed, false, pinnedCloseAt)) { pickupJournal.release(); return false; }
     const reconcilePickupDeltaWithServer = () => {
         if (!serverPickupMarks) return;
@@ -573,54 +578,50 @@ export async function applyBarcodeCloseChange(itemId: string, barcodeCode: strin
         pickupJournal.note(pickupApplied);
         refreshCurrentHistoryView();
     };
-    if (freshItem && freshB) {
-        pickupScanDate = freshItem.scanDate || getFormattedDate();
-        const itemWasClosedLocal = freshItem.isClosed === true && typeof freshItem.closedAt === 'number';
-        if (!localUnchanged) {
-            const localWasClosed = freshB.isClosed === true;
-            applyBarcodeCloseState(freshB, desiredClosed, pickupJournal.closeTime());
-            stampBarcodeCloser(freshB, localWasClosed, opts.closedBy);
-        }
-        const allClosedLocal = must(freshItem.barcodes, 'barcodes').every(b => b.isClosed);
-        freshItem.isClosed = allClosedLocal;
-        if (!allClosedLocal) delete freshItem.closedAt;
-        else if (!(localUnchanged && itemWasClosedLocal)) freshItem.closedAt = latestBarcodeCloseStamp(freshItem, pickupJournal.closeTime() as number);
-        if (desiredClosed) {
-            delete freshItem.callMark;
-            delete freshItem.callMarkTime;
-        }
-
-        pickupPhoneKey = getPickupPhoneKey(freshItem);
-        const pickupKey = localUnchanged ? null : pickupBarcodeKey(barcodeCode);
-        if (pickupKey) pickupJournal.add(pickupScanDate, [pickupKey]);
-        pickupApplied = pickupKey ? markPickupBarcodes(pickupScanDate, [{ key: pickupKey, phoneKey: pickupPhoneKey, closed: desiredClosed }], false, pickupContext) : null;
-        pickupJournal.note(pickupApplied);
-
-        if (showModalAfterApply && viewListModalShowing(itemId)) openViewListModal(itemId);
-        refreshCurrentHistoryView();
+    pickupScanDate = freshItem.scanDate || getFormattedDate();
+    const itemWasClosedLocal = freshItem.isClosed === true && typeof freshItem.closedAt === 'number';
+    if (!localUnchanged) {
+        const localWasClosed = freshB.isClosed === true;
+        applyBarcodeCloseState(freshB, desiredClosed, pickupJournal.closeTime());
+        stampBarcodeCloser(freshB, localWasClosed, opts.closedBy);
     }
+    const allClosedLocal = must(freshItem.barcodes, 'barcodes').every(b => b.isClosed);
+    freshItem.isClosed = allClosedLocal;
+    if (!allClosedLocal) delete freshItem.closedAt;
+    else if (!(localUnchanged && itemWasClosedLocal)) freshItem.closedAt = latestBarcodeCloseStamp(freshItem, pickupJournal.closeTime() as number);
+    if (desiredClosed) {
+        delete freshItem.callMark;
+        delete freshItem.callMarkTime;
+    }
+
+    pickupPhoneKey = getPickupPhoneKey(freshItem);
+    const pickupKey = localUnchanged ? null : pickupBarcodeKey(barcodeCode);
+    if (pickupKey) pickupJournal.add(pickupScanDate, [pickupKey]);
+    pickupApplied = pickupKey ? markPickupBarcodes(pickupScanDate, [{ key: pickupKey, phoneKey: pickupPhoneKey, closed: desiredClosed }], false, pickupContext) : null;
+    pickupJournal.note(pickupApplied);
+
+    if (showModalAfterApply && viewListModalShowing(itemId)) openViewListModal(itemId);
+    refreshCurrentHistoryView();
 
     const revertBarcodeCloseLocally = () => {
         if (!closeIsCurrent()) return;
-        if (previousState) {
-            const revertItem = dataState.scanHistory.find(i => i === freshItem);
-            const revertB = revertItem && revertItem.barcodes ? revertItem.barcodes.find(b => b.code === barcodeCode) : null;
-            if (revertItem && revertB && (opts.expectedSignIdentity === undefined || barcodeSignIdentity(revertItem, revertB) === opts.expectedSignIdentity)) {
-                revertB.isClosed = previousState.isClosed;
-                if (previousState.barcodeClosedAt !== undefined) revertB.closedAt = previousState.barcodeClosedAt;
-                else delete revertB.closedAt;
-                if (previousState.barcodeClosedBy !== undefined) revertB.closedBy = previousState.barcodeClosedBy;
-                else delete revertB.closedBy;
-                revertItem.isClosed = previousState.itemIsClosed;
-                if (previousState.itemClosedAt !== undefined) revertItem.closedAt = previousState.itemClosedAt;
-                else delete revertItem.closedAt;
-                if (previousState.itemCallMark !== undefined) revertItem.callMark = previousState.itemCallMark;
-                else delete revertItem.callMark;
-                if (previousState.itemCallMarkTime !== undefined) revertItem.callMarkTime = previousState.itemCallMarkTime;
-                else delete revertItem.callMarkTime;
-                if (viewListModalShowing(itemId)) openViewListModal(itemId);
-                refreshCurrentHistoryView();
-            }
+        const revertItem = dataState.scanHistory.find(i => i === freshItem);
+        const revertB = revertItem && revertItem.barcodes ? revertItem.barcodes.find(b => b.code === barcodeCode) : null;
+        if (revertItem && revertB && (opts.expectedSignIdentity === undefined || barcodeSignIdentity(revertItem, revertB) === opts.expectedSignIdentity)) {
+            revertB.isClosed = previousState.isClosed;
+            if (previousState.barcodeClosedAt !== undefined) revertB.closedAt = previousState.barcodeClosedAt;
+            else delete revertB.closedAt;
+            if (previousState.barcodeClosedBy !== undefined) revertB.closedBy = previousState.barcodeClosedBy;
+            else delete revertB.closedBy;
+            revertItem.isClosed = previousState.itemIsClosed;
+            if (previousState.itemClosedAt !== undefined) revertItem.closedAt = previousState.itemClosedAt;
+            else delete revertItem.closedAt;
+            if (previousState.itemCallMark !== undefined) revertItem.callMark = previousState.itemCallMark;
+            else delete revertItem.callMark;
+            if (previousState.itemCallMarkTime !== undefined) revertItem.callMarkTime = previousState.itemCallMarkTime;
+            else delete revertItem.callMarkTime;
+            if (viewListModalShowing(itemId)) openViewListModal(itemId);
+            refreshCurrentHistoryView();
         }
         if (pickupApplied) {
             const reverted = revertPickupMarks(pickupApplied);
@@ -635,7 +636,7 @@ export async function applyBarcodeCloseChange(itemId: string, barcodeCode: strin
             if (acknowledged !== null && (!basisHeld || pickupJournal.originalCloseAborted(barcodeCloseResult))) pickupJournal.cancel();
             revertBarcodeCloseLocally();
             pickupJournal.finish();
-            showToast(signedRefused ? ZTO_SIGNED_REOPEN_TEXT : restoreHeld ? RESTORE_IN_PROGRESS_CLOSE_TEXT : claimHeld ? TRASH_CLAIM_CLOSE_TEXT : rowBusy ? `⏳ Barcode (${barcodeCode}) កំពុងផ្ទៀងប្រាក់ — ស្ថានភាពថ្មីមិនត្រូវបានរក្សាទុក។ សូមរង់ចាំបន្តិច រួចសាកម្តងទៀត។` : `⚠️ Barcode (${barcodeCode}) ត្រូវបានផ្លាស់ប្តូរ ឬលុបពីឧបករណ៍ផ្សេង — ស្ថានភាពថ្មីមិនត្រូវបានរក្សាទុក។`);
+            showToast(signedRefused ? ZTO_SIGNED_REOPEN_TEXT : restoreHeld ? RESTORE_IN_PROGRESS_CLOSE_TEXT : claimHeld ? TRASH_CLAIM_CLOSE_TEXT : rowBusy ? `⏳ Barcode (${barcodeCode}) កំពុងផ្ទៀងប្រាក់ — ស្ថានភាពថ្មីមិនត្រូវបានរក្សាទុក។ សូមរង់ចាំបន្តិច រួចសាកម្តងទៀត។` : barcodeMovedOnText(barcodeCode));
             return false;
         }
         if (acknowledged !== undefined) serverPickupMarks = acknowledged;

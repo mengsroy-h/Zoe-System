@@ -47,7 +47,7 @@ const LOCAL_RECORDS = {
         store: 'zoew_pickup_journal_v2:',
         reason: 'journal ស្ថិតិយក (`writePickupJournal()` ➜ localStorage តែប៉ុណ្ណោះ)',
         fields: { item: { shape: 'string item id (`[a-zA-Z0-9_-]+`)', guard: 'pickupJournalItemId' },
-            serverAt: { shape: 'positive safe integer ms on the trusted server clock (start of the phone-edit wait `PICKUP_PHONE_HOLD_MS`)', guard: 'pickupServerStampValid' } }
+            serverAt: { shape: 'positive safe integer ms on the trusted server clock (start of the wait `PICKUP_PHONE_HOLD_MS` of an entry without `closePlan`)', guard: 'pickupServerStampValid' } }
     },
     'markCleanupJournalStage:entry': {
         store: 'zoew_cleanup_journal_v2:',

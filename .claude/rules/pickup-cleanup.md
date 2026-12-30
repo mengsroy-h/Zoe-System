@@ -72,7 +72,7 @@ pickedUpPhones   = count per value        ← derived mirror
   prior receipt identity including its absence, Sign identity and original server timestamp. Original execution and replay share the same
   claim/restore/session guards and basis comparison; whole-row plans also reject changed membership. An exact prior basis
   permits the desired transition; a complete receipt owned by that intent proves idempotent completion. Never toggle again,
-  restamp on replay, or replay a partial/conflicting receipt. Unknown legacy intent supplies no desired action.
+  restamp on replay, or replay a partial/conflicting receipt. An intent without a plan supplies no desired action ⛔ never guess one.
 - Store the transition timestamp as `serverTransitionAt`; accept an old plan's `at` only through strict v1 shape validation
   with exactly one timestamp field. Preserve that saved server time across offset changes; reject both/neither/invalid fields,
   never substitute the current clock or the outer journal timestamp.
@@ -105,7 +105,7 @@ pickedUpPhones   = count per value        ← derived mirror
   - Ended after a reopen ➜ its count follows its collected leaf, read on the server for each day the mirror still keeps (`pickupEndedMarks()` · only keys the intent captured): counted by this unfinished intent and no leaf ➜ the key goes; dropped by an intent whose landing nobody can prove and the leaf still there ➜ the key comes back; landing proven ➜ the leaf goes instead (`dropEndedCollected()`) ⛔ never on an untrusted clock, for a code scanned again and picked up, or for a day the mirror already dropped.
   - The verdict is one journal write (`transitionKnown`, the admitted keys, `outcome: 'settled'` when no receipt proved the landing) before any effect ⛔ never the admitted keys alone: a refused day write must find a verdict to resume.
   - Keep holding: two copies · another day · an earlier birth · a claim · a closed target neither proven nor counted · a key under another phone · a day record malformed or in contradiction with itself · a `pickupRevision` that moved
-    since the capture (`tools/audit-tools/zoew/tests/pickup-reopen-delete-race.test.ts` · `pickup-close-plan.test.ts`). Any other shape stays HOLD.
+    since the capture (`tools/audit-tools/zoew/tests/pickup-reopen-delete-race.test.ts` · `pickup-close-plan.test.ts`). Any other planned shape stays HOLD.
 - A close/reopen that failed says «reverted» only when it is undone for good (`failPickupClose()`: `not-applied`, or refused by the rules ➜ its journal entry is cancelled); any other failure says the App is still checking
   (`CLOSE_UNPROVEN_TEXT`) ⛔ never «reverted» while an entry can still replay the plan (the parcel closed by itself a minute later). An intent with nothing left to change on its row settles ⛔ never retried for ever
   (`tools/audit-tools/zoew/tests/close-journal-ends.test.ts`).
@@ -150,9 +150,12 @@ pickedUpPhones   = count per value        ← derived mirror
 - A pickup-day write the rules refuse (`permission_denied`, either backend) counts `commitTries` on its journal entry; at `CLEANUP_LEDGER_RETRY_MAX` the entry holds `recovery-pending`, reports Sentry `zone: 'data'` once and tries again only every `PICKUP_COMMIT_REFUSED_RETRY_MS`; a committed write clears the count. Other failures retry uncounted ⛔ never a refused write re-sent on every listener event, never a refusal that drops the entry.
 - A phone edit must reassign only barcode identities already counted in that day's pickup record; changing an owner must not
   create a missing key or restore a Reset count. Scan merges change nothing. Its journal entry (`existingOnly`, no `closePlan`) carries the wanted `phoneKey` and always
-  ends by itself (`pickupPhoneMoveKnown()` · A994): the row holds that phone ➜ relabel and retire at once; any other phone ➜ after `PICKUP_PHONE_HOLD_MS` on the trusted server
+  ends by itself (`pickupUnplannedKnown()` · A994): the row holds that phone ➜ relabel and retire at once; any other phone ➜ after `PICKUP_PHONE_HOLD_MS` on the trusted server
   clock and with no write of this device pending or recovering, relabel by the row and retire. A patch proven `not-applied` (`onNotApplied`) cancels it on the spot ⛔ never an entry
   that waits for a proof nothing writes (the note «⏳ ការផ្ទៀងទិន្នន័យ» stayed for good), never a retire while the row write can still arrive.
+- The same wait ends every other started entry without a `closePlan` (a barcode with an incomplete stamp: no `createdAt`, closed without `closedAt` · A1066): afterwards only the row on the server speaks, an open mark
+  drops its key, a closed one gets its key from the per-minute heal ⛔ never a plan rebuilt from memory, never such an entry kept for good. A close or reopen whose row or barcode left this phone's list stops
+  before any intent (`applyBarcodeCloseChange()`; `tools/audit-tools/zoew/tests/close-journal-ends.test.ts`).
 - `pickupSetFromRecord(record)` reads only `pickedUpBarcodes` (absent ➜ empty set) ⛔ never seed a day from a recount of history or from
   placeholder keys (owner decision: no compat before launch; a recount would bring a Reset back).
 - Reset writes `{ packagesPickedUp: 0 }` ⛔ never deletes the node (display would recount history). Day basis:

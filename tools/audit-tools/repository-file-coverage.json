@@ -3307,6 +3307,9 @@
     "tools/audit-tools/zoew/tests/helpers/random-days.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/shop-answers-shown.test.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/random-shop-days.test.ts": {
       "policy": "zoew-self-verification"
     },

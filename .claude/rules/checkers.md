@@ -215,7 +215,11 @@ Allowlists (`ACCEPTED` / `EXPECTED_DIVERGENT` / `IGNORE`) need a written reason 
   (`completeSandbox()` in `app-sandbox.cjs`) and the real browser object (`location` · response `headers` · `crypto.randomUUID`), never an empty
   stub that only silences it.
 - **Random working days** (`zoew/tests/helpers/random-days.ts`): several phones · both backends · cut network · killed app. The judge re-adds money,
-  counts, places and screens from raw rows and never calls app code ⛔ keep it that way. Longer runs: `RANDOM_DAYS=<n> RANDOM_DAYS_FROM=<seed>`.
+  counts, places and screens from raw rows and never calls app code ⛔ keep it that way. CI runs day 1 and two days
+  derived from a hash of `ZoeW/src` (new code ➜ new days · same code ➜ same result ⛔ never a seed from the clock or the run number). Longer
+  runs: `RANDOM_DAYS=<n> RANDOM_DAYS_FROM=<seed>`.
+- Real `webcrypto` runs off the event loop ➜ a test that counts turns fails on a busy machine ➜ count the pending calls and wait for zero
+  (`lookup-late-answer-busy.test.ts` `flush()`).
 - `vm` sandboxes need `setTimeout`: use `(fn, ms) => ms >= 10000 ? setTimeout(fn, ms) : (fn(), 0)`; `Date` must be a real
   constructor.
 - A throwing `extractConst()` makes `|| fallback` useless.

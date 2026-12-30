@@ -78,11 +78,22 @@ function deferred<T>() {
 }
 
 let fakeTimers = false;
+/** គូសម្ងាត់ពិត (`webcrypto`) រត់ក្រៅ event loop ➜ ចំនួនជុំដែលត្រូវការអាស្រ័យលើម៉ាស៊ីន ➜ `flush()` រង់ចាំរហូតវាចប់ពិត។ */
+let hashing = 0;
+const subtle = new Proxy(webcrypto.subtle, { get: (target, name) => {
+    const method = (target as any)[name];
+    return typeof method !== 'function' ? method : (...args: any[]) => { hashing++; return method.apply(target, args).finally(() => { hashing--; }); };
+} });
+const countedCrypto = { subtle, getRandomValues: webcrypto.getRandomValues.bind(webcrypto), randomUUID: webcrypto.randomUUID.bind(webcrypto) };
+const nextTurn = setImmediate;
 async function flush(n = 40) {
-    for (let i = 0; i < n; i++) await Promise.resolve();
-    if (fakeTimers) await vi.advanceTimersByTimeAsync(1);
-    else await new Promise((r) => setTimeout(r, 0));
-    for (let i = 0; i < n; i++) await Promise.resolve();
+    do {
+        while (hashing) await new Promise<void>((done) => { nextTurn(done); });
+        for (let i = 0; i < n; i++) await Promise.resolve();
+        if (fakeTimers) await vi.advanceTimersByTimeAsync(1);
+        else await new Promise((r) => setTimeout(r, 0));
+        for (let i = 0; i < n; i++) await Promise.resolve();
+    } while (hashing);
 }
 
 const REJECT_TEXT = 'ត្រូវបានបញ្ចូលរួចហើយ';
@@ -112,7 +123,7 @@ const answer = (body: any) => fetchGate.resolve({ ok: true, status: 200, json: a
 
 beforeEach(() => {
     firebaseState.sessionExpiryCheck = 'live'; firebaseState.serverClockTrusted = true; firebaseState.serverTimeOffsetMs = 0;
-    vi.stubGlobal('crypto', webcrypto);
+    vi.stubGlobal('crypto', countedCrypto);
     h.protocol = 1; h.preparedVersions.length = 0; h.finals = 0;
     h.toasts.length = 0; h.saves.length = 0; h.claims.length = 0;
     h.claim = deferred<any>(); h.save = null; h.ledgerOk = true;

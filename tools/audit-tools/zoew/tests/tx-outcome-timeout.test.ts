@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { firebaseState } from '../../../../ZoeW/src/core/state';
-import { TX_OUTCOME_MAX_REFUSALS, TX_OUTCOME_READ_TIMEOUT_MS, txReadServerValue, txResolveOutcome } from '../../../../ZoeW/src/services/tx-outcome';
+import { TX_OUTCOME_MAX_REFUSALS, TX_OUTCOME_READ_TIMEOUT_MS, runTransactionResolved, transactionDisconnectPending, txReadServerValue, txResolveOutcome } from '../../../../ZoeW/src/services/tx-outcome';
 
 beforeEach(() => { vi.useFakeTimers(); });
 afterEach(() => { vi.clearAllTimers(); vi.useRealTimers(); vi.unstubAllGlobals(); });
@@ -70,4 +70,30 @@ describe('សាលក្រម transaction ៖ ពិដានត្រូវ�
         vi.stubGlobal('fetch', vi.fn(async () => new Response('7')));
         expect(await txResolveOutcome('https://example.firebaseio.com/a.json', 7, 10)).toEqual({ outcome: 'applied', server: 7 });
     });
+});
+
+/** ⛔ ថ្ងៃដែលមិនទាន់ទាញមក ➜ transaction រង់ចាំតម្លៃពី Server មុន ➜ អ្នកហៅកាន់ promise ផ្សេងពីអ្នកសរសេរពិត។ */
+it('ថ្ងៃចាស់ · ចម្លើយបាត់ ➜ អ្នកហៅដឹងថា «កំពុងផ្ទៀង» រហូតដឹងលទ្ធផល (មិនគិតថាបរាជ័យ)', async () => {
+    firebaseState.auth = { currentUser: { getIdToken: async () => 'audit-token' } } as any;
+    firebaseState.firebaseConfig = { databaseURL: 'https://example.firebaseio.com' } as any;
+    Object.assign(firebaseState, { dailyWindowFrom: '2020-03-01', dailyArchiveState: '' });
+    let answer = '', waited = 0;
+    vi.stubGlobal('fetch', vi.fn(async () => { if (!answer) throw new TypeError('Failed to fetch'); return new Response(answer); }));
+    const root = { key: 'zoew_daily_revenue_cod_dod', parent: { key: null, parent: null } };
+    const ref: any = { key: '2020-01-02', parent: root, toString: () => 'https://example.firebaseio.com/zoew_daily_revenue_cod_dod/2020-01-02' };
+    const sdk: any = {
+        onValue: (_ref: any, heard: (snapshot: any) => void) => { waited++; heard({ val: () => ({ codDollar: 1 }) }); return () => {}; },
+        runTransaction: (_ref: any, updater: any) => { updater({ codDollar: 1 }); return Promise.reject(new Error('disconnect')); }
+    };
+    let result: any = null;
+    const running = runTransactionResolved(sdk, ref, (value: any) => ({ ...value, codDollar: 2 }));
+    running.then((value) => { result = value; }, (error) => { result = error; });
+    await vi.advanceTimersByTimeAsync(5000);
+    expect([waited, result], 'ថ្ងៃនេះមិនទាន់ទាញមក ➜ រង់ចាំតម្លៃពិតមុនសរសេរ').toEqual([1, null]);
+    expect(transactionDisconnectPending(running)).toBeTruthy();
+    answer = JSON.stringify({ codDollar: 2 });
+    await vi.advanceTimersByTimeAsync(120000);
+    expect(result).toMatchObject({ committed: true, txOutcome: 'applied' });
+    expect(transactionDisconnectPending(running)).toBeNull();
+    Object.assign(firebaseState, { dailyWindowFrom: '' });
 });

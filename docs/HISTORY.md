@@ -110,7 +110,7 @@
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
 
-### ZoeW [2.50.332] — 2026-12-30 · 🧹 ចន្លោះចុងក្រោយនៃ audit ៖ «⏳ ការផ្ទៀងទិន្នន័យ» លែងជាប់ · ខែស្មើថ្ងៃក្រោយដាច់អ៊ីនធឺណិតយូរ (A1064–A1067)
+### ZoeW [2.50.332] — 2026-12-30 · 🧹 ចន្លោះចុងក្រោយនៃ audit ៖ «⏳ ការផ្ទៀងទិន្នន័យ» លែងជាប់ · ខែស្មើថ្ងៃក្រោយដាច់អ៊ីនធឺណិតយូរ (A1064–A1068)
 
 **ZoeW** (`zoew-v595` ➜ `zoew-v596`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ Supabase ៖ migration ថ្មី ១ (`20261230090000_zoe_audit_retention.sql` · A1064)។ គ្មាន rules Firebase · Function · env · package ថ្មី។
 
@@ -1265,7 +1265,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
 
-### 2026-12-30 · កែចន្លោះដែលនៅសល់ក្រោយផ្ទៀងផ្ទាត់ 2.50.331 (A1064–A1067)
+### 2026-12-30 · កែចន្លោះដែលនៅសល់ក្រោយផ្ទៀងផ្ទាត់ 2.50.331 (A1064–A1068)
 
 ម្ចាស់គម្រោងស្នើ ៖ «កែចន្លោះទាំងនេះអោយអស់»។ រាល់ចំណុចមានតេស្តដែលធ្លាក់លើកូដមុនកែ។
 
@@ -1284,6 +1284,9 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 - **A1067 · ខែខុសពីផលបូកថ្ងៃ រហូតដល់បើក App ម្តងទៀត (Low · Supabase · លុយត្រូវវិញពេលបើក)** ៖ «កែទឹកប្រាក់» សរសេរថ្ងៃ និងខែជា ២ ជំហាន។ ថ្ងៃចុះ · ចម្លើយខែបាត់ · App នៅបើកដោយគ្មានអ៊ីនធឺណិតលើស `SB_OP_REPLAY_SAFE_MS` (២៤ ម៉ោង) ហើយខែនោះទើបថ្មី (គ្មាន ring សម្រាប់បញ្ជាក់) ➜ «មិនដឹង» ➜ កំណត់ហេតុរង់ចាំការបើក App លើកក្រោយ ➜ App ព្រមានថាខែមិនស្មើថ្ងៃ។ រកឃើញដោយថ្ងៃចៃដន្យ (១ ក្នុង ~៩០០ ថ្ងៃដែលមានការកែញឹកញាប់)។
   - **កែ** ៖ `runTransaction()` ចប់ដោយមានជួរ journal នៅសល់ក្នុងវគ្គរស់ ➜ `requireCompanionRetry()` ➜ recovery សម្រេចតាមច្បាប់ដដែលនឹងពេលបើក App ៖ ring បញ្ជាក់ ឬខែមិនទាន់មាន ➜ បូកម្តងគត់ · ring រុញឈ្មោះចេញអស់ ➜ HOLD មិនទាយ។
   - **អ្នកយាម** ៖ `interrupted-adjust.test.ts` (៧ ករណីថ្មី និង ២ ករណីដែលពង្រឹង ៖ ៦ ធ្លាក់លើកូដមុនកែ) · `supabase-transaction-session.test.ts`។ ក្រោយកែ ៖ ៩៨៩ ថ្ងៃចៃដន្យ ខុស ០។
+- **A1068 · ឥរិយាបថដែលគ្មានតេស្តណាចាប់ (ឧបករណ៍វាស់ · កូដ App ត្រូវស្រាប់)** ៖ បំបែកកូដហើយ តេស្តទាំងអស់នៅបៃតង ៖ ហាងត្រឹមត្រូវអាន Server រាល់នាទី · ចម្លើយចុងក្រោយនៃការស្កេនយឺតជាង ១៥ វិនាទី · «ដក» ដែលធុងសំរាមបដិសេធ · Server ស្នើរូបសម្រាប់កញ្ចប់ផ្សេង · transaction លើថ្ងៃដែលមិនទាន់ទាញ។ កែ ៖ `shop-answers-shown.test.ts` (App ពិត · backend ទាំង ២) · ករណីថ្មីក្នុង `palm-sign-outbox.test.tsx` និង `tx-outcome-timeout.test.ts` ➜ ការបំបែកទាំង ៩ ក្រហម។
+  - **ថ្ងៃចៃដន្យក្នុង CI** (`random-shop-days.test.ts`) ធ្លាប់រត់ថ្ងៃដដែលរាល់ដង ➜ ឥឡូវថ្ងៃទី 1 និង ២ ថ្ងៃគិតពីកូដ `ZoeW/src` ៖ កូដប្តូរ = ថ្ងៃថ្មី · កូដដដែល = លទ្ធផលដដែល។
+  - `lookup-late-answer-busy.test.ts` ធ្លាប់ក្រហម ៣ ក្នុង ១៤ លើម៉ាស៊ីនរវល់ (រាប់ជុំ មិនរង់ចាំការគូសម្ងាត់ពិត) ➜ ០ ក្នុង ១៦។
 - **ដកសំណល់គ្មានអ្នកប្រើ** ៖ `CleanupFields` · ច្រកទីពីរ `reannounceOrShowToast()` ក្នុង `src/core/app-calls.ts` (អ្នកហៅពិតប្រើ `src/ui/toast.ts`) · រចនា CSS ៤ ឈ្មោះក្នុង `app.css` និង `theme-dark.css`។ sha256 ថ្មីក្នុង `forbidden-zone-lock.test.ts` · `DEAD_ALLOWED` ក្នុង `css-classes.js` ទទេ ➜ CSS ស្លាប់ថ្មីណាមួយក្រហមភ្លាម។
 
 ### 2026-12-30 · Audit ៖ ការព្រមានចំនួនកញ្ចប់ដែលខុស (ZoeW 2.50.331 · A1052 · A1053)
@@ -2910,7 +2913,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/queued-sign-photo-layout.test.ts` | ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/queued-sign-photo-ui.test.tsx` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/queued-sign-photo.test.ts` | — | ផ្នែក ៩ |
-| `tools/audit-tools/zoew/tests/random-shop-days.test.ts` | ផ្នែក ១ | — |
+| `tools/audit-tools/zoew/tests/random-shop-days.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/receipt-public-config.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/reclaim-strips-trash-claim.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/reconfig-invite-seam.test.tsx` | — | ផ្នែក ៧ |
@@ -3001,6 +3004,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/sheet-import-protocol.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/sheet-list-pull-flow.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/sheet-lookup-freshness.test.ts` | — | ផ្នែក ៨ |
+| `tools/audit-tools/zoew/tests/shop-answers-shown.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/shop-bound-settings.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/shop-bound-ui-refresh.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/shop-device-label.test.ts` | ផ្នែក ១ | — |
@@ -3114,7 +3118,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/two-tabs-signout-memory.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/tx-outcome-daily-hold.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/tx-outcome-session-read.test.ts` | — | ផ្នែក ៩ |
-| `tools/audit-tools/zoew/tests/tx-outcome-timeout.test.ts` | — | ផ្នែក ៧ · ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/tx-outcome-timeout.test.ts` | ផ្នែក ២ | ផ្នែក ៧ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/tx-outcome-unknown-report.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/tx-outcome-unknown-wiring.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/tx-updater-throw.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |

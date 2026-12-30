@@ -205,8 +205,8 @@ describe('ការសរសេរតែមួយ', () => {
         await idle();
         expect(lab.raw.runTransaction).not.toHaveBeenCalled();
         expect(lab.sent).toHaveLength(1);
-        const paths = Object.keys(lab.sent[0]).map((path) => path.replace(/op_e[0-9a-f]{32}$/, 'NAME').replace(/native_\w+$/, 'ID')).sort();
-        expect(paths).toEqual([DAILY_ROOT + '/' + DAY, MONTHS + '/' + MONTH].flatMap((p) => ['codDollar', 'dodDollar', 'ops/NAME', 'totalCount'].map((f) => p + '/' + f)).concat(RECEIPTS + '/ID').sort());
+        const paths = Object.keys(lab.sent[0]).map((path) => path.replace(/op_e[0-9a-f]{32}(?=$|_b$)/, 'NAME').replace(/native_\w+$/, 'ID')).sort();
+        expect(paths).toEqual([DAILY_ROOT + '/' + DAY, MONTHS + '/' + MONTH].flatMap((p) => ['codDollar', 'dodDollar', 'ops/NAME', 'totalCount'].map((f) => p + '/' + f)).concat(RECEIPTS + '/ID', DAILY_ROOT + '/' + DAY + '/ded/man_NAME_b').sort());
         expect(totals(state.tree)).toEqual(AFTER);
         const names = [state.tree[DAILY_ROOT][DAY].ops, state.tree[MONTHS][MONTH].ops].map((ops) => Object.keys(ops).filter((key) => !key.startsWith('op_prior')));
         expect(names[0]).toHaveLength(1); expect(names[1]).toEqual(names[0]);
@@ -319,11 +319,11 @@ describe('ការសរសេរតែមួយ', () => {
 
 describe('គម្រោងសរសេរ', () => {
     const sdk = { increment: (n: number) => ({ '+': n }) }, T = 'op_mine00000001';
-    const plan = (day: any, months: any, cod: number, dod: number, count: number, kept = true, date = DAY) => manualAdjustPlan(sdk, date, day, months, cod, dod, count, T, kept);
+    const plan = (day: any, months: any, cod: number, dod: number, count: number, kept = true, date = DAY) => manualAdjustPlan(sdk, date, day, months, cod, dod, count, T, kept, 7);
     it('ថ្ងៃ និងខែថ្មី ➜ ផលបូកពេញ ៣ ប្រអប់ · ខែទី ៤ ចាស់ចេញក្នុងការសរសេរដដែល', () => {
         const { updates, proof, whole } = plan(null, { '2026-07': { codDollar: 1 }, '2026-08': { codDollar: 1 }, '2026-09': { codDollar: 1 } }, 5, 0, 0);
         const d = DAILY_ROOT + '/' + DAY, m = MONTHS + '/' + MONTH;
-        expect(updates).toEqual({ [d + '/codDollar']: { '+': 5 }, [d + '/dodDollar']: { '+': 0 }, [d + '/totalCount']: { '+': 0 }, [d + '/ops/' + T]: 1,
+        expect(updates).toEqual({ [d + '/codDollar']: { '+': 5 }, [d + '/dodDollar']: { '+': 0 }, [d + '/totalCount']: { '+': 0 }, [d + '/ops/' + T]: 1, [d + '/ded/man_' + T + '_b']: { at: 7, cod: 5, dod: 0, count: 0, back: true },
             [m + '/codDollar']: { '+': 5 }, [m + '/dodDollar']: { '+': 0 }, [m + '/totalCount']: { '+': 0 }, [m + '/ops/' + T]: 1, [MONTHS + '/2026-07']: null });
         expect([proof.before.map((x) => x.path), whole]).toEqual([[d, m], true]);
     });

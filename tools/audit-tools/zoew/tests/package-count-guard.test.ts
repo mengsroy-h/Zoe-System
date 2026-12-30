@@ -38,6 +38,16 @@ describe('findPackageCountGaps (pure)', () => {
         expect(gaps).toEqual([]);
     });
 
+    it('លុយ និងចំនួនកាត់រួច តែទូរស័ព្ទបិទមុនសរសេរ «កាត់រួច» លើ barcode ➜ មិនរាប់ពីរដង · ស្តារវិញ ➜ រាប់', () => {
+        const look = (back: boolean) => findPackageCountGaps({
+            dailyRevenue: { '2026-12-05': { totalCount: 2, ded: { t1: { at: 5, cod: 1, dod: 0, count: 1, ...(back ? { back: true } : {}) } } } },
+            dailyPickup: {}, history: [row('h1', '2026-12-05', [b('A'), b('B')])],
+            trash: [row('t1', '2026-12-05', [b('C')], { trashReason: 'remove' })], sinceDay: '2026-11-13'
+        });
+        expect(look(false)).toEqual([]);
+        expect(look(true).map((gap) => gap.gap)).toEqual([-1]);
+    });
+
     it('ធ្នូ 2026 ៖ ជួរមួយចេញពីប្រវត្តិ តែមិនដល់ធុងសំរាម ➜ ចន្លោះ +1 លើថ្ងៃស្កេននោះតែប៉ុណ្ណោះ', () => {
         const gaps = findPackageCountGaps({
             dailyRevenue: { '2026-12-01': { totalCount: 29 }, '2026-12-02': { totalCount: 16 } },

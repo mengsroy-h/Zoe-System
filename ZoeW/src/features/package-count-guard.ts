@@ -5,6 +5,7 @@ import { liveShopScope, shopScopePending } from '../core/shop-scope';
 import { DB_LISTENER_KEY_DAILY_PICKUP, DB_LISTENER_KEY_DAILY_REVENUE, DB_LISTENER_KEY_DELETED, DB_LISTENER_KEY_HISTORY } from '../core/text';
 import { findPackageCountGaps, type PackageCountGap } from '../domain/package-count-guard';
 import { dailyScopeLoaded } from '../services/daily-window';
+import { forgetRestoredNotes, goneNotesOf } from '../services/day-count-note';
 import { rowOperationActive } from '../services/row-operation-lock';
 import { DAY_MS, TRASH_RETENTION_MS } from '../domain/time-limits';
 import { showToast } from '../ui/toast';
@@ -17,6 +18,7 @@ const PACKAGE_GUARD_VIEWS = [DB_LISTENER_KEY_DAILY_REVENUE, DB_LISTENER_KEY_DAIL
 
 const sightings = new Map<string, { at: number; day: string }>();
 const reported = new Map<string, string>();
+const notesRead = new Map<string, boolean>();
 let lastLookAt = -Infinity;
 
 function busyDays(): Set<string> {
@@ -64,6 +66,13 @@ function runPackageCountGuard(now: number): PackageCountGap[] {
         const first = sightings.get(key);
         if (first === undefined || watchBroke && !reported.has(key)) { sightings.set(key, { at: now, day: gap.day }); return; }
         if (now - first.at < PACKAGE_GUARD_CONFIRM_MS) return;
+        if (!reported.has(key) && !notesRead.get(key) && goneNotesOf(gap.day).length) {
+            if (!notesRead.has(key)) {
+                notesRead.set(key, false);
+                void forgetRestoredNotes(gap.day).catch(() => false).then((read) => { if (read) notesRead.set(key, true); else notesRead.delete(key); });
+            }
+            return;
+        }
         confirmed.push(gap);
         if (reported.has(key)) return;
         reported.set(key, gap.day);
@@ -74,6 +83,7 @@ function runPackageCountGuard(now: number): PackageCountGap[] {
             + ' កញ្ចប់ (ស្កេន ' + gap.scanned + ' · យក ' + gap.picked + ' · នៅសល់ ' + gap.open + ') — សូមប្រាប់ Admin ពិនិត្យ');
     });
     Array.from(sightings.entries()).forEach(([key, sighting]) => { if (!seen.has(key) && !busy.has(sighting.day)) sightings.delete(key); });
+    Array.from(notesRead.keys()).forEach((key) => { if (!seen.has(key)) notesRead.delete(key); });
     Array.from(reported.entries()).forEach(([key, day]) => { if (!seen.has(key) && !busy.has(day)) reported.delete(key); });
     return confirmed;
 }

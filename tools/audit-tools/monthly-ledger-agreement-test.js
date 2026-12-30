@@ -185,7 +185,7 @@ function makeSandbox(opts) {
         'revertRevenueLedgerDelta', 'correctRevenueLedgerToActual', 'addRevenueToDailyAndMonthlyRecord',
         'appendRestoreRevenueIncrements'];
     vm.runInContext((SRC.match(/^\s*const LEDGER_OP_RING_MAX\s*=\s*[^;]+;/m) || [''])[0].trim() + '\n' + order.filter((n) => fnSrc[n]).map((n) => fnSrc[n]).join('\n'), ctx);
-    return ctx;
+    return require('./app-sandbox.cjs').completeSandbox(ctx, ROOT);
 }
 
 const M = '2026-09';

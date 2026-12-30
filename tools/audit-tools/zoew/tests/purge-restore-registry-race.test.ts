@@ -33,6 +33,8 @@ function put(path: string, value: any) { prunedPut(store, path, value); }
 const ref = (_db: any, path = '') => ({ path, key: path.split('/').at(-1), toString: () => HOST + '/' + path });
 const snap = (value: any) => ({ val: () => clone(value), exists: () => value != null });
 const money = () => ({ daily: at(D), monthly: at(M) });
+/** លុយដដែល · ថ្ងៃនោះទុកតែចំនួនកញ្ចប់មិនទាន់យកដែលលុបអចិន្ត្រៃយ៍ (A1053)។ */
+const noted = (before: any, count = 1) => ({ ...before, daily: { ...before.daily, [DAY]: { ...before.daily[DAY], ded: { ...before.daily[DAY].ded, gone_source: { at: NOW, cod: 0, dod: 0, count } } } } });
 function deferred() { let resolve!: () => void; const promise = new Promise<void>(yes => { resolve = yes; }); return { promise, resolve }; }
 
 beforeEach(() => {
@@ -55,7 +57,7 @@ beforeEach(() => {
     firebaseState.isInitializingFirebase = false; firebaseState.isDatabaseInitialized = true; firebaseState.isDatabaseConnected = true;
     firebaseState.serverClockTrusted = true; firebaseState.serverTimeOffsetMs = 0; firebaseState.hasEverConnectedToDatabase = true; firebaseState.sessionExpiryCheck = 'live';
     firebaseState.fb = {
-        ref, increment: (n: number) => ({ inc: n }), get: async (target: any) => snap(at(target.path)),
+        ref, increment: (n: number) => ({ inc: n }), get: async (target: any) => { const value = at(target.path); readHook?.(target.path); return snap(value); },
         runTransaction: async (target: any, update: any) => {
             const value = update(at(target.path));
             if (value === undefined) return { committed: false, snapshot: snap(at(target.path)) };
@@ -106,7 +108,7 @@ it('purge/Restore ៖ Delete រួចមិនដកប្រាក់ ហើ�
     const before = money(); uiState.pendingPermanentDeleteId = 'source';
     await executePermanentDelete();
     await vi.waitFor(() => expect(at(R + '/' + CODE)).toBeNull());
-    expect(at(T + '/source')).toBeNull(); expect(at(H)).toEqual({}); expect(money()).toEqual(before);
+    expect(at(T + '/source')).toBeNull(); expect(at(H)).toEqual({}); expect(money()).toEqual(noted(before));
     expect(events.some(event => event.path === R + '/' + CODE && event.value === null)).toBe(true);
 });
 
@@ -123,12 +125,12 @@ it('purge/Restore ៖ null ACK មកក្រោយ Restore ជីវិតដ�
     const restored = at(H + '/source');
     expect(restored.barcodes).toEqual([expect.objectContaining({ code: CODE, createdAt: BIRTH, cod: 7, dod: 0, isDeducted: false, isFromDeletion: false })]);
     expect(restored.restoreClaimId).toBeUndefined(); expect(restored.restoreClaimToken).toBeUndefined();
-    expect(at(T + '/source')).toBeNull(); expect(at('zoew_restore_finalizations/source')).toBeNull(); expect(money()).toEqual(before);
+    expect(at(T + '/source')).toBeNull(); expect(at('zoew_restore_finalizations/source')).toBeNull(); expect(money()).toEqual(noted(before));
     expect(at(R + '/' + CODE)).toBe(true);
     released.resolve(); await purge;
     for (let i = 0; i < 20; i++) await Promise.resolve();
     expect(events.find(event => event.kind === 'purge-before-commit')?.value).toBeNull();
-    expect(at(H + '/source')).toEqual(restored); expect(money()).toEqual(before);
+    expect(at(H + '/source')).toEqual(restored); expect(money()).toEqual(noted(before));
     expect(at(R + '/' + CODE), JSON.stringify({ events: events.map(({ kind, path, value }) => ({ kind, path, absent: value === null })),
         restoredBirth: restored.barcodes[0].createdAt, moneyBefore: before, moneyAfter: money(), registry: at(R + '/' + CODE) })).toBe(true);
 });

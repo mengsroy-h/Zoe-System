@@ -338,7 +338,7 @@ function makeSandbox(store, now) {
         "function serverPickupCleanupReady() { throw new Error('crud-rules-flow: RPC ក្រុម Supabase មិនត្រូវបានគំរូ'); }",
         "function runServerPickupCleanup() { throw new Error('crud-rules-flow: RPC ក្រុម Supabase មិនត្រូវបានគំរូ'); }",
         // ⛔ SCALE-2 ៖ ការហៅដោយគ្មាន limit (sandbox នេះ) មិនអាន state ជុំ batch ទេ ➜ stub តែដើម្បីឲ្យឈ្មោះមានក្នុង scope (ការវាស់ batch ៖ `tools/audit-tools/zoew/tests/cleanup-sweep-batch.test.ts`)
-        "const dataState = { pickupPendingVersion: 0, cleanupSweepVisited: new Set(), cleanupSweepTimer: null };", 'function scheduleCleanupSweepContinuation() {}',
+        "const dataState = { pickupPendingVersion: 0, cleanupSweepVisited: new Set(), cleanupSweepTimer: null, get scanHistory() { return typeof scanHistory === 'undefined' ? [] : scanHistory || []; }, get deletedItems() { return typeof deletedItems === 'undefined' ? [] : deletedItems || []; } };", 'function scheduleCleanupSweepContinuation() {}',
         'let serverClockTrusted = true, isDatabaseConnected = true;', extractFn(src, 'cleanupClockIsTrustworthy'),
         'const cleanupInFlight = new Set(); const liveTrashClaims = new Set(); const trashClaimPage = Math.random().toString(36).slice(2); const cleanupOperationOwners = new Map();', 'const staleRestoreMarkerSweeps = new Set();', 'const staleClearClaimSweeps = new Set();', 'const activeClearHistoryClaims = new Map();', extractConst(src, 'CLEAR_HISTORY_CLAIM_LEASE_MS'), 'const dbListenerPendingPaths = new Set();', 'const dbListenerFailedPaths = new Set();', 'const dbListenerReportedFailures = new Set();', "const DB_LISTENER_KEY_DELETED = 'deleted';", "const DB_LISTENER_KEY_HISTORY = 'history';",
         // store ក្លែងមិនបដិសេធ `disconnect` ទេ ➜ `result.txOutcome === 'applied'` មិនកើត ➜ ផ្លូវនេះ **មិនត្រូវហៅ**
@@ -350,6 +350,12 @@ function makeSandbox(store, now) {
         "async function txReadServerValue() { throw new Error('crud-rules-flow: ការអាន REST មិនត្រូវបានគំរូ'); }",
         'let deletedCleanupInFlight = false;',
         optionalConst(src, 'LEDGER_OP_RING_MAX', 'const LEDGER_OP_RING_MAX = 12;'),
+        optionalConst(src, 'DAY_NOTE_MANUAL', "const DAY_NOTE_MANUAL = 'man_';"),
+        optionalConst(src, 'DAY_NOTE_GONE', "const DAY_NOTE_GONE = 'gone_';"),
+        optionalFn(src, 'anyDbListenerViewIsStale', 'function anyDbListenerViewIsStale() { return true; }'),
+        optionalConst(src, 'RETRY_REST_MAX_MS', 'const RETRY_REST_MAX_MS = 300000;'), optionalConst(src, 'RETRY_REST_STEPS', 'const RETRY_REST_STEPS = 10;'),
+        optionalFn(src, 'createRetryPace', 'function createRetryPace() { return { resting: () => false, tried() {}, keepOnly() {} }; }'),
+        optionalConst(src, 'restoreCancelPace', 'const restoreCancelPace = createRetryPace(3);'), optionalFn(src, 'restoreCancelTurnOf', "function restoreCancelTurnOf() { return ''; }"),
         optionalConst(src, 'CLEANUP_NOWHERE_HOLD_MS', "const CLEANUP_NOWHERE_HOLD_MS = 600000;"),
         optionalConst(src, 'CLEANUP_NOWHERE_BREAK_MS', "const CLEANUP_NOWHERE_BREAK_MS = 180000;"),
         optionalConst(src, 'CLEANUP_STAGE_COLLECTED', "const CLEANUP_STAGE_COLLECTED = 'collected';"),
@@ -362,7 +368,7 @@ function makeSandbox(store, now) {
         ...['pickupCopyMarks', 'trashReasonDeducted', 'restorePendingCode'].map((n) => optionalFn(src, n, '')),
         'globalThis.api = { ' + FNS.join(', ') + ' };'
     ].join('\n\n');
-    const runtime = moduleRuntime(ROOT, src, [{ path: 'src/core/clock.ts', expose: ['serverClockIsTrustworthy', 'cleanupClockIsTrustworthy', 'captureClockOperation', 'getServerClockBounds', 'acceptServerClockOffset', 'resetServerClock'] }, 'src/core/session-verification.ts', { path: 'src/services/scan-import-proof.ts', expose: ['createScanImportProofCache'] }, 'src/domain/scan-protocol.ts', { path: 'src/domain/registry-purge-proof.ts', expose: ['REGISTRY_RELEASES_ROOT', 'REGISTRY_PURGE_MAX_WRITES', 'boundedRegistryPurgeIntent', 'slotRegistryPurgeIntent', 'registryPurgeReceiptValid', 'registryPurgeReceiptMatches', 'registryPurgeIntent'] }, { path: 'src/services/registry-purge.ts', expose: ['purgeTrashWithRegistry'] }, 'src/domain/barcode-key.ts', 'src/services/row-operation-lock.ts', 'src/domain/trash-generation.ts', 'src/services/trash-generation.ts', 'src/core/storage-keys.ts', 'src/core/shop-scope.ts', { path: 'src/domain/pickup-reset-proof.ts', expose: ['assertPickupResetApplied', 'preservePickupResetApplied'] }, 'src/domain/pickup.ts', 'src/domain/cleanup.ts']);
+    const runtime = moduleRuntime(ROOT, src, [{ path: 'src/core/clock.ts', expose: ['serverClockIsTrustworthy', 'cleanupClockIsTrustworthy', 'captureClockOperation', 'getServerClockBounds', 'acceptServerClockOffset', 'resetServerClock'] }, 'src/core/session-verification.ts', { path: 'src/services/scan-import-proof.ts', expose: ['createScanImportProofCache'] }, 'src/domain/scan-protocol.ts', { path: 'src/domain/registry-purge-proof.ts', expose: ['REGISTRY_RELEASES_ROOT', 'REGISTRY_PURGE_MAX_WRITES', 'boundedRegistryPurgeIntent', 'slotRegistryPurgeIntent', 'registryPurgeReceiptValid', 'registryPurgeReceiptMatches', 'registryPurgeIntent'] }, { path: 'src/services/registry-purge.ts', expose: ['purgeTrashWithRegistry'] }, 'src/domain/barcode-key.ts', 'src/services/row-operation-lock.ts', 'src/domain/trash-generation.ts', 'src/services/trash-generation.ts', 'src/core/storage-keys.ts', 'src/core/shop-scope.ts', { path: 'src/domain/pickup-reset-proof.ts', expose: ['assertPickupResetApplied', 'preservePickupResetApplied'] }, 'src/domain/pickup.ts', 'src/domain/cleanup.ts', 'src/domain/parcel-number.ts', { path: 'src/domain/package-count-guard.ts', expose: ['keptUnpickedOf'] }, { path: 'src/services/day-count-note.ts', expose: ['noteTrashGone', 'forgetTrashGone'] }]);
     authRuntime.prepare(ctx, ctx.db.app.options);
     // ⛔ រយៈថ្ងៃ (A695) ៖ `applyPickupMarksInMemory()` ពិតហៅ `dailyScopeLoaded()` ➜ ស្រង់តែ helper នោះ និងថេររបស់វាពីកូដពិត
     //    (រយៈបើកលំនាំដើមរបស់ `dailyWindowRuntime()` (ថ្ងៃ fixture នៅក្នុងរយៈ · ថ្ងៃចាស់មិនទាន់មក)) ➜ guard dependency ខាងក្រោមនៅតែផ្ទៀងរាល់ឈ្មោះ
@@ -767,10 +773,11 @@ async function clearOrphanBeforeRetry(w, label) {
         ['ធាតុដែល claim ស្តារងាប់ (ការស្តារធ្លាប់បរាជ័យ)', { token: 't', targetId: 'id_x', claimedAt: T0 }, true],
         ['ធាតុដែល claim ស្តារនៅរស់ (ឧបករណ៍ផ្សេងកំពុងស្តារ)', { token: 't', targetId: 'id_x', claimedAt: T0 + 3600000 }, false]
     ]) {
-        const item = Object.assign(parcel('id_t', [bc('B1', 4.57, false)]), { deletedAt: T0, isFromDeletion: true, trashReason: 'delete' }, claim ? { restoreClaim: claim } : {});
-        const base = { zoew_scan_history_cod_dod: {}, zoew_recently_deleted_cod_dod: { id_t: item } };
+        const item = Object.assign(parcel('id_t', [bc('B1', 4.57, false)]), { deletedAt: T0, isFromDeletion: true, trashReason: 'delete', scanDate: new Date(T0 - 86400000 + 7 * 3600000).toISOString().slice(0, 10) }, claim ? { restoreClaim: claim } : {});
+        const base = { zoew_scan_history_cod_dod: {}, zoew_recently_deleted_cod_dod: { id_t: item }, zoew_daily_revenue_cod_dod: { [item.scanDate]: { codDollar: 4.57, dodDollar: 0, totalCount: 1 } } };
         const w = makeSandbox(clone(base), T0 + 3600000);
         w.sync();
+        vm.runInContext("dailyRevenueData = " + JSON.stringify(base.zoew_daily_revenue_cod_dod), w.ctx);
         w.ctx.pendingPermanentDeleteId = 'id_t';
         await w.ctx.executePermanentDelete(); await w.drain();
         await seedServer(base);
@@ -778,6 +785,8 @@ async function clearOrphanBeforeRetry(w, label) {
         for (const wr of w.writes) { const r = await asUser(wr.method || 'PUT', `/${wr.path}.json`, wr.value); if (denied(r)) { bad = wr.path; break; } }
         const gone = (await asUser('GET', '/zoew_recently_deleted_cod_dod/id_t.json')).body.trim() === 'null';
         check(expectOk ? (!bad && gone) : !gone, '✖️ ' + label + (expectOk ? ' ➜ លុបបាន' : ' ➜ ត្រូវការពារ មិនលុប'), bad ? 'បដិសេធនៅ ' + bad : '');
+        const noted = JSON.parse((await asUser('GET', `/zoew_daily_revenue_cod_dod/${item.scanDate}/ded.json`)).body);
+        check(expectOk ? noted?.gone_id_t?.count === 1 : noted === null, '✖️ ' + label + (expectOk ? ' ➜ rules ទទួលកំណត់ត្រាចំនួន `ded/gone_<trashId>`' : ' ➜ គ្មានកំណត់ត្រាចំនួន'), JSON.stringify(noted));
     }
 
     // ---------- «ត្រឡប់» ៨ ថ្ងៃ ➜ ការដកមានសោ ----------

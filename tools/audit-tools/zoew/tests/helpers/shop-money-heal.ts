@@ -49,6 +49,26 @@ export function runMoneyHeal(backend: Backend) {
             lab.close();
         }, 120000);
 
+        it('កញ្ចប់ថ្មីចូលចន្លោះការហៅ Server ណាមួយនៃការជួសជុល ➜ ⛔ មិនសរសេរជាន់លុយកញ្ចប់នោះ', async () => {
+            const start = async () => { const { lab, phones: [a] } = await shop(['A']); both(lab, 7, 2, 1); await lab.run(4.5 * MINUTE); return { lab, a }; };
+            const plain = await start(), from = plain.a.calls;
+            await plain.lab.run(3 * MINUTE);
+            const calls = plain.a.calls;
+            expect(fixes(plain.lab)).toEqual(['- 7 2 1']);
+            plain.lab.close();
+            for (let call = from + 1; call <= calls; call++) {
+                const { lab } = await start(), store = lab.shop();
+                lab.faults = [{ device: 'A', call, how: 'meanwhile', meanwhile: () => {
+                    store.seed('zoew_barcode_registry/C9', true);
+                    store.seed(`${ROOTS.history}/${ROW}9`, { ...store.raw(`${ROOTS.history}/${ROW}`), id: ROW + '9', phone: '0960009999', count: 1, cod: 5, dod: 1, price: 6, barcode: 'C9', barcodes: { 0: { ...(Object.values(store.raw(`${ROOTS.history}/${ROW}/barcodes`)) as Json[])[0], code: 'C9', cod: 5, dod: 1 } } });
+                    both(lab, 5, 1, 1);
+                } }];
+                await lab.run(25 * MINUTE);
+                expect([lab.faults[0].hit, moneyFaults(lab, [0, 0, 0]), fixes(lab)], `ការហៅ ${call}`).toEqual([true, [], ['- 7 2 1']]);
+                lab.close();
+            }
+        }, 240000);
+
         it('ខែមិនស្មើផលបូកថ្ងៃ ➜ ខែត្រឡប់ត្រូវ ហើយថ្ងៃមិនប៉ះ', async () => {
             const { lab } = await shop(['A', 'B']);
             move(lab, MONTH_AT, 4, 1, 2);
@@ -79,6 +99,24 @@ export function runMoneyHeal(backend: Backend) {
             lab.close();
         }, 120000);
 
+        it.each<[string, (lab: ShopLab) => void, string]>([
+            ['លុយលើស តែចំនួនកញ្ចប់ខ្វះ', (lab) => both(lab, 6, 0, -1), 'លុយខ្លះលើស ខ្លះខ្វះ'],
+            ['កញ្ចប់ C1 នៅក្នុងបញ្ជីផង ក្នុងធុងសំរាមផង', (lab) => {
+                const row = lab.shop().raw(`${ROOTS.history}/${ROW}`), copy = (Object.values(row.barcodes) as Json[]).filter((barcode) => barcode.code === 'C1');
+                lab.shop().seed(`${ROOTS.trash}/${ROW}`, { ...row, barcodes: copy, count: 1, cod: 7, dod: 2, price: 9, barcode: 'C1', trashReason: 'delete', deletedAt: lab.now });
+            }, 'C1']
+        ])('%s ➜ ⛔ មិនកែដោយស្មាន ប្រាប់មូលហេតុម្តង', async (_title, spoil, why) => {
+            const { lab } = await shop(['A', 'B']);
+            spoil(lab);
+            const money = [lab.books().daily, lab.books().monthly];
+            await lab.run(40 * MINUTE);
+            expect([lab.books().daily, lab.books().monthly, fixes(lab)]).toEqual([...money, []]);
+            const said = toasts(lab).filter((text) => text.includes('App មិនកែដោយស្មានទេ'));
+            expect(said.length, said.join('\n')).toBe(2);
+            expect(said[0]).toContain(why);
+            lab.close();
+        }, 120000);
+
         it('ការកែស្ថិតិដោយដៃ ➜ ⛔ មិនរាប់ជាកំហុស មិនលុបវាចោល', async () => {
             const { lab, phones: [a] } = await shop(['A', 'B']);
             a.disk.set('zoew_lookup_api_config', JSON.stringify({ enabled: true, url: 'https://script.google.com/macros/s/LAB/exec' }));
@@ -94,6 +132,19 @@ export function runMoneyHeal(backend: Backend) {
             await lab.open('A'); await lab.run(25 * MINUTE);
             expect(lab.books().daily).toEqual([100, 20, 10]);
             expect(fixes(lab)).toEqual([]);
+            lab.close();
+        }, 120000);
+
+        it('លុបជាអចិន្ត្រៃយ៍ដោយគ្មានកំណត់ចំណាំ (App កំណែចាស់ ឬកំណត់ចំណាំបាត់តាមផ្លូវ) ➜ ⛔ មិនកាត់លុយ ទោះបើក App ម្តងទៀត', async () => {
+            const { lab, phones: [a, b] } = await shop(['A', 'B'], 'លុបកញ្ចប់ដែលយករួច', 'restore');
+            const money = [lab.books().daily, lab.books().monthly];
+            await lab.finish(a.purge(Object.keys(lab.shop().raw(ROOTS.trash))[0]));
+            for (const id of Object.keys(lab.shop().raw(DAY_AT + '/ded') || {})) if (/^(paid|gone)_/.test(id)) lab.shop().seed(`${DAY_AT}/ded/${id}`, null);
+            await lab.run(25 * MINUTE);
+            await lab.reopen(b);
+            await lab.run(25 * MINUTE);
+            expect(lab.books().trash).toEqual([]);
+            expect([lab.books().daily, lab.books().monthly, repairsOf(lab)]).toEqual([...money, []]);
             lab.close();
         }, 120000);
 

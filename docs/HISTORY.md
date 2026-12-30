@@ -53,22 +53,17 @@
 
 > ជំហាននីមួយៗផ្ទៀងលើ **កំណែបច្ចុប្បន្ន** (☰ បង្ហាញកំណែ · បិទ App ពី App Switcher ហើយបើកវិញបើនៅចាស់)។
 
-- **✈️ គ្មានបណ្តាញ (A591–A595 · A815–A822 · A1066)**៖ (១) Airplane mode ➜ ស្កេន ➜ បើកបណ្តាញវិញ ➜ ស្កេនលេខដដែល ➜ កញ្ចប់ចូលតែមួយ (២) ទូរស័ព្ទ A ៖ Airplane mode ➜ ✅ បិទកញ្ចប់មួយ ➜ បិទ App ពី App Switcher · ទូរស័ព្ទ B ៖ លុប ឬដកកញ្ចប់នោះ · A ៖ បើកបណ្តាញ និង App ➜ «យករួច» និងចំណូលត្រូវ ហើយស្លាក «⏳ ការផ្ទៀងទិន្នន័យ» បាត់ (៣) ស្កេនជាប់ៗគ្នា ហើយបិទ App ភ្លាម ➜ បើកវិញ ➜ ការរក្សាទុកបន្ត។
-- **💻 កុំព្យូទ័រ ២ ផ្ទាំង (A747–A750)**៖ ស្កេនក្នុងផ្ទាំងមួយ ➜ កញ្ចប់ចូលប្រវត្តិ · ប្តូរគណនី ឬ Config ក្នុងផ្ទាំងមួយ ➜ ផ្ទាំងមួយទៀតមិនសរសេរឆ្លងហាង។
-- **📱 iPad · ថេប្លេត (A618 · A689–A691)**៖ បញ្ឈរ និងផ្តេក ៖ គែមក្រោមកាតទាំងពីរ ជួរចុងក្រោយ និងប៊ូតុង «បិទ» នៅលើបន្ទាត់ Home · ចុចចន្លោះសងខាងគ្រាប់ ➜ ជួរបញ្ជី · ផ្ទាំង Sign ពេញកម្ពស់។
-- **🔫 ម៉ាស៊ីនស្កេន (A802–A814)**៖ ហាងមិនទាន់មាន ➜ ពេលមាន ធ្វើជំហាន «ផ្ទៀងលើឧបករណ៍ពិត» ក្នុងផ្នែក ១ 2.50.296 និង 2.50.297 · beep ជាមួយកាស ឬ Bluetooth។
+- **✈️ គ្មានបណ្តាញលើទូរស័ព្ទពិត (ជាជម្រើស)**៖ ផ្ទៀងក្នុង browser ពិតលើ backend ទាំង ២ រួច (A1071)។ Airplane mode ➜ ស្កេន ➜ បើកបណ្តាញវិញ ➜ កញ្ចប់ចូលតែមួយ (App ប្រាប់ឲ្យស្កេនម្ដងទៀត ➜ ស្កេនលេខដដែល)។
+- **🧰 ឧបករណ៍ដែលហាងមិនទាន់មាន**៖ ម៉ាស៊ីនស្កេន ➜ ជំហាន «ផ្ទៀងលើឧបករណ៍ពិត» ក្នុងផ្នែក ១ 2.50.296 និង 2.50.297 (A802–A814) · beep ជាមួយកាស ឬ Bluetooth · iPad ឬថេប្លេត (CI វាស់ប្លង់រួច) ➜ មើលម្តងថាប៊ូតុង និងជួរក្រោមនៅលើបន្ទាត់ Home (A618 · A689–A691)។
 - **🔄 ស្តារ mode Cookie លើហាង Supabase**៖ ZoeKeyGen «🔄 ការស្តារ» = ZTO Cookie ➜ ឧបករណ៍ដែល Lookup ជា ZTO Cookie (Blob ស្រស់) ➜ លុបកញ្ចប់សាកល្បងដែល ZTO មិនទាន់ Sign ➜ 🔄 ស្តារ ➜ ត្រលប់ក្នុងប្រវត្តិ · កញ្ចប់ដែល ZTO Sign រួច ➜ 🔒 · ប្រាក់ថ្ងៃ/ខែ = ផលបូក barcode។
 - **↩️ ផ្លូវ Palm ត្រឡប់ទៅ Netlify**៖ ZoeKeyGen ↩️ ➜ ស្កេន និង Sign ដោយមិន Login ➜ ⚡ ប្តូរមក Singapore វិញ។ ⛔ អ្វីដែលហាមពេលផ្លូវ = Singapore (rollback · Revert · ប្តូរ env ឬសោ) ៖ [ZTO Palm](zoew/ZTO-PALM.md)។
-- **🔐 ZoeKeyGen 2.25.6 (A1039 · A1040)**៖ Load Signing Key ➜ «សកម្ម» · «ជិតផុត» ត្រូវនឹង Server · រត់ `node provision.js verify --all`។
-- **🏷️ គណនី ZoeW គ្មានលេខសាខា (2.50.275)**៖ ZTO Login (Palm) ➜ សារ «សូមប្រាប់អ្នកលក់ឲ្យកំណត់លេខសាខា» ហើយ Login នៅរក្សាទុក។
+- **🔐 ចំនួន Key ក្នុង ZoeKeyGen (A1039)**៖ Load Signing Key ➜ «សកម្ម» និង «ជិតផុត» ត្រូវនឹង Key ពិត។
 
 ### 🔧 Rollout និងការកំណត់ដែលនៅបើក
 
-- 🧾 **ហាង Firebase ពិត (rules ចុងក្រោយ Publish រួច)**៖ (១) ទូរស័ព្ទពីរស្កេនលេខថ្មីដដែល ➜ ជួរតែមួយ (A756) (២) លុបជួរដែលមានកញ្ចប់បិទ ➜ 🔄 ស្តារ ➜ «យករួច» រាប់កញ្ចប់នោះវិញ ហើយសារ «កំពុងរង់ចាំផ្ទៀងផ្ទាត់» មិនជាប់ (A625 · A654) (៣) DevTools Network ៖ listener ចំណូល និង «យករួច» ទាញតែ ៣ ខែ · ស្ថិតិខែចាស់ ➜ «⏳» រួចលេខពេញ (2.50.275) (៤) ហាងជិតផុត ៖ Airplane mode ➜ គ្មានការរំលឹក · ភ្ជាប់វិញ ➜ រំលឹកក្នុងប្រហែល ១ នាទី (A744) (៥) `node provision.js restore-policy …` + target Netlify តាម [ZTO setup](zoew/ZTO-SETUP-KH.md#សិទ្ធិស្តារ-palm-និង-cookie-ដែល-db-ផ្ទៀងបាន)។
-- 🧾 **Supabase project ផ្សេងពី «ZoeW»**៖ ផ្ទៀង migrations ដាច់ដោយឡែក មុនប្រើ។
+- 🧾 **ហាង Firebase ពិត (rules ចុងក្រោយ Publish រួច)**៖ `node provision.js verify --all` ➜ រាយ Project ដែលខ្វះ rules ឬរបៀបស្តារ (A1040) ➜ `node provision.js restore-policy …` + target Netlify តាម [ZTO setup](zoew/ZTO-SETUP-KH.md#សិទ្ធិស្តារ-palm-និង-cookie-ដែល-db-ផ្ទៀងបាន)។
 - 🧾 **Supabase Auth — Leaked password protection**៖ មុខងារនេះមានតែលើ **Pro** ហើយ project `hxcvrugautxohvubwufk` នៅ **Free** ➜ បើកពេលឡើង Pro (`supabase/README.md` «ពេល Upgrade ទៅ Pro»)។
 - 🔍 **License cutover**៖ ផ្ទេរគ្រប់ Key/ឧបករណ៍ និងផ្ទៀង signed receipt ជាមួយ Server រួចបិទ legacy ដោយ `legacyProtocolEnabled:false`។ APK gate រក្សាតាមការសម្រេចម្ចាស់គម្រោង; មិនទាន់មានភស្តុតាងបញ្ចប់ការផ្ទេរទាំងអស់។
-- 🧾 **Registration rollout**៖ នៅត្រូវ full hosted backup/restore និងរង់ចាំ handler ចាស់ឱ្យចប់ មុន coordinated cutover; migration/protocol readiness មិនបញ្ជាក់ជំហានទាំងនេះ។
 - 🧾 **Google Apps Script**៖ ម្ចាស់បញ្ជាក់ថាគ្មានតំណ editor; Google Drive ភ្ជាប់បាន តែ Script IDs និង active deployments មិនទាន់កំណត់។ Reader និង writer/Watch/Web source package មានរួច; ត្រូវកំណត់គម្រោងគោលដៅ និង deploy access មុន cutover version ៧ / `writeProtocol=1` ជាក្រុមក្រោយ backup/drain។ បិទ deployment/URL/sibling project/trigger ចាស់ និងផ្ទៀង watcher private `_` នៅគម្រោងដែលបានបញ្ជាក់។
 - 🧾 **Netlify និងបណ្ដាញពិត**៖ ផ្ទៀង `FIREBASE_PROJECT_IDS` ជា `projectId:branch` និង `?diag=1`; ផ្ទៀង Firebase WebSocket លើបណ្ដាញប្រើប្រាស់ និង OpenCode លើ thread ដែលមាន bot comment (App ដែលបានដំឡើង ទទួល · អ្នកក្រៅក្រុម បដិសេធ)។
 - 🔍 **Firebase business-audit hosted**៖ optional audit-trigger delivery នៅខ្វះ target ដែលគាំទ្រ Functions; `zoew-v1` Spark នៅ BLOCKED_TARGET_PLAN។ ផ្លូវ Netlify Restore attestor មិនទាមទារ Functions/Blaze នេះទេ។
@@ -78,6 +73,8 @@
 
 ### 🔍 Recovery និងចន្លោះការផ្ទៀង
 
+- **📵 ទូរស័ព្ទខូចចំពេលដក ឬលុប ហើយមិនបើកវិញសោះ (Low · A1072)**៖ កញ្ចប់មិននៅបញ្ជីណា ➜ បើកទូរស័ព្ទនោះវិញសិន (វាបញ្ចប់ឯង)។ ដំណោះស្រាយពេញ ៖ ដកចេញពីប្រវត្តិ និងចូលធុងសំរាមក្នុង write តែមួយ ដូច «លុបទាំងអស់» ➜ រង់ចាំម្ចាស់សម្រេច។
+- **🔬 សាកបន្តក្នុង browser ពិត**៖ Firebase ៖ កាត់កណ្តាលការកែតម្លៃ និង «លុបទាំងអស់» · ទូរស័ព្ទ A មិនត្រឡប់មកវិញ លើសកម្មភាពក្រៅពី «ដក» និង «លុប» · ស្លាប់រវាងធុងសំរាម និងការកាត់លុយ។
 - **Reset និងភស្តុតាងចាស់**៖ SQL ក្នុង `supabase/pending-production-sql/` ចូល migrations តែក្រោយ backup/drain; Production GC receipt ២ ថ្ងៃ។ Receipt ដែលបាត់ ឬ Firebase latest-day proof ដែល Reset ថ្មីជំនួស នៅ HOLD ៥ នាទី រួចបិទ (A999); epoch ដដែលមិនបញ្ជាក់ not-applied។ R2 hosted order នៅត្រូវផ្ទៀង។
 - **ភាពស៊ីគ្នា v2**៖ generation ០ ដែលគ្មានទាំង source និង terminal receipt, pickup packet ចាស់/no-plan និង receipt ខ្វះ/ជំនាន់ខុស នៅ HOLD។ RESTORE-consumed journal ខ្វះ current lifecycle ឬ keyed money proof នៅរក្សាទុក។ មិនអនុញ្ញាត tab/ឧបករណ៍ខុសកំណែធ្វើប្រតិបត្តិការលាយ។
 - **ការស្កេនដែល proof មិនពេញ**៖ committed-money/unknown-history និង membership conflict គ្មាន receipt នៅ PARTIAL/HOLD។ មិនមានការធានា automatic recovery គ្រប់ករណី; កុំសង delta ledger ឬដោះ registry claim ដោយទាយ។
@@ -87,7 +84,6 @@
 ### 🗂️ ម្ចាស់គម្រោងទុកសិន ឬធ្វើដោយខ្លួនឯង
 
 - **📧 Sentry ពេល ZTO បដិសេធ Sign (A760)**៖ ព្រឹត្តិការណ៍ `zone: palm-sign` ទៅ Sentry រួច · alert rule ផ្ញើ mail រង់ចាំពាក្យម្ចាស់គម្រោង។
-- **ពាក្យ «Firebase» ក្នុងសារបុគ្គលិក**៖ សារប្រហែល ២៨ កន្លែង (ឧ. `src/features/barcode-ops.ts` · `src/features/clear-history.ts` · `src/services/history-write.ts`) សរសេរ «Firebase» ទោះហាងប្រើ Supabase ➜ «Server» សមសម្រាប់ backend ទាំង ២ · ត្រូវការ App កំណែថ្មី។
 - **advisory ឧបករណ៍ dev/CLI**៖ `npm audit` ៖ low និង moderate ក្នុង `ZoeW` (dev) និង `tools/firebase-provision` · គ្មានក្នុង App ឬ `supabase`។
 - **Backup ស្វ័យប្រវត្តិ — ម្ចាស់ស្នើទុកសិន**៖ ម្ចាស់រៀបចំ secrets/Run workflow/restore rehearsal ដោយខ្លួនឯង។ Full DB/private-state backup និង drain នៅជាលក្ខខណ្ឌមុន hosted authority/migration cutover។
 - **Repo Private — ម្ចាស់ធ្វើដោយខ្លួនឯង**៖ ប្ដូរក្រោយគម្រោងកែសម្រួលរួច (ឥឡូវ Public · Secret scanning និង Push protection បើក)។
@@ -1268,7 +1264,13 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
   - **ZTO** ៖ បិទតាម Sign ៦៧៩ កញ្ចប់ ៖ ថ្ងៃយក = ថ្ងៃ Sign ទាំងអស់ (A568 · A569) · ចូលធុងសំរាម ≥ ២ ម៉ោងក្រោយ Sign ទាំងអស់ · ZTO ត្រឡប់ ១០ កញ្ចប់ ដកលុយម្តងទាំងអស់ · ៤៣២ ជួរដែលបញ្ចូលពេល ZTO Sign រួច មាន `ztoSignedAt` ក្នុង ០.៥ វិ · COD/DOD មានសេន ៥៦៥ (A556 · A557)។
   - **ល្បឿន** ៖ Sign ក្នុង ZoeW ➜ ZoeW បិទ p50 ៤.៥០ ➜ ២.០៨ វិ ក្រោយផ្លូវ Singapore (១៨៧ ធៀប ១៩៥ កញ្ចប់ · A701–A736) · ក្នុងស្រុក ៨ និងចិន ២៣ កញ្ចប់ Sign តាម ZoeW បាន (`dataFrom: 'Z10-VN-PDA'`) · `zoe_write_v2` p50 ៤០២ ➜ ២៤០ ms · `zoe_scan_commit_v3` មធ្យម ១ ៤៤៦ ms អតិបរមា ២ ៤២៣ (A772–A776)។
   - **សេវា** ៖ migrations អនុវត្តទាំងអស់ · probe Netlify និង Singapore ស្មើ pin (A733) · `private.zto_palm_blobs` ៣៣១ ជួរ ៦១៦ kB (A730) · APK 2.50.332 មាន `SUPABASE_URL` · Sentry ៖ «Transaction outcome unknown» ចុងក្រោយ 2026-12-03 · «Automatic cleanup transaction failed» គ្មានក្នុង ៩០ ថ្ងៃ (A576–A578 · A586 · A587)។
-- **ព្រំដែន** ៖ ពាក្យម្ចាស់គម្រោង = ការប្រើប្រាស់ពិត មិនមែនការវាស់។ អ្វីដែលមិនទាន់សាក (គ្មានបណ្តាញ · ម៉ាស៊ីនស្កេន · iPad · ហាង Firebase ពិត) នៅ «📌»។
+- **ផ្ទៀងក្នុង browser ពិត** (Chromium · build ដដែល · ទូរស័ព្ទ A និង B · Postgres និង RTDB emulator ពិត) ៖
+  - **កាត់បណ្តាញត្រង់ request នីមួយៗ បិទ App ហើយបើកវិញ** ៖ Supabase ៦៥៤ ករណី · Firebase ២២៩ ករណី ➜ លុយថ្ងៃ/ខែ ចំនួន «យករួច» និងសោ barcode ខុស ០។ សកម្មភាព ៖ បិទ · បើកវិញ · ស្កេន · ដក · លុប · ស្តារ · កែស្ថិតិដោយដៃ · លេខទូរស័ព្ទ · លុបជាស្ថាពរ (backend ទាំង ២) · កែតម្លៃ និងលុបទាំងអស់ (Supabase)។ B លុប ដក ស្តារ ឬធ្វើដូចគ្នាព្រមគ្នា។
+  - **គ្មានបណ្តាញ** (A591–A595 · A815–A822 · A1066) ៖ ស្កេន ហើយបើកបណ្តាញវិញ ១០/១០ លើ backend នីមួយៗ ➜ កញ្ចប់មួយ លុយម្តង · ការបិទពេលគ្មានបណ្តាញត្រូវបដិសេធ · បើក App ពេលគ្មានបណ្តាញ ២០/២០ · «📥» កាត់កណ្តាលជួរ ១៨/១៨។
+  - **២ ផ្ទាំងក្នុង browser តែមួយ** (A747–A750) ១១/១១ · ស្កេនលឿនរួចបិទ App ១៣/១៣។ Firebase ៖ លេខថ្មីដដែលព្រមគ្នា ➜ ជួរតែមួយ · listener ៣ ខែ គ្មានស្ទួន។
+- **Supabase ពិត** ៖ project មានតែមួយ · ការចុះឈ្មោះឧបករណ៍បើករួច · migrations ១០៥ = ឯកសារក្នុង repo។ «លេខសាខាទទេ» (2.50.275) ៖ `tools/audit-tools/zoew/tests/zto-palm-branch-unset.test.tsx` ១៤/១៤។
+- **A1072 · ទូរស័ព្ទខូចចំពេលដក ឬលុប ហើយមិនបើកវិញសោះ (Low · នៅបើក)** ៖ បើវាស្លាប់រវាង «ចេញពីប្រវត្តិ» និង «ចូលធុងសំរាម» (Supabase ២ read មុន write ធុង · Firebase ១ write) barcode មាននៅតែក្នុង journal របស់ទូរស័ព្ទនោះ ➜ មិននៅបញ្ជីណា · ការដកមិនទាន់កាត់លុយ · ស្កេនម្តងទៀតត្រូវបដិសេធ («បញ្ចូលរួចហើយ»)។ បើកវិញ ➜ បញ្ចប់ត្រឹមត្រូវ (backend ទាំង ២)។ `ZoeW/src/features/package-count-guard.ts` ប្រាប់ «ចំនួនកញ្ចប់ … មិនត្រូវគ្នា» ក្រោយ ១០ នាទី និងរាយការណ៍ Sentry តែមិនជួសជុលឯង។ ស្លាប់មុននោះបន្តិច (`trashClaim`) ➜ ទូរស័ព្ទផ្សេងលុបមិនបានរហូត ២៤ ម៉ោង លុយត្រូវ។
+- **ព្រំដែន** ៖ ពាក្យម្ចាស់គម្រោង = ការប្រើប្រាស់ពិត មិនមែនការវាស់។ browser សាកជំនួសទូរស័ព្ទពិតមិនបានទាំងស្រុង។ អ្វីដែលមិនទាន់សាក នៅ «📌»។
 
 ### 2026-12-30 · ផ្ទៀងផ្ទាត់ 2.50.332 ក្រោយ merge ៖ សំណល់ក្នុងឧបករណ៍វាស់ និងឯកសារ (A1070)
 

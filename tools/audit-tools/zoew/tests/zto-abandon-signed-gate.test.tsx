@@ -574,14 +574,14 @@ describe('ZTO-E1 ការផ្ទៀងផ្ទាត់ឡើងវិញ �
 
 describe('ការពិនិត្យប្រឆាំង (លុយ) ៖ ជួរផ្ទុយក្រៅជួរដែលបង្រួម · បញ្ជីបិទ', () => {
     function rangeMismatchServer(state: { mismatchDay: string | null }) {
-        const reads: { from: string, to: string, mismatch: number }[] = [];
+        const reads: { from: string, to: string, mismatch: number, signed: boolean }[] = [];
         vi.stubGlobal('fetch', vi.fn(async (u: string) => {
             const url = new URL(String(u));
             const from = String(url.searchParams.get('from'));
             const to = String(url.searchParams.get('to'));
             const day = state.mismatchDay;
             const mismatch = day && from <= day && day <= to ? 1 : 0;
-            reads.push({ from, to, mismatch });
+            reads.push({ from, to, mismatch, signed: url.searchParams.get('signed') === '1' });
             return signedPage([], { signedMismatch: mismatch });
         }));
         return reads;
@@ -614,9 +614,10 @@ describe('ការពិនិត្យប្រឆាំង (លុយ) ៖ �
         dataState.scanHistory = [openItem('q', 'ZTE1Q10002', 7 * DAY - 10 * 60000)];
         await round();
         for (let i = 0; i < 9; i++) { advance(2 * 60000); await round(); }
-        const wide = reads.filter((r) => r.from <= getZoneDateKey(NOW, -3)).length;
+        const far = reads.filter((r) => r.from <= getZoneDateKey(NOW, -3)), wide = far.filter((r) => r.signed).length;
         expect(wide, '⛔ quota ៖ ជួរវែងមិនរាល់ជុំ').toBeLessThanOrEqual(Math.ceil(18 * 60000 / ZTO_SIGNED_FRESH_MS) + 1);
         expect(wide, 'ជួរវែងត្រូវអានម្តងទៀត (ដើម្បីដឹងពេលជួរផ្ទុយបាត់)').toBeGreaterThanOrEqual(2);
+        expect(far.length - wide, '⛔ quota ៖ បញ្ជីត្រឡប់ និងផ្ញើចេញ ជួរវែង ម្តងក្នុងមួយម៉ោង').toBeLessThanOrEqual(2);
         await cleanupNow();
         expect(abandoned('q'), 'នៅមានជួរផ្ទុយ ➜ រង់ចាំ').toBe(false);
         st.mismatchDay = null;

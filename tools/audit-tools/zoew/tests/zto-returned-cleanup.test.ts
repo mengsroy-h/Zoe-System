@@ -514,6 +514,7 @@ describe('↩️ ទ្វារដែល App ដឹងថាកញ្ចប់�
         const send = ztoStamp(getServerNow() - 3600000);
         const wrong = ztoStamp(getServerNow() - 3 * 24 * 3600000);
         const calls = zto([], undefined, [], [{ code: 'ZTLONG000001', at: send }], [{ code: 'ZTLONG000001', at: wrong }]);
+        ztoState.ztoSignedSweepOkAt = Date.now() - 60000;
         await runZtoStatusSweep(true, dataState.scanHistory, []);
         await flush();
         const sent = calls.find((q) => q.sent === '1');

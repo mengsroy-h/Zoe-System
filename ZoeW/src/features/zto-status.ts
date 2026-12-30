@@ -23,7 +23,7 @@ import { noteZtoPalmSessionRejected } from './zto-palm-login';
 import { getLookupApiConfig } from './lookup-config';
 import { requestPinBeforeConfig } from './pin';
 import { trashReasonOf } from './trash';
-import { ZTO_FAST_MODE_HINT, ZTO_LIST_CLIENT_MAX_PAGES, fetchZtoReturnedPages, fetchZtoSignedCodes, ztoListPositiveCount, ztoListReasonIsDefinitive, ztoListSignedEvidence, ztoListSignedProbe } from './zto-list-sync';
+import { ZTO_FAST_MODE_HINT, ZTO_LIST_CLIENT_MAX_PAGES, fetchZtoListPage, fetchZtoReturnedPages, fetchZtoSignedCodes, ztoListPageLimit, ztoListPositiveCount, ztoListReasonIsDefinitive, ztoListSignedEvidence, ztoListSignedProbe } from './zto-list-sync';
 import { removeReturnedZtoBarcodes } from './zto-returned';
 import { scheduleZtoFinalMarks, trashRestoreBlockOf, trashZtoTerminalDecision } from './zto-final-marks';
 import { anyDbListenerViewIsStale, emptyViewMessage } from '../services/db-listeners';
@@ -83,6 +83,47 @@ const ztoSignedTimeProbeAt = new Map();
 const ztoStatusAskedAt = new Map();
 const ztoReturnedTrashAskedAt = new Map();
 let ztoBarWalkFrom = 0;
+
+const ZTO_RETURNED_PARTIAL_TRIES_MAX = 3;
+
+let ztoReturnedOwed = { from: '', partials: 0 };
+
+function ztoReturnedOwedRange(oldestOpen) {
+    const range = ztoSignedSweepRange(oldestOpen);
+    if (!ztoReturnedOwed.from) return range;
+    const floor = getZoneDateKey(getServerNow(), -ZTO_SIGNED_SWEEP_MAX_DAYS);
+    return { from: ztoReturnedOwed.from > floor ? ztoReturnedOwed.from : floor, to: range.to };
+}
+
+function settleZtoReturnedOwed(back) {
+    const states = [back.state, back.sentState];
+    if (states.includes('failed') || states.includes('partial') && ++ztoReturnedOwed.partials < ZTO_RETURNED_PARTIAL_TRIES_MAX) return;
+    ztoReturnedOwed = { from: '', partials: 0 };
+}
+
+async function ztoReturnedStanding(cfg, returned, dataToScan) {
+    const recent = getZoneDateKey(getServerNow(), -1);
+    const open = new Set((Array.isArray(dataToScan) ? dataToScan : []).flatMap((item) => (Array.isArray(item?.barcodes) ? item.barcodes : [])
+        .filter((barcode) => barcode && !barcode.isClosed).map((barcode) => pickupBarcodeKey(barcode.code))));
+    const old = new Set(returned.filter((row) => row.at.slice(0, 10) < recent && open.has(pickupBarcodeKey(row.barcode))));
+    if (!old.size) return { returned, checked: true };
+    const arrived = new Map();
+    const from = returned.reduce((day, row) => old.has(row) && row.at.slice(0, 10) < day ? row.at.slice(0, 10) : day, recent);
+    try {
+        for (let page = 1, last = 1; page <= last; page++) {
+            const body = await fetchZtoListPage(cfg, from, getZoneDateKey(getServerNow(), 0), page);
+            if (!body) return { returned: returned.filter((row) => !old.has(row)), checked: false };
+            body.rows.forEach((row) => {
+                const key = pickupBarcodeKey(row?.barcode), at = ztoScanStampMillis(row?.at);
+                if (key && at > (arrived.get(key) || 0)) arrived.set(key, at);
+            });
+            last = Math.min(ztoListPageLimit(body), body.pagesUnknown === true ? page + 1 : Number(body.pages) || 1);
+        }
+    } catch (_) {
+        return { returned: returned.filter((row) => !old.has(row)), checked: false };
+    }
+    return { returned: returned.filter((row) => !old.has(row) || !(arrived.get(pickupBarcodeKey(row.barcode)) > ztoScanStampMillis(row.at))), checked: true };
+}
 
 export const ZTO_ABANDON_RESUME_GAP_MS = 5 * 60 * 1000;
 
@@ -225,6 +266,7 @@ export function clearZtoPickupStatusStore() {
     ztoStatusAskedAt.clear();
     ztoReturnedTrashAskedAt.clear();
     ztoBarWalkFrom = 0;
+    ztoReturnedOwed = { from: '', partials: 0 };
     ztoState.ztoSignedSplitAt = 0;
     ztoState.ztoSignedSplitFrom = '';
     ztoState.ztoSignedMismatchFrom = '';
@@ -654,7 +696,7 @@ function ztoSignedMatchSkipped(dataToScan, signedFor) {
 }
 
 function ztoSignedSweepNothing() {
-    return { closed: 0, flipped: 0, more: false, keys: new Set(), signedCodes: null, signedRange: null };
+    return { closed: 0, flipped: 0, more: false, keys: new Set(), signedCodes: null, signedRange: null, readRange: null };
 }
 
 export async function closeZtoSignedBarcodes(cfg, entries, dataToScan, force?, pending?, returnedSince = 0, answerOwners?) {
@@ -688,6 +730,7 @@ export async function closeZtoSignedBarcodes(cfg, entries, dataToScan, force?, p
         return out;
     }
     ztoState.ztoSignedOff = false;
+    out.readRange = range;
     ztoState.ztoSignedSweepWaitMs = signed.partial || signed.truncated ? ztoSignedSweepBackoffMs() : ZTO_SIGNED_SWEEP_GAP_MS;
     if (signed.truncated && !ztoState.ztoSignedTruncatedNoted) {
         ztoState.ztoSignedTruncatedNoted = true;
@@ -1206,6 +1249,7 @@ export async function runZtoStatusSweep(force, dataToScan = dataState.scanHistor
             measured += signed.closed + signed.flipped;
             signedMore = signed.more;
             signedKeys = signed.keys;
+            if (signed.readRange && (!ztoReturnedOwed.from || signed.readRange.from < ztoReturnedOwed.from)) ztoReturnedOwed.from = signed.readRange.from;
             if (signed.closed || signed.flipped) {
                 renderZtoSyncViews(dataToScan, trashToScan);
                 scheduleZtoFinalMarks();
@@ -1213,11 +1257,14 @@ export async function runZtoStatusSweep(force, dataToScan = dataState.scanHistor
             if (signed.signedCodes && (signedEntries.length || returnedCandidates.length && signed.signedRange) && !lookupApiIsPalm(cfg) && ztoStatusNetworkAllowed(force) && elapsedSince(ztoState.ztoReturnedSweepAt) >= ZTO_OPEN_RECHECK_MS) {
                 ztoState.ztoReturnedSweepAt = Date.now();
                 const oldestOpen = ztoOldestOpenStamp(dataToScan);
-                const range = returnedSince && signed.signedRange ? signed.signedRange : ztoSignedSweepRange(oldestOpen);
+                const range = ztoReturnedOwedRange(oldestOpen);
                 const back = await fetchZtoReturnedPages(cfg, range.from, range.to, ztoOpenSinceDay(oldestOpen, range.from));
                 if (!session.current()) return 0;
+                const standing = await ztoReturnedStanding(cfg, back.returned, dataToScan);
+                if (!session.current()) return 0;
+                if (standing.checked) settleZtoReturnedOwed(back);
                 if (signedEntries.length) {
-                    removeReturnedZtoBarcodes(back.returned, dataToScan, signed.signedCodes);
+                    removeReturnedZtoBarcodes(standing.returned, dataToScan, signed.signedCodes);
                 } else {
                     const currentCandidates = signed.signedRange ? ztoReturnedTrashCandidates(dataState.deletedItems).filter((entry) =>
                         getZoneDateKey(entry.since, 0) >= signed.signedRange.from && returnedCandidates.some((prior) => prior.key === entry.key

@@ -50,8 +50,10 @@ const WANT = ['ledgerNumber', 'statsMonthOf', 'statsPositive', 'statsMoney', 'st
     'recalcItemMoneyFromBarcodes', 'barcodeRegistryKey', 'barcodeEntriesOf', 'rawSnapshotToItemList',
     'pickupBarcodeKey', 'collectedMarkValueOf', 'appZoneParts', 'getZoneDateKey',
     'canonicalBarcodeRegistryKey', 'scanProtocolText', 'scanProtocolInteger', 'scanProtocolMoney',
-    'isRecord', 'scanOperationValid', 'scanRegistryOwner', 'scanRegistryOwned', 'scanPendingSlot', 'scanConfirmedBarcodes', 'scanPendingMatches'];
-const WANT_CONST = ['APP_TIME_ZONE', 'APP_TIME_ZONE_OFFSET_MINUTES', 'SCAN_PROTOCOL_MAX_INTEGER'];
+    'isRecord', 'scanOperationValid', 'scanRegistryOwner', 'scanRegistryOwned', 'scanPendingSlot', 'scanConfirmedBarcodes', 'scanPendingMatches',
+    'parseParcelNumber', 'units', 'notedCount', 'findPackageCountGaps'];
+const WANT_CONST = ['APP_TIME_ZONE', 'APP_TIME_ZONE_OFFSET_MINUTES', 'SCAN_PROTOCOL_MAX_INTEGER',
+    'DAY_MS', 'TRASH_RETENTION_MS', 'DAY_NOTE_MANUAL', 'DAY_NOTE_GONE', 'DAY_RE', 'isOpen', 'keepsMoney'];
 function extractMoneyCore(src) {
     const missing = [];
     const consts = WANT_CONST.map((n) => { const line = sliceConst(src, n); if (!line) missing.push(n); return line; });
@@ -587,83 +589,72 @@ else {
         'ធម្មតាសម្រាប់ទិន្នន័យចាស់ (មុនមាន registry) — មិនប៉ះលុយ');
 }
 
-// ── ៨. «ស្កេនតាមថ្ងៃ» ↔ កញ្ចប់ដែលនៅក្នុងប្រព័ន្ធ ─────────────────────
+// ── ៨. «ស្កេនតាមថ្ងៃ» ↔ កញ្ចប់ដែលរកឃើញ ─────────────────────────────
 // 🔴 សំណួររបស់ម្ចាស់គម្រោង (2026-09-17) ៖ «ថ្ងៃទី ១០ ស្កេន ៥៤ · អតិថិជនយក
 // ៥១ · សល់ ០ ➜ បាត់ ៣។ ខ្លាចក្រែងការដកស្វ័យប្រវត្តិមិនដកទាំងចំនួន ទាំង
 // ទឹកប្រាក់»។
 //
-// លេខ «ស្កេនតាមថ្ងៃ» លើអេក្រង់ = `zoew_daily_revenue_cod_dod/<ថ្ងៃ>/totalCount`
-// ➜ វាឡើងពេលស្កេន និង **ចុះតាមផ្លូវដកលុយ** (`ដក` និង `ត្រឡប់ ៨ ថ្ងៃ`
-// បញ្ជូន `-count` ជាមួយ `-cod`/`-dod` ក្នុងការហៅតែមួយ)។ ⛔ ផ្លូវ «យករួច»
-// និង «លុប» **មិនប៉ះវា** ដោយចេតនា។
-//
-// ដូច្នេះ អថេររក្សា ៖ `totalCount(ថ្ងៃ)` = ចំនួន barcode នៃថ្ងៃនោះដែល
-// **មិនទាន់ដកលុយ** (`!isDeducted`) ក្នុងប្រវត្តិ **បូក** ធុងសំរាម។
-// ⛔ ព្រំដែនត្រូវ **ដេរីវេពី dump** ៖ ធុងសំរាមប្រភេទ `pickup`/`delete` purge
-// ក្នុង ៣០ ថ្ងៃ ➜ ថ្ងៃដែលចាស់ជាងនោះ **ផ្ទៀងផ្ទាត់មិនបាន** ➜ ⚠️ មិនមែន ❌។
-say('\n── ៨. «ស្កេនតាមថ្ងៃ» = កញ្ចប់ដែលនៅក្នុងប្រព័ន្ធ ──');
+// រូបមន្តជារបស់ App ផ្ទាល់ (`findPackageCountGaps()`) ៖ ស្កេន (ដកកំណត់ចំណាំ «កែចំនួនដោយដៃ» និង «លុបជាស្ថាពរ»
+// ក្នុង `ded`) = យករួច (ស្ថិតិយក តាមថ្ងៃស្កេន) + មិនទាន់យកក្នុងប្រវត្តិ + មិនទាន់យកក្នុងធុងសំរាម។
+// ⛔ ធុងសំរាមលុបចោលក្រោយ ៣០ ថ្ងៃ ➜ ថ្ងៃចាស់ជាងនោះមិនត្រូវ = ផ្ទៀងមិនបាន មិនមែនខុស។
+say('\n── ៨. «ស្កេនតាមថ្ងៃ» = យករួច + មិនទាន់យក + ក្នុងធុងសំរាម ──');
 {
-    const alive = {};
-    const deducted = {};
-    const closedSet = {};
-    // ⛔ ច្បាប់ដូច `uncollectedValueByDate()` ៖ ច្បាប់ចម្លងក្នុងធុងសំរាមដែលការដកតាមកូនសោរបស់វាចុះ ledger ថ្ងៃរួច (`trashDeductionLanded()`)
-    //    រាប់ជា «ដកលុយរួច» ទោះទង់ `isDeducted` មិនទាន់ flip ➜ មិនរាយ «ledger តិចជាងកញ្ចប់» ក្លែង
-    const addRow = (it, trash) => {
-        const d = it && it.scanDate;
-        if (!d || !/^\d{4}-\d{2}-\d{2}$/.test(String(d)) || unmeasurableDay(d)) return;
-        const bs = barcodesOf(it);
-        if (!bs.length && it.barcodes && typeof it.barcodes === 'object') return;
-        const rows = bs.length ? bs : [{ isDeducted: it.isDeducted, isClosed: it.isClosed, code: it.barcode }];
-        const landed = trash === true && sb.trashDeductionLanded(it, String(d));
-        rows.forEach((b) => {
-            const isDed = landed || (b && b.isDeducted === true) || (!bs.length && it.isDeducted === true);
-            if (isDed) deducted[d] = (deducted[d] || 0) + 1;
-            else {
-                alive[d] = (alive[d] || 0) + 1;
-                if (b && b.isClosed === true) closedSet[d] = (closedSet[d] || 0) + 1;
-            }
-        });
+    const days = Object.keys(daily).filter((d) => sb.PICKUP_DATE_KEY_PATTERN.test(d) && !unmeasurableDay(d)).sort();
+    // «ឥឡូវ» របស់ dump = ត្រាក្រោយគេក្នុងវា (ត្រាអនាគតនៃទិន្នន័យខូចមិនរាប់)
+    const latest = Date.now() + 86400000;
+    let dumpedAt = 0;
+    const seenAt = (value) => { if (typeof value === 'number' && value > dumpedAt && value < latest) dumpedAt = value; };
+    days.forEach((d) => seenAt(Date.parse(d + 'T00:00:00+07:00')));
+    [history, deleted].forEach((list) => list.forEach((it) => {
+        seenAt(it.deletedAt);
+        barcodesOf(it).forEach((b) => { seenAt(b.createdAt); seenAt(b.closedAt); });
+    }));
+    const since = sb.getZoneDateKey(dumpedAt - vm.runInContext('TRASH_RETENTION_MS - DAY_MS', sb), 0);
+
+    const unfinished = new Set();
+    history.forEach((it) => { if (it.clearClaim || it.restoreClaimId) unfinished.add(it.scanDate); });
+    deleted.forEach((it) => { if (it.restoreClaim) unfinished.add(it.scanDate); });
+
+    // ថ្ងៃដែលម្ចាស់ Reset ស្ថិតិយក ៖ ចំនួនយកគិតពី barcode ដែលបិទ និងមិនទាន់ដកលុយ
+    const closed = {};
+    const countClosed = (it, trash) => {
+        if (trash && sb.trashDeductionLanded(it, String(it.scanDate))) return;
+        barcodesOf(it).forEach((b) => { if (b.isClosed === true && b.isDeducted !== true) closed[it.scanDate] = (closed[it.scanDate] || 0) + 1; });
     };
-    history.forEach((it) => addRow(it, false));
-    deleted.forEach((it) => addRow(it, true));
+    history.forEach((it) => countClosed(it, false));
+    deleted.forEach((it) => countClosed(it, true));
+    const wasReset = (d) => sb.statsCount((pickup[d] || {}).pickupResetEpoch) > 0;
+    const picked = {}, scannedDays = {};
+    days.forEach((d) => { scannedDays[d] = daily[d]; picked[d] = wasReset(d) ? { packagesPickedUp: closed[d] || 0 } : pickup[d]; });
+    const rowsOf = (list) => list.map((it) => ({ id: it.id, scanDate: it.scanDate, count: 0, barcodes: barcodesOf(it) }));
+    const gaps = new Map(sb.findPackageCountGaps({ dailyRevenue: scannedDays, dailyPickup: picked, history: rowsOf(history), trash: rowsOf(deleted), sinceDay: '' })
+        .map((gap) => [gap.day, gap]));
 
-    // ព្រំដែនដេរីវេ ៖ ថ្ងៃចាស់ជាងគេក្នុងធុងសំរាមជាយុថ្កា — មុននោះ ធុងសំរាម
-    // អាចត្រូវ purge រួច ➜ ការប្រៀបធៀបលែងមានន័យ។
-    const trashDates = deleted.map((it) => it && it.scanDate).filter((d) => d && /^\d{4}-\d{2}-\d{2}$/.test(String(d))).sort();
-    const floorDate = trashDates.length ? trashDates[0] : null;
-
-    let n8 = 0, bad8 = 0, skip8 = 0;
-    Object.keys(daily).sort().forEach((d) => {
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || unmeasurableDay(d)) return;
-        const ledgerCount = sb.statsCount(daily[d].totalCount);
-        const liveCount = alive[d] || 0;
-        if (ledgerCount === liveCount) { n8++; return; }
-        if (floorDate && d < floorDate) {
-            skip8++;
-            may('ថ្ងៃ ' + d + ' ៖ ledger ' + ledgerCount + ' ≠ កញ្ចប់ដែលនៅ ' + liveCount
-                + ' — តែថ្ងៃនេះចាស់ជាងធាតុចាស់បំផុតក្នុងធុងសំរាម ➜ **ផ្ទៀងផ្ទាត់មិនបាន**');
+    let agreed = 0, wrong = 0, aged = 0;
+    days.forEach((d) => {
+        const gap = gaps.get(d);
+        if (!gap) { agreed++; return; }
+        if (unfinished.has(d)) {
+            may('ថ្ងៃ ' + d + ' ៖ ការស្តារ ឬការលុបមួយមិនទាន់ចប់ ➜ វាស់មិនបាន', 'បើក App ឱ្យវាបញ្ចប់ រួចទាញទិន្នន័យម្តងទៀត');
             return;
         }
-        n8++; bad8++;
-        const pickedHere = sb.statsCount((pickup[d] || {}).packagesPickedUp);
-        // ⛔ ⚠️ មិនមែន ❌ ៖ លម្អៀងនេះអាចមានការពន្យល់ស្របច្បាប់ដែល dump
-        //    បង្ហាញមិនបាន (ការ purge ធុងសំរាម · Reset · ជួរដេកទម្រង់ចាស់)
-        //    ➜ ច្បាប់ «មិនអាចផ្ទៀងផ្ទាត់ ≠ ខុស»។ ករណីដែល **បញ្ជាក់បាន**
-        //    មានអ្នករាយរួចក្នុងផ្នែក ៧ (កូនសោ registry កំព្រា)។
-        may('ថ្ងៃ ' + d + ' ៖ «ស្កេនតាមថ្ងៃ» = ' + ledgerCount + ' តែកញ្ចប់ដែលនៅក្នុងប្រព័ន្ធមាន ' + liveCount
-            + ' (លម្អៀង ' + (ledgerCount - liveCount) + ')',
-            'យករួច ' + pickedHere + ' · បិទរួចនៅក្នុងប្រព័ន្ធ ' + (closedSet[d] || 0)
-            + ' · ដកលុយរួច ' + (deducted[d] || 0)
-            + '\n       ➜ ' + (ledgerCount > liveCount
-                ? 'ledger នៅរាប់កញ្ចប់ដែលលែងមាន ➜ «ចំណូល (យករួច)» របស់ថ្ងៃនោះ **ធំជាងការពិត**'
-                : 'ledger តិចជាងកញ្ចប់ដែលនៅ ➜ ការដកបានកើតឡើង ២ ដង ឬការស្កេនមិនបានចុះ ledger'));
+        if (d < since) { aged++; return; }
+        wrong++;
+        // ⛔ ⚠️ មិនមែន ❌ ៖ dump បង្ហាញថាចំនួនមិនត្រូវ តែមិនបង្ហាញថាកញ្ចប់ណា ឬហេតុអ្វី
+        const noted = sb.statsCount(daily[d].totalCount) - gap.scanned;
+        may('ថ្ងៃ ' + d + ' ៖ «ស្កេនតាមថ្ងៃ» = ' + gap.scanned + ' តែរកឃើញ ' + (gap.scanned - gap.gap) + ' កញ្ចប់ (លម្អៀង ' + gap.gap + ')',
+            'យករួច ' + gap.picked + (wasReset(d) ? ' (Reset ហើយ ➜ គិតពី barcode ដែលបិទ)' : '') + ' · មិនទាន់យក ' + gap.open + ' · ក្នុងធុងសំរាម ' + gap.kept
+            + (noted ? ' · កែ ឬលុបដោយដៃ ' + noted + ' (ដកចេញរួច)' : '')
+            + '\n       ➜ ' + (gap.gap > 0
+                ? 'មានកញ្ចប់ដែលបានស្កេន តែរកមិនឃើញ ➜ «ចំណូល (យករួច)» របស់ថ្ងៃនោះអាច **ធំជាងការពិត**'
+                : 'ledger តិចជាងកញ្ចប់ដែលរកឃើញ ➜ ការដកអាចកើតឡើង ២ ដង ឬការស្កេនមិនបានចុះ ledger'));
     });
-    if (!n8) may('គ្មានថ្ងៃក្នុង ledger ដែលប្រៀបបាន — រំលង');
-    else if (!bad8) ok('ថ្ងៃ ' + n8 + ' ទាំងអស់ ៖ «ស្កេនតាមថ្ងៃ» ត្រូវនឹងកញ្ចប់ដែលនៅក្នុងប្រព័ន្ធពិត'
-        + (skip8 ? '  (រំលង ' + skip8 + ' ថ្ងៃដែលធុងសំរាម purge រួច)' : ''));
-    if (bad8) {
-        notes.push('«ស្កេនតាមថ្ងៃ» របស់ថ្ងៃ ' + bad8 + ' មិនត្រូវនឹងកញ្ចប់ពិត ➜ ពិនិត្យថាតើ'
-            + ' barcode ទាំងនោះចាកចេញតាមផ្លូវ «លុប» (មិនដកលុយ) ឬការសរសេរ ledger ធ្លាក់។');
+    if (aged) say('  •  រំលង ' + aged + ' ថ្ងៃ (មុន ' + since + ') ៖ ធុងសំរាមលុបកញ្ចប់ចាស់ជាង ៣០ ថ្ងៃចោលហើយ ➜ ផ្ទៀងផ្ទាត់មិនបាន');
+    if (agreed && !wrong) ok('ថ្ងៃ ' + agreed + ' ៖ «ស្កេនតាមថ្ងៃ» ត្រូវនឹងកញ្ចប់ដែលរកឃើញពិត');
+    else if (!agreed && !wrong) may('គ្មានថ្ងៃក្នុង ledger ដែលប្រៀបបាន — រំលង');
+    if (wrong) {
+        notes.push('«ស្កេនតាមថ្ងៃ» របស់ថ្ងៃ ' + wrong + ' មិនត្រូវនឹងកញ្ចប់ដែលរកឃើញ ➜ ពិនិត្យថាតើ'
+            + ' barcode ណាបាត់ ឬការសរសេរ ledger ណាធ្លាក់។');
     }
 }
 

@@ -9,7 +9,7 @@
 //
 // អ្វីដែលត្រូវជំនួស ៖ លេខទូរស័ព្ទ · barcode · ទីតាំង Locker · ឈ្មោះ · id
 //   ➜ hash ៨ តួ (ថេរក្នុងមួយការរត់ ➜ ការស្ទួន និងទំនាក់ទំនងនៅដដែល)
-// អ្វីដែលរក្សា ៖ ថ្ងៃ · ទឹកប្រាក់ COD/DOD · ទង់ isClosed/isDeducted · ចំនួន
+// អ្វីដែលរក្សា ៖ ថ្ងៃ · ទឹកប្រាក់ COD/DOD · ទង់ isClosed/isDeducted · ចំនួន · ត្រាពេល និងជំហាននៃប្រតិបត្តិការ
 const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
@@ -87,14 +87,31 @@ function h(value) {
     return r;
 }
 
+// លេខប្រតិបត្តិការ (`scan_` · `op_m` + hex) និងស្នាមខ្លឹមសារ (៦៤ hex) ត្រូវបានផ្ទៀងតាមទម្រង់ ➜ ជំនួសតែ hex ដោយ hash ប្រវែងដដែល
+const HEX_IDENTITY = /^(scan_|op_m)?([a-f0-9]{32}|[a-f0-9]{64})$/;
+function identity(value) {
+    const match = HEX_IDENTITY.exec(String(value));
+    return match ? (match[1] || '') + crypto.createHash('sha256').update(SALT).update(match[2]).digest('hex').slice(0, match[2].length) : h(value);
+}
+// កំណត់ចំណាំថ្ងៃក្នុង `ded` ៖ បច្ច័យប្រាប់ប្រភេទ (កែដោយដៃ · លុបជាស្ថាពរ) ➜ រក្សាបច្ច័យ លាក់អត្តសញ្ញាណ
+const DAY_NOTE = /^(man_|gone_)(.+)$/;
+
 // ⛔ អ្វីដែល **មិនស្គាល់** ក៏ត្រូវជំនួសដែរ (fail closed)
 const KEEP_EXACT = new Set(['cod', 'dod', 'price', 'count', 'totalCount', 'codDollar', 'dodDollar',
     'packagesPickedUp', 'isClosed', 'isDeducted', 'isFromDeletion', 'scanDate', 'createdAt',
     'closedAt', 'deletedAt', 'restoredAt', 'lockerUpdatedAt', 'trashReason', 'finalizedAt']);
+// ភស្តុតាងបច្ចេកទេសដែលការវាស់ត្រូវការ ៖ រក្សាតែពេលតម្លៃមានរូបរាងត្រឹមត្រូវ (ឈ្មោះខ្លី អាចលេចក្នុង node មិនស្គាល់)
+const isStamp = (value) => Number.isInteger(value) && value > 1e12 && value < 1e13;
+const isSmall = (value) => Number.isInteger(value) && value >= 0 && value < 1e4;
+const KEEP_EVIDENCE = {
+    at: isStamp, birth: isStamp, v: isSmall, pickupResetEpoch: isSmall,
+    month: (value) => /^\d{4}-\d{2}$/.test(value), slot: (value) => /^\d{1,4}$/.test(value),
+    phase: (value) => ['admitted', 'prepared', 'committed', 'cancelled'].includes(value)
+};
 const AS_PHONE = new Set(['phone', 'phoneKey', 'targetPhone', 'oldPhone', 'newPhone']);
 const AS_CODE = new Set(['code', 'barcode', 'targetId', 'id', 'sourceId']);
-const DROP = new Set(['locker', 'name', 'customerName', 'note', 'remark', 'address',
-    'token', 'restoreClaimToken', 'clearClaim', 'restoreClaim', 'restoreClaimId', 'email', 'time']);
+const DROP = new Set(['name', 'customerName', 'note', 'remark', 'address',
+    'token', 'restoreClaimToken', 'email', 'time']);
 
 // ⛔ កូនសោ **រចនាសម្ព័ន្ធ** មិនត្រូវ hash — មានតែ **អត្តសញ្ញាណ** ទេ។
 // វាស់បាន ២ ដង ៖ (១) hash កូនសោថ្ងៃ ➜ លុយក្លាយជា `$0.00`;
@@ -109,11 +126,13 @@ function walk(node, keyName, parentName, rootName) {
     if (Array.isArray(node)) return node.map((x) => walk(x, keyName, parentName, rootName));
     if (node === null || typeof node !== 'object') {
         if (AS_PHONE.has(keyName)) { hashed++; return h(node); }
-        if (AS_CODE.has(keyName)) { hashed++; return h(keyName === 'code' || keyName === 'barcode' ? barcodeKey(node) : node); }
-        if (KEEP_EXACT.has(keyName) || typeof node === 'boolean'
+        if (AS_CODE.has(keyName)) { hashed++; return keyName === 'code' || keyName === 'barcode' ? h(barcodeKey(node)) : identity(node); }
+        // កូនសោ registry = កូនសោ canonical (អក្សរធំ) របស់ `code` ដែលសម្អាតរួច
+        if (keyName === 'registryKey') { hashed++; return barcodeKey(h(node)); }
+        if (KEEP_EXACT.has(keyName) || typeof node === 'boolean' || Object.hasOwn(KEEP_EVIDENCE, keyName) && KEEP_EVIDENCE[keyName](node)
             || (typeof node === 'number' && ((rootName === 'zoew_daily_collected_cod_dod' && (keyName === 'c' || keyName === 'd'))
                 || (rootName === 'zoew_daily_pickup_cod_dod' && parentName === 'pickedUpPhones')))) { kept++; return node; }
-        hashed++; return h(node);
+        hashed++; return identity(node);
     }
     const res = {};
     Object.keys(node).forEach((k) => {
@@ -121,8 +140,10 @@ function walk(node, keyName, parentName, rootName) {
         // ⛔ កូនសោ (key) ក៏អាចជា PII ដែរ ៖ id ធាតុ · phoneKey · barcodeKey
         let outKey = k;
         if (isStructKey(k)) { kept++; }
-        else if (/^[0-9+]{6,}$/.test(k)) { outKey = h(k); hashed++; }
-        else { outKey = h(k); hashed++; }   // ⛔ អ្វីដែលនៅសល់ជាអត្តសញ្ញាណ ➜ hash (fail closed)
+        else {   // ⛔ អ្វីដែលនៅសល់ជាអត្តសញ្ញាណ ➜ hash (fail closed)
+            const note = keyName === 'ded' ? DAY_NOTE.exec(k) : null;
+            outKey = note ? note[1] + h(note[2]) : identity(k); hashed++;
+        }
         res[outKey] = walk(node[k], k, keyName, rootName || (keyName === '' ? k : ''));
     });
     return res;

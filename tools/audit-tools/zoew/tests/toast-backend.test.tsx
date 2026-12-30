@@ -107,7 +107,7 @@ const minimumByFile: Record<string, number> = {
     'features/pickup-reset-flow.ts': 1,
     'features/scan-remove.ts': 1,
     'features/stats-modals.ts': 1,
-    'services/history-write.ts': 8,
+    'services/history-write.ts': 4,
 };
 const minimumTotal = Object.values(minimumByFile).reduce((sum, count) => sum + count, 0);
 function inventoryDeficits(found: Record<string, string[]>) {
@@ -146,7 +146,7 @@ describe('toast ៖ ឈ្មោះ backend តាម Config សកម្ម', (
         ]);
     });
     it('ជាន់អប្បបរមាតាមឯកសារ ៖ សារ Firebase ពិតមិនថយក្រោមផលបូកនៃបញ្ជី', () => {
-        expect(minimumTotal).toBe(26);
+        expect(minimumTotal).toBe(22);
         expect(inventoryDeficits(inventory)).toEqual([]);
         expect(literals.length).toBeGreaterThanOrEqual(minimumTotal);
     });

@@ -20,11 +20,13 @@ const LONG = 120_000, EVERY = Array.from({ length: 12 }, (_, index) => index + 1
 const SENT_BACK = /បានស្ដារមកក្នុងបញ្ជីវិញ|ត្រូវបានត្រឡប់មកវិញ/;
 const said = (lab: ShopLab, words: RegExp) => lab.trace.filter((line) => line.includes(' toast ') && words.test(line)).length;
 
-export function lateReturns(backend: Backend) {
-    const script = bundleApp();
+/** `oldServer` ៖ Supabase មុន A1072 ➜ ការហៅដំបូងត្រូវបដិសេធ រួចធ្វើពីរជំហាន (លេខការហៅ +1)។ */
+export function lateReturns(backend: Backend, oldServer = false) {
+    const script = bundleApp(), paired = backend === 'supabase' && !oldServer;
+    const callsOf = (work: typeof WORK[string]) => work.at.map((call) => call + (oldServer ? 1 : 0));
     let lab: ShopLab | null = null, scene: Prepared;
     afterEach(() => lab?.close());
-    const ready = async () => { scene ||= await prepareScene(backend, TASKS.remove, 'barcode មួយក្នុងចំណោមពីរ', script); };
+    const ready = async () => { scene ||= await prepareScene(backend, TASKS.remove, 'barcode មួយក្នុងចំណោមពីរ', script, oldServer); };
     const sound = (device: Device, work: typeof WORK[string], note: string) => {
         const { history, trash } = lab!.books(), moved = trash.length > 0, money = less(moved && work.money ? work.gone : []);
         must(lab!.books(), { history: ['C1', 'C2'].filter((code) => !(moved && work.gone.includes(code))), trash: moved ? work.gone : [], daily: money, monthly: money, half: 0 }, lab!, note);
@@ -36,7 +38,7 @@ export function lateReturns(backend: Backend) {
         const work = WORK[title];
         it.each([30000, 45000, 50000, 55000, 80000])('ដាច់ %i មិល្លីវិនាទី ➜ barcode នៅកន្លែងតែមួយ', async (downMs) => {
             await ready();
-            for (const call of downMs === 50000 ? EVERY : work.at) {
+            for (const call of downMs === 50000 ? EVERY : callsOf(work)) {
                 lab = fromScene(scene, script, call);
                 const device = await lab.open('A');
                 lab.faults = [{ device: 'A', call, how: 'cut-before' }];
@@ -50,7 +52,7 @@ export function lateReturns(backend: Backend) {
 
         it('App បិទពេលសំណើដាក់ត្រឡប់នៅព្យួរ ➜ បើកវិញ barcode នៅកន្លែងតែមួយ', async () => {
             await ready();
-            for (const closeAt of [28000, 40000, 58000, 70000]) for (const call of work.at) {
+            for (const closeAt of [28000, 40000, 58000, 70000]) for (const call of callsOf(work)) {
                 lab = fromScene(scene, script, call);
                 let device = await lab.open('A');
                 lab.faults = [{ device: 'A', call, how: 'cut-before' }];
@@ -66,7 +68,7 @@ export function lateReturns(backend: Backend) {
 
         it('ប្តូរហាងពេលសំណើដាក់ត្រឡប់នៅព្យួរ ➜ ត្រឡប់មកវិញ barcode នៅកន្លែងតែមួយ · ហាងផ្សេងមិនប៉ះ', async () => {
             await ready();
-            for (const stay of [3000, 100000]) for (const leaveAt of [28000, 58000, 66000, 72000]) for (const call of work.at) {
+            for (const stay of [3000, 100000]) for (const leaveAt of [28000, 58000, 66000, 72000]) for (const call of callsOf(work)) {
                 lab = fromScene(scene, script, call);
                 const device = await lab.open('A'), untouched = lab.books('b');
                 lab.faults = [{ device: 'A', call, how: 'cut-before' }];
@@ -87,7 +89,7 @@ export function lateReturns(backend: Backend) {
 
         it('ដាក់ត្រឡប់ដែលរង់ចាំបណ្តាញ ➜ ផ្ញើតែម្តង · ប្រាប់ពេលរង់ចាំ និងពេលត្រឡប់ដល់បញ្ជី', async () => {
             await ready();
-            for (const call of work.at) {
+            for (const call of callsOf(work)) {
                 lab = fromScene(scene, script, call);
                 const device = await lab.open('A'), state = device.app.firebaseState, fb = state.fb;
                 let failed = false, sent = 0;
@@ -102,16 +104,16 @@ export function lateReturns(backend: Backend) {
                 await lab.finish(device.start(title, work.run));
                 const early = said(lab, SENT_BACK), waiting = said(lab, /ត្រឡប់ចូលបញ្ជីដោយស្វ័យប្រវត្តិ/);
                 await lab.run(250000);
-                expect(failed, `ការហៅ ${call} ៖ App ត្រូវដាក់កញ្ចប់ត្រឡប់`).toBe(true);
-                const loud = title.startsWith('សម្អាត') ? 0 : 1, back = lab.books().trash.length ? 0 : loud;
-                expect([sent, waiting, early, said(lab, SENT_BACK), said(lab, /អាចនឹងបាត់/)], `ការហៅ ${call}`).toEqual([1, loud, 0, back, 0]);
+                expect(failed, `ការហៅ ${call} ៖ App ត្រូវដាក់កញ្ចប់ត្រឡប់ (លើកលែងតែពេលចូលព្រមគ្នា)`).toBe(!paired);
+                const loud = paired || title.startsWith('សម្អាត') ? 0 : 1, back = lab.books().trash.length ? 0 : loud;
+                expect([sent, waiting, early, said(lab, SENT_BACK), said(lab, /អាចនឹងបាត់/)], `ការហៅ ${call}`).toEqual([paired ? 0 : 1, loud, 0, back, 0]);
                 lab.close();
             }
         }, LONG);
 
         it('Server បដិសេធសំណើដាក់ត្រឡប់ដែលមកយឺត ➜ ការងារដើមបញ្ចប់ដោយស្វ័យប្រវត្តិ', async () => {
             await ready();
-            for (const call of work.at) {
+            for (const call of callsOf(work)) {
                 lab = fromScene(scene, script, call);
                 const device = await lab.open('A'), shop = lab.shop('a'), claim = `${ROOTS.history}/${ROW}/clearClaim`;
                 lab.faults = [{ device: 'A', call, how: 'cut-before' }];
@@ -152,7 +154,7 @@ export function lateReturns(backend: Backend) {
 
     it(`${backend} · សំណើដាក់ត្រឡប់នៅព្យួរ ហើយឧបករណ៍ទី 2 លុបកញ្ចប់ ➜ barcode នៅកន្លែងតែមួយ`, async () => {
         await ready();
-        for (const at of [30000, 50000, 62000, 68000, 74000, 80000]) for (const call of WORK['ដក barcode មួយ'].at) {
+        for (const at of [30000, 50000, 62000, 68000, 74000, 80000]) for (const call of callsOf(WORK['ដក barcode មួយ'])) {
             lab = fromScene(scene, script, call);
             const a = await lab.open('A'), b = await lab.open('B');
             lab.faults = [{ device: 'A', call, how: 'cut-before' }];

@@ -317,16 +317,19 @@ async function scenarioTrashNeverCarriesMarkers() {
     const paths = [
         ['deletedTrashOf', 'const removed = stripHistoryOnlyMarkers({ ...claimedWhole, id: preparedTrash.id, trashGeneration: preparedTrash.trashGeneration });'],
         ['removalTrashOf', 'const itemToTrash = stripHistoryOnlyMarkers({ ...claimedParent, barcodes: [removedBc], count: 1 });'],
-        ['claimAndCleanupItem', 'stripHistoryOnlyMarkers(trashItem);'],
+        ['cleanupMoveOf', 'stripHistoryOnlyMarkers(trashItem);'],
         ['buildClearHistoryTrashItem', 'stripHistoryOnlyMarkers(trashItem);']
     ];
     paths.forEach(([fn, needle]) => {
         check(extractFn(src, fn).includes(needle), `ផ្លូវ '${fn}' លុប marker មុនសរសេរចូលធុងសំរាម`);
     });
-    check(extractFn(src, 'finishRemoval').includes('const itemToTrash = removalTrashOf(removal);') && extractFn(src, 'removeSingleBarcode').includes('finishRemoval(removal, '),
+    check(extractFn(src, 'finishRemoval').includes('const itemToTrash = landed && removal.removalTrash || removalTrashOf(removal);') && extractFn(src, 'removalUpdaterOf').includes('(removal.removalTrash = removal.claimedBarcode ? removalTrashOf(removal) : null)') && extractFn(src, 'removeSingleBarcode').includes('finishRemoval(removal, '),
         "ផ្លូវ 'removeSingleBarcode' ➜ finishRemoval សរសេរតែជួរដែល removalTrashOf សាង");
-    check(/const removed = deletedTrashOf\(deletion\);[\s\S]*await saveDeletedTrash\(deletion, removed, /.test(extractFn(src, 'finishDeletion')) && extractFn(src, 'deleteSingleItem').includes('finishDeletion(deletion, '),
+    check(/const removed = landed && deletion\.landedTrash \|\| deletedTrashOf\(deletion\);[\s\S]*await saveDeletedTrash\(deletion, removed, /.test(extractFn(src, 'finishDeletion')) && extractFn(src, 'deletionUpdaterOf').includes('(deletion.landedTrash = deletion.claimedWhole ? deletedTrashOf(deletion) : null)') && extractFn(src, 'deleteSingleItem').includes('finishDeletion(deletion, '),
         "ផ្លូវ 'deleteSingleItem' ➜ finishDeletion សរសេរតែជួរដែល deletedTrashOf សាង");
+    const cleanup = extractFn(src, 'claimAndCleanupItem');
+    check(cleanup.includes('const moveOf = () => cleanupMoveOf(id, reason, ') && cleanup.includes('(landedMove = claimedNow() ? moveOf() : null) && landedMove.trashItem') && cleanup.includes('landed && landedMove || moveOf()'),
+        "ផ្លូវ 'claimAndCleanupItem' ➜ សរសេរតែជួរដែល cleanupMoveOf សាង (ទាំងការសរសេរព្រមគ្នា និងពីរជំហាន)");
 }
 
 async function scenarioPurgeReleasesDeadClaim() {

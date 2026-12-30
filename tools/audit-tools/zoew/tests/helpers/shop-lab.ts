@@ -212,6 +212,8 @@ export class ShopLab {
     silentLink = false;
     /** Server Supabase ដែលមិនទាន់មាន RPC ស្កេន និង RPC សម្អាត «យករួច» ➜ App ធ្វើតាមផ្លូវដូច Firebase។ */
     oldServer = false;
+    /** Server Supabase មុន A1072 ៖ បដិសេធ `cas` ពីរកន្លែងក្នុងការសរសេរតែមួយ ➜ App ធ្វើពីរជំហានដូចមុន។ */
+    refusesPairs = false;
     /** ផ្លូវ `/.netlify/functions/*` (ឧ. ZTO ក្លែង ➜ `zto-world.ts`) · `null` = មិនមែនរបស់វា ➜ «Failed to fetch»។ */
     web: null | ((device: Device, url: URL, init: Json) => Promise<Response> | null) = null;
     /** ID token ដែល Function ពិតផ្ទៀងផ្ទាត់បាន (`null` = token សាមញ្ញរបស់ហាងសាកល្បង)។ */
@@ -647,7 +649,9 @@ function supabaseTransport(device: Device, cfg: Json): Json {
             const seen = shop.ops.get(args.p_op_id), sent = canonical(args.p_ops);
             if (seen && seen.sent !== sent) throw new Error('Lab op id used by two different writes ' + args.p_op_id);
             if (seen) { const { sent: _sent, ...reply } = seen; return { ...clone(reply), replayed: true, now }; }
-            for (const op of args.p_ops) if (op.k === 'cas' && canonical(shop.raw(op.p.join('/'))) !== canonical(normal(op.x))) return { ok: false, conflict: true, value: clone(shop.raw(op.p.join('/'))), now };
+            const paired = args.p_ops.length === 2 && args.p_ops.every((op: Json) => op.k === 'cas');
+            if (args.p_ops.length > 1 && args.p_ops.some((op: Json) => op.k === 'cas') && (!paired || lab.oldServer || lab.refusesPairs)) throw new SbRpcError('invalid_op', '22023', 400, '');
+            for (const [at, op] of args.p_ops.entries()) if (op.k === 'cas' && canonical(shop.raw(op.p.join('/'))) !== canonical(normal(op.x))) return { ok: false, conflict: true, value: clone(shop.raw(op.p.join('/'))), now, ...(paired ? { at } : {}) };
             const startSeq = shop.seq;
             try {
                 const written = shop.write(caller, args.p_ops.map((op: Json) => [op.p, op.k === 'inc' ? { '.sv': { increment: op.d } } : op.v ?? null]));

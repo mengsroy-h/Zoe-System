@@ -230,9 +230,10 @@ for (const reason of ['returned', 'remove']) {
         uiState.pendingPermanentDeleteId = 'source';
         await executePermanentDelete();
         expect(purgeWrites).toBe(0);
-        // កំណត់ចំណាំនៃចំនួនកញ្ចប់ (A1053) កត់មុនលុប ៖ មិនប៉ះលុយ ហើយមិនរាប់ពេលកញ្ចប់នៅក្នុងធុង
-        const { gone_source: noted, ...ded } = store[D][DAY].ded;
+        // កំណត់ចំណាំនៃចំនួនកញ្ចប់ (A1053) និងលុយ (A1076) កត់មុនលុប ៖ មិនប៉ះលុយ ហើយមិនរាប់ពេលកញ្ចប់នៅក្នុងធុង
+        const { gone_source: noted, paid_source: paid, ...ded } = store[D][DAY].ded;
         expect(noted).toMatchObject({ cod: 0, dod: 0, count: 1 });
+        expect(paid).toMatchObject({ cod: 7, dod: 2, count: 0 });
         expect({ ...store, [D]: { ...store[D], [DAY]: { ...store[D][DAY], ded } } }).toEqual(before);
         expect(uiState.toasts.map(toast => toast.msg).join(' | ')).toContain('ការដកប្រាក់នៃកញ្ចប់នេះមិនទាន់បញ្ចប់នៅឧបករណ៍ដែលដក ឬសម្អាត');
     });

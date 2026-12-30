@@ -48,8 +48,10 @@ export async function returnMemoryBackend(backend: 'firebase' | 'supabase', init
                 if (fn === 'zoe_read') return { now: Date.now(), docs: args.p_key == null ? allDocs().filter(d => d.r === args.p_root) : [doc(args.p_root, args.p_key)] };
                 if (fn !== 'zoe_write_v2') throw new Error('Unexpected memory RPC ' + fn);
                 if (args.p_expected_tenant !== 't-881859') throw new Error('Unexpected tenant');
-                for (const op of args.p_ops) if (op.k === 'cas' && canonicalJson(get(op.p)) !== canonicalJson(op.x ?? null)) {
-                    return { ok: false, conflict: true, value: get(op.p), now: Date.now() };
+                const paired = args.p_ops.length === 2 && args.p_ops.every((op: any) => op.k === 'cas');
+                if (args.p_ops.length > 1 && !paired && args.p_ops.some((op: any) => op.k === 'cas')) throw new Error('Unexpected memory cas batch');
+                for (const [at, op] of args.p_ops.entries()) if (op.k === 'cas' && canonicalJson(get(op.p)) !== canonicalJson(op.x ?? null)) {
+                    return { ok: false, conflict: true, value: get(op.p), now: Date.now(), ...(paired ? { at } : {}) };
                 }
                 const touched = new Set<string>();
                 for (const op of args.p_ops) {

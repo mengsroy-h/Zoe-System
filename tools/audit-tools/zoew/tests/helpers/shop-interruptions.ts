@@ -27,7 +27,9 @@ const FAILURE = / toast .*(បរាជ័យ|មិនបានជោគជ័�
 /** រាល់តេស្តរត់កញ្ចប់ពេញម្តងក្នុងមួយការហៅ server ➜ ម៉ាស៊ីន CI យឺតត្រូវការពេលច្រើនជាងលំនាំដើម។ */
 const LONG = 120_000;
 
-export function interruptions(name: keyof typeof TASKS, backend: Backend) {
+/** `oldServer` ៖ Supabase មុន A1072 (បដិសេធ `cas` ពីរកន្លែង) ➜ App ធ្វើពីរជំហានដូច Firebase។ */
+export function interruptions(name: keyof typeof TASKS, backend: Backend, oldServer = false) {
+    const paired = backend === 'supabase' && !oldServer;
     const task: Task = TASKS[name];
     const script = bundleApp();
     let lab: ShopLab | null = null;
@@ -42,7 +44,7 @@ export function interruptions(name: keyof typeof TASKS, backend: Backend) {
         const settled = { ...task.scenes[title].after, half: 0 };
         let scene: Prepared;
         const same = (note: string) => expect(lab!.whole(), note + '\n' + lab!.trace.map((line) => line.slice(0, 300)).join('\n')).toEqual(scene.whole);
-        const ready = async () => { scene ||= await prepareScene(backend, task, title, script); expect(scene.calls).toBeGreaterThan(name === 'scan' && backend === 'supabase' ? 0 : { delete: 7, clear: 5 }[name as string] ?? 8); };
+        const ready = async () => { scene ||= await prepareScene(backend, task, title, script, oldServer); expect(scene.calls).toBeGreaterThan(name === 'scan' && backend === 'supabase' ? 0 : { delete: paired ? 3 : 7, clear: 5 }[name as string] ?? 8); };
 
         it.each(HOW)('%s ៖ %s', async (how, _title, downMs = 4000) => {
             await ready();
@@ -106,9 +108,9 @@ export function interruptions(name: keyof typeof TASKS, backend: Backend) {
         }, LONG);
 
         const waits = SLOT_TAKEN[name];
-        if (waits) it('កន្លែងធុងសំរាមមានកញ្ចប់ផ្សេងរួច ➜ រង់ចាំ មិនប៉ះលុយ មិនដាក់ barcode ត្រឡប់ចូលបញ្ជី', async () => {
+        if (waits) it(`កន្លែងធុងសំរាមមានកញ្ចប់ផ្សេងរួច ➜ ${paired ? 'barcode នៅក្នុងបញ្ជី' : 'រង់ចាំ'} មិនប៉ះលុយ មិនដាក់ barcode ត្រឡប់ចូលបញ្ជី`, async () => {
             await ready();
-            const { daily, monthly } = task.scenes[title].held;
+            const { daily, monthly, history } = task.scenes[title].held;
             let taken = 0;
             for (let call = 1; call <= scene.calls; call++) {
                 lab = fromScene(scene, script, call);
@@ -116,7 +118,7 @@ export function interruptions(name: keyof typeof TASKS, backend: Backend) {
                 let other = false;
                 lab.faults = [{ device: 'A', call, how: 'meanwhile', meanwhile: () => {
                     const [entry] = device.app.readCleanupJournal(), now = shop.raw(ROOTS.trash);
-                    if (!entry || scene.left(device) || now && Object.keys(now).length) return;
+                    if (!entry || scene.left(device) !== paired || now && Object.keys(now).length) return;
                     other = true;
                     shop.seed(`${ROOTS.trash}/${entry.trashItem.id}`, { ...entry.trashItem, deletedAt: entry.trashItem.deletedAt - 1, barcode: 'C9', barcodes: { 0: { code: 'C9', cod: 1, dod: 0 } } });
                 } }];
@@ -124,8 +126,8 @@ export function interruptions(name: keyof typeof TASKS, backend: Backend) {
                 if (other) {
                     taken++;
                     await lab.run(20000);
-                    must(lab.books(), { history: settled.history, trash: ['C9'], daily, monthly }, lab, `ការហៅ ${call}`);
-                    expect(lab.trace.some((line) => line.includes(waits)), `ការហៅ ${call} សារ`).toBe(true);
+                    must(lab.books(), { history: paired ? history : settled.history, trash: ['C9'], daily, monthly }, lab, `ការហៅ ${call}`);
+                    expect(lab.trace.some((line) => (paired ? FAILURE.test(line) || line.includes('ការលុបមិនបានបញ្ចប់ទេ') : line.includes(waits))), `ការហៅ ${call} សារ`).toBe(true);
                 }
                 lab.close();
             }

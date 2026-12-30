@@ -11,6 +11,7 @@ import { dataState, firebaseState, uiState } from '../../../../ZoeW/src/core/sta
 import { viewState } from '../../../../ZoeW/src/core/view-state';
 import { correctRevenueLedgerToActual } from '../../../../ZoeW/src/domain/ledger';
 import { submitManualAdjustment } from '../../../../ZoeW/src/features/stats-modals';
+import { pairRefusedByOldServer } from './helpers/old-server-pair';
 import { refTo, setFieldValue } from '../../../../ZoeW/src/app/refs';
 
 const DAY = '2026-10-07';
@@ -56,7 +57,7 @@ beforeEach(() => {
     firebaseState.fb = {
         __supabase: true,   /* ថ្ងៃ និងខែជា transaction ពីរ = ផ្លូវ Supabase · Firebase ៖ manual-adjust-atomic.test.ts */
         ref: (_db: any, path: string) => ({ path }),
-        runTransaction: (ref: any, fn: any) => new Promise((resolve) => { pending.push({ ref, fn, resolve }); })
+        runTransaction: (ref: any, fn: any) => pairRefusedByOldServer(fn) || new Promise((resolve) => { pending.push({ ref, fn, resolve }); })
     } as any;
     dataState.dailyRevenueData = { [DAY]: { codDollar: 10, dodDollar: 0, totalCount: 1 } };
     dataState.monthlyRevenueData = { '2026-10': { codDollar: 10, dodDollar: 0, totalCount: 1 } };

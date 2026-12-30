@@ -1,3 +1,4 @@
+import { pairRefusedByOldServer } from './helpers/old-server-pair';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const fields = vi.hoisted(() => ({} as Record<string, string>));
@@ -72,7 +73,7 @@ beforeEach(() => {
     firebaseState.fb = {
         __supabase: true,   /* ថ្ងៃ និងខែជា transaction ពីរ = ផ្លូវ Supabase · Firebase សរសេរតែម្តង ៖ manual-adjust-atomic.test.ts */
         ref: (_db: any, path: string) => ({ path }),
-        runTransaction: (ref: any, update: (value: any) => any) => new Promise((resolve) => { pending.push({ path: ref.path, update, resolve }); })
+        runTransaction: (ref: any, update: (value: any) => any) => pairRefusedByOldServer(update) || new Promise((resolve) => { pending.push({ path: ref.path, update, resolve }); })
     } as any;
     dbListenerPendingPaths.clear();
     dbListenerFailedPaths.clear();

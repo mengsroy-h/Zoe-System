@@ -433,11 +433,17 @@ for (const app of ['ZoeW']) {
             const at = src.indexOf('function ' + fn + '(');
             if (at === -1) { console.log(`   note  ${fn} មិនមានក្នុង ${app}`); continue; }
             // ជួរធុងសំរាមនៃការដក និងការលុប សាងក្នុង removalTrashOf · deletedTrashOf ➜ ត្រូវសរសេរជួរដែលវាសាង មិនមែនជួរផ្សេង
-            const split = fn === 'removeSingleBarcode', deletion = fn === 'deleteSingleItem', body = bodyOf(split ? 'removalTrashOf' : deletion ? 'deletedTrashOf' : fn);
+            // · ការសម្អាត ៖ cleanupMoveOf ។ ជួរដែលចូលព្រមគ្នាជាមួយការចេញពីបញ្ជី (`txPartner` · A1072) ត្រូវមកពីអ្នកសាងដដែល
+            const split = fn === 'removeSingleBarcode', deletion = fn === 'deleteSingleItem', cleanup = fn === 'claimAndCleanupItem';
+            const body = bodyOf(split ? 'removalTrashOf' : deletion ? 'deletedTrashOf' : cleanup ? 'cleanupMoveOf' : fn);
             const used = deletion ? bodyOf(fn).includes('finishDeletion(deletion, ')
-                && /const removed = deletedTrashOf\(deletion\);[\s\S]*await saveDeletedTrash\(deletion, removed, /.test(bodyOf('finishDeletion'))
+                && /const removed = landed && deletion\.landedTrash \|\| deletedTrashOf\(deletion\);[\s\S]*await saveDeletedTrash\(deletion, removed, /.test(bodyOf('finishDeletion'))
+                && bodyOf('deletionUpdaterOf').includes('(deletion.landedTrash = deletion.claimedWhole ? deletedTrashOf(deletion) : null)')
+                : cleanup ? bodyOf(fn).includes('const moveOf = () => cleanupMoveOf(id, reason, ') && bodyOf(fn).includes('landed && landedMove || moveOf()')
+                    && bodyOf(fn).includes('(landedMove = claimedNow() ? moveOf() : null) && landedMove.trashItem')
                 : !split || bodyOf(fn).includes('finishRemoval(removal, ')
-                && /const itemToTrash = removalTrashOf\(removal\);[\s\S]*saveRemovalTrash\(removal, itemToTrash, /.test(bodyOf('finishRemoval'));
+                && /const itemToTrash = landed && removal\.removalTrash \|\| removalTrashOf\(removal\);[\s\S]*saveRemovalTrash\(removal, itemToTrash, /.test(bodyOf('finishRemoval'))
+                && bodyOf('removalUpdaterOf').includes('(removal.removalTrash = removal.claimedBarcode ? removalTrashOf(removal) : null)');
             const strips = used && (split ? /const itemToTrash = stripHistoryOnlyMarkers\([\s\S]*return itemToTrash;/.test(body)
                 : deletion ? /const removed = stripHistoryOnlyMarkers\([\s\S]*return removed;/.test(body) : body.includes('stripHistoryOnlyMarkers')) ||
                 HISTORY_ONLY.every((f) => new RegExp('delete\\s+\\w+\\.' + f).test(body));

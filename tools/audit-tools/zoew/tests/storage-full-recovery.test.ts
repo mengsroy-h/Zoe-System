@@ -28,7 +28,7 @@ describe.each<Backend>(['firebase', 'supabase'])('%s', (backend) => {
 
     it('ពេញទំហំពេលបើកវិញ ➜ មានទំហំវិញ ការសរសេរដំណើរការដោយមិនបាច់បិទបើក', async () => {
         let held = 0;
-        for (let call = 2; call <= 9; call++) {
+        for (let call = 2; call <= 16; call++) {
             lab = new ShopLab(backend, script, 20 + call);
             let phone = await lab.open('A');
             await act(phone, 'scan', (app) => scanIn(app, 'ROOM000001', '0960001011', '7', '2'));

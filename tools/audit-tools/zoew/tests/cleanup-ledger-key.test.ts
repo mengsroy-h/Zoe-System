@@ -607,22 +607,24 @@ describe('អ្នកបោសធុងសំរាម ៖ សោក្នុ�
         expect(money()).toEqual({ day: [90, 9], month: [90, 9] });
     }, 20000);
 
-    it('១២ខ. ទិសផ្ទុយ ៖ គ្មានសោ (ការដកមិនដល់ ឬកំណែចាស់) ➜ អ្នកបោសមិនដក មិន flip', async () => {
+    it('១២ខ. គ្មានសោ (ការដកមិនដល់ ហើយឧបករណ៍ស្លាប់) ➜ អ្នកបោសមិន flip តាមសោទេ ៖ App ដែលបើកនៅដកឲ្យក្រោយ 5 នាទី ម្តងគត់', async () => {
         seed([expiredItem()]);
         lab.plan = { daily: 'hang', monthly: 'hang' };
         claimAndCleanupItem(ID, 'abandon');
         await flush();
         localStorage.clear();
         reloadPage();
-        firebaseState.serverTimeOffsetMs = 30 * 60 * 1000;
-        runScheduledCleanup();
-        await flush();
-        expect(trashFlags()).toEqual([false]);
-        expect(money()).toEqual({ day: [100, 10], month: [100, 10] });
+        for (const [minutes, flag, day] of [[4, false, [100, 10]], [6, true, [90, 9]], [30, true, [90, 9]]] as const) {
+            firebaseState.serverTimeOffsetMs = minutes * 60 * 1000;
+            runScheduledCleanup();
+            await flush();
+            expect(trashFlags(), minutes + ' នាទី').toEqual([flag]);
+            expect(money(), minutes + ' នាទី').toEqual({ day, month: day });
+        }
     }, 20000);
 
-    it('១២គ. ⛔ សោដែលមិនមែនរបស់ព្រឹត្តិការណ៍នេះ (`back:true` = បូកវិញរួច · `at` ផ្សេង = ព្រឹត្តិការណ៍មុន) ➜ អ្នកបោសមិន flip · លុយមិនប្រែ', async () => {
-        for (const tamper of [(e: any) => { e.back = true; }, (e: any) => { e.at = e.at - 1; }]) {
+    it('១២គ. ⛔ សោដែលមិនមែនរបស់ព្រឹត្តិការណ៍នេះ ➜ លុយមិនដកពីរដង ៖ `back:true` = បូកវិញរួច ➜ មិនប៉ះ · `at` ផ្សេង ➜ ភស្តុតាងក្នុង `ops` ប្រាប់ថាដករួច', async () => {
+        for (const [tamper, flag] of [[(e: any) => { e.back = true; }, false], [(e: any) => { e.at = e.at - 1; }, true]] as const) {
             seed([expiredItem()]);
             lab.plan = { flip: 'hang' };
             claimAndCleanupItem(ID, 'abandon');
@@ -635,8 +637,8 @@ describe('អ្នកបោសធុងសំរាម ៖ សោក្នុ�
             firebaseState.serverTimeOffsetMs = 30 * 60 * 1000;
             runScheduledCleanup();
             await flush();
-            expect(trashFlags()).toEqual([false]);
             expect(money()).toEqual({ day: [90, 9], month: [90, 9] });
+            expect(trashFlags()).toEqual([flag]);
         }
     }, 40000);
 });

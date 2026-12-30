@@ -94,7 +94,7 @@ function identity(value) {
     return match ? (match[1] || '') + crypto.createHash('sha256').update(SALT).update(match[2]).digest('hex').slice(0, match[2].length) : h(value);
 }
 // កំណត់ចំណាំថ្ងៃក្នុង `ded` ៖ បច្ច័យប្រាប់ប្រភេទ (កែដោយដៃ · លុបជាស្ថាពរ) ➜ រក្សាបច្ច័យ លាក់អត្តសញ្ញាណ
-const DAY_NOTE = /^(man_|gone_)(.+)$/;
+const DAY_NOTE = /^(man_|gone_|paid_|fix_)(.+)$/;
 
 // ⛔ អ្វីដែល **មិនស្គាល់** ក៏ត្រូវជំនួសដែរ (fail closed)
 const KEEP_EXACT = new Set(['cod', 'dod', 'price', 'count', 'totalCount', 'codDollar', 'dodDollar',

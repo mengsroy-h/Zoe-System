@@ -34,7 +34,7 @@ const ref = (_db: any, path = '') => ({ path, key: path.split('/').at(-1), toStr
 const snap = (value: any) => ({ val: () => clone(value), exists: () => value != null });
 const money = () => ({ daily: at(D), monthly: at(M) });
 /** លុយដដែល · ថ្ងៃនោះទុកតែចំនួនកញ្ចប់មិនទាន់យកដែលលុបអចិន្ត្រៃយ៍ (A1053)។ */
-const noted = (before: any, count = 1) => ({ ...before, daily: { ...before.daily, [DAY]: { ...before.daily[DAY], ded: { ...before.daily[DAY].ded, gone_source: { at: NOW, cod: 0, dod: 0, count } } } } });
+const noted = (before: any, count = 1) => ({ ...before, daily: { ...before.daily, [DAY]: { ...before.daily[DAY], ded: { ...before.daily[DAY].ded, gone_source: { at: NOW, cod: 0, dod: 0, count }, paid_source: { at: NOW, cod: 7 * count, dod: 0, count: 0 } } } } });
 function deferred() { let resolve!: () => void; const promise = new Promise<void>(yes => { resolve = yes; }); return { promise, resolve }; }
 
 beforeEach(() => {

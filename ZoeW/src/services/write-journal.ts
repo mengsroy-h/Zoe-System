@@ -10,7 +10,7 @@ export interface WriteJournalBase {
     queuedAt?: number;
 }
 
-export type WriteJournalIntent = { token?: unknown; follows?: string; kind?: unknown; companion?: unknown };
+export type WriteJournalIntent = { token?: unknown; follows?: string; kind?: unknown; companion?: unknown; month?: unknown };
 
 export interface WriteJournalRow extends WriteJournalBase {
     ops: SbOp[];

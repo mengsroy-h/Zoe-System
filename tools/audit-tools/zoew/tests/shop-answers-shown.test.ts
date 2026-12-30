@@ -40,14 +40,17 @@ describe.each(['firebase', 'supabase'] as const)('%s', (backend) => {
             expect(JSON.stringify(lab.shop().tree)).toBe(before);
         }, LONG);
 
-    it('ធុងសំរាមបដិសេធ «ដក» ➜ កញ្ចប់នៅក្នុងបញ្ជីវិញ · លុយដដែល · សារប្រាប់ថាបានបោះបង់', async () => {
+    /** Supabase ៖ ចេញពីបញ្ជី និងចូលធុងព្រមគ្នា ➜ កញ្ចប់មិនដែលចេញ ហើយសារប្រាប់ថាមិនបានដក។ ពីរជំហាន (Firebase ឬ Server មុន A1072) ➜ ត្រឡប់មកវិញ។ */
+    it.each(backend === 'supabase' ? [false, true] : [false])('ធុងសំរាមបដិសេធ «ដក» ➜ កញ្ចប់នៅក្នុងបញ្ជី · លុយដដែល · សារប្រាប់ម្តងថាមិនបានដក (Server មុន A1072 ៖ %s)', async (oldServer) => {
         lab = await scene(backend, 'remove', 'barcode មួយក្នុងចំណោមពីរ');
+        lab.refusesPairs = oldServer;
+        const says = backend === 'supabase' && !oldServer ? 'ដកកញ្ចប់ (C1) មិនបានជោគជ័យ! គ្មានការដកដែលបានបញ្ជាក់ទេ' : 'ការដកត្រូវបានបោះបង់ ហើយកញ្ចប់បានស្ដារមកក្នុងបញ្ជីវិញ';
         const a = await lab.open('A'), books = lab.shop().raw(ROOTS.daily)[LAB_DAY], held = JSON.stringify(books), from = lab.trace.length;
         const refused = refuse(ROOTS.trash);
         const job = a.start('A', (app: Device['app']) => app.removeSingleBarcode(ROW, 'C1'));
-        await lab.run(10 * MINUTE, () => said(from).some((text) => text.includes('ការដកត្រូវបានបោះបង់')));
+        await lab.run(10 * MINUTE, () => said(from).some((text) => text.includes(says)));
         expect(refused(), 'ធុងសំរាមបដិសេធពិត').toBeGreaterThan(0);
-        expect(said(from).filter((text) => text.includes('ការដកត្រូវបានបោះបង់ ហើយកញ្ចប់បានស្ដារមកក្នុងបញ្ជីវិញ')), said(from).join('\n')).toHaveLength(1);
+        expect(said(from).filter((text) => text.includes(says)), said(from).join('\n')).toHaveLength(1);
         expect(said(from).some((text) => text.startsWith('✅'))).toBe(false);
         await lab.run(2 * MINUTE);
         expect(job.done).toBe(true);

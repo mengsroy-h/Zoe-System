@@ -9,7 +9,8 @@ type App = Device['app'];
 const LONG = 60_000, OLD_DAY = '2026-08-11';
 const script = bundleApp();
 
-describe.each<Backend>(['firebase', 'supabase'])('%s', (backend) => {
+/** `supabase មុន A1072` ៖ Server បដិសេធការសរសេរថ្ងៃ និងខែព្រមគ្នា ➜ App ធ្វើពីរជំហាន ហើយថ្ងៃមកដល់មុនខែ។ */
+describe.each<[string, Backend, boolean]>([['firebase', 'firebase', false], ['supabase', 'supabase', false], ['supabase មុន A1072', 'supabase', true]])('%s', (_name, backend, oldServer) => {
     let lab: ShopLab;
     afterEach(() => lab?.close());
     const adjust = (cod: number, dod: number, count: number) => (app: App) => {
@@ -23,6 +24,7 @@ describe.each<Backend>(['firebase', 'supabase'])('%s', (backend) => {
 
     const shop = async (seed: number) => {
         lab = new ShopLab(backend, script, seed);
+        lab.refusesPairs = oldServer;
         lab.shop().seed('zoew_restore_policy/shop', { v: 1, mode: 'local', scope: backend === 'firebase' ? 'https://shop-a.firebaseio.com' : 'https://shopaabcdefghijklmnop.supabase.co#tenant-a', branch: '', epoch: 1 });
         const phones = [await lab.open('A'), await lab.open('B')];
         for (const phone of phones) phone.disk.set('zoew_lookup_api_config', JSON.stringify({ enabled: true, url: 'https://script.google.com/macros/s/LAB/exec' }));
@@ -43,6 +45,7 @@ describe.each<Backend>(['firebase', 'supabase'])('%s', (backend) => {
             expect(stored(), 'seed ' + seed).toEqual([[0.08, 3, 2], [0.08, 3, 2]]);
             lab.close();
         }
-        expect(between, 'ករណីដែលវាស់ពិត').toBeGreaterThan(5);
+        if (backend === 'supabase' && !oldServer) expect(between, 'ថ្ងៃ និងខែមកដល់ព្រមគ្នា').toBe(0);
+        else expect(between, 'ករណីដែលវាស់ពិត').toBeGreaterThan(5);
     }, LONG);
 });

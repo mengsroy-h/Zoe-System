@@ -6,7 +6,7 @@ import { isActiveRestoreClaim } from './restore-claim';
 import { DB_LISTENER_KEY_DELETED, DB_LISTENER_KEY_DAILY_REVENUE } from '../core/text';
 import { getServerNow, cleanupClockIsTrustworthy, getServerClockBounds } from '../core/clock';
 import type { LedgerBucketView } from './statistics';
-import { ledgerRecordTokens, ledgerEventToken, ledgerOpRing, ledgerMonthTrimmed, ledgerTokenSeen, commitLedgerEventStep, ledgerDedOf } from './ledger';
+import { ledgerRecordTokens, ledgerEventToken, ledgerOpRing, ledgerMonthTrimmed, ledgerTokenSeen, commitLedgerEventStep, ledgerDedOf, ledgerWriteDenied } from './ledger';
 import type { BackendSdk, BackendDatabase, BackendReference } from '../services/backend-types';
 import { dbOp, retryAsync, dbOpStalled } from '../services/network';
 import { shopScope } from '../core/shop-scope';
@@ -50,7 +50,7 @@ function cleanupLedgerUnanchored(record: LedgerBucketView | null | undefined): r
     return !!record && typeof record === 'object' && !ledgerRecordTokens(record).length;
 }
 
-async function anchorCleanupLedger(api: BackendSdk, anchorDb: BackendDatabase, daily: boolean, scanDate: string, current: CleanupCurrent) {
+async function anchorCleanupLedger(api: BackendSdk, anchorDb: BackendDatabase, daily: boolean, scanDate: string, current: CleanupCurrent): Promise<boolean> {
     const ymKey = String(scanDate).substring(0, 7);
     const anchor = 'op_a' + ledgerEventToken(scanDate, getServerNow() + '|' + Math.random(), daily ? 'd' : 'm').slice(4);
     const ref: BackendReference<CleanupLedgerNode> = api.ref(anchorDb, daily ? `zoew_daily_revenue_cod_dod/${scanDate}` : 'zoew_monthly_revenue_cod_dod');
@@ -68,7 +68,11 @@ async function anchorCleanupLedger(api: BackendSdk, anchorDb: BackendDatabase, d
     };
     try {
         await dbOp(api.runTransaction(ref, update));
-    } catch (e) { quietFailure('cleanup-ledger', e); }
+        return true;
+    } catch (e) {
+        quietFailure('cleanup-ledger', e);
+        return ledgerWriteDenied(e);
+    }
 }
 
 export async function cleanupLedgerPrior(scanDate: string): Promise<CleanupLedgerPrior> {
@@ -86,10 +90,11 @@ export async function cleanupLedgerPrior(scanDate: string): Promise<CleanupLedge
     if (!current()) throw new Error('CLEANUP_SESSION_CHANGED');
     const anchors = [0, 1].filter(index => cleanupLedgerUnanchored(records[index]));
     if (anchors.length) {
-        await Promise.all(anchors.map(index => anchorCleanupLedger(api, priorDb, index === 0, scanDate, current)));
+        const decided = await Promise.all(anchors.map(index => anchorCleanupLedger(api, priorDb, index === 0, scanDate, current)));
         if (!current()) throw new Error('CLEANUP_SESSION_CHANGED');
         records = await read();
         if (!current()) throw new Error('CLEANUP_SESSION_CHANGED');
+        if (anchors.some((index, i) => !decided[i] && cleanupLedgerUnanchored(records[index]))) throw new Error('Cleanup ledger anchor stalled');
     }
     return { d: ledgerRecordTokens(records[0]), m: ledgerRecordTokens(records[1]) };
 }
@@ -153,30 +158,43 @@ export async function settleCleanupDeduction(trashItem: CleanupTrash): Promise<b
 
 export const CLEANUP_KEY_SWEEP_GRACE_MS = 10 * 60 * 1000;
 
+export const LONE_DEDUCTION_GRACE_MS = 5 * 60 * 1000;
+
 export const CLEANUP_KEY_SWEEP_BATCH = 4;
 
 export const cleanupKeySweepInFlight = new Set<string | undefined>();
 
-export function runCleanupLedgerKeySweep() {
-    if (!firebaseState.db || !firebaseState.fb || !cleanupClockIsTrustworthy()) return;
-    if (dbListenerViewIsStale(DB_LISTENER_KEY_DELETED) || dbListenerViewIsStale(DB_LISTENER_KEY_DAILY_REVENUE)) return;
+type RestingTrash = { item: CleanupTrash; entry: ReturnType<typeof ledgerDedOf> };
+
+function restingUnsettledTrash(restMs: number): RestingTrash[] {
+    if (!firebaseState.db || !firebaseState.fb || !cleanupClockIsTrustworthy()) return [];
+    if (dbListenerViewIsStale(DB_LISTENER_KEY_DELETED) || dbListenerViewIsStale(DB_LISTENER_KEY_DAILY_REVENUE)) return [];
     const bounds = getServerClockBounds();
-    if (!bounds) return;
+    if (!bounds) return [];
     const now = bounds.lowerMs;
     const days = dataState.dailyRevenueData && typeof dataState.dailyRevenueData === 'object' ? dataState.dailyRevenueData : {};
+    return dataState.deletedItems.filter((item): item is CleanupTrash => item && typeof item.id === 'string' && (item.trashReason === 'returned' || item.trashReason === 'remove')
+        && !!cleanupEventAt(item) && now - cleanupEventAt(item) >= restMs && !(item.restoreClaim && isActiveRestoreClaim(item.restoreClaim))
+        && barcodeEntriesOf(item.barcodes).some(({ barcode }) => barcode && barcode.isDeducted !== true))
+        .map((item) => {
+            const entry = ledgerDedOf(days[cleanupScanDateOf(item)], item.id);
+            return { item, entry: entry && entry.at === cleanupEventAt(item) ? entry : null };
+        });
+}
+
+export function cleanupDeductionOwed(): CleanupTrash[] {
+    return restingUnsettledTrash(LONE_DEDUCTION_GRACE_MS).filter(({ item, entry }) => !entry && !item.restoreClaim).map(({ item }) => item);
+}
+
+export function runCleanupLedgerKeySweep() {
+    const resting = restingUnsettledTrash(CLEANUP_KEY_SWEEP_GRACE_MS);
+    if (!resting.length) return;
     let journaled: string[] = [];
     try { journaled = readCleanupJournal().map((e) => e.trashItem.id); } catch (journalErr) { quietFailure('cleanup-ledger', journalErr); }
     let started = 0;
-    for (const item of dataState.deletedItems) {
+    for (const { item, entry } of resting) {
         if (started >= CLEANUP_KEY_SWEEP_BATCH) return;
-        if (!item || typeof item.id !== 'string' || (item.trashReason !== 'returned' && item.trashReason !== 'remove')) continue;
-        const at = cleanupEventAt(item);
-        if (!at || now - at < CLEANUP_KEY_SWEEP_GRACE_MS) continue;
-        if (journaled.indexOf(item.id) !== -1 || cleanupJournalLive.has(item.id) || cleanupKeySweepInFlight.has(item.id)) continue;
-        if (item.restoreClaim && isActiveRestoreClaim(item.restoreClaim)) continue;
-        if (!barcodeEntriesOf(item.barcodes).some(({ barcode }) => barcode && barcode.isDeducted !== true)) continue;
-        const entry = ledgerDedOf(days[cleanupScanDateOf(item)], item.id);
-        if (!entry || entry.at !== at || entry.back) continue;
+        if (!entry || entry.back || journaled.indexOf(item.id) !== -1 || cleanupJournalLive.has(item.id) || cleanupKeySweepInFlight.has(item.id)) continue;
         started++;
         cleanupKeySweepInFlight.add(item.id);
         const done = () => { cleanupKeySweepInFlight.delete(item.id); };

@@ -98,7 +98,7 @@ export interface PendingWrite {
 
 export type SupabaseReplyDoc = { r: string; k: string; v?: SbNode; s?: number | null };
 
-export type SupabaseWriteReply = { ok?: boolean; conflict?: boolean; now?: unknown; value?: SbNode; docs?: SupabaseReplyDoc[]; seq?: unknown; startSeq?: unknown } | null | undefined;
+export type SupabaseWriteReply = { ok?: boolean; conflict?: boolean; now?: unknown; at?: unknown; value?: SbNode; docs?: SupabaseReplyDoc[]; seq?: unknown; startSeq?: unknown } | null | undefined;
 
 export type SupabaseRpc = (fn: string, args: Record<string, unknown>, intent?: unknown, unjournaled?: boolean, writeTopic?: string | null, ownerCurrent?: () => boolean) => Promise<unknown>;
 

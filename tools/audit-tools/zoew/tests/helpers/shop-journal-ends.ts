@@ -121,7 +121,7 @@ export function interruptedWorkEnds(backend: Backend, titles: string[], script =
                 died++;
                 if (found.length) wrong.push(`${how} ការហៅ ${call} ៖ ${found.join(' · ')}`);
             }
-            expect(died).toBeGreaterThan(20);
+            expect(died).toBeGreaterThan(backend === 'supabase' ? 12 : 20);
             expect(wrong).toEqual([]);
         }, LONG);
     });

@@ -342,6 +342,8 @@ class RandomDay {
             const call = /^(\d+) (\w+) #\d+ /.exec(line);
             if (call) { const minute = call[2] + '@' + Math.floor(+call[1] / MINUTE); calls[minute] = (calls[minute] || 0) + 1; }
             if (/ threw /.test(line)) this.wrong.push('error គ្មានអ្នកចាប់ ៖ ' + line.slice(0, 160));
+            // Firebase ផ្លាស់កញ្ចប់ពីរជំហាន ➜ ទូរស័ព្ទបិទនៅចន្លោះលើស 5 នាទី = App ប្រាប់លេខកញ្ចប់ (ពិត) · ការកែលុយ = កំហុសលាក់ លើ backend ទាំងពីរ
+            if ((this.plan.backend === 'firebase' ? / toast .*🛠️ App បានជួសជុលលុយ/ : / toast .*(🛠️ App បានជួសជុលលុយ|App មិនកែដោយស្មានទេ)/).test(line)) this.wrong.push('លុយធ្លាប់ខុស (App ជួសជុល ឬរង់ចាំ) ៖ ' + line.slice(0, 200));
             const alarm = line.includes(' toast ') && /ថ្ងៃ (\d{4}-\d\d-\d\d) មិនត្រូវគ្នា (−?\d+)/.exec(line);
             if (alarm) {
                 const at = +line.split(' ')[0], gap = this.gaps.reduce((last, [when, state]) => when <= at ? state : last, {} as Record<string, number>);

@@ -335,6 +335,7 @@ function buildContext(backend = 'supabase') {
         runAutomaticDeletedCleanup: () => {},
         // 2.50.49 ៖ អ្នកបិទ flip ធុងសំរាមដែលសោ `ded` បញ្ជាក់ថាដករួច ➜ ការងារលុយ (វាស់ក្នុង `tools/audit-tools/zoew/tests/cleanup-ledger-key.test.ts`) មិនមែនការភ្ជាប់
         runCleanupLedgerKeySweep: () => { log.keySweepRuns = (log.keySweepRuns || 0) + 1; },
+        settleLoneDeductions: async () => { log.loneDeductionRuns = (log.loneDeductionRuns || 0) + 1; },
         refreshNotifyRemovedView: () => {},
         resetZtoShopSweep: () => {},
         attachZtoShopSweepListener: () => false,

@@ -1,3 +1,4 @@
+import { pairRefusedByOldServer } from './helpers/old-server-pair';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const fields = vi.hoisted(() => ({} as Record<string, string>));
@@ -53,7 +54,7 @@ beforeEach(() => {
     firebaseState.fb = {
         __supabase: true,   /* ថ្ងៃ និងខែជា transaction ពីរ = ផ្លូវ Supabase · Firebase សរសេរតែម្តង ៖ manual-adjust-atomic.test.ts */
         ref: (_db: any, path: string) => ({ path }),
-        runTransaction: (ref: any, update: (value: any) => any) => new Promise((resolve) => { pending.push({ path: ref.path, update, resolve }); })
+        runTransaction: (ref: any, update: (value: any) => any) => pairRefusedByOldServer(update) || new Promise((resolve) => { pending.push({ path: ref.path, update, resolve }); })
     } as any;
     dataState.dailyRevenueData = { [DAY]: clone(server[DAILY]) };
     dataState.monthlyRevenueData = clone(server[MONTHLY]);
@@ -90,11 +91,13 @@ describe('កែស្ថិតិដោយដៃ៖ មួយប្រតិប
     it('ចុចស្ទួន និងបើក modal ឡើងវិញ ខណៈបណ្តាញយឺត៖ ប្រាក់/ចំនួនបូកតែម្តង', async () => {
         submitManualAdjustment();
         submitManualAdjustment();
+        await flush();
         expect(pending).toHaveLength(2);
         expect(viewState.manualAdjustBusy).toBe(true);
         openManualAdjustModal();
         fill();
         submitManualAdjustment();
+        await flush();
         expect(viewState.manualAdjustBusy).toBe(true);
         expect(pending).toHaveLength(2);
         commit();
@@ -132,6 +135,7 @@ describe('កែស្ថិតិដោយដៃ៖ មួយប្រតិប
         fields.manualCodChangeInput = '-5'; fields.manualDodChangeInput = '0'; fields.manualCountChangeInput = '0';
         try {
             submitManualAdjustment();
+            await flush();
             expect(uiState.toasts.map((t: any) => t.msg).filter((m: string) => m.includes('មានតែ'))).toEqual([]);
             expect(pending.map((p) => p.path)).toContain(DAILY);
             commit();
@@ -142,12 +146,14 @@ describe('កែស្ថិតិដោយដៃ៖ មួយប្រតិប
 
     it('ប្រតិបត្តិការចប់៖ អាចចាប់ផ្តើមការកែថ្មីបាន', async () => {
         submitManualAdjustment();
+        await flush();
         commit();
         await flush();
         expect(viewState.manualAdjustBusy).toBe(false);
         openManualAdjustModal();
         fill();
         submitManualAdjustment();
+        await flush();
         expect(pending).toHaveLength(2);
         commit();
         await flush();
@@ -156,6 +162,7 @@ describe('កែស្ថិតិដោយដៃ៖ មួយប្រតិប
 
     it('ប្តូរវគ្គ៖ ដោះ busy ចាស់ តែចម្លើយចាស់មិនដោះ busy របស់ការកែថ្មី', async () => {
         submitManualAdjustment();
+        await flush();
         const old = pending.splice(0);
         firebaseState.authGeneration++;
         clearSensitiveModalFields();
@@ -163,6 +170,7 @@ describe('កែស្ថិតិដោយដៃ៖ មួយប្រតិប
         openManualAdjustModal();
         fill();
         submitManualAdjustment();
+        await flush();
         expect(pending).toHaveLength(2);
         commit(old);
         await flush();
@@ -175,6 +183,7 @@ describe('កែស្ថិតិដោយដៃ៖ មួយប្រតិប
 
     it('ថ្ងៃបានបូក តែខែបដិសេធគ្រប់លើក៖ សារមិនណែនាំឱ្យបូកប្រតិបត្តិការដដែលម្តងទៀត', async () => {
         submitManualAdjustment();
+        await flush();
         const first = pending.splice(0);
         commit(first.filter((operation) => operation.path === DAILY));
         first.filter((operation) => operation.path === MONTHLY).forEach(({ resolve }) => resolve({ committed: false }));
@@ -199,6 +208,7 @@ describe('កែស្ថិតិដោយដៃ៖ មួយប្រតិប
 
     it('ខែបដិសេធភ្លាមៗ រួចទទួលក្រោយ 1.5 វិនាទី (A1063) ➜ បូកខែម្តងគត់ · ប្រាប់ជោគជ័យ', async () => {
         submitManualAdjustment();
+        await flush();
         const first = pending.splice(0);
         commit(first.filter((operation) => operation.path === DAILY));
         first.filter((operation) => operation.path === MONTHLY).forEach(({ resolve }) => resolve({ committed: false }));
@@ -233,6 +243,7 @@ describe('កែស្ថិតិដោយដៃ៖ មួយប្រតិប
     it('ចំនួនតាមទម្រង់ដែល input number ទទួល៖ 1e2 មានន័យថា ១០០ កញ្ចប់', async () => {
         fields.manualCountChangeInput = '1e2';
         submitManualAdjustment();
+        await flush();
         commit();
         await flush();
         expect(server[DAILY]).toMatchObject({ totalCount: 102 });
@@ -321,5 +332,97 @@ describe('A873 · លុយ ៖ ដកលើសចំនួនដែលស្ថ
             await adjust('-20', '', '');
             expect(pending.length).toBeGreaterThan(0);
         } finally { dbListenerPendingPaths.clear(); }
+    });
+});
+
+describe('A1073 · លុយ ៖ ថ្ងៃ និងខែក្នុងការសរសេរតែមួយ', () => {
+    type Paired = { update: any; resolve: (value: any) => void; reject: (error: any) => void };
+    let sent: Paired[];
+    beforeEach(() => {
+        sent = [];
+        firebaseState.fb = { ...firebaseState.fb, runTransaction: (ref: any, update: any) => new Promise((resolve, reject) => {
+            expect([ref.path, update.txPartner?.path, update.txPartner?.required]).toEqual([DAILY, MONTHLY, true]);
+            sent.push({ update, resolve, reject });
+        }) } as any;
+    });
+    /** Server ពិត ៖ ទាំងពីរចុះ ឬគ្មានអ្វីចុះ។ */
+    const land = ({ update, resolve }: Paired) => {
+        const day = update(clone(server[DAILY])), months = day === undefined ? undefined : update.txPartner.next(clone(server[MONTHLY]));
+        if (months !== undefined) Object.assign(server, { [DAILY]: clone(day), [MONTHLY]: clone(months) });
+        resolve({ committed: months !== undefined, partner: months !== undefined, snapshot: { val: () => clone(server[DAILY]) } });
+    };
+    const money = (record: any) => [record.codDollar, record.dodDollar, record.totalCount];
+    const books = () => [server[DAILY], server[MONTHLY][MONTH]].map(money);
+    const shown = () => [dataState.dailyRevenueData[DAY], dataState.monthlyRevenueData[MONTH]].map(money);
+    const told = () => uiState.toasts.map((toast: any) => toast.msg);
+
+    it('ចុចស្ទួនបីដង ➜ សំណើមួយ · ថ្ងៃ និងខែបូកម្តង · ✅ ម្តង', async () => {
+        submitManualAdjustment(); submitManualAdjustment();
+        openManualAdjustModal(); fill(); submitManualAdjustment();
+        await flush();
+        expect(sent).toHaveLength(1);
+        expect(shown(), 'អេក្រង់ឃើញភ្លាម').toEqual([[15, 3.25, 3], [15, 3.25, 3]]);
+        land(sent[0]);
+        await flush();
+        expect([books(), told().filter((text: string) => text.startsWith('✅')).length, viewState.manualAdjustBusy]).toEqual([[[15, 3.25, 3], [15, 3.25, 3]], 1, false]);
+    });
+
+    it('បណ្តាញយឺតលើស 15 វិនាទី ➜ ប្រាប់ឲ្យរង់ចាំម្តង · បញ្ចូលស្ទួនមិនបាន · ចម្លើយយឺតនៅតែបូកម្តង', async () => {
+        submitManualAdjustment();
+        await vi.advanceTimersByTimeAsync(14_000);
+        expect(told().filter((text: string) => text.includes('សូមកុំបញ្ចូលម្តងទៀត'))).toEqual([]);
+        await vi.advanceTimersByTimeAsync(2_000);
+        expect([told().filter((text: string) => text.includes('សូមកុំបញ្ចូលម្តងទៀត')).length, viewState.manualAdjustBusy]).toEqual([1, true]);
+        openManualAdjustModal(); fill(); submitManualAdjustment();
+        await flush();
+        expect(sent).toHaveLength(1);
+        land(sent[0]);
+        await flush();
+        expect([books(), viewState.manualAdjustBusy]).toEqual([[[15, 3.25, 3], [15, 3.25, 3]], false]);
+    });
+
+    it('Server មានសំណើនេះរួច (ចម្លើយដំបូងបាត់) ➜ មិនបូកពីរដង · ✅', async () => {
+        submitManualAdjustment();
+        await flush();
+        const day = sent[0].update(clone(server[DAILY])), months = sent[0].update.txPartner.next(clone(server[MONTHLY]));
+        Object.assign(server, { [DAILY]: clone(day), [MONTHLY]: clone(months) });
+        land(sent[0]);
+        await flush();
+        expect([books(), told().some((text: string) => text.startsWith('✅'))]).toEqual([[[15, 3.25, 3], [15, 3.25, 3]], true]);
+    });
+
+    it.each([['not-applied', 'permission_denied'], ['unknown', 'DISCONNECT']])('បរាជ័យ (%s) ➜ អេក្រង់ត្រឡប់លេខដើម · ⚠️ · គ្មាន ✅ · មិនធ្វើពីរជំហាន', async (txOutcome, code) => {
+        submitManualAdjustment();
+        for (await flush(); sent.length; await flush()) sent.splice(0).forEach(({ reject }) => reject(Object.assign(new Error(code), { code, txOutcome })));
+        expect([books(), shown()]).toEqual([[[10, 2, 2], [10, 2, 2]], [[10, 2, 2], [10, 2, 2]]]);
+        expect([told().some((text: string) => text.startsWith('✅')), told().filter((text: string) => text.includes('មិនទាន់រក្សាទុកពេញលេញ')).length, viewState.manualAdjustBusy]).toEqual([false, 1, false]);
+    });
+
+    it('Server មានតិចជាងចំនួនដែលដក ➜ ថ្ងៃ និងខែដកស្មើគ្នាត្រឹមអ្វីដែលថ្ងៃមាន · ⚠️', async () => {
+        Object.assign(fields, { manualCodChangeInput: '-8', manualDodChangeInput: '', manualCountChangeInput: '' });
+        submitManualAdjustment();
+        await flush();
+        Object.assign(server, { [DAILY]: { codDollar: 3, dodDollar: 2, totalCount: 2 }, [MONTHLY]: { [MONTH]: { codDollar: 40, dodDollar: 2, totalCount: 2 } } });
+        land(sent[0]);
+        await flush();
+        expect([books(), told().some((text: string) => text.startsWith('✅'))]).toEqual([[[0, 2, 2], [37, 2, 2]], false]);
+    });
+
+    it('ចាកចេញមុនចម្លើយ ➜ គ្មានសារ ហើយមិនដោះសោរបស់ការកែថ្មី', async () => {
+        submitManualAdjustment();
+        await flush();
+        const [old] = sent.splice(0);
+        firebaseState.authGeneration++;
+        clearSensitiveModalFields();
+        openManualAdjustModal(); fill();
+        uiState.toasts = [];
+        submitManualAdjustment();
+        await flush();
+        land(old);
+        await flush();
+        expect([sent.length, viewState.manualAdjustBusy, told().some((text: string) => /^[✅⚠]/u.test(text))]).toEqual([1, true, false]);
+        land(sent[0]);
+        await flush();
+        expect(viewState.manualAdjustBusy).toBe(false);
     });
 });

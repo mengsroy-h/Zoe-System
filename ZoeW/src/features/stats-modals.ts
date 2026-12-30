@@ -14,7 +14,8 @@ import { collectedValueIsMeasurable, collectedValueOf, uncollectedValueByDate } 
 import { statsCount } from './monthly-report';
 import { requestDailyArchive } from '../services/db-listeners';
 import { dailyArchiveNote, dailyScopeLoaded, watchDailyArchive } from '../services/daily-window';
-import { commitManualAdjustment, settleManualMonth } from '../services/manual-adjust';
+import { commitManualAdjustment, commitPairedAdjustment, settleManualMonth } from '../services/manual-adjust';
+import type { ManualAdjustStatus } from '../services/manual-adjust';
 import { askInApp } from '../ui/ask';
 import { refreshCurrentHistoryView } from '../ui/history-refresh';
 import { closeModal, openModalHelper } from '../ui/modal';
@@ -131,17 +132,17 @@ export async function submitManualAdjustment(oldMonthAgreed = '') {
     const operationAuth = firebaseState.authGeneration;
     const native = !firebaseState.fb?.__supabase;
     const manualAt = getServerNow();
-    const manualRevenueApplied = !native && monthKept
-        ? addRevenueToDailyAndMonthlyRecord(dateVal, codChange, dodChange, countChange, undefined, manualAt)
-        : { isCurrent: () => operationDb === firebaseState.db && operationAuth === firebaseState.authGeneration };
-    const reconciled = native
+    const isCurrent = () => operationDb === firebaseState.db && operationAuth === firebaseState.authGeneration;
+    const saveInTwoSteps = (): Promise<ManualAdjustStatus> => settleManualMonth(dateVal, correctRevenueLedgerToActual(dateVal,
+        addRevenueToDailyAndMonthlyRecord(dateVal, codChange, dodChange, countChange, undefined, manualAt), codChange, dodChange, countChange),
+    { cod: codChange, dod: dodChange, count: countChange }, isCurrent);
+    const reconciled: Promise<ManualAdjustStatus> = native
         ? commitManualAdjustment(dateVal, codChange, dodChange, countChange, monthKept)
         : monthKept
-            ? settleManualMonth(dateVal, correctRevenueLedgerToActual(dateVal, manualRevenueApplied, codChange, dodChange, countChange),
-                { cod: codChange, dod: dodChange, count: countChange }, manualRevenueApplied.isCurrent)
+            ? commitPairedAdjustment(dateVal, codChange, dodChange, countChange, manualAt).then((status): ManualAdjustStatus | Promise<ManualAdjustStatus> => (status.refused && isCurrent() ? saveInTwoSteps() : status))
             : correctDailyLedgerToActual(dateVal, codChange, dodChange, countChange, manualAt);
     reconciled.then((status) => {
-        if (!manualRevenueApplied.isCurrent() || (status && status.stale)) return;
+        if (!isCurrent() || (status && status.stale)) return;
         if (status && status.ok) {
             showToast(monthKept ? "✅ កែប្រែស្ថិតិ COD, DOD និងកញ្ចប់ដោយដៃបានជោគជ័យ!" : "✅ កែប្រែស្ថិតិថ្ងៃ " + dateVal + " ដោយដៃបានជោគជ័យ!");
             return;
@@ -150,11 +151,11 @@ export async function submitManualAdjustment(oldMonthAgreed = '') {
         if (window.ZoeErrors) ZoeErrors.capture(ledgerErr, { zone: 'money', context: 'submitManualAdjustment ledger reconciliation' });
         showToast("⚠️ ការកែប្រែមិនទាន់រក្សាទុកពេញលេញទេ! សូមពិនិត្យស្ថិតិដែលបានរក្សាទុក និងបណ្តាញ ហើយប្រាប់ Admin មុនធ្វើការកែប្រែដដែលម្តងទៀត។");
     }, (ledgerErr) => {
-        if (!manualRevenueApplied.isCurrent()) return;
+        if (!isCurrent()) return;
         if (window.ZoeErrors) ZoeErrors.capture(ledgerErr, { zone: 'money', context: 'submitManualAdjustment ledger reconciliation' });
         showToast("⚠️ ការកែប្រែមិនទាន់រក្សាទុកពេញលេញទេ! សូមពិនិត្យស្ថិតិដែលបានរក្សាទុក និងបណ្តាញ ហើយប្រាប់ Admin មុនធ្វើការកែប្រែដដែលម្តងទៀត។");
     }).finally(() => {
-        if (manualRevenueApplied.isCurrent()) viewState.manualAdjustBusy = false;
+        if (isCurrent()) viewState.manualAdjustBusy = false;
     });
 
     closeModal('manualAdjustModal');

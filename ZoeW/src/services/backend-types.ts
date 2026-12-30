@@ -77,7 +77,10 @@ export type CaughtFailure = {
     blockedOpId?: unknown;
 } | null | undefined;
 
+export type BackendTransactionPartner = { path: string; next: (current: unknown) => unknown; required?: boolean };
+
 export type BackendUpdater = ((current: unknown) => unknown) & {
+    txPartner?: BackendTransactionPartner;
     txAdvisory?: boolean;
     connectionIntent?: unknown;
     txOutcomeWitness?: (server: unknown, prior: unknown) => unknown;
@@ -152,6 +155,7 @@ export interface BackendTransactionResult<T = unknown> {
     snapshot: BackendSnapshot<T>;
     txOutcome?: 'applied' | 'not-applied' | 'unknown';
     txProven?: boolean;
+    partner?: boolean;
 }
 
 export interface BackendPickupResetRequest {

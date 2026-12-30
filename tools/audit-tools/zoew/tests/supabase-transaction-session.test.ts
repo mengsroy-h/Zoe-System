@@ -35,6 +35,7 @@ const memoryJournal = (rows: any[]) => ({
 const intent = { kind: 'revenue-delta', bucket: 'daily', key: DAY, token: 'op_session', cod: 3, dod: 0, count: 1 };
 const rules = {
     update: (value: any) => ({ ...value, cod: (value?.cod || 0) + 3, op: 'op_session' }),
+    plan: (values: any[]) => values.map((value) => rules.update(value)),
     witness: (value: any) => value?.op === 'op_session' ? 'applied' : 'not-applied',
     state: () => 'holds'
 };

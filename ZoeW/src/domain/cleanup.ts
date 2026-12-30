@@ -25,8 +25,8 @@ import { clearStaleRestoreMarkers } from './restore-markers';
 import type { CleanupRow, ClaimedParcel, ClaimedTrash, CleanupBarcode, CleanupHoldOf, CleanupFailure, CleanupUpdater, CleanupOptions, CleanupJournalEntry } from './cleanup-types';
 import { cleanupInFlight, beginCleanupOperation, releaseCleanupOperation, CLEANUP_JOURNAL_MAX, CLEANUP_STAGE_FLIP, CLEANUP_STAGE_SLOT, readCleanupJournal, noteCleanupJournalEntry, markCleanupJournalStage, patchCleanupJournalEntry, clearCleanupJournalEntry, markCleanupJournalLive, cleanupClaimJournaled } from './cleanup-journal';
 import { deductCleanupRevenue, settleCleanupDeduction, runCleanupLedgerKeySweep } from './cleanup-ledger';
-import { restoreClaimedItemToScanHistory, awaitReturnedItem, prepareCleanupTrashGeneration, claimCleanupTrashSlot, trashSendTracker, prepareCleanupClaim } from './cleanup-trash-slot';
-import { runAutomaticDeletedCleanup } from './trash-purge';
+import { restoreClaimedItemToScanHistory, awaitReturnedItem, prepareCleanupTrashGeneration, claimCleanupTrashSlot, trashPartner, showTrashCopy, trashSendTracker, prepareCleanupClaim } from './cleanup-trash-slot';
+import { runAutomaticDeletedCleanup, settleLoneDeductions } from './trash-purge';
 import { cleanupAdmissionMatches, cleanupPartialTrashId, cleanupScanDateOf, cleanupReadFailureTransient } from './cleanup-row';
 import { quietFailure, quietly } from '../core/quiet';
 export { trashRetentionMs } from './trash-reason';
@@ -128,6 +128,61 @@ export function scheduleCleanupSweepContinuation() {
         if (typeof ztoState.ztoListSyncInFlight === 'boolean' && ztoState.ztoListSyncInFlight) return;
         runAutomaticCleanupRules(CLEANUP_SWEEP_BATCH);
     }, CLEANUP_SWEEP_YIELD_MS);
+}
+
+type CleanupMove = { trashItem: ClaimedTrash; revenue: { scanDate: string; cod?: number; dod?: number; count: number } | null };
+
+function cleanupMoveOf(id: string, reason: string, claimedWhole: ClaimedParcel | null, claimedPartial: ClaimedParcel | null, preparedEntry: CleanupJournalEntry | null, cleanupMode: string): CleanupMove {
+    let trashItem: ClaimedTrash;
+    let revenue: CleanupMove['revenue'] = null;
+    if (claimedPartial) {
+        const partialIsPickup = reason !== 'abandon';
+        trashItem = { ...claimedPartial, id: cleanupPartialTrashId(id, reason, claimedPartial) };
+        trashItem.barcodes = trashItem.barcodes.map(b => partialIsPickup ? ({ ...b, isFromDeletion: true }) : ({ ...b,
+            cod: Math.round((parseFloat(b.cod) || 0) * 100) / 100,
+            dod: Math.round((parseFloat(b.dod) || 0) * 100) / 100,
+            isDeducted: false, isFromDeletion: false }));
+        trashItem.count = trashItem.barcodes.length;
+        recalcItemMoneyFromBarcodes(trashItem);
+        trashItem.barcode = trashItem.barcodes[0].code;
+        trashItem.deletedAt = getServerNow();
+        if (partialIsPickup) {
+            trashItem.isClosed = true;
+            trashItem.closedAt = trashItem.barcodes.reduce((latest, b) => Math.max(latest, parseFloat(b.closedAt) || 0), 0) || getServerNow();
+            trashItem.isFromDeletion = true;
+            trashItem.trashReason = 'pickup';
+        } else {
+            trashItem.isClosed = false;
+            delete trashItem.closedAt;
+            trashItem.isFromDeletion = false;
+            trashItem.trashReason = 'returned';
+            revenue = { scanDate: cleanupScanDateOf(trashItem), cod: trashItem.cod, dod: trashItem.dod, count: trashItem.count };
+        }
+    } else {
+        trashItem = { ...claimedWhole, id } as ClaimedTrash;
+        trashItem.deletedAt = getServerNow();
+
+        if (reason === 'abandon') {
+            trashItem.isFromDeletion = false;
+            trashItem.trashReason = 'returned';
+            trashItem.barcodes = trashItem.barcodes.map(b => ({ ...b,
+                cod: Math.round((parseFloat(b.cod) || 0) * 100) / 100,
+                dod: Math.round((parseFloat(b.dod) || 0) * 100) / 100,
+                isDeducted: false, isFromDeletion: false }));
+            recalcItemMoneyFromBarcodes(trashItem);
+            revenue = { scanDate: cleanupScanDateOf(trashItem), cod: Math.round((parseFloat(trashItem.cod) || 0) * 100) / 100,
+                dod: Math.round((parseFloat(trashItem.dod) || 0) * 100) / 100, count: trashItem.barcodes.length };
+        } else {
+            trashItem.isFromDeletion = true;
+            trashItem.trashReason = 'pickup';
+            trashItem.barcodes = trashItem.barcodes.map(b => ({ ...b, isFromDeletion: true }));
+        }
+    }
+
+    stripHistoryOnlyMarkers(trashItem);
+    if (preparedEntry) { trashItem.id = preparedEntry.trashItem.id; trashItem.deletedAt = preparedEntry.trashItem.deletedAt; trashItem.trashGeneration = preparedEntry.trashItem.trashGeneration; }
+    stampTrashPolicy(trashItem, preparedEntry?.trashItem.trashMode || cleanupMode);
+    return { trashItem, revenue };
 }
 
 export async function claimAndCleanupItem(id: string, reason: string, opts?: CleanupOptions) {
@@ -258,6 +313,8 @@ export async function claimAndCleanupItem(id: string, reason: string, opts?: Cle
         return next;
     };
     durableCleanupUpdater.txOutcomeWitness = trashMoveWitness(claimToken, () => barcodeEntriesOf(claimedNow()?.barcodes).map(({ barcode }) => barcode));
+    const moveOf = () => cleanupMoveOf(id, reason, claimedWhole, claimedPartial, preparedEntry, cleanupMode);
+    let landedMove: CleanupMove | null = null;
     const finishCleanup = async (result: BackendTransactionResult<ParcelRow>) => {
         if (!result.committed || (!claimedWhole && !claimedPartial)) {
             if (!cleanupIsCurrent()) return;
@@ -269,65 +326,8 @@ export async function claimAndCleanupItem(id: string, reason: string, opts?: Cle
             return;
         }
 
-        let trashItem: ClaimedTrash;
-        let revenuePending = false;
-        let revenueScanDate = '';
-        let revenueCod: number | undefined = 0, revenueDod: number | undefined = 0, revenueCount = 0;
-        if (claimedPartial) {
-            const partialIsPickup = reason !== 'abandon';
-            trashItem = { ...claimedPartial, id: cleanupPartialTrashId(id, reason, claimedPartial) };
-            trashItem.barcodes = trashItem.barcodes.map(b => partialIsPickup ? ({ ...b, isFromDeletion: true }) : ({ ...b,
-                cod: Math.round((parseFloat(b.cod) || 0) * 100) / 100,
-                dod: Math.round((parseFloat(b.dod) || 0) * 100) / 100,
-                isDeducted: false, isFromDeletion: false }));
-            trashItem.count = trashItem.barcodes.length;
-            recalcItemMoneyFromBarcodes(trashItem);
-            trashItem.barcode = trashItem.barcodes[0].code;
-            trashItem.deletedAt = getServerNow();
-            if (partialIsPickup) {
-                trashItem.isClosed = true;
-                trashItem.closedAt = trashItem.barcodes.reduce((latest, b) => Math.max(latest, parseFloat(b.closedAt) || 0), 0) || getServerNow();
-                trashItem.isFromDeletion = true;
-                trashItem.trashReason = 'pickup';
-            } else {
-                trashItem.isClosed = false;
-                delete trashItem.closedAt;
-                trashItem.isFromDeletion = false;
-                trashItem.trashReason = 'returned';
-                revenueScanDate = cleanupScanDateOf(trashItem);
-                revenueCod = trashItem.cod;
-                revenueDod = trashItem.dod;
-                revenueCount = trashItem.count;
-                revenuePending = true;
-            }
-        } else {
-            trashItem = { ...claimedWhole, id } as ClaimedTrash;
-            trashItem.deletedAt = getServerNow();
-
-            if (reason === 'abandon') {
-                trashItem.isFromDeletion = false;
-                trashItem.trashReason = 'returned';
-                trashItem.barcodes = trashItem.barcodes.map(b => ({ ...b,
-                    cod: Math.round((parseFloat(b.cod) || 0) * 100) / 100,
-                    dod: Math.round((parseFloat(b.dod) || 0) * 100) / 100,
-                    isDeducted: false, isFromDeletion: false }));
-                recalcItemMoneyFromBarcodes(trashItem);
-                revenueScanDate = cleanupScanDateOf(trashItem);
-                revenueCod = Math.round((parseFloat(trashItem.cod) || 0) * 100) / 100;
-                revenueDod = Math.round((parseFloat(trashItem.dod) || 0) * 100) / 100;
-                revenueCount = trashItem.barcodes.length;
-                revenuePending = true;
-            } else {
-                trashItem.isFromDeletion = true;
-                trashItem.trashReason = 'pickup';
-                trashItem.barcodes = trashItem.barcodes.map(b => ({ ...b, isFromDeletion: true }));
-            }
-        }
-
-        stripHistoryOnlyMarkers(trashItem);
-        if (preparedEntry) { trashItem.id = preparedEntry.trashItem.id; trashItem.deletedAt = preparedEntry.trashItem.deletedAt; trashItem.trashGeneration = preparedEntry.trashItem.trashGeneration; }
-        stampTrashPolicy(trashItem, preparedEntry?.trashItem.trashMode || cleanupMode);
-
+        const landed = result.partner === true;
+        const { trashItem, revenue } = landed && landedMove || moveOf();
         try { markCleanupJournalLive(trashItem.id, operation); } catch (liveErr) { quietFailure('cleanup', liveErr); }
         try {
             noteCleanupJournalEntry({
@@ -338,7 +338,7 @@ export async function claimAndCleanupItem(id: string, reason: string, opts?: Cle
                 journalAt: getServerNow(),
                 stage: CLEANUP_STAGE_SLOT,
                 trashItem: trashItem,
-                revenue: revenuePending ? { scanDate: revenueScanDate, cod: revenueCod, dod: revenueDod, count: revenueCount } : null,
+                revenue,
                 ...(preparedEntry && Number.isSafeInteger(preparedEntry.pickupResetEpoch) ? { pickupDate: preparedEntry.pickupDate, pickupResetEpoch: preparedEntry.pickupResetEpoch, pickupUid: preparedEntry.pickupUid } : {})
             });
         } catch (journalErr) {
@@ -346,13 +346,13 @@ export async function claimAndCleanupItem(id: string, reason: string, opts?: Cle
         }
 
         try {
-            dataState.deletedItems.unshift(trashItem);
-            let trashSaved = false;
+            showTrashCopy(trashItem, landed);
+            let trashSaved = landed;
             let trashElsewhere = false;
             const trashSend = trashSendTracker();
             const writeTrash = () => (cleanupIsCurrent() ? trashSend.claim(claimCleanupTrashSlot(trashItem, false, operation, generationOwner)) : Promise.reject(Object.assign(new Error('Cleanup session changed'), { noRetry: true })))
                 .then((claimed) => { trashElsewhere = !claimed; });
-            await notifyIfSlow(retryAsync(writeTrash, 4, 1500, captureConnectionOperation()),
+            if (!landed) await notifyIfSlow(retryAsync(writeTrash, 4, 1500, captureConnectionOperation()),
                 TRASH_WRITE_SLOW_NOTICE_MS,
                 "⏳ បណ្តាញឆ្លើយមិនចេញ — កំពុងរក្សាទុកការសម្អាតស្វ័យប្រវត្តិ… សូមកុំបិទ App។", TRASH_WRITE_SLOW_NOTICE_MS * 4).then(() => {
                 trashSaved = true;
@@ -392,11 +392,10 @@ export async function claimAndCleanupItem(id: string, reason: string, opts?: Cle
                 try { clearCleanupJournalEntry(trashItem.id, trashItem); } catch (journalErr) { quietFailure('cleanup', journalErr); }
                 return;
             }
-            if (!revenuePending) {
+            if (!revenue) {
                 try { clearCleanupJournalEntry(trashItem.id, trashItem); } catch (journalErr) { quietFailure('cleanup', journalErr); }
                 return;
             }
-            const revenue = { scanDate: revenueScanDate, cod: revenueCod, dod: revenueDod, count: revenueCount };
             const deduction = await deductCleanupRevenue(id, trashItem, revenue);
             if (deduction === 'stale' || !cleanupIsCurrent()) {
                 noteCleanupSessionSwitch('ledger', trashItem.id);
@@ -473,6 +472,7 @@ export async function claimAndCleanupItem(id: string, reason: string, opts?: Cle
         preparedEntry = prepareCleanupClaim(id, reason, claimedWhole, claimedPartial, cleanupMode, operation);
         const claimSdk = firebaseState.fb;
         if (!claimSdk || !cleanupDb) throw new TypeError('CLEANUP_CLAIM_BACKEND_MISSING');
+        durableCleanupUpdater.txPartner = trashPartner(preparedEntry.trashItem.id, () => (landedMove = claimedNow() ? moveOf() : null) && landedMove.trashItem);
         const cleanupTx = claimSdk.runTransaction(claimSdk.ref<ParcelRow>(cleanupDb, `zoew_scan_history_cod_dod/${id}`), durableCleanupUpdater);
         let result;
         try {
@@ -516,6 +516,7 @@ export function runScheduledCleanup() {
     runAutomaticCleanupRules(CLEANUP_SWEEP_BATCH);
     runAutomaticDeletedCleanup();
     runCleanupLedgerKeySweep();
+    void settleLoneDeductions();
     runAutomaticCollectedCleanup();
     resumePickupIntents();
     void runEvidenceRetentionSweep();

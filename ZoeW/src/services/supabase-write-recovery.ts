@@ -9,7 +9,7 @@ import type { SbOp, SupabaseRpc, SupabaseSessionView } from './supabase-types';
 import type { LedgerJournalIntent } from '../domain/ledger';
 import type { WriteJournalIntent, WriteJournalRow } from './write-journal';
 import { SbNetworkError, SbRpcError } from './supabase-rtdb-nodes';
-import { sbReplayRefusalProvesUnsent, sbPurgeRefusalProvesUnsent, sbPlainCasRow } from './supabase-refusals';
+import { sbRefusalProvesUnsent, sbPurgeRefusalProvesUnsent, sbPlainCasRow } from './supabase-refusals';
 import { SB_OPS_PER_WRITE, SB_OP_REPLAY_SAFE_MS } from './supabase-limits';
 import { quietly } from '../core/quiet';
 import { failureOf } from '../core/check';
@@ -236,7 +236,7 @@ export function recoverWrites(view: WriteRecoveryView, state: RecoveryState, too
                         if (!(error instanceof SbRpcError) || error.status === 401 || error.message === 'forbidden') throw error;
                         if (!current()) return;
                         if (writeJournal.list(scope, topic).some((x) => x.opId === row.opId)) {
-                            const unsent = sbReplayRefusalProvesUnsent(error);
+                            const unsent = sbRefusalProvesUnsent(error, row.ops);
                             if (standaloneDeltaRow(row) && (unsent || neverSentRow(row))) undecided = unsentRow(row);
                             else if (unsent) writeJournal.remove(scope, topic, row.opId);
                             else holdRow(row, error);

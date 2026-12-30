@@ -162,6 +162,20 @@ async function unitScenarios() {
     await scenario('hard audit budgets cannot be raised through caller options', async () => {
         await assert.rejects(supabase.exportTenant(fixtureClient(), SOURCE, { maxAuditEvents: supabase.MAX_AUDIT_ARCHIVE_EVENTS + 1 }), /budget is invalid/i);
     });
+    await scenario('a busy shop with more than 20,000 events (about two weeks) exports, seals and validates completely', async () => {
+        const total = 24000;
+        const client = fixtureClient((fn, args) => {
+            if (fn !== 'zoe_admin_audit_export') return undefined;
+            const start = Number(args.p_after), rows = Array.from({ length: Math.min(args.p_limit, total - start) }, (_unused, index) => event(start + index + 1));
+            const last = start + rows.length >= total;
+            return { v: 1, tenant: SOURCE, through: String(total), rows, more: !last, next: last ? null : String(start + rows.length) };
+        });
+        const exported = await supabase.exportTenant(client, SOURCE);
+        const sealed = JSON.parse(JSON.stringify(supabase.buildArchive({ id: SOURCE }, exported, client.host)));
+        supabase.validateArchive(sealed);
+        assert.equal(sealed.audit.events.length, total); assert.equal(sealed.manifest.audit.events, total);
+        assert.deepEqual(sealed.audit.events[total - 1], event(total));
+    });
     await scenario('a live empty tenant with nonempty history produces an explicitly restorable audit-only archive', () => {
         const input = archive([event()], {});
         assert.equal(input.manifest.audit_only, true);

@@ -5,8 +5,8 @@ const FORMAT = 'zoe-supabase-tenant';
 const FORMAT_VERSION = 2;
 const AUDIT_FORMAT = 'zoe-business-audit';
 const AUDIT_VERSION = 1;
-const MAX_AUDIT_ARCHIVE_EVENTS = 20000;
-const MAX_AUDIT_ARCHIVE_BYTES = 32 * 1024 * 1024;
+const MAX_AUDIT_ARCHIVE_EVENTS = 100000;
+const MAX_AUDIT_ARCHIVE_BYTES = 160 * 1024 * 1024;
 const AUDIT_EVENT_KEYS = ['event_id', 'schema_version', 'tenant_id', 'origin_tenant_id', 'operation_id', 'seq', 'actor_uid', 'actor_kind',
     'origin', 'root', 'record_key', 'action', 'reason', 'status_source', 'previous_status', 'new_status', 'before_value', 'after_value',
     'changed_fields', 'changed_fields_truncated', 'summary_unchanged', 'projection_scope', 'committed_at'].sort();

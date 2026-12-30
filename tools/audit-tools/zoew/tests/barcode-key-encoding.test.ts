@@ -1,8 +1,8 @@
-import { setPartialBackendFixtureValue } from './helpers/backend-fixture';
 import { describe, it, expect } from 'vitest';
 import { barcodeRegistryKey, claimBarcodeInRegistry, isBarcodeAlreadyUsed } from '../../../../ZoeW/src/domain/registry';
 import { collectPickupMarks, applyPickupMarksToSet, buildPickupRecordFromSet } from '../../../../ZoeW/src/domain/pickup';
-import { firebaseState, dataState } from '../../../../ZoeW/src/core/state';
+import { dataState } from '../../../../ZoeW/src/core/state';
+import { R, closeBench, createBench } from './helpers/scan-operation-bench';
 
 describe('Registry/pickup barcode identity, using actual domain functions', () => {
   it('control: ordinary different barcodes have different keys and remain two pickups', () => {
@@ -23,21 +23,14 @@ describe('Registry/pickup barcode identity, using actual domain functions', () =
     for (const [a, b] of pairs) expect(barcodeRegistryKey(a)).not.toBe(barcodeRegistryKey(b));
   });
   it('two distinct barcodes that the duplicate checker accepts must both be claimable', async () => {
-    const docs = new Map();
-    const oldFb = firebaseState.fb, oldDb = firebaseState.db, oldHistory = dataState.scanHistory, oldTrash = dataState.deletedItems;
+    const bench = createBench();
     try {
-      setPartialBackendFixtureValue(firebaseState, "db", {});
-      firebaseState.fb = { ref: (_: any, path: string) => ({ path }), runTransaction: async (ref: any, fn: any) => {
-        const current = docs.get(ref.path) ?? null;
-        const next = fn(current);
-        if (next === undefined) return { committed: false };
-        docs.set(ref.path, next); return { committed: true };
-      } } as any;
-      dataState.scanHistory = [{ barcode: 'AB.C' }]; dataState.deletedItems = [];
+      dataState.scanHistory = [{ barcode: 'AB.C' }] as any; dataState.deletedItems = [];
       expect(isBarcodeAlreadyUsed('AB%2EC')).toBe(false);
-      expect(await claimBarcodeInRegistry('AB.C')).toBe('claimed');
-      expect(await claimBarcodeInRegistry('AB%2EC')).toBe('claimed');
-    } finally { firebaseState.fb=oldFb; firebaseState.db=oldDb; dataState.scanHistory=oldHistory; dataState.deletedItems=oldTrash; }
+      const [plain, encoded] = [bench.start({ code: 'AB.C' }), bench.start({ code: 'AB%2EC' })];
+      expect([await claimBarcodeInRegistry('AB.C', plain), await claimBarcodeInRegistry('AB%2EC', encoded)]).toEqual(['claimed', 'claimed']);
+      expect(Object.values(bench.memory.get(R)).map((owner: any) => owner.intent).sort()).toEqual([plain.record.id, encoded.record.id].sort());
+    } finally { closeBench(); }
   });
   it('a barcode is taken while it sits in history or in trash (any letter case), and free when it sits in neither', () => {
     const oldHistory = dataState.scanHistory, oldTrash = dataState.deletedItems;

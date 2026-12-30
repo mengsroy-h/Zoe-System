@@ -265,7 +265,7 @@ const settle = (ms) => new Promise((r) => setTimeout(r, ms));
     const FNS = ['elapsedSince', 'withTimeout', 'fetchWithTimeout', 'transactionOutcomeUnknown', 'txCloneJson', 'txCanonical', 'txSameValue', 'txRestUrl',
         'txReadServerValue', 'txDelay', 'txReadWasRefused', 'txResolveOutcome', 'txPathKey', 'txResolvingBlockers', 'txTrackResolving',
         'txSnapshotOf', 'reportTxOutcomeUnknown', 'noteTxOutcomeUnknown', 'txDailyDayOf', 'txHoldDailyDay', 'txHoldServerValue', 'runTransactionLoaded', 'runTransactionResolved',
-        'barcodeRegistryKey', 'claimBarcodeInRegistry', 'runLedgerTransaction', 'ledgerTokenSeen', 'ledgerRecordTokens', 'ledgerTotalsOf', 'ledgerNumber', 'ledgerAppliedDelta', 'ledgerOpRingOf', 'ledgerOpRing', 'ledgerOpWitness', 'ledgerTagged'];
+        'barcodeRegistryKey', 'scanRegistryOwner', 'scanRegistryOwned', 'runLedgerTransaction', 'ledgerTokenSeen', 'ledgerRecordTokens', 'ledgerTotalsOf', 'ledgerNumber', 'ledgerAppliedDelta', 'ledgerOpRingOf', 'ledgerOpRing', 'ledgerOpWitness', 'ledgerTagged'];
     const missing = FNS.filter((n) => !sliceFrom(SRC, n));
     check(missing.length === 0, 'wrapper ពិតរបស់ App មានក្នុងកូដ ship', missing);
     FNS.forEach((n) => { const s = sliceFrom(SRC, n); if (s) parts.push(s); });
@@ -358,10 +358,23 @@ const settle = (ms) => new Promise((r) => setTimeout(r, ms));
         check(sawNull, '⛔ គំរូ ៖ SDK ពិតរត់ updater លើ cache ទទេ (`null`) ទោះ server មាន `true` ➜ ផ្ញើ `true`');
         await waitConnected();
         proxy.state.mode = 'drop-request';
-        let verdict = null;
-        try { verdict = await vm.runInContext('claimBarcodeInRegistry("ZT7788990011")', ctx); } catch (e) { verdict = 'throw:' + (e && e.message); }
+        const own = vm.runInContext(`(() => {
+            const operation = { id: 'scan_' + 'a'.repeat(32), actorUid: 'txdisc-emulator-owner', birth: 1 };
+            return Object.assign((value) => (value === null || scanRegistryOwned(value, operation) ? scanRegistryOwner(operation) : undefined),
+                { txOutcomeWitness: (value) => (scanRegistryOwned(value, operation) ? 'applied' : null) });
+        })()`, ctx);
+        const claim = async (key) => {
+            try { const r = await resolved(sdkDb.ref(db, 'zoew_barcode_registry/' + key), own); return { won: !!(r && r.committed) }; }
+            catch (e) { return { won: false, error: String(e && e.message), txOutcome: e && e.txOutcome }; }
+        };
+        const taken = await claim('ZT7788990011');
         check(await restRead('zoew_barcode_registry/ZT7788990011') === true, 'លក្ខខណ្ឌចាំបាច់ ៖ server នៅ `true` (ជារបស់កញ្ចប់ផ្សេង)');
-        check(verdict === 'unknown' || verdict === 'taken', '⛔⛔ claim ពិតរបស់ App ➜ `unknown` ឬ `taken` **មិនមែន** `claimed` (barcode ស្ទួន ➜ COD បូក ២ ដង) ឬ throw', verdict);
+        check(!taken.won, '⛔⛔ សញ្ញាម្ចាស់របស់ App ➜ កូនសោរបស់កញ្ចប់ផ្សេង **មិនមែន** ជារបស់យើង (barcode ស្ទួន ➜ COD បូក ២ ដង)', taken);
+        await waitConnected();
+        proxy.state.mode = 'drop-ack';
+        const free = await claim('ZT7788990012');
+        const kept = await restRead('zoew_barcode_registry/ZT7788990012');
+        check(free.won && kept && kept.intent === 'scan_' + 'a'.repeat(32), '⛔ ទិសផ្ទុយ ៖ ការសរសេររបស់យើងចុះ តែ ack បាត់ ➜ សញ្ញាម្ចាស់បញ្ជាក់ថាជារបស់យើង', { free, kept });
 
         console.log('\n── ឃ. ledger ៖ ឧបករណ៍ផ្សេងដកចំនួនដូចគ្នា + សំណើរបស់យើងបាត់ ──');
         await restWrite('ledger/c', { codDollar: 10, dodDollar: 0, totalCount: 2 });

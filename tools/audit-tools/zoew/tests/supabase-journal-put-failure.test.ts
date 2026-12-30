@@ -1,18 +1,17 @@
 /**
  * ⛔ Supabase ៖ journal សរសេរមិនចូល (localStorage ពេញ · setItem បោះ) មិនត្រូវធ្វើឲ្យ row ដែលប្រហែលចុះ server ក្លាយជា `queued` មិន uncertain ទេ ៖
- *    recovery ចាត់ `queued` មិន uncertain ថា «មិនដែលផ្ញើ» ហើយ apply delta companion (A662) ➜ បើវាចុះរួច = បូក COD ស្កេនពីរដង។
+ *    recovery ចាត់ `queued` មិន uncertain ថា «មិនដែលផ្ញើ» ហើយ apply delta ម្តងទៀត (A662) ➜ បើវាចុះរួច = បូក COD ពីរដង។
  *    (ក) ការសម្គាល់ uncertain បាត់ ➜ ការប៉ុនប៉ងបន្ទាប់ដែលមាន row មុន `sent` ត្រូវសរសេរ uncertain ពីដើម ·
  *    (ខ) ការសរសេរមុនផ្ញើធ្លាក់ពេលមាន row `queued` មុន ក្នុង runTransaction ➜ ដក row នោះចេញ (ឆ្លើយ not-applied ➜ runLedgerTransaction ផ្ញើ token ដដែលម្តងទៀតក្នុង row ថ្មី) ·
  *    (គ) recovery ពេលបើក App គ្មានអ្នក retry ➜ រក្សា row `queued` ទុក (blocked) ឲ្យជុំក្រោយផ្ញើ។
  */
-import { expect, it } from 'vitest';
-import { LEDGER_COMPANION_RULES, LEDGER_OP_RING_MAX, ledgerDeltaCompanion, ledgerDeltaIntent, ledgerJournalUpdate, ledgerJournalWitness } from '../../../../ZoeW/src/domain/ledger';
-import { SbNetworkError, createSupabaseDatabase } from '../../../../ZoeW/src/services/supabase-rtdb';
+import { afterEach, expect, it, vi } from 'vitest';
+import { LEDGER_JOURNAL_RULES, LEDGER_OP_RING_MAX, ledgerDeltaIntent, ledgerJournalUpdate, ledgerJournalWitness } from '../../../../ZoeW/src/domain/ledger';
+import { SB_OP_REPLAY_SAFE_MS, SbNetworkError, createSupabaseDatabase } from '../../../../ZoeW/src/services/supabase-rtdb';
 
 const DAY = '2026-10-14';
 const LEDGER = 'zoew_daily_revenue_cod_dod/' + DAY;
-const ITEM = 'zoew_scan_history_cod_dod/item1';
-const CREATED_AT = 1760400000000;
+afterEach(() => { vi.restoreAllMocks(); });
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function fakeServer() {
@@ -58,10 +57,9 @@ it('(ក) ចុះរួច ចម្លើយបាត់ · ការសម�
         remove: (_s, _t, id) => rows.delete(id) };
     const before = { codDollar: 40, dodDollar: 0, totalCount: 2, op: 'op_prior_day', ops: { op_prior_day: 3 } };
     server.set(LEDGER, before);
-    server.set(ITEM, { id: 'item1', phone: '012000111', scanDate: DAY, barcodes: [{ code: 'B1', cod: 5, dod: 0, isClosed: false, createdAt: CREATED_AT }] });
-    const intent = { ...ledgerDeltaIntent('daily', DAY, 5, 0, 1, ledgerDeltaCompanion('item1', 'B1', 5, 0, undefined, undefined, CREATED_AT)), token: 'op_mine_token_1' };
+    const intent = { ...ledgerDeltaIntent('daily', DAY, 5, 0, 1), token: 'op_mine_token_1' };
     const hooks = { onListenerError: () => {}, onSynced: () => {}, onForbidden: () => {}, onTxOutcomeUnknown: () => {} };
-    const opts = { retryStepsMs: [5, 10, 20], pollFallbackMs: 600000, rpcTimeoutMs: 1000, writeJournal: journal, ledgerCompanion: LEDGER_COMPANION_RULES };
+    const opts = { retryStepsMs: [5, 10, 20], pollFallbackMs: 600000, rpcTimeoutMs: 1000, writeJournal: journal, ledgerJournal: LEDGER_JOURNAL_RULES };
     const db1 = createSupabaseDatabase(server.transport as any, hooks as any, opts as any);
     db1.setTenantTopic('zoe:t1'); db1.setAuthed(true, 'scope'); db1.onValue(db1.ref(LEDGER), () => {});
     for (let i = 0; i < 40; i++) await wait(5);
@@ -82,13 +80,16 @@ it('(ក) ចុះរួច ចម្លើយបាត់ · ការសម�
     for (let i = 0; i < LEDGER_OP_RING_MAX; i++) rec = ledgerJournalUpdate(rec, { kind: 'revenue-delta', bucket: 'daily', key: DAY, cod: 1, dod: 0, count: 1, token: 'op_other_dev_' + String(i).padStart(2, '0') });
     server.set(LEDGER, rec);
     server.setMode('normal');
+    // លើស ២៤ ម៉ោង ៖ Server លែងចាំលេខប្រតិបត្តិការ ➜ មានតែ `uncertain` ដែលប្រាប់ថា row នេះប្រហែលចុះរួច
+    const clock = Date.now.bind(Date);
+    vi.spyOn(Date, 'now').mockImplementation(() => clock() + SB_OP_REPLAY_SAFE_MS + 60000);
     const db2 = createSupabaseDatabase(server.transport as any, hooks as any, opts as any);
     db2.setTenantTopic('zoe:t1'); db2.setAuthed(true, 'scope'); db2.onValue(db2.ref(LEDGER), () => {});
     for (let i = 0; i < 200 && rows.size; i++) await wait(5);
     for (let i = 0; i < 40; i++) await wait(5);
     const out = { mid, afterCrash, ledger: server.get(LEDGER).codDollar, rows: rows.size, blocked: db2.recoveryState().blocked };
     db2.close('t');
-    expect(out.ledger, 'បូក COD ស្កេនពីរដង').toBe(57);
+    expect(out.ledger, 'បូក COD ពីរដង').toBe(57);
 });
 
 it('(ខ) row `queued` · ការសរសេរមុនផ្ញើធ្លាក់ · retry token ដដែលចុះ ➜ row ចាស់មិននៅសល់ឲ្យ recovery បូកលើកទី ២', async () => {
@@ -113,10 +114,9 @@ it('(ខ) row `queued` · ការសរសេរមុនផ្ញើធ្ល
         remove: (_s, _t, id) => rows.delete(id) };
     const before = { codDollar: 40, dodDollar: 0, totalCount: 2, op: 'op_prior_day', ops: { op_prior_day: 3 } };
     seq++; docs.set(LEDGER, before);
-    seq++; docs.set(ITEM, { id: 'item1', phone: '012000111', scanDate: DAY, barcodes: [{ code: 'B1', cod: 5, dod: 0, isClosed: false, createdAt: CREATED_AT }] });
-    const intent = { ...ledgerDeltaIntent('daily', DAY, 5, 0, 1, ledgerDeltaCompanion('item1', 'B1', 5, 0, undefined, undefined, CREATED_AT)), token: 'op_mine_token_1' };
+    const intent = { ...ledgerDeltaIntent('daily', DAY, 5, 0, 1), token: 'op_mine_token_1' };
     const hooks = { onListenerError: () => {}, onSynced: () => {}, onForbidden: () => {}, onTxOutcomeUnknown: () => {} };
-    const opts = { retryStepsMs: [5, 10, 20], pollFallbackMs: 600000, rpcTimeoutMs: 1000, writeJournal: journal, ledgerCompanion: LEDGER_COMPANION_RULES };
+    const opts = { retryStepsMs: [5, 10, 20], pollFallbackMs: 600000, rpcTimeoutMs: 1000, writeJournal: journal, ledgerJournal: LEDGER_JOURNAL_RULES };
     const mk = () => { const u: any = (cur) => ledgerJournalUpdate(cur, intent); u.connectionIntent = intent; u.txOutcomeWitness = (s, p) => ledgerJournalWitness(s, p, intent); return u; };
     const db1 = createSupabaseDatabase(transport as any, hooks as any, opts as any);
     db1.setTenantTopic('zoe:t1'); db1.setAuthed(true, 'scope'); db1.onValue(db1.ref(LEDGER), () => {});
@@ -137,7 +137,7 @@ it('(ខ) row `queued` · ការសរសេរមុនផ្ញើធ្ល
     for (let i = 0; i < 200 && rows.size; i++) await wait(5);
     for (let i = 0; i < 40; i++) await wait(5);
     db2.close('t');
-    expect(docOf(LEDGER).codDollar, 'បូក COD ស្កេនពីរដង').toBe(57);
+    expect(docOf(LEDGER).codDollar, 'បូក COD ពីរដង').toBe(57);
 });
 
 it('(គ) recovery ពេលបើក App ៖ row `queued` (មិនដែលផ្ញើ) · ការសរសេរមុនផ្ញើធ្លាក់ ➜ មិនដក row ចោល (គ្មានអ្នក retry) ➜ ការដក -5 មិនបាត់', async () => {
@@ -164,7 +164,7 @@ it('(គ) recovery ពេលបើក App ៖ row `queued` (មិនដែល�
     seq++; docs.set(LEDGER, { codDollar: 40, dodDollar: 0, totalCount: 2, op: 'op_prior_day', ops: { op_prior_day: 3 } });
     const intent = { ...ledgerDeltaIntent('daily', DAY, -5, 0, -1), token: 'op_deduct_token_1' };
     const hooks = { onListenerError: () => {}, onSynced: () => {}, onForbidden: () => {}, onTxOutcomeUnknown: () => {} };
-    const opts = { retryStepsMs: [5, 10, 20], pollFallbackMs: 600000, rpcTimeoutMs: 1000, writeJournal: journal, ledgerCompanion: LEDGER_COMPANION_RULES };
+    const opts = { retryStepsMs: [5, 10, 20], pollFallbackMs: 600000, rpcTimeoutMs: 1000, writeJournal: journal, ledgerJournal: LEDGER_JOURNAL_RULES };
     const u: any = (cur) => ledgerJournalUpdate(cur, intent); u.connectionIntent = intent; u.txOutcomeWitness = (s, p) => ledgerJournalWitness(s, p, intent);
     const db1 = createSupabaseDatabase(transport as any, hooks as any, opts as any);
     db1.setTenantTopic('zoe:t1'); db1.setAuthed(true, 'scope'); db1.onValue(db1.ref(LEDGER), () => {});

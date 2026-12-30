@@ -6,6 +6,20 @@ const APP_TIME_ZONE_OFFSET_MINUTES = 420;
 
 const SCAN_PROTOCOL_MAX_INTEGER = 9007199254740990;
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+const TRASH_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
+
+const DAY_NOTE_MANUAL = 'man_';
+
+const DAY_NOTE_GONE = 'gone_';
+
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+const isOpen = (b) => b.isClosed !== true;
+
+const keepsMoney = (b) => b.isClosed !== true && b.isDeducted !== true;
+
 function ledgerNumber(value) {
         const n = parseFloat(value);
         return isFinite(n) ? n : 0;
@@ -307,4 +321,53 @@ function scanPendingMatches(row, operation) {
             && row.phone === operation.phone && barcode.locker === operation.locker
             && (operation.closedAt === 0 ? barcode.isClosed === false && !barcode.closedAt
                 : barcode.isClosed === true && barcode.closedAt === operation.closedAt);
+    }
+
+function parseParcelNumber(value) {
+        return parseFloat(`${value}`);
+    }
+
+function units(item, predicate) {
+        const entries = barcodeEntriesOf(item && item.barcodes);
+        if (entries.length) return entries.filter(({ barcode }) => barcode && predicate(barcode)).length;
+        const count = Math.max(0, Math.round(parseParcelNumber(item && item.count) || 0));
+        return item && predicate(item) ? count : 0;
+    }
+
+function notedCount(record, inTrash) {
+        return Object.keys(record?.ded || {}).reduce((sum, id) => {
+            const manual = id.startsWith(DAY_NOTE_MANUAL), trashId = id.slice(DAY_NOTE_GONE.length), gone = id.startsWith(DAY_NOTE_GONE) && !inTrash.has(trashId);
+            const note = manual || gone ? ledgerDedOf(record, id) : null;
+            if (!note) return sum;
+            if (manual) return sum + (note.back ? note.count : -note.count);
+            const deducted = ledgerDedOf(record, trashId);
+            return sum + Math.max(0, note.count - (deducted && !deducted.back ? deducted.count : 0));
+        }, 0);
+    }
+
+function findPackageCountGaps(input) {
+        const dailyRevenue = input.dailyRevenue || {};
+        const open = new Map();
+        const kept = new Map();
+        const add = (map, day, n) => { if (n && typeof day === 'string') map.set(day, (map.get(day) || 0) + n); };
+        (input.history || []).forEach((item) => add(open, item && item.scanDate, units(item, isOpen)));
+        (input.trash || []).forEach((item) => {
+            const deducted = item ? ledgerDedOf(dailyRevenue[String(item.scanDate)], String(item.id)) : null;
+            if (!deducted || deducted.back) add(kept, item && item.scanDate, units(item, keepsMoney));
+        });
+        const inTrash = new Set((input.trash || []).map((item) => item && item.id));
+        const gaps = [];
+        Object.keys(dailyRevenue).sort().forEach((day) => {
+            if (!DAY_RE.test(day) || day < input.sinceDay || (input.untilDay && day > input.untilDay)) return;
+            const total = parseParcelNumber(dailyRevenue[day] && dailyRevenue[day].totalCount);
+            if (!Number.isFinite(total)) return;
+            const scanned = total - notedCount(dailyRevenue[day], inTrash);
+            const pickup = input.dailyPickup && input.dailyPickup[day];
+            if (pickup && Number.isSafeInteger(pickup.pickupResetEpoch) && pickup.pickupResetEpoch > 0) return;
+            const pickedRaw = pickup ? parseParcelNumber(pickup.packagesPickedUp) : 0;
+            const picked = Number.isFinite(pickedRaw) ? pickedRaw : 0;
+            const gap = scanned - picked - (open.get(day) || 0) - (kept.get(day) || 0);
+            if (gap !== 0) gaps.push({ day, scanned, picked, open: open.get(day) || 0, kept: kept.get(day) || 0, gap });
+        });
+        return gaps;
     }

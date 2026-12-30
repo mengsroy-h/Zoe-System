@@ -1,7 +1,7 @@
 import { REGISTRY_RELEASES_ROOT, REGISTRY_PURGE_MAX_BYTES, boundedRegistryPurgeIntent, registryPurgeIntent, registryPurgeReceiptMatches } from '../domain/registry-purge-proof';
 import { createLocalWriteJournal } from './write-journal';
-import { TX_ROOT_READ_TIMEOUT_MS, txHoldServerValue, txReadServerValue, txReadWasRefused, txRestUrl, txSameValue } from './tx-outcome';
-import { ledgerCompanionCopyState, ledgerCompanionState, ledgerJournalRecord, ledgerJournalUpdate, ledgerJournalWitness, ledgerRecordTokens, ledgerOpRing, ledgerRowProof } from '../domain/ledger';
+import { txHoldServerValue, txReadServerValue, txReadWasRefused, txRestUrl, txSameValue } from './tx-outcome';
+import { ledgerJournalRecord, ledgerJournalUpdate, ledgerJournalWitness, ledgerRecordTokens, ledgerOpRing, ledgerRowProof } from '../domain/ledger';
 import { txMutationSources } from './tx-disconnect';
 import { captureClockOperation, getServerClockBounds, getServerNow } from '../core/clock';
 import { elapsedSince } from '../core/elapsed';
@@ -9,7 +9,7 @@ import { appLocalStore, safeStoreGet, safeStoreRemove, safeStoreSet } from '../c
 import { scanTransportIntent, scanTransportReceipt } from '../domain/scan-transport-proof';
 import { SCAN_OPERATIONS_ROOT } from '../domain/scan-protocol';
 import { unprovenWriteOwner } from '../domain/unproven-write';
-import type { LedgerCompanion, LedgerJournalIntent } from '../domain/ledger';
+import type { LedgerJournalIntent } from '../domain/ledger';
 import type { BackendAuth, BackendDatabase, BackendRecoveryNote, BackendRecoveryState, BackendReference, BackendSdk, BackendTransactionResult, BackendUpdateProof, BackendUpdater, CaughtFailure } from './backend-types';
 import type { WriteJournalBase } from './write-journal';
 import type { LedgerBucketView } from '../domain/statistics';
@@ -24,7 +24,6 @@ type NativeRecoveryState = BackendRecoveryState & { deferred: boolean; external:
 type NativeReceipt = { uid?: unknown; hash?: unknown; at?: unknown };
 type ClockOperation = { current: () => boolean };
 type ConnectionLease = { current: () => boolean; watch: (onEnd: () => void) => () => void };
-type CopyRoots = () => Promise<unknown[]>;
 type NativeMutation = 'runTransaction' | 'set' | 'update';
 export type NativeWriteRecovery = ReturnType<typeof createNativeWriteRecovery>;
 
@@ -37,7 +36,6 @@ export const NATIVE_RECEIPT_PURGE_MARGIN_MS = 60000;
 export const NATIVE_RECEIPT_PURGE_ROUNDS = 10;
 export const NATIVE_RECEIPT_PURGE_GAP_MS = 86400000;
 export const NATIVE_RECEIPT_PURGE_STAMP_KEY = 'zoew_receipt_purge_v1:';
-const NATIVE_COPY_ROOTS = ['zoew_scan_history_cod_dod', 'zoew_recently_deleted_cod_dod'];
 
 export function nativeWriteRecoveryState(db: BackendDatabase | null | undefined): BackendRecoveryState {
     return db && nativeRecoveryStates.get(db) || { blocked: 0, recovering: false, deferred: false, pending: 0, pendingSince: null };
@@ -176,8 +174,8 @@ export function createNativeWriteRecovery(sdk: BackendSdk, auth: BackendAuth, db
     const identityOnlyCas = (op: NativeOp) => op.k === 'cas' && !!op.v && typeof op.v === 'object' && !Array.isArray(op.v)
         && !!op.x && typeof op.x === 'object' && !Array.isArray(op.x) && txSameValue(identityBody(op.v), identityBody(op.x));
     const plainCasRow = (row: NativeRow) => !row.hash && !row.intent && row.ops.every((op) => !(op.v && typeof op.v === 'object' && fieldsOf(op.v).op) || identityOnlyCas(op));
-    const recoverRow = async (row: NativeRow, canReplay: boolean, copyRoots?: CopyRoots) => {
-        try { await settleRow(row, canReplay, copyRoots || copyRootsReader()); }
+    const recoverRow = async (row: NativeRow, canReplay: boolean) => {
+        try { await settleRow(row, canReplay); }
         catch (e) {
             if (!current() || failureOf(e).code === 'CONNECTION_SCOPE_CHANGED') throw e;
             if (purgeLike(row.ops) && txReadWasRefused(e)) { state.blocked++; return; }
@@ -233,35 +231,17 @@ export function createNativeWriteRecovery(sdk: BackendSdk, auth: BackendAuth, db
         }
         if (expired.length > cap && current()) safeStoreRemove(appLocalStore, purgeStampKey);
     };
-    const copyRootsReader = () => {
-        let roots: Promise<unknown[]> | null = null;
-        return () => roots || (roots = Promise.all(NATIVE_COPY_ROOTS.map((path) => read(path, TX_ROOT_READ_TIMEOUT_MS))));
-    };
-    const companionState = async (companion: LedgerCompanion, copyRoots: CopyRoots) => {
-        const held = ledgerCompanionState(await read(String(companion.path)), companion);
-        if (held !== 'absent' || !(Number(companion.createdAt) > 0)) return held;
-        return ledgerCompanionCopyState(await copyRoots(), companion);
-    };
     const replay = async (op: NativeOp, updater: BackendUpdater) => {
         const ref = sdk.ref(db, op.p.join('/'));
         const release = await txHoldServerValue(sdk, ref);
         try { return await sdk.runTransaction(ref, updater); } finally { if (release) release(); }
-    };
-    const undoAppliedDelta = async (op: NativeOp, intent: LedgerJournalIntent) => {
-        const undo: LedgerJournalIntent = { ...intent, token: String(intent.token).replace(/^op_/, 'op_r'), cod: -(Number(intent.cod) || 0), dod: -(Number(intent.dod) || 0), count: -(Number(intent.count) || 0) };
-        delete undo.companion;
-        const updater: BackendUpdater = Object.assign((latest: unknown) => {
-            if (!current() || ledgerJournalWitness(latest, null, undo) === 'applied') return;
-            return ledgerJournalUpdate(latest, undo);
-        }, { txOutcomeWitness: (server: unknown, prior: unknown) => ledgerJournalWitness(server, prior, undo) });
-        await replay(op, updater);
     };
     const rowProof = async (proof: BackendUpdateProof) => {
         const paths = proof.before.map(({ path }) => path);
         const values = await Promise.all(paths.map((path) => read(path)));
         return ledgerRowProof(Object.fromEntries(paths.map((path, index) => [path, values[index] as LedgerBucketView])), proof);
     };
-    const settleRow = async (row: NativeRow, canReplay: boolean, copyRoots: CopyRoots) => {
+    const settleRow = async (row: NativeRow, canReplay: boolean) => {
         if (!current()) return;
         if (row.hash) {
             const clockOperation = captureClockOperation();
@@ -311,18 +291,8 @@ export function createNativeWriteRecovery(sdk: BackendSdk, auth: BackendAuth, db
                 const intent = row.intent;
                 const rootName = intent.bucket === 'daily' ? 'zoew_daily_revenue_cod_dod' : 'zoew_monthly_revenue_cod_dod';
                 if (op.k !== 'cas' || op.p[0] !== rootName || !['ledger-event', 'revenue-delta'].includes(intent.kind)
-                    || !/^op_[0-9a-z_]{5,37}$/.test(intent.token) || ledgerJournalRecord(op.v, intent)?.op !== intent.token) { resolved = false; continue; }
+                    || intent.companion || !/^op_[0-9a-z_]{5,37}$/.test(intent.token) || ledgerJournalRecord(op.v, intent)?.op !== intent.token) { resolved = false; continue; }
                 const witnessed = ledgerJournalWitness(value, op.x, intent);
-                if (intent.kind === 'revenue-delta' && intent.companion && typeof intent.companion === 'object') {
-                    const held = await companionState(intent.companion, copyRoots);
-                    if (witnessed === 'applied') {
-                        if (held !== 'prior') continue;
-                        if (!canReplay) { resolved = false; continue; }
-                        await undoAppliedDelta(op, intent);
-                        continue;
-                    }
-                    if (held !== 'holds') continue;
-                }
                 if (witnessed === 'applied') continue;
                 const prepared = row.stage === 'prepared';
                 if (!canReplay || !prepared && witnessed !== 'not-applied' && !txSameValue(value, op.x)) { resolved = false; continue; }
@@ -382,18 +352,16 @@ export function createNativeWriteRecovery(sdk: BackendSdk, auth: BackendAuth, db
         try {
             if (!journaled) return;
             const rows = journal.list(scope, topic);
-            const companion = (row: NativeRow) => !!(row.intent && row.intent.companion);
-            const copyRoots = copyRootsReader();
             const identityRow = (row: NativeRow) => !row.hash && !row.intent && row.ops.some(identityOnlyCas);
-            for (const row of rows.filter(identityRow).concat(rows.filter(row => !identityRow(row) && !companion(row)), rows.filter(companion))) {
+            for (const row of rows.filter(identityRow).concat(rows.filter(row => !identityRow(row)))) {
                 if (!current()) return;
-                const result = await operationLock(row.opId, true, async allowed => { await recoverRow(row, allowed, copyRoots); return true; });
+                const result = await operationLock(row.opId, true, async allowed => { await recoverRow(row, allowed); return true; });
                 if (result === null) { externalRows.push(row); state.external++; }
             }
             for (const external of externalRows) {
                 await operationLock(external.opId, false, async allowed => {
                     const row = journal.list(scope, topic).find(r => r.opId === external.opId);
-                    if (row) await recoverRow(row, allowed, copyRoots);
+                    if (row) await recoverRow(row, allowed);
                 });
                 state.external = Math.max(0, state.external - 1);
             }

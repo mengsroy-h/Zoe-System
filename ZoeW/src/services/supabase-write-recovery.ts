@@ -20,8 +20,8 @@ type RetiredWrite = { owner: string; ops: SbOp[]; context: string };
 type RecoveryHooks = { onWriteRecovery?: (report: { blocked: number; retired?: RetiredWrite[] }) => void; onListenerError: (error: unknown) => void };
 
 export function createRecoveryState(hooks: RecoveryHooks) {
-    const companionRecoveries = new Map<string, () => boolean>();
-    let companionRetryRequired = false;
+    const followUpOwners = new Map<string, () => boolean>();
+    let ledgerRetryRequired = false;
     let storageRetryRequired = false;
     let recoveryBlocked = 0;
     let recoveredContext: string | null = null;
@@ -37,18 +37,18 @@ export function createRecoveryState(hooks: RecoveryHooks) {
         reset: () => { recoveredContext = null; recoveryBlocked = 0; },
         begin: () => {
             if (storageRetryRequired) recoveredContext = null;
-            recoveryBlocked = 0; companionRetryRequired = false; storageRetryRequired = false;
+            recoveryBlocked = 0; ledgerRetryRequired = false; storageRetryRequired = false;
         },
-        retryRequired: () => companionRetryRequired || storageRetryRequired,
-        requireRetry: () => { companionRetryRequired = true; },
+        retryRequired: () => ledgerRetryRequired || storageRetryRequired,
+        requireRetry: () => { ledgerRetryRequired = true; },
         blockForStorage: () => { recoveryBlocked++; storageRetryRequired = true; },
         running: () => recoveringWrites,
         track: (running: Promise<void>) => { recoveringWrites = running; },
         untrack: (running: Promise<void>) => { if (recoveringWrites === running) recoveringWrites = null; },
-        active: () => !!recoveringWrites || Array.from(companionRecoveries.values()).some(current => current()),
-        followUpOwner: (opId: string) => companionRecoveries.get(opId),
-        startFollowUp: (opId: string, current: () => boolean) => { companionRecoveries.set(opId, current); },
-        endFollowUp: (opId: string) => { companionRecoveries.delete(opId); },
+        active: () => !!recoveringWrites || Array.from(followUpOwners.values()).some(current => current()),
+        followUpOwner: (opId: string) => followUpOwners.get(opId),
+        startFollowUp: (opId: string, current: () => boolean) => { followUpOwners.set(opId, current); },
+        endFollowUp: (opId: string) => { followUpOwners.delete(opId); },
         retire: (write: RetiredWrite) => { retiredWrites.push(write); },
         takeRetired: (context: string) => {
             const retired = retiredWrites.filter((row) => row.context === context);
@@ -80,8 +80,7 @@ export type WriteRecoveryTools = {
     rpc: SupabaseRpc;
     requestSync: () => void;
     serverNowSeen: () => number;
-    companionRow: (row: RecoveryRow) => boolean;
-    companionDecision: (row: RecoveryRow) => LedgerJournalIntent | 'hold' | null;
+    ledgerDecision: (row: RecoveryRow) => LedgerJournalIntent | 'hold' | null;
     ledgerFollowUp: (followUp: { intent: LedgerJournalIntent; opId: string }, current: () => boolean) => Promise<boolean>;
     standaloneDeltaRow: (row: RecoveryRow) => boolean;
     neverSentRow: (row: RecoveryRow) => boolean;
@@ -92,7 +91,7 @@ export type WriteRecoveryTools = {
 
 export function recoverWrites(view: WriteRecoveryView, state: RecoveryState, tools: WriteRecoveryTools) {
     const { hooks, writeJournal, purgeRules, writeSessionWitness, retireUnproven, claimRow, dropWrite, purgeRpc, purgeLikeOps, rpc, requestSync,
-        serverNowSeen, companionRow, companionDecision, ledgerFollowUp, standaloneDeltaRow, neverSentRow, unsentRow, deltaRows, applyWriteResult } = tools;
+        serverNowSeen, ledgerDecision, ledgerFollowUp, standaloneDeltaRow, neverSentRow, unsentRow, deltaRows, applyWriteResult } = tools;
     const admitted = writeSessionWitness();
     if (!writeJournal || !view.authed || !view.authScope || !view.tenantTopic || !admitted()) return Promise.resolve();
     const context = view.authScope + '\n' + view.tenantTopic;
@@ -123,7 +122,7 @@ export function recoverWrites(view: WriteRecoveryView, state: RecoveryState, too
             }
             return;
         }
-        const companions = [];
+        const undecidedRows = [];
         try {
             for (const listed of rows) {
                 if (!current()) return;
@@ -191,7 +190,11 @@ export function recoverWrites(view: WriteRecoveryView, state: RecoveryState, too
                     dropWrite(row.opId);
                     continue;
                 }
-                if (companionRow(row)) { companions.push(row); continue; }
+                if (row.intent && row.intent.companion) {
+                    holdRow(row);
+                    dropWrite(row.opId);
+                    continue;
+                }
                 let undecided = null;
                 try {
                     const scan = scanTransportIntent(row.ops);
@@ -249,12 +252,12 @@ export function recoverWrites(view: WriteRecoveryView, state: RecoveryState, too
                         else writeJournal.remove(scope, topic, row.opId);
                     } else if (standaloneDeltaRow(row)) undecided = row;
                     else holdRow(row);
-                } finally { if (undecided) companions.push(undecided); else dropWrite(row.opId); }
+                } finally { if (undecided) undecidedRows.push(undecided); else dropWrite(row.opId); }
             }
-            for (const row of companions) {
+            for (const row of undecidedRows) {
                 if (!current()) return;
                 if (topic !== 'zoe:' + view.serverTenant) { state.block(); continue; }
-                const decided = companionDecision(row);
+                const decided = ledgerDecision(row);
                 if (decided === 'hold') state.block();
                 else if (decided) {
                     followUps.push({ intent: decided, opId: row.opId });
@@ -262,7 +265,7 @@ export function recoverWrites(view: WriteRecoveryView, state: RecoveryState, too
                 } else writeJournal.remove(scope, topic, row.opId);
             }
         } finally {
-            for (const row of companions) if (state.followUpOwner(row.opId) !== current) dropWrite(row.opId);
+            for (const row of undecidedRows) if (state.followUpOwner(row.opId) !== current) dropWrite(row.opId);
         }
         if (current()) {
             state.finish(context);

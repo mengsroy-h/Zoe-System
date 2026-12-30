@@ -1,5 +1,5 @@
 import type { BackendAccount, BackendApp, BackendAuth, BackendConfig, BackendDatabaseFeatures, BackendPersistence, BackendPickupCleanupItem, BackendPickupCleanupResult, BackendPickupResetRequest, BackendPickupResetResult, BackendReference, BackendScanCommitItem, BackendScanCommitResult, BackendSdk, BackendSnapshot, BackendTokenResult, BackendTransactionResult, BackendUser, BackendRecoveryNote } from './backend-types';
-import type { LEDGER_COMPANION_RULES } from '../domain/ledger';
+import type { LEDGER_JOURNAL_RULES } from '../domain/ledger';
 import type { boundedRegistryPurgeIntent, registryPurgeBindingHash, registryPurgeRowOps } from '../domain/registry-purge-proof';
 import type { unprovenWriteOwner } from '../domain/unproven-write';
 import type { DocsCacheOptions } from './supabase-docs-cache-link';
@@ -122,7 +122,7 @@ export interface SupabaseHooks {
 
 export interface SupabaseRules {
     writeJournal?: ReturnType<typeof createLocalWriteJournal<WriteJournalRow>> | null;
-    ledgerCompanion?: typeof LEDGER_COMPANION_RULES | null;
+    ledgerJournal?: typeof LEDGER_JOURNAL_RULES | null;
     unprovenWrite?: typeof unprovenWriteOwner | null;
     registryPurge?: { intent: typeof boundedRegistryPurgeIntent; hash: typeof registryPurgeBindingHash; rowOps?: typeof registryPurgeRowOps } | null;
     pickupReset?: PickupResetRules | null;

@@ -5,7 +5,7 @@
 // `zoew-sb-write:<opId>` (Firebase holds `zoew-write:<opId>` the same way) ➜ another tab never sends, recovers or discards
 // it; a row nobody holds (its tab closed) is still recovered.
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { LEDGER_COMPANION_RULES, ledgerDeltaCompanion, ledgerDeltaIntent, ledgerOpRing, ledgerTagged } from '../../../../ZoeW/src/domain/ledger';
+import { LEDGER_JOURNAL_RULES, ledgerDeltaIntent, ledgerOpRing, ledgerTagged } from '../../../../ZoeW/src/domain/ledger';
 import { SbNetworkError, createSupabaseDatabase } from '../../../../ZoeW/src/services/supabase-rtdb';
 import { createLocalWriteJournal } from '../../../../ZoeW/src/services/write-journal';
 
@@ -94,7 +94,7 @@ afterEach(() => { vi.unstubAllGlobals(); });
 async function openTab(server: any, name: string) {
   const db: any = createSupabaseDatabase(server.transport(name), { onListenerError: () => {}, onSynced: () => {}, onForbidden: () => {}, onTxOutcomeUnknown: () => {}, onWriteRecovery: () => {} } as any,
     { retryStepsMs: [5, 10, 20], pollFallbackMs: 600000, rpcTimeoutMs: 1000, writeJournal: createLocalWriteJournal(lab.storage),
-      ledgerCompanion: LEDGER_COMPANION_RULES });
+      ledgerJournal: LEDGER_JOURNAL_RULES });
   db.setTenantTopic('zoe:t1'); db.setAuthed(true, 'scope');
   for (let i = 0; i < 200 && !db.isReady(); i++) await wait(5);
   return db;
@@ -108,7 +108,7 @@ it('S4b: a second tab never undoes the first tab\'s live price-edit ledger delta
   server.loseReply();
   const token = 'op_mine_token_1';
   const ledgerUpdater: any = Object.assign((v: any) => ledgerTagged({ ...v, codDollar: (v.codDollar || 0) + 5 }, token, ledgerOpRing(v, token)),
-    { connectionIntent: { ...ledgerDeltaIntent('daily', DAY, 5, 0, 0, ledgerDeltaCompanion('item1', 'B1', 15, 0, 10, 0)), token } });
+    { connectionIntent: { ...ledgerDeltaIntent('daily', DAY, 5, 0, 0), token } });
   const priceEdit = (async () => {
     await A.runTransaction(A.ref(LEDGER), ledgerUpdater);
     await A.runTransaction(A.ref(ITEM), (it: any) => ({ ...it, barcodes: [{ ...it.barcodes[0], cod: 15 }] }));
@@ -235,7 +235,7 @@ for (const failure of ['throw', 'reject']) {
     server.loseReply();
     const token = 'op_mine_token_1';
     const updater: any = Object.assign((v: any) => ledgerTagged({ ...v, codDollar: (v.codDollar || 0) + 5 }, token, ledgerOpRing(v, token)),
-      { connectionIntent: { ...ledgerDeltaIntent('daily', DAY, 5, 0, 0, ledgerDeltaCompanion('item1', 'B1', 15, 0, 10, 0)), token } });
+      { connectionIntent: { ...ledgerDeltaIntent('daily', DAY, 5, 0, 0), token } });
     const priceEdit = (async () => {
       await A.runTransaction(A.ref(LEDGER), updater);
       await A.runTransaction(A.ref(ITEM), (value: any) => ({ ...value, barcodes: [{ ...value.barcodes[0], cod: 15 }] }));

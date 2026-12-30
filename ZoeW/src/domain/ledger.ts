@@ -2,7 +2,6 @@ import { dataState, firebaseState } from '../core/state';
 import { getFormattedDate } from '../core/timezone';
 import { refreshCurrentHistoryView, tellMoneyOutcome } from '../core/app-calls';
 import type { BackendReference, BackendTransactionResult } from '../services/backend-types';
-import type { ParcelBarcode } from './parcel';
 import type { LedgerBucketView, LedgerDeduction, LedgerDeductionInput, LedgerDeductionRecord, LedgerDelta, LedgerTotals } from './statistics';
 import { must, fieldsOf } from '../core/check';
 
@@ -15,9 +14,7 @@ type LedgerTokens = readonly string[] | null | undefined;
 type LedgerWitness = 'applied' | 'not-applied' | null;
 export type LedgerAmounts = { cod?: LedgerValue; dod?: LedgerValue; count?: LedgerValue };
 type LedgerDeductionView = LedgerAmounts & { at?: unknown; back?: unknown };
-type LedgerApplied = LedgerDelta & { memoryCompensated?: boolean };
 type OperationCurrent = () => boolean;
-type LedgerCompanionItem = { barcodes?: unknown };
 type LedgerOpsView = Omit<LedgerBucketView, 'op' | 'ops'> & { op?: unknown; ops?: unknown } | null | undefined;
 type LedgerReference<T> = Pick<BackendReference<T>, '__valueType'>;
 export type LedgerServerDelta = LedgerDelta & { unknown?: boolean };
@@ -27,21 +24,10 @@ export interface LedgerRevenueApplied {
     isCurrent?: () => boolean;
     scanDate?: string;
     manualAt?: number;
-    daily?: LedgerApplied;
-    monthly?: LedgerApplied;
+    daily?: LedgerDelta;
+    monthly?: LedgerDelta;
     dailyServer?: Promise<LedgerServerReply>;
     monthlyServer?: Promise<LedgerServerReply>;
-    compensation?: Promise<boolean>;
-}
-
-export interface LedgerCompanion {
-    path?: string;
-    code: string;
-    wantCod?: number;
-    wantDod?: number;
-    priorCod?: number;
-    priorDod?: number;
-    createdAt?: number;
 }
 
 export interface LedgerJournalIntent {
@@ -53,7 +39,7 @@ export interface LedgerJournalIntent {
     cod?: LedgerValue;
     dod?: LedgerValue;
     count?: LedgerValue;
-    companion?: LedgerCompanion;
+    companion?: unknown;
     trashId?: string;
     at?: number;
     manualAt?: number;
@@ -124,7 +110,7 @@ export function revertLedgerRecordInMemory(recordRef: LedgerBucketView, applied:
     if (recordRef.totalCount < 0) recordRef.totalCount = 0;
 }
 
-export function applyLedgerBucketDelta(bucketMap: LedgerMap, key: string, codToAdd: LedgerValue, dodToAdd: LedgerValue, countToAdd: LedgerValue): LedgerApplied {
+export function applyLedgerBucketDelta(bucketMap: LedgerMap, key: string, codToAdd: LedgerValue, dodToAdd: LedgerValue, countToAdd: LedgerValue): LedgerDelta {
     if (!bucketMap[key]) bucketMap[key] = { codDollar: 0, dodDollar: 0, totalCount: 0 };
     const bucket = bucketMap[key];
     const before = { ...bucket };
@@ -140,11 +126,11 @@ export function applyLedgerBucketDelta(bucketMap: LedgerMap, key: string, codToA
     return ledgerAppliedDelta(before, bucket);
 }
 
-export function commitRevenueBucketDelta(scanDateStr: string, bucket: string, codToAdd: LedgerValue, dodToAdd: LedgerValue, countToAdd: LedgerValue, manualAt?: number): { applied: LedgerApplied; server: Promise<LedgerServerDelta | null> } {
+export function commitRevenueBucketDelta(scanDateStr: string, bucket: string, codToAdd: LedgerValue, dodToAdd: LedgerValue, countToAdd: LedgerValue, manualAt?: number): { applied: LedgerDelta; server: Promise<LedgerServerDelta | null> } {
     if (!codToAdd && !dodToAdd && !countToAdd) return { applied: { cod: 0, dod: 0, count: 0 }, server: Promise.resolve(null) };
     if (bucket === 'daily') {
         const applied = applyLedgerBucketDelta(dataState.dailyRevenueData, scanDateStr, codToAdd, dodToAdd, countToAdd);
-        return { applied, server: commitDailyRevenueDelta(scanDateStr, codToAdd, dodToAdd, countToAdd, applied, false, null, manualAt) };
+        return { applied, server: commitDailyRevenueDelta(scanDateStr, codToAdd, dodToAdd, countToAdd, applied, false, manualAt) };
     }
     const ymKey = scanDateStr.substring(0, 7);
     const applied = applyLedgerBucketDelta(dataState.monthlyRevenueData, ymKey, codToAdd, dodToAdd, countToAdd);
@@ -152,15 +138,15 @@ export function commitRevenueBucketDelta(scanDateStr: string, bucket: string, co
 }
 
 export function addRevenueToDailyAndMonthlyRecord(scanDateStr: string | null | undefined, codToAdd: LedgerValue, dodToAdd: LedgerValue, countToAdd: LedgerValue,
-    companion?: LedgerCompanion | null, operationCurrent?: OperationCurrent, manualAt?: number) {
+    operationCurrent?: OperationCurrent, manualAt?: number) {
     const operationDb = firebaseState.db;
     const operationAuth = firebaseState.authGeneration;
     if (!scanDateStr) scanDateStr = getFormattedDate();
     const ymKey = scanDateStr.substring(0, 7);
     const appliedDaily = applyLedgerBucketDelta(dataState.dailyRevenueData, scanDateStr, codToAdd, dodToAdd, countToAdd);
-    const dailyServer = commitDailyRevenueDelta(scanDateStr, codToAdd, dodToAdd, countToAdd, appliedDaily, false, companion, manualAt);
+    const dailyServer = commitDailyRevenueDelta(scanDateStr, codToAdd, dodToAdd, countToAdd, appliedDaily, false, manualAt);
     const appliedMonthly = applyLedgerBucketDelta(dataState.monthlyRevenueData, ymKey, codToAdd, dodToAdd, countToAdd);
-    const monthlyServer = commitMonthlyRevenueDelta(ymKey, codToAdd, dodToAdd, countToAdd, appliedMonthly, false, companion);
+    const monthlyServer = commitMonthlyRevenueDelta(ymKey, codToAdd, dodToAdd, countToAdd, appliedMonthly);
     return {
         isCurrent: () => operationDb === firebaseState.db && operationAuth === firebaseState.authGeneration && (!operationCurrent || operationCurrent()),
         scanDate: scanDateStr, manualAt,
@@ -516,50 +502,6 @@ export function ledgerServerVerdict(serverPromise: PromiseLike<LedgerServerReply
     );
 }
 
-export function ledgerMemoryCompensationClaimed(applied: LedgerApplied | null | undefined) {
-    if (!applied || typeof applied !== 'object') return false;
-    if (applied.memoryCompensated) return true;
-    applied.memoryCompensated = true;
-    return false;
-}
-
-export function revertLedgerBucketOnServer(scanDateStr: string, bucket: string, serverPromise: PromiseLike<LedgerServerReply> | LedgerServerReply, operationCurrent?: OperationCurrent) {
-    const operationDb = firebaseState.db;
-    const operationAuth = firebaseState.authGeneration;
-    return ledgerServerVerdict(serverPromise).then((d) => {
-        if (operationDb !== firebaseState.db || operationAuth !== firebaseState.authGeneration || operationCurrent && !operationCurrent()) return null;
-        if (!d || (!d.cod && !d.dod && !d.count)) return null;
-        const ymKey = scanDateStr.substring(0, 7);
-        return bucket === 'daily'
-            ? commitDailyRevenueDelta(scanDateStr, -d.cod, -d.dod, -d.count, d, true)
-            : commitMonthlyRevenueDelta(ymKey, -d.cod, -d.dod, -d.count, d, true);
-    }, () => null);
-}
-
-export function revertRevenueLedgerDelta(applied: LedgerRevenueApplied | null | undefined) {
-    if (!applied || !applied.scanDate) return null;
-    if (typeof applied.isCurrent === 'function' && !applied.isCurrent()) return null;
-    if (applied.compensation) return applied;
-    const scanDate = applied.scanDate;
-    const daily = applied.daily || { cod: 0, dod: 0, count: 0 };
-    const monthly = applied.monthly || { cod: 0, dod: 0, count: 0 };
-    if ((daily.cod || daily.dod || daily.count) && !ledgerMemoryCompensationClaimed(daily)) {
-        applyLedgerBucketDelta(dataState.dailyRevenueData, applied.scanDate, -daily.cod, -daily.dod, -daily.count);
-    }
-    if ((monthly.cod || monthly.dod || monthly.count) && !ledgerMemoryCompensationClaimed(monthly)) {
-        applyLedgerBucketDelta(dataState.monthlyRevenueData, applied.scanDate.substring(0, 7), -monthly.cod, -monthly.dod, -monthly.count);
-    }
-    const compensate = (bucket: string, server: Promise<LedgerServerReply> | undefined) => ledgerServerVerdict(server).then(async (original) => {
-        if (!original || original.unknown || typeof applied.isCurrent === 'function' && !applied.isCurrent()) return false;
-        if (!original.cod && !original.dod && !original.count) return true;
-        const reversed = await revertLedgerBucketOnServer(scanDate, bucket, Promise.resolve(original), () => typeof applied.isCurrent !== 'function' || applied.isCurrent());
-        return !!reversed && !reversed.unknown && (['cod', 'dod', 'count'] as const).every((key) => Math.abs((Number(reversed[key]) || 0) + (Number(original[key]) || 0)) < 0.005);
-    }, () => false);
-    applied.compensation = Promise.all([compensate('daily', applied.dailyServer), compensate('monthly', applied.monthlyServer)])
-        .then((done) => done.every(Boolean), () => false);
-    return applied;
-}
-
 export function correctRevenueLedgerToActual(scanDateStr: string, applied: LedgerRevenueApplied | null | undefined, actualCod: LedgerValue, actualDod: LedgerValue, actualCount: LedgerValue) {
     const operationDb = firebaseState.db;
     const operationAuth = firebaseState.authGeneration;
@@ -680,49 +622,9 @@ export function alignMonthlyLedgerToDaily(ymKey: string, dailyServer: Promise<Le
     }).catch(() => monthlyVerdict);
 }
 
-export function ledgerDeltaCompanion(itemId: unknown, code: unknown, cod?: unknown, dod?: unknown, priorCod?: unknown, priorDod?: unknown, createdAt?: unknown): LedgerCompanion | null {
-    if (!itemId || !/^[a-zA-Z0-9_-]+$/.test(String(itemId)) || !code) return null;
-    const companion: LedgerCompanion = { path: 'zoew_scan_history_cod_dod/' + itemId, code: String(code) };
-    if (typeof cod === 'number' && isFinite(cod)) companion.wantCod = cod;
-    if (typeof dod === 'number' && isFinite(dod)) companion.wantDod = dod;
-    if (typeof priorCod === 'number' && isFinite(priorCod)) companion.priorCod = priorCod;
-    if (typeof priorDod === 'number' && isFinite(priorDod)) companion.priorDod = priorDod;
-    if (typeof createdAt === 'number' && isFinite(createdAt) && createdAt > 0) companion.createdAt = createdAt;
-    return companion;
-}
-
-export function ledgerCompanionCopyState(roots: unknown, companion: LedgerCompanion | null | undefined) {
-    if (!companion || !(Number(companion.createdAt) > 0) || !Array.isArray(roots)) return 'absent';
-    const createdAt = Number(companion.createdAt);
-    for (const root of roots) {
-        if (!root || typeof root !== 'object') continue;
-        for (const id of Object.keys(root)) {
-            const node = root[id];
-            const list = node && typeof node === 'object' ? node.barcodes : null;
-            const barcodes: ParcelBarcode[] = Array.isArray(list) ? list : list && typeof list === 'object' ? Object.keys(list).map((k) => fieldsOf(list)[k]) : [];
-            const copy = barcodes.find((b) => b && b.code === companion.code && Number(b.createdAt) === createdAt);
-            if (copy) return ledgerCompanionState({ barcodes: [copy] }, companion);
-        }
-    }
-    return 'absent';
-}
-
-export function ledgerCompanionState(item: unknown, companion: LedgerCompanion) {
-    const list = item && typeof item === 'object' ? (item as LedgerCompanionItem).barcodes : null;
-    const barcodes: ParcelBarcode[] = Array.isArray(list) ? list : list && typeof list === 'object' ? Object.keys(list).map((k) => fieldsOf(list)[k]) : [];
-    const createdAt = Number(companion && companion.createdAt);
-    const found = barcodes.find((b) => b && b.code === companion.code && (!(createdAt > 0) || Number(b.createdAt) === createdAt)) || null;
-    if (!found) return 'absent';
-    const near = (actual: LedgerValue, expected: unknown) => typeof expected !== 'number' || Math.abs((parseFloat(actual) || 0) - expected) < 0.005;
-    if (near(found.cod, companion.wantCod) && near(found.dod, companion.wantDod)) return 'holds';
-    if (typeof companion.priorCod === 'number' && near(found.cod, companion.priorCod) && near(found.dod, companion.priorDod)) return 'prior';
-    return 'unknown';
-}
-
-export function ledgerDeltaIntent(bucket: string, key: string, cod: LedgerValue, dod: LedgerValue, count: LedgerValue, companion?: LedgerCompanion | null, manualAt?: number) {
+export function ledgerDeltaIntent(bucket: string, key: string, cod: LedgerValue, dod: LedgerValue, count: LedgerValue, manualAt?: number) {
     const intent: LedgerSendIntent = { kind: 'revenue-delta', bucket, key, cod, dod, count };
     if (manualAt) intent.manualAt = manualAt;
-    if (companion && typeof companion === 'object' && companion.path && companion.code) intent.companion = companion;
     return intent;
 }
 
@@ -732,13 +634,13 @@ function captureLedgerSession() {
     return () => firebaseState.db === operationDb && firebaseState.authGeneration === operationAuth;
 }
 
-export function commitDailyRevenueDelta(scanDateStr: string, codToAdd: LedgerValue, dodToAdd: LedgerValue, countToAdd: LedgerValue, appliedDelta: LedgerApplied | null | undefined,
-    serverOnly?: boolean, companion?: LedgerCompanion | null, manualAt?: number): Promise<LedgerServerDelta | null> {
+export function commitDailyRevenueDelta(scanDateStr: string, codToAdd: LedgerValue, dodToAdd: LedgerValue, countToAdd: LedgerValue, appliedDelta: LedgerDelta | null | undefined,
+    serverOnly?: boolean, manualAt?: number): Promise<LedgerServerDelta | null> {
     const operationIsCurrent = captureLedgerSession();
     const applied = appliedDelta || { cod: ledgerNumber(codToAdd), dod: ledgerNumber(dodToAdd), count: ledgerNumber(countToAdd) };
     const recordRef = serverOnly ? null : dataState.dailyRevenueData[scanDateStr];
     const rollbackMemory = () => {
-        if (operationIsCurrent() && recordRef && dataState.dailyRevenueData[scanDateStr] === recordRef && !ledgerMemoryCompensationClaimed(applied)) {
+        if (operationIsCurrent() && recordRef && dataState.dailyRevenueData[scanDateStr] === recordRef) {
             revertLedgerRecordInMemory(recordRef, applied);
             refreshCurrentHistoryView();
         }
@@ -761,7 +663,7 @@ export function commitDailyRevenueDelta(scanDateStr: string, codToAdd: LedgerVal
         };
         serverAfter = ledgerCarryDed(current, ledgerDeltaWithClamp(serverBefore, codToAdd, dodToAdd, countToAdd, 'Daily', scanDateStr));
         return ledgerTagged(ledgerManualNoted(serverBefore, serverAfter, op, manualAt), op, ring);
-    }, 3, (value) => value, null, ledgerDeltaIntent('daily', scanDateStr, codToAdd, dodToAdd, countToAdd, companion, manualAt)).then((result) => {
+    }, 3, (value) => value, null, ledgerDeltaIntent('daily', scanDateStr, codToAdd, dodToAdd, countToAdd, manualAt)).then((result) => {
         if (result && result.committed && result.txAppliedDelta) return result.txAppliedDelta;
         if (!result || !result.committed || !serverBefore || !serverAfter) {
             rollbackMemory();
@@ -776,13 +678,13 @@ export function commitDailyRevenueDelta(scanDateStr: string, codToAdd: LedgerVal
     });
 }
 
-export function commitMonthlyRevenueDelta(ymKey: string, codToAdd: LedgerValue, dodToAdd: LedgerValue, countToAdd: LedgerValue, appliedDelta: LedgerApplied | null | undefined,
-    serverOnly?: boolean, companion?: LedgerCompanion | null): Promise<LedgerServerDelta | null> {
+export function commitMonthlyRevenueDelta(ymKey: string, codToAdd: LedgerValue, dodToAdd: LedgerValue, countToAdd: LedgerValue, appliedDelta: LedgerDelta | null | undefined,
+    serverOnly?: boolean): Promise<LedgerServerDelta | null> {
     const operationIsCurrent = captureLedgerSession();
     const applied = appliedDelta || { cod: ledgerNumber(codToAdd), dod: ledgerNumber(dodToAdd), count: ledgerNumber(countToAdd) };
     const recordRef = serverOnly ? null : dataState.monthlyRevenueData[ymKey];
     const rollbackMemory = () => {
-        if (operationIsCurrent() && recordRef && dataState.monthlyRevenueData[ymKey] === recordRef && !ledgerMemoryCompensationClaimed(applied)) {
+        if (operationIsCurrent() && recordRef && dataState.monthlyRevenueData[ymKey] === recordRef) {
             revertLedgerRecordInMemory(recordRef, applied);
         }
     };
@@ -803,7 +705,7 @@ export function commitMonthlyRevenueDelta(ymKey: string, codToAdd: LedgerValue, 
         serverAfter = ledgerDeltaWithClamp(serverBefore, codToAdd, dodToAdd, countToAdd, 'Monthly', ymKey);
         months[ymKey] = ledgerTagged(ledgerCarryDed(existing, serverAfter), op, ring);
         return ledgerLatestMonths(months);
-    }, 3, (value) => (value && typeof value === 'object' ? value[ymKey] : null), null, ledgerDeltaIntent('monthly', ymKey, codToAdd, dodToAdd, countToAdd, companion)).then((result) => {
+    }, 3, (value) => (value && typeof value === 'object' ? value[ymKey] : null), null, ledgerDeltaIntent('monthly', ymKey, codToAdd, dodToAdd, countToAdd)).then((result) => {
         if (result && result.committed && result.txAppliedDelta) return result.txAppliedDelta;
         if (!result || !result.committed || !serverBefore || !serverAfter) {
             rollbackMemory();
@@ -821,4 +723,4 @@ export function commitMonthlyRevenueDelta(ymKey: string, codToAdd: LedgerValue, 
     });
 }
 
-export const LEDGER_COMPANION_RULES = Object.freeze({ state: ledgerCompanionState, copy: ledgerCompanionCopyState, witness: ledgerJournalWitness, update: ledgerJournalUpdate, superseded: ledgerJournalSuperseded });
+export const LEDGER_JOURNAL_RULES = Object.freeze({ witness: ledgerJournalWitness, update: ledgerJournalUpdate, superseded: ledgerJournalSuperseded });

@@ -16,8 +16,6 @@ export type ClaimedTrash = ClaimedParcel & { id: string };
 
 export type CleanupBarcode = ParcelBarcode | null | undefined;
 
-export type CleanupFields = Record<string, unknown>;
-
 export type CleanupHoldOf = (barcode: CleanupBarcode) => number;
 
 export type CleanupCurrent = () => boolean;

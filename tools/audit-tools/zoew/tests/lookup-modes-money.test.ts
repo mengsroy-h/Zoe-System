@@ -33,12 +33,6 @@ import { closeModal, openModalHelper } from '../../../../ZoeW/src/ui/modal';
 import { activeRestoreClaims } from '../../../../ZoeW/src/domain/restore-claim';
 
 // មុខងារ app ពិតទាំងអស់; ជំនួសតែ SDK, HTTP និង disk។ Rules/DB ពិតវាស់ក្នុង money-multidevice។
-const scanProtocol = vi.hoisted(() => ({ version: 2 as 1 | 2 }));
-vi.mock('../../../../ZoeW/src/services/scan-pending', async load => {
-    const original = await load<any>();
-    return { ...original, preparePendingScan: (code: string, cod: number, dod: number, stamp: number, mode: string) =>
-        original.preparePendingScan(code, cod, dod, stamp, mode, scanProtocol.version) };
-});
 const disk = vi.hoisted(() => ({ rows: new Map<string, any>() }));
 vi.mock('../../../../ZoeW/src/services/palm-sign-outbox-store', async (original) => ({ ...await original<any>(),
     listSignJobs: async (owner) => [...disk.rows.values()].filter((row) => row.owner === owner).map((row) => ({ ...row })),
@@ -73,6 +67,7 @@ const lab = {
     store: {} as Record<string, any>,
     failed: new Set<string>(),
     failNext: new Set<string>(),
+    failDeduction: new Set<string>(),
     tx: [] as { path: string; proposed: any; failed: boolean }[],
     rootAckLost: false,
     rootAckLostCount: 0,
@@ -84,6 +79,7 @@ let requests: { url: URL; body: any }[];
 let restoreAuthority: ReturnType<typeof createRestoreAttestationFixture>;
 const clone = <T,>(value: T): T => value === undefined ? value : JSON.parse(JSON.stringify(value));
 const parts = (path: string) => path.split('/').filter(Boolean);
+const ledgerOpOf = (path: string, value: any) => String((path === M ? value?.[day().slice(0, 7)] : value)?.op || '');
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 function gate<T>() { let resolve!: (value: T) => void; const promise = new Promise<T>((done) => { resolve = done; }); return { resolve, promise }; }
 function getAt(path: string): any { return clone(parts(path).reduce((node, part) => node?.[part], lab.store) ?? null); }
@@ -125,7 +121,7 @@ function sdk() {
         runTransaction: async (r: any, change: (value: any) => any) => {
             if (r.path.startsWith(H + '/') && lab.historyGate) await lab.historyGate;
             const prior = getAt(r.path); const next = change(clone(prior));
-            const fail = next !== undefined && lab.failNext.delete(r.path);
+            const fail = next !== undefined && (lab.failNext.delete(r.path) || /^op_kd/.test(ledgerOpOf(r.path, next)) && lab.failDeduction.delete(r.path));
             lab.tx.push({ path: r.path, proposed: clone(next), failed: fail });
             if (fail) { lab.failed.add(r.path); throw Object.assign(new Error('disconnect'), { code: 'disconnect', txOutcome: 'not-applied' }); }
             if (next === undefined) return { committed: false, snapshot: snapshot(r, prior) };
@@ -216,8 +212,7 @@ beforeEach(async () => {
     vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(NOW);
     vi.stubGlobal('crypto', webcrypto); vi.stubGlobal('indexedDB', {}); vi.stubGlobal('confirm', () => true); vi.stubGlobal('alert', vi.fn());
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true); vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
-    scanProtocol.version = 2;
-    lab.backend = 'firebase'; lab.store = {}; lab.failed.clear(); lab.failNext.clear(); lab.tx = []; lab.rootAckLost = false; lab.rootAckLostCount = 0; lab.historyGate = null;
+    lab.backend = 'firebase'; lab.store = {}; lab.failed.clear(); lab.failNext.clear(); lab.failDeduction.clear(); lab.tx = []; lab.rootAckLost = false; lab.rootAckLostCount = 0; lab.historyGate = null;
     disk.rows.clear(); appLocalStore.clear(); clearCustomerDataTableCache(); resetZtoFinalMarks(); clearZtoPickupStatusStore();
     autoLookupFailureAt.clear(); autoLookupInFlight.clear(); lookupFastCache.clear(); clearAutoLookupQueueRetries();
     activeRestoreClaims.clear(); restoreInFlight.clear(); cleanupInFlight.clear(); cleanupJournalLive.clear();
@@ -336,21 +331,15 @@ describe('Lookup ទាំងបី៖ ប្រាក់ និងអត្ត�
         await useMode('sheet'); await restore(deleted); expectMoney(10, 2, 1); expectIdentities([], [CODE]);
     });
 
-    it.each(modes)('legacy v1 handle %s៖ ដាច់មុន commit ledger បូក/ដក → retry រក្សា op ដដែល និងចូលតែម្តង', async (mode) => {
-        scanProtocol.version = 1;
-        await useMode(mode); moneyTransactionPaths().forEach((path) => lab.failNext.add(path));
-        const id = await scan(); expectMoney(10, 2, 1);
-        moneyTransactionPaths().forEach((path) => lab.failNext.add(path));
+    it.each(modes)('%s៖ ដាច់មុន commit ledger ពេលដក → retry រក្សា op ដដែល និងដកតែម្តង', async (mode) => {
+        await useMode(mode); const id = await scan(); expectMoney(10, 2, 1);
+        moneyTransactionPaths().forEach((path) => lab.failDeduction.add(path));
         await removeSingleBarcode(id, CODE); sync(); expectMoney(0, 0, 0); expectIdentities([], [CODE]);
         expect(lab.failed.size).toBe(2);
         for (const path of moneyTransactionPaths()) {
-            const writes = lab.tx.filter((row) => row.path === path);
-            expect(writes.filter((row) => row.failed)).toHaveLength(2);
-            const opOf = (value: any) => path === M ? value[day().slice(0, 7)].op : value.op;
-            for (let n = 0; n < writes.length; n++) if (writes[n].failed) {
-                expect(opOf(writes[n].proposed)).toMatch(/^op_/);
-                expect(opOf(writes[n + 1].proposed)).toBe(opOf(writes[n].proposed));
-            }
+            const deductions = lab.tx.filter((row) => row.path === path && /^op_kd/.test(ledgerOpOf(path, row.proposed)));
+            expect(deductions.map((row) => row.failed)).toEqual([true, false]);
+            expect(ledgerOpOf(path, deductions[1].proposed)).toBe(ledgerOpOf(path, deductions[0].proposed));
         }
     });
 

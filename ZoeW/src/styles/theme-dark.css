@@ -166,13 +166,11 @@
     :root[data-theme="dark"] #configModal .cfg-choice,
     :root[data-theme="dark"] #ztoPalmSignModal .palm-sign-status { background: var(--surface-2); }
 
-    :root[data-theme="dark"] .security-btn,
     :root[data-theme="dark"] .nav-menu-btn,
     :root[data-theme="dark"] .nav-bell-btn,
     :root[data-theme="dark"] .scan-mode-row,
     :root[data-theme="dark"] .more-btn,
     :root[data-theme="dark"] .header-more-btn,
-    :root[data-theme="dark"] .recently-deleted-btn,
     :root[data-theme="dark"] .modal-close-x,
     :root[data-theme="dark"] .btn-cancel,
     :root[data-theme="dark"] .phone-suggest-item:hover,
@@ -217,7 +215,6 @@
     :root[data-theme="dark"] #permission-box,
     :root[data-theme="dark"] .row-num-no-answer,
     :root[data-theme="dark"] .call-mark-no-answer,
-    :root[data-theme="dark"] .manual-adjust-btn,
     :root[data-theme="dark"] .btn-edit-item-price,
     :root[data-theme="dark"] .lookup-status-warn,
     :root[data-theme="dark"] .si-msg-warn,
@@ -242,7 +239,6 @@
 
     :root[data-theme="dark"] .zto-list-btn,
     :root[data-theme="dark"] .zto-list-existing,
-    :root[data-theme="dark"] .btn-view-list,
     :root[data-theme="dark"] .daily-stats-btn,
     :root[data-theme="dark"] .monthly-stats-btn,
     :root[data-theme="dark"] .lookup-status-loading,

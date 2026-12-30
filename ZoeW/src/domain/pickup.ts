@@ -1532,9 +1532,9 @@ function pickupHoldExpired(entry: PickupJournalEntry, since: 'serverAt' | 'inFli
     return bounds.lowerMs - start >= holdMs;
 }
 
-function pickupPhoneMoveKnown(entry: PickupJournalEntry, truth: PickupTruth) {
+function pickupUnplannedKnown(entry: PickupJournalEntry, truth: PickupTruth) {
     const item = truth.history.find((row) => row.id === entry.item);
-    if (item && entry.phoneKey !== undefined && getPickupPhoneKey(item) === entry.phoneKey) return true;
+    if (item && entry.existingOnly === true && entry.phoneKey !== undefined && getPickupPhoneKey(item) === entry.phoneKey) return true;
     const moveSdk = firebaseState.fb, moveDb = firebaseState.db;
     if (!moveSdk || !moveDb) throw new TypeError('PICKUP_MOVE_BACKEND_MISSING');
     const writes = moveSdk.recoveryState?.(moveDb);
@@ -1677,8 +1677,8 @@ export async function resumePickupIntents() {
                     }
                     if (proven && admitPickupKeys(unproven, proven, { transitionKnown: true })) stored = storedEntry(entry.id);
                 }
-                if (stored && !restore && !resetChanged && stored.existingOnly === true && stored.closePlan === undefined && stored.transitionKnown !== true
-                    && pickupPhoneMoveKnown(stored, truth) && patchPickupJournalEntry(stored.id, { transitionKnown: true })) {
+                if (stored && !restore && !resetChanged && stored.closePlan === undefined && stored.transitionKnown !== true
+                    && pickupUnplannedKnown(stored, truth) && patchPickupJournalEntry(stored.id, { transitionKnown: true })) {
                     stored = storedEntry(entry.id);
                 }
                 if (!resumeIsCurrent() || !stored) return;

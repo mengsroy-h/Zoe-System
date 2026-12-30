@@ -37,12 +37,11 @@ import { resetChangePin } from '../../features/pin-change';
 import { resetPushScheduleSession } from '../../features/push';
 import { refreshEntryPagePanels } from '../../ui/entry-list';
 import { refreshCurrentHistoryView, scheduleHistoryViewRefresh } from '../../ui/history-refresh';
-import { showToast, reannounceOrShowToast, refreshLiveToasts, liveSuccessCount, noteConnectionTransition } from '../../ui/toast';
+import { showToast, refreshLiveToasts, liveSuccessCount, noteConnectionTransition } from '../../ui/toast';
 
 export function connectAppCalls() {
     registerAppCalls({
         showToast: (...args) => showToast(...args),
-        reannounceOrShowToast: (...args) => reannounceOrShowToast(...args),
         refreshCurrentHistoryView: (...args) => refreshCurrentHistoryView(...args),
         scheduleHistoryViewRefresh: (...args) => scheduleHistoryViewRefresh(...args),
         refreshLiveToasts: (...args) => refreshLiveToasts(...args),

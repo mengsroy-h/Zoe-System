@@ -370,7 +370,7 @@ function makeDevice(shared, name) {
     // ⛔ `dbOp` ពិតហៅ `probeDatabaseLiveness()` ពេលព្យួរ (ការវាស់ភាពរស់ ៖ `emu/app-network-e2e-test`) ➜ stub «មិនវាស់»
     vm.runInContext('var probeDatabaseLiveness = function () { return Promise.resolve(null); };', ctx);
     new vm.Script(protocolRuntime.code + '\n' + protocolRuntime.withoutBindings([
-        ...['DB_LISTENER_KEY_HISTORY', 'DB_LISTENER_KEY_DELETED', 'CLEANUP_LEDGER_RETRY_MAX'].map((name) => {
+        ...['DB_LISTENER_KEY_HISTORY', 'DB_LISTENER_KEY_DELETED', 'CLEANUP_LEDGER_RETRY_MAX', 'barcodeMovedOnText'].map((name) => {
             const declaration = sliceConst(name);
             if (!declaration) throw new Error('pickup identity: missing actual constant ' + name);
             return declaration;

@@ -338,8 +338,9 @@ async function backupSupabase(business, context, dependencies) {
     const failed = [];
     for (const tenant of tenants) {
         try {
-            const exported = await supabase.exportTenant(client, tenant.id, { auditOnly: tenant.audit_only === true });
+            const exported = await supabase.exportTenant(client, tenant.id, { auditOnly: tenant.audit_only === true, newestAuditOnly: true });
             files.push(writeBackup(path.join(outDir, tenant.id), supabase.buildArchive(tenant, exported, client.host), context.keepCount));
+            if (exported.audit.omitted) console.log(`[NOTE] ${business.name}: tenant ${tenant.id}: the audit log is longer than one archive; ${exported.audit.omitted} older event(s) are not in this backup.`);
         } catch (e) {
             failed.push(`${tenant.id}: ${e && e.message ? e.message : 'Unknown error'}`);
         }

@@ -1,4 +1,4 @@
-// ថ្នាក់៖ **«អនុវត្ត ➜ ដកវិញ» ត្រូវជាគូបញ្ច្រាសពិត — វាស់លើ RTDB emulator
+// ថ្នាក់៖ **លេខដែល server ប្រាប់ថាអនុវត្ត ត្រូវពិត ➜ ការសរសេរទិសផ្ទុយដោយលេខនោះជាគូបញ្ច្រាស — វាស់លើ RTDB emulator
 // ពិត ជាមួយ `firebase-database.rules.json` ពិត។**
 //
 //   java -jar ~/.cache/firebase/emulators/firebase-database-emulator-*.jar --port 9000 --host 127.0.0.1
@@ -95,8 +95,8 @@ function extractFn(src, name) {
 const FNS = ['ledgerNumber', 'ledgerAppliedDelta', 'ledgerDeltaWithClamp', 'revertLedgerRecordInMemory',
     'applyLedgerBucketDelta',
     'runLedgerTransaction', 'ledgerDedOf', 'ledgerDedValue', 'ledgerCarryDed', 'ledgerLatestMonths', 'captureLedgerSession', 'commitDailyRevenueDelta', 'commitMonthlyRevenueDelta', 'alignMonthlyLedgerToDaily', 'commitRevenueBucketDelta',
-    'ledgerTokenSeen', 'ledgerRecordTokens', 'ledgerTotalsOf', 'ledgerOpRingOf', 'ledgerOpRing', 'ledgerOpWitness', 'ledgerTagged', 'ledgerDeltaIntent', 'ledgerDeltaCompanion', 'ledgerCompanionState',
-    'ledgerZeroDelta', 'ledgerRejectionVerdict', 'ledgerMarkUnknown', 'ledgerServerVerdict', 'ledgerMemoryCompensationClaimed', 'revertLedgerBucketOnServer', 'revertRevenueLedgerDelta', 'correctRevenueLedgerToActual',
+    'ledgerTokenSeen', 'ledgerRecordTokens', 'ledgerTotalsOf', 'ledgerOpRingOf', 'ledgerOpRing', 'ledgerOpWitness', 'ledgerTagged', 'ledgerDeltaIntent',
+    'ledgerZeroDelta', 'ledgerRejectionVerdict', 'ledgerMarkUnknown', 'ledgerServerVerdict', 'correctRevenueLedgerToActual',
     'addRevenueToDailyAndMonthlyRecord'];
 
 async function readLedger() {
@@ -158,7 +158,13 @@ async function scenario(label, seedDaily, seedMonthly, delta, memoryDaily) {
     await applied.monthlyServer;
     const mid = await readLedger();
 
-    await vm.runInContext('revertRevenueLedgerDelta', ctx)(applied);
+    // ⛔ server បដិសេធ ➜ គ្មានលេខ ➜ ធ្លាក់ដោយមានឈ្មោះ មិនមែន crash (crash = «មិនបានវាស់» មិនមែន «ចាប់បាន»)
+    const told = await applied.dailyServer;
+    check(!!told, label + ' ៖ server ទទួល ហើយប្រាប់លេខដែលអនុវត្តពិត', told);
+    const landed = told || { cod: 0, dod: 0, count: 0 };
+    const back = vm.runInContext(`addRevenueToDailyAndMonthlyRecord(${JSON.stringify(DATE)}, ${-landed.cod}, ${-landed.dod}, ${-landed.count})`, ctx);
+    await back.dailyServer;
+    await back.monthlyServer;
     await new Promise((r) => setTimeout(r, 400));
     const after = await readLedger();
     return { mid, after, applied };
@@ -230,7 +236,7 @@ async function scenario(label, seedDaily, seedMonthly, delta, memoryDaily) {
             '⛔ សតិឃ្លាតពី server ➜ ខែក៏ត្រឡប់ទៅ 3.25 ដែរ', r.after.monthly);
     }
 
-    if (pass + fail < 11) { console.log('  FAIL  ការអះអាងតិចជាងជាន់អប្បបរមា (' + (pass + fail) + ' < 11)'); fail++; }
+    if (pass + fail < 17) { console.log('  FAIL  ការអះអាងតិចជាងជាន់អប្បបរមា (' + (pass + fail) + ' < 17)'); fail++; }
     console.log('\n' + (fail ? '❌ ធ្លាក់ ' + fail + ' (ok ' + pass + ')' : '✅ គ្មានបញ្ហា — ok ' + pass));
     if (fail) console.log('  namespace: ' + NS);
     else await owner('PUT', '/.json', null);

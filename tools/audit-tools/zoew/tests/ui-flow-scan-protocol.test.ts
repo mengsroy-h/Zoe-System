@@ -14,7 +14,6 @@ import { promptRestoreDeletedItem } from '../../../../ZoeW/src/features/trash';
 import { toggleIndividualBarcodeClose } from '../../../../ZoeW/src/features/barcode-ops';
 import { deleteSingleItem, toggleCloseStatus } from '../../../../ZoeW/src/features/entry-ops';
 import { withConnectionOwnership } from '../../../../ZoeW/src/services/connection-flow';
-import { preparePendingScan } from '../../../../ZoeW/src/services/scan-pending';
 import { acceptFixtureSession } from './helpers/accepted-session';
 
 const H = 'zoew_scan_history_cod_dod', D = 'zoew_daily_revenue_cod_dod', M = 'zoew_monthly_revenue_cod_dod', P = 'zoew_daily_pickup_cod_dod';
@@ -47,17 +46,6 @@ beforeEach(() => {
     dataState.dailyRevenueData = clone(seed[D]); dataState.monthlyRevenueData = clone(seed[M]);
 });
 afterEach(() => { firebaseState.authGeneration++; vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.useRealTimers(); });
-
-it('v1 ដែលទទួលយករួច៖ merge បើក row ប៉ុន្តែរក្សា barcode យករួច និង pickup', async () => {
-    const local = dataState.scanHistory[0]; local.isClosed = false; local.barcodes[0].isClosed = false;
-    const pickup = clone(fixture.__fakeStore[P]);
-    const handle = preparePendingScan('GG2', 4, 0, NOW, 'legacy-compatibility', 1);
-    expect(await addOrUpdateEntry('GG2', '0655444333', 4, 0, 'F2', NOW, 0, handle)).toBe(true);
-    expect(fixture.__fakeStore[H].row).toMatchObject({ isClosed: false, count: 2, cod: 12 });
-    expect(fixture.__fakeStore[H].row.barcodes[0].isClosed).toBe(true);
-    expect(fixture.__fakeStore[H].row.barcodes[1]).toMatchObject({ code: 'GG2', cod: 4, dod: 0, locker: 'F2' });
-    expect(fixture.__fakeStore[P]).toEqual(pickup);
-});
 
 it('public v2៖ server បិទក្រោយជ្រើស target ➜ មិនបើកវិញ; refresh/retry បង្កើត row ថ្មីដោយរក្សា pickup', async () => {
     const local = dataState.scanHistory[0]; local.isClosed = false; local.barcodes[0].isClosed = false;

@@ -245,7 +245,7 @@ function auditJsonBytes(value, limit) {
     let bytes = 0;
     const add = size => {
         bytes += size;
-        if (bytes > limit) throw new Error('Audit archive aggregate byte budget exceeded; no history was truncated. This history requires a segmented archive implementation before the full backup/import can continue.');
+        if (bytes > limit) throw new Error('Audit archive aggregate byte budget exceeded; nothing was truncated.');
     };
     const string = text => {
         add(2);
@@ -280,20 +280,8 @@ function auditJsonBytes(value, limit) {
 
 function auditBudget(events, options) {
     const limits = auditLimits(options);
-    if (!Array.isArray(events) || events.length > limits.events) throw new Error('Audit archive aggregate event budget exceeded; no history was truncated. This history requires a segmented archive implementation before the full backup/import can continue.');
+    if (!Array.isArray(events) || events.length > limits.events) throw new Error('Audit archive aggregate event budget exceeded; nothing was truncated.');
     return auditJsonBytes(events, limits.bytes);
-}
-
-function assertAuditMergeBudget(existing, incoming) {
-    const limits = auditLimits();
-    let count = existing.length, bytes = auditBudget(existing);
-    const ids = new Set(existing.map(event => event.event_id));
-    for (const event of incoming) {
-        if (ids.has(event.event_id)) continue;
-        if (count >= limits.events) throw new Error('Merged audit history exceeds the aggregate event budget before import; no document writes were started.');
-        bytes += (count ? 1 : 0) + auditJsonBytes(event, limits.bytes - bytes - (count ? 1 : 0));
-        ids.add(event.event_id); count++;
-    }
 }
 
 function decimal(value, zero = true) {
@@ -362,7 +350,9 @@ function validateAuditEvent(event, tenant) {
 }
 
 function validateAuditEnvelope(audit, tenant) {
-    if (!object(audit) || stableJson(Object.keys(audit).sort()) !== stableJson(['events', 'format', 'tenant', 'through', 'version'])
+    const partial = object(audit) && Object.prototype.hasOwnProperty.call(audit, 'omitted');
+    if (!object(audit) || stableJson(Object.keys(audit).sort()) !== stableJson(['events', 'format', ...(partial ? ['omitted'] : []), 'tenant', 'through', 'version'])
+        || partial && (!Number.isSafeInteger(audit.omitted) || audit.omitted < 1)
         || audit.format !== AUDIT_FORMAT || audit.version !== AUDIT_VERSION || !uuid(tenant) || audit.tenant !== tenant
         || !decimal(audit.through) || !Array.isArray(audit.events)) throw new Error('Unsupported or corrupt audit archive envelope.');
     auditBudget(audit.events);
@@ -383,8 +373,8 @@ async function exportAudit(client, tenantId, options) {
     }
     let after = '0', through = null;
     const limits = auditLimits(opts);
-    let bytes = 2;
-    const events = [], ids = new Set();
+    let bytes = 2, first = 0;
+    const events = [], sizes = [], ids = new Set();
     for (let page = 0; page < MAX_EXPORT_PAGES; page++) {
         const res = await client.rpc('zoe_admin_audit_export', { p_tenant: tenantId, p_after: after, p_through: through, p_limit: limit, p_max_bytes: maxBytes });
         if (!object(res) || res.v !== 1 || res.tenant !== tenantId || !decimal(res.through) || !Array.isArray(res.rows)
@@ -393,15 +383,18 @@ async function exportAudit(client, tenantId, options) {
         }
         through = res.through;
         for (const event of res.rows) {
-            if (events.length >= limits.events) throw new Error('Audit archive aggregate event budget exceeded; no history was truncated. This history requires a segmented archive implementation before the full backup/import can continue.');
-            bytes += (events.length ? 1 : 0) + auditJsonBytes(event, limits.bytes - bytes - (events.length ? 1 : 0));
+            if (opts.auditIds && object(event) && !opts.auditIds.has(event.event_id)) continue;
+            const comma = events.length > first ? 1 : 0;
+            if (events.length >= limits.events && !opts.newestAuditOnly) throw new Error('Audit archive aggregate event budget exceeded; nothing was truncated.');
+            const size = auditJsonBytes(event, limits.bytes - (opts.newestAuditOnly ? 2 : bytes + comma));
             validateAuditEvent(event, tenantId);
             if (ids.has(event.event_id)) throw new Error('Audit export returned duplicate event IDs.');
-            ids.add(event.event_id); events.push(event);
+            ids.add(event.event_id); events.push(event); sizes.push(size); bytes += size + comma;
+            for (; events.length - first > limits.events || bytes > limits.bytes; first++) { bytes -= sizes[first] + 1; events[first] = null; }
         }
         if (!res.more) {
             if (res.next !== null) throw new Error('Audit export returned an invalid final cursor.');
-            return validateAuditEnvelope({ format: AUDIT_FORMAT, version: AUDIT_VERSION, tenant: tenantId, through, events }, tenantId);
+            return validateAuditEnvelope({ format: AUDIT_FORMAT, version: AUDIT_VERSION, tenant: tenantId, through, ...(first ? { omitted: first } : {}), events: events.slice(first) }, tenantId);
         }
         if (!res.rows.length || !decimal(res.next, false) || BigInt(res.next) <= BigInt(after) || BigInt(res.next) > BigInt(through)) {
             throw new Error('Audit export paging did not advance within its snapshot.');
@@ -581,7 +574,6 @@ module.exports = {
     auditDigest,
     hasPendingSeal,
     assertNoPendingSeal,
-    assertAuditMergeBudget,
     buildArchive,
     createClient,
     exportTenant,

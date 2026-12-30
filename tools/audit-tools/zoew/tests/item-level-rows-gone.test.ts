@@ -2,7 +2,7 @@
  * ⛔ Phase B ជុំ ៤ (ការសម្រេចម្ចាស់ ៖ គ្មាន compat មុន launch · «លាក់នៅច្រកអាន») ៖ ជួរ/ធាតុធុងសំរាមដែលគ្មាន `barcodes`
  *    (ទម្រង់សម័យ vanilla · គ្មានអ្នកសរសេរបច្ចុប្បន្នបង្កើតវា) ឈប់ចូលកម្មវិធីនៅច្រកតែមួយ `rawSnapshotToItemList()` (Sentry `zone: 'data'`)
  *    ហើយគ្មានផ្លូវណាបកប្រែ `item.barcode` · `item.cod` · `item.isClosed` ជាកញ្ចប់ទៀតទេ ៖ ការបម្លែង (`ensureBarcodeArrayForItem()`) ·
- *    ស្ថិតិយករួច · registry · លុយ mirror · ledger companion · «🔎 មើលលេខ» · ជួរប្រវត្តិ · 🔔 · Locker · ធុងសំរាម។
+ *    ស្ថិតិយករួច · registry · លុយ mirror · «🔎 មើលលេខ» · ជួរប្រវត្តិ · 🔔 · Locker · ធុងសំរាម។
  *    `pickupSetFromRecord()` អានតែ `pickedUpBarcodes` (គ្មាន `_lg_` placeholder ពីកំណត់ត្រាមុនសំណុំ barcode)។
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -10,7 +10,6 @@ import { dataState, uiState } from '../../../../ZoeW/src/core/state';
 import { collectPickupMarks, pickupSetFromRecord } from '../../../../ZoeW/src/domain/pickup';
 import { collectItemBarcodes, isBarcodeAlreadyUsed } from '../../../../ZoeW/src/domain/registry';
 import { ensureBarcodeArrayForItem } from '../../../../ZoeW/src/domain/barcode';
-import { ledgerCompanionState } from '../../../../ZoeW/src/domain/ledger';
 import { trashSlotSharesClaim } from '../../../../ZoeW/src/domain/cleanup';
 import { resetPhoneView, showScannedPhone } from '../../../../ZoeW/src/features/phone-view';
 import { viewState } from '../../../../ZoeW/src/core/view-state';
@@ -78,10 +77,6 @@ describe('គ្មានផ្លូវណាបកប្រែជួរគ្�
         expect(isBarcodeAlreadyUsed('LEGACY0001')).toBe(false);
         const ours = { id: 't1', barcodes: [{ code: 'LEGACY0001' }] };
         expect(trashSlotSharesClaim(itemLevel(), ours)).toBe(false);
-    });
-
-    it('ledger companion ៖ ជួរគ្មាន barcode ➜ `absent` (មិនដែល `holds`)', () => {
-        expect(ledgerCompanionState(itemLevel(), { code: 'LEGACY0001', wantCod: 5, wantDod: 1 })).toBe('absent');
     });
 
     it('«🔎 មើលលេខ» · Locker · 🔔 · ជួរប្រវត្តិ ៖ គ្មានកញ្ចប់ពីវាល item', () => {

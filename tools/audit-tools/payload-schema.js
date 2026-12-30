@@ -47,7 +47,7 @@ const LOCAL_RECORDS = {
         store: 'zoew_pickup_journal_v2:',
         reason: 'journal ស្ថិតិយក (`writePickupJournal()` ➜ localStorage តែប៉ុណ្ណោះ)',
         fields: { item: { shape: 'string item id (`[a-zA-Z0-9_-]+`)', guard: 'pickupJournalItemId' },
-            serverAt: { shape: 'positive safe integer ms on the trusted server clock (start of the phone-edit wait `PICKUP_PHONE_HOLD_MS`)', guard: 'pickupServerStampValid' } }
+            serverAt: { shape: 'positive safe integer ms on the trusted server clock (start of the wait `PICKUP_PHONE_HOLD_MS` of an entry without `closePlan`)', guard: 'pickupServerStampValid' } }
     },
     'markCleanupJournalStage:entry': {
         store: 'zoew_cleanup_journal_v2:',
@@ -568,7 +568,7 @@ function databaseUses(programs, src) {
         if (found === count) console.log('   ok    reverse probe ផ្លូវ DB ៖ ' + text.slice(0, 90) + ' ➜ ' + count);
         else { problems++; console.log('   FAIL  reverse probe ផ្លូវ DB ៖ រំពឹង ' + count + ' ឃើញ ' + found + ' ៖ ' + text); }
     }
-    for (const [app, rulesFile, minPaths, minFields] of [['ZoeW', 'firebase-database.rules.json', 80, 5], ['ZoeKeyGen', 'ZoeKeyGen/firebase-database.rules.json', 10, 4]]) {
+    for (const [app, rulesFile, minPaths, minFields] of [['ZoeW', 'firebase-database.rules.json', 80, 4], ['ZoeKeyGen', 'ZoeKeyGen/firebase-database.rules.json', 10, 4]]) {
         const file = path.join(ROOT, app, 'app.js');
         const src = fs.readFileSync(file, 'utf8');
         const tree = JSON.parse(fs.readFileSync(path.join(ROOT, rulesFile), 'utf8')).rules;

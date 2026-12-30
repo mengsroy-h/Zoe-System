@@ -45,7 +45,7 @@ export type TransactionTools = {
     queueDelta: (scope: string, topic: string, opId: string, op: CasOp, intent: LedgerIntent) => void;
     neverSentRow: (row: JournalRow) => boolean;
     nextWriteSeq: () => number;
-    requireCompanionRetry: () => void;
+    requireLedgerRetry: () => void;
     holdWrite: (opId: string) => Promise<void> | undefined;
     dropWrite: (opId: string) => void | Promise<void>;
     waitDeps: (write: PendingWrite) => Promise<void>;
@@ -66,7 +66,7 @@ export type TransactionTools = {
 
 export function runTransaction(view: TransactionView, tools: TransactionTools, ref: TransactionReference, updateFn: TransactionUpdater) {
     const { db, hooks, writeJournal, ledgerRules, retrySteps, pending, rpc, assertWritable, writeSessionWitness, standaloneDelta, deltaRows,
-        queueDelta, neverSentRow, nextWriteSeq, requireCompanionRetry, holdWrite, dropWrite, waitDeps, waitForWriteRecovery, waitForLink,
+        queueDelta, neverSentRow, nextWriteSeq, requireLedgerRetry, holdWrite, dropWrite, waitDeps, waitForWriteRecovery, waitForLink,
         syncFresh, requestSync, scheduleRetry, setConnected, serverValueAt, serverNowSeen, serverNowIsOld, applyWriteResult,
         putDocFromConflict, notify, rpcFailureToError } = tools;
     const path = ref._path;
@@ -266,8 +266,8 @@ export function runTransaction(view: TransactionView, tools: TransactionTools, r
             if (i !== -1) pending.splice(i, 1);
             release();
             if (outer) txDisconnectResolving.delete(outer);
-            if (queued && !view.closed && view.authed && view.authScope === txScope && view.tenantTopic === txTopic && (view.sessionEpoch !== txEpoch || !admitted())) {
-                requireCompanionRetry();
+            if (queued && !view.closed && view.authed && view.authScope === txScope && view.tenantTopic === txTopic && (view.sessionEpoch !== txEpoch || !admitted() || ownRows().length)) {
+                requireLedgerRetry();
                 requestSync();
             }
         }

@@ -192,7 +192,7 @@ async function completeImportCollected(handle: PendingScanHandle, operation: Sca
             && barcodeSignIdentity(item, barcode) === handle.record.importProof?.identity;
         if (live && (!report?.barcode || report.itemId !== operation.targetId || !matches({ scanDate: report.scanDate }, report.barcode)
             || report.barcode.cod !== operation.cod || report.barcode.dod !== operation.dod)) return false;
-        const saved = createScanEvidenceJournal(appLocalStore, 2).list(handle.record.scope).find(entry => entry.id === operation.id);
+        const saved = createScanEvidenceJournal(appLocalStore).list(handle.record.scope).find(entry => entry.id === operation.id);
         if (!saved || saved.corrupt || saved.phase !== 'collected-pending' || JSON.stringify(saved.importProof) !== JSON.stringify(handle.record.importProof)
             || saved.pickupEpoch !== handle.record.pickupEpoch) return false;
         const readHolder = async (): Promise<ScanHolder | null> => {
@@ -267,7 +267,7 @@ async function finishCommittedScan(handle: PendingScanHandle, operation: ScanOpe
     const proof = handle.record.importProof;
     if (proof === undefined) return finishPendingScan(handle, 'saved-and-ledger-confirmed');
     if (!scanImportProofValid(proof) || operation.phase !== 'committed' || !operationCurrent(handle, operation)) return scanHeld(handle);
-    const durable = createScanEvidenceJournal(appLocalStore, 2).list(handle.record.scope).find(row => row.id === handle.record.id);
+    const durable = createScanEvidenceJournal(appLocalStore).list(handle.record.scope).find(row => row.id === handle.record.id);
     if (!durable || durable.corrupt || JSON.stringify(durable.importProof) !== JSON.stringify(proof)) return scanHeld(handle);
     const now = Date.now();
     if (proof.observedAt > now) return scanHeld(handle);
@@ -656,7 +656,7 @@ function scanNeverSent(handle: PendingScanHandle, base: ScanOperation) {
 async function recoverScanRecord(handle: PendingScanHandle, base: ScanOperation) {
     const admission: { untouched: boolean; unsure?: boolean } = { untouched: false };
     try {
-        if (!createScanEvidenceJournal(appLocalStore, 2).holds(handle.record)) return;
+        if (!createScanEvidenceJournal(appLocalStore).holds(handle.record)) return;
         const unsent = unsentScans.has(base.id) || scanNeverSent(handle, base);
         let operation = await readOperationNode(handle, base, SCAN_OPERATIONS_ROOT + '/' + base.id);
         if (operation === null && absentScanCanBeFenced(handle, base)) operation = await admittedOperation(handle, base, admission);
@@ -693,7 +693,7 @@ export async function resumePendingScanOperations() {
     const handled = (record: ScanEvidenceRecord) => record.corrupt || pendingScanIsCurrent(activeScans.get(record.id)) || pendingScanIsLive(record.id)
         || pendingScanIsCurrent(recoveryAttempts.get(record.id)?.handle);
     const run = async () => {
-        const journal = createScanEvidenceJournal(appLocalStore, 2);
+        const journal = createScanEvidenceJournal(appLocalStore);
         const records = journal.list(scope);
         const last = records.findIndex(record => record.id === cursor.id);
         if (last >= 0) records.push(...records.splice(0, last + 1));
@@ -716,7 +716,7 @@ export async function resumePendingScanOperations() {
         }
     };
     try {
-        if (!createScanEvidenceJournal(appLocalStore, 2).list(scope).every(handled)) await withTimeout(nativeRecoveryRound(owner.db), DB_OP_TIMEOUT_MS, 'Write recovery still running').catch(quietly('scan-operation'));
+        if (!createScanEvidenceJournal(appLocalStore).list(scope).every(handled)) await withTimeout(nativeRecoveryRound(owner.db), DB_OP_TIMEOUT_MS, 'Write recovery still running').catch(quietly('scan-operation'));
         await dbOp(run());
     } catch (e) { quietFailure('scan-operation', e); }
     finally {

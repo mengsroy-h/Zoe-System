@@ -3,18 +3,12 @@ const path = require('path');
 const vm = require('vm');
 const { moduleRuntime, memoryStorage } = require('./react-view');
 
-// ⛔ **stub ledger ត្រូវស៊ីនឹងកិច្ចសន្យាពិត។** `addRevenueToDailyAndMonthlyRecord()`
-// ពិត clamp ត្រឹម 0 ហើយ **ត្រឡប់ delta ដែលអនុវត្តពិត** ដែល
-// `revertRevenueLedgerDelta()` ត្រូវការ។ stub ដែលត្រឡប់ `undefined` ឬលទ្ធផល
-// របស់ `.push()` (ជា *លេខ*) ធ្វើឲ្យផ្លូវដកវិញក្លាយជា **no-op ស្ងាត់** ➜
-// checker បៃតងខណៈវាមើលមិនឃើញការដកវិញសោះ (វាស់បាន 2026-09-03)។
-// ជាគូ ៖ ការអនុវត្ត និងការដកវិញត្រូវចែក ledger **តែមួយ** បើមិនដូច្នេះ
-// ការដកវិញមិនប៉ះអ្វីដែលការអនុវត្តបានធ្វើទេ ➜ ការវាស់ក្លាយជាការក្លែង។
+// ⛔ **stub ledger ត្រូវស៊ីនឹងកិច្ចសន្យាពិត។** `addRevenueToDailyAndMonthlyRecord()` ពិត clamp ត្រឹម 0 ហើយ **ត្រឡប់ delta
+// ដែលអនុវត្តពិត**។ stub ដែលត្រឡប់ `undefined` ឬលទ្ធផលរបស់ `.push()` (ជា *លេខ*) ធ្វើឲ្យ checker បៃតងដោយមិនវាស់អ្វីសោះ។
 function ledgerStubEntries(onEntry, onCorrect) {
     const s = makeLedgerStub(onEntry, onCorrect);
     return {
         addRevenueToDailyAndMonthlyRecord: s.add,
-        revertRevenueLedgerDelta: s.revert,
         correctRevenueLedgerToActual: s.correct
     };
 }
@@ -38,13 +32,6 @@ function makeLedgerStub(onEntry, onCorrect) {
         };
         return { scanDate: d, daily: applied, monthly: applied, dailyServer: Promise.resolve(applied), monthlyServer: Promise.resolve(applied) };
     };
-    const revert = function (applied) {
-        if (!applied || !applied.scanDate || !applied.daily) return null;
-        const dd = applied.daily;
-        if (!dd.cod && !dd.dod && !dd.count) return applied;
-        add(applied.scanDate, -dd.cod, -dd.dod, -dd.count);
-        return applied;
-    };
     const addPickup = function (d, key, cust, pkg) {
         return { scanDate: d, phoneKey: key || null, packages: parseFloat(pkg) || 0, customer: parseFloat(cust) || 0 };
     };
@@ -57,7 +44,7 @@ function makeLedgerStub(onEntry, onCorrect) {
         if (onCorrect) onCorrect(d, applied, cod, dod, count);
         return Promise.resolve({ ok: true });
     };
-    return { add: add, revert: revert, correct: correct, addPickup: addPickup, revertPickup: revertPickup, buckets: buckets };
+    return { add: add, correct: correct, addPickup: addPickup, revertPickup: revertPickup, buckets: buckets };
 }
 
 
@@ -221,9 +208,7 @@ function makeCtx(server, fbSet) {
     for (const fn of ['barcodeRegistryKey', 'barcodeEntriesOf', 'normalizeBarcodesOf', 'getPickupPhoneKey',
                       'recalcItemMoneyFromBarcodes', 'applyBarcodeCloseState',
                       'itemHasRestoreMarkers', 'isActiveRestoreClaim', 'dropStaleRestoreMarkers',
-                      'saveSingleHistoryItemToFirebase',
-                      'freshHistoryItemShell', 'freshHistoryItemFrom',
-                      'mergeBarcodeIntoHistoryItem', 'ledgerDeltaCompanion', 'inScanSaveLane', 'addOrUpdateEntry']) {
+                      'inScanSaveLane', 'addOrUpdateEntry']) {
         const code = extractFn(src, fn);
         if (code) vm.runInContext(code, ctx);
     }
@@ -308,7 +293,7 @@ function runScenario2() {
 
 // ===== scenario 2b: server copy already closed (another device) ➜ customer must uncount =====
 function runScenario2b() {
-    console.log('\n=== legacy v1 ដែលរៀបចំរួច៖ server បិទមុន merge ===');
+    console.log('\n=== ឧបករណ៍ផ្សេងបិទបញ្ជីលើ server មុនស្កេននេះចុះ ===');
     const server = {};
     seedOrder(server, ['AAA']);
     server['ord1'].isClosed = true;
@@ -323,20 +308,19 @@ function runScenario2b() {
     stale.barcodes[0].isClosed = false;
     ctx.scanHistory.push(stale);
 
-    ctx.addOrUpdateEntry('BBB', '0970003546', 7, 0, 'L1', 0, 0, ctx.preparePendingScan('BBB', 7, 0, 0, 'legacy-compatibility', 1)).then(() => {
-        const it = server['ord1'];
-        ok(it.isClosed === false && it.closedAt === undefined, 'order ត្រូវបានបើកវិញលើ server');
-        ok(it.barcodes.length === 2, 'barcode ថ្មីត្រូវបានបន្ថែម', it.barcodes.map((b) => b.code));
-        // ⛔ **ប្តូរដោយចេតនាក្នុងកំណែ 2.19.4។** មុននេះផ្លូវនេះបញ្ចេញ `(-1, 0)` —
-        // ដកអតិថិជន ១ ដោយ **មិនដកកញ្ចប់** ➜ លេខទាំង ២ ឃ្លាតពីគ្នា។ ការ merge
-        // ស្កេនបើក item តែ **មិនប្តូរស្ថានភាព barcode ណាមួយ** ដូច្នេះតាមការ
-        // រាប់តាម barcode (មូលដ្ឋានតែមួយ) ledger **មិនត្រូវប្រែសោះ**។
-        // អះអាងចាស់ចាក់សោការឃ្លាតគ្នាទុកជាឥរិយាបថត្រឹមត្រូវ — វាខុស។
-        // `pickup` ជាបញ្ជីនៃការហៅ `markPickupBarcodes()` (`{ d, marks, seed }`) ➜ ការហៅណាមួយ = ស្ថិតិយកប្រែ។
-        ok(ctx.pickup.length === 0,
-            '⛔ ការ merge ស្កេនមិនប្តូរ barcode ណាមួយ ➜ ស្ថិតិយកមិនប្រែ',
-            JSON.stringify(ctx.pickup));
-        ok(it.barcodes[0].isClosed === true, 'barcode ដែលយកហើយ នៅតែបិទដដែល');
+    const closed = JSON.stringify(server['ord1']);
+    ctx.addOrUpdateEntry('BBB', '0970003546', 7, 0, 'L1').then(async (first) => {
+        ok(first === 'unknown' && JSON.stringify(server['ord1']) === closed, 'បញ្ជីដែលបិទរួចមិនត្រូវបើក ឬកែ', first);
+        ok(ctx.revenue.count === 0 && Object.values(fbSet.store.zoew_scan_operations).every((op) => op.phase === 'cancelled')
+            && !fbSet.store.zoew_barcode_registry?.BBB, 'ការស្កេននោះបោះបង់ ៖ គ្មានប្រាក់ គ្មានសោ Barcode ជាប់', ctx.revenue);
+        // listener នាំច្បាប់ពិតមក ➜ ស្កេនម្តងទៀតបង្កើតបញ្ជីថ្មី
+        ctx.scanHistory.length = 0; ctx.scanHistory.push(clone(server['ord1']));
+        ok(await ctx.addOrUpdateEntry('BBB', '0970003546', 7, 0, 'L1') === true, 'ស្កេនម្តងទៀត ➜ រក្សាទុកបាន');
+        const added = Object.values(server).find((row) => row.id !== 'ord1');
+        ok(Object.keys(server).length === 2 && added?.isClosed === false && added.barcodes.length === 1 && added.barcodes[0].code === 'BBB',
+            'កញ្ចប់ថ្មីចូលបញ្ជីបើកថ្មី', Object.keys(server));
+        ok(JSON.stringify(server['ord1']) === closed && ctx.revenue.count === 1 && ctx.revenue.cod === 7, 'បញ្ជីចាស់នៅដដែល · ប្រាក់ចូលតែម្តង', ctx.revenue);
+        ok(ctx.pickup.length === 0, '⛔ ការស្កេនមិនប្តូរស្ថិតិ «យករួច»', JSON.stringify(ctx.pickup));
         runScenario3();
     });
 }

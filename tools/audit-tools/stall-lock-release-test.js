@@ -176,12 +176,6 @@ function addRevenueToDailyAndMonthlyRecord(d, cod, dod, count) {
         dailyServer: Promise.resolve({ cod: cod, dod: dod, count: count }),
         monthlyServer: Promise.resolve({ cod: cod, dod: dod, count: count }) };
 }
-function revertRevenueLedgerDelta(a) {
-    if (!a) return null;
-    __ledgerCod = Math.round((__ledgerCod - (parseFloat(a.daily.cod) || 0)) * 100) / 100;
-    __ledgerCount -= (parseFloat(a.daily.count) || 0);
-    return a;
-}
 function correctRevenueLedgerToActual() { return Promise.resolve({ ok: true }); }
 function restoreClaimedItemToScanHistory() { return Promise.resolve({ snapshot: { val: () => null } }); }
 function viewListModalShowing() { return false; }

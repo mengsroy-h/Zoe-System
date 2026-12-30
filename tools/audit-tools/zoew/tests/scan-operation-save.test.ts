@@ -3,7 +3,7 @@ import { dataState, firebaseState } from '../../../../ZoeW/src/core/state';
 import { viewState } from '../../../../ZoeW/src/core/view-state';
 import { scanRegistryOwner } from '../../../../ZoeW/src/domain/scan-protocol';
 import { cancelScanOperation, claimScanOperation, finalizeScanOperation, resolveRetainedScanEvidence, resumePendingScanOperations, saveScanOperation } from '../../../../ZoeW/src/services/scan-operation';
-import { notePendingScan, preparePendingScan, releasePendingScan } from '../../../../ZoeW/src/services/scan-pending';
+import { notePendingScan, releasePendingScan } from '../../../../ZoeW/src/services/scan-pending';
 import * as historyRefresh from '../../../../ZoeW/src/ui/history-refresh';
 import { BIRTH, CLAIMS, CODE, D, DAY, H, M, MONTH, OPS, PENDING, PHONE, R, ROW, closeBench, createBench, type Bench } from './helpers/scan-operation-bench';
 
@@ -33,7 +33,7 @@ describe('claimScanOperation', () => {
 
     it.each([
         ['កូដផ្សេងពីភស្តុតាង', (handle: any) => claimScanOperation(handle, 'OTHER0001')],
-        ['ភស្តុតាងជំនាន់ចាស់ (v1)', () => { const legacy = preparePendingScan('LEGACY001', 5, 0, BIRTH); return claimScanOperation(legacy, 'LEGACY001'); }],
+        ['ភស្តុតាងកំណែចាស់ (v1)', (handle: any) => claimScanOperation({ ...handle, record: { ...handle.record, v: undefined } }, CODE)],
         ['ចូលគណនីវិញមុនចាប់ផ្តើម', (handle: any) => { firebaseState.authGeneration++; return claimScanOperation(handle, CODE); }],
         ['ភស្តុតាងដែលតម្លៃខុស', (handle: any) => claimScanOperation({ ...handle, record: { ...handle.record, cod: 0.001 } }, CODE)],
         ['គ្មាន handle', () => claimScanOperation(null as any, CODE)]
@@ -523,6 +523,16 @@ describe('saveScanOperation', () => {
             const handle = await claimed(); bench.hooks.tx = path => { if (path.startsWith(H)) throw Object.assign(new Error((detail as any).message || 'refused'), detail); };
             expect([await saveScanOperation(handle, PHONE, 'A'), bench.memory.get(opPath(handle.record.id)).phase, bench.money(), lifecycle(handle)]).toEqual(['unknown', 'cancelled', NONE, CLOSED_UNSAVED]);
         });
+
+    // ជួរគ្មានបញ្ជី `barcodes` មិនមែនជាបញ្ជីកញ្ចប់ ៖ បំប្លែងវា ➜ កញ្ចប់ក្លែងយកប្រាក់ចាស់របស់ជួរ ហើយប្រាក់ជួរលើស ledger
+    it.each([['គ្មានបញ្ជី barcodes', undefined], ['បញ្ជី barcodes គ្មានកញ្ចប់', { 0: 'junk' }]])('ជួរលើ Server %s ➜ មិនប៉ះជួរ បោះបង់ គ្មានប្រាក់', async (_name, barcodes) => {
+        const old = { id: 'row_old', phone: PHONE, scanDate: DAY, isClosed: false, barcode: 'OLD0001', cod: 50, dod: 0, price: 50, count: 1 };
+        dataState.scanHistory = [{ ...old, barcodes: [{ code: 'OLD0001', createdAt: 1, cod: 50, dod: 0, isClosed: false }] }] as any;
+        bench.memory.put(H + '/row_old', { ...old, ...(barcodes ? { barcodes } : {}) }); const before = bench.memory.get(H + '/row_old');
+        const handle = await claimed();
+        expect([await saveScanOperation(handle, PHONE, 'A'), bench.memory.get(opPath(handle.record.id)).phase, bench.money(), bench.memory.get(R + '/' + CODE)]).toEqual(['unknown', 'cancelled', NONE, null]);
+        expect(bench.memory.get(H + '/row_old')).toEqual(before);
+    });
 
     it('ជួរលើ Server ទទួលកញ្ចប់មិនបាន ➜ បោះបង់ · ឆ្លើយថាបាន តែមិនឃើញជួរ ➜ មិនបោះបង់', async () => {
         const busy = { id: 'row_old', phone: PHONE, scanDate: DAY, isClosed: false, barcodes: [{ code: 'OLD0001', createdAt: 1, cod: 0, dod: 0, isClosed: false }] };

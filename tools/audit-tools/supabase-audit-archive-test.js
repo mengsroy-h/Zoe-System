@@ -153,6 +153,46 @@ async function unitScenarios() {
         const exactOne = Buffer.byteLength(JSON.stringify([event(1)]));
         await assert.rejects(supabase.exportTenant(fixtureClient(), SOURCE, { maxAuditBytes: exactOne }), /aggregate byte budget/i);
     });
+    // A1064: one busy shop must never lose its whole backup because its audit log is longer than one archive.
+    const longLog = (total, change) => fixtureClient((fn, args) => {
+        if (fn !== 'zoe_admin_audit_export') return undefined;
+        const start = Number(args.p_after), rows = Array.from({ length: Math.min(args.p_limit, total - start) }, (_unused, index) => (change || (row => row))(event(start + index + 1)));
+        const last = start + rows.length >= total;
+        return { v: 1, tenant: SOURCE, through: String(total), rows, more: !last, next: last ? null : String(start + rows.length) };
+    });
+    await scenario('a log longer than one archive keeps its newest events and says how many older ones stayed out (event limit)', async () => {
+        const exported = await supabase.exportTenant(longLog(1450), SOURCE, { newestAuditOnly: true, maxAuditEvents: 1000 });
+        const sealed = JSON.parse(JSON.stringify(supabase.buildArchive({ id: SOURCE }, exported, 'synthetic.supabase.co')));
+        supabase.validateArchive(sealed);
+        assert.equal(sealed.audit.omitted, 450); assert.equal(sealed.audit.events.length, 1000); assert.equal(sealed.manifest.audit.events, 1000);
+        assert.deepEqual(sealed.audit.events[0], event(451)); assert.deepEqual(sealed.audit.events[999], event(1450));
+        const result = dryRun(sealed);
+        assert.equal(result.status, 0, result.stderr); assert.match(result.stdout, /450 older audit event\(s\)/);
+    });
+    await scenario('a log longer than one archive keeps its newest events (byte limit), and the kept events fill the limit', async () => {
+        const wide = row => { row.after_value.sample = ['x'.repeat(row.seq % 7 * 100)]; return row; };
+        const limit = 60000;
+        const { audit } = await supabase.exportTenant(longLog(300, wide), SOURCE, { newestAuditOnly: true, maxAuditBytes: limit });
+        const size = Buffer.byteLength(JSON.stringify(audit.events)), next = Buffer.byteLength(JSON.stringify(wide(event(audit.omitted)))) + 1;
+        assert.ok(size <= limit && size + next > limit, `${size} + ${next} against ${limit}`);
+        assert.equal(audit.omitted + audit.events.length, 300); assert.equal(audit.events.at(-1).seq, '300');
+    });
+    await scenario('a log that fits is complete: no omitted mark, also under the newest-events option', async () => {
+        const { audit } = await supabase.exportTenant(longLog(400), SOURCE, { newestAuditOnly: true, maxAuditEvents: 400 });
+        assert.equal(audit.events.length, 400); assert.ok(!('omitted' in audit));
+    });
+    for (const omitted of [0, -1, 1.5, '3', null]) await scenario('an omitted mark that is not a positive count is refused: ' + JSON.stringify(omitted), () => {
+        const input = archive(); input.audit.omitted = omitted;
+        const result = dryRun(input, ['--skip-invalid', '--apply', '--replace']);
+        assert.notEqual(result.status, 0); assert.match(result.stderr, /audit archive envelope/i);
+    });
+    await scenario('the import reads from the target only the audit events its archive names, however long the target log is', async () => {
+        const wanted = new Set([event(7).event_id, event(1300).event_id, event(9999).event_id]);
+        const { audit } = await supabase.exportTenant(longLog(1450), SOURCE, { auditIds: wanted, maxAuditEvents: 3 });
+        assert.deepEqual(audit.events, [event(7), event(1300)]); assert.ok(!('omitted' in audit));
+        const source = fs.readFileSync(cli, 'utf8');
+        assert.doesNotMatch(source, /exportTenant\(client, meta\.id, \{ auditOnly \}\)/);
+    });
     await scenario('oversized imported event arrays fail before digest serialization', () => {
         let inspected = 0;
         const poison = { get value() { inspected++; throw new Error('serialized oversized input'); } };
@@ -181,15 +221,13 @@ async function unitScenarios() {
         assert.equal(input.manifest.audit_only, true);
         assert.equal(dryRun(input).status, 0);
     });
-    await scenario('oversized backup keeps the previous published file and creates no partial archive', async () => {
+    await scenario('the nightly backup of a shop with a log above 160 MiB is still written: every document, the newest events, one clear line', async () => {
         const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'zoe-audit-capacity-'));
+        const real = console.log, lines = [];
         try {
             const key = 'sb_secret_' + crypto.randomBytes(24).toString('hex');
             fs.writeFileSync(path.join(dir, 'secret.key'), key, { mode: 0o600 });
-            const folder = path.join(dir, 'backups/audit', SOURCE); fs.mkdirSync(folder, { recursive: true, mode: 0o700 });
-            const previous = zlib.gzipSync(JSON.stringify({ format: 'zoe-supabase-tenant', version: 1, manifest: {}, data: DOCS }));
-            fs.writeFileSync(path.join(folder, 'previous.json.gz'), previous, { mode: 0o600 });
-            let auditPages = 0;
+            const total = 1500, sample = 'x'.repeat(120000);
             const fetchImpl = async (url, init) => {
                 const fn = url.split('/').pop(), args = JSON.parse(init.body);
                 let result;
@@ -197,19 +235,47 @@ async function unitScenarios() {
                 else if (fn === 'zoe_admin_audit_tenants') result = { tenants: [SOURCE], more: false, next: null };
                 else if (fn === 'zoe_admin_export') result = { rows: [{ r: 'zoew_barcode_registry', k: 'PARCEL_A', v: true, s: 1 }], head: 1, tombstones_after: 0, more: false };
                 else if (fn === 'zoe_admin_audit_export') {
-                    auditPages++;
-                    const start = Number(args.p_after), rows = Array.from({ length: args.p_limit }, (_unused, index) => {
-                        const row = event(start + index + 1); row.after_value.sample = ['x'.repeat(8192)]; return row;
+                    const start = Number(args.p_after), rows = Array.from({ length: Math.min(17, total - start) }, (_unused, index) => {
+                        const row = event(start + index + 1); row.after_value.sample = [sample]; return row;
                     });
-                    result = { v: 1, tenant: SOURCE, through: '1000000000', rows, more: true, next: String(start + rows.length) };
+                    const last = start + rows.length >= total;
+                    result = { v: 1, tenant: SOURCE, through: String(total), rows, more: !last, next: last ? null : String(start + rows.length) };
                 } else throw new Error('Unexpected capacity fixture RPC');
+                return { ok: true, status: 200, headers: { get: () => null }, text: async () => JSON.stringify(result) };
+            };
+            console.log = line => lines.push(String(line));
+            const result = await require(path.join(ROOT, 'tools/firebase-backup/backup.js')).backupSupabase({ name: 'audit', url: 'https://synthetic.supabase.co', secretKeyPath: 'secret.key' }, {
+                backupRoot: path.join(dir, 'backups'), configDir: dir, keepCount: 1, network: { timeoutMs: 1000, retryCount: 0, retryDelayMs: 0 }
+            }, { fetchImpl });
+            console.log = real;
+            assert.deepEqual(result.failed, []); assert.equal(result.files.length, 1);
+            const saved = JSON.parse(zlib.gunzipSync(fs.readFileSync(result.files[0])).toString('utf8'));
+            supabase.validateArchive(saved);
+            assert.deepEqual(saved.data, DOCS); assert.equal(saved.audit.events.at(-1).seq, String(total));
+            assert.ok(saved.audit.omitted > 0); assert.equal(saved.audit.omitted + saved.audit.events.length, total);
+            assert.deepEqual(lines, [`[NOTE] audit: tenant ${SOURCE}: the audit log is longer than one archive; ${saved.audit.omitted} older event(s) are not in this backup.`]);
+        } finally { console.log = real; fs.rmSync(dir, { recursive: true, force: true }); }
+    });
+    await scenario('a failed audit read keeps the previous published file and creates no partial archive', async () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'zoe-audit-failure-'));
+        try {
+            const key = 'sb_secret_' + crypto.randomBytes(24).toString('hex');
+            fs.writeFileSync(path.join(dir, 'secret.key'), key, { mode: 0o600 });
+            const folder = path.join(dir, 'backups/audit', SOURCE); fs.mkdirSync(folder, { recursive: true, mode: 0o700 });
+            const previous = zlib.gzipSync(JSON.stringify({ format: 'zoe-supabase-tenant', version: 1, manifest: {}, data: DOCS }));
+            fs.writeFileSync(path.join(folder, 'previous.json.gz'), previous, { mode: 0o600 });
+            const fetchImpl = async url => {
+                const fn = url.split('/').pop();
+                const result = fn === 'zoe_admin_tenants' ? { tenants: [{ id: SOURCE }], more: false }
+                    : fn === 'zoe_admin_audit_tenants' ? { tenants: [SOURCE], more: false, next: null }
+                        : fn === 'zoe_admin_export' ? { rows: [{ r: 'zoew_barcode_registry', k: 'PARCEL_A', v: true, s: 1 }], head: 1, tombstones_after: 0, more: false }
+                            : { v: 1, tenant: SOURCE, through: '2', rows: [{ ...event(1), schema_version: 2 }], more: false, next: null };
                 return { ok: true, status: 200, headers: { get: () => null }, text: async () => JSON.stringify(result) };
             };
             const result = await require(path.join(ROOT, 'tools/firebase-backup/backup.js')).backupSupabase({ name: 'audit', url: 'https://synthetic.supabase.co', secretKeyPath: 'secret.key' }, {
                 backupRoot: path.join(dir, 'backups'), configDir: dir, keepCount: 1, network: { timeoutMs: 1000, retryCount: 0, retryDelayMs: 0 }
             }, { fetchImpl });
             assert.deepEqual(result.files, []); assert.equal(result.failed.length, 1);
-            assert.match(result.failed[0], /aggregate byte budget/i); assert.ok(auditPages > 1);
             assert.deepEqual(fs.readdirSync(folder), ['previous.json.gz']);
             assert.ok(fs.readFileSync(path.join(folder, 'previous.json.gz')).equals(previous));
         } finally { fs.rmSync(dir, { recursive: true, force: true }); }
@@ -418,7 +484,7 @@ async function mutationScenarios() {
             const target = path.join(dir, 'tools/firebase-backup/supabase.js');
             const source = fs.readFileSync(target, 'utf8');
             const from = fault === 'drop-events' ? '        audit\n    };\n}\n\nfunction isArchive'
-                : fault === 'ignore-event-budget' ? 'if (events.length >= limits.events)'
+                : fault === 'ignore-event-budget' ? 'if (events.length >= limits.events && !opts.newestAuditOnly)'
                     : "if (Object.prototype.hasOwnProperty.call(value, 'audit') || Object.prototype.hasOwnProperty.call(value.manifest, 'audit'))";
             const to = fault === 'drop-events' ? '        audit: { ...audit, events: [] }\n    };\n}\n\nfunction isArchive' : 'if (false)';
             assert.equal(source.split(from).length - 1, 1);
@@ -436,7 +502,7 @@ async function main() {
     await unitScenarios();
     const unitOnly = process.argv.includes('--unit');
     if (!unitOnly) { await integrationScenarios(); await mutationScenarios(); }
-    const minimum = unitOnly ? 26 : 40;
+    const minimum = unitOnly ? 36 : 50;
     if (passed + failed < minimum) throw new Error('Archive assertion scenarios did not reach their required coverage floor.');
     console.log((unitOnly ? failed ? 'FAIL UNIT DIAGNOSTIC; PostgreSQL not run: ' : 'PARTIAL PASS (unit diagnostic only; PostgreSQL not run): ' : 'FULL ARCHIVE VERIFICATION: ') + passed + ' pass, ' + failed + ' fail.');
     console.log('ARCHIVE ELAPSED: ' + ((Date.now() - STARTED) / 1000).toFixed(1) + ' seconds.');

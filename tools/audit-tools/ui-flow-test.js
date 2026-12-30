@@ -421,56 +421,6 @@ function seedData() {
 
         // ឧបករណ៍ផ្សេងបិទបញ្ជី ខណៈយើងស្កេនកញ្ចប់ថ្មីចូលបញ្ជីដដែល
         if (app === 'ZoeW') {
-            await page.evaluate((dk) => {
-                window.__fakeStore.zoew_scan_history_cod_dod.id_5000_fff = {
-                    id: 'id_5000_fff', phone: '0655444333', scanDate: dk, createdAt: Date.now() - 150,
-                    cod: 8, dod: 0, price: 8, count: 1, barcode: 'GG1', time: '15:00', isClosed: false,
-                    barcodes: [{ code: 'GG1', time: '15:00', cod: 8, dod: 0, locker: 'F1', isClosed: false, isDeducted: false, isFromDeletion: false, createdAt: Date.now() - 150 }]
-                };
-                window.__fireAll();
-            }, seed._dateKey);
-            await page.waitForTimeout(300);
-            // បិទវាតាមផ្លូវធម្មតា ➜ ស្ថិតិកើន
-            await page.evaluate(() => window.toggleCloseStatus('id_5000_fff'));
-            await page.waitForTimeout(500);
-            const pickClosed = await page.evaluate((dk) => JSON.parse(JSON.stringify(window.__fakeStore.zoew_daily_pickup_cod_dod[dk])), seed._dateKey);
-            // ធ្វើឲ្យច្បាប់ចម្លងក្នុងសតិយឺត (ដូចជា listener មិនទាន់មកដល់) រួចស្កេនកញ្ចប់ថ្មី
-            await page.evaluate(() => {
-                const local = scanHistory.find((i) => i.id === 'id_5000_fff');
-                if (local) { local.isClosed = false; local.barcodes.forEach((b) => { b.isClosed = false; }); }
-            });
-            await page.evaluate(() => {
-                const prepared = window.preparePendingScan('GG2', 4, 0, Date.now(), 'legacy-compatibility', 1);
-                return window.addOrUpdateEntry('GG2', '0655444333', 4, 0, 'F2', prepared.record.createdAt, 0, prepared);
-            });
-            await page.waitForTimeout(700);
-            const after = await page.evaluate((dk) => ({
-                serverClosed: window.__fakeStore.zoew_scan_history_cod_dod.id_5000_fff.isClosed,
-                n: window.__fakeStore.zoew_scan_history_cod_dod.id_5000_fff.barcodes.length,
-                added: window.__fakeStore.zoew_scan_history_cod_dod.id_5000_fff.barcodes.find((barcode) => barcode.code === 'GG2'),
-                pick: JSON.parse(JSON.stringify(window.__fakeStore.zoew_daily_pickup_cod_dod[dk]))
-            }), seed._dateKey);
-            const phoneKey = '0655444333';
-            const stillCounted = after.pick.pickedUpPhones && after.pick.pickedUpPhones[phoneKey];
-            check(after.serverClosed === false && after.n === 2, 'ZoeW v1 ដែលទទួលយករួច: ស្កេនកញ្ចប់ថ្មី ➜ បញ្ជីបើកវិញ និងមាន ២ កញ្ចប់', JSON.stringify(after));
-            check(after.added && after.added.cod === 4 && after.added.dod === 0 && after.added.locker === 'F2',
-                'ZoeW: កញ្ចប់ថ្មីរក្សា COD/DOD និង Locker តាមអាគុយម៉ង់ពិត', JSON.stringify(after.added));
-            // ⛔ **ប្តូរដោយចេតនាក្នុងកំណែ 2.19.4។** ការ merge ស្កេនបើក item តែ
-            // **មិនប្តូរស្ថានភាព barcode ណាមួយ** — GG1 នៅបិទដដែល។ តាមមូលដ្ឋាន
-            // តែមួយ (barcode បិទ) អតិថិជននោះ **នៅតែជាអតិថិជនដែលយករួច** ព្រោះ
-            // `packagesPickedUp` ក៏នៅរាប់ GG1 ដដែល។ អះអាងចាស់ដកអតិថិជនចេញ
-            // ដោយ**មិនដកកញ្ចប់** ➜ វាចាក់សោការឃ្លាតគ្នាទុកជាឥរិយាបថត្រឹមត្រូវ។
-            const netSum = Object.values(after.pick.pickedUpPhones || {}).reduce((a, b) => a + (parseFloat(b) || 0), 0);
-            check(!!stillCounted,
-                'ZoeW: ការ merge ស្កេនមិនប្តូរ barcode ➜ អតិថិជននៅរាប់ដដែល',
-                'pickedUpPhones=' + JSON.stringify(after.pick.pickedUpPhones) + ' (មុនស្កេន ' + JSON.stringify(pickClosed.pickedUpPhones) + ')');
-            check(netSum === (parseFloat(after.pick.packagesPickedUp) || 0),
-                '⛔ ZoeW: អថេរ ➜ ផលបូក ref === ចំនួនកញ្ចប់ (គ្មានការឃ្លាតគ្នា)',
-                'refSum=' + netSum + ' packages=' + after.pick.packagesPickedUp);
-        }
-
-
-        if (app === 'ZoeW') {
             const outcome = await page.evaluate(async (dk) => {
                 const h = 'zoew_scan_history_cod_dod', d = 'zoew_daily_revenue_cod_dod', m = 'zoew_monthly_revenue_cod_dod', p = 'zoew_daily_pickup_cod_dod';
                 const store = window.__fakeStore, id = 'id_v2_closed_race', phone = '0666666666';

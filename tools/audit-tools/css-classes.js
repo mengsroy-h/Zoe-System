@@ -15,12 +15,7 @@ const IGNORE = new Set([
 // ទិសបញ្ច្រាស ៖ class ដែលមានច្បាប់ CSS តែគ្មាន markup/កូដណាដាក់វា = CSS ស្លាប់ (សល់ក្រោយដកមុខងារ)។
 // ⛔ ធាតុនីមួយៗត្រូវមានហេតុផល ៖ ច្បាប់ស្លាប់ក្នុង `src/styles/app.css` ជាប់សោ forbidden-zone (`forbidden-zone-lock.test.ts`) ➜ ដកបានតែតាមសំណើម្ចាស់ + ឧបករណ៍ពិត។
 const DEAD_ALLOWED = {
-    ZoeW: {
-        'recently-deleted-btn': 'app.css ជាប់សោ forbidden-zone (ប៊ូតុងធុងសំរាមរចនាចាស់)',
-        'manual-adjust-btn': 'app.css ជាប់សោ forbidden-zone (ប៊ូតុងកែទឹកប្រាក់រចនាចាស់)',
-        'security-btn': 'app.css ជាប់សោ forbidden-zone (ប៊ូតុងសុវត្ថិភាពរចនាចាស់)',
-        'btn-view-list': 'app.css ជាប់សោ forbidden-zone (ប៊ូតុងមើលបញ្ជីរចនាចាស់)'
-    },
+    ZoeW: {},
     ZoeKeyGen: {}
 };
 

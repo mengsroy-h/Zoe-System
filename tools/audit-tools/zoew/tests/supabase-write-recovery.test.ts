@@ -80,7 +80,7 @@ async function boot(options: Options = {}) {
             done.set(args.p_op_id, answer);
             return answer;
         }
-    } as any, hooks as any, { pollFallbackMs: 600000, rpcTimeoutMs: 600000, retryStepsMs: [RETRY], ledgerCompanion: rules, writeJournal: journal,
+    } as any, hooks as any, { pollFallbackMs: 600000, rpcTimeoutMs: 600000, retryStepsMs: [RETRY], ledgerJournal: rules, writeJournal: journal,
         registryPurge: { intent: boundedRegistryPurgeIntent, hash: registryPurgeBindingHash } } as any);
     databases.push(db);
     db.setTenantTopic('zoe:A');

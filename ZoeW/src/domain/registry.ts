@@ -3,7 +3,6 @@ import { dataState, firebaseState } from '../core/state';
 import { REGISTRY_RELEASE_QUEUE_MAX, REGISTRY_RELEASE_RETRY_MAX, pendingRegistryReleases } from '../core/clock';
 import { DB_LISTENER_KEY_DELETED, DB_LISTENER_KEY_HISTORY } from '../core/text';
 import { dbOp, retryAsync } from '../services/network';
-import { settlePendingScanClaim } from '../services/scan-pending';
 import { cancelScanOperation, claimScanOperation } from '../services/scan-operation';
 import { barcodeRegistryKey } from './barcode-key';
 import type { PendingScanHandle } from '../services/scan-pending';
@@ -21,23 +20,8 @@ export function isBarcodeAlreadyUsed(code: unknown) {
     return dataState.scanHistory.some(matchesCode) || dataState.deletedItems.some(matchesCode);
 }
 
-export async function claimBarcodeInRegistry(code: string, scanEvidence?: PendingScanHandle | null) {
-    if (scanEvidence?.record?.v === 2) return claimScanOperation(scanEvidence, code);
-    const operationDb = firebaseState.db;
-    const operationAuth = firebaseState.authGeneration;
-    const key = barcodeRegistryKey(code);
-    if (!firebaseState.db || !firebaseState.fb || !key) return 'unknown';
-    try {
-        const result = await firebaseState.fb.runTransaction(firebaseState.fb.ref(firebaseState.db, `zoew_barcode_registry/${key}`), (current) => {
-            if (current === null) return true;
-            return;
-        });
-        if (operationDb !== firebaseState.db || operationAuth !== firebaseState.authGeneration) return 'unknown';
-        if (!result || !result.committed) return 'taken';
-        return result.txOutcome === 'applied' && result.txProven !== true ? 'unknown' : 'claimed';
-    } catch (e) {
-        return 'unknown';
-    }
+export function claimBarcodeInRegistry(code: string, scanEvidence: PendingScanHandle) {
+    return claimScanOperation(scanEvidence, code);
 }
 
 export function collectItemBarcodes(item: ParcelRow | null | undefined) {
@@ -82,21 +66,14 @@ export function releaseRegistryKeys(keys: readonly string[]): Promise<boolean> {
     });
 }
 
-export function releaseLateBarcodeClaim(claimPromise: Promise<unknown> | null | undefined, code: string, scanEvidence?: PendingScanHandle | null) {
-    if (!claimPromise || typeof claimPromise.then !== 'function') return false;
+export function releaseLateBarcodeClaim(claimPromise: Promise<unknown>, code: string, scanEvidence: PendingScanHandle) {
     const operationDb = firebaseState.db;
     const operationAuth = firebaseState.authGeneration;
-    const captured = scanEvidence && { ...scanEvidence, record: Object.freeze({ ...scanEvidence.record }) };
-    claimPromise.then((lateClaim) => {
+    const captured = { ...scanEvidence, record: Object.freeze({ ...scanEvidence.record }) };
+    claimPromise.then(() => {
         if (operationDb !== firebaseState.db || operationAuth !== firebaseState.authGeneration) return;
-        if (captured) {
-            if (captured.record.barcode === code) {
-                if (captured.record.v === 2) cancelScanOperation(captured);
-                else settlePendingScanClaim(captured, lateClaim, () => releaseBarcodesInRegistry([code]));
-            }
-        } else if (lateClaim === 'claimed') releaseBarcodesInRegistry([code]);
+        if (captured.record.barcode === code) cancelScanOperation(captured);
     }, quietly('registry'));
-    return true;
 }
 
 export function releaseBarcodesInRegistry(codes: readonly unknown[] | null | undefined): Promise<boolean> {

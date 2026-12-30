@@ -75,7 +75,6 @@ const OLD_LONG: Record<string, string> = {
     'features/auto-lookup.ts › attemptAutoLookup': 'តំបន់ ZTO ចាក់សោ (`zto-lock`)',
     'features/barcode-ops.ts › applyBarcodeCloseChange': 'បិទ/បើក barcode មួយ',
     'features/entry-ops.ts › toggleCloseStatus': 'បិទ/បើកកញ្ចប់ទាំងមូល',
-    'features/scan-action.ts › addOrUpdateEntry': 'រក្សាទុកការស្កេន',
     'features/scan-queue.ts › importScanQueue': 'បញ្ចូលជួរស្កេន',
     'features/zto-list-sync.ts › fetchZtoPalmListAllPages': 'តំបន់ ZTO ចាក់សោ (`zto-lock`)',
     'features/zto-list-sync.ts › importZtoListRows': 'តំបន់ ZTO ចាក់សោ (`zto-lock`)',
@@ -495,7 +494,7 @@ describe('ទិសផ្ទុយ ៖ បំពានច្បាប់លើ�
     it.each([
         ['domain/new.ts', "import { showToast } from '../core/app-calls';\n", ['src/domain/new.ts:1 showToast']],
         ['domain/sub/new.ts', "import { showToast as say } from '../../core/app-calls';\nsay('x');\n", ['src/domain/sub/new.ts:1 showToast']],
-        ['domain/new.ts', "import * as calls from '../core/app-calls';\ncalls.reannounceOrShowToast('x');\n", ['src/domain/new.ts:2 reannounceOrShowToast']],
+        ['domain/new.ts', "import * as toast from '../ui/toast';\ntoast.reannounceOrShowToast('x');\n", ['src/domain/new.ts:2 reannounceOrShowToast']],
         ['services/price-operation.ts', "window.alert('x');\n", ['src/services/price-operation.ts:1 alert']],
         ['services/history-write.ts', "import { showToast } from '../core/app-calls';\nshowToast('x');\n", []]
     ])('ច្បាប់ ៦ ៖ %s ហៅ toast ➜ ក្រហម (សេវាទូទៅមិនជាប់)', (rel, source, found) => {

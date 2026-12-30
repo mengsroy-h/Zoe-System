@@ -22,4 +22,4 @@ export type MoneyOutcome =
     | { kind: 'cleanup-resumed'; count: number }
     | { kind: 'adjustment-refused'; day: string; cod: number; dod: number; count: number }
     | { kind: 'scans-await-collected' | 'scans-unconfirmed'; count: number; codes: readonly (string | undefined)[] }
-    | { kind: 'price-resumed' | 'price-not-resumed' | 'scan-refunding' | 'scan-refunded' | 'scan-cancelled' | 'scan-proof-expired'; code: string | undefined };
+    | { kind: 'price-resumed' | 'price-not-resumed' | 'scan-cancelled' | 'scan-proof-expired'; code: string | undefined };

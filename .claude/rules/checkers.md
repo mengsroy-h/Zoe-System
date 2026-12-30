@@ -201,7 +201,7 @@ Allowlists (`ACCEPTED` / `EXPECTED_DIVERGENT` / `IGNORE`) need a written reason 
 - Browser checkers block the network, so Google Fonts never arrive ➜ the machine itself must carry the fonts named by `webFontCss`
   (`prepare-audit-cache.sh fonts`: CI step · Runbook step 0); without them sizes, wrapping and keyboard overlap are measured on a fallback font customers never see ➜ `layout-check` (fails under STRICT, prints NOTE elsewhere).
 - Read store state as `window.<field>` only in the audit build after `waitAuditBridge()`.
-- ⛔ `src/services/supabase-*.ts` never import `domain/**` or `ui/**`: Vite reassigns the `supabase-backend` chunk's closure, the audit text view's module order changes and slice-based checkers (`clear-history-claim-test`) read another module's constants ➜ hand helpers to the adapter through `supabaseEnv()` (`ledgerCompanion`).
+- ⛔ `src/services/supabase-*.ts` never import `domain/**` or `ui/**`: Vite reassigns the `supabase-backend` chunk's closure, the audit text view's module order changes and slice-based checkers (`clear-history-claim-test`) read another module's constants ➜ hand helpers to the adapter through `supabaseEnv()` (`ledgerJournal`).
 - ⛔ In TS sources never declare a local named like a store field (`const fb = firebaseState.fb;` becomes `const fb = fb;`
   in the text view) — `build-audit.mjs` refuses it. The view starts with `\n`.
 - The fake SDK supports `fb.increment()` and should enforce real `.validate`.
@@ -215,7 +215,11 @@ Allowlists (`ACCEPTED` / `EXPECTED_DIVERGENT` / `IGNORE`) need a written reason 
   (`completeSandbox()` in `app-sandbox.cjs`) and the real browser object (`location` · response `headers` · `crypto.randomUUID`), never an empty
   stub that only silences it.
 - **Random working days** (`zoew/tests/helpers/random-days.ts`): several phones · both backends · cut network · killed app. The judge re-adds money,
-  counts, places and screens from raw rows and never calls app code ⛔ keep it that way. Longer runs: `RANDOM_DAYS=<n> RANDOM_DAYS_FROM=<seed>`.
+  counts, places and screens from raw rows and never calls app code ⛔ keep it that way. CI runs day 1 and two days
+  derived from a hash of `ZoeW/src` (new code ➜ new days · same code ➜ same result ⛔ never a seed from the clock or the run number). Longer
+  runs: `RANDOM_DAYS=<n> RANDOM_DAYS_FROM=<seed>`.
+- Real `webcrypto` runs off the event loop ➜ a test that counts turns fails on a busy machine ➜ count the pending calls and wait for zero
+  (`lookup-late-answer-busy.test.ts` `flush()`).
 - `vm` sandboxes need `setTimeout`: use `(fn, ms) => ms >= 10000 ? setTimeout(fn, ms) : (fn(), 0)`; `Date` must be a real
   constructor.
 - A throwing `extractConst()` makes `|| fallback` useless.

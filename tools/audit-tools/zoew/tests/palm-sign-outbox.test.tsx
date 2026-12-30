@@ -501,6 +501,34 @@ it('auto-close ពិត៖ Server ស្នើ bind រូប ➜ ផ្ទៀ�
     expect(fixture.writes).toEqual([]); expect(closes()).toEqual([]);
 });
 
+/** ⛔ Server ឆ្លើយ «ផ្ញើរូប» ដោយដាក់ឈ្មោះកញ្ចប់ផ្សេង ➜ រូបរបស់កញ្ចប់នេះមិនត្រូវចេញពីទូរស័ព្ទ (ច្រកទាំង ៣ ដែលផ្ញើរូប)។ */
+it.each([['auto-close', { barcode: 'ZT900000009' }], ['auto-close', { requestId: 'other-request' }], ['queue', { barcode: 'ZT900000009' }], ['recover', { barcode: 'ZT900000009' }], ['recover', { requestId: 'other-request' }]] as const)(
+    'Server ស្នើ bind រូបសម្រាប់កញ្ចប់ផ្សេង (%s · %o) ➜ មិនផ្ញើរូប · រូបនៅរក្សាទុក', async (way, other) => {
+        const wrong = (body: any) => reply({ code: 'ZTO_PALM_SIGN_PHOTO_BIND_REQUIRED', barcode: body.barcode, requestId: body.requestId, uncertain: true, ...other }, 409);
+        const status = (body: any) => reply({ success: true, stage: 'status', barcode: body.barcode, ztoClosed: false });
+        let id: string, photo: string;
+        if (way === 'auto-close') {
+            const fixture = await autoTrashQueued(false);
+            id = fixture.original.row.id; photo = fixture.original.job.photo;
+            network = async (body) => body.stage === 'status' ? status(body) : wrong(body);
+            fixture.online.mockReturnValue(true); await runPalmSignOutbox(); await outboxFinished();
+        } else {
+            const online = await queuedWithPolicy(way === 'queue'), value = (await jobs())[0];
+            id = value.row.id; photo = value.job.photo;
+            if (way === 'queue') {
+                const row = await sealSignJob(value.row.owner, key, { ...value.job, phase: 'checking' });
+                disk.rows.set(row.id, row); sentReceipts.add(value.job.code + '|' + value.job.requestId);
+            } else { await actOnQueuedSign(id, 'archive' as any); reservationFixtures = false; }
+            network = async (body) => body.stage === 'status' ? status(body) : wrong(body);
+            online.mockReturnValue(true);
+            if (way === 'queue') { await runPalmSignOutbox(); await outboxFinished(); } else await actOnQueuedSign(id, 'recover' as any);
+        }
+        expect(bodies('receipt-status').length, 'បានសួរ Server ពិត').toBeGreaterThan(0);
+        expect(requests.filter((body) => body.photo)).toEqual([]);
+        expect((await jobs()).find((value) => value.row.id === id)?.job.photo).toBe(photo);
+        expect(closes()).toEqual([]);
+    });
+
 it.each(['photo', 'wrong-hash', 'wrong-request', 'unsigned', 'restore-claim', 'restore-target', 'trash-vanished', 'database', 'cas', 'auth'])('auto-close ពិត៖ %s មិនលុបរូប ឬ replay សំណើចាស់', async kind => {
     const fixture = await autoTrashQueued(true);
     if (kind === 'restore-claim') fixture.state.zoew_recently_deleted_cod_dod[fixture.trash.id].restoreClaim = { token: 'other-device' };

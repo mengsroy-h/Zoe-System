@@ -1,60 +1,18 @@
-// ⛔ ថ្នាក់កំហុស៖ **ការដកវិញបន្ទាប់ពីការអនុវត្តដែល *មិនដែលចុះដល់ server*
+// ⛔ ថ្នាក់កំហុស៖ **ការសរសេរ ledger ដែល *មិនដែលចុះដល់ server* តែសតិ (ឬលេខដែលប្រាប់អ្នកហៅ) រាប់ថាចុះ
 //         ➜ ចំណូលកើតឡើងពីអាកាសធាតុ។**
 //
-// 🔴 **កំហុសលុយពិត** (វាស់ 2026-09-06)។ រាល់ផ្លូវលុយសរសេរតាមគំរូ
-// «អនុវត្តជាមុន ➜ ដកវិញពេលបរាជ័យ» ៖
-//
-//   deductionApplied = addRevenueToDailyAndMonthlyRecord(d, -4, 0, -1);
-//   ...ការសរសេរធុងសំរាមធ្លាក់...
-//   revertRevenueLedgerDelta(deductionApplied);
-//
-// `revertLedgerBucketOnServer()` សម្រេចថាត្រូវដកប៉ុន្មាន ដោយ ៖
-//
-//   const d = serverApplied || memoryApplied;
-//
-// ⛔ តែ `serverApplied === null` **មានន័យថា server មិនបានអនុវត្តអ្វីសោះ** ៖
-// transaction បដិសេធ (`permission_denied` · បណ្តាញដាច់) ឬ `committed: false`។
-// ការធ្លាក់ចុះទៅ `memoryApplied` ក្នុងករណីនោះ **ដកលេខដែលមិនដែលត្រូវបូក**។
-//
-// លំដាប់ដែលវាស់បាន (បណ្តាញដាច់ **មួយភ្លែត** — មិនមែនដាច់ជាប់) ៖
-//
-//   | ជំហាន | អ្វីកើតឡើង | server |
-//   |---|---|---|
-//   | មុន | ថ្ងៃមាន $10.00 · ២ កញ្ចប់ | 10.00 / 2 |
-//   | ដក barcode $4 | ការសរសេរ ledger **បដិសេធ** (បណ្តាញដាច់មួយភ្លែត) | **10.00 / 2** |
-//   | ការសរសេរធុងសំរាមធ្លាក់ | ➜ `revertRevenueLedgerDelta()` | |
-//   | ដកវិញ `-(-4) = +4` | បណ្តាញត្រឡប់មកវិញ ➜ **ជោគជ័យ** | 🔴 **14.00 / 3** |
-//
-// ➜ **$4.00 និងកញ្ចប់ ១ កើតឡើងដោយគ្មានកញ្ចប់ណាមួយ** ។
-//
-// ⚠️ **ហេតុអ្វី checker ១៣៣ បៃតងទាំងអស់** ៖ សេណារីយ៉ូ «ដកវិញ» ទាំងអស់
-// (`ledger-clamp-symmetry` ៖ cross-zero · away-from-zero · add-then-revert ·
-// deep-clamp · memory-diverged; និង `emu/ledger-revert-emu-test` ដដែល)
-// ចាប់ផ្តើមពី **ការអនុវត្តដែលជោគជ័យ**។ គ្មានឯកសារណាដាក់ការអនុវត្តក្នុង
-// **របៀបបរាជ័យ** មុនកេះផ្លូវដកវិញសោះ។ នេះជា **សំណួរទី ៩** របស់ `CLAUDE.md`
-// («តើ checker ដាក់ dependency ក្នុង *របៀបបរាជ័យ* ណា?») ៖ របៀប «បដិសេធ»
-// ត្រូវបានសាកលើ *ការអនុវត្ត* រួចហើយ តែមិនដែលសាកជាមួយ *ការដកវិញ* ទេ។
-//
-// ⛔ ជាន់ទី ២ នៃថ្នាក់ដដែល ៖ **ការដកវិញក្នុងសតិត្រូវរត់តែម្តង**។
-// `commitDailyRevenueDelta().catch()` ដក memory ត្រឡប់រួចហើយ ➜ ការដកវិញ
-// របស់អ្នកហៅ ដកម្តងទៀត ➜ សតិ **ឡើងខ្ពស់ជាងមុន** ខណៈ server នៅដដែល។
-//
-// ⛔ ជាន់ទី ៣ ៖ **`correctRevenueLedgerToActual()` ដើរតាមមូលដ្ឋានដដែល** —
-// ការកែតម្រូវទៅតម្លៃពិត គិតធៀបនឹង delta ដែល *សតិ* អនុវត្ត ➜ ពេលការសរសេរ
-// ledger ធ្លាក់ តែ transaction ប្រវត្តិជោគជ័យ ការកែតម្រូវសរសេរលេខខុសចូល server។
+// 🔴 **កំហុសលុយពិត** (វាស់ 2026-09-06) ៖ ផ្លូវលុយអនុវត្តក្នុងសតិជាមុន ហើយដកវិញពេលបរាជ័យ។ `null` ពី server
+// (`permission_denied` · បណ្តាញដាច់ · `committed: false`) មានន័យថា **server មិនបានអនុវត្តអ្វីសោះ** — ការជឿលេខក្នុងសតិ
+// ជំនួស ធ្វើឲ្យ $4.00 និងកញ្ចប់ ១ កើតឡើងដោយគ្មានកញ្ចប់ណាមួយ។ អ្នកហៅដែលនៅសល់ ៖ «កែទឹកប្រាក់/កញ្ចប់» (stats-modals)។
 //
 // ច្បាប់ដែលឯកសារនេះចាក់សោ៖
-//   ១. ការដកវិញលើ server ត្រូវដក **តែ delta ដែល server ត្រឡប់មកពិត** —
-//      `null` (បដិសេធ · `committed:false`) មានន័យថា **គ្មានអ្វីត្រូវដក**។
-//   ២. ការដកវិញក្នុងសតិត្រូវ **idempotent** ៖ ផ្លូវ `catch` របស់ commit
-//      និងផ្លូវដកវិញរបស់អ្នកហៅ មិនត្រូវដកទ្វេដង (ទាំង ២ លំដាប់)។
-//   ៣. ⛔ **ទិសផ្ទុយ** ៖ ការអនុវត្តដែល **ជោគជ័យ** ➜ ការដកវិញត្រូវនៅតែ
-//      ត្រឡប់ server និងសតិមកតម្លៃដើម **ពិតប្រាកដ** (ការកែមិនត្រូវត្រឹមតែ
-//      «បិទការដកវិញ» ចោល)។
-//   ៤. ⛔ ករណី **គ្មាន `dbRef`** ៖ គ្មាន server សោះ ➜ សតិត្រូវនៅតែដកវិញ។
-//   ៥. `correctRevenueLedgerToActual()` ត្រូវសរសេរ delta ដែលខ្វះទៅ server
+//   ១. លេខដែល server ប្រាប់ថាអនុវត្ត ត្រូវជា **អ្វីដែលអនុវត្តពិត** (ក្រោយ clamp) ➜ ការសរសេរទិសផ្ទុយដោយលេខនោះ
+//      ត្រឡប់ server និងសតិមកតម្លៃដើម **ពិតប្រាកដ**។
+//   ២. ការអនុវត្តបដិសេធ ឬ `committed:false` ➜ server ដដែល ហើយសតិត្រឡប់មកតម្លៃដើម **ម្តងគត់** (ទាំងថ្ងៃ ទាំងខែ)។
+//   ៣. ⛔ ករណី **គ្មាន `dbRef`** ៖ គ្មាន server សោះ ➜ សតិត្រូវនៅតែដកវិញ។
+//   ៤. `correctRevenueLedgerToActual()` ត្រូវសរសេរ delta ដែលខ្វះទៅ server
 //      ពេល business record ជោគជ័យ តែការអនុវត្ត ledger ដើមមិនចុះដល់ server។
-//   ៦. រាល់ផ្លូវដែលរក្សា business record បានជោគជ័យ (ស្កេន · ដក · ផុត ៧ ថ្ងៃ)
+//   ៥. រាល់ផ្លូវដែលរក្សា business record បានជោគជ័យ (ស្កេន · ដក · ផុត ៧ ថ្ងៃ)
 //      និង manual adjustment ត្រូវកេះការកែតម្រូវនេះ មិនមែនមាន helper តែគ្មានអ្នកហៅ។
 const path = require('path');
 const vm = require('vm');
@@ -93,11 +51,12 @@ console.log('\n=== ០. ជាន់អប្បបរមា (checker នេះ�
 ok('ZoeW/src/** មិនទទេ (>= 4000 បន្ទាត់)', SRC.split('\n').length >= 4000, SRC.split('\n').length);
 
 const REQUIRED_FNS = [
+    'finalizeScanOperation',
     'ledgerNumber', 'ledgerAppliedDelta', 'ledgerDeltaWithClamp', 'revertLedgerRecordInMemory',
-    'applyLedgerBucketDelta', 'commitRevenueBucketDelta', 'ledgerZeroDelta', 'ledgerRejectionVerdict', 'ledgerMarkUnknown', 'ledgerServerVerdict', 'ledgerMemoryCompensationClaimed', 'alignMonthlyLedgerToDaily', 'revertLedgerBucketOnServer',
-    'revertRevenueLedgerDelta', 'correctRevenueLedgerToActual', 'addRevenueToDailyAndMonthlyRecord',
+    'applyLedgerBucketDelta', 'commitRevenueBucketDelta', 'ledgerZeroDelta', 'ledgerRejectionVerdict', 'ledgerMarkUnknown', 'ledgerServerVerdict', 'alignMonthlyLedgerToDaily',
+    'correctRevenueLedgerToActual', 'addRevenueToDailyAndMonthlyRecord',
     'runLedgerTransaction', 'ledgerDedOf', 'ledgerDedValue', 'ledgerCarryDed', 'ledgerLatestMonths', 'ledgerMonthTrimmed', 'captureLedgerSession', 'commitDailyRevenueDelta', 'commitMonthlyRevenueDelta', 'getFormattedDate',
-    'ledgerTokenSeen', 'ledgerRecordTokens', 'ledgerTotalsOf', 'ledgerOpRingOf', 'ledgerOpRing', 'ledgerOpWitness', 'ledgerTagged', 'ledgerDeltaIntent', 'ledgerDeltaCompanion', 'ledgerCompanionState',
+    'ledgerTokenSeen', 'ledgerRecordTokens', 'ledgerTotalsOf', 'ledgerOpRingOf', 'ledgerOpRing', 'ledgerOpWitness', 'ledgerTagged', 'ledgerDeltaIntent',
     'confirmPhone', 'addOrUpdateEntry', 'removeSingleBarcode', 'finishRemoval', 'cleanupTrashCodes', 'markCleanupTrashDeducted', 'cleanupHistoryForRecovery', 'settleCleanupDeduction', 'ledgerEventToken', 'ledgerRecordTokens', 'ledgerTokenSeen', 'ledgerPriorSeen', 'ledgerReceiptsStand', 'ledgerTotalsOf', 'ledgerLatestMonths', 'ledgerMonthTrimmed', 'ledgerMirrorStep', 'ledgerEventDecision', 'commitLedgerEventStep', 'cleanupScanDateOf', 'cleanupEventAt', 'cleanupEventAmounts', 'cleanupLedgerUnanchored', 'anchorCleanupLedger', 'cleanupLedgerPrior', 'readRestoreServerNode', 'txRestUrl', 'txReadServerValue', 'deductCleanupLedgerKeyed', 'deductCleanupRevenue', 'patchCleanupJournalEntry', 'noteCleanupLedgerTry', 'cleanupLedgerResult', 'cleanupMoveLanding', 'cleanupTrashStanding', 'cleanupWhereabouts', 'cleanupNowhereHeld', 'rekeyCleanupEntry', 'cleanupRestoreMovedOn', 'cleanupClaimJournaled', 'claimAndCleanupItem', 'submitManualAdjustment'
 ];
 const fnSrc = {};
@@ -111,11 +70,14 @@ ok('រក function ចាំបាច់ទាំង ' + REQUIRED_FNS.length + 
 for (const n of missing) fnSrc[n] = 'function ' + n + '() {}';
 
 console.log('\n=== ០.១. ផ្លូវ business ដែលជោគជ័យត្រូវ reconcile ledger ===');
-ok('ស្កេនថ្មី/បញ្ចូលជួរចាស់ ➜ កេះ correctRevenueLedgerToActual ក្រោយ history ជោគជ័យ',
-    /correctRevenueLedgerToActual\s*\(/.test(fnSrc.addOrUpdateEntry));
-ok('ស្កេនមិនប្រកាស success មុន ledger reconciliation បញ្ចប់',
-    /return\s+correctRevenueLedgerToActual\s*\(/.test(fnSrc.addOrUpdateEntry)
-        && /const\s+saveStatus\s*=\s*await\s+withTimeout\s*\(/.test(fnSrc.confirmPhone)
+ok('ស្កេន ➜ លុយ និងជួរចុះក្នុងការសរសេរតែមួយ (គ្មានការបូកមុន ឬសងក្រោយ)',
+    /saveScanOperation\s*\(/.test(fnSrc.addOrUpdateEntry)
+        && !/addRevenueToDailyAndMonthlyRecord|correctRevenueLedgerToActual/.test(fnSrc.addOrUpdateEntry)
+        && /\/codDollar'\]\s*=\s*handle\.sdk\.increment\(operation\.cod\)/.test(fnSrc.finalizeScanOperation)
+        && /\/scanPending'\]:\s*null/.test(fnSrc.finalizeScanOperation)
+        && (fnSrc.finalizeScanOperation.match(/handle\.sdk\.update\(/g) || []).length === 1);
+ok('ស្កេនមិនប្រកាស success មុនការរក្សាទុកបញ្ចប់',
+    /const\s+saveStatus\s*=\s*await\s+withTimeout\s*\(/.test(fnSrc.confirmPhone)
         && /saveStatus\s*!==\s*true/.test(fnSrc.confirmPhone));
 ok('ដក barcode ➜ keyed ledger ក្រោយ trash (ព្រឹត្តិការណ៍មានសោ · គ្មានផ្លូវ reconcile ទម្លាក់កម្រិត)',
     /finishRemoval\s*\(/.test(fnSrc.removeSingleBarcode) && /deductCleanupRevenue\s*\(/.test(fnSrc.finishRemoval)
@@ -206,9 +168,6 @@ function makeSandbox(txPlan, opts) {
         + fnSrc.ledgerRejectionVerdict + '\n'
         + fnSrc.ledgerMarkUnknown + '\n'
         + fnSrc.ledgerServerVerdict + '\n'
-        + fnSrc.ledgerMemoryCompensationClaimed + '\n'
-        + fnSrc.revertLedgerBucketOnServer + '\n'
-        + fnSrc.revertRevenueLedgerDelta + '\n'
         + fnSrc.correctRevenueLedgerToActual + '\n'
         + fnSrc.addRevenueToDailyAndMonthlyRecord + '\n'
         + (SRC.match(/^\s*const LEDGER_OP_RING_MAX\s*=\s*[^;]+;/m) || [''])[0].trim() + '\n'
@@ -220,8 +179,6 @@ function makeSandbox(txPlan, opts) {
         + fnSrc.ledgerOpWitness + '\n'
         + fnSrc.ledgerTagged + '\n'
         + fnSrc.ledgerDeltaIntent + '\n'
-        + fnSrc.ledgerDeltaCompanion + '\n'
-        + fnSrc.ledgerCompanionState + '\n'
         + fnSrc.runLedgerTransaction + '\n'
         + fnSrc.ledgerDedOf + '\n'
         + fnSrc.ledgerDedValue + '\n'
@@ -237,6 +194,12 @@ function makeSandbox(txPlan, opts) {
 
 const DATE = '2026-06-05';
 const MONTH = DATE.substring(0, 7);
+// ការសរសេរទិសផ្ទុយដោយ **លេខដែល server ប្រាប់ថាអនុវត្ត** ៖ បើលេខនោះមិនពិត តម្លៃដើមមិនត្រឡប់មកវិញទេ
+const undo = async (ctx, applied) => {
+    const landed = await applied.dailyServer;
+    vm.runInContext('addRevenueToDailyAndMonthlyRecord', ctx)(DATE, -landed.cod, -landed.dod, -landed.count);
+    await settle();
+};
 const settle = async () => { for (let i = 0; i < 6; i++) await new Promise((r) => setTimeout(r, 0)); };
 
 // ដាក់ថ្ងៃ និងខែ ឲ្យមានតម្លៃដើមដូចគ្នា ទាំង server ទាំងសតិ
@@ -263,8 +226,7 @@ const same = (a, b) => JSON.stringify(moneyOnly(a)) === JSON.stringify(moneyOnly
         const applied = vm.runInContext('addRevenueToDailyAndMonthlyRecord', ctx)(DATE, -4, 0, -1);
         await settle();
         ok('អនុវត្ត ៖ server ចុះមក $6.00', same(dailyServer(ctx), { codDollar: 6, dodDollar: 0, totalCount: 1 }), dailyServer(ctx));
-        vm.runInContext('revertRevenueLedgerDelta', ctx)(applied);
-        await settle();
+        await undo(ctx, applied);
         ok('ដកវិញ ៖ server ត្រឡប់មក $10.00 · ២ កញ្ចប់ ពិតប្រាកដ',
             same(dailyServer(ctx), { codDollar: 10, dodDollar: 0, totalCount: 2 }), dailyServer(ctx));
         ok('ដកវិញ ៖ សតិត្រឡប់មក $10.00 · ២ កញ្ចប់ ពិតប្រាកដ',
@@ -284,8 +246,6 @@ const same = (a, b) => JSON.stringify(moneyOnly(a)) === JSON.stringify(moneyOnly
         await settle();
         ok('លក្ខខណ្ឌចាំបាច់ ៖ ការអនុវត្តពិតជាមិនចុះដល់ server',
             same(dailyServer(ctx), { codDollar: 10, dodDollar: 0, totalCount: 2 }), dailyServer(ctx));
-        vm.runInContext('revertRevenueLedgerDelta', ctx)(applied);
-        await settle();
         ok('⛔ server មិនត្រូវប្រែសោះ — គ្មានអ្វីត្រូវដកវិញ (ថ្ងៃ)',
             same(dailyServer(ctx), { codDollar: 10, dodDollar: 0, totalCount: 2 }), dailyServer(ctx));
         ok('⛔ server មិនត្រូវប្រែសោះ — គ្មានអ្វីត្រូវដកវិញ (ខែ)',
@@ -303,39 +263,23 @@ const same = (a, b) => JSON.stringify(moneyOnly(a)) === JSON.stringify(moneyOnly
         await settle();
         ok('លក្ខខណ្ឌចាំបាច់ ៖ ការអនុវត្តពិតជាមិនចុះដល់ server',
             same(dailyServer(ctx), { codDollar: 10, dodDollar: 0, totalCount: 2 }), dailyServer(ctx));
-        vm.runInContext('revertRevenueLedgerDelta', ctx)(applied);
-        await settle();
         ok('⛔ server មិនត្រូវប្រែសោះ (ថ្ងៃ)',
             same(dailyServer(ctx), { codDollar: 10, dodDollar: 0, totalCount: 2 }), dailyServer(ctx));
         ok('⛔ server មិនត្រូវប្រែសោះ (ខែ)',
             same(monthlyServer(ctx), { codDollar: 10, dodDollar: 0, totalCount: 2 }), monthlyServer(ctx));
     }
 
-    // ── ៤. ការដកវិញក្នុងសតិត្រូវ idempotent (ទាំង ២ លំដាប់) ──────────────
-    console.log('\n=== ៤. ការដកវិញក្នុងសតិត្រូវរត់តែម្តង (ទាំង ២ លំដាប់) ===');
+    // ── ៤. ការដកវិញក្នុងសតិរត់តែម្តង ──────────────
+    console.log('\n=== ៤. ការដកវិញក្នុងសតិត្រូវរត់តែម្តង ===');
     {
-        // លំដាប់ ក ៖ commit បដិសេធមុន (catch ដកសតិវិញ) ➜ ទើបអ្នកហៅដកវិញ
+        // commit បដិសេធ ➜ catch ដកសតិវិញ
         const ctx = makeSandbox(['reject']);
         seed(ctx, 10, 0, 2);
         const applied = vm.runInContext('addRevenueToDailyAndMonthlyRecord', ctx)(DATE, -4, 0, -1);
         await settle();
-        vm.runInContext('revertRevenueLedgerDelta', ctx)(applied);
-        await settle();
-        ok('លំដាប់ ក ៖ catch មុន ➜ ដកវិញក្រោយ ➜ សតិ = $10.00 · ២',
+        ok('ការសរសេរបដិសេធ ➜ សតិ = $10.00 · ២',
             same(ctx.dailyRevenueData[DATE], { codDollar: 10, dodDollar: 0, totalCount: 2 }), ctx.dailyRevenueData[DATE]);
-        ok('លំដាប់ ក ៖ ខែក៏ = $10.00 · ២ ដែរ',
-            same(ctx.monthlyRevenueData[MONTH], { codDollar: 10, dodDollar: 0, totalCount: 2 }), ctx.monthlyRevenueData[MONTH]);
-    }
-    {
-        // លំដាប់ ខ ៖ អ្នកហៅដកវិញ **មុន** promise របស់ commit ដោះ
-        const ctx = makeSandbox(['reject']);
-        seed(ctx, 10, 0, 2);
-        const applied = vm.runInContext('addRevenueToDailyAndMonthlyRecord', ctx)(DATE, -4, 0, -1);
-        vm.runInContext('revertRevenueLedgerDelta', ctx)(applied);
-        await settle();
-        ok('លំដាប់ ខ ៖ ដកវិញមុន ➜ catch ក្រោយ ➜ សតិ = $10.00 · ២',
-            same(ctx.dailyRevenueData[DATE], { codDollar: 10, dodDollar: 0, totalCount: 2 }), ctx.dailyRevenueData[DATE]);
-        ok('លំដាប់ ខ ៖ ខែក៏ = $10.00 · ២ ដែរ',
+        ok('ខែក៏ = $10.00 · ២ ដែរ',
             same(ctx.monthlyRevenueData[MONTH], { codDollar: 10, dodDollar: 0, totalCount: 2 }), ctx.monthlyRevenueData[MONTH]);
     }
 
@@ -348,8 +292,6 @@ const same = (a, b) => JSON.stringify(moneyOnly(a)) === JSON.stringify(moneyOnly
         await settle();
         ok('⛔ គ្មាន server ref ➜ optimistic local ត្រូវ rollback ភ្លាម មិនកុហកថា $6.00',
             same(ctx.dailyRevenueData[DATE], { codDollar: 10, dodDollar: 0, totalCount: 2 }), ctx.dailyRevenueData[DATE]);
-        vm.runInContext('revertRevenueLedgerDelta', ctx)(applied);
-        await settle();
         ok('សតិត្រឡប់មក $10.00 · ២ ពិតប្រាកដ',
             same(ctx.dailyRevenueData[DATE], { codDollar: 10, dodDollar: 0, totalCount: 2 }), ctx.dailyRevenueData[DATE]);
         ok('គ្មានការហៅ transaction សោះ (dbRef ទទេ)', ctx.__calls.length === 0, ctx.__calls);
@@ -363,10 +305,23 @@ const same = (a, b) => JSON.stringify(moneyOnly(a)) === JSON.stringify(moneyOnly
         const applied = vm.runInContext('addRevenueToDailyAndMonthlyRecord', ctx)(DATE, -4, 0, -1);
         await settle();
         ok('អនុវត្ត ៖ clamp ត្រឹម 0', same(dailyServer(ctx), { codDollar: 0, dodDollar: 0, totalCount: 0 }), dailyServer(ctx));
-        vm.runInContext('revertRevenueLedgerDelta', ctx)(applied);
-        await settle();
+        await undo(ctx, applied);
         ok('ដកវិញ ៖ ត្រឡប់មក $3.25 មិនមែន $4.00 (គ្មានលុយកើតឡើង)',
             same(dailyServer(ctx), { codDollar: 3.25, dodDollar: 0, totalCount: 1 }), dailyServer(ctx));
+    }
+
+    // ── ៦ខ. សតិឃ្លាតពី server (ឧបករណ៍ផ្សេងសរសេរ) ➜ ចំនួនដែលរាយត្រូវមកពី server ───
+    console.log('\n=== ៦ខ. សតិឃ្លាតពី server ➜ សាលក្រម server ឈ្នះ ===');
+    {
+        const ctx = makeSandbox(['ok']);
+        seed(ctx, 3.25, 0, 1);
+        ctx.dailyRevenueData[DATE] = { codDollar: 7.25, dodDollar: 0, totalCount: 2 };
+        ctx.monthlyRevenueData[MONTH] = { codDollar: 7.25, dodDollar: 0, totalCount: 2 };
+        const applied = vm.runInContext('addRevenueToDailyAndMonthlyRecord', ctx)(DATE, -4, 0, -1);
+        const landed = await applied.dailyServer;
+        ok('ចំនួនដែលរាយ = −$3.25 (អ្វីដែល server ដកពិត) មិនមែន −$4.00 ពីសតិ', landed.cod === -3.25 && landed.count === -1, landed);
+        await undo(ctx, applied);
+        ok('ការសរសេរទិសផ្ទុយ ➜ server ត្រឡប់មក $3.25', same(dailyServer(ctx), { codDollar: 3.25, dodDollar: 0, totalCount: 1 }), dailyServer(ctx));
     }
 
     // ── ៧. 🔴 `correctRevenueLedgerToActual()` ក្រោយការអនុវត្តដែលធ្លាក់ ───

@@ -392,7 +392,6 @@ function makeAuditBatches(events, maxOps, maxBytes) {
 async function restoreAudit(client, audit, have, targetTenant, options) {
     const preflight = verifyAudit(audit, have, targetTenant);
     if (preflight.different.length) throw new Error('Audit event ID conflicts with different historical content in the target. No document writes were started.');
-    supabase.assertAuditMergeBudget(have.events, audit.events);
     const batches = makeAuditBatches(audit.events, options.batchOps, options.batchBytes);
     let imported = 0, replayed = 0;
     for (const events of batches) {
@@ -560,7 +559,8 @@ async function run(argv, env) {
         say('Input  : ' + input.file + ' (Firebase export)');
     }
     if (input.audit) say('Audit  : ' + input.audit.events.length + ' historical event(s), original IDs/actor/time/origin preserved'
-        + (auditOnly ? '; audit-only import sends no document-write request.' : '.'));
+        + (auditOnly ? '; audit-only import sends no document-write request.' : '.')
+        + (input.audit.omitted ? ' The log was longer than one archive: ' + input.audit.omitted + ' older audit event(s) are not in this file.' : ''));
     if (sourceConfigurationRoots.length) say('Config : source server configuration excluded from business import: '
         + sourceConfigurationRoots.join(', ') + '. Target configuration is retained; missing policy needs separate trusted provisioning.');
 
@@ -630,7 +630,8 @@ async function run(argv, env) {
     if (input.kind === 'supabase-archive' && input.manifest.tenant && input.manifest.tenant.id !== meta.id) {
         say('Note   : the archive comes from another tenant (' + input.manifest.tenant.id + ').');
     }
-    const current = await supabase.exportTenant(client, meta.id, { auditOnly });
+    const targetRead = { auditOnly, includeAudit: !!input.audit, auditIds: new Set(input.audit ? input.audit.events.map(event => event.event_id) : []) };
+    const current = await supabase.exportTenant(client, meta.id, targetRead);
     if (!auditOnly && supabase.hasPendingSeal(current.data)) {
         say('REFUSED' + (opts.apply ? '' : ' (on --apply)') + ': target has a pending server restore seal. Use a database-level backup/recovery that preserves private restore grants; keep the original seal and journals.');
         return EXIT.FAIL;
@@ -674,7 +675,6 @@ async function run(argv, env) {
             + '). Use --replace to overwrite them with the input.';
     }
     if (!opts.apply) {
-        if (input.audit) supabase.assertAuditMergeBudget(current.audit.events, input.audit.events);
         if (input.audit && verifyAudit(input.audit, current.audit, meta.id).different.length) {
             say('REFUSED (on --apply): audit event IDs conflict with different historical content in the target.');
             return EXIT.FAIL;
@@ -717,7 +717,7 @@ async function run(argv, env) {
         }
     }
 
-    const after = await supabase.exportTenant(client, meta.id, { auditOnly });
+    const after = await supabase.exportTenant(client, meta.id, targetRead);
     const changes = !auditOnly && current.seq < after.seq ? (await supabase.exportTenant(client, meta.id, { since: current.seq, includeAudit: false })).changes : [];
     const expected = auditOnly ? current.data : treeOf(kept.concat(protectedTargetDocs,
         leftAsIs.concat(registryKept).map((d) => ({ root: d.root, key: d.key, value: current.data[d.root][d.key] }))));

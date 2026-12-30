@@ -754,7 +754,12 @@ it('C04 minimum៖ schema និង receipt/quota/retention contract ដដែ�
     expect(contractRuntime.receiptConstraints).toEqual(contractAfter.receiptConstraints);
     const housekeepingSelfMark = ["    prior_raw text := current_setting('zoe.raw_docs', true);\n", "    perform set_config('zoe.raw_docs', 'on', true);\n",
         "    perform set_config('zoe.raw_docs', coalesce(prior_raw, ''), true);\n"];
-    expect(housekeepingSelfMark.reduce((text: string, line: string) => text.replace(line, ''), contractRuntime.functions.housekeeping))
+    const auditRetention = "    with old as materialized (\n        select a.event_id, a.archive_imported_at from public.zoe_business_audit a\n"
+        + "        where a.tenant_id = p_tenant and a.committed_at < now() - interval '60 days'\n        order by a.committed_at limit 1000\n    )\n"
+        + "    delete from public.zoe_business_audit a using old\n"
+        + "    where a.tenant_id = p_tenant and a.event_id = old.event_id and coalesce(old.archive_imported_at, '-infinity') < now() - interval '60 days';\n";
+    expect(contractRuntime.functions.housekeeping.split(auditRetention)).toHaveLength(2);
+    expect([...housekeepingSelfMark, auditRetention].reduce((text: string, line: string) => text.replace(line, ''), contractRuntime.functions.housekeeping))
         .toBe(contractAfter.functions.housekeeping);
     expect(contractRuntime.functions.legacy_write).toBe(contractAfter.functions.legacy_write);
     const names = contractAfter.relations.filter((row: any) => row.kind === 'r').map((row: any) => row.schema + '.' + row.name);

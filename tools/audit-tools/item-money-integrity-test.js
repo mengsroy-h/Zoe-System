@@ -82,7 +82,6 @@ const WRITE_ALLOW = {
     buildTrashSummaryModel: 'តួលេខសរុបបង្ហាញ (view model របស់ TrashSummaryBox) មិនមែន item',
     uncollectedItemValue: 'តម្លៃមិនទាន់យក (out) មិនមែន item',
     uncollectedValueByDate: 'bucket សរុប មិនមែន item',
-    addOrUpdateEntry: 'តែ `count` (ចំនួន barcode) — លុយឆ្លងកាត់ helper',
     claimAndCleanupItem: 'តែ `count` — លុយឆ្លងកាត់ helper',
     dropOptimisticBarcode: 'តែ `count` — លុយឆ្លងកាត់ helper',
     restoreMergeInto: 'តែ `count` (ស្តារបញ្ចូលក្នុងជួរមានស្រាប់) — លុយឆ្លងកាត់ helper',

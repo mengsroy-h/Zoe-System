@@ -94,7 +94,7 @@ const fixture = {
     zoew_daily_revenue_cod_dod: { [day]: { codDollar: 17.75, dodDollar: 1.5, totalCount: 3 } },
     zoew_monthly_revenue_cod_dod: { '2026-09': { codDollar: 17.75, dodDollar: 1.5, totalCount: 3 } },
     zoew_daily_pickup_cod_dod: {
-        [pickupDay]: { packagesPickedUp: 1, pickedUpPhones: { [phone]: 1 }, pickedUpBarcodes: { [closedCode]: true } }
+        [day]: { packagesPickedUp: 1, pickedUpPhones: { [phone]: 1 }, pickedUpBarcodes: { [closedCode]: true } }
     },
     zoew_daily_collected_cod_dod: { [pickupDay]: { [closedCode]: { c: 5.5, d: 0.25 } } },
     zoew_barcode_registry: { [openCode]: true, [closedCode]: true, [deletedCode]: true }
@@ -113,7 +113,7 @@ function withSecondClose(data, stamp) {
     data.zoew_daily_revenue_cod_dod[day].totalCount = 4;
     data.zoew_monthly_revenue_cod_dod['2026-09'].codDollar = 20.75;
     data.zoew_monthly_revenue_cod_dod['2026-09'].totalCount = 4;
-    data.zoew_daily_pickup_cod_dod[pickupDay] = {
+    data.zoew_daily_pickup_cod_dod[day] = {
         packagesPickedUp: 2, pickedUpPhones: { [phone]: 2 },
         pickedUpBarcodes: { [closedCode]: true, [secondCode]: true }
     };
@@ -128,13 +128,24 @@ function withSecondClose(data, stamp) {
         barcodes: [{ code: trashedCode, cod: 1.5, dod: 0, isClosed: true, closedAt: closedStamp + 10000000 }]
     };
     data.zoew_daily_collected_cod_dod[pickupDay][trashedCode] = { c: 1.5, d: 0 };
-    data.zoew_daily_pickup_cod_dod[pickupDay].packagesPickedUp = 3;
-    data.zoew_daily_pickup_cod_dod[pickupDay].pickedUpPhones[phone] = 3;
-    data.zoew_daily_pickup_cod_dod[pickupDay].pickedUpBarcodes[trashedCode] = true;
+    data.zoew_daily_pickup_cod_dod[day].packagesPickedUp = 3;
+    data.zoew_daily_pickup_cod_dod[day].pickedUpPhones[phone] = 3;
+    data.zoew_daily_pickup_cod_dod[day].pickedUpBarcodes[trashedCode] = true;
     data.zoew_barcode_registry[trashedCode] = true;
     return data;
 }
 function copy() { return JSON.parse(JSON.stringify(fixture)); }
+// ឯកសារ `zoe-dump-SAFE-TO-SHARE.json` ត្រូវផ្តល់ការវាស់ដូចឯកសារដើមបេះបិទ លើគ្រប់រូបរាងទិន្នន័យដែល App សរសេរ។
+function sameAfterRedaction(label, name, data, secrets = []) {
+    const source = save(name + '-raw.json', data), safe = path.join(tempRoot, name + '-safe.json');
+    const redaction = run('redact-dump.js', [source, safe]);
+    const rawReport = report(source, name + '-raw.txt'), safeReport = report(safe, name + '-safe.txt');
+    const lines = (body) => measured(body).split('\n');
+    const text = fs.existsSync(safe) ? fs.readFileSync(safe, 'utf8') : '';
+    ok(label + ' ➜ ការវាស់មុន/ក្រោយសម្អាតដូចគ្នា', redaction.status === 0 && rawReport.status === safeReport.status && measured(rawReport.body) === measured(safeReport.body),
+        lines(safeReport.body).filter((line, index) => line !== lines(rawReport.body)[index]).slice(0, 3));
+    ok(label + ' ➜ អត្តសញ្ញាណមិនលេច', !!text && [phone, openCode, closedCode, deletedCode, 'fixture-open-01', 'fixture-deleted-03', 'fixture-locker-A', ...secrets].every((value) => !text.includes(value)));
+}
 
 const dump = save('fixture dump.json', fixture);
 const gzip = path.join(tempRoot, 'fixture dump.json.gz');
@@ -158,6 +169,52 @@ try {
             [phone, openCode, closedCode, deletedCode, 'Fixture Customer'].every((value) => !plain.body.includes(value)));
     });
 
+    // ផ្នែក ៨ ៖ កំណត់ចំណាំក្នុង `ded` ពន្យល់ចំនួនដែលមនុស្សកែ ឬលុបជាស្ថាពរ ➜ ព្រមានតែកញ្ចប់ដែលបាត់ពិត។
+    scenario('ស្កេនតាមថ្ងៃ ៖ ព្រមានតែកញ្ចប់ដែលបាត់ពិត', () => {
+        const at = closedStamp + 1000, gone = 'fixture-deleted-03', month = day.slice(0, 7);
+        const count = (data, total) => { data.zoew_daily_revenue_cod_dod[day].totalCount = total; data.zoew_monthly_revenue_cod_dod[month].totalCount = total; };
+        const note = (data, id, value) => { (data.zoew_daily_revenue_cod_dod[day].ded ||= {})[id] = { at, cod: 0, dod: 0, ...value }; };
+        const dropTrash = (data, key, code) => { delete data.zoew_recently_deleted_cod_dod[key]; delete data.zoew_barcode_registry[code]; };
+        const fifth = (data) => { withSecondClose(data); count(data, 5); data.zoew_daily_revenue_cod_dod[day].codDollar += 1.5; data.zoew_monthly_revenue_cod_dod[month].codDollar += 1.5; };
+        const lost = /«ស្កេនតាមថ្ងៃ».*លម្អៀង/;
+        const cases = [
+            ['កែចំនួនដោយដៃ +2 មានកំណត់ចំណាំ', false, (data) => { count(data, 5); note(data, 'man_op_a_b', { count: 2, back: true }); }],
+            ['កែចំនួនដោយដៃ −1 មានកំណត់ចំណាំ', false, (data) => { count(data, 2); note(data, 'man_op_b_d', { count: 1 }); }],
+            ['ចំនួនលើស ២ គ្មានកំណត់ចំណាំ', true, (data) => count(data, 5)],
+            ['ចំនួនខ្វះ ១ គ្មានកំណត់ចំណាំ', true, (data) => count(data, 2)],
+            ['✖️ លុបជាស្ថាពរនូវកញ្ចប់មិនទាន់យក', false, (data) => { dropTrash(data, '-' + gone, deletedCode); note(data, 'gone_' + gone, { count: 1 }); }],
+            ['កញ្ចប់មិនទាន់យកបាត់ពីធុងសំរាម គ្មានកំណត់ចំណាំ', true, (data) => dropTrash(data, '-' + gone, deletedCode)],
+            ['កំណត់ចំណាំលុប តែកញ្ចប់នៅក្នុងធុងសំរាម', false, (data) => note(data, 'gone_' + gone, { count: 1 })],
+            ['✖️ លុបជាស្ថាពរនូវកញ្ចប់យករួច', false, (data) => { fifth(data); dropTrash(data, '-fixture-trashed-05', trashedCode); }],
+            ['កញ្ចប់យករួចដែលស្ថិតិយកមិនបានរាប់', true, (data) => { fifth(data); data.zoew_daily_pickup_cod_dod[day] = fixture.zoew_daily_pickup_cod_dod[day]; }],
+            ['Reset ស្ថិតិយក ៖ រាប់ពី barcode ដែលបិទ', false, (data) => { data.zoew_daily_pickup_cod_dod[day] = { packagesPickedUp: 0, pickupResetEpoch: 1 }; }]
+        ];
+        cases.forEach(([label, warns, mutate], index) => {
+            const data = copy();
+            mutate(data);
+            const result = report(save('scan-day-' + index + '.json', data), 'scan-day-' + index + '.txt');
+            ok(label + (warns ? ' ➜ ព្រមាន' : ' ➜ មិនព្រមាន'), result.status === 0 && lost.test(result.body) === warns,
+                [result.status, ...result.body.split('\n').filter((line) => /ស្កេនតាមថ្ងៃ|យករួច \d/.test(line)).slice(0, 3)]);
+            if (data.zoew_daily_revenue_cod_dod[day].ded || index === cases.length - 1) sameAfterRedaction(label, 'scan-day-safe-' + index, data);
+        });
+
+        const old = copy();
+        old.zoew_daily_revenue_cod_dod['2026-07-01'] = { codDollar: 4, dodDollar: 0, totalCount: 4 };
+        old.zoew_monthly_revenue_cod_dod['2026-07'] = { codDollar: 4, dodDollar: 0, totalCount: 4 };
+        const aged = report(save('scan-day-old.json', old), 'scan-day-old.txt');
+        ok('ថ្ងៃចាស់ជាង ៣០ ថ្ងៃ ➜ ប្រាប់ថាផ្ទៀងមិនបាន តែមិនព្រមាន',
+            aged.status === 0 && /⚠️ 0   ❌ 0/.test(aged.body) && /រំលង 1 ថ្ងៃ.*ផ្ទៀងផ្ទាត់មិនបាន/.test(aged.body), aged.body.split('\n').slice(-12));
+
+        const restoring = copy();
+        const source = restoring.zoew_recently_deleted_cod_dod['-' + gone];
+        source.restoreClaim = { token: 'fixture-restore', claimedAt: at };
+        restoring.zoew_scan_history_cod_dod['-fixture-restoring'] = { ...source, id: 'fixture-restoring', restoreClaimId: gone, restoreClaim: undefined, trashReason: undefined };
+        const unfinished = report(save('scan-day-restoring.json', restoring), 'scan-day-restoring.txt');
+        sameAfterRedaction('ការស្តារមិនទាន់ចប់', 'scan-day-restoring', restoring, ['fixture-restore']);
+        ok('ការស្តារមិនទាន់ចប់ ➜ ប្រាប់ថាវាស់មិនបាន មិនប្រកាសថាដក ២ ដង',
+            !lost.test(unfinished.body) && unfinished.body.includes('មិនទាន់ចប់'), unfinished.body.split('\n').filter((line) => /ថ្ងៃ/.test(line)).slice(-4));
+    });
+
     // ⛔ ការដកដែលចុះក្នុង ledger រួច (`ded/<trashId>` · `at` = `deletedAt`) តែទង់ `isDeducted` មិនទាន់ flip ៖ អេក្រង់មិនដកតម្លៃនោះម្តងទៀត
     //    (`trashDeductionLanded()`) ➜ CLI ត្រូវវាស់ដូចគ្នា ៖ sandbox ត្រូវមាន helper ពិត និង ledger ថ្ងៃរបស់ dump (`dailyRevenueData`)
     scenario('ការដកចុះ ledger រួច តែទង់មិនទាន់ flip ➜ មិនដកពីរដងដូចអេក្រង់', () => {
@@ -174,6 +231,7 @@ try {
         ok('ការដកចុះ ledger រួច ➜ ចំណូល(យករួច) $5.75 · មិនទាន់យក $13.50 (មិនដក $4 ម្តងទៀត)', landed.status === 0
             && /សរុប ៖ ចំណូល\(យករួច\) \$5\.75 · មិនទាន់យក \$13\.50 · ledger ឆៅ \$19\.25/.test(landed.body), landed.text + landed.body);
         ok('ការដកចុះ ledger រួច ➜ «ស្កេនតាមថ្ងៃ» មិនព្រមាន ledger តិចជាងកញ្ចប់', !landed.body.includes('ledger តិចជាងកញ្ចប់'), landed.body);
+        sameAfterRedaction('ការដកចុះ ledger រួច', 'landed-deduction', data);
         delete data.zoew_daily_revenue_cod_dod[day].ded;
         const open = report(save('pending-deduction.json', data), 'pending-deduction.txt');
         ok('reverse ៖ គ្មានកូនសោ ded ➜ $4 នៅតែជាកញ្ចប់មិនទាន់យក', open.status === 0
@@ -193,18 +251,19 @@ try {
             'Fixture Customer', 'Fixture Street', 'fixture-private-note', 'fixture-unknown-secret',
             'fixture@example.invalid', 'fixture-private-token', 'fixture-claim-token'];
         ok('អត្តសញ្ញាណ និងវាលសម្ងាត់ប្រឌិតទាំងអស់បាត់ពី output', secrets.every((value) => !text.includes(value)));
-        ok('វាល locker/name/address/note/token ត្រូវបានដកពិត',
-            !/"(?:locker|customerName|address|note|email|token|restoreClaimToken)":/.test(text));
+        ok('វាល name/address/note/token ត្រូវបានដកពិត · locker នៅសល់តែ hash',
+            !/"(?:customerName|address|note|email|token|restoreClaimToken)":/.test(text)
+            && /"locker":/.test(text) && text.match(/"locker":[^,}]*/g).every((value) => /^"locker":"id_[0-9a-f]{8}"$/.test(value)));
         const rows = Object.values(clean.zoew_scan_history_cod_dod);
         const closed = rows.find((row) => row.barcodes[0].isClosed);
         const code = closed.barcodes[0].code;
         const cleanPhone = closed.phone;
         ok('លេខទូរស័ព្ទដដែលភ្ជាប់គ្នានៅ history និង pickup ដោយ hash',
             /^id_[0-9a-f]{8}$/.test(cleanPhone) && rows.every((row) => row.phone === cleanPhone)
-            && clean.zoew_daily_pickup_cod_dod[pickupDay].pickedUpPhones[cleanPhone] === 1);
+            && clean.zoew_daily_pickup_cod_dod[day].pickedUpPhones[cleanPhone] === 1);
         ok('barcode តូច/ធំភ្ជាប់គ្នានៅ history/registry/pickup/collected',
             /^id_[0-9a-f]{8}$/.test(code) && clean.zoew_barcode_registry[code] === true
-            && clean.zoew_daily_pickup_cod_dod[pickupDay].pickedUpBarcodes[code] === true
+            && clean.zoew_daily_pickup_cod_dod[day].pickedUpBarcodes[code] === true
             && clean.zoew_daily_collected_cod_dod[pickupDay][code].c === 5.5);
         ok('salt ថ្មីធ្វើឲ្យការសម្អាតទិន្នន័យដដែលខុសគ្នារវាងការរត់', text !== fs.readFileSync(second, 'utf8'));
         const rawReport = report(dump, 'before.txt');
@@ -219,7 +278,7 @@ try {
     const changes = [
         ['ledger ខែឃ្លាត ១ សេន', (data) => { data.zoew_monthly_revenue_cod_dod['2026-09'].codDollar += 0.01; }, 'គម្លាត ៖ COD $0.01'],
         ['លុយជួរដេកឃ្លាតពី barcode', (data) => { data.zoew_scan_history_cod_dod['-fixture-open-01'].price += 1; }, 'មិនស៊ីនឹងផលបូក barcodes'],
-        ['counter ស្ថិតិយកមិនស្មើអត្តសញ្ញាណ', (data) => { data.zoew_daily_pickup_cod_dod[pickupDay].packagesPickedUp = 2; }, 'packagesPickedUp 2'],
+        ['counter ស្ថិតិយកមិនស្មើអត្តសញ្ញាណ', (data) => { data.zoew_daily_pickup_cod_dod[day].packagesPickedUp = 2; }, 'packagesPickedUp 2'],
         ['barcode ស្ទួនខុសអក្សរតូច/ធំ', (data) => {
             data.zoew_scan_history_cod_dod['-fixture-open-01'].barcodes[0].code = closedCode;
         }, '1 barcode ស្ទួនក្នុងប្រវត្តិ'],
@@ -338,7 +397,7 @@ try {
             Object.values(data.zoew_scan_history_cod_dod).forEach((item) => item.barcodes.forEach((b) => {
                 if (String(b.code).toUpperCase() === oldCode) b.code = rawCode;
             }));
-            [data.zoew_barcode_registry, data.zoew_daily_pickup_cod_dod[pickupDay].pickedUpBarcodes,
+            [data.zoew_barcode_registry, data.zoew_daily_pickup_cod_dod[day].pickedUpBarcodes,
                 data.zoew_daily_collected_cod_dod[pickupDay]].forEach((record) => {
                 record[key] = record[oldCode];
                 delete record[oldCode];
@@ -365,17 +424,19 @@ try {
             item.phone = numericPhone;
             item.barcodes.forEach((b) => { if (/^[0-9]+$/.test(b.code)) b.code = Number(b.code); });
         }));
-        data.zoew_daily_pickup_cod_dod[pickupDay].pickedUpPhones = { [numericPhone]: 1 };
-        data.zoew_settings = { fixture: { password: 1234561234, customSecret: 3434343434, c: 9898989898 } };
+        data.zoew_daily_pickup_cod_dod[day].pickedUpPhones = { [numericPhone]: 1 };
+        // ឈ្មោះភស្តុតាង (`at` · `v` · `phase` …) ក្នុង node មិនស្គាល់ ៖ តម្លៃខុសរូបរាង ➜ លាក់ដដែល
+        const disguised = { at: 1122334455, birth: 2233445566, v: 3344556677, pickupResetEpoch: 4455667788, month: 'fixture-month-secret', slot: '5566778', phase: 'fixture-phase-secret' };
+        data.zoew_settings = { fixture: { password: 1234561234, customSecret: 3434343434, c: 9898989898, ...disguised } };
         const numericDump = save('numeric-private.json', data);
         const plain = report(numericDump, 'numeric-private report.txt');
         const redacted = path.join(tempRoot, 'numeric-private-redacted.json');
         const redaction = run('redact-dump.js', [numericDump, redacted]);
         const text = fs.readFileSync(redacted, 'utf8');
         ok('⛔ numeric phone/barcode និង numeric secrets មិនលេចក្នុង output ដែលរាយ safe',
-            redaction.status === 0 && [numericPhone, Number(openCode), Number(deletedCode), 1234561234, 3434343434, 9898989898].every((v) => !text.includes(String(v))));
+            redaction.status === 0 && [numericPhone, Number(openCode), Number(deletedCode), 1234561234, 3434343434, 9898989898, ...Object.values(disguised)].every((v) => !text.includes(String(v))));
         const clean = JSON.parse(text);
-        const pickup = clean.zoew_daily_pickup_cod_dod[pickupDay];
+        const pickup = clean.zoew_daily_pickup_cod_dod[day];
         ok('⛔ ទឹកប្រាក់ shorthand c/d និង phone counters នៅតែជាលេខដដែល',
             Object.values(pickup.pickedUpPhones)[0] === 1
             && Object.values(clean.zoew_daily_collected_cod_dod[pickupDay])[0].c === 5.5
@@ -456,6 +517,9 @@ try {
         const staged = report(save('v2-prepared.json', pending), 'v2-prepared.txt');
         ok('provisional មិនរាប់ក្នុងប្រាក់/ចំនួន confirmed ហើយមានព្រមាន pending', staged.status === 0 && staged.body.includes('scan pending')
             && !staged.body.includes('ledger តិចជាងកញ្ចប់') && staged.body.includes('ចំណូល(យករួច) $5.75'), staged.body);
+        const identities = [id, id.slice(5), 'b'.repeat(64), operation.actorUid, operation.scope];
+        sameAfterRedaction('scan v2 រួចរាល់', 'v2-committed-safe', data, identities);
+        sameAfterRedaction('scan v2 មិនទាន់ចប់', 'v2-prepared-safe', pending, identities);
         const ambiguous = JSON.parse(JSON.stringify(data));
         ambiguous.zoew_scan_history_cod_dod['-fixture-open-01'].scanPending = { broken: true };
         delete ambiguous.zoew_scan_operations[id];

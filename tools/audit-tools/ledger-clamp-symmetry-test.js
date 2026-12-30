@@ -26,8 +26,7 @@
 //   នេះជា **សំណួរទី ៨** ៖ «តើ checker ដាក់ប្រព័ន្ធក្នុង *ស្ថានភាព* ណា?»។
 //
 // ច្បាប់៖ **ការដកវិញត្រូវដក *delta ដែលបានអនុវត្តពិត* មិនមែន delta ដែលស្នើ។**
-//   `applyLedgerBucketDelta()` ត្រឡប់ delta ពិត (`after − before`) ហើយ
-//   `revertRevenueLedgerDelta()` ប្រើវា ➜
+//   `applyLedgerBucketDelta()` ត្រឡប់ delta ពិត (`after − before`) ➜ ការសរសេរទិសផ្ទុយដោយវា ៖
 //   `after' = max(0, after − (after − before)) = before` **ជានិច្ច**។
 //
 // **Mutation ដែលវាស់រួច** ៖ ៥ ➜ ចាប់បាន ៤។

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { SbNetworkError, createSupabaseDatabase } from '../../../../ZoeW/src/services/supabase-rtdb';
 import { withTransactionOutcomeResolution } from '../../../../ZoeW/src/services/tx-outcome';
-import { barcodeRegistryKey, claimBarcodeInRegistry } from '../../../../ZoeW/src/domain/registry';
+import { barcodeRegistryKey } from '../../../../ZoeW/src/domain/registry';
 import { firebaseState } from '../../../../ZoeW/src/core/state';
 
 type Mode = 'ok' | 'drop' | 'down';
@@ -57,7 +57,7 @@ function fakeServer() {
         transport, writes,
         dropNextReply: () => { mode = 'drop'; },
         loseNextRequest: () => { mode = 'down'; },
-        foreignClaim: (key: string) => { docs.set('zoew_barcode_registry|' + key, true); seq++; },
+        foreignClaim: (key: string) => { docs.set('zoew_barcode_registry|' + key, { v: 2, intent: 'scan_other' }); seq++; },
         valueOf: (key: string) => (docs.has('zoew_barcode_registry|' + key) ? docs.get('zoew_barcode_registry|' + key) : null)
     };
 }
@@ -86,48 +86,40 @@ afterEach(() => {
     firebaseState.fb = null as any;
 });
 
-describe('registry claim after a lost reply (SUPABASE-2) ៖ an op_id-proven commit is «claimed», an unproven «applied» stays «unknown»', () => {
-    it('1. Supabase · reply lost after the server committed ➜ resent op_id answers ok ➜ «claimed» · one write · key = true', async () => {
+/** ការយកសោ Barcode មួយលើ database ពិតរបស់ App ៖ សោទំនេរ ➜ ដាក់ឈ្មោះម្ចាស់ · មានម្ចាស់ ➜ មិនសរសេរ */
+async function claim(code: string, owner = { v: 2, intent: 'scan_mine' }) {
+    const result: any = await firebaseState.fb!.runTransaction(firebaseState.fb!.ref(firebaseState.db!, 'zoew_barcode_registry/' + barcodeRegistryKey(code)), (current: any) => current === null ? owner : undefined);
+    return { committed: result.committed, proven: result.txProven === true || result.txOutcome === undefined };
+}
+
+describe('registry claim after a lost reply (SUPABASE-2) ៖ only an op_id-proven commit counts as ours', () => {
+    it('1. reply lost after the server committed ➜ the resent op_id answers ok ➜ committed and proven · one write · the key is ours', async () => {
         const server = fakeServer();
         await openSupabase(server);
         server.dropNextReply();
-        const verdict = await claimBarcodeInRegistry('ZT001');
-        expect(verdict).toBe('claimed');
+        expect(await claim('ZT001')).toEqual({ committed: true, proven: true });
         expect(server.writes.length).toBe(1);
-        expect(server.valueOf(barcodeRegistryKey('ZT001'))).toBe(true);
+        expect(server.valueOf(barcodeRegistryKey('ZT001'))).toEqual({ v: 2, intent: 'scan_mine' });
     });
 
-    it('2. Supabase · request lost, another device claims meanwhile ➜ resend conflicts ➜ never «claimed» · the other device keeps the key', async () => {
+    it('2. request lost, another device claims meanwhile ➜ the resend conflicts ➜ never answered as ours · the other device keeps the key', async () => {
         const server = fakeServer();
         await openSupabase(server);
         const key = barcodeRegistryKey('ZT002');
         server.loseNextRequest();
-        const pending = claimBarcodeInRegistry('ZT002');
+        const pending = claim('ZT002');
         server.foreignClaim(key);
-        const verdict = await pending;
-        expect(verdict).not.toBe('claimed');
+        await expect(pending).rejects.toMatchObject({ code: 'DISCONNECT' });
         expect(server.writes.length).toBe(0);
-        expect(server.valueOf(key)).toBe(true);
+        expect(server.valueOf(key)).toEqual({ v: 2, intent: 'scan_other' });
     });
 
-    it('3. Supabase · normal reply ➜ «claimed» · key already held ➜ «taken»', async () => {
+    it('3. normal reply ➜ committed · key already held ➜ not committed and nothing written', async () => {
         const server = fakeServer();
         await openSupabase(server);
-        expect(await claimBarcodeInRegistry('ZT003')).toBe('claimed');
-        expect(await claimBarcodeInRegistry('ZT003')).toBe('taken');
-    });
-
-    it('4. reverse ៖ «applied» without proof (Firebase REST read of a constant true) stays «unknown»', async () => {
-        const db = { name: 'fb' };
-        firebaseState.db = db as any;
-        firebaseState.fb = {
-            ref: (_d: any, path: string) => ({ path }),
-            runTransaction: async (_ref: any, fn: any) => {
-                fn(null);
-                return { committed: true, snapshot: { val: () => true, exists: () => true }, txOutcome: 'applied' };
-            }
-        } as any;
-        firebaseState.authGeneration++;
-        expect(await claimBarcodeInRegistry('ZT004')).toBe('unknown');
+        expect(await claim('ZT003')).toEqual({ committed: true, proven: true });
+        expect((await claim('ZT003', { v: 2, intent: 'scan_second' })).committed).toBe(false);
+        expect(server.writes.length).toBe(1);
+        expect(server.valueOf(barcodeRegistryKey('ZT003'))).toEqual({ v: 2, intent: 'scan_mine' });
     });
 });

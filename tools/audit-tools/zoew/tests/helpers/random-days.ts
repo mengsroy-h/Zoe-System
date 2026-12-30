@@ -100,12 +100,12 @@ class RandomDay {
         for (const [key, life] of this.lives) if (!seen.has(key) && life.where) { if (life.where === 'trash') life.gone = true; else life.lost = true; life.where = ''; }
         this.gaps.push([this.lab.now, this.trueGaps()]);
     }
-    /** ចំនួនដែលខ្វះ **ពិត** តាមថ្ងៃ (កញ្ចប់កណ្តាលទីលើទូរស័ព្ទដែលបិទ) ➜ សារ «មិនត្រូវគ្នា» ពេលនោះត្រឹមត្រូវ។ */
+    /** ចំនួនដែលខ្វះ **ពិត** តាមថ្ងៃ (កញ្ចប់កណ្តាលទីលើទូរស័ព្ទដែលបិទ) ➜ សារ «មិនត្រូវគ្នា» ពេលនោះត្រឹមត្រូវ។ កញ្ចប់ដែលដករួច តែរង់ចាំកាត់លុយ មិនខ្វះទេ ៖ ធុងសំរាមបង្ហាញវា។ */
     private trueGaps() {
         const gap: Record<string, number> = {}, add = (day: string, n: number) => { if (n) gap[day] = (gap[day] || 0) + n; };
         const picked = (day: string, code: string) => !!this.shop.raw(`${ROOTS.pickup}/${day}`)?.pickedUpBarcodes?.[code];
         for (const life of this.lives.values()) if (life.lost && !picked(life.day, life.code)) add(life.day, 1);
-        for (const [id, row] of this.rows('trash')) if (LEFT_SHOP.test(row.trashReason) && !this.shop.raw(`${ROOTS.daily}/${row.scanDate}`)?.ded?.[id]) add(row.scanDate, list(row.barcodes).filter((one) => !one.isDeducted).length);
+        for (const [id, row] of this.rows('trash')) if (LEFT_SHOP.test(row.trashReason) && !this.shop.raw(`${ROOTS.daily}/${row.scanDate}`)?.ded?.[id]) add(row.scanDate, list(row.barcodes).filter((one) => !one.isDeducted && one.isClosed && !picked(row.scanDate, one.code)).length);
         for (const where of ['history', 'trash'] as const) for (const [, row] of this.rows(where)) for (const one of list(row.barcodes)) {
             if (where === 'history' && one.isClosed && !picked(row.scanDate, one.code)) add(row.scanDate, 1);
             if (picked(row.scanDate, one.code) && (where === 'history' ? !one.isClosed : one.isDeducted)) add(row.scanDate, -1);

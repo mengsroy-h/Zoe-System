@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { dataState, firebaseState } from '../../../../ZoeW/src/core/state';
-import { addRevenueToDailyAndMonthlyRecord, alignMonthlyLedgerToDaily, correctRevenueLedgerToActual, revertRevenueLedgerDelta } from '../../../../ZoeW/src/domain/ledger';
+import { addRevenueToDailyAndMonthlyRecord, alignMonthlyLedgerToDaily, correctRevenueLedgerToActual } from '../../../../ZoeW/src/domain/ledger';
 
 function deferred<T>() {
     let resolve!: (value: T) => void;
@@ -49,61 +49,15 @@ describe('Ledger ៖ សំណងយឺតមិនប៉ះគម្រោង�
         expect(dataState.dailyRevenueData[day].codDollar).toBe(100);
     });
 
-    it('សំណងពីការស្កេនវគ្គចាស់ ➜ មិនដកលុយក្នុងសតិវគ្គថ្មី', async () => {
-        transaction.mockImplementation(async (_ref: any, update: any) => {
-            const value = update(null);
-            return { committed: true, snapshot: { val: () => value } };
-        });
+    it.each([['ប្ដូរគម្រោងមុនចម្លើយ', true, 100], ['control ៖ វគ្គដដែល', false, 100]] as const)('ការសរសេរធ្លាក់ · %s ➜ ដកសតិវិញតែវគ្គដើម', async (_name, switches, want) => {
+        const answer = deferred<void>();
+        transaction.mockImplementation(async () => { await answer.promise; throw Object.assign(new Error('PERMISSION_DENIED'), { code: 'PERMISSION_DENIED', txOutcome: 'not-applied' }); });
         const applied = addRevenueToDailyAndMonthlyRecord(day, 5, 0, 1);
-        await Promise.all([applied.dailyServer, applied.monthlyServer]);
-        switchProject();
-        transaction.mockClear();
-        revertRevenueLedgerDelta(applied);
-        await vi.advanceTimersByTimeAsync(0);
-        expect(dataState.dailyRevenueData[day].codDollar).toBe(100);
-        expect(transaction).not.toHaveBeenCalled();
+        expect(dataState.dailyRevenueData[day].codDollar).toBe(105);
+        if (switches) switchProject();
+        answer.resolve();
+        await vi.advanceTimersByTimeAsync(60000);
+        await Promise.all([applied.dailyServer, applied.monthlyServer].map((server) => server!.catch(() => null)));
+        expect([dataState.dailyRevenueData[day].codDollar, dataState.monthlyRevenueData['2026-09'].codDollar]).toEqual([want, want]);
     });
-});
-
-function compensationLab(cod: number) {
-    const values: any = {
-        daily: { codDollar: cod, dodDollar: 0, totalCount: 1 },
-        monthly: { '2026-09': { codDollar: 5, dodDollar: 0, totalCount: 1 } }
-    };
-    transaction.mockImplementation(async (ref: any, update: any) => {
-        const key = ref.path.startsWith('zoew_daily_revenue_cod_dod/') ? 'daily' : 'monthly';
-        const next = update(structuredClone(values[key]));
-        if (next === undefined) return { committed: false, snapshot: { val: () => values[key] } };
-        values[key] = next;
-        return { committed: true, snapshot: { val: () => next } };
-    });
-    return values;
-}
-
-it('compensation proof rejects a clamped inverse even when both transactions commit', async () => {
-    const values = compensationLab(2);
-    const applied: any = { scanDate: day, daily: zero, monthly: zero, dailyServer: Promise.resolve(delta), monthlyServer: Promise.resolve(delta) };
-    revertRevenueLedgerDelta(applied);
-    expect(await applied.compensation).toBe(false);
-    expect({ day: values.daily.codDollar, month: values.monthly['2026-09'].codDollar, writes: transaction.mock.calls.length })
-        .toEqual({ day: 0, month: 0, writes: 2 });
-});
-
-it('compensation proof never treats an unknown original delta as a known zero effect', async () => {
-    const applied: any = { scanDate: day, daily: zero, monthly: zero, dailyServer: Promise.resolve({ ...zero, unknown: true }), monthlyServer: Promise.resolve(zero) };
-    revertRevenueLedgerDelta(applied);
-    expect(await applied.compensation).toBe(false);
-    expect(transaction).not.toHaveBeenCalled();
-});
-
-it('repeating reversal of one applied operation shares one compensation and writes each inverse once', async () => {
-    const values = compensationLab(5);
-    const applied: any = { scanDate: day, daily: zero, monthly: zero, dailyServer: Promise.resolve(delta), monthlyServer: Promise.resolve(delta) };
-    expect(revertRevenueLedgerDelta(applied)).toBe(applied);
-    const first = applied.compensation;
-    expect(revertRevenueLedgerDelta(applied)).toBe(applied);
-    expect(applied.compensation).toBe(first);
-    expect(await first).toBe(true);
-    expect({ day: values.daily.codDollar, month: values.monthly['2026-09'].codDollar, writes: transaction.mock.calls.length })
-        .toEqual({ day: 0, month: 0, writes: 2 });
 });

@@ -29,7 +29,7 @@ export function sbPurgeRefusalProvesUnsent(error: unknown): error is SbRpcError 
 
 const sbLedgerTagged = (value: SbNodeLike) => !!value && typeof value === 'object' && !Array.isArray(value) && typeof value.op === 'string';
 
-export const sbLedgerIntent = (intent: { companion?: unknown; kind?: unknown } | null | undefined) => !!intent && typeof intent === 'object' && (!!intent.companion || intent.kind === 'revenue-delta' || intent.kind === 'ledger-event');
+export const sbLedgerIntent = (intent: { kind?: unknown } | null | undefined) => !!intent && typeof intent === 'object' && (intent.kind === 'revenue-delta' || intent.kind === 'ledger-event');
 
 const sbLedgerBody = (record: SbNodeLike): SbNode => {
     if (!record || typeof record !== 'object' || Array.isArray(record)) return record === undefined ? null : record;

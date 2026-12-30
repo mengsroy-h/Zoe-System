@@ -208,7 +208,8 @@ const closeCoreFn = sliceFn(APP, 'applyBarcodeCloseChange');
 const deleteFn = sliceFn(APP, 'deleteSingleItem');
 const queuePatchFn = sliceFn(APP, 'queueHistoryPatchRetry');
 const flushPatchFn = sliceFn(APP, 'flushPendingHistoryPatches');
-const saveHistoryFn = sliceFn(APP, 'saveSingleHistoryItemToFirebase');
+const prepareScanFn = sliceFn(APP, 'preparePendingScan');
+const saveScanFn = sliceFn(APP, 'addOrUpdateEntry');
 const trashSlotFn = sliceFn(APP, 'claimCleanupTrashSlot');
 
 ok('អត្រាប្រាក់៖ success ចងក្រោយ dbOp និងមាន late-write outcome',
@@ -242,8 +243,9 @@ ok('លុបកញ្ចប់៖ outer failure មិនអះអាង rollba
     /មិនអាចបញ្ជាក់ថាទិន្នន័យបានផ្លាស់ប្តូរឡើយ/.test(deleteFn));
 ok('offline call-mark៖ queue រក្សា success toast រហូតដល់ reconnect commit',
     /successToast/.test(queuePatchFn) && /entry\.successToast[\s\S]*showToast/.test(flushPatchFn));
-ok('history/trash helper៖ ref ឬម្ចាស់វគ្គអវត្តមានត្រូវ reject មិនមែន resolve ជោគជ័យ',
-    /!dbRefHistory[\s\S]{0,180}Promise\.reject/.test(saveHistoryFn) &&
+ok('scan/trash helper៖ database ឬម្ចាស់វគ្គអវត្តមានត្រូវ reject មិនមែន resolve ជោគជ័យ',
+    /if \(!scope \|\| !db \|\| !fb\) throw /.test(prepareScanFn) &&
+    /preparePendingScan\([\s\S]*?catch \((\w+)\) \{\s*return Promise\.reject\(\1\);/.test(saveScanFn) &&
     /if \(!owner \|\| admission !== 'ok'\) throw /.test(trashSlotFn));
 
 async function runRateSessionChecks() {

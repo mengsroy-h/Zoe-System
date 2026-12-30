@@ -158,7 +158,10 @@ async function scenario(label, seedDaily, seedMonthly, delta, memoryDaily) {
     await applied.monthlyServer;
     const mid = await readLedger();
 
-    const landed = await applied.dailyServer;
+    // ⛔ server បដិសេធ ➜ គ្មានលេខ ➜ ធ្លាក់ដោយមានឈ្មោះ មិនមែន crash (crash = «មិនបានវាស់» មិនមែន «ចាប់បាន»)
+    const told = await applied.dailyServer;
+    check(!!told, label + ' ៖ server ទទួល ហើយប្រាប់លេខដែលអនុវត្តពិត', told);
+    const landed = told || { cod: 0, dod: 0, count: 0 };
     const back = vm.runInContext(`addRevenueToDailyAndMonthlyRecord(${JSON.stringify(DATE)}, ${-landed.cod}, ${-landed.dod}, ${-landed.count})`, ctx);
     await back.dailyServer;
     await back.monthlyServer;
@@ -233,7 +236,7 @@ async function scenario(label, seedDaily, seedMonthly, delta, memoryDaily) {
             '⛔ សតិឃ្លាតពី server ➜ ខែក៏ត្រឡប់ទៅ 3.25 ដែរ', r.after.monthly);
     }
 
-    if (pass + fail < 11) { console.log('  FAIL  ការអះអាងតិចជាងជាន់អប្បបរមា (' + (pass + fail) + ' < 11)'); fail++; }
+    if (pass + fail < 17) { console.log('  FAIL  ការអះអាងតិចជាងជាន់អប្បបរមា (' + (pass + fail) + ' < 17)'); fail++; }
     console.log('\n' + (fail ? '❌ ធ្លាក់ ' + fail + ' (ok ' + pass + ')' : '✅ គ្មានបញ្ហា — ok ' + pass));
     if (fail) console.log('  namespace: ' + NS);
     else await owner('PUT', '/.json', null);

@@ -1293,6 +1293,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
   - **ទិន្នន័យចាស់មិនបាត់ស្ងាត់ៗ** ៖ ភស្តុតាងស្កេន v1 ដែលនៅសល់ក្នុងទូរស័ព្ទ រាយជា «មិនទាន់ចប់» ឲ្យម្ចាស់សម្អាត · ជួរ journal ដែលមាន `companion` ➜ HOLD លើ backend ទាំង ២ ៖ មិនបូក មិនលុប (`ledger-replay.test.ts` · `supabase-ledger-replay.test.ts`)។
   - **នៅទុក** ៖ `releaseBarcodesInRegistry()` និង `dropOptimisticBarcode()` ព្រោះ `zto-list-sync.ts` (ឯកសារចាក់សោ) នាំចូលវា ទោះសាខានោះមិនរត់ទៀត។
   - **អ្នកយាម** ៖ `scan-save-unknown` · `scan-operation-save` · `registry-claim-proven` · `scan-pending` · `ledger-replay` · `supabase-ledger-replay` · `supabase-ledger-ring-evicted` ៖ បំបែកកូដ ២៥ ចំណុច ➜ ២២ ក្រហម · ៣ សមមូល (ការពារពីរជាន់ ឬកំណត់ត្រាដែលលែងបង្ហាញ)។
+- **CI លើ `5310198` ក្រហម ៤ ៖ សុទ្ធតែឧបករណ៍វាស់ មិនមែន App** ៖ `emu/ledger-revert-emu-test` គាំងពេល Server បដិសេធ ជំនួសឲ្យធ្លាក់ដោយមានឈ្មោះ (`money-guardian-test` រាប់ការគាំងថា «មិនបានវាស់») · `item-money-integrity-test` និង `toast-action-truth-test` នៅចង្អុលទៅមុខងារ v1 · ផ្នែក vitest មួយលើស ២៤០ វិនាទី ព្រោះឯកសារយឺតថ្មី ៩ មិនមានក្នុងតារាងពេលរបស់ `zoew/shard-sequencer.mjs`។ កែ ៖ អះអាងលើលេខដែល Server ប្រាប់ · checker ចង្អុលទៅកូដបច្ចុប្បន្ន · តារាងពេលវាស់ឡើងវិញ (ផ្នែកធ្ងន់បំផុត ៥២១ ➜ ៣៨០ វិនាទីរបស់ worker)។
 - **ដកសំណល់គ្មានអ្នកប្រើ** ៖ `CleanupFields` · ច្រកទីពីរ `reannounceOrShowToast()` ក្នុង `src/core/app-calls.ts` (អ្នកហៅពិតប្រើ `src/ui/toast.ts`) · រចនា CSS ៤ ឈ្មោះក្នុង `app.css` និង `theme-dark.css`។ sha256 ថ្មីក្នុង `forbidden-zone-lock.test.ts` · `DEAD_ALLOWED` ក្នុង `css-classes.js` ទទេ ➜ CSS ស្លាប់ថ្មីណាមួយក្រហមភ្លាម។
 
 ### 2026-12-30 · Audit ៖ ការព្រមានចំនួនកញ្ចប់ដែលខុស (ZoeW 2.50.331 · A1052 · A1053)
@@ -2380,7 +2381,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `emu/crud-rules-flow` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `emu/import-paired-ci-runner` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៩ |
 | `emu/import-paired-sdk-test` | ផ្នែក ២ | ផ្នែក ៩ |
-| `emu/ledger-revert-emu-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៤ · ផ្នែក ៩ |
+| `emu/ledger-revert-emu-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៤ · ផ្នែក ៩ |
 | `emu/license-seat-rules-test` | — | ផ្នែក ១ · ផ្នែក ៥ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `emu/manual-adjust-sdk-test` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `emu/money-multidevice-emu-test` | ផ្នែក ១ | ផ្នែក ៨ · ផ្នែក ៩ |

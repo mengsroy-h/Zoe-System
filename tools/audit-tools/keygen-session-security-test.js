@@ -137,6 +137,7 @@ function build(options) {
             removeItem: (key) => storage.delete(key)
         },
         crypto: {
+            randomUUID: () => require('crypto').randomUUID(),
             subtle: {
                 decrypt: () => Promise.resolve(new TextEncoder().encode(JSON.stringify({ kty: 'EC', crv: 'P-256', d: 'stale', x: 'x', y: 'y' })).buffer)
             }
@@ -465,6 +466,7 @@ function listRefreshFixture(kind) {
         sbAdminIsCurrent: (session) => session === ctx.sbAdminSession,
         sbAdminReset: () => { throw new Error('ការអានចាស់មិនត្រូវបិទ session ថ្មី'); },
         renderKeyList: () => { el('keyListBody').innerHTML = JSON.stringify(ctx.keyListCache); rendered.push('key'); },
+        startSecureKeyReads: () => { rendered.push('secure'); },
         renderSbTenantList: () => { el('sbTenantListBody').innerHTML = JSON.stringify(ctx.sbTenantCache); rendered.push('shop'); }
     });
     vm.runInContext(`

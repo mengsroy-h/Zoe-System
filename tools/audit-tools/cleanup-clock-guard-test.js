@@ -130,6 +130,7 @@ function buildWorld(opts) {
         appLocalStore: { getItem: () => null },
         __log: log
     };
+    ctx.window.localStorage = ctx.appLocalStore;
     vm.createContext(ctx);
     vm.runInContext(require('./react-view').moduleRuntime(ROOT, src, ['src/services/row-operation-lock.ts']).code, ctx);
 

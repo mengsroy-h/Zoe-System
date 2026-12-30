@@ -97,10 +97,11 @@ function fixture(dir, rel, opts) {
 
 // ⛔ ម៉ាស៊ីនរត់ preload `runall-exit-guard.cjs` របស់ tree ខ្លួន (`$PWD/tools/audit-tools/`) ➜ ករណីនីមួយៗទទួលច្បាប់ចម្លងពិតរបស់ tree នេះ
 const EXIT_GUARD = path.join(ROOT, 'tools/audit-tools', 'runall-exit-guard.cjs');
+const NAME_GUARD = path.join(ROOT, 'tools/audit-tools', 'missing-name-guard.cjs');
 function newCase(fixtures) {
     const dir = path.join(TMP, 'c' + (++caseNo));
     fs.mkdirSync(path.join(dir, 'tools/audit-tools', 'emu'), { recursive: true });
-    if (fs.existsSync(EXIT_GUARD)) fs.copyFileSync(EXIT_GUARD, path.join(dir, 'tools/audit-tools', 'runall-exit-guard.cjs'));
+    for (const file of [EXIT_GUARD, NAME_GUARD]) if (fs.existsSync(file)) fs.copyFileSync(file, path.join(dir, 'tools/audit-tools', path.basename(file)));
     for (const [rel, opts] of fixtures) fixture(dir, rel, opts);
     return dir;
 }
@@ -373,6 +374,26 @@ fs.rmSync(path.join(unguarded, 'tools/audit-tools', 'runall-exit-guard.cjs'), { 
 const missingGuard = runHarness(unguarded, 'run "fx-plain" node tools/audit-tools/fx-plain.js');
 ok('⛔ ឯកសារកិច្ចសន្យា exit បាត់ ➜ job node FAIL (មិនរត់ដោយគ្មានកិច្ចសន្យាស្ងាត់ៗ)',
     missingGuard.rc !== 0 && /fx-plain[^\n]*\*\*\* FAIL/.test(missingGuard.out), missingGuard.out);
+// ⛔ `missing-name-guard.cjs` (preload ដដែល) ៖ កូដ App ក្នុង sandbox ហៅឈ្មោះពិតដែលខ្វះ ហើយ `catch` លេប ➜ checker មិនបៃតង។
+//    ករណីរត់ក្រោម preload ពិតរបស់ tree នេះ (បញ្ជីឈ្មោះពិតរបស់ App) មិនមែនច្បាប់ចម្លង
+function guardedChecker(body, env) {
+    const file = path.join(TMP, 'fx-names-' + (++caseNo) + '.js');
+    fs.writeFileSync(file, "const vm = require('vm'); const ctx = vm.createContext({ seen: [] });\n" + body + "\nconsole.log('  ok    fixture');\nprocess.exitCode = 0;\n");
+    const r = cp.spawnSync(process.execPath, ['--require', EXIT_GUARD, file], { encoding: 'utf8', timeout: 60000, env: Object.assign({}, process.env, { ZOE_RUNALL_EXIT_GUARD: '1' }, env || {}) });
+    return { rc: r.status, out: r.stdout + r.stderr };
+}
+const swallowed = (name) => "vm.runInContext('function work() { try { return " + name + "(1); } catch (error) { return null; } }', ctx); vm.runInContext('work()', ctx);";
+const missingApp = guardedChecker(swallowed('getServerNow'));
+ok('⛔ sandbox ខ្វះ function ពិតរបស់ App ដែល `catch` លេប ➜ checker FAIL ដោយប្រាប់ឈ្មោះ និង function ដែលហៅ',
+    missingApp.rc === 1 && /missing-name-guard[^\n]*1[\s\S]*`getServerNow` ×1 ក្នុង work/.test(missingApp.out), missingApp);
+const missingKeygen = guardedChecker(swallowed('refreshKeyList'));
+ok('⛔ ឈ្មោះពិតរបស់ ZoeKeyGen ដែលខ្វះ ➜ FAIL ដូចគ្នា', missingKeygen.rc === 1 && /`refreshKeyList` ×1/.test(missingKeygen.out), missingKeygen);
+const missingBrowser = guardedChecker(swallowed('someBrowserOnlyApi') + swallowed('indexedDB'));
+ok('ទិសផ្ទុយ ៖ ឈ្មោះបរិស្ថានដែលមិនមែនរបស់ App ខ្វះ ➜ មិន FAIL', missingBrowser.rc === 0 && !/missing-name-guard/.test(missingBrowser.out), missingBrowser);
+const completeNames = guardedChecker("ctx.getServerNow = () => 5;" + swallowed('getServerNow'));
+ok('ទិសផ្ទុយ ៖ sandbox មានឈ្មោះគ្រប់ ➜ PASS', completeNames.rc === 0 && !/missing-name-guard/.test(completeNames.out), completeNames);
+const blindNames = guardedChecker("require('inspector').url; " + swallowed('getServerNow') + " process.exit(0);");
+ok('⛔ checker ចេញដោយ `process.exit(0)` ➜ ឈ្មោះដែលខ្វះនៅតែ FAIL', blindNames.rc === 1 && /`getServerNow`/.test(blindNames.out), blindNames);
 const shellJob = runHarness(unguarded, 'run "fx-shell" bash -c \'printf "  ok    shell\\n"\'');
 ok('ទិសផ្ទុយ ៖ job ដែលមិនមែន node (bash) មិនត្រូវការឯកសារកិច្ចសន្យា', shellJob.rc === 0 && /fx-shell[^\n]*PASS/.test(shellJob.out), shellJob.out);
 const stablePlan = newCase([['tools/audit-tools/fx-plan.js', {}]]);

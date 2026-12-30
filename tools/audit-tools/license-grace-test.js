@@ -121,6 +121,7 @@ function build(serverRecord, opts) {
         const netInFlight = new Map();
         const statusInFlight = new Map();
         const activationInFlight = new Map();
+        ${src.match(/const seatMetaState = [^;]+;/)[0]}
         var __signedExp = ${(opts.now || 1000000) + 30 * 86400000};
         function verifyKeyString(keyString) {
             if (keyString.indexOf('BAD') !== -1) return Promise.resolve({ valid: false, reason: 'signature' });
@@ -128,7 +129,7 @@ function build(serverRecord, opts) {
         }
         function verifySignatureAndScope(keyString) { return verifyKeyString(keyString); }
     `, ctx);
-    vm.runInContext(sliceFns(src, ['readClock', 'resetServerTime', 'clockElapsed', 'trustedClock', 'getTrustedServerNow', 'acceptServerTime', 'getServerNow', 'setServerTimeOffset', 'networkLooksDown', 'sharedRequest', 'fetchWithBodyTimeout', 'storageKey', 'loadLocalRecord', 'saveLocalRecord', 'clearLocalRecord', 'recordSeenMark', 'getDeviceId', 'licenseSeatUrl', 'seatLimitOf', 'seatHolderOf', 'readSeat', 'claimSeat', 'checkOnline', 'syncServerTime', 'activate', 'getStatus'].concat(src.includes('function checkLocalStatus(') ? ['checkLocalStatus'] : [])), ctx);
+    vm.runInContext(sliceFns(src, ['readClock', 'resetServerTime', 'clockElapsed', 'trustedClock', 'getTrustedServerNow', 'acceptServerTime', 'getServerNow', 'setServerTimeOffset', 'networkLooksDown', 'sharedRequest', 'fetchWithBodyTimeout', 'storageKey', 'loadLocalRecord', 'saveLocalRecord', 'clearLocalRecord', 'recordSeenMark', 'getDeviceId', 'licenseSeatUrl', 'seatLimitOf', 'seatHolderOf', 'readSeat', 'claimSeat', 'seatMetaSame', 'noteSeatMeta', 'checkOnline', 'syncServerTime', 'activate', 'getStatus'].concat(src.includes('function checkLocalStatus(') ? ['checkLocalStatus'] : [])), ctx);
     if (opts.serverTimeSynced !== false) vm.runInContext('setServerTimeOffset(0)', ctx);
     return { ctx, store, clock };
 }

@@ -102,7 +102,7 @@ function build(mode, opts) {
     const toasts = [];
     const ctx = {
         console: { error: () => {}, log: () => {} },
-        window: { localStorage: opts && opts.storage },
+        window: { localStorage: opts && opts.storage, addEventListener() {}, removeEventListener() {} },
         Object: Object, Array: Array, Promise: Promise, JSON: JSON, String: String, Math: Math,
         Number: Number, Set: Set, Map: Map, WeakMap: WeakMap, Error: Error, TypeError: TypeError, URL: URL, Date: Date,
         setTimeout: (opts && opts.timeScale) ? ((f, ms) => setTimeout(f, Math.max(0, (ms || 0) / opts.timeScale))) : setTimeout,
@@ -445,7 +445,7 @@ async function scenario(label, fn) {
             ok('phone fixture អាន pickup scope ពិតបាន', pickupContext?.revision === 1 && pickupContext?.epoch === 0, pickupError?.stack || pickupContext);
             const moves = [];
             ctx.editingItemId = 'id1';
-            ctx.document = { getElementById: (id) => id === 'editPhoneInput' ? { value: '098765432' } : null };
+            ctx.document = { addEventListener() {}, removeEventListener() {}, getElementById: (id) => id === 'editPhoneInput' ? { value: '098765432' } : null };
             ctx.normalizeStoredPhone = (v) => v;
             ctx.getPickupPhoneKey = (v) => v.phone;
             ctx.collectPickupMarks = () => [{ key: 'BARCODE', closed: true }];

@@ -532,6 +532,7 @@ scenario('ការស្វែងរកស្វ័យប្រវត្តិ 
             __modalIds: modals
         };
         ctx.window = ctx;
+        ctx.location = { href: 'https://zoew.example.test/' };
         vm.createContext(ctx);
         withReact(ctx);
         // ⛔ React ៖ ស្ថានភាព Lookup ជា `viewState.lookupStatus` ដែល `PhoneModal.tsx` គូរជា `#lookupStatus` ➜ `__status`
@@ -711,11 +712,12 @@ scenario('ការទាញតារាង API ធម្មតាក៏ retry H
             ZoeErrors: { capture: () => {} }, __fetches: fetches, __rows: rows, __status: statusEl
         };
         ctx.window = ctx;
+        ctx.location = { href: 'https://zoew.example.test/' };
         vm.createContext(ctx);
         withReact(ctx);
         ['lookupApiIsZto', 'lookupApiIsPalm', 'lookupApiIsAppsScript', 'lookupApiSendsHeader',
             'lookupApiSupportsList', 'buildCustomerListApiUrl',
-            'retryTransientLookupResponse', 'noteSheetScriptVersion', 'retryAsync', 'fetchFailureText', 'customerTableFailureText'].forEach((name) => {
+            'safeLookupReason', 'lookupResponseError', 'retryTransientLookupResponse', 'noteSheetScriptVersion', 'retryAsync', 'fetchFailureText', 'customerTableFailureText'].forEach((name) => {
             vm.runInContext(sliceFn(name), ctx);
         });
         vm.runInContext(/const SCRIPT_REFUSAL_TEXT = \{[^}]*\};/.exec(SRC)[0], ctx);

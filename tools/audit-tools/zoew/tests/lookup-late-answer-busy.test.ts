@@ -10,6 +10,7 @@ const h = vi.hoisted(() => ({
     ledgerOk: true,
     protocol: 1 as 1 | 2,
     preparedVersions: [] as number[],
+    finals: 0,
 }));
 
 vi.mock('../../../../ZoeW/src/services/scan-pending', async (load) => {
@@ -112,7 +113,7 @@ const answer = (body: any) => fetchGate.resolve({ ok: true, status: 200, json: a
 beforeEach(() => {
     firebaseState.sessionExpiryCheck = 'live'; firebaseState.serverClockTrusted = true; firebaseState.serverTimeOffsetMs = 0;
     vi.stubGlobal('crypto', webcrypto);
-    h.protocol = 1; h.preparedVersions.length = 0;
+    h.protocol = 1; h.preparedVersions.length = 0; h.finals = 0;
     h.toasts.length = 0; h.saves.length = 0; h.claims.length = 0;
     h.claim = deferred<any>(); h.save = null; h.ledgerOk = true;
     for (const n of ['modalPhoneInput', 'modalLockerInput', 'modalCodInput', 'modalDodInput'] as const) {
@@ -145,7 +146,11 @@ afterEach(() => {
     viewState.phoneModalBusy = false;
 });
 
-describe('legacy v1 handle៖ ចម្លើយ Lookup មកដល់ពេល dialog លេខទូរស័ព្ទកំពុងរក្សាទុក', () => {
+// ⛔ ស្កេនពិតប្រើ v2 តែប៉ុណ្ណោះ (`preparePendingScan(…, 2)`) ➜ ករណីនីមួយៗរត់លើ v2 ជាមួយ backend atomic · v1 ទុកសម្រាប់ផ្លូវចាស់។
+//    `if (version === 1)` ៖ លទ្ធផលដែលមានតែ v1 (ប្រវត្តិចុះ តែ ledger មិនទាន់ · server ឆ្លើយ «មានរួច» ក្រោយ save)
+describe.each([1, 2] as const)('v%s ៖ ចម្លើយ Lookup មកដល់ពេល dialog លេខទូរស័ព្ទកំពុងរក្សាទុក', (version) => {
+    beforeEach(() => { if (version === 2) useAtomicV2Backend(); });
+
     it('🔒 ភ្ជាប់ ZTO ៖ ចុច រំលង ឬ យល់ព្រម មុន ZTO ឆ្លើយ ➜ មិន claim · មិនរក្សាទុក COD $0 ជាប់សោ · Barcode ចូលជួរ «📥»', async () => {
         useConfig(true, ZTO_LOOKUP_URL);
         for (const skip of [true, false]) {
@@ -303,7 +308,7 @@ describe('legacy v1 handle៖ ចម្លើយ Lookup មកដល់ពេល
         expect(fieldValue('modalDodInput')).toBe('2');
     });
 
-    it('រក្សាទុករួច តែស្ថិតិប្រាក់មិនទាន់ Sync ➜ នៅតែព្រមានលុយ ZTO ម្ដង', async () => {
+    if (version === 1) it('រក្សាទុករួច តែស្ថិតិប្រាក់មិនទាន់ Sync ➜ នៅតែព្រមានលុយ ZTO ម្ដង', async () => {
         h.ledgerOk = false;
         const bc = 'ZTLEDGER' + String(100000 + (++seq));
         triggerScanAction(bc, batchRun);
@@ -331,13 +336,23 @@ describe('legacy v1 handle៖ ចម្លើយ Lookup មកដល់ពេល
         answer({ found: true, phone: '012345678', cod: 4, dod: 0 });
         await flush();
         h.claim.resolve('claimed');
-        await flush();
+        if (version === 2) await vi.waitFor(() => expect(h.finals).toBe(1));
+        else await flush();
         await vi.advanceTimersByTimeAsync(15001);
         await pressed; await flush();
         expect(uiState.isModalOpen).toBe(false);
         expect(h.toasts.some((t) => t.startsWith('⏳ កំពុងរក្សាទុក'))).toBe(true);
         expect(h.toasts.filter(isMoneyWarning)).toEqual([]);
         h.save.resolve(true);
+        if (version === 2) {
+            // v2 លើ Firebase ៖ ពេលកំណត់នៃការសរសេរ = ១៥ វិ. ដដែល ➜ លទ្ធផល «មិនទាន់ដឹង» ហើយការសង្គ្រោះបញ្ចប់វា
+            await vi.waitFor(() => expect(h.saves).toHaveLength(1));
+            await flush();
+            expect(h.finals).toBe(1);
+            expect(h.toasts.some((t) => t.includes('កុំស្កេនម្ដងទៀត'))).toBe(true);
+            expect(h.toasts.some((t) => t.includes('បរាជ័យ'))).toBe(false);
+            return;
+        }
         await flush();
         const warnings = h.toasts.filter(isMoneyWarning);
         expect(warnings.length).toBe(1);
@@ -356,7 +371,8 @@ describe('legacy v1 handle៖ ចម្លើយ Lookup មកដល់ពេល
         answer({ found: true, phone: '012345678', cod: 4, dod: 0 });
         await flush();
         h.claim.resolve('claimed');
-        await flush();
+        if (version === 2) await vi.waitFor(() => expect(h.finals).toBe(1));
+        else await flush();
         await vi.advanceTimersByTimeAsync(15001);
         await pressed; await flush();
         h.save.reject(new Error('late fail'));
@@ -364,7 +380,7 @@ describe('legacy v1 handle៖ ចម្លើយ Lookup មកដល់ពេល
         expect(h.toasts.filter(isMoneyWarning)).toEqual([]);
     });
 
-    it('save អស់ពេល ហើយមកដល់ពេលក្រោយ (ស្ថិតិប្រាក់មិនទាន់ Sync) ➜ នៅតែព្រមានលុយ ZTO', async () => {
+    if (version === 1) it('save អស់ពេល ហើយមកដល់ពេលក្រោយ (ស្ថិតិប្រាក់មិនទាន់ Sync) ➜ នៅតែព្រមានលុយ ZTO', async () => {
         vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
         fakeTimers = true;
         h.save = deferred<any>();
@@ -384,7 +400,7 @@ describe('legacy v1 handle៖ ចម្លើយ Lookup មកដល់ពេល
         expect(h.toasts.filter(isMoneyWarning).length).toBe(1);
     });
 
-    it('Barcode មានក្នុងកញ្ចប់នៅ Server រួច (save ឆ្លើយ null) ➜ គ្មានសារព្រមានលុយ ទាំងលឿន និងយឺត', async () => {
+    if (version === 1) it('Barcode មានក្នុងកញ្ចប់នៅ Server រួច (save ឆ្លើយ null) ➜ គ្មានសារព្រមានលុយ ទាំងលឿន និងយឺត', async () => {
         const today = () => dataState.scanHistory.find((i: any) => i.phone === '098765432');
         const bc = 'ZTDUP' + String(100000 + (++seq));
         triggerScanAction('ZTSEED' + seq, batchRun);
@@ -541,6 +557,7 @@ function useAtomicV2Backend() {
         update: async (ref: any, changes: any) => {
             const final = Object.values(changes).find((value: any) => value?.phase === 'committed') as any;
             if (final) {
+                h.finals++;
                 if (h.save) await h.save.promise;
                 if (!h.ledgerOk) throw new Error('final batch refused');
             }

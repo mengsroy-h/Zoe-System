@@ -129,6 +129,8 @@ class RandomDay {
             if (life.gone) { life.back++; life.gone = false; }
             if (one.isClosed && !life.closed) { life.cleared = false; life.unsure = this.now - (this.epochs.get(row.scanDate)?.at ?? -Infinity) < 3 * MINUTE; }
             Object.assign(life, { row: id, deletedAt: where === 'trash' ? +row.deletedAt || 0 : 0, where, reason: where === 'trash' ? row.trashReason : '', cod: +one.cod || 0, dod: +one.dod || 0, closed: !!one.isClosed, closedAt: +one.closedAt || 0, phone: row.phone, day: row.scanDate, lost: false });
+            // ដក ហើយ Reset ក្នុងពេលតែមួយ ➜ លំដាប់លើ Server អាចទៅទិសណាក៏បាន ដូចកញ្ចប់ដែលដកមុន Reset បន្តិច
+            if (life.cleared && where === 'trash' && LEFT_SHOP.test(row.trashReason) && this.now - (this.epochs.get(row.scanDate)?.at ?? -Infinity) < 3 * MINUTE) life.unsure = true;
             const began = this.began.get(one.code);
             if (first && began && !began.some((at) => row.scanDate === dayOf(LAB_NOW + at) && Math.abs(one.createdAt - LAB_NOW - at) <= 2 * MINUTE)) this.wrong.push(`${one.code} ស្កេនថ្ងៃ ${began.map((at) => dayOf(LAB_NOW + at))} តែចុះថ្ងៃ ${row.scanDate}`);
             this.lives.set(key, life);

@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { type Backend, ROOTS, type ShopLab, bundleApp } from './helpers/shop-lab';
 import { TASKS, finishTask, fromScene, must, prepareScene } from './helpers/shop-scenes';
 
-const FAILED = 'ស្តារទិន្នន័យបរាជ័យ', REMINDER = 'មិនទាន់ចប់៖', UNKNOWN = 'មិនទាន់បានចម្លើយថាស្តារចប់ឬនៅ';
+const FAILED = 'ស្តារទិន្នន័យបរាជ័យ', REMINDER = 'មិនទាន់ចប់៖', UNKNOWN = 'មិនទាន់បានចម្លើយថាស្តារចប់ឬនៅ', HELD = 'ការស្តារត្រូវបានរក្សាទុករង់ចាំ Sync';
 const LONG = 120_000;
 
 describe.each<Backend>(['firebase', 'supabase'])('%s', (backend) => {
@@ -65,7 +65,7 @@ describe.each<Backend>(['firebase', 'supabase'])('%s', (backend) => {
     ])('⛔ Server បញ្ចប់ការស្តារក្រោយភ្ជាប់វិញ ៖ %s ➜ មិនរំលឹកខុស', async (_name, slow, silent) => {
         const scene = await prepareScene(backend, TASKS.restore, TITLE, script);
         let landed = 0;
-        for (const how of ['cut-before', 'cut-after'] as const) for (const downMs of [33000, 60000, 95000]) for (let call = scene.calls - 4; call <= scene.calls; call++) {
+        for (const how of ['cut-before', 'cut-after'] as const) for (const downMs of [33000, 45000, 60000, 80000, 95000]) for (let call = scene.calls - 4; call <= scene.calls; call++) {
             const note = `${how} ការហៅ ${call} ដាច់ ${downMs}`;
             lab = fromScene(scene, script, call);
             const device = await lab.open('A');
@@ -123,7 +123,7 @@ describe.each<Backend>(['firebase', 'supabase'])('%s', (backend) => {
             again++;
             const note = `ការហៅ ${call}\n` + lab.trace.join('\n');
             expect(lab.trace.some((line) => line.endsWith(' link up')), note).toBe(false);
-            expect(said(UNKNOWN), note).toHaveLength(2);
+            expect(said(UNKNOWN).length + said(HELD).length, note).toBe(2);
             lab.delay = () => 4000;
             await lab.run(200000);
             expect(said(FAILED), note).toEqual([]);

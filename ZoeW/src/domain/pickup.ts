@@ -1,5 +1,6 @@
 import { rowOperationActive } from '../services/row-operation-lock';
 import { elapsedSince } from '../core/elapsed';
+import { createRetryPace } from '../core/retry-pace';
 import { dataState, firebaseState } from '../core/state';
 import { liveShopScope, shopScope, shopScopePending } from '../core/shop-scope';
 import { appLocalStore, safeStoreGet, safeStoreRemove, safeStoreSet } from '../core/storage';
@@ -411,11 +412,12 @@ export async function commitPickupMarks(scanDateStr: string, marks: PickupMarks,
             if (!pickupContextIsCurrent(currentOwner)) return null;
             let refusal = 'version-conflict';
             let expected: PickupDayView | undefined;
-            let droppedClosed = false;
+            let droppedClosed = false, alreadySaved = false;
             const ref = currentOwner.sdk.ref(currentOwner.db, `zoew_daily_pickup_cod_dod/${scanDateStr}`);
             await dbOp(currentOwner.sdk.get(ref));
             if (!pickupContextIsCurrent(currentOwner)) return null;
             const result = await runPickupDayTransaction(currentOwner, ref, scanDateStr, (current) => {
+                alreadySaved = false;
                 if (!pickupContextIsCurrent(currentOwner)) return;
                 const metadata = pickupMetadata(current);
                 if (metadata.epoch !== currentOwner.epoch) { refusal = 'reset-conflict'; return; }
@@ -437,10 +439,14 @@ export async function commitPickupMarks(scanDateStr: string, marks: PickupMarks,
                 }
                 const next = buildPickupRecordFromSet(set, { revision: metadata.revision + 1, epoch: metadata.epoch }, current);
                 if (restore) next.restoreGuard = job.guard;
+                alreadySaved = compareRevision && !restore && entry?.pickupDone === true && !!current && current.packagesPickedUp === next.packagesPickedUp
+                    && pickupOwnMapSame(current.pickedUpPhones, next.pickedUpPhones) && pickupOwnMapSame(current.pickedUpBarcodes, next.pickedUpBarcodes);
+                if (alreadySaved) return;
                 expected = next;
                 return next;
             }, !restore);
             if (!pickupContextIsCurrent(currentOwner)) return null;
+            if (alreadySaved && !droppedClosed) continue;
             if (!result?.committed) { if (currentOwner.intent) patchPickupJournalEntry(currentOwner.intent, { hold: refusal }); return null; }
             const saved = result.snapshot.val();
             if (!expected || saved?.packagesPickedUp !== expected.packagesPickedUp
@@ -1575,6 +1581,8 @@ async function finishPickupRestore(entry: PickupAdmittedEntry, context: PickupCo
         () => pickupContextIsCurrent(context)).catch(quietly('pickup'));
 }
 
+const pickupResumePace = createRetryPace(12);
+
 export async function resumePickupIntents() {
     for (const [id, owner] of pickupOwners) {
         if (!pickupContextIsCurrent(owner)) releasePickupIntent(id);
@@ -1591,7 +1599,9 @@ export async function resumePickupIntents() {
     if (!scope) return;
     const resumeUid = firebaseState.auth.currentUser.uid;
     const journal = readPickupJournal();
-    const due = journal.filter((e) => e.scope === scope && e.uid === resumeUid && !pickupIntentsLive.has(e.id));
+    const turnOf = (id: string) => firebaseState.authGeneration + '|' + id;
+    pickupResumePace.keepOnly(journal.map((e) => turnOf(e.id)));
+    const due = journal.filter((e) => e.scope === scope && e.uid === resumeUid && !pickupIntentsLive.has(e.id) && !pickupResumePace.resting(turnOf(e.id)));
     if (!due.length) return;
     const owner = { context: { db: firebaseState.db, sdk: firebaseState.fb, generation: firebaseState.authGeneration, scope, uid: resumeUid } };
     pickupResumeOwner = owner;
@@ -1737,6 +1747,7 @@ export async function resumePickupIntents() {
                 if (pickupOwners.get(entry.id) === entryOwner) releasePickupIntent(entry.id);
             });
             await settleLockWithin(pending, LOCK_STALL_RELEASE_MS, 'resumePickupIntents');
+            pickupResumePace.tried(turnOf(entry.id));
         }
     } catch (e) {
         if (window.ZoeErrors) window.ZoeErrors.capture(e, { zone: 'data', context: 'resumePickupIntents' });

@@ -21,6 +21,7 @@ import { openRecentlyDeletedModal, renderRecentlyDeleted } from './trash';
 import { trashReasonDeducted } from '../domain/trash-reason';
 import { updateRecentPhonesList } from '../services/db-listeners';
 import { purgeTrashWithRegistry } from '../services/registry-purge';
+import { forgetTrashGone, noteTrashGone } from '../services/day-count-note';
 import { connectionFlowSnapshot } from '../services/connection-flow';
 import { dbOp, notifyIfSlow } from '../services/network';
 import { refreshCurrentHistoryView } from '../ui/history-refresh';
@@ -35,6 +36,7 @@ import type { LedgerBucketView, LedgerDeduction, PickupContext, PickupMark } fro
 import type { ActiveRestoreClaim, RestoreClaimTarget } from '../domain/restore-claim';
 import { dbListenerViewIsStale } from '../services/listener-health';
 import { quietFailure, quietly } from '../core/quiet';
+import { createRetryPace } from '../core/retry-pace';
 import { failureOf, fieldsOf, must } from '../core/check';
 
 type StoredRestoreClaim = RestoreClaimTarget & { scope?: string; spent?: boolean; finals?: number[] };
@@ -262,6 +264,11 @@ export function restoreRowWithout(item: ParcelRow, drop: (barcode: ParcelBarcode
 }
 
 let restoreRecoveryHoldScope = '';
+const restoreCancelPace = createRetryPace(3);
+
+function restoreCancelTurnOf(item: DeletedParcelRow) {
+    return [shopScope(), firebaseState.authGeneration, item.id, item.restoreClaim?.token, item.restoreBlocked === true, trashRestoreBlockOf(item, true)].join('|');
+}
 
 export function restoreAwaitsCancellation(item: DeletedParcelRow | null | undefined) {
     if (!item?.restoreClaim) return false;
@@ -280,10 +287,13 @@ export async function resumeBlockedRestoreCancellations() {
     }
     const ids = new Set(rows.map(item => item.id));
     for (const id of restoreRecoveryHolds) if (!ids.has(id)) restoreRecoveryHolds.delete(id);
+    restoreCancelPace.keepOnly(rows.map(restoreCancelTurnOf));
     for (const item of rows) {
         if (!current()) return;
         const itemId = item.id;
-        if (!itemId || !restoreAwaitsCancellation(dataState.deletedItems.find(entry => entry?.id === itemId))) continue;
+        const turn = restoreCancelTurnOf(item);
+        if (!itemId || restoreCancelPace.resting(turn) || !restoreAwaitsCancellation(dataState.deletedItems.find(entry => entry?.id === itemId))) continue;
+        restoreCancelPace.tried(turn);
         const outcome = await cancelBlockedRestore(itemId, typeof item.restoreClaim === 'string' ? undefined : must(item.restoreClaim, 'restoreClaim').token, { evidenceOnly: true });
         if (!current()) return;
         if (outcome === 'recovery-required' && !restoreRecoveryHolds.has(itemId)) {
@@ -816,6 +826,7 @@ function restoreRefusalShown(restoredId: string, error: RestoreFailure | null | 
         return true;
     }
     if (error?.message === 'RESTORE_GENERATION_HOLD') {
+        unfinishedRestoreNotice = '';
         showToast('⏳ វដ្តធុងសំរាមនេះមិនទាន់បានផ្ទៀងផ្ទាត់។ ការស្តារត្រូវបានរក្សាទុករង់ចាំ Sync ដោយមិនសន្មតទិន្នន័យថ្មី។');
         return true;
     }
@@ -1061,6 +1072,7 @@ export async function executeRestoreItem() {
         dropRestoreClaim(restoredId, true);
         if (!pickupJournal || pickupSaved) await clearRestoreFinalization(restoredId, token, restoreIsCurrent).then(() => dropRestoreClaim(restoredId, false), quietly('restore'));
         stopIfSwitched();
+        void forgetTrashGone(restoredId, revenueScanDate);
         showRestoreResult(restoredId, targetId, lostCodes, pickupSaved);
     } catch (error) {
         if (pickupJournal && !restoreBound && restoreIsCurrent()) pickupJournal.abort();
@@ -1152,6 +1164,7 @@ export async function executePermanentDelete() {
         if (!current()) return;
         if (!released || !await settlePickupBeforeMove(source, current)) throw new Error('REGISTRY_PURGE_HOLD');
         if (!current()) return;
+        void noteTrashGone(source);
         const done = await notifyIfSlow(purgeTrashWithRegistry(source), TRASH_WRITE_SLOW_NOTICE_MS,
             '⏳ កំពុងផ្ទៀងការលុប និងសិទ្ធិ Barcode… ទិន្នន័យនៅរង់ចាំរហូតដល់មានភស្តុតាង។');
         if (!current()) return;

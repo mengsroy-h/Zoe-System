@@ -44,10 +44,10 @@ function fnBody(src, name) {
 function buildRunner(appFile) {
     const src = fs.readFileSync(appFile, 'utf8').replace(/\r\n?/g, '\n');
 
-    // --- real block 1: claimAndCleanupItem's trash construction + revenue calls ---
+    // --- real block 1: cleanupMoveOf's trash construction + revenue event (ផ្នែកនៃ claimAndCleanupItem) ---
     const claimBlock = slice(src,
-        '            let trashItem;\n',
-        '                    trashItem.isFromDeletion = true;\n                    trashItem.trashReason = \'pickup\';\n                    trashItem.barcodes = trashItem.barcodes.map(b => ({ ...b, isFromDeletion: true }));\n                }\n            }',
+        '        let trashItem;\n        let revenue = null;\n',
+        '                trashItem.isFromDeletion = true;\n                trashItem.trashReason = \'pickup\';\n                trashItem.barcodes = trashItem.barcodes.map(b => ({ ...b, isFromDeletion: true }));\n            }\n        }',
         'claim');
 
     // --- real block 2: refreshRestoredItem's revenue + marker block (ផ្នែកនៃ executeRestoreItem) ---
@@ -101,22 +101,17 @@ function buildRunner(appFile) {
     // តាំងពីកំណែ 2.30.2 ដែលរួបរួមរូបមន្តលុយទៅកន្លែងតែមួយ។
     const moneyHelper = fnBody(src, 'recalcItemMoneyFromBarcodes');
 
-    // ⛔ ចាប់ពីកំណែ 2.37.2 ការដកលុយឈរ **ក្រោយ** ការសរសេរធុងសំរាម (journal នៃ
-    //    ការសម្អាត) ➜ វាលែងនៅក្នុងប្លុកដែលស្រង់។ ⛔ ការហៅត្រូវ **ស្រង់ចេញពី
-    //    កូដពិត** មិនមែនចម្លងដោយដៃ — សញ្ញា និងលំដាប់អាគុយម៉ង់គឺជាអ្វីដែល
-    //    តេស្តនេះការពារ។ លើ tree ចាស់ (`revenueApplied` ក្នុងប្លុក) ផ្លូវចាស់នៅដដែល។
-    const pendingStyle = src.indexOf('            if (!revenuePending) {') !== -1;
-    // ⛔ ចាប់ពី [2.50.49] ការដកជាព្រឹត្តិការណ៍មានសោ ៖ `revenue` (ចំនួនវិជ្ជមាន) ➜ `deductCleanupRevenue()` ➜ សញ្ញាពី
-    //    `ledgerEventDecision()` ➜ tail ស្រង់បន្ទាត់ `revenue` · `cleanupEventAmounts()` · សញ្ញា **ពីកូដពិត** (tree ចាស់ ➜ ការហៅចាស់)។
-    const keyedStyle = src.indexOf('const deduction = await deductCleanupRevenue(id, trashItem, revenue);') !== -1;
-    const revenueLine = /const revenue = \{ scanDate: revenueScanDate, cod: revenueCod, dod: revenueDod, count: revenueCount \};/.exec(src);
-    if (keyedStyle && !revenueLine) throw new Error('cleanup revenue event not found');
+    // ⛔ ការដកលុយឈរ **ក្រោយ** កញ្ចប់ចូលធុងសំរាម ➜ វាមិននៅក្នុងប្លុកដែលស្រង់។ ព្រឹត្តិការណ៍ `revenue` (ចំនួនវិជ្ជមាន)
+    //    មកពីប្លុកពិត ➜ `deductCleanupRevenue(id, trashItem, revenue)` ➜ tail ស្រង់ `cleanupEventAmounts()` និងសញ្ញាពី
+    //    `ledgerEventDecision()` **ពីកូដពិត** មិនមែនចម្លងដោយដៃ ៖ សញ្ញា និងលំដាប់អាគុយម៉ង់គឺជាអ្វីដែលតេស្តនេះការពារ។
+    const claimSource = fnBody(src, 'claimAndCleanupItem');
+    const keyedStyle = claimSource.includes('const deduction = await deductCleanupRevenue(id, trashItem, revenue);')
+        && claimSource.includes('const { trashItem, revenue } = landed && landedMove || moveOf();') && claimSource.includes('if (!revenue) {');
+    if (!keyedStyle) throw new Error('cleanup revenue event not found');
     const keyedHelpers = keyedStyle
         ? ['ledgerNumber', 'ledgerOpRingOf', 'ledgerRecordTokens', 'ledgerTokenSeen', 'ledgerPriorSeen', 'ledgerReceiptsStand', 'ledgerDedOf', 'ledgerEventToken',
             'ledgerEventDecision', 'cleanupEventAmounts', 'cleanupScanDateOf'].map((n) => fnBody(src, n)).join('\n') + '\n'
         : '';
-    const ledgerCall = keyedStyle ? null : /addRevenueToDailyAndMonthlyRecord\(revenueScanDate,[^;]*?\)/.exec(src);
-    if (pendingStyle && !keyedStyle && !ledgerCall) throw new Error('cleanup ledger call not found');
     // ⛔ ចាប់ពីកំណែ 2.50.14 (MONEY-3) ធុងសំរាម `returned` សរសេរ `isDeducted: false` ហើយទង់ប្តូរជា `true` តែក្រោយ ledger
     //    ដកចុះពិត (`markCleanupTrashDeducted()`) ➜ tail ក៏អនុវត្តបន្ទាត់ flip **ដែលស្រង់ពីកូដពិត** ក្រោយការដក ·
     //    tree ចាស់ (គ្មាន `markCleanupTrashDeducted`) ➜ គ្មាន flip ដូចដើម។
@@ -129,18 +124,12 @@ function buildRunner(appFile) {
     const flipTail = flipStyle
         ? '            if (revenueApplied && Array.isArray(trashItem.barcodes)) { const codes = cleanupTrashCodes(trashItem); const current = trashItem; ' + flipLine[0] + ' }\n'
         : '';
-    const keyedCall = keyedStyle
-        ? '{ ' + revenueLine[0] + ' const amounts = cleanupEventAmounts(revenue);'
-          + " const decision = ledgerEventDecision(null, trashItem.id, trashItem.deletedAt, null);"
-          + " if (decision.state === 'apply') revenueApplied = addRevenueToDailyAndMonthlyRecord(revenue.scanDate, -amounts.cod, -amounts.dod, -amounts.count); }"
-        : null;
-    const claimLedgerTail = pendingStyle
-        ? '            let revenueApplied = null;\n'
-          + '            if (revenuePending) ' + (keyedStyle ? keyedCall : 'revenueApplied = ' + ledgerCall[0] + ';') + '\n'
-          + flipTail
-          + '            return { trashItem, revenueDeducted: !!revenueApplied };'
-        : '            return { trashItem, revenueDeducted: !!revenueApplied };';
-
+    const claimLedgerTail = '            let revenueApplied = null;\n'
+        + '            if (revenue) { const amounts = cleanupEventAmounts(revenue);'
+        + " const decision = ledgerEventDecision(null, trashItem.id, trashItem.deletedAt, null);"
+        + " if (decision.state === 'apply') revenueApplied = addRevenueToDailyAndMonthlyRecord(revenue.scanDate, -amounts.cod, -amounts.dod, -amounts.count); }\n"
+        + flipTail
+        + '            return { trashItem, revenueDeducted: !!revenueApplied };';
 
     // ⛔ ការ claim ពាក់កណ្តាលមាន id ធុងសំរាមកំណត់ (`cleanupPartialTrashId()` ៖ item + barcode ដែល claim) ➜ ស្រង់ helper ពិត · tree ចាស់ប្រើ `generateUniqueId()`
     const partialIdHelpers = src.indexOf('function cleanupPartialTrashId(') !== -1

@@ -1,6 +1,6 @@
 // ការស្កេនដែលចម្លើយបាត់ ៖ ការសរសេរប្រវត្តិអាចចុះដល់ server តែចម្លើយមិនមក (`txOutcome: 'unknown'`)។ ផ្លូវ v2 (`saveScanOperation()`)
 // ទុកលុយនៅ HOLD រហូតដល់ server បញ្ជាក់ ➜ ការនាំចូល ZTO ដែលយឺតមិនបិទ barcode ជំនាន់ថ្មី · ការបិទបន្តប្រៀបពេលកើត barcode ·
-// ម៉ោងមិនទុកចិត្ត ➜ គ្មានភស្តុតាង និងគ្មានការសរសេរ។ ផ្លូវ v1 (ledger មុន រួចសង) ត្រូវបានដកចេញនៅ 2.50.331 ព្រោះគ្មានអ្នកហៅ។
+// ម៉ោងមិនទុកចិត្ត ➜ គ្មានភស្តុតាង និងគ្មានការសរសេរ។ App មានផ្លូវស្កេនតែមួយនេះ។
 import { webcrypto } from 'node:crypto';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { acceptFixtureSession } from './helpers/accepted-session';

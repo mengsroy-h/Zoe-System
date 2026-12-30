@@ -98,7 +98,7 @@ const FNS = ['resolveZtoPickupSignTime', 'trashClaimMayBeLive', 'getZtoPickupVer
 //    ដើម្បីឲ្យ payload `ded` ពិតទៅដល់ rules ពិត (ផ្នែក ៥)។ tree មុនកែ ➜ stub (ផ្លូវចាស់មិនហៅវា)។
 const KEYED_FNS = ['ledgerDeltaWithClamp', 'ledgerAppliedDelta', 'applyLedgerBucketDelta', 'ledgerOpRingOf', 'ledgerOpRing', 'ledgerOpWitness',
     'ledgerTagged', 'runLedgerTransaction', 'ledgerEventToken', 'ledgerRecordTokens', 'ledgerTokenSeen', 'ledgerPriorSeen', 'ledgerReceiptsStand', 'ledgerDedOf',
-    'ledgerDedValue', 'ledgerCarryDed', 'ledgerTotalsOf', 'ledgerLatestMonths', 'ledgerMonthTrimmed', 'ledgerMirrorStep', 'ledgerEventDecision', 'commitLedgerEventStep',
+    'ledgerDedValue', 'ledgerCarryDed', 'ledgerTotalsOf', 'ledgerLatestMonths', 'ledgerMonthTrimmed', 'ledgerMirrorStep', 'ledgerEventDecision', 'ledgerWriteDenied', 'commitLedgerEventStep',
     'cleanupScanDateOf', 'cleanupEventAt', 'cleanupEventAmounts', 'cleanupLedgerUnanchored', 'anchorCleanupLedger', 'cleanupLedgerPrior', 'deductCleanupLedgerKeyed', 'deductCleanupRevenue',
     'cleanupJournalClaimMatches', 'patchCleanupJournalEntry', 'noteCleanupLedgerTry', 'cleanupLedgerResult', 'cleanupPartialTrashId', 'trashSlotSharesClaim'];
 
@@ -351,6 +351,9 @@ function makeSandbox(store, now) {
         optionalConst(src, 'LEDGER_OP_RING_MAX', 'const LEDGER_OP_RING_MAX = 12;'),
         optionalConst(src, 'DAY_NOTE_MANUAL', "const DAY_NOTE_MANUAL = 'man_';"),
         optionalConst(src, 'DAY_NOTE_GONE', "const DAY_NOTE_GONE = 'gone_';"),
+        optionalConst(src, 'DAY_NOTE_PAID', "const DAY_NOTE_PAID = 'paid_';"),
+        optionalConst(src, 'DAY_NOTE_FIXED', "const DAY_NOTE_FIXED = 'fix_';"),
+        optionalConst(src, 'DAY_NOTES', "const DAY_NOTES = ['man_', 'gone_', 'paid_', 'fix_'];"),
         optionalFn(src, 'anyDbListenerViewIsStale', 'function anyDbListenerViewIsStale() { return true; }'),
         optionalConst(src, 'RETRY_REST_MAX_MS', 'const RETRY_REST_MAX_MS = 300000;'), optionalConst(src, 'RETRY_REST_STEPS', 'const RETRY_REST_STEPS = 10;'),
         optionalFn(src, 'createRetryPace', 'function createRetryPace() { return { resting: () => false, tried() {}, keepOnly() {} }; }'),
@@ -367,7 +370,7 @@ function makeSandbox(store, now) {
         ...['pickupCopyMarks', 'trashReasonDeducted', 'restorePendingCode'].map((n) => optionalFn(src, n, '')),
         'globalThis.api = { ' + FNS.join(', ') + ' };'
     ].join('\n\n');
-    const runtime = moduleRuntime(ROOT, src, [{ path: 'src/core/clock.ts', expose: ['serverClockIsTrustworthy', 'cleanupClockIsTrustworthy', 'captureClockOperation', 'getServerClockBounds', 'acceptServerClockOffset', 'resetServerClock'] }, 'src/core/session-verification.ts', { path: 'src/services/scan-import-proof.ts', expose: ['createScanImportProofCache'] }, 'src/domain/scan-protocol.ts', { path: 'src/domain/registry-purge-proof.ts', expose: ['REGISTRY_RELEASES_ROOT', 'REGISTRY_PURGE_MAX_WRITES', 'boundedRegistryPurgeIntent', 'slotRegistryPurgeIntent', 'registryPurgeReceiptValid', 'registryPurgeReceiptMatches', 'registryPurgeIntent'] }, { path: 'src/services/registry-purge.ts', expose: ['purgeTrashWithRegistry'] }, 'src/domain/barcode-key.ts', 'src/services/row-operation-lock.ts', 'src/domain/trash-generation.ts', 'src/services/trash-generation.ts', 'src/core/storage-keys.ts', 'src/core/shop-scope.ts', { path: 'src/domain/pickup-reset-proof.ts', expose: ['assertPickupResetApplied', 'preservePickupResetApplied'] }, 'src/domain/pickup.ts', 'src/domain/cleanup.ts', 'src/domain/parcel-number.ts', { path: 'src/domain/package-count-guard.ts', expose: ['keptUnpickedOf'] }, { path: 'src/services/day-count-note.ts', expose: ['noteTrashGone', 'forgetTrashGone'] }]);
+    const runtime = moduleRuntime(ROOT, src, [{ path: 'src/core/clock.ts', expose: ['serverClockIsTrustworthy', 'cleanupClockIsTrustworthy', 'captureClockOperation', 'getServerClockBounds', 'acceptServerClockOffset', 'resetServerClock'] }, 'src/core/session-verification.ts', { path: 'src/services/scan-import-proof.ts', expose: ['createScanImportProofCache'] }, 'src/domain/scan-protocol.ts', { path: 'src/domain/registry-purge-proof.ts', expose: ['REGISTRY_RELEASES_ROOT', 'REGISTRY_PURGE_MAX_WRITES', 'boundedRegistryPurgeIntent', 'slotRegistryPurgeIntent', 'registryPurgeReceiptValid', 'registryPurgeReceiptMatches', 'registryPurgeIntent'] }, { path: 'src/services/registry-purge.ts', expose: ['purgeTrashWithRegistry'] }, 'src/domain/barcode-key.ts', 'src/services/row-operation-lock.ts', 'src/domain/trash-generation.ts', 'src/services/trash-generation.ts', 'src/core/storage-keys.ts', 'src/core/shop-scope.ts', { path: 'src/domain/pickup-reset-proof.ts', expose: ['assertPickupResetApplied', 'preservePickupResetApplied'] }, 'src/domain/pickup.ts', 'src/domain/cleanup.ts', 'src/domain/parcel-number.ts', { path: 'src/domain/package-count-guard.ts', expose: ['keptUnpickedOf'] }, { path: 'src/domain/money-check.ts', expose: ['keptMoneyOf'] }, { path: 'src/services/day-count-note.ts', expose: ['noteTrashGone', 'forgetTrashGone'] }]);
     authRuntime.prepare(ctx, ctx.db.app.options);
     // ⛔ រយៈថ្ងៃ (A695) ៖ `applyPickupMarksInMemory()` ពិតហៅ `dailyScopeLoaded()` ➜ ស្រង់តែ helper នោះ និងថេររបស់វាពីកូដពិត
     //    (រយៈបើកលំនាំដើមរបស់ `dailyWindowRuntime()` (ថ្ងៃ fixture នៅក្នុងរយៈ · ថ្ងៃចាស់មិនទាន់មក)) ➜ guard dependency ខាងក្រោមនៅតែផ្ទៀងរាល់ឈ្មោះ

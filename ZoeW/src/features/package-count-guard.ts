@@ -8,6 +8,7 @@ import { dailyScopeLoaded } from '../services/daily-window';
 import { forgetRestoredNotes, goneNotesOf } from '../services/day-count-note';
 import { rowOperationActive } from '../services/row-operation-lock';
 import { DAY_MS, TRASH_RETENTION_MS } from '../domain/time-limits';
+import { moneyHeldOn } from './money-self-heal';
 import { showToast } from '../ui/toast';
 import { cleanupInFlight, readCleanupJournal, cleanupJournalScope } from '../domain/cleanup-journal';
 import { dbListenerViewIsStale } from '../services/listener-health';
@@ -79,7 +80,7 @@ function runPackageCountGuard(now: number): PackageCountGap[] {
         if (window.ZoeErrors) ZoeErrors.capture(new Error('Package count gap: a parcel left history without reaching trash'), {
             zone: 'money', context: 'package count guard', date: gap.day, scanned: gap.scanned, picked: gap.picked, open: gap.open, kept: gap.kept, gap: gap.gap
         });
-        showToast('⚠️ ចំនួនកញ្ចប់ថ្ងៃ ' + gap.day + ' មិនត្រូវគ្នា ' + (gap.gap > 0 ? gap.gap : '−' + -gap.gap)
+        if (!moneyHeldOn(scope + '|' + gap.day)) showToast('⚠️ ចំនួនកញ្ចប់ថ្ងៃ ' + gap.day + ' មិនត្រូវគ្នា ' + (gap.gap > 0 ? gap.gap : '−' + -gap.gap)
             + ' កញ្ចប់ (ស្កេន ' + gap.scanned + ' · យក ' + gap.picked + ' · នៅសល់ ' + gap.open + ') — សូមប្រាប់ Admin ពិនិត្យ');
     });
     Array.from(sightings.entries()).forEach(([key, sighting]) => { if (!seen.has(key) && !busy.has(sighting.day)) sightings.delete(key); });

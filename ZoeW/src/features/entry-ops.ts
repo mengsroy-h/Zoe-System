@@ -25,13 +25,13 @@ import { showToast } from '../ui/toast';
 import { getManualZtoTrashMode } from '../services/lookup-mode';
 import { noteAppLockExcuse } from '../services/app-lock-state';
 import type { PickupApplied, PickupMark } from '../domain/statistics';
-import type { BackendDatabase, BackendSdk, BackendTransactionResult } from '../services/backend-types';
+import type { BackendDatabase, BackendSdk, BackendTransactionPartner, BackendTransactionResult } from '../services/backend-types';
 import type { HistoryPatchResult } from '../services/history-write';
 import type { TrashGenerationOwner } from '../services/trash-generation';
 import { applyCurrentFilter } from '../core/app-calls';
 import type { CleanupOperation } from '../domain/cleanup-types';
 import { cleanupInFlight, beginCleanupOperation, releaseCleanupOperation, CLEANUP_STAGE_SLOT, readCleanupJournal, noteCleanupJournalEntry, patchCleanupJournalEntry, clearCleanupJournalEntry, markCleanupJournalLive, cleanupClaimJournaled } from '../domain/cleanup-journal';
-import { restoreClaimedItemToScanHistory, awaitReturnedItem, prepareCleanupTrashGeneration, claimCleanupTrashSlot, trashSendTracker } from '../domain/cleanup-trash-slot';
+import { restoreClaimedItemToScanHistory, awaitReturnedItem, prepareCleanupTrashGeneration, claimCleanupTrashSlot, trashPartner, showTrashCopy, trashSendTracker } from '../domain/cleanup-trash-slot';
 import { cleanupAdmissionMatches } from '../domain/cleanup-row';
 import { quietFailure } from '../core/quiet';
 import { failureOf, must } from '../core/check';
@@ -39,7 +39,7 @@ import { CLOSE_REVERTED_TEXT, CLOSE_UNPROVEN_TEXT } from './money-messages';
 
 type RowFailure = { message?: string; txOutcome?: unknown; trashNotSent?: unknown } | null | undefined;
 type RowResult = BackendTransactionResult<ParcelRow> | null | undefined;
-type RowUpdater = { (current: ParcelRow | null): ParcelRow | null | undefined; txOutcomeWitness?: (server: ParcelRow | null) => 'applied' | 'not-applied' | 'unknown' };
+type RowUpdater = { (current: ParcelRow | null): ParcelRow | null | undefined; txPartner?: BackendTransactionPartner; txOutcomeWitness?: (server: ParcelRow | null) => 'applied' | 'not-applied' | 'unknown' };
 type RowFields = Record<string, unknown>;
 type WholeCloseChange = { changing: ParcelBarcode[] | null; itemUnchanged: boolean };
 type DeletedTrash = DeletedParcelRow & { id: string };
@@ -61,6 +61,7 @@ type Deletion = {
     restoreClaimBlocked: boolean;
     claimBusy: boolean;
     preparedTrash: DeletedTrash | null;
+    landedTrash: DeletedTrash | null;
     plannedSource: ParcelRow | null;
     shownRow: ParcelRow | undefined;
     operation: CleanupOperation | null;
@@ -503,7 +504,7 @@ function openDeletion(id: string, opts: DeletionOptions | undefined, clock: Dele
     return {
         id, clock, say, generationOwner, deleteMode, deleteIsCurrent, trashClaim, claimToken: trashClaim.token, settleClaim: trashClaim.settle,
         claimedWhole: null, clearClaimBlocked: false, restoreClaimBlocked: false, claimBusy: false,
-        preparedTrash: null, plannedSource: null, shownRow, operation: null
+        preparedTrash: null, landedTrash: null, plannedSource: null, shownRow, operation: null
     };
 }
 
@@ -548,6 +549,7 @@ function deletionUpdaterOf(deletion: Deletion) {
         return null;
     };
     deleteUpdater.txOutcomeWitness = trashMoveWitness(claimToken, () => barcodeEntriesOf(deletion.claimedWhole?.barcodes).map(({ barcode }) => barcode));
+    deleteUpdater.txPartner = trashPartner(must(deletion.preparedTrash, 'prepared trash').id, () => (deletion.landedTrash = deletion.claimedWhole ? deletedTrashOf(deletion) : null));
     return deleteUpdater;
 }
 
@@ -624,13 +626,14 @@ async function finishDeletion(deletion: Deletion, result: RowResult, late: boole
         return deletion.clearClaimBlocked ? 'blocked' : 'missing';
     }
     dropShownRow(deletion);
-    const removed = deletedTrashOf(deletion);
-    dataState.deletedItems.unshift(removed);
+    const landed = result?.partner === true;
+    const removed = landed && deletion.landedTrash || deletedTrashOf(deletion);
+    showTrashCopy(removed, landed);
     refreshCurrentHistoryView();
     updateRecentPhonesList();
 
-    const trashWrite = { saved: false };
-    await saveDeletedTrash(deletion, removed, trashWrite);
+    const trashWrite = { saved: landed };
+    if (!landed) await saveDeletedTrash(deletion, removed, trashWrite);
     if (!trashWrite.saved) return 'failed';
     if (!deleteIsCurrent()) return 'stale';
     clearCleanupJournalEntry(removed.id, removed);

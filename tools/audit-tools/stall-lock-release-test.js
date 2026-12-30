@@ -335,7 +335,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
         // ⛔ ចាប់ពីកំណែ 2.37.2 ការដកលុយឈរ **ក្រោយ** ការសរសេរធុងសំរាម (journal នៃ
         //    ការសម្អាត) ➜ ខណៈការសរសេរព្យួរ ledger ត្រូវ **មិនទាន់ប្រែ**។ លើ tree
         //    ចាស់ លំដាប់ផ្ទុយ ➜ ការរំពឹងទុកដេរីវេពី **កូដពិត** មិនមែនលេខថេរ។
-        const ledgerAfterTrashWrite = src.indexOf('revenuePending') !== -1;
+        const claimAt = src.indexOf('async function claimAndCleanupItem('), trashWriteAt = src.indexOf('claimCleanupTrashSlot(trashItem, false, operation, generationOwner)', claimAt);
+        const ledgerAfterTrashWrite = claimAt !== -1 && trashWriteAt !== -1 && src.indexOf('await deductCleanupRevenue(id, trashItem, revenue)', claimAt) > trashWriteAt;
         ok(ledgerAfterTrashWrite
             ? '⛔ ការសរសេរធុងសំរាមព្យួរ ➜ លុយ **មិនទាន់ដក** (ការដកឈរក្រោយការសរសេរ)'
             : 'ជាន់អប្បបរមា ៖ លុយត្រូវបានដកក្នុងសតិរួច',

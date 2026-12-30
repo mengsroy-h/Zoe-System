@@ -111,14 +111,16 @@ function open(lab: ShopLab, name: string, backend: Backend, codes: string[]) {
 export function fromScene(scene: Prepared, script: vm.Script, seed: number) {
     const lab = new ShopLab(scene.lab.backend, script, seed);
     lab.now = scene.lab.now;
+    lab.refusesPairs = scene.lab.refusesPairs;
     lab.shop('a').copy(scene.lab.shop('a'));
     open(lab, 'b', lab.backend, []);
     return lab;
 }
 
 /** ឆាកពិត ➜ ហើយចំនួនការហៅ server នៃការងារធម្មតា (គ្មានរំខាន)។ */
-export async function prepareScene(backend: Backend, task: Task, title: string, script: vm.Script): Promise<Prepared> {
+export async function prepareScene(backend: Backend, task: Task, title: string, script: vm.Script, refusesPairs = false): Promise<Prepared> {
     const lab = new ShopLab(backend, script, 1), scene = task.scenes[title];
+    lab.refusesPairs = refusesPairs;
     open(lab, 'a', backend, scene.codes);
     const maker = await lab.open('Z');
     await scene.ready(maker);

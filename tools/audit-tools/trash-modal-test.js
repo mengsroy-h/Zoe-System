@@ -58,9 +58,9 @@ WRITE_PATHS.forEach((p) => {
         p.fn + " ដាក់ trashReason = '" + p.reason + "' (" + p.why + ')');
 });
 
-// `claimAndCleanupItem` មានផ្លូវ ៣ ក្នុង function តែមួយ
-const claimBody = sliceFn(src, 'claimAndCleanupItem');
-ok(!!claimBody, 'claimAndCleanupItem មានក្នុង ZoeW/src/**');
+// `claimAndCleanupItem` យកច្បាប់ចម្លងធុងសំរាមពី `cleanupMoveOf` (partial និង whole) ទាំងផ្លូវសរសេរព្រមគ្នា និងផ្លូវពីរជំហាន
+const claimBody = sliceFn(src, 'cleanupMoveOf');
+ok(!!claimBody && /=> cleanupMoveOf\(id, reason, /.test(sliceFn(src, 'claimAndCleanupItem')), 'claimAndCleanupItem ប្រើ cleanupMoveOf ក្នុង ZoeW/src/**');
 // ⛔ ម្ចាស់គម្រោង ៖ «ដកមុខងារ ផុតកំណត់ចេញ ព្រោះវាជា ត្រឡប់» · «ដាក់ returned ទៅ» ➜ ច្បាប់ ៨ ថ្ងៃ និង ZTO ត្រឡប់ (`codes`) សរសេរ 'returned'
 const returnedHits = (claimBody.match(/trashReason = 'returned'/g) || []).length;
 ok(returnedHits === 2 && src.indexOf("trashReason = 'expired'") === -1,

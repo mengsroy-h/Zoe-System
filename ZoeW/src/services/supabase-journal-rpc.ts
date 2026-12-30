@@ -1,7 +1,7 @@
 import { SB_OP_REPLAY_SAFE_MS } from './supabase-limits';
 import { SbNetworkError, SbRpcError } from './supabase-rtdb-nodes';
 import { isWriteReply, readServerTime } from './supabase-wire';
-import { sbLedgerIntent, sbPlainCasRow, sbReplayRefusalProvesUnsent } from './supabase-refusals';
+import { sbLedgerIntent, sbPlainCasRow, sbRefusalProvesUnsent } from './supabase-refusals';
 import { writeSlotPriority } from './supabase-write-slot';
 import type { createWriteSlot } from './supabase-write-slot';
 import type { createServerClock } from './supabase-server-clock';
@@ -75,7 +75,7 @@ export function createJournalRpc(live: LiveState, transport: SupabaseTransport, 
                             retained.uncertain = true;
                             if (retained.stage !== 'unresolved') retained.stage = !live.authed || live.authScope !== retained.scope || live.tenantTopic !== retained.topic ? 'cancelled' : 'sent';
                             journal().put(retained);
-                        } else if (soleDeltaRow(retained) && (!retained.uncertain || sbReplayRefusalProvesUnsent(e))) journal().put(unsentRow(retained));
+                        } else if (soleDeltaRow(retained) && (!retained.uncertain || sbRefusalProvesUnsent(e, retained.ops))) journal().put(unsentRow(retained));
                         else if (retained.uncertain && !sbPlainCasRow(retained)) { retained.stage = 'unresolved'; journal().put(retained); }
                         else journal().remove(retained.scope, retained.topic, retained.opId);
                     }

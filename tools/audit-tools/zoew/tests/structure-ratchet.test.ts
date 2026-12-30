@@ -70,7 +70,6 @@ const OLD_LONG: Record<string, string> = {
     'app/behaviors/chrome-autohide.ts › setupChromeAutoHide': 'តំបន់ហាម (`forbidden-zone-lock`)',
     'app/behaviors/pull-to-refresh.ts › setupIOSPullToRefresh': 'តំបន់ហាម (`forbidden-zone-lock`)',
     'domain/cleanup.ts › claimAndCleanupItem': 'សម្អាតមួយកញ្ចប់ ៖ claim ➜ ធុងសំរាម ➜ លុយ',
-    'domain/cleanup.ts › claimAndCleanupItem › finishCleanup': 'ខាងក្នុង ៖ ជំហានក្រោយ claim ចុះ',
     'domain/pickup.ts › pickupIntentTracker': 'តាមដានការបិទមួយរហូតមានភស្តុតាង',
     'features/auto-lookup.ts › attemptAutoLookup': 'តំបន់ ZTO ចាក់សោ (`zto-lock`)',
     'features/barcode-ops.ts › applyBarcodeCloseChange': 'បិទ/បើក barcode មួយ',

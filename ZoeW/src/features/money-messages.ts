@@ -25,12 +25,33 @@ const PLAIN_TEXTS: Record<MoneyOutcomeKind, string> = {
     'storage-full': '⚠️ ' + STORAGE_FULL_TEXT
 };
 
-function adjustmentText({ day, cod, dod, count }: { day: string; cod: number; dod: number; count: number }) {
-    const typed = ([['COD ', '$', cod], ['DOD ', '$', dod], ['កញ្ចប់ ', '', count]] as const).flatMap(([label, unit, change]) => {
+type MoneySize = { cod: number; dod: number; count: number };
+
+function changesOf({ cod, dod, count }: MoneySize) {
+    return ([['COD ', '$', cod], ['DOD ', '$', dod], ['កញ្ចប់ ', '', count]] as const).flatMap(([label, unit, change]) => {
         const size = unit ? Math.abs(change).toFixed(2) : String(Math.abs(change));
         return Number(size) ? [label + (change < 0 ? '-' : '+') + unit + size] : [];
-    });
-    return `⚠️ ការកែប្រែស្ថិតិថ្ងៃ ${day}${typed.length ? ' (' + typed.join(' · ') + ')' : ''} មិនបានរក្សាទុកទេ — Server មិនទទួល (ឧ. ចំនួនដែលដកលើសចំនួនដែលមាន)។ សូមពិនិត្យស្ថិតិថ្ងៃនោះ ហើយកែម្ដងទៀតបើនៅត្រូវការ។`;
+    }).join(' · ');
+}
+
+const FIXED_WHY: Record<Extract<MoneyOutcome, { kind: 'money-fixed' }>['cause'], (code: string) => string> = {
+    'added-twice': (code) => `ត្រូវនឹងកញ្ចប់ ${code} ដែលបូកលើសម្តង`,
+    'never-added': (code) => `ត្រូវនឹងកញ្ចប់ ${code} ដែលមិនទាន់បូក`,
+    'not-deducted': (code) => `ត្រូវនឹងកញ្ចប់ ${code} ដែលដកចេញ តែលុយមិនទាន់ដក`,
+    'deducted-twice': (code) => `ត្រូវនឹងកញ្ចប់ ${code} ដែលដកលុយលើសម្តង`,
+    price: () => 'តម្លៃកញ្ចប់ប្រែ តែលុយថ្ងៃមិនប្រែតាម',
+    unknown: () => 'លុយថ្ងៃមិនស្មើកញ្ចប់ដែលមានពិត'
+};
+
+const HELD_WHY: Record<Extract<MoneyOutcome, { kind: 'money-held' }>['reason'], (codes: string) => string> = {
+    lost: (codes) => `កញ្ចប់ ${codes} មិនមានក្នុងបញ្ជី និងធុងសំរាម`,
+    twice: (codes) => `កញ្ចប់ ${codes} មានពីរកន្លែង`,
+    mixed: () => 'លុយខ្លះលើស ខ្លះខ្វះ'
+};
+
+function adjustmentText({ day, ...size }: MoneySize & { day: string }) {
+    const typed = changesOf(size);
+    return `⚠️ ការកែប្រែស្ថិតិថ្ងៃ ${day}${typed ? ' (' + typed + ')' : ''} មិនបានរក្សាទុកទេ — Server មិនទទួល (ឧ. ចំនួនដែលដកលើសចំនួនដែលមាន)។ សូមពិនិត្យស្ថិតិថ្ងៃនោះ ហើយកែម្ដងទៀតបើនៅត្រូវការ។`;
 }
 
 export function moneyOutcomeText(outcome: MoneyOutcome): string {
@@ -38,6 +59,9 @@ export function moneyOutcomeText(outcome: MoneyOutcome): string {
         case 'cleanup-at-risk': return '⚠️ បញ្ហាធ្ងន់ធ្ងរ៖ ទិន្នន័យកញ្ចប់ ' + outcome.itemId + ' អាចនឹងបាត់! សូមប្រាប់ Admin ត្រួតពិនិត្យភ្លាមៗ';
         case 'cleanup-resumed': return '✅ បញ្ចប់ការសម្អាតស្វ័យប្រវត្តិដែលត្រូវរំខានពីមុនវិញ ' + outcome.count + ' កញ្ចប់។';
         case 'adjustment-refused': return adjustmentText(outcome);
+        case 'money-fixed': return `🛠️ App បានជួសជុលលុយថ្ងៃ ${outcome.day} (${changesOf(outcome)}) ៖ ${FIXED_WHY[outcome.cause](outcome.code || '')}`;
+        case 'month-fixed': return `🛠️ App បានជួសជុលលុយខែ ${outcome.month} (${changesOf(outcome)}) ៖ លុយខែមិនស្មើផលបូកថ្ងៃ`;
+        case 'money-held': return `⚠️ លុយថ្ងៃ ${outcome.day} មិនត្រូវគ្នា (${changesOf(outcome)}) ៖ ${HELD_WHY[outcome.reason](outcome.codes.slice(0, 3).join(', '))}។ App មិនកែដោយស្មានទេ — សូមប្រាប់ Admin`;
         case 'scans-await-collected': return `⏳ កញ្ចប់ ${outcome.count} បានរក្សាទុក និងផ្ទៀងប្រាក់រួច ប៉ុន្តែចំណូលយករួចនៅរង់ចាំផ្ទៀង៖ ${outcome.codes.join(', ')}។ App ផ្ទៀងម្ដងទៀតពេលភ្ជាប់ Server — ${SCAN_EVIDENCE_EXIT_HINT}`;
         case 'scans-unconfirmed': return `⏳ ការស្កេន ${outcome.count} មិនទាន់មានភស្តុតាងបញ្ចប់៖ ${outcome.codes.join(', ')}។ វាអាចកំពុងរក្សាទុកក្នុងផ្ទាំងផ្សេង។ កុំស្កេនម្ដងទៀត រហូតដល់ផ្ទៀងប្រាក់ និងបញ្ជីបាន។ ${SCAN_EVIDENCE_EXIT_HINT}`;
         case 'price-resumed': return '✅ បានបញ្ចប់ការកែតម្លៃដែលនៅរង់ចាំ (' + outcome.code + ')';

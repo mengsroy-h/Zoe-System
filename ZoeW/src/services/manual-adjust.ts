@@ -1,19 +1,19 @@
-import { firebaseState } from '../core/state';
-import { alignMonthlyLedgerToDaily, ledgerAppliedDelta, ledgerDeltaWithClamp, ledgerLatestMonths, ledgerManualNotes, ledgerOpRing, ledgerOpRingOf, ledgerTokenSeen, ledgerTotalsOf } from '../domain/ledger';
+import { dataState, firebaseState } from '../core/state';
+import { LEDGER_JOURNAL_RULES, alignMonthlyLedgerToDaily, applyLedgerBucketDelta, ledgerAppliedDelta, ledgerDeltaIntent, ledgerDeltaWithClamp, ledgerLatestMonths, ledgerManualNotes, ledgerOpRing, ledgerOpRingOf, ledgerTokenSeen, ledgerTotalsOf, revertLedgerRecordInMemory } from '../domain/ledger';
 import { getServerNow } from '../core/clock';
-import { dbOp } from './network';
+import { DB_OP_TIMEOUT_MS, dbOp, notifyIfSlow } from './network';
 import { monthlyRootMutation } from './scan-operation';
 import { txReadServerValue, txRestUrl } from './tx-outcome';
-import { tellMoneyOutcome } from '../core/app-calls';
+import { refreshCurrentHistoryView, tellMoneyOutcome } from '../core/app-calls';
 import type { correctRevenueLedgerToActual, LedgerMap } from '../domain/ledger';
-import type { LedgerBucketView, LedgerTotals } from '../domain/statistics';
-import type { BackendSdk, BackendUpdateProof, CaughtFailure, LiveBackend } from './backend-types';
-import { failureOf } from '../core/check';
+import type { LedgerBucketView, LedgerDelta, LedgerTotals } from '../domain/statistics';
+import type { BackendSdk, BackendUpdateProof, BackendUpdater, CaughtFailure, LiveBackend } from './backend-types';
+import { failureOf, fieldsOf } from '../core/check';
 
 type AdjustRecord = LedgerBucketView | null | undefined;
 type AdjustOp = { p: string[]; v?: { '.sv'?: { increment?: unknown } } | null };
 
-export type ManualAdjustStatus = { ok: boolean, stale?: boolean, pending?: boolean };
+export type ManualAdjustStatus = { ok: boolean, stale?: boolean, pending?: boolean, refused?: boolean };
 
 const MANUAL_ADJUST_TRIES_MAX = 3;
 const MONTH_CATCH_UP_MS = [1500, 4000];
@@ -92,6 +92,57 @@ export async function commitManualAdjustment(scanDate: string, cod: number, dod:
         }
     }
     return { ok: false };
+}
+
+export async function commitPairedAdjustment(scanDate: string, cod: number, dod: number, count: number, manualAt: number): Promise<ManualAdjustStatus> {
+    const { fb: sdk, db, authGeneration } = firebaseState as typeof firebaseState & LiveBackend;
+    const current = () => firebaseState.db === db && firebaseState.authGeneration === authGeneration;
+    const month = scanDate.slice(0, 7);
+    const token = 'op_e' + crypto.randomUUID().replace(/-/g, '');
+    const intent = { ...ledgerDeltaIntent('daily', scanDate, cod, dod, count, manualAt), month, token };
+    const whole = (applied: LedgerDelta | null) => !!applied && applied.cod === cod && applied.dod === dod && applied.count === count;
+    const deltaOf = (before: unknown, after: unknown) => ledgerAppliedDelta(ledgerTotalsOf(fieldsOf(before)), ledgerTotalsOf(fieldsOf(after)));
+    const shown = (['dailyRevenueData', 'monthlyRevenueData'] as const).map((bucket, i) => {
+        const key = i ? month : scanDate;
+        const applied = applyLedgerBucketDelta(dataState[bucket], key, cod, dod, count);
+        const record = dataState[bucket][key];
+        return () => { if (record && dataState[bucket][key] === record) revertLedgerRecordInMemory(record, applied); };
+    });
+    let day: unknown = null, dayApplied: LedgerDelta | null = null, monthApplied: LedgerDelta | null = null;
+    const updater: BackendUpdater = Object.assign((latest: unknown) => {
+        if (LEDGER_JOURNAL_RULES.witness(latest, null, intent) === 'applied') return undefined;
+        day = latest;
+        const [next] = LEDGER_JOURNAL_RULES.plan([latest], intent);
+        dayApplied = deltaOf(latest, next);
+        return next;
+    }, {
+        connectionIntent: intent,
+        txOutcomeWitness: (server: unknown, prior: unknown) => LEDGER_JOURNAL_RULES.witness(server, prior, intent),
+        txPartner: { path: MONTHLY_ROOT, required: true, next: (months: unknown) => {
+            const kept = { ...fieldsOf(fieldsOf(months)[month]) };
+            const next = LEDGER_JOURNAL_RULES.plan([day, months], intent)[1];
+            monthApplied = month in fieldsOf(next) ? deltaOf(kept, fieldsOf(next)[month]) : null;
+            return next;
+        } }
+    });
+    let failure: CaughtFailure | null = null;
+    for (let attempt = 0; attempt < MANUAL_ADJUST_TRIES_MAX; attempt++) {
+        try {
+            const result = await notifyIfSlow(sdk.runTransaction(sdk.ref(db, DAILY_ROOT + scanDate), updater), DB_OP_TIMEOUT_MS,
+                '⏳ បណ្តាញយឺត — កំពុងរង់ចាំ Server ទទួលការកែប្រែស្ថិតិ។ សូមកុំបញ្ចូលម្តងទៀត។');
+            if (!current()) return { ok: false, stale: true };
+            if (result.committed || LEDGER_JOURNAL_RULES.witness(result.snapshot?.val(), null, intent) === 'applied') return { ok: whole(dayApplied) && whole(monthApplied) };
+            failure = null;
+            break;
+        } catch (error) {
+            failure = failureOf(error);
+            if (!current() || failure.txOutcome !== 'not-applied' || failure.noRetry) break;
+        }
+    }
+    if (!current()) return { ok: false, stale: true };
+    shown.forEach((revert) => revert());
+    refreshCurrentHistoryView();
+    return { ok: false, pending: failure?.txOutcome === 'unknown', refused: failure?.code === 'PAIR_REFUSED' };
 }
 
 type TwoBucketStatus = Awaited<ReturnType<typeof correctRevenueLedgerToActual>> & { pending?: boolean };

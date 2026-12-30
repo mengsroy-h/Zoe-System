@@ -8,7 +8,9 @@ import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { type DayPlan, randomDay, randomDayScript } from './helpers/random-days';
+import { type DayPlan, finishRestores, pressAgain, randomDay, randomDayScript } from './helpers/random-days';
+import { ROOTS, ShopLab } from './helpers/shop-lab';
+import { TASKS, fromScene, prepareScene } from './helpers/shop-scenes';
 
 const APP = path.resolve(__dirname, '../../../../ZoeW/src');
 /** @param edit កែខ្លឹមសារឯកសារក្នុងចិត្ត ➜ តេស្តបញ្ជាក់ថាកូដប្តូរ = ថ្ងៃថ្មី។ */
@@ -25,7 +27,7 @@ const script = randomDayScript();
 const plans: [string, Omit<DayPlan, 'backend'>][] = [
     ['ថ្ងៃធម្មតា + កែលុយ ចំនួន និងថ្ងៃ', { edits: true }],
     ['នាឡិកាខុស · ទំហំពេញ · ឆ្លងថ្ងៃ ខែ ឆ្នាំ · ចុចជាប់គ្នា', { clocks: true, full: true, edge: true, taps: true }],
-    ['ប្តូរហាងទៅមក', { visits: true }],
+    ['ប្តូរហាងទៅមក · ចុចជាប់គ្នា', { visits: true, taps: true }],
     ['ZTO Palm', { mode: 'palm' }],
     ['ZTO Cookie', { mode: 'cookie' }]
 ];
@@ -49,6 +51,41 @@ describe('ឧបករណ៍វាស់ចាប់កំហុសបាន', (
         expect(clean.wrong).toEqual([]);
         expect(broken.wrong.some((text) => text.startsWith('លុយថ្ងៃ')) && broken.wrong.some((text) => text.includes('ខែ'))).toBe(true);
     }, 120_000);
+    // ទូរស័ព្ទបិទ App ភ្លាមក្រោយយកជួរក្នុងធុងសំរាម មុនសរសេរប្រវត្តិ ➜ សញ្ញានៅតែក្នុងធុងសំរាម ➜ «បុគ្គលិក» ត្រូវចុច «⏳🔄» លើវាដែរ
+    it.each(['firebase', 'supabase'] as const)('%s ៖ ការស្តារដែលទុកចោលមុនដល់ប្រវត្តិ ➜ បុគ្គលិកបញ្ចប់វា មុនវាស់', async (backend) => {
+        const scene = await prepareScene(backend, TASKS.restore, 'លុបកញ្ចប់ដែលយករួច', script), rows = (lab: ShopLab, root: string) => Object.values(lab.shop().raw(root) || {}) as { restoreClaim?: unknown }[];
+        let lab: ShopLab | null = null;
+        for (let call = 1; call <= scene.calls && !lab; call++) {
+            const tried = fromScene(scene, script, 1), phone = await tried.open('A');
+            tried.faults = [{ device: 'A', call, how: 'close-after' }];
+            await tried.finish(scene.start(phone));
+            await tried.run(5000);
+            if (phone.dead && rows(tried, ROOTS.trash).some((row) => row.restoreClaim) && !rows(tried, ROOTS.history).length) lab = tried;
+            else tried.close();
+        }
+        if (!lab) throw new Error('រកមិនឃើញចន្លោះរវាងធុងសំរាម និងប្រវត្តិ');
+        const books = lab.books();
+        await finishRestores(lab, [await lab.open('B'), await lab.open('C')]);
+        const after = lab.books();
+        lab.close();
+        expect(books).toMatchObject({ history: [], trash: ['C1', 'C2'], half: 1 });
+        expect(after).toMatchObject({ history: ['C1', 'C2'], trash: [], half: 0, picked: 2, daily: books.daily, monthly: books.monthly });
+    }, 120_000);
+    it('ចុច 3 ដង ហើយទូរស័ព្ទប្តូរហាងនៅចន្លោះ ➜ បុគ្គលិកក្លែងឈប់ចុច (មិនស្កេនចូលហាងថ្មី)', async () => {
+        const lab = new ShopLab('supabase', script, 1), phone = await lab.open('A');
+        const presses = async (move: boolean) => {
+            let count = 0;
+            const job = phone.start('tap', () => pressAgain(phone, () => ++count, 3, 4000));
+            await lab.run(1000);
+            if (move) await phone.moveTo('project', 'b');
+            await lab.finish(job);
+            await lab.run(10_000);
+            return count;
+        };
+        const counts = [await presses(false), await presses(true)];
+        lab.close();
+        expect(counts).toEqual([3, 1]);
+    }, 60_000);
     it('ថ្ងៃក្នុង CI តាមកូដ App ៖ កូដដដែល ➜ ថ្ងៃដដែល · កូដប្តូរមួយតួ ➜ ថ្ងៃថ្មី', () => {
         const { files, seeds } = daysOfCode();
         expect(files).toBeGreaterThan(200);

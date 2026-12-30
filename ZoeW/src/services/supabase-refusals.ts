@@ -19,6 +19,13 @@ export function sbReplayRefusalProvesUnsent(error: unknown): error is SbRpcError
         && (proof.detail === null || proof.detail === (error.detail || '')));
 }
 
+export function sbPairRefused(error: unknown, ops: unknown): error is SbRpcError {
+    return error instanceof SbRpcError && error.code === '22023' && error.message === 'invalid_op' && !error.detail
+        && Array.isArray(ops) && ops.length === 2 && ops.every((op) => op?.k === 'cas');
+}
+
+export const sbRefusalProvesUnsent = (error: unknown, ops: unknown) => sbReplayRefusalProvesUnsent(error) || sbPairRefused(error, ops);
+
 export const SB_PURGE_REFUSAL_PROOFS = Object.freeze([
     { code: 'PT409', message: 'purge-source-conflict' }
 ].map((proof) => Object.freeze(proof)));

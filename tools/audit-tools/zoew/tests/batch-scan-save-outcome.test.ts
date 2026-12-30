@@ -3,7 +3,7 @@ vi.mock('../../../../ZoeW/src/services/scan-pending', () => ({
     preparePendingScan: (barcode, cod, dod) => ({ db: {}, record: { v: 2, barcode, cod, dod, createdAt: 1, scanDate: '2026-01-01' } }),
     notePendingScan: vi.fn(), releasePendingScan: vi.fn(), releasePendingScanAfter: vi.fn(),
     finishPendingScan: vi.fn(), pendingScanIsCurrent: () => true,
-    scanEvidenceRefusalText: () => '', settlePendingScanRelease: vi.fn()
+    scanEvidenceRefusalText: () => ''
 }));
 vi.mock('../../../../ZoeW/src/services/scan-operation', () => ({ saveScanOperation: vi.fn(), cancelScanOperation: vi.fn(), claimScanOperation: vi.fn(), scanImportCollectedOwned: () => false }));
 import * as network from '../../../../ZoeW/src/services/network';

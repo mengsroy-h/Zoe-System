@@ -1,6 +1,6 @@
 import type { DeletedParcelRow, ParcelBarcode, ParcelRow } from './parcel';
 import type { TrashGenerationOwner } from '../services/trash-generation';
-import type { BackendTransactionResult } from '../services/backend-types';
+import type { BackendTransactionPartner, BackendTransactionResult } from '../services/backend-types';
 import type { LedgerBucketView, PickupContext } from './statistics';
 import type { TrashConsumption } from './trash-generation';
 import { firebaseState } from '../core/state';
@@ -38,7 +38,7 @@ export type CleanupCollected = { closed: ParcelBarcode[]; kept: Map<string | und
 
 export type CleanupPickupContext = PickupContext & { resetCancelled?: boolean };
 
-export type CleanupUpdater = { (current: ParcelRow | null): ParcelRow | null | undefined; txOutcomeWitness?: (server: ParcelRow | null) => 'applied' | 'not-applied' | 'unknown' };
+export type CleanupUpdater = { (current: ParcelRow | null): ParcelRow | null | undefined; txPartner?: BackendTransactionPartner; txOutcomeWitness?: (server: ParcelRow | null) => 'applied' | 'not-applied' | 'unknown' };
 
 export type CleanupRestoreProof = { receipt: TrashConsumption; history: Record<string, ParcelRow> };
 

@@ -2,7 +2,7 @@
 // ➜ ការងាររបស់អ្នកប្រើបាត់ស្ងាត់ៗ ខណៈ App រាយថា ✅ ជោគជ័យ។**
 //
 // ផ្លូវសរសេរទាំងអស់ដែលប៉ះ `zoew_scan_history_cod_dod/$id` មាន gate `clearClaim`
-// ក្នុង transaction ៖ `mergeBarcodeIntoHistoryItem` · `removeSingleBarcode` ·
+// ក្នុង transaction ៖ `stagedScanRow` (ស្កេន) · `removeSingleBarcode` ·
 // `deleteSingleItem` · `claimAndCleanupItem` · `toggleCloseStatus` ·
 // `applyClaimedRestoreToHistory`។ **`assignLockerToEntry` ជាផ្លូវតែមួយដែលគ្មាន។**
 //

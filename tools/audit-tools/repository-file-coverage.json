@@ -2785,7 +2785,13 @@
     "tools/audit-tools/zoew/tests/remove-interruptions-firebase.test.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/remove-interruptions-old-server.test.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/late-return-firebase.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/late-return-old-server.test.ts": {
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/late-return-supabase.test.ts": {
@@ -2795,6 +2801,9 @@
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/delete-interruptions-firebase.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/delete-interruptions-old-server.test.ts": {
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/delete-interruptions-supabase.test.ts": {
@@ -3103,6 +3112,9 @@
     "tools/audit-tools/zoew/tests/helpers/leftover-timers.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/helpers/old-server-pair.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/helpers/zto-world.ts": {
       "policy": "zoew-self-verification"
     },
@@ -3130,6 +3142,12 @@
     "tools/audit-tools/zoew/tests/helpers/shop-late-return.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/helpers/shop-lone-phone.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/helpers/shop-money-heal.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/helpers/shop-pickup-heal.ts": {
       "policy": "zoew-self-verification"
     },
@@ -3155,6 +3173,9 @@
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/helpers/shop-scenes.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/helpers/shop-toggles.ts": {
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/helpers/unproven-writes.ts": {
@@ -3407,6 +3428,18 @@
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/money-cookie-readiness.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/money-lives-firebase-1.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/money-lives-firebase-2.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/money-lives-supabase-1.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/money-lives-supabase-2.test.ts": {
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/money-multidevice-oracle.test.ts": {
@@ -4093,6 +4126,9 @@
     "tools/audit-tools/zoew/tests/supabase-own-keys.test.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/supabase-paired-write.pg.test.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/supabase-pickup-reset-applied.pg.test.ts": {
       "policy": "zoew-self-verification"
     },
@@ -4211,6 +4247,9 @@
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/toast-visibility.test.tsx": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/toggle-two-phones-old-server.test.ts": {
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/trash-claim-tabs.test.ts": {
@@ -4725,7 +4764,7 @@
     },
     "tools/audit-tools/emu/import-paired-sdk-test.js": {
       "policy": "import-paired-harness-integrity",
-      "sha256": "d788065edd8cb589a5a858858b5bcfab5e01200e6a35848abdf71308f1946760"
+      "sha256": "1b178536342869b98265c695a17303efcebbb62968d73c0f0d9b2c3b0560e6ad"
     },
     "tools/audit-tools/emu/ledger-revert-emu-test.js": {
       "policy": "guard-1"
@@ -6123,6 +6162,12 @@
     "tools/audit-tools/zoew/tests/money-restore-policy.test.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/money-self-heal-firebase.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/money-self-heal-supabase.test.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/supabase-data-session.pg.test.ts": {
       "policy": "zoew-self-verification"
     },
@@ -6154,6 +6199,15 @@
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/logout-supabase-reload.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/lone-phone-firebase.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/lone-phone-old-server.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/lone-phone-supabase.test.ts": {
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/keygen-logout-runtime.cjs": {
@@ -6875,6 +6929,9 @@
     "supabase/migrations/20261230090000_zoe_audit_retention.sql": {
       "policy": "supabase-db"
     },
+    "supabase/migrations/20261230160000_zoe_paired_write.sql": {
+      "policy": "supabase-db"
+    },
     "supabase/pending-production-sql/20261115020214_zoe_pickup_reset_receipt_retention.sql": {
       "policy": "supabase-db"
     },
@@ -6951,6 +7008,9 @@
       "policy": "zoew-app"
     },
     "ZoeW/src/domain/locker-index.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/domain/money-check.ts": {
       "policy": "zoew-app"
     },
     "ZoeW/src/domain/price-marker.ts": {
@@ -7122,6 +7182,9 @@
       "policy": "zoew-app"
     },
     "ZoeW/src/features/money-messages.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/features/money-self-heal.ts": {
       "policy": "zoew-app"
     },
     "ZoeW/src/features/cleanup-resume.ts": {

@@ -53,6 +53,7 @@ import { closeTopmostLayer, dismissGlobalMoreMenuOnResize, dismissGlobalMoreMenu
 import { setupNativeShell } from './native-shell';
 import { setupWebBack } from './web-back';
 import { checkPackageCountGuard } from '../../features/package-count-guard';
+import { healMoney } from '../../features/money-self-heal';
 import { healPickupMismatches } from '../../features/pickup-self-heal';
 import { listenIOSDocumentScroll, listenIOSKeyboard, listenIOSPageSize, listenIOSSearchFocus } from '../behaviors/ios-viewport';
 import { listenEntrySearchPanel } from '../behaviors/entry-search';
@@ -215,6 +216,7 @@ function startPeriodicTasks(scope: LifecycleScope): void {
         refreshZtoPalmSession();
         probeDatabaseLivenessIfIdle();
         void healPickupMismatches();
+        void healMoney();
         checkPackageCountGuard();
         void releaseExpiredTrashClaims();
         runShopExpiryLicenseCheck();

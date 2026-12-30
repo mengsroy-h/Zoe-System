@@ -96,7 +96,7 @@ export function createSupabaseDatabase(transport: SupabaseTransport, hooks: Supa
 
     const recoveryTools = { ...wait, ...queue, ...locks, ...purge, ...clock, ...rows, ...sync, hooks, writeJournal, purgeRules, rpc };
     const transactionTools = {
-        ...queue, ...wait, ...rows, ...locks, ...sync, ...docs, ...clock, db, hooks, writeJournal, ledgerRules, retrySteps, pending, rpc, assertWritable, rpcFailureToError,
+        ...queue, ...wait, ...rows, ...locks, ...sync, ...docs, ...clock, db, pairs: { refused: false }, hooks, writeJournal, ledgerRules, retrySteps, pending, rpc, assertWritable, rpcFailureToError,
         requireLedgerRetry: recovery.requireRetry,
         putDocFromConflict: (path: string[], value: SbNode) => {
             if (path.length !== 2) return;

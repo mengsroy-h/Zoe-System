@@ -42,6 +42,25 @@ export async function randomDay(seed: number, plan: DayPlan, script = randomDayS
     return { seed, wrong: day.wrong, done: day.done, trace: day.lab.trace };
 }
 
+/** បុគ្គលិកចុច «⏳🔄» ៖ បញ្ចប់ការស្តារដែលទូរស័ព្ទមួយទុកចោលកណ្តាលទី (សញ្ញានៅជួរប្រវត្តិ ឬនៅតែក្នុងធុងសំរាម)។ */
+export async function finishRestores(lab: ShopLab, phones: Device[]) {
+    const rows = (root: string) => Object.entries(lab.shop().raw(root) || {}) as [string, Json][], codes = (row: Json) => list(row.barcodes).map((one) => one.code);
+    for (let turn = 0; turn < 4; turn++) {
+        const marked = new Set(rows(ROOTS.history).filter(([, row]) => row.restoreClaimId !== undefined || row.restoreClaimToken !== undefined).flatMap(([, row]) => codes(row)));
+        for (const [id] of rows(ROOTS.trash).filter(([, row]) => row.restoreClaim || codes(row).some((code) => marked.has(code)))) {
+            await lab.finish(phones[turn % phones.length].start('ស្តារបន្ត ' + id, (app: Json) => { app.uiState.pendingRestoreId = id; return app.executeRestoreItem(); }));
+            await lab.run(2 * MINUTE);
+        }
+    }
+}
+
+/** បុគ្គលិកចុចប៊ូតុងដដែលច្រើនដងជាប់គ្នា ៖ ឈប់ពេលទូរស័ព្ទប្តូរទៅហាងផ្សេង ព្រោះអេក្រង់មុនលែងមាន។ */
+export function pressAgain(phone: Device, press: () => Json, taps: number, gap: number) {
+    const here = phone.shopName, pressed = [press()];
+    for (let turn = 1; turn < taps; turn++) pressed.push(gap ? new Promise((done) => { phone.later(gap * turn, () => done(phone.shopName === here ? press() : undefined)); }) : press());
+    return Promise.all(pressed);
+}
+
 class RandomDay {
     readonly wrong: string[] = [];
     readonly done: string[] = [];
@@ -127,11 +146,7 @@ class RandomDay {
         const at = have.length ? this.pick(have) : { id: 'none', code: 'none', closed: false }, trash = bin.length ? this.pick(bin)[0] : 'none';
         const cod = String(5 + Math.floor(this.roll() * 40)), dod = String(Math.floor(this.roll() * 6)), number = '09600010' + (10 + Math.floor(this.roll() * 5));
         const taps = this.plan.taps ? this.pick([1, 2, 2, 3]) : 1, gap = this.pick([0, 0, 1, 90, 400, 1500]);
-        const tap = (press: () => Json) => {
-            const pressed = [press()];
-            for (let turn = 1; turn < taps; turn++) pressed.push(gap ? new Promise((done) => { phone.later(gap * turn, () => done(press())); }) : press());
-            return Promise.all(pressed);
-        };
+        const tap = (press: () => Json) => pressAgain(phone, press, taps, gap);
         const field = (app: Json, name: string, value: string) => app.refTo(name)({ value, focus() {}, isConnected: true });
         const code = (this.zto ? 'KH10000' : 'PX10000') + String(what === 'scan' ? ++this.scans : 0).padStart(3, '0');
         this.done.push(`${phone.name} ${what} ${what === 'scan' ? code : what === 'restore' || what === 'purge' ? trash : at.code}${taps > 1 ? ` ×${taps}/${gap}` : ''}`);
@@ -256,15 +271,7 @@ class RandomDay {
             if (this.mode === 'palm') for (const name of names) await this.zto.loginAgain(phones[name]);
             await lab.run(60 * MINUTE);
         }
-        for (let turn = 0; turn < 4; turn++) {
-            const halves = this.rows('history').filter(([, row]) => row.restoreClaimId !== undefined || row.restoreClaimToken !== undefined);
-            for (const [, row] of halves) {
-                const codes = list(row.barcodes).map((one) => one.code), trash = this.rows('trash').find(([, bin]) => list(bin.barcodes).some((one) => codes.includes(one.code)))?.[0];
-                if (!trash) continue;
-                await lab.finish(phones[names[turn % names.length]].start('ស្តារបន្ត ' + trash, (app: Json) => { app.uiState.pendingRestoreId = trash; return app.executeRestoreItem(); }));
-                await lab.run(2 * MINUTE);
-            }
-        }
+        await finishRestores(lab, names.map((name) => phones[name]));
         if (this.zto) { lab.now += 30 * MINUTE; await lab.run(65 * MINUTE); }
         await lab.run(35 * MINUTE);
         for (const name of names) phones[name].app.requestDailyArchive();
@@ -287,6 +294,7 @@ class RandomDay {
         const places = new Map<string, number>();
         for (const where of ['history', 'trash'] as const) for (const [, row] of this.rows(where)) for (const one of list(row.barcodes)) places.set(one.code, (places.get(one.code) || 0) + 1);
         for (const [code, count] of places) if (count > 1) this.wrong.push(`${code} នៅ ${count} កន្លែង`);
+        for (const [id, row] of [...this.rows('trash'), ...this.rows('history')]) if (row.restoreClaim || row.restoreClaimId !== undefined || row.restoreClaimToken !== undefined) this.wrong.push(`${id} ការស្តារនៅពាក់កណ្តាល`);
     }
     private judgeMoney() {
         const { trace } = this.lab, all = [...this.lives.values()].filter((life) => this.counted(life)), months: Record<string, number[]> = {};
@@ -334,6 +342,8 @@ class RandomDay {
             const call = /^(\d+) (\w+) #\d+ /.exec(line);
             if (call) { const minute = call[2] + '@' + Math.floor(+call[1] / MINUTE); calls[minute] = (calls[minute] || 0) + 1; }
             if (/ threw /.test(line)) this.wrong.push('error គ្មានអ្នកចាប់ ៖ ' + line.slice(0, 160));
+            // Firebase ផ្លាស់កញ្ចប់ពីរជំហាន ➜ ទូរស័ព្ទបិទនៅចន្លោះលើស 5 នាទី = App ប្រាប់លេខកញ្ចប់ (ពិត) · ការកែលុយ = កំហុសលាក់ លើ backend ទាំងពីរ
+            if ((this.plan.backend === 'firebase' ? / toast .*🛠️ App បានជួសជុលលុយ/ : / toast .*(🛠️ App បានជួសជុលលុយ|App មិនកែដោយស្មានទេ)/).test(line)) this.wrong.push('លុយធ្លាប់ខុស (App ជួសជុល ឬរង់ចាំ) ៖ ' + line.slice(0, 200));
             const alarm = line.includes(' toast ') && /ថ្ងៃ (\d{4}-\d\d-\d\d) មិនត្រូវគ្នា (−?\d+)/.exec(line);
             if (alarm) {
                 const at = +line.split(' ')[0], gap = this.gaps.reduce((last, [when, state]) => when <= at ? state : last, {} as Record<string, number>);

@@ -14,7 +14,7 @@ export function writeSlotPriority(fn: string, args: { p_ops?: unknown } | null |
             if (phase === 'admitted') return 1;
         }
     }
-    if (ops.length === 1 && Array.isArray(ops[0]?.p)) {
+    if ((ops.length === 1 || ops.length === 2 && ops[1]?.k === 'cas') && Array.isArray(ops[0]?.p)) {
         const root = ops[0].p[0];
         if (root === 'zoew_barcode_registry') return 2;
         if (root === 'zoew_monthly_revenue_cod_dod') return 4;

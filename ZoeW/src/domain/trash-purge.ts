@@ -9,9 +9,9 @@ import { getServerClockBounds, captureClockOperation, cleanupClockIsTrustworthy 
 import { trashRetentionMs } from './trash-reason';
 import { itemHasRestoreMarkers, barcodeEntriesOf, recalcItemMoneyFromBarcodes } from './barcode';
 import { rowOperationActive } from '../services/row-operation-lock';
-import { deductCleanupLedgerKeyed } from './cleanup-ledger';
+import { CLEANUP_KEY_SWEEP_BATCH, LONE_DEDUCTION_GRACE_MS, cleanupDeductionOwed, deductCleanupLedgerKeyed, settleCleanupDeduction } from './cleanup-ledger';
 import { releaseStaleRestoreClaimForPurge, tellMoneyOutcome } from '../core/app-calls';
-import { liveShopScope } from '../core/shop-scope';
+import { liveShopScope, shopScopePending } from '../core/shop-scope';
 import { sessionVerificationRequired } from '../core/session-verification';
 import { isActiveRestoreClaim, activeRestoreClaims } from './restore-claim';
 import { DB_OP_TIMEOUT_MS, withTimeout } from '../services/network';
@@ -60,7 +60,7 @@ function notePurgeDeductionWait(owner: PurgeOwner, item: DeletedParcelRow, state
     if (window.ZoeErrors) window.ZoeErrors.capture(new Error('Trash purge waits for its deduction'), { zone: 'money', context: 'settlePurgeDeduction', itemId: item.id, state: String(state) });
 }
 
-export async function settlePurgeDeduction(candidate: PurgeCandidate | null | undefined, owner: PurgeOwner, current: CleanupCurrent): Promise<string | null> {
+export async function settlePurgeDeduction(candidate: PurgeCandidate | null | undefined, owner: PurgeOwner, current: CleanupCurrent, restMs?: number): Promise<string | null> {
     const id = candidate && candidate.id;
     const local = candidate && candidate.source;
     if (!local || typeof id !== 'string' || !/^[a-zA-Z0-9_-]{1,64}$/.test(id) || !current()) return null;
@@ -73,7 +73,7 @@ export async function settlePurgeDeduction(candidate: PurgeCandidate | null | un
     let item;
     try { item = await readRestoreServerNode(owner.sdk as BackendSdk, owner.db as BackendDatabase, `zoew_recently_deleted_cod_dod/${id}`); } catch (readError) { return null; }
     if (!current() || !item || typeof item !== 'object' || item.deletedAt !== local.deletedAt || item.trashReason !== local.trashReason
-        || !Number.isSafeInteger(item.deletedAt) || item.deletedAt <= 0 || !((getServerClockBounds()?.lowerMs ?? NaN) - item.deletedAt > trashRetentionMs(item))
+        || !Number.isSafeInteger(item.deletedAt) || item.deletedAt <= 0 || !((getServerClockBounds()?.lowerMs ?? NaN) - item.deletedAt > (restMs ?? trashRetentionMs(item)))
         || item.restoreClaim || itemHasRestoreMarkers(item) || item.clearClaim || rowOperationActive(item)) return null;
     const owedBarcodes = barcodeEntriesOf(item.barcodes).map(({ barcode }) => barcode).filter(barcode => barcode && barcode.isDeducted !== true);
     if (!owedBarcodes.length) return null;
@@ -106,6 +106,25 @@ function holdTrashPurge(owner: PurgeOwner, item: DeletedParcelRow) {
 function deletedCleanupCurrent(owner: PurgeOwner | null | undefined) {
     return !!owner && owner.db === firebaseState.db && owner.sdk === firebaseState.fb && owner.generation === firebaseState.authGeneration
         && owner.uid === firebaseState.auth?.currentUser?.uid && owner.scope === liveShopScope();
+}
+
+let loneDeductionsRunning = false;
+
+export async function settleLoneDeductions() {
+    if (loneDeductionsRunning || !firebaseState.db || !firebaseState.fb || shopScopePending() || sessionVerificationRequired()) return;
+    const owed = cleanupDeductionOwed().slice(0, CLEANUP_KEY_SWEEP_BATCH);
+    if (!owed.length) return;
+    const owner = { db: firebaseState.db, sdk: firebaseState.fb, generation: firebaseState.authGeneration, uid: firebaseState.auth?.currentUser?.uid, scope: liveShopScope() };
+    const current = () => deletedCleanupCurrent(owner) && cleanupClockIsTrustworthy() && !sessionVerificationRequired();
+    loneDeductionsRunning = true;
+    try {
+        for (const item of owed) {
+            const source: CleanupTrash = JSON.parse(JSON.stringify(item));
+            await withTimeout(settlePurgeDeduction({ id: item.id, source }, owner, current, LONE_DEDUCTION_GRACE_MS)
+                .then((day) => (day && current() ? settleCleanupDeduction(source) : false)), TRASH_PURGE_ROW_MAX_MS, 'Trash deduction stalled');
+        }
+    } catch (error) { quietFailure('trash-purge', error); }
+    finally { loneDeductionsRunning = false; }
 }
 
 export async function runAutomaticDeletedCleanup() {

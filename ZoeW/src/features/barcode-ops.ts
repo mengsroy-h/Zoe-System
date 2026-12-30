@@ -30,12 +30,12 @@ import { moneyEditBlockText, ztoLookupConnected, ZTO_MONEY_LOCK_TEXT } from './d
 import { readRestoreServerNode } from '../services/server-node';
 import { getManualZtoTrashMode } from '../services/lookup-mode';
 import type { PickupApplied, PickupContext, PickupMark } from '../domain/statistics';
-import type { BackendDatabase, BackendSdk, BackendTransactionResult } from '../services/backend-types';
+import type { BackendDatabase, BackendSdk, BackendTransactionPartner, BackendTransactionResult } from '../services/backend-types';
 import type { TrashGenerationOwner } from '../services/trash-generation';
 import type { CleanupOperation, CleanupJournalEntry } from '../domain/cleanup-types';
 import { cleanupInFlight, beginCleanupOperation, releaseCleanupOperation, CLEANUP_STAGE_MOVED, CLEANUP_STAGE_FLIP, CLEANUP_STAGE_COLLECTED, markCleanupJournalStage, patchCleanupJournalEntry, clearCleanupJournalEntry, holdCleanupJournalLive, cleanupClaimJournaled } from '../domain/cleanup-journal';
 import { deductCleanupRevenue, settleCleanupDeduction } from '../domain/cleanup-ledger';
-import { restoreClaimedItemToScanHistory, awaitReturnedItem, prepareCleanupTrashGeneration, claimCleanupTrashSlot, trashSendTracker, prepareCleanupClaim } from '../domain/cleanup-trash-slot';
+import { restoreClaimedItemToScanHistory, awaitReturnedItem, prepareCleanupTrashGeneration, claimCleanupTrashSlot, trashPartner, showTrashCopy, trashSendTracker, prepareCleanupClaim } from '../domain/cleanup-trash-slot';
 import { remarkCleanupCollectedKept } from '../domain/cleanup-collected';
 import { cleanupAdmissionMatches, cleanupPartialTrashId } from '../domain/cleanup-row';
 import { quietFailure, quietly } from '../core/quiet';
@@ -44,7 +44,7 @@ import { CLOSE_REVERTED_TEXT, CLOSE_UNPROVEN_TEXT } from './money-messages';
 
 type RowFailure = { message?: string; txOutcome?: unknown; trashNotSent?: unknown } | null | undefined;
 type RowResult = BackendTransactionResult<ParcelRow> | null | undefined;
-type RowUpdater = { (current: ParcelRow | null): ParcelRow | null | undefined; txOutcomeWitness?: (server: ParcelRow | null) => 'applied' | 'not-applied' | 'unknown' };
+type RowUpdater = { (current: ParcelRow | null): ParcelRow | null | undefined; txPartner?: BackendTransactionPartner; txOutcomeWitness?: (server: ParcelRow | null) => 'applied' | 'not-applied' | 'unknown' };
 type RemovalTrash = DeletedParcelRow & { id: string };
 type RemovalClaim = ReturnType<typeof beginTrashClaim>;
 type RemovalClock = ReturnType<typeof captureClockOperation>;
@@ -220,6 +220,7 @@ function removalUpdaterOf(removal: Removal) {
         return next;
     };
     durableRemoveUpdater.txOutcomeWitness = trashMoveWitness(removal.claimToken, () => [removal.claimedBarcode]);
+    durableRemoveUpdater.txPartner = trashPartner(must(removal.preparedEntry, 'preparedEntry').trashItem.id, () => (removal.removalTrash = removal.claimedBarcode ? removalTrashOf(removal) : null));
     return durableRemoveUpdater;
 }
 
@@ -329,14 +330,15 @@ async function finishRemoval(removal: Removal, result: RowResult, late: boolean)
     dropRemovedFromView(removal, result as BackendTransactionResult<ParcelRow>);
 
     const revenueScanDate = must(removal.claimedParent, 'claimedParent').scanDate || getFormattedDate();
-    const itemToTrash = removalTrashOf(removal);
+    const landed = result?.partner === true;
+    const itemToTrash = landed && removal.removalTrash || removalTrashOf(removal);
     removal.removalTrash = itemToTrash;
-    dataState.deletedItems.unshift(itemToTrash);
+    showTrashCopy(itemToTrash, landed);
     if (!removal.claimedWhole && viewListModalShowing(itemId)) openViewListModal(itemId);
     refreshCurrentHistoryView();
 
-    const trashWrite = { saved: false, elsewhere: false };
-    await saveRemovalTrash(removal, itemToTrash, trashWrite);
+    const trashWrite = { saved: landed, elsewhere: false };
+    if (!landed) await saveRemovalTrash(removal, itemToTrash, trashWrite);
     if (trashWrite.saved) {
         if (!removeIsCurrent()) return 'stale';
         const collectedDrop = markCollectedRevenue(collectedMarksFor(removal.claimedBarcode, false, removal.claimedBarcode.closedAt));

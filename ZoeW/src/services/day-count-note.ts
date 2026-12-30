@@ -2,7 +2,8 @@ import { getServerNow } from '../core/clock';
 import { quietFailure } from '../core/quiet';
 import { dataState, firebaseState } from '../core/state';
 import { getFormattedDate } from '../core/timezone';
-import { DAY_NOTE_GONE, ledgerDedValue } from '../domain/ledger';
+import { DAY_NOTE_GONE, DAY_NOTE_PAID, ledgerDedValue } from '../domain/ledger';
+import { keptMoneyOf } from '../domain/money-check';
 import { keptUnpickedOf } from '../domain/package-count-guard';
 import type { DeletedParcelRow } from '../domain/parcel';
 import type { LedgerDelta } from '../domain/statistics';
@@ -20,18 +21,20 @@ async function writeNote(day: string, id: string, size: (LedgerDelta & { back?: 
 }
 
 export function noteTrashGone(item: DeletedParcelRow) {
-    const count = keptUnpickedOf(item), day = item.scanDate;
-    if (!count || typeof day !== 'string' || !dataState.dailyRevenueData[day] || day < getFormattedDate(new Date(getServerNow() - TRASH_RETENTION_MS + DAY_MS))) return Promise.resolve();
-    return writeNote(day, DAY_NOTE_GONE + item.id, { cod: 0, dod: 0, count });
+    const count = keptUnpickedOf(item), kept = keptMoneyOf(item), day = item.scanDate;
+    if (!count && !kept.count || typeof day !== 'string' || !dataState.dailyRevenueData[day] || day < getFormattedDate(new Date(getServerNow() - TRASH_RETENTION_MS + DAY_MS))) return Promise.resolve();
+    return Promise.all([count ? writeNote(day, DAY_NOTE_GONE + item.id, { cod: 0, dod: 0, count }) : null, writeNote(day, DAY_NOTE_PAID + item.id, { ...kept, count: Math.max(0, kept.count - count) })]).then(() => {});
 }
 
 export function forgetTrashGone(id: string, day: string | null | undefined) {
-    const noted = typeof day === 'string' && !!dataState.dailyRevenueData[day]?.ded?.[DAY_NOTE_GONE + id];
-    return noted ? writeNote(day, DAY_NOTE_GONE + id, null) : Promise.resolve();
+    if (typeof day !== 'string') return Promise.resolve();
+    const noted = [DAY_NOTE_GONE + id, DAY_NOTE_PAID + id].filter((note) => dataState.dailyRevenueData[day]?.ded?.[note]);
+    return Promise.all(noted.map((note) => writeNote(day, note, null))).then(() => {});
 }
 
 export function goneNotesOf(day: string) {
-    return Object.keys(dataState.dailyRevenueData[day]?.ded || {}).filter((id) => id.startsWith(DAY_NOTE_GONE)).map((id) => id.slice(DAY_NOTE_GONE.length));
+    const notes = Object.keys(dataState.dailyRevenueData[day]?.ded || {}).flatMap((id) => [DAY_NOTE_GONE, DAY_NOTE_PAID].filter((note) => id.startsWith(note)).map((note) => id.slice(note.length)));
+    return [...new Set(notes)];
 }
 
 export async function forgetRestoredNotes(day: string) {

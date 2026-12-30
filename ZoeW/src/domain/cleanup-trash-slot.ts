@@ -1,6 +1,6 @@
 import type { DeletedParcelRow, ParcelRow } from './parcel';
-import { firebaseState } from '../core/state';
-import type { BackendTransactionResult } from '../services/backend-types';
+import { dataState, firebaseState } from '../core/state';
+import type { BackendTransactionPartner, BackendTransactionResult } from '../services/backend-types';
 import { dbOp, dbOpStalled, retryAsync, armLateCommit } from '../services/network';
 import type { CleanupFailure, CleanupTrash, CleanupCurrent, CleanupRow, CleanupOwner, CleanupJournalRecord, CleanupRestoreProof, CleanupSlotPlan, CleanupOperation, CleanupJournalEntry } from './cleanup-types';
 import { rowOperationActive } from '../services/row-operation-lock';
@@ -201,6 +201,17 @@ export async function claimCleanupTrashSlot(trashItem: CleanupTrash, moved?: boo
     const existing = result?.snapshot?.val();
     if (!existing || !cleanupTrashLifecycleMatches(existing, trashItem)) throw Object.assign(new Error('TRASH_GENERATION_HOLD'), { noRetry: true });
     return true;
+}
+
+export function trashPartner(trashId: string, copyOf: () => CleanupTrash | null): BackendTransactionPartner {
+    return { path: `zoew_recently_deleted_cod_dod/${trashId}`, next: (current) => {
+        const copy = copyOf();
+        return copy ? current ? undefined : copy : current;
+    } };
+}
+
+export function showTrashCopy(trashItem: DeletedParcelRow, landed: boolean) {
+    if (!landed || !dataState.deletedItems.some((item) => item.id === trashItem.id)) dataState.deletedItems.unshift(trashItem);
 }
 
 export function trashSendTracker() {

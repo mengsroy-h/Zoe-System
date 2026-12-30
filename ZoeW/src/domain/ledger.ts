@@ -43,6 +43,7 @@ export interface LedgerJournalIntent {
     trashId?: string;
     at?: number;
     manualAt?: number;
+    month?: string;
     amounts?: LedgerAmounts | null;
     prior?: LedgerTokens;
 }
@@ -159,6 +160,9 @@ export function addRevenueToDailyAndMonthlyRecord(scanDateStr: string | null | u
 export const LEDGER_OP_RING_MAX = 12;
 export const DAY_NOTE_MANUAL = 'man_';
 export const DAY_NOTE_GONE = 'gone_';
+export const DAY_NOTE_PAID = 'paid_';
+export const DAY_NOTE_FIXED = 'fix_';
+const DAY_NOTES = [DAY_NOTE_MANUAL, DAY_NOTE_GONE, DAY_NOTE_PAID, DAY_NOTE_FIXED];
 
 export function ledgerOpRingOf(record: LedgerOpsView): LedgerRing {
     const ring: LedgerRing = {};
@@ -276,6 +280,17 @@ export function ledgerJournalSuperseded(value: unknown, sent: unknown, intent: L
     return Object.keys(ring).filter((key) => ring[key] > mine).length >= LEDGER_OP_RING_MAX;
 }
 
+export function ledgerMonthSide(intent: LedgerJournalIntent): LedgerJournalIntent {
+    return { kind: intent.kind, bucket: 'monthly', key: must(intent.month, 'ledger month'), token: intent.token };
+}
+
+export function ledgerJournalPlan(values: unknown[], intent: LedgerJournalIntent) {
+    const day = ledgerJournalUpdate(values[0], intent);
+    if (values.length === 1) return [day];
+    const applied = ledgerAppliedDelta(ledgerTotalsOf(fieldsOf(values[0])), ledgerTotalsOf(fieldsOf(day)));
+    return [day, ledgerJournalUpdate(values[1], { ...ledgerMonthSide(intent), ...applied })];
+}
+
 export function ledgerJournalUpdate(value: unknown, intent: LedgerJournalIntent) {
     const daily = intent.bucket === 'daily';
     const months: LedgerMap = !daily && value && typeof value === 'object' ? value : {};
@@ -334,7 +349,7 @@ export function ledgerReceiptsStand(record: LedgerRecord) {
     const tokens = Object.keys(ledgerOpRingOf(record));
     if (tokens.length < LEDGER_OP_RING_MAX) return false;
     const receipts = Object.keys(record?.ded && typeof record.ded === 'object' ? record.ded : {}).flatMap((trashId) => {
-        const entry = trashId.startsWith(DAY_NOTE_MANUAL) || trashId.startsWith(DAY_NOTE_GONE) ? null : ledgerDedOf(record, trashId);
+        const entry = DAY_NOTES.some((note) => trashId.startsWith(note)) ? null : ledgerDedOf(record, trashId);
         return entry ? [ledgerEventToken(trashId, entry.at, 'd')] : [];
     });
     return tokens.every((token) => !/^op_kd[0-9a-z]{14}$/.test(token) || receipts.includes(token))
@@ -360,12 +375,12 @@ export function ledgerDedValue(entry: LedgerDeductionInput): LedgerDeductionReco
     return value;
 }
 
-export function ledgerManualNotes(before: LedgerTotals, after: LedgerTotals, token: string, at: number) {
+export function ledgerManualNotes(before: LedgerTotals, after: LedgerTotals, token: string, at: number, kind = DAY_NOTE_MANUAL) {
     const applied = ledgerAppliedDelta(before, after), notes: Record<string, LedgerDeductionRecord> = {};
     for (const back of [true, false]) {
         const part = (value: number) => Math.max(0, back ? value : -value);
         const size = { cod: part(applied.cod), dod: part(applied.dod), count: part(applied.count) };
-        if (size.cod || size.dod || size.count) notes[DAY_NOTE_MANUAL + token + (back ? '_b' : '_d')] = ledgerDedValue({ at, ...size, back });
+        if (size.cod || size.dod || size.count) notes[kind + token + (back ? '_b' : '_d')] = ledgerDedValue({ at, ...size, back });
     }
     return notes;
 }
@@ -424,6 +439,11 @@ export function ledgerEventDecision(record: LedgerRecord, trashId: unknown, at: 
     return { state: 'apply' };
 }
 
+export function ledgerWriteDenied(error: unknown) {
+    const { code, message } = fieldsOf(error);
+    return /permission[_ ]denied/i.test(String(code || message || error));
+}
+
 export function commitLedgerEventStep(bucket: string, scanDateStr: string, trashId: string, at: number, amounts: LedgerAmounts, prior: LedgerTokens): Promise<LedgerStepVerdict> {
     const daily = bucket === 'daily';
     const ymKey = String(scanDateStr).substring(0, 7);
@@ -478,7 +498,7 @@ export function commitLedgerEventStep(bucket: string, scanDateStr: string, trash
         return verdict;
     }, (error) => {
         if (!current()) return { state: 'stale' };
-        if (/permission[_ ]denied/i.test(String((error && (error.code || error.message)) || error))) return { state: 'failed' };
+        if (ledgerWriteDenied(error)) return { state: 'failed' };
         return { state: error && error.txOutcome === 'unknown' ? 'unknown' : 'failed' };
     });
 }
@@ -723,4 +743,4 @@ export function commitMonthlyRevenueDelta(ymKey: string, codToAdd: LedgerValue, 
     });
 }
 
-export const LEDGER_JOURNAL_RULES = Object.freeze({ witness: ledgerJournalWitness, update: ledgerJournalUpdate, superseded: ledgerJournalSuperseded });
+export const LEDGER_JOURNAL_RULES = Object.freeze({ witness: ledgerJournalWitness, update: ledgerJournalUpdate, superseded: ledgerJournalSuperseded, plan: ledgerJournalPlan, monthSide: ledgerMonthSide });

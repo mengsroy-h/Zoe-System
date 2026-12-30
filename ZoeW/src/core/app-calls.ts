@@ -8,7 +8,6 @@ import type { MoneyOutcome } from './money-outcome';
 
 export interface AppCalls {
     showToast: (msg: string, kind?: ToastKind | null, momentary?: boolean) => number;
-    reannounceOrShowToast: (msg: string) => number;
     refreshCurrentHistoryView: () => void;
     scheduleHistoryViewRefresh: () => void;
     refreshLiveToasts: () => void;
@@ -104,7 +103,6 @@ function appCall<Name extends keyof AppCalls>(name: Name): AppCalls[Name] {
 }
 
 export const showToast: AppCalls['showToast'] = (...args) => appCall('showToast')(...args);
-export const reannounceOrShowToast: AppCalls['reannounceOrShowToast'] = (...args) => appCall('reannounceOrShowToast')(...args);
 export const refreshCurrentHistoryView: AppCalls['refreshCurrentHistoryView'] = (...args) => appCall('refreshCurrentHistoryView')(...args);
 export const restoreAwaitsCancellation: AppCalls['restoreAwaitsCancellation'] = (...args) => appCall('restoreAwaitsCancellation')(...args);
 export const resumeBlockedRestoreCancellations: AppCalls['resumeBlockedRestoreCancellations'] = (...args) => appCall('resumeBlockedRestoreCancellations')(...args);

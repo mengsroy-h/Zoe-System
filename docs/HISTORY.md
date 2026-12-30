@@ -112,9 +112,11 @@
 
 ### ZoeW [2.50.332] — 2026-12-30 · 🧹 ចន្លោះចុងក្រោយនៃ audit ៖ «⏳ ការផ្ទៀងទិន្នន័យ» លែងជាប់ (A1064–A1066)
 
-**ZoeW** (`zoew-v595` ➜ `zoew-v596`)។ ⛔ **ZoeKeyGen មិនប្រែ**។
+**ZoeW** (`zoew-v595` ➜ `zoew-v596`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ Supabase ៖ migration ថ្មី ១ (`20261230090000_zoe_audit_retention.sql` · A1064)។ គ្មាន rules Firebase · Function · env · package ថ្មី។
 
 - **`src/features/barcode-ops.ts`** `applyBarcodeCloseChange()` ៖ កញ្ចប់ដែលចេញពីបញ្ជីរបស់ទូរស័ព្ទរួច ➜ ការបិទ ឬបើកឈប់មុនចាប់ផ្តើម · **`src/domain/pickup.ts`** `pickupUnplannedKnown()` ៖ កំណត់ហេតុ «យករួច» ដែលគ្មានផែនការ ចប់ដោយខ្លួនឯងតាម Server (A1066)។
+
+- **`src/styles/app.css`** (forbidden-zone) · **`theme-dark.css`** ៖ ដករចនា ៤ ឈ្មោះដែលគ្មានអេក្រង់ណាប្រើ (`btn-view-list` · `manual-adjust-btn` · `recently-deleted-btn` · `security-btn`)។ ម្ចាស់គម្រោងអនុញ្ញាតតែ ៤ ឈ្មោះនេះ ៖ «Ok ធ្វើ 1»។ រូបរាង App ដដែល។
 
 #### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
 
@@ -1277,6 +1279,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 - **A1066 · កំណត់ហេតុ «យករួច» គ្មានផែនការ ជាប់ជារៀងរហូត (Low · backend ទាំង ២ · លុយ និងចំនួនត្រូវ)** ៖ ការបិទ ឬបើកលើ barcode ដែលចេញពីបញ្ជីរបស់ទូរស័ព្ទ ឬមានត្រាមិនពេញ (គ្មាន `createdAt` · បិទតែគ្មាន `closedAt`) ចុះកំណត់ហេតុ `started` ដោយគ្មាន `closePlan`។ App បិទកណ្តាលទី ➜ គ្មានផែនការធ្វើបន្ត គ្មានបង្កាន់ដៃបញ្ជាក់ ➜ `recovery-pending` រហូត · «⏳ ការផ្ទៀងទិន្នន័យ» នៅបង្ហាញ · ទូរស័ព្ទនោះអានប្រវត្តិ និងធុងទាំងមូល ២ ដងរៀងរាល់ ~៦ នាទី (វាស់លើ Supabase)។ ប៊ូតុងពិតពិនិត្យបញ្ជីមុន ➜ ក្នុង App ពិត វាកើតតែលើ barcode ដែលត្រាមិនពេញ។
   - **កែ** ៖ ជួរ ឬ barcode បាត់ ➜ ឈប់មុនបើកកំណត់ហេតុ។ កំណត់ហេតុគ្មានផែនការ ➜ ក្រោយ `PICKUP_PHONE_HOLD_MS` លើនាឡិកា Server ហើយគ្មានការសរសេរណារបស់ទូរស័ព្ទនោះនៅរង់ចាំ ➜ យកតាមជួរលើ Server។ កំណត់ហេតុដែលជាប់ពីមុន ចប់ដូចគ្នា។
   - **អ្នកយាម** ៖ `close-journal-ends.test.ts` (១១ ក្នុង ១២ ករណីថ្មីធ្លាក់លើកូដមុនកែ)។
+- **ដកសំណល់គ្មានអ្នកប្រើ** ៖ `CleanupFields` · ច្រកទីពីរ `reannounceOrShowToast()` ក្នុង `src/core/app-calls.ts` (អ្នកហៅពិតប្រើ `src/ui/toast.ts`) · រចនា CSS ៤ ឈ្មោះក្នុង `app.css` និង `theme-dark.css`។ sha256 ថ្មីក្នុង `forbidden-zone-lock.test.ts` · `DEAD_ALLOWED` ក្នុង `css-classes.js` ទទេ ➜ CSS ស្លាប់ថ្មីណាមួយក្រហមភ្លាម។
 
 ### 2026-12-30 · Audit ៖ ការព្រមានចំនួនកញ្ចប់ដែលខុស (ZoeW 2.50.331 · A1052 · A1053)
 

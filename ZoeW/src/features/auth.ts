@@ -163,7 +163,7 @@ export function setupAuthListener() {
     const unsubscribe = listenerFb.onAuthStateChanged(listenerAuth, (user) => {
         if (!isCurrent() || user !== listenerAuth.currentUser) return;
         clearHiddenRecovery();
-        clearTimeout(firebaseState.authRecoveryTimeout as ReturnType<typeof setTimeout>);
+        clearTimeout(firebaseState.authRecoveryTimeout);
         firebaseState.authRecoveryTimeout = null;
         if (user && firebaseState.authLoginOperation) return;
         const initialCapture = initialAuthLogoutIntents.get(listenerAuth) === initialIntent

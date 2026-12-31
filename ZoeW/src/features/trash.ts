@@ -13,6 +13,7 @@ import type { DeletedParcelRow, ParcelRow } from '../domain/parcel';
 import type { TrashReason } from '../domain/trash-reason';
 import type { TrashFilter, TrashGroup } from './trash-rows';
 import { emptyViewMessage } from '../services/listener-health';
+import { roundMoney } from '../core/money';
 
 export const TRASH_PAGE_ROWS = 20;
 
@@ -59,9 +60,9 @@ export function buildTrashGroups(items: unknown) {
         if (deletedAt > group.deletedAt) group.deletedAt = deletedAt;
     });
     groups.forEach((group) => {
-        group.cod = Math.round(group.cod * 100) / 100;
-        group.dod = Math.round(group.dod * 100) / 100;
-        group.total = Math.round((group.cod + group.dod) * 100) / 100;
+        group.cod = roundMoney(group.cod);
+        group.dod = roundMoney(group.dod);
+        group.total = roundMoney(group.cod + group.dod);
         group.items.sort((a, b) => (parseFloat(b.deletedAt) || 0) - (parseFloat(a.deletedAt) || 0));
     });
     return groups.sort((a, b) => b.deletedAt - a.deletedAt);

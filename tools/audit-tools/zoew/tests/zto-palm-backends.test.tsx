@@ -127,7 +127,7 @@ describe.each(BACKENDS)('ZTO Palm ៖ បញ្ជី «ចុះហត្ថល
         dataState.scanHistory = [{ id: 'row-1', phone: '0960007345', scanDate: '2026-10-05', createdAt: Date.now() - 3600000,
             barcodes: [{ code: 'KH7000000001', isClosed: false, cod: 3.5, dod: 0 }] }] as any;
         ztoState.ztoSignedOff = false;
-        return closeZtoSignedBarcodes(getLookupApiConfig(), [{ itemId: 'row-1', code: 'KH7000000001', key: 'KH7000000001' }], dataState.scanHistory);
+        return closeZtoSignedBarcodes(getLookupApiConfig(), [{ itemId: 'row-1', code: 'KH7000000001', key: 'KH7000000001', since: 0 }], dataState.scanHistory);
     };
 
     it('Server ផ្ទៀងគណនីមិនបានបណ្តោះអាសន្ន ➜ មិនបិទមុខងារ · ការរង់ចាំ ៨ ថ្ងៃនៅបន្ត (ដូច Cookie)', async () => {

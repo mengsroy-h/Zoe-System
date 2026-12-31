@@ -25,8 +25,10 @@ export const LABEL_PAGE_PROOF_TASKS: readonly string[] = ['D110', 'B21_L2B'];
 
 export type LabelPrinterStatus = 'off' | 'connecting' | 'ready' | 'printing' | 'error';
 
-export const labelPrinterState = createStore('labelPrinter', {
-    status: 'off' as LabelPrinterStatus,
+interface LabelPrinterView { status: LabelPrinterStatus; model: string; deviceName: string; note: string; paper: string; fastAvailable: boolean; autoPrint: boolean; fastSend: boolean }
+
+export const labelPrinterState = createStore<LabelPrinterView>('labelPrinter', {
+    status: 'off',
     model: '',
     deviceName: '',
     note: '',
@@ -44,13 +46,22 @@ interface LabelJob {
     prepared: { key: string; image: EncodedImage } | null;
 }
 
-const printerRuntime = {
-    client: null as NiimbotAbstractClient | null,
-    jobs: [] as LabelJob[],
+interface PrinterRuntime {
+    client: NiimbotAbstractClient | null;
+    jobs: LabelJob[];
+    running: boolean;
+    session: number;
+    printed: Set<string>;
+    packFailed: NiimbotAbstractClient | null;
+}
+
+const printerRuntime: PrinterRuntime = {
+    client: null,
+    jobs: [],
     running: false,
     session: 0,
-    printed: new Set<string>(),
-    packFailed: null as NiimbotAbstractClient | null
+    printed: new Set(),
+    packFailed: null
 };
 
 const AUTO_PRINTED_MAX = 1000;

@@ -599,7 +599,7 @@ for (const provider of ['palm', 'cookie']) for (const exact of [false, true]) it
 
 it('import proof៖ legacy memory ខូច ទោះ timestamp ចាស់ក៏រក្សា HOLD', async () => {
     await importClosedWithCacheFault();
-    ztoPickupStatus.set(CODE, { closed: 'bad', at: NOW - 1 });
+    ztoPickupStatus.set(CODE, { closed: 'bad' as never, at: NOW - 1 });
     await resumePendingScanOperations();
     expect(evidence()).toHaveLength(1);
 });

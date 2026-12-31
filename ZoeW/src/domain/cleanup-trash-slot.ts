@@ -191,7 +191,7 @@ export async function prepareCleanupTrashGeneration(trashItem: CleanupTrash, ope
     } catch (error) { return false; }
 }
 
-export async function claimCleanupTrashSlot(trashItem: CleanupTrash, moved?: boolean, operation?: CleanupOperation | null, owner: CleanupOwner = captureTrashGenerationOwner()) {
+export async function claimCleanupTrashSlot(trashItem: CleanupTrash, _moved?: boolean, _operation?: CleanupOperation | null, owner: CleanupOwner = captureTrashGenerationOwner()) {
     const admission = owner ? await cleanupTrashSlotAdmission(trashItem, owner) : 'held';
     if (admission === 'unreadable') throw Object.assign(new Error('TRASH_SLOT_UNREADABLE'), { trashNotSent: true });
     if (!owner || admission !== 'ok') throw Object.assign(new Error('TRASH_GENERATION_HOLD'), { noRetry: true, trashNotSent: true });

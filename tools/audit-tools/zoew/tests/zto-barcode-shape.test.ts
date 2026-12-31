@@ -167,7 +167,7 @@ describe('ច្រកបម្រុង ៖ Function ឆ្លើយ ZTO_BARCOD
         expect(calls.length).toBe(1);
         expect(status.text).toContain(SHAPE_TEXT);
         expect(status.text).not.toContain('មិនអាចភ្ជាប់');
-        expect(autoLookupFailureAt.get('771305')?.ms).toBe(AUTO_LOOKUP_FAIL_COOLDOWN_MS);
+        expect((autoLookupFailureAt.get('771305') as { ms: number } | undefined)?.ms).toBe(AUTO_LOOKUP_FAIL_COOLDOWN_MS);
         expect(capture).not.toHaveBeenCalled();
     });
 

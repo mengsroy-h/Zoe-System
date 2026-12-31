@@ -12,7 +12,7 @@ function Msg({ host }: { host: string }) {
     useStore(uiState);
     const m = view().msgs[host];
     if (!m || !m.text) return null;
-    return <div className={SHEET_IMPORT_MSG_CLASSES[m.kind as keyof typeof SHEET_IMPORT_MSG_CLASSES] || SHEET_IMPORT_MSG_CLASSES.warn}>{m.text}</div>;
+    return <div className={SHEET_IMPORT_MSG_CLASSES[m.kind] || SHEET_IMPORT_MSG_CLASSES.warn}>{m.text}</div>;
 }
 
 export function SiConfigMsg() { return <Msg host="siConfigMsg" />; }
@@ -38,7 +38,7 @@ export function SiChips() {
     return (
         <>
             {view().chips.map((c, i) => (
-                <span key={i} className={SHEET_IMPORT_CHIP_CLASSES[c.kind as keyof typeof SHEET_IMPORT_CHIP_CLASSES] || 'si-chip'}>{c.text}</span>
+                <span key={i} className={c.kind ? SHEET_IMPORT_CHIP_CLASSES[c.kind] : 'si-chip'}>{c.text}</span>
             ))}
         </>
     );

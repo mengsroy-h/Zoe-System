@@ -75,6 +75,7 @@ export type CaughtFailure = {
     txServerUnread?: unknown;
     noRetry?: unknown;
     blockedOpId?: unknown;
+    scanReleaseHandled?: unknown;
 } | null | undefined;
 
 export type BackendTransactionPartner = { path: string; next: (current: unknown) => unknown; required?: boolean };

@@ -7,7 +7,7 @@ export interface ZtoListPreview { empty: string | null; groups: ZtoListGroup[] }
 
 export function ZtoListSyncBody() {
     useStore(ztoState);
-    const view = ztoState.ztoListPreview as ZtoListPreview | null;
+    const view = ztoState.ztoListPreview;
     if (!view) return null;
     if (view.empty !== null) return <div className="zto-list-empty">{view.empty}</div>;
     return (

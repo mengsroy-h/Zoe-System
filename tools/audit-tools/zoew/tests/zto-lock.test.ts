@@ -18,18 +18,18 @@ import { describe, expect, it } from 'vitest';
 const APP = path.resolve(__dirname, '../../../../ZoeW');
 
 const LOCK: Record<string, string> = {
-    'src/features/zto-palm-login.ts': '407a725d34776dfd90890df1cd0f79d734530603982b69e44d74098b7671f6a9',
+    'src/features/zto-palm-login.ts': 'f1b4430ad538f2605355b54d2756e627bba20a3fe3d5abd0a67155456bec715d',
     'netlify/functions/_shared/zto-palm.js': '31cb5a069740439284e91730a85a58397fd6374f3a75eeff3ef308ac5722dc32',
     'netlify/functions/_shared/zto-order-detail-core.cjs': '66aad0900df862fa96b93e848f9bc0086b17b5d32901a8ffc2c4a6c145d49985',
     'netlify/functions/zto-order-detail.mjs': '4d04fb7f59cecf411b3c2d697e0d8f568a3f666191271ff9996b60f175a99bca',
-    'src/features/zto-list-sync.ts': '8dc2789cd0ee775d3fe8c700e2a1758f0eb05fbe08705e15f2d96b372588658c',
-    'src/features/zto-status.ts': '2f31c0f34b32168107c1ce64442eb8d59b0bee4796cabde08e774d1263c4527c',
-    'src/services/zto-shop-sweep.ts': '492a026573d2dab1540b079810d85fd467a4a229516fa554e784d2742f696a0b',
-    'src/services/zto-sweep-lane.ts': '79b926de32d0783f6018e3a9d686bd23cbaef8777db9c36548640550614867db',
-    'src/features/auto-lookup.ts': 'ff76b541a3b0ba8f7c10fd5024b35940a703e0ecf76aef549bf2db55240005ac',
-    'src/features/lookup-api.ts': '5360c4982d9e1ca245faf3a11b3169993314553e19afed12ed4f75a6766b107e',
-    'src/app/components/zto/model.ts': 'ed245dd8ce348942528f243c89df45121c794c663d29644ed7762d510425cad9',
-    'src/app/components/zto/ZtoListSyncBody.tsx': 'aedfa43f7fce10a5ecc1f30ba73abb7bd9b8c02cd8ca67af70e67bb23611fe4c',
+    'src/features/zto-list-sync.ts': '9a0fe6b562f0e66016d74e575671387375becf539f3d45ae7e41b0fcf84df8c0',
+    'src/features/zto-status.ts': 'aabb0426062601ec154b34045b81933615752439c4767f8ea99852fdb851c763',
+    'src/services/zto-shop-sweep.ts': 'de2b952aae67e1e7353eaffe9e1e91d9dc1c29d00d7e6f9d6956dd21032b3537',
+    'src/services/zto-sweep-lane.ts': 'dc0163b036a24dd2b3ec895d483f61c92f2bd7e8bec007cae133cdbca1c8c084',
+    'src/features/auto-lookup.ts': '17d5b081904b48eaca9d5844f874d6091378143dff0284a7e0d3153d5b8e3e09',
+    'src/features/lookup-api.ts': 'a77930476430cd423fc062fd2aa356e0eeb21cdea4b5fb0bb31a780962c1b6e1',
+    'src/app/components/zto/model.ts': '3fd5000fc612c315289f97ed04cd4120cea058734b777a51ffca6b7b6f0cc8cb',
+    'src/app/components/zto/ZtoListSyncBody.tsx': '536788294eb906579ae4a37b0f2956cba6f577690556c2de91e63704c847050e',
     'src/app/components/modals/ZtoListSyncModal.tsx': 'c9d3c9bc49ac2d133ffefed161039040563994d4c0190a634e7bdb44cb2eb08e'
 };
 

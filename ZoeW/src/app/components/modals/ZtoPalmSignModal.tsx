@@ -1,5 +1,5 @@
 import { palmSignLocation, palmSignPhotoFromFile, startPalmSignCamera, startPalmSignLocation, subscribePalmSignLocation } from '../../../services/palm-sign-camera';
-import { Fragment, useEffect, useState, type CSSProperties } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { palmSignState, type PalmSignResult } from '../../../core/palm-sign-state';
 import { dataState, securityState, uiState } from '../../../core/state';
 import { acceptPalmSignBarcode, cancelPalmSignConfirmation, confirmPalmSignWarning, checkZtoPalmSignStages, palmSignBlocked, palmSignCodeOf, palmSignProvenInZto, palmSignReady, palmSignScannedMoney, palmSignWantsFrame, recheckZtoPalmSign, removePalmSignScan, resumeSignAfterLock, setPalmSignName, submitZtoPalmSign } from '../../../features/zto-palm-sign';
@@ -111,7 +111,7 @@ function SignForm() {
         || v.results.some((row) => row.state === 'unknown' || row.state === 'signed' && !row.saved);
     const signLabel = allReceived ? '✅ Sign រួច' : needsName && ready.length ? '👤 សូមវាយឈ្មោះអ្នកទទួល' : '✍️ Sign' + (ready.length ? ' (' + ready.length + ')' : '');
     return (
-        <div className="modal-content palm-sign-content" style={viewport ? { '--palm-sign-vh': viewport.h + 'px' } as CSSProperties : undefined}>
+        <div className="modal-content palm-sign-content" style={viewport ? { '--palm-sign-vh': viewport.h + 'px' } : undefined}>
             <h3>✍️ Sign · ZTO</h3>
             <p className="palm-sign-hint">ស្កេន Barcode ឬ QR លើបុង ➜ វាយឈ្មោះអ្នកទទួល ➜ ចុច «✍️ Sign»។</p>
             {multiDay ? <p className="palm-sign-hint">📅 លេខនេះមានកញ្ចប់បើកពីថ្ងៃផ្សេងផង។ ស្កេនតែកញ្ចប់ដែលប្រគល់ឲ្យអតិថិជន ➜ Sign ជាមួយគ្នា។</p> : null}

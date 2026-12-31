@@ -1,4 +1,3 @@
-import type { CSSProperties } from 'react';
 import { chromeTrackState, uiState } from '../../core/state';
 import { onAct } from '../actions';
 import { useStoreValue } from '../hooks/useStore';
@@ -12,7 +11,7 @@ export function PageTabBar() {
             className="page-tabbar"
             id="pageTabBar"
             ref={refTo('pageTabBar')}
-            style={shift >= 0 ? { '--tabbar-shift': shift + 'px' } as CSSProperties : undefined}
+            style={shift >= 0 ? { '--tabbar-shift': shift + 'px' } : undefined}
         >
             <button
                 type="button"

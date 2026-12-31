@@ -1,7 +1,7 @@
 import { sheetImportStrictMoney, sheetImportMoneyDecimalMark, validateSheetImportDelimitedBytes } from './sheet-import-validation';
 import { uiState } from '../core/state';
 import type { SheetWorkbook } from '../ui/view-types';
-import { emptySheetImportView, type SheetImportView } from './sheet-import-view';
+import { emptySheetImportView, type SheetImportView, type SheetTone } from './sheet-import-view';
 function patchSheetImportView(patch: Partial<SheetImportView>) {
     uiState.sheetImportView = Object.assign({}, uiState.sheetImportView || emptySheetImportView(), patch);
 }
@@ -87,6 +87,8 @@ export const SHEET_IMPORT_HEADER_SCAN_ROWS = 12;
 
 export const SHEET_IMPORT_FIELD_SELECT_IDS = { barcode: 'siMapBarcode', dod: 'siMapDod', cod: 'siMapCod', phone: 'siMapPhone' };
 
+const SHEET_IMPORT_FIELDS = Object.keys(SHEET_IMPORT_FIELD_SELECT_IDS) as SheetField[];
+
 export const SHEET_IMPORT_MSG_CLASSES = { ok: 'si-msg si-msg-ok', warn: 'si-msg si-msg-warn', bad: 'si-msg si-msg-bad' };
 
 export const SHEET_IMPORT_CHIP_CLASSES = { ok: 'si-chip si-chip-ok', warn: 'si-chip si-chip-warn', bad: 'si-chip si-chip-bad' };
@@ -145,7 +147,7 @@ export function maskSheetImportUrl(url: string) {
     }
 }
 
-export function setSheetImportMsg(hostId: string, text: string, kind?: string) {
+export function setSheetImportMsg(hostId: string, text: string, kind?: SheetTone) {
     const msgs = Object.assign({}, sheetImportViewNow().msgs);
     msgs[hostId] = text ? { text: text, kind: kind || 'warn' } : null;
     patchSheetImportView({ msgs: msgs });
@@ -340,16 +342,17 @@ async function preparedSheetWrite_(kind: SheetWriteKind, payload: object, env: S
         env.storage.setItem(entry.key, completed);
         if (env.storage.getItem(entry.key) !== completed) throw fail('IMPORT_CLIENT_STORAGE_HOLD', true);
         return result;
-    } catch (err) {
-        if (dispatched || priorPending) (err as SheetWriteFailure).outcomeUnknown = true;
-        var code = err && (err as SheetWriteFailure).message ? (err as SheetWriteFailure).message : String(err);
+    } catch (caught) {
+        const err = caught as SheetWriteFailure;
+        if (dispatched || priorPending) err.outcomeUnknown = true;
+        var code = err && err.message ? err.message : String(err);
         var text = /^(?:Error: )?ពាក្យសម្ងាត់មិនត្រឹមត្រូវ$/.test(code) ? 'ពាក្យសម្ងាត់មិនត្រឹមត្រូវ'
-            : !(err && (err as SheetWriteFailure).outcomeUnknown) && code === 'ឧបករណ៍ក្រៅបណ្ដាញ — សូមភ្ជាប់អ៊ីនធឺណិតជាមុនសិន' ? 'ឧបករណ៍ក្រៅបណ្ដាញ — សូមភ្ជាប់អ៊ីនធឺណិតជាមុនសិន'
+            : !(err && err.outcomeUnknown) && code === 'ឧបករណ៍ក្រៅបណ្ដាញ — សូមភ្ជាប់អ៊ីនធឺណិតជាមុនសិន' ? 'ឧបករណ៍ក្រៅបណ្ដាញ — សូមភ្ជាប់អ៊ីនធឺណិតជាមុនសិន'
             : /STORAGE/.test(code) ? 'មិនអាចរក្សាភស្តុតាងសង្គ្រោះក្នុងឧបករណ៍។ បានផ្អាកការសរសេរ; សូមរក្សាទិន្នន័យ និងពិនិត្យការផ្ទុក។'
             : /STALE|SHEET_CHANGED|TARGET_CHANGED|SOURCE_CHANGED/.test(code) ? 'Sheet ឬឯកសារបានផ្លាស់ប្ដូរក្រោយការពិនិត្យ។ បានផ្អាកប្រតិបត្តិការដើម; សូមផ្ទៀងផ្ទាត់ទិន្នន័យមុនប្រតិបត្តិការថ្មី។'
             : /UPGRADE|INTENT_REQUIRED/.test(code) ? 'Apps Script នាំចូលត្រូវធ្វើបច្ចុប្បន្នភាពជាមួយ App មុនប្រើ។ មិនបានសរសេរទិន្នន័យ។'
             : 'លទ្ធផលប្រតិបត្តិការមុនមិនទាន់អាចផ្ទៀងផ្ទាត់បាន។ បានរក្សាភស្តុតាងដើម និងមិនសរសេរឡើងវិញ; សូមពិនិត្យ Sheet និងឯកសារដើម។';
-        throw Object.assign(new Error(text), { code: code, outcomeUnknown: !!(err && (err as SheetWriteFailure).outcomeUnknown) });
+        throw Object.assign(new Error(text), { code: code, outcomeUnknown: !!(err && err.outcomeUnknown) });
     }
 }
 
@@ -700,7 +703,7 @@ export function fillSheetImportMappingSelects() {
         label: sheetImportColumnLetter(idx) + ' · ' + (header || '(ទទេ)')
     }));
     const mapping: Record<string, SheetMappingView> = Object.assign({}, sheetImportViewNow().mapping);
-    (Object.keys(SHEET_IMPORT_FIELD_SELECT_IDS) as SheetField[]).forEach((field) => {
+    SHEET_IMPORT_FIELDS.forEach((field) => {
         const id = SHEET_IMPORT_FIELD_SELECT_IDS[field];
         mapping[id] = { options: options, value: '-1', filled: true };
     });
@@ -709,7 +712,7 @@ export function fillSheetImportMappingSelects() {
 
 export function applySheetImportMapping(mapping: Partial<Record<SheetField, unknown>> | null | undefined) {
     const next = Object.assign({}, sheetImportViewNow().mapping);
-    (Object.keys(SHEET_IMPORT_FIELD_SELECT_IDS) as SheetField[]).forEach((field) => {
+    SHEET_IMPORT_FIELDS.forEach((field) => {
         const id = SHEET_IMPORT_FIELD_SELECT_IDS[field];
         const value = mapping && typeof mapping[field] === 'number' ? mapping[field] : -1;
         next[id] = Object.assign({}, next[id] || { options: [], filled: false }, { value: String(value) });
@@ -720,7 +723,7 @@ export function applySheetImportMapping(mapping: Partial<Record<SheetField, unkn
 export function currentSheetImportMapping() {
     const view = sheetImportViewNow();
     const mapping = {} as SheetMapping;
-    (Object.keys(SHEET_IMPORT_FIELD_SELECT_IDS) as SheetField[]).forEach((field) => {
+    SHEET_IMPORT_FIELDS.forEach((field) => {
         const cfg = view.mapping[SHEET_IMPORT_FIELD_SELECT_IDS[field]];
         const parsed = parseInt(cfg ? cfg.value : '-1', 10);
         mapping[field] = isNaN(parsed) ? -1 : parsed;
@@ -758,7 +761,7 @@ export function sheetImportMoneyError(rows: SheetMappedRow[]) {
     return invalid < 0 ? '' : 'ទឹកប្រាក់ DOD/COD មិនត្រឹមត្រូវនៅជួរដេក ' + (sheetImportHeaderRowNumber() + invalid + 1) + ' — សូមកែទម្រង់ប្រាក់ USD ឬការផ្គូផ្គង Column មុននាំចូល';
 }
 
-export function addSheetImportChip(host: SheetImportView['chips'], text: string, kind: string) {
+export function addSheetImportChip(host: SheetImportView['chips'], text: string, kind: SheetTone | '') {
     host.push({ text: text, kind: kind });
 }
 

@@ -41,6 +41,7 @@ import { cleanupAdmissionMatches, cleanupPartialTrashId } from '../domain/cleanu
 import { quietFailure, quietly } from '../core/quiet';
 import { failureOf, must } from '../core/check';
 import { CLOSE_REVERTED_TEXT, CLOSE_UNPROVEN_TEXT } from './money-messages';
+import { roundMoney } from '../core/money';
 
 type RowFailure = { message?: string; txOutcome?: unknown; trashNotSent?: unknown } | null | undefined;
 type RowResult = BackendTransactionResult<ParcelRow> | null | undefined;
@@ -106,7 +107,7 @@ export function openViewListModal(id?: string) {
         if (hasCod && hasDod) {
             money.push({ cls: bcMoneyClass, kindDod: false, label: 'COD', dollars: itemCod.toFixed(2), riel: bcCodRiel.toLocaleString() });
             money.push({ cls: bcMoneyClass, kindDod: true, label: 'DOD', dollars: itemDod.toFixed(2), riel: bcDodRiel.toLocaleString() });
-            const sumDollars = Math.round((itemCod + itemDod) * 100) / 100;
+            const sumDollars = roundMoney(itemCod + itemDod);
             sum = { cls: bcMoneyClass, dollars: sumDollars.toFixed(2), riel: Math.round(sumDollars * dataState.exchangeRateRiel).toLocaleString() };
         } else if (hasDod) {
             money.push({ cls: bcMoneyClass, kindDod: true, label: 'DOD', dollars: itemDod.toFixed(2), riel: bcDodRiel.toLocaleString() });
@@ -200,7 +201,7 @@ function takeBarcodeFromRow(removal: Removal, currentItem: ParcelRow | null | un
     if (idx === -1) return currentItem;
     removal.claimedParent = currentItem;
     removal.claimedBarcode = currentItem.barcodes[idx];
-    const kept = currentItem.barcodes.filter((b, i) => i !== idx);
+    const kept = currentItem.barcodes.filter((_b, i) => i !== idx);
     if (kept.length === 0) {
         removal.claimedWhole = currentItem;
         return null;
@@ -250,8 +251,8 @@ function dropRemovedFromView(removal: Removal, result: BackendTransactionResult<
 function removalTrashOf(removal: Removal) {
     const { claimedParent, claimedBarcode, preparedEntry } = removal as Removal & { claimedBarcode: ParcelBarcode; preparedEntry: CleanupJournalEntry };
     const removedBc = { ...claimedBarcode,
-        cod: Math.round((parseFloat(claimedBarcode.cod) || 0) * 100) / 100,
-        dod: Math.round((parseFloat(claimedBarcode.dod) || 0) * 100) / 100,
+        cod: roundMoney(parseFloat(claimedBarcode.cod) || 0),
+        dod: roundMoney(parseFloat(claimedBarcode.dod) || 0),
         isDeducted: claimedBarcode.isDeducted === true, isFromDeletion: false };
 
     const itemToTrash = stripHistoryOnlyMarkers({ ...claimedParent, barcodes: [removedBc], count: 1 } as RemovalTrash);
@@ -263,7 +264,7 @@ function removalTrashOf(removal: Removal) {
     stampTrashPolicy(itemToTrash, preparedEntry.trashItem.trashMode);
     itemToTrash.cod = parseFloat(removedBc.cod) || 0;
     itemToTrash.dod = parseFloat(removedBc.dod) || 0;
-    itemToTrash.price = Math.round((itemToTrash.cod + itemToTrash.dod) * 100) / 100;
+    itemToTrash.price = roundMoney(itemToTrash.cod + itemToTrash.dod);
     itemToTrash.barcode = removedBc.code;
     settleRemovedRow(itemToTrash);
     return itemToTrash;
@@ -804,8 +805,8 @@ export async function saveEditedBarcodePrice() {
         focusField(badField);
         return;
     }
-    let newCod = Math.round((parseFloat(fieldValue('editBcCodInput')) || 0) * 100) / 100;
-    let newDod = Math.round((parseFloat(fieldValue('editBcDodInput')) || 0) * 100) / 100;
+    let newCod = roundMoney(parseFloat(fieldValue('editBcCodInput')) || 0);
+    let newDod = roundMoney(parseFloat(fieldValue('editBcDodInput')) || 0);
     const negative = newCod < 0 ? 'editBcCodInput' : (newDod < 0 ? 'editBcDodInput' : null);
     if (negative) {
         const label = negative === 'editBcCodInput' ? 'COD' : 'DOD';
@@ -842,7 +843,7 @@ export async function saveEditedBarcodePrice() {
     if (!handle) {
         const matches = barcodeEntriesOf(item.barcodes).filter(({ barcode }) => barcode?.code === uiState.activeEditingBarcode);
         const legacyPrecision = matches.length === 1 && [matches[0].barcode.cod, matches[0].barcode.dod]
-            .some((value) => typeof value === 'number' && Number.isFinite(value) && value >= 0 && Math.round(value * 100) / 100 !== value);
+            .some((value) => typeof value === 'number' && Number.isFinite(value) && value >= 0 && roundMoney(value) !== value);
         showToast(legacyPrecision
             ? "⚠️ តម្លៃដែលកំពុងបង្ហាញមានខ្ទង់លើសសេន។ មិនបានរក្សាទុកការកែនេះទេ។ សូម Refresh ហើយផ្ទៀងតម្លៃ និងកំណត់ត្រាប្រាក់ជាមុន។"
             : "⏳ កញ្ចប់នេះមិនអាចកែតម្លៃបានទេ — សូមរង់ចាំផ្ទៀងទិន្នន័យ និងសោប្រតិបត្តិការ។");

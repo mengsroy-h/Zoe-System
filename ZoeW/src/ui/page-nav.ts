@@ -13,7 +13,7 @@ import { refreshZtoListSyncUi } from '../features/zto-list-sync';
 import { refreshZtoAutoCloseUi } from '../features/zto-status';
 import { showAppChrome } from './chrome-autohide';
 
-export function switchAppPage(page?) {
+export function switchAppPage(page?: string) {
     const target = page === 'entry' ? 'entry' : 'data';
     uiState.currentAppPage = target;
 
@@ -60,7 +60,7 @@ export function isSideDrawerOpen() {
     return uiState.drawerOpen || uiState.notifyDrawerOpen;
 }
 
-export function drawerAction(fn) {
+export function drawerAction(fn?: (() => unknown) | null) {
     closeSideDrawer();
     if (typeof fn === 'function') fn();
 }

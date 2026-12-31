@@ -78,19 +78,34 @@ interface PushSaved {
     offFailedAt: number;
 }
 
-export const pushRuntime = {
+interface PushRuntime {
+    nativeListeners: boolean;
+    nativeEnabling: boolean;
+    nativeWanted: boolean;
+    nativeWatchdogSeq: number;
+    nativeModule: Promise<NativePush> | null;
+    nativePermission: string;
+    nativePermissionSeq: number;
+    scheduleAttemptAt: number;
+    scheduleInFlight: boolean;
+    nativePendingToken: string;
+    webKeyChecked: boolean;
+    offSends: Set<Promise<boolean>>;
+}
+
+export const pushRuntime: PushRuntime = {
     nativeListeners: false,
     nativeEnabling: false,
     nativeWanted: false,
     nativeWatchdogSeq: 0,
-    nativeModule: null as null | Promise<NativePush>,
+    nativeModule: null,
     nativePermission: '',
     nativePermissionSeq: 0,
     scheduleAttemptAt: 0,
     scheduleInFlight: false,
     nativePendingToken: '',
     webKeyChecked: false,
-    offSends: new Set<Promise<boolean>>()
+    offSends: new Set()
 };
 
 let pushSessionGeneration = 0;

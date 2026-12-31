@@ -24,6 +24,7 @@ import { showToast } from '../ui/toast';
 import { moneyEditBlockText } from './data-source';
 import { SCAN_MONEY_MAX } from '../domain/parcel-number';
 import { dbListenerViewIsStale, emptyViewMessage } from '../services/listener-health';
+import { moneyCents, roundMoney } from '../core/money';
 
 export function isMonthKeyRetained(ymKey: string) {
     const keys = new Set(Object.keys(dataState.monthlyRevenueData));
@@ -57,16 +58,16 @@ export async function submitManualAdjustment(oldMonthAgreed = '') {
     let countChange = Number(fieldValue('manualCountChangeInput').trim());
 
     if (fieldHasBadInput('manualCodChangeInput') || fieldHasBadInput('manualDodChangeInput') || fieldHasBadInput('manualCountChangeInput')
-        || !Number.isSafeInteger(Math.round(codChange * 100)) || !Number.isSafeInteger(Math.round(dodChange * 100)) || !Number.isSafeInteger(countChange)) {
+        || !Number.isSafeInteger(moneyCents(codChange)) || !Number.isSafeInteger(moneyCents(dodChange)) || !Number.isSafeInteger(countChange)) {
         alert("សូមបញ្ចូលទឹកប្រាក់ជាលេខត្រឹមត្រូវ និងចំនួនកញ្ចប់ជាចំនួនគត់ដែលអាចគណនាបាន។");
         return;
     }
-    if ([codChange, dodChange].some((value) => Math.abs(value * 100 - Math.round(value * 100)) > 1e-6)) {
+    if ([codChange, dodChange].some((value) => roundMoney(value) !== value)) {
         alert("ទឹកប្រាក់ COD និង DOD មានបានត្រឹម ២ ខ្ទង់ក្រោយចុច (ឧ. 1.25)។ មិនបានរក្សាទុកទេ។");
         return;
     }
-    codChange = Math.round(codChange * 100) / 100;
-    dodChange = Math.round(dodChange * 100) / 100;
+    codChange = roundMoney(codChange);
+    dodChange = roundMoney(dodChange);
 
     const tooLarge = ([
         { field: 'manualCodChangeInput', label: 'COD', unit: '$', value: codChange },
@@ -108,7 +109,7 @@ export async function submitManualAdjustment(oldMonthAgreed = '') {
             { field: 'manualCodChangeInput', change: codChange, stored: statsMoney(day.codDollar), text: (value: number) => 'COD $' + value.toFixed(2) },
             { field: 'manualDodChangeInput', change: dodChange, stored: statsMoney(day.dodDollar), text: (value: number) => 'DOD $' + value.toFixed(2) },
             { field: 'manualCountChangeInput', change: countChange, stored: statsCount(day.totalCount), text: (value: number) => value + ' កញ្ចប់' }
-        ] as const).find(({ change, stored }) => Math.round((stored + change) * 100) < 0);
+        ] as const).find(({ change, stored }) => moneyCents(stored + change) < 0);
         if (tooLow) {
             showToast('⚠️ ថ្ងៃ ' + dateVal + ' មានតែ ' + tooLow.text(tooLow.stored) + ' — ដក ' + tooLow.text(-tooLow.change) + ' មិនបានទេ។ សូមពិនិត្យលេខ ហើយរក្សាទុកម្តងទៀត។');
             focusField(tooLow.field);

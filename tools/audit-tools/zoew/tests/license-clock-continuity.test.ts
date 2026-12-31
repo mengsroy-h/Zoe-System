@@ -13,7 +13,7 @@ const ROOT = process.env.LICENSECLOCK_APP_DIR || resolve(import.meta.dirname, '.
 const paths = ['ZoeW/public/license-verify.js', 'ZoeKeyGen/license-verify.js'];
 function harness(file: string) {
     const time = { wall: T, mono: 1000 };
-    class FakeDate extends Date { constructor(...args: any[]) { super(...(args.length ? args : [time.wall]) as [number]); } static now() { return time.wall; } }
+    class FakeDate extends Date { constructor(...args: any[]) { super(...(args.length ? args : [time.wall]) as [number]); } static override now() { return time.wall; } }
     const store = new Map<string, string>();
     const timers = new Map<number, () => void>(); let timerId = 0;
     const ctx: any = { console, Promise, Error, JSON, Object, Array, Number, String, Boolean, Math, Map, Set, RegExp, Uint8Array, TextEncoder, TextDecoder, AbortController, isNaN, isFinite,

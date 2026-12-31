@@ -436,7 +436,7 @@ export class Device {
         Object.defineProperty(w.navigator, 'onLine', { get: () => true });
         for (const [key, value] of Object.entries({ localStorage: local, sessionStorage: session })) Object.defineProperty(w, key, { value });
         const skew = () => lab.wallSkew.get(this.phone) || 0;
-        const LabDate = class extends Date { constructor(...args: Json[]) { super(...(args.length ? args : [LAB_NOW + lab.now + skew()]) as []); } static now() { return LAB_NOW + lab.now + skew(); } };
+        const LabDate = class extends Date { constructor(...args: Json[]) { super(...(args.length ? args : [LAB_NOW + lab.now + skew()]) as []); } static override now() { return LAB_NOW + lab.now + skew(); } };
         const setLater = (run: Json, ms?: number, ...args: Json[]) => this.later(ms || 0, () => run(...args));
         const every = (run: Json, ms: number) => { const job = { id: 0 }; const again = () => { job.id = this.later(ms, () => { run(); again(); }); }; again(); return job; };
         const stop = (id: Json) => lab.cancel(id && typeof id === 'object' ? id.id : id);

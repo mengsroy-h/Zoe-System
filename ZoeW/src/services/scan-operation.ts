@@ -13,7 +13,7 @@ import { SCAN_LEDGER_MAX_MONEY, SCAN_OPERATIONS_ROOT, SCAN_PENDING_ROOT, scanLed
 import { createScanEvidenceJournal, type ScanEvidencePayload, type ScanEvidenceRecord } from './scan-evidence';
 import { finishPendingScan, notePendingScan, pendingScanIsCurrent, pendingScanIsLive, pendingScanScope, releasePendingScan, retainedPendingScans,
     SCAN_EVIDENCE_LOCK_PREFIX, warnPendingScans, withIdleScanEvidence, type PendingScanHandle } from './scan-pending';
-import { scanImportProofValid, SCAN_IMPORT_CACHE_TTL_MS } from './scan-import-proof';
+import { scanImportProofValid, SCAN_IMPORT_CACHE_TTL_MS, type ScanImportBinding } from './scan-import-proof';
 import { rowOperationActive } from './row-operation-lock';
 import { releaseScanRowClaim, resolveScanRowTarget, scanRowClaimKey, SCAN_ROW_LOOKS_MAX, settledScanRow, takeScanRowClaim, type ScanRowClaim } from './scan-row-claim';
 import { dbOp, DB_OP_TIMEOUT_MS, withTimeout } from './network';
@@ -34,7 +34,7 @@ type RecoveryOwner = { db: BackendDatabase; sdk: BackendSdk; auth: number; scope
 type HeldRow = DeletedParcelRow | null | undefined;
 type HeldBarcode = ParcelBarcode | null | undefined;
 type ScanHolder = { id: string; item: DeletedParcelRow; barcode: ParcelBarcode; trash: boolean; consumed?: unknown };
-type ScanImportReport = Pick<BackendScanCommitItemResult, 'collectedSaved' | 'pickupSaved' | 'itemId' | 'scanDate'> & { barcode?: ParcelBarcode };
+export type ScanImportReport = Pick<BackendScanCommitItemResult, 'collectedSaved' | 'pickupSaved' | 'itemId' | 'scanDate'> & { barcode?: ParcelBarcode };
 type Settled = { value?: unknown; error?: unknown };
 type ScanMonthUpdater = ((current: LedgerMap | null) => LedgerMap | null | undefined) & { txOutcomeWitness?: (value: LedgerMap | null) => 'applied' | null };
 type StagedRow = ParcelRow & { barcodes: ParcelBarcode[] };
@@ -286,7 +286,7 @@ async function finishCommittedScan(handle: PendingScanHandle, operation: ScanOpe
         || (['trashClaim', 'trashClaimAt'] as const).some(key => barcode[key] !== undefined && barcode[key] !== null)
         || barcode.isClosed !== true || barcode.scanIntent !== operation.id || barcode.createdAt !== operation.birth
         || barcodeSignIdentity(item, barcode) !== proof.identity) return scanHeld(handle);
-    const binding = { v: 1, provider: proof.provider, scope: operation.scope, actorUid: operation.actorUid,
+    const binding: ScanImportBinding = { v: 1, provider: proof.provider, scope: operation.scope, actorUid: operation.actorUid,
         intent: operation.id, code: operation.code, birth: operation.birth, identity: proof.identity };
     if (persistZtoImportVerdict(binding, proof) !== 'stored') return scanHeld(handle);
     return retainOrCompleteImport(handle, operation);

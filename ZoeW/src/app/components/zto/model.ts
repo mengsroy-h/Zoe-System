@@ -1,8 +1,9 @@
 import { originLabel } from '../../../features/barcode-origin';
 import { ZTO_LIST_PREVIEW_ROWS, ztoListSkipText, ztoListTrashLabel } from '../../../features/zto-list-sync';
+import type { ZtoListRow } from '../../../features/zto-list-sync';
 import type { ZtoListGroup } from './ZtoListSyncBody';
 
-export function ztoListGroupModel(title: string, rows: any[], tone: string): ZtoListGroup {
+export function ztoListGroupModel(title: string, rows: ZtoListRow[], tone: string): ZtoListGroup {
     const shown = rows.slice(0, ZTO_LIST_PREVIEW_ROWS);
     return {
         title: title + ' (' + rows.length + ')',

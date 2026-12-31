@@ -1,6 +1,11 @@
 {
   "extends": "../../../ZoeW/tsconfig.app.json",
   "compilerOptions": {
+    /* App តឹងទាំងអស់ (`tsconfig.app.json`)។ តេស្តប្រើ fixture មិនពេញលេញ និងបញ្ជូនតម្លៃខុសដោយចេតនា ➜ ការលើកលែងនេះនៅតែក្នុងតេស្ត។ */
+    "strictNullChecks": false,
+    "noImplicitAny": false,
+    "useUnknownInCatchVariables": false,
+    "noUnusedParameters": false,
     "tsBuildInfoFile": "../../../ZoeW/node_modules/.cache/zoew-audit.tsbuildinfo"
   },
   "include": ["tests", "runtime", "vitest.config.mts", "../../../ZoeW/src/types"],

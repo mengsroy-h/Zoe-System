@@ -10,7 +10,7 @@ type LabelSdk = Required<Pick<BackendSdk, 'setShopDeviceLabel'>>;
 export const SHOP_DEVICE_RETRY_MS = 5 * 60 * 1000;
 export const SHOP_DEVICE_HEARTBEAT_MS = 5 * 60 * 1000;
 
-const shopDeviceState = { noted: '', notedAt: 0, pending: null as null | { key: string; promise: Promise<boolean> }, failedKey: '', failedAt: 0 };
+const shopDeviceState: { noted: string; notedAt: number; pending: null | { key: string; promise: Promise<boolean> }; failedKey: string; failedAt: number } = { noted: '', notedAt: 0, pending: null, failedKey: '', failedAt: 0 };
 
 function shopTenantOf(sdk: BackendSdk | null, account: BackendAuth | null) {
     return sdk && typeof sdk.tenantScope === 'function' ? sdk.tenantScope(account as BackendAuth) : '';
@@ -61,7 +61,7 @@ export const SHOP_DEVICE_CLOSER_PATTERN = /^[0-9a-f]{8}$/;
 
 export type ShopDeviceName = { model: string; platform: string; label: string };
 
-const shopDeviceDirectory = { tenant: '', at: 0, epoch: 0, names: new Map<string, ShopDeviceName>(), pending: null as null | Promise<boolean> };
+const shopDeviceDirectory: { tenant: string; at: number; epoch: number; names: Map<string, ShopDeviceName>; pending: null | Promise<boolean> } = { tenant: '', at: 0, epoch: 0, names: new Map(), pending: null };
 
 function shopDeviceText(value: unknown, max: number): string {
     return typeof value === 'string' ? value.replace(/[\u0000-\u001f\u007f-\u009f]/g, '').trim().slice(0, max) : '';

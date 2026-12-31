@@ -38,6 +38,7 @@ import { dbListenerViewIsStale } from '../services/listener-health';
 import { quietFailure, quietly } from '../core/quiet';
 import { createRetryPace } from '../core/retry-pace';
 import { failureOf, fieldsOf, must } from '../core/check';
+import { roundMoney } from '../core/money';
 
 type StoredRestoreClaim = RestoreClaimTarget & { scope?: string; spent?: boolean; finals?: number[] };
 type RestoreFailure = { message?: string; code?: unknown; txOutcome?: unknown; source?: DeletedParcelRow; attestedTerminal?: boolean };
@@ -167,7 +168,7 @@ export async function cancelBlockedRestore(id: string, expectedToken?: string | 
     const api = firebaseState.fb, cancelDb = firebaseState.db, generation = firebaseState.authGeneration, scope = shopScope();
     if (!api || !cancelDb) return 'pending';
     const current = () => firebaseState.db === cancelDb && firebaseState.authGeneration === generation && shopScope() === scope;
-    let frozen = null as DeletedParcelRow | null, alreadyFrozen = false, rowWritten = false;
+    let frozen: DeletedParcelRow | null = null, alreadyFrozen = false, rowWritten = false;
     restoreCancellationInFlight.add(id);
     try {
         const observed = (await dbOp(api.get(api.ref(cancelDb, `zoew_recently_deleted_cod_dod/${id}`)))).val();
@@ -358,8 +359,8 @@ export async function claimDeletedItemForRestore(id: string, token: string, targ
     const lifecycle = (item: DeletedParcelRow | null | undefined) => JSON.stringify([trashGenerationOf(item), item?.deletedAt, item?.createdAt ?? 0, item?.scanDate,
         barcodeEntriesOf(item?.barcodes).map(({ barcode }) => [barcode?.code, barcode?.createdAt ?? 0, barcode?.scanIntent ?? null, barcode?.restoredAt ?? null])
             .sort((left, right) => String(left[0]).localeCompare(String(right[0])))]);
-    let claimedItem = null as DeletedParcelRow | null;
-    let replacedClaim = null as { token?: string; targetId?: string } | null;
+    let claimedItem: DeletedParcelRow | null = null;
+    let replacedClaim: { token?: string; targetId?: string } | null = null;
     let claimStatus = 'ALREADY_RESTORED';
     let claimedTargetId = targetId;
     const trashRef = must(firebaseState.fb, 'fb').ref<DeletedParcelRow>(must(firebaseState.db, 'db'), `zoew_recently_deleted_cod_dod/${id}`);
@@ -423,7 +424,7 @@ export async function applyClaimedRestoreToHistory(targetId: string, sourceId: s
     if (!clockOperation.current()) throw new Error('RESTORE_CLOCK_UNTRUSTED');
     let targetChanged = false;
     let targetBusy = false;
-    let committedItem = null as ParcelRow | null;
+    let committedItem: ParcelRow | null = null;
     let lost: string[] = [];
     const result = await dbOp(must(firebaseState.fb, 'fb').runTransaction(must(firebaseState.fb, 'fb').ref<ParcelRow>(must(firebaseState.db, 'db'), `zoew_scan_history_cod_dod/${targetId}`), (currentItem) => {
         targetChanged = false;
@@ -485,7 +486,7 @@ export function appendRestoreRevenueIncrements(updates: Record<string, unknown>,
         }
     });
     const append = (path: string, amount: number) => {
-        const value = Math.round((parseFloat(amount) || 0) * 100) / 100;
+        const value = roundMoney(parseFloat(amount) || 0);
         if (value) updates[path] = must(firebaseState.fb, 'fb').increment(value);
     };
     Object.keys(daily).forEach((scanDate) => {
@@ -989,11 +990,12 @@ export async function executeRestoreItem() {
         let authorization;
         try {
             authorization = await verifyZtoRestoreStatus(previewItem, { token, targetId, current: restoreIsCurrent });
-        } catch (error) {
+        } catch (caught) {
+            const error = caught as RestoreFailure;
             stopIfSwitched();
             if (failureOf(error).message === 'RESTORE_ZTO_FINAL') {
-                const source = (error as RestoreFailure).source || previewItem;
-                await rejectBlockedRestore(source, source.restoreClaim ? token : undefined, (error as RestoreFailure).attestedTerminal);
+                const source = error.source || previewItem;
+                await rejectBlockedRestore(source, source.restoreClaim ? token : undefined, error.attestedTerminal);
             }
             throw error;
         }
@@ -1074,9 +1076,10 @@ export async function executeRestoreItem() {
         stopIfSwitched();
         void forgetTrashGone(restoredId, revenueScanDate);
         showRestoreResult(restoredId, targetId, lostCodes, pickupSaved);
-    } catch (error) {
+    } catch (caught) {
+        const error = caught as RestoreFailure | null | undefined;
         if (pickupJournal && !restoreBound && restoreIsCurrent()) pickupJournal.abort();
-        if (!restoreRefusalShown(restoredId, error as RestoreFailure | null | undefined, restoreIsCurrent)) await resyncAfterFailedRestore(restoredId, error as RestoreFailure | null | undefined, restoreIsCurrent);
+        if (!restoreRefusalShown(restoredId, error, restoreIsCurrent)) await resyncAfterFailedRestore(restoredId, error, restoreIsCurrent);
     } finally {
         if (pickupJournal) pickupJournal.release();
         restoreInFlight.delete(restoredId);

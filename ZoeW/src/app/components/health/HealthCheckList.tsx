@@ -1,10 +1,9 @@
 import { uiState } from '../../../core/state';
 import { useStore } from '../../hooks/useStore';
-import type { HealthRow } from '../../../features/health-rows';
 
 export function HealthCheckList() {
     useStore(uiState);
-    const rows = uiState.healthRows as HealthRow[] | null;
+    const rows = uiState.healthRows;
     if (!rows) return null;
     return (
         <>

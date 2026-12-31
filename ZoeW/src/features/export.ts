@@ -20,6 +20,7 @@ import { getFilteredDataByDate } from '../domain/date-filter';
 import { dbListenerViewIsStale, emptyViewMessage } from '../services/listener-health';
 import { barcodeRegistryKey } from '../domain/barcode-key';
 import { failureOf } from '../core/check';
+import { roundMoney } from '../core/money';
 
 type ScriptKey = keyof typeof EXPORT_LIBS;
 type DayValue = { cod: number; dod: number };
@@ -139,8 +140,8 @@ export function buildExportRows() {
         if (barcodes === null) throw new Error('ភស្តុតាងស្កេនមិនទាន់អាចផ្ទៀងបាន — មិនអាច Export ជាទិន្នន័យរួចរាល់ទេ');
         barcodes.forEach(b => {
             rowNum++;
-            const cod = Math.round((parseFloat(b.cod) || 0) * 100) / 100;
-            const dod = Math.round((parseFloat(b.dod) || 0) * 100) / 100;
+            const cod = roundMoney(parseFloat(b.cod) || 0);
+            const dod = roundMoney(parseFloat(b.dod) || 0);
             rows.push({
                 no: rowNum,
                 phone: item.phone === "គ្មានលេខ" ? "" : String(item.phone || ''),
@@ -148,7 +149,7 @@ export function buildExportRows() {
                 locker: b.locker || 'N/A',
                 cod: cod,
                 dod: dod,
-                total: Math.round((cod + dod) * 100) / 100,
+                total: roundMoney(cod + dod),
                 status: b.isClosed ? 'យកហើយ' : 'នៅសល់',
                 scanDate: item.scanDate || '',
                 time: b.time || item.time || ''
@@ -262,9 +263,9 @@ export function exportDataAsPDF() {
     const rows = exportRowsForOutput();
     if (!rows) return;
 
-    const totalCod = Math.round(rows.reduce((sum, r) => sum + r.cod, 0) * 100) / 100;
-    const totalDod = Math.round(rows.reduce((sum, r) => sum + r.dod, 0) * 100) / 100;
-    const totalAll = Math.round((totalCod + totalDod) * 100) / 100;
+    const totalCod = roundMoney(rows.reduce((sum, r) => sum + r.cod, 0));
+    const totalDod = roundMoney(rows.reduce((sum, r) => sum + r.dod, 0));
+    const totalAll = roundMoney(totalCod + totalDod);
 
     uiState.pdfExportView = {
         title: 'ZoeW — របាយការណ៍ប្រវត្តិកញ្ចប់ (' + getCurrentFilterLabel() + ')',
@@ -401,9 +402,9 @@ export function uncollectedValueByDate() {
 
 export function collectedValueOf(ledgerCod: unknown, ledgerDod: unknown, uncollected: Partial<DayValue> | null | undefined) {
     const open: Partial<DayValue> = (uncollected && typeof uncollected === 'object') ? uncollected : {};
-    const cod = Math.round(Math.max(0, statsMoney(ledgerCod) - statsMoney(open.cod)) * 100) / 100;
-    const dod = Math.round(Math.max(0, statsMoney(ledgerDod) - statsMoney(open.dod)) * 100) / 100;
-    return { cod: cod, dod: dod, total: Math.round((cod + dod) * 100) / 100 };
+    const cod = roundMoney(Math.max(0, statsMoney(ledgerCod) - statsMoney(open.cod)));
+    const dod = roundMoney(Math.max(0, statsMoney(ledgerDod) - statsMoney(open.dod)));
+    return { cod: cod, dod: dod, total: roundMoney(cod + dod) };
 }
 
 export function collectedValueIsMeasurable(scope = '') {

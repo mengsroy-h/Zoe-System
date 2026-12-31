@@ -13,6 +13,7 @@ import type { DeletedParcelRow, ParcelBarcode, ParcelRow } from '../domain/parce
 import { dbListenerViewIsStale } from '../services/listener-health';
 import { quietFailure, quietly } from '../core/quiet';
 import { must } from '../core/check';
+import { roundMoney } from '../core/money';
 
 export const PHONE_VIEW_RECENT_MAX = 3;
 export const PHONE_VIEW_TAIL_DIGITS = 4;
@@ -71,7 +72,7 @@ function putPhoneViewEntry(entry: PhoneViewEntry) {
 }
 
 function phoneViewMoney(value: unknown): number {
-    const n = Math.round((Number(value) || 0) * 100) / 100;
+    const n = roundMoney(Number(value) || 0);
     return Number.isFinite(n) && n > 0 ? n : 0;
 }
 

@@ -350,9 +350,9 @@ it.each([false, true])('KeyGen actual initFirebase fences old restore during nat
     const native = nativeRequire(ROOT + '/ZoeW/node_modules/@firebase/auth/dist/browser-cjs/index.js');
     class SharedPersistence extends SyntheticPersistence {
         key(key: string) { return key.includes('authUser') ? 'shared-initial-auth-user' : key; }
-        async _get(key: string) { return disk.has(this.key(key)) ? structuredClone(disk.get(this.key(key))) : null; }
-        async _set(key: string, value: any) { disk.set(this.key(key), structuredClone(value)); }
-        async _remove(key: string) { disk.delete(this.key(key)); }
+        override async _get(key: string) { return disk.has(this.key(key)) ? structuredClone(disk.get(this.key(key))) : null; }
+        override async _set(key: string, value: any) { disk.set(this.key(key), structuredClone(value)); }
+        override async _remove(key: string) { disk.delete(this.key(key)); }
     }
     let logins = 0, holdLookup = false, lookupStarted!: () => void, releaseLookup = () => {};
     const lookupEntered = new Promise<void>(resolve => { lookupStarted = resolve; });

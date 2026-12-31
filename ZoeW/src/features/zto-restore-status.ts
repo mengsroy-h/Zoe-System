@@ -29,7 +29,8 @@ function runtimeRestoreTerminal(item: DeletedParcelRow | null | undefined): bool
     return barcodeEntriesOf(item?.barcodes).some(({ barcode }) => {
         const basis = Math.max(barcodeReturnBasis(barcode, item?.createdAt), Number(item?.restoredAt) || 0);
         const verdict = getZtoPickupVerdict(barcode.code, ztoVerdictCandidate(item, barcode));
-        if (verdict?.closed === true && (!(verdict.signedAt > 0) || verdict.signedAt >= basis)) return true;
+        const signedAt = Number(verdict?.signedAt) || 0;
+        if (verdict?.closed === true && (!(signedAt > 0) || signedAt >= basis)) return true;
         const returned = ztoReturnedEvidence.get(pickupBarcodeKey(barcode.code));
         return returned?.kind === 'returned' && returned.at >= basis
             && returned.at > Math.max(Number(barcode.ztoSentOutAt) || 0, Number(barcode.ztoMisplacedAt) || 0);

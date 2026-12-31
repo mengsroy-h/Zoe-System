@@ -5,6 +5,7 @@ import { closeModal } from './modal';
 import { showToast } from './toast';
 import { collectedMoneyText, collectedRielText } from './money-text';
 import { lookupAction } from '../core/app-calls';
+import { roundMoney } from '../core/money';
 
 type CollectedMoney = { cod: number; dod: number; total: number };
 type CollectedCloserRow = { closer: string; name: string; detail: string; count: number; total: number; known?: boolean; editable?: boolean };
@@ -20,10 +21,10 @@ export function dismissModal(modalId: string | null | undefined) {
 }
 
 export function buildStatCardItem(label: string, key: string, cod: number, dod: number, count: number, collectedValue: CollectedMoney | null | undefined, measurable: boolean) {
-    const totalD = Math.round((cod + dod) * 100) / 100;
+    const totalD = roundMoney(cod + dod);
     const collected = (collectedValue && typeof collectedValue === 'object')
         ? collectedValue : { cod: 0, dod: 0, total: 0 };
-    const pending = Math.round(Math.max(0, totalD - collected.total) * 100) / 100;
+    const pending = roundMoney(Math.max(0, totalD - collected.total));
     return {
         label: label,
         key: key,

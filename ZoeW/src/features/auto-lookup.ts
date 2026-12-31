@@ -16,6 +16,15 @@ import { captureLookupOperation } from '../services/lookup-operation';
 import { decryptLookupSecret } from '../services/crypto';
 import { fetchWithTimeout, lookupFailureCooldownMs, lookupFailureIsDefinitive, lookupResponseError, markLookupTimeoutNoRetry, retryAsync, retryTransientLookupResponse } from '../services/network';
 import { showToast } from '../ui/toast';
+import type { RefName } from '../app/refs';
+import type { LookupConfig } from '../services/lookup-types';
+import type { LookupFailure } from '../services/network';
+import type { LookupScalar } from './customer-table';
+
+type LookupTimer = ReturnType<typeof setTimeout> | null;
+type LookupAnswer = { phone: LookupScalar; cod: LookupScalar; dod: LookupScalar };
+type LookupQueueEntry = { timer: LookupTimer; pending?: boolean; armedAt: number };
+type FillConfig = LookupConfig & { autoSubmit?: boolean };
 
 export const AUTO_LOOKUP_FAIL_COOLDOWN_MS = 30 * 1000;
 
@@ -49,17 +58,17 @@ export const LOOKUP_FAST_CACHE_MAX = 300;
 
 export const ZTO_BARCODE_SHAPE_TEXT = '⚠️ Barcode នេះមិនមែនទម្រង់ ZTO — សូមបញ្ចូលព័ត៌មានដោយដៃ';
 
-export const autoLookupInFlight = new Map();
+export const autoLookupInFlight = new Map<string, object>();
 
-export const autoLookupFailureAt = new Map();
+export const autoLookupFailureAt = new Map<string, number | { at: number; ms: number }>();
 
-export const autoLookupQueueRetries = new Map();
+export const autoLookupQueueRetries = new Map<string, LookupQueueEntry>();
 
-export const lookupFastCache = new Map();
+export const lookupFastCache = new Map<string, { storedAt: number; row: LookupAnswer }>();
 
-export const lookupAnswersHeldWhileSaving = new Map();
+export const lookupAnswersHeldWhileSaving = new Map<string, LookupAnswer>();
 
-export function takeHeldLookupAnswer(barcode) {
+export function takeHeldLookupAnswer(barcode: string) {
     const key = String(barcode || '').trim().toUpperCase();
     const held = lookupAnswersHeldWhileSaving.get(key) || null;
     lookupAnswersHeldWhileSaving.delete(key);
@@ -73,14 +82,14 @@ export function clearAutoLookupQueueRetries() {
     autoLookupQueueRetries.clear();
 }
 
-export function dropAutoLookupQueueEntry(key) {
+export function dropAutoLookupQueueEntry(key: string) {
     const queued = autoLookupQueueRetries.get(key);
     if (!queued) return;
     if (queued.timer) clearTimeout(queued.timer);
     autoLookupQueueRetries.delete(key);
 }
 
-export function scheduleAutoLookupQueueRetry(barcode) {
+export function scheduleAutoLookupQueueRetry(barcode: string) {
     const key = String(barcode || '').trim().toUpperCase();
     if (!key) return false;
     const existing = autoLookupQueueRetries.get(key);
@@ -125,9 +134,9 @@ export function clearLookupStatus() {
     lookupAnswersHeldWhileSaving.clear();
 }
 
-export function setLookupStatus(barcode, kind, text) {
+export function setLookupStatus(barcode: string, kind: string, text: string) {
     if (barcode && (scanState.pendingBarcode !== barcode || !uiState.isModalOpen)) return false;
-    const classes = {
+    const classes: Record<string, string> = {
         loading: 'lookup-status-loading',
         success: 'lookup-status-success',
         warn: 'lookup-status-warn',
@@ -139,7 +148,7 @@ export function setLookupStatus(barcode, kind, text) {
     return true;
 }
 
-export function getFastLookupRow(barcode, cfg) {
+export function getFastLookupRow(barcode: string, cfg: LookupConfig) {
     if (!cfg.fastMode) return null;
     const key = String(barcode || '').trim().toUpperCase();
     const entry = lookupFastCache.get(key);
@@ -153,7 +162,7 @@ export function getFastLookupRow(barcode, cfg) {
     return entry.row;
 }
 
-export function setFastLookupRow(barcode, phone, cod, dod, cfg) {
+export function setFastLookupRow(barcode: string, phone: LookupScalar, cod: LookupScalar, dod: LookupScalar, cfg: Pick<LookupConfig, 'fastMode'>) {
     if (!cfg.fastMode) return;
     const key = String(barcode || '').trim().toUpperCase();
     if (!key) return;
@@ -163,11 +172,11 @@ export function setFastLookupRow(barcode, phone, cod, dod, cfg) {
         row: { phone: phone, cod: cod, dod: dod }
     });
     while (lookupFastCache.size > LOOKUP_FAST_CACHE_MAX) {
-        lookupFastCache.delete(lookupFastCache.keys().next().value);
+        lookupFastCache.delete(lookupFastCache.keys().next().value as string);
     }
 }
 
-export function fillEmptyLookupFields(phoneVal, codVal, dodVal) {
+export function fillEmptyLookupFields(phoneVal: LookupScalar, codVal: LookupScalar, dodVal: LookupScalar) {
     let filledAny = false;
     let phoneWasAutoFilled = false;
 
@@ -189,12 +198,12 @@ export function fillEmptyLookupFields(phoneVal, codVal, dodVal) {
     return { filledAny, phoneWasAutoFilled };
 }
 
-function lookupMoneyText(value) {
+function lookupMoneyText(value: LookupScalar) {
     const n = parseFloat(value);
     return Number.isFinite(n) ? String(Math.round(n * 100) / 100) : '—';
 }
 
-export function applyLookupFillToModal(barcode, phoneVal, codVal, dodVal, cfg) {
+export function applyLookupFillToModal(barcode: string, phoneVal: LookupScalar, codVal: LookupScalar, dodVal: LookupScalar, cfg: FillConfig) {
     if (scanState.pendingBarcode !== barcode || !uiState.isModalOpen) return false;
     if (viewState.phoneModalBusy) {
         lookupAnswersHeldWhileSaving.set(String(barcode || '').trim().toUpperCase(), { phone: phoneVal, cod: codVal, dod: dodVal });
@@ -236,7 +245,7 @@ export function cancelPendingLookupUnlock() {
     if (resolve) resolve();
 }
 
-export function lookupIsWorkingOn(barcode) {
+export function lookupIsWorkingOn(barcode: string) {
     const key = String(barcode || '').trim().toUpperCase();
     if (!key) return false;
     if (autoLookupInFlight.has(key)) return true;
@@ -244,9 +253,9 @@ export function lookupIsWorkingOn(barcode) {
     return String(lookupState.pendingLookupUnlockBarcode || '').trim().toUpperCase() === key;
 }
 
-export function armLookupFocus(phoneInputName, barcode, lookupPromise) {
+export function armLookupFocus(phoneInputName: RefName, barcode: string, lookupPromise: unknown) {
     let focused = false;
-    let fallbackTimer = null;
+    let fallbackTimer: LookupTimer = null;
     let waitingForPin = false;
     const armedAt = Date.now();
     const lookupStillWorking = () => elapsedSince(armedAt) < LOOKUP_FOCUS_MAX_WAIT_MS && lookupIsWorkingOn(barcode);
@@ -258,7 +267,7 @@ export function armLookupFocus(phoneInputName, barcode, lookupPromise) {
         focused = true;
         focusField(phoneInputName);
     };
-    const armFallback = (ms) => {
+    const armFallback = (ms: number) => {
         if (fallbackTimer !== null) clearTimeout(fallbackTimer);
         fallbackTimer = setTimeout(runFallback, ms);
     };
@@ -291,12 +300,12 @@ export function armLookupFocus(phoneInputName, barcode, lookupPromise) {
 export interface LookupSink {
     status(kind: string, text: string): void;
     miss(text: string): void;
-    fill(phone, cod, dod, from: string): void;
+    fill(phone: LookupScalar, cod: LookupScalar, dod: LookupScalar, from: string): void;
     busy(): void;
     locked(): void;
 }
 
-export async function attemptAutoLookup(barcode, sink?: LookupSink) {
+export async function attemptAutoLookup(barcode: string, sink?: LookupSink) {
     const lookupKey = String(barcode || '').trim().toUpperCase();
     getLookupApiConfig();
     const operation = captureLookupOperation();
@@ -304,9 +313,9 @@ export async function attemptAutoLookup(barcode, sink?: LookupSink) {
     if (!cfg || !cfg.enabled || !cfg.url) { dropAutoLookupQueueEntry(lookupKey); return; }
     const isZtoLookup = lookupApiIsZto(cfg);
     const lookupSource = isZtoLookup ? 'ZTO' : 'API';
-    const status = sink ? (kind, text) => { sink.status(kind, text); return true; } : (kind, text) => setLookupStatus(barcode, kind, text);
-    const miss = sink ? (text) => sink.miss(text) : (text) => { setLookupStatus(barcode, 'warn', text); };
-    const fill = sink ? (phone, cod, dod, from) => sink.fill(phone, cod, dod, from) : (phone, cod, dod) => { applyLookupFillToModal(barcode, phone, cod, dod, cfg); };
+    const status = sink ? (kind: string, text: string) => { sink.status(kind, text); return true; } : (kind: string, text: string) => setLookupStatus(barcode, kind, text);
+    const miss = sink ? (text: string) => sink.miss(text) : (text: string) => { setLookupStatus(barcode, 'warn', text); };
+    const fill: LookupSink['fill'] = sink ? (phone, cod, dod, from) => sink.fill(phone, cod, dod, from) : (phone, cod, dod) => { applyLookupFillToModal(barcode, phone, cod, dod, cfg); };
 
     const fastCachedRow = getFastLookupRow(barcode, cfg);
     if (fastCachedRow) {
@@ -348,14 +357,14 @@ export async function attemptAutoLookup(barcode, sink?: LookupSink) {
         });
     }
 
-    if ((navigator.onLine as boolean) === false) {
+    if (navigator.onLine === false) {
         dropAutoLookupQueueEntry(lookupKey);
         status('offline', '📴 ក្រៅបណ្ដាញ — សូមភ្ជាប់បណ្ដាញ ហើយស្កេនម្ដងទៀត');
         return;
     }
 
     const failureRecord = autoLookupFailureAt.get(lookupKey);
-    const failedAt = (failureRecord && typeof failureRecord === 'object' ? failureRecord.at : failureRecord) || 0;
+    const failedAt = (failureRecord && typeof failureRecord === 'object' ? failureRecord.at : failureRecord as number) || 0;
     const failureCooldownMs = (failureRecord && typeof failureRecord === 'object' && failureRecord.ms)
         || AUTO_LOOKUP_FAIL_COOLDOWN_MS;
     const failedElapsed = elapsedSince(failedAt);
@@ -398,7 +407,7 @@ export async function attemptAutoLookup(barcode, sink?: LookupSink) {
     try {
         const lookupUrl = cfg.url.replace('{barcode}', encodeURIComponent(barcode));
         const targetUrl = await lookupKeyedUrl(cfg, sink && lookupApiIsPalm(cfg) ? lookupUrl + (lookupUrl.indexOf('?') === -1 ? '?' : '&') + 'origin=1' : lookupUrl);
-        const headers = {};
+        const headers: Record<string, string> = {};
         if (lookupApiSendsHeader(cfg) && cfg.headerValueEnc) {
             const decrypted = await decryptLookupSecret(cfg.headerValueEnc);
             if (decrypted) headers[cfg.headerName] = decrypted;
@@ -459,7 +468,8 @@ export async function attemptAutoLookup(barcode, sink?: LookupSink) {
         setFastLookupRow(barcode, phoneVal, codVal, dodVal, cfg);
         rememberCustomerTableRow(barcode, phoneVal, codVal, dodVal);
         fill(phoneVal, codVal, dodVal, isZtoLookup && data && typeof data.from === 'string' ? data.from : '');
-    } catch (e) {
+    } catch (caught) {
+        const e = caught as (LookupFailure & { lookupReason: string }) | null;
         if (!operation.current()) { settleStaleLookup(); return; }
         if (myGeneration !== lookupState.customerDataTableSessionGeneration) { settleStaleLookup(); return; }
         autoLookupFailureAt.delete(lookupKey);
@@ -471,7 +481,7 @@ export async function attemptAutoLookup(barcode, sink?: LookupSink) {
             ms: lookupFailureCooldownMs(lookupFailureIsDefinitive(e) && !identityRetry && !palmRenewing && !palmHeld ? 'definitive' : 'transient')
         });
         while (autoLookupFailureAt.size > AUTO_LOOKUP_FAILURE_MAX) {
-            autoLookupFailureAt.delete(autoLookupFailureAt.keys().next().value);
+            autoLookupFailureAt.delete(autoLookupFailureAt.keys().next().value as string);
         }
         if ((navigator.onLine as boolean) === false) {
             status('offline', '📴 បណ្ដាញបានដាច់ — សូមភ្ជាប់ ហើយស្កេនម្ដងទៀត');

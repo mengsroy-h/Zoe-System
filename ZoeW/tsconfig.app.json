@@ -13,17 +13,10 @@
     "resolveJsonModule": true,
 
     "strict": true,
-
-    /* ⛔ `strictNullChecks` បិទដោយ *ចេតនា* ៖ កូដដែលផ្ទេរពី `app.js` មិនដែល
-       ពិនិត្យ `null` ទេ ➜ ការបន្ថែមការពិនិត្យថ្មី ជាការប្តូរ **ឥរិយាបថ**
-       មិនមែនការបន្ថែមសុវត្ថិភាព។ មើល `docs/zoew/TYPESCRIPT.md` ៖ ផ្លូវតឹង
-       បន្តិចម្តងៗ តាម module។ */
-    "strictNullChecks": false,
-    "noImplicitAny": false,
-    "useUnknownInCatchVariables": false,
+    "noFallthroughCasesInSwitch": true,
+    "noImplicitOverride": true,
     "noUnusedLocals": true,
-    "noUnusedParameters": false,
-    "noFallthroughCasesInSwitch": false,
+    "noUnusedParameters": true,
     "forceConsistentCasingInFileNames": true,
 
     "paths": {

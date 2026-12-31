@@ -19,17 +19,43 @@ export function normalizePhoneDigits(value: unknown) {
     return latinDigits(typeof value === 'string' || typeof value === 'number' ? String(value) : '').replace(/[^0-9]/g, '');
 }
 
+const PHONE_NUMBER_SEPARATORS = /[/,;|\n]+/;
+
+const SPACED_PHONE_MIN_DIGITS = 8;
+
+function phoneNumbersOf(value: unknown): string[] {
+    const text = typeof value === 'string' || typeof value === 'number' ? String(value) : '';
+    return text.split(PHONE_NUMBER_SEPARATORS).flatMap((part) => {
+        const words = part.trim().split(/\s+/).map(normalizePhoneDigits);
+        return words.length > 1 && words.every((digits) => digits.length >= SPACED_PHONE_MIN_DIGITS) ? words : [words.join('')];
+    }).filter(Boolean);
+}
+
 export function phoneQueryDigits(query: string | null | undefined) {
-    const typed = normalizePhoneDigits(query);
-    const local = typed.replace(/^8550?/, '0');
-    if (/^\s*\+/.test(query || '')) return local ? [local] : [];
-    if (!typed) return [];
-    return local === typed || local === '0' ? [typed] : [typed, local];
+    const numbers = (query || '').split(PHONE_NUMBER_SEPARATORS).flatMap((part) => {
+        const international = /^\s*\+/.test(part);
+        return phoneNumbersOf(part).map((typed) => {
+            const local = typed.replace(/^8550?/, '0');
+            return { typed: international ? local : typed, local: international || local !== '0' ? local : typed };
+        });
+    }).filter((number) => number.typed);
+    if (!numbers.length) return [];
+    const typed = numbers.map((number) => number.typed).join('/');
+    const local = numbers.map((number) => number.local).join('/');
+    return typed === local ? [typed] : [typed, local];
 }
 
 export function phoneHasDigits(phone: unknown, wanted: string[]) {
-    const digits = normalizePhoneDigits(phone);
-    return wanted.some((part) => digits.indexOf(part) !== -1);
+    if (!wanted.length) return false;
+    const numbers = phoneNumbersOf(phone);
+    return wanted.some((query) => query.split('/').every((part) => numbers.some((digits) => digits.includes(part))));
+}
+
+function phoneMatchRank(phone: unknown, wanted: string[]) {
+    if (!wanted.length) return 1;
+    const numbers = phoneNumbersOf(phone), parts = wanted.flatMap((query) => query.split('/'));
+    if (parts.some((part) => numbers.some((digits) => digits.endsWith(part)))) return 0;
+    return parts.some((part) => numbers.some((digits) => digits.startsWith(part))) ? 1 : 2;
 }
 
 export function collectPhoneSuggestions(rawQuery: string, limit?: number) {
@@ -39,7 +65,7 @@ export function collectPhoneSuggestions(rawQuery: string, limit?: number) {
         if (!item || !item.phone || item.phone === "គ្មានលេខ") return;
         const digits = normalizePhoneDigits(item.phone);
         if (!digits) return;
-        if (wanted.length && !phoneHasDigits(digits, wanted)) return;
+        if (wanted.length && !phoneHasDigits(item.phone, wanted)) return;
         const stamp = item.createdAt || parseTimestampFromId(item.id) || 0;
         const packages = (item.barcodes && item.barcodes.length) ? item.barcodes.length : 1;
         const found = byPhone.get(item.phone);
@@ -50,18 +76,9 @@ export function collectPhoneSuggestions(rawQuery: string, limit?: number) {
             byPhone.set(item.phone, { phone: item.phone, digits: digits, packages: packages, stamp: stamp });
         }
     });
-    const rankOf = (digits: string) => {
-        if (!wanted.length) return 1;
-        if (wanted.some((part) => digits.endsWith(part))) return 0;
-        if (wanted.some((part) => digits.startsWith(part))) return 1;
-        return 2;
-    };
-    return Array.from(byPhone.values()).sort((a, b) => {
-        const rankA = rankOf(a.digits);
-        const rankB = rankOf(b.digits);
-        if (rankA !== rankB) return rankA - rankB;
-        return b.stamp - a.stamp;
-    }).slice(0, limit || PHONE_SUGGEST_MAX);
+    return Array.from(byPhone.values(), (match) => ({ match, rank: phoneMatchRank(match.phone, wanted) }))
+        .sort((a, b) => a.rank - b.rank || b.match.stamp - a.match.stamp)
+        .slice(0, limit || PHONE_SUGGEST_MAX).map(({ match }) => match);
 }
 
 export const PHONE_QUERY_PATTERN = /^[0-9+().\s-]+$/;

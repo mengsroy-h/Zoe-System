@@ -257,7 +257,7 @@ export async function saveLookupApiConfig() {
 
 let lookupTestGeneration = 0;
 
-export async function testLookupApiConfig(btnEl?: unknown) {
+export async function testLookupApiConfig(_btnEl?: unknown) {
     const generation = ++lookupTestGeneration;
     viewState.lookupTestBusy = false;
     viewState.lookupTestResult = '';

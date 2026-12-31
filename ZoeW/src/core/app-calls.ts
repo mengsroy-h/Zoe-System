@@ -49,7 +49,7 @@ export interface AppCalls {
     resumeZtoStatusSweep: () => void;
     clearZtoPickupStatusStore: () => void;
     resetZtoFinalMarks: () => void;
-    persistZtoImportVerdict: (binding: Omit<ScanImportBinding, 'v'> & { v: number }, proof: ScanImportProof) => string;
+    persistZtoImportVerdict: (binding: ScanImportBinding, proof: ScanImportProof) => string;
     restoreAwaitsCancellation: (item: DeletedParcelRow | null | undefined) => boolean;
     resumeBlockedRestoreCancellations: () => Promise<void>;
     releaseStaleRestoreClaimForPurge: (id: string | null | undefined, isCurrent?: () => boolean) => Promise<boolean>;

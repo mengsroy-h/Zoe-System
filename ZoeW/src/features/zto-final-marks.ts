@@ -89,7 +89,7 @@ export function trashZtoStatusEnrichment(item: MarkedRow) {
     return Number.isSafeInteger(deletedAt) && deletedAt > 0 && deletedAt <= now && now - deletedAt <= trashRetentionMs(item);
 }
 
-export function trashRestoreBlockOf(item: MarkedRow, evidenceOnly?: boolean) {
+export function trashRestoreBlockOf(item: MarkedRow, _evidenceOnly?: boolean) {
     const stamped = trashZtoFinalBlock(item);
     if (stamped && (stamped !== 'returned' || item?.restoreBlocked === true)) return stamped;
     const barcodes = barcodeEntriesOf(item?.barcodes).map(({ barcode }) => barcode).filter(Boolean);
@@ -352,7 +352,7 @@ export function scheduleZtoFinalMarks() {
 export function resetZtoFinalMarks() {
     ztoFinalRun = null;
     ztoState.ztoFinalInFlight = false;
-    clearTimeout(ztoState.ztoFinalTimer as ReturnType<typeof setTimeout>);
+    clearTimeout(ztoState.ztoFinalTimer);
     ztoState.ztoFinalTimer = null;
     ztoState.ztoFinalRefusedDb = null;
     ztoState.ztoFinalRefusedAt = 0;

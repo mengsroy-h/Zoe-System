@@ -336,7 +336,7 @@ describe('ZTO-E6 ៖ របា «ZTO មិនទាន់បិទ» រលត�
         setZtoPickupVerdict('ZTE6K00002', false);
         const log = server(['ZTE6K00002']);
         const cfg = JSON.parse(appLocalStore.getItem('zoew_lookup_api_config')!);
-        const out = await closeZtoSignedBarcodes(cfg, null, null, false, [{ key: 'ZTE6K00002', code: 'ZTE6K00002' }]);
+        const out = await closeZtoSignedBarcodes(cfg, null, null, false, [{ key: 'ZTE6K00002', code: 'ZTE6K00002', since: 0 }]);
         expect(log.signed).toHaveLength(1);
         expect(out.flipped).toBe(1);
         expect(verdictOf('ZTE6K00002')).toBe(true);

@@ -10,6 +10,7 @@ import { parseParcelNumber } from '../domain/parcel-number';
 import { phoneHasDigits, phoneQueryDigits, PHONE_QUERY_PATTERN } from '../domain/phone-match';
 import { buildLockerBarcodeIndex } from '../domain/locker-index';
 import { viewCountText } from '../services/listener-health';
+import { roundMoney } from '../core/money';
 
 const LIST_NO_MATCH_TEXT = 'រកមិនឃើញកញ្ចប់ដែលត្រូវនឹងការស្វែងរកនេះទេ';
 
@@ -57,7 +58,7 @@ export function renderEntryList() {
     uiState.entryListView = rows.slice(0, ENTRY_LIST_MAX_ROWS).map((it, i) => {
         const codes = (Array.isArray(it.barcodes) ? it.barcodes : []).map((b) => String((b && b.code) || ''));
         const shown = codes.filter(Boolean);
-        const total = Math.round(((parseParcelNumber(it.cod) || 0) + (parseParcelNumber(it.dod) || 0)) * 100) / 100;
+        const total = roundMoney((parseParcelNumber(it.cod) || 0) + (parseParcelNumber(it.dod) || 0));
         return {
             n: i + 1,
             phone: sanitizePhoneNumber(it.phone || ''),

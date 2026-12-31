@@ -4,6 +4,8 @@ import { elapsedSince } from '../core/elapsed';
 import { shopScope } from '../core/shop-scope';
 import { withTimeout } from './network';
 import { ztoTrashModeDeviceKey } from './zto-trash-mode';
+import type { BackendDatabase, BackendSdk, CaughtFailure } from './backend-types';
+import type { MaybeLookupConfig } from './lookup-types';
 
 export const ZTO_SWEEP_LANE_PATH = 'zoew_settings/zto_sweep_lead';
 export const ZTO_SWEEP_LANE_FLOOR_MS = 5000;
@@ -16,22 +18,25 @@ export const ZTO_SWEEP_LANE_FORGET_MS = 60 * 60 * 1000;
 const ZTO_SWEEP_LANE_RE = /^(palm|cookie)_[a-z0-9_-]{1,40}$/;
 const ZTO_SWEEP_LANE_DEVICE_RE = /^[a-z0-9]{8,32}$/;
 
-let ztoSweepLaneSeen = new Map();
-let ztoSweepLaneNotedDb = null;
-let ztoSweepLanePaused = { db: null, pausedAt: 0 };
+type LaneMark = { device: string; at: number };
+type LaneTurn = { mode: string; lane: string; device: string; spacing: number; waitMs: number };
 
-function ztoSweepLaneEntry(value) {
+let ztoSweepLaneSeen = new Map<string, Map<string, number>>();
+let ztoSweepLaneNotedDb: BackendDatabase | null = null;
+let ztoSweepLanePaused: { db: BackendDatabase | null; pausedAt: number } = { db: null, pausedAt: 0 };
+
+function ztoSweepLaneEntry(value: { device?: unknown; at?: unknown } | null | undefined): LaneMark | null {
     if (!value || typeof value !== 'object') return null;
     const device = typeof value.device === 'string' && ZTO_SWEEP_LANE_DEVICE_RE.test(value.device) ? value.device : '';
     const at = typeof value.at === 'number' && isFinite(value.at) && value.at > 0 ? value.at : 0;
     return device && at ? { device, at } : null;
 }
 
-function ztoSweepLanePart(text) {
+function ztoSweepLanePart(text: string): string {
     return String(text || '').trim().toLowerCase().replace(/\./g, '_').replace(/[^a-z0-9_-]/g, '');
 }
 
-export function ztoSweepLaneOf(cfg, palm) {
+export function ztoSweepLaneOf(cfg: MaybeLookupConfig, palm: boolean): string {
     let id = '';
     if (palm) {
         id = cfg && cfg.palmAccount && typeof cfg.palmAccount.siteCode === 'string' ? cfg.palmAccount.siteCode : '';
@@ -61,8 +66,8 @@ export function resetZtoSweepLane() {
     ztoSweepLaneNotedDb = null;
 }
 
-export function noteZtoSweepLane(val) {
-    const lanes = {};
+export function noteZtoSweepLane(val: Record<string, { device?: unknown; at?: unknown }> | null | undefined) {
+    const lanes: Record<string, LaneMark> = {};
     const now = getServerNow();
     if (val && typeof val === 'object') {
         for (const lane of Object.keys(val)) {
@@ -79,12 +84,12 @@ export function noteZtoSweepLane(val) {
     ztoSweepLaneNotedDb = firebaseState.db;
 }
 
-export function noteZtoSweepLaneError(err) {
+export function noteZtoSweepLaneError(err: CaughtFailure) {
     const denied = /permission[_ ]denied/i.test(String((err && (err.code || err.message)) || err));
     ztoState.ztoSweepLane = { state: denied ? 'denied' : 'failed', lanes: {}, failedAt: Date.now() };
 }
 
-export function attachZtoSweepLaneListener(listenerGeneration, keepState?) {
+export function attachZtoSweepLaneListener(listenerGeneration: number, keepState?: boolean) {
     const sdk = firebaseState.fb;
     const laneRef = firebaseState.dbRefZtoSweepLane;
     if (!sdk || !laneRef || typeof sdk.onValue !== 'function' || typeof sdk.tenantScope === 'function') return false;
@@ -120,13 +125,13 @@ function ztoSweepLaneUsable() {
     return !!shopScope();
 }
 
-function ztoSweepLaneFresh(entry, me, spacing, now) {
+function ztoSweepLaneFresh(entry: LaneMark | null, me: string, spacing: number, now: number): entry is LaneMark {
     if (!entry || entry.device === me) return false;
     const age = now - entry.at;
     return age >= -ZTO_SWEEP_LANE_FUTURE_MS && age < spacing;
 }
 
-export function ztoSweepLaneTurn(lane, cadenceMs) {
+export function ztoSweepLaneTurn(lane: string, cadenceMs: number): LaneTurn {
     const solo = { mode: 'solo', lane: '', device: '', spacing: 0, waitMs: 0 };
     if (!lane || !ztoSweepLaneUsable()) return solo;
     const me = ztoTrashModeDeviceKey();
@@ -143,18 +148,18 @@ export function ztoSweepLaneTurn(lane, cadenceMs) {
     return { mode: 'claim', lane, device: me, spacing, waitMs: spacing };
 }
 
-export async function claimZtoSweepLane(turn) {
+export async function claimZtoSweepLane(turn: LaneTurn | null | undefined) {
     if (!turn || turn.mode !== 'claim') return turn && turn.mode === 'wait' ? 'wait' : 'solo';
-    const sdk = firebaseState.fb;
-    const laneDb = firebaseState.db;
+    const sdk = firebaseState.fb as BackendSdk;
+    const laneDb = firebaseState.db as BackendDatabase;
     const generation = firebaseState.authGeneration;
-    const updater = Object.assign((current) => {
+    const updater = Object.assign((current: { device?: unknown; at?: unknown } | null) => {
         const now = getServerNow();
         if (ztoSweepLaneFresh(ztoSweepLaneEntry(current), turn.device, turn.spacing, now)) return undefined;
         return { device: turn.device, at: now };
     }, { txOutcomeWitness: () => 'not-applied', txAdvisory: true });
     try {
-        const res = await withTimeout(Promise.resolve().then(() => sdk.runTransaction(sdk.ref(laneDb, ZTO_SWEEP_LANE_PATH + '/' + turn.lane), updater)),
+        const res = await withTimeout(Promise.resolve().then(() => sdk.runTransaction(sdk.ref<{ device?: unknown; at?: unknown }>(laneDb, ZTO_SWEEP_LANE_PATH + '/' + turn.lane), updater)),
             ZTO_SWEEP_LANE_CLAIM_TIMEOUT_MS, 'ZTO sweep lane claim timed out');
         return res && res.committed ? 'won' : 'lost';
     } catch (err) {

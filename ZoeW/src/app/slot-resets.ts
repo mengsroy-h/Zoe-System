@@ -41,10 +41,16 @@ function blankScanRemoveText(id: ScanRemoveTextId): void {
     viewState.scanRemoveTexts = Object.assign({}, viewState.scanRemoveTexts, { [id]: '' });
 }
 
+const refNames: readonly string[] = REF_NAMES;
+
+function isRefName(id: string): id is RefName {
+    return refNames.includes(id);
+}
+
 export function blankElementById(id: string): boolean {
     if (resetReactOwned(id)) return true;
-    if ((REF_NAMES as readonly string[]).indexOf(id) !== -1) {
-        setFieldValue(id as RefName, '');
+    if (isRefName(id)) {
+        setFieldValue(id, '');
         return true;
     }
     if (TEXT_BLANKERS[id]) { TEXT_BLANKERS[id](); return true; }

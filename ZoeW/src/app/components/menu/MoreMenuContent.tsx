@@ -2,7 +2,7 @@ import { uiState } from '../../../core/state';
 import { onAct } from '../../actions';
 import { useStoreValue } from '../../hooks/useStore';
 
-export interface MoreMenuItem { label: string; action: string; args?: string[]; cls?: string }
+export interface MoreMenuItem { label: string; action: string; args?: (string | undefined)[]; cls?: string }
 
 export function MoreMenuContent() {
     const items = useStoreValue(uiState, (s) => s.moreMenuItems);

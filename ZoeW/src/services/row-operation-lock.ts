@@ -7,6 +7,7 @@ import type { RawPriceMarker } from '../domain/price-marker';
 import { immutableKeys, textBound, priceOperationMarkerValid } from '../domain/price-marker';
 import { parcelRowOf } from '../domain/parcel-row';
 import { fieldsOf } from '../core/check';
+import { roundMoney } from '../core/money';
 type MaybeRow = ParcelRow | null | undefined;
 type RowMarks = { scanPending?: unknown; pricePending?: unknown } | null | undefined;
 type BarcodeSlots = ParcelBarcode[] & Record<string, ParcelBarcode>;
@@ -112,9 +113,9 @@ function slotPricedRow(source: ParcelRow, slot: string, cod: number, dod: number
     (row.barcodes as BarcodeSlots)[slot].cod = cod;
     (row.barcodes as BarcodeSlots)[slot].dod = dod;
     const entries = barcodeEntriesOf(row.barcodes);
-    row.cod = Math.round(entries.reduce((total, { barcode }) => total + (parseFloat(barcode.cod) || 0), 0) * 100) / 100;
-    row.dod = Math.round(entries.reduce((total, { barcode }) => total + (parseFloat(barcode.dod) || 0), 0) * 100) / 100;
-    row.price = Math.round((row.cod + row.dod) * 100) / 100;
+    row.cod = roundMoney(entries.reduce((total, { barcode }) => total + (parseFloat(barcode.cod) || 0), 0));
+    row.dod = roundMoney(entries.reduce((total, { barcode }) => total + (parseFloat(barcode.dod) || 0), 0));
+    row.price = roundMoney(row.cod + row.dod);
     return row;
 }
 

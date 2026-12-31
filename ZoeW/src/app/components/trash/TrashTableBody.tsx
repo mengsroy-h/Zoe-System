@@ -2,7 +2,7 @@ import { Fragment, useEffect, useRef } from 'react';
 import { uiState } from '../../../core/state';
 import { useStoreFields } from '../../hooks/useStore';
 import { act, onAct } from '../../actions';
-import type { TrashRowModel, TrashTerminalBadge, TrashView } from '../../../features/trash-rows';
+import type { TrashRowModel, TrashTerminalBadge } from '../../../features/trash-rows';
 
 const TRASH_VIEW_FIELDS = ['trashView'] as const;
 
@@ -56,7 +56,7 @@ function GroupRow({ row }: { row: TrashRowModel }) {
 }
 
 export function TrashTableBody() {
-    const view = useStoreFields(uiState, TRASH_VIEW_FIELDS).trashView as TrashView | null;
+    const view = useStoreFields(uiState, TRASH_VIEW_FIELDS).trashView;
     if (!view) return null;
 
     if (view.empty !== null) {

@@ -17,6 +17,7 @@ import type { BackendSnapshot } from '../services/backend-types';
 import { dbListenerViewIsStale } from '../services/listener-health';
 import { quietFailure } from '../core/quiet';
 import { failureOf } from '../core/check';
+import { roundMoney } from '../core/money';
 
 type Stamp = number | string | null | undefined;
 type MoneyView = Pick<ParcelBarcode, 'cod' | 'dod'>;
@@ -165,7 +166,7 @@ export async function reconcileCollectedHistory(itemId: string | undefined, keys
         const state = history && history.val() ? readState(history)
             : readState(await dbOp(collectedSdk.get(collectedSdk.ref(collectedDatabase, `zoew_recently_deleted_cod_dod/${itemId}`))));
         if (!isCurrent()) return [];
-        const missing = new Set(targetKeys.filter((key, index) => !state[index]));
+        const missing = new Set(targetKeys.filter((_key, index) => !state[index]));
         if (!missing.size) return state;
         const copies = (dataState.deletedItems || []).filter((entry) => entry && typeof entry.id === 'string' && entry.id !== itemId && /^[a-zA-Z0-9_-]+$/.test(entry.id)
             && barcodesOf(entry).some((barcode) => barcode && missing.has(pickupBarcodeKey(barcode.code))));
@@ -303,9 +304,9 @@ export function collectedTotalsOfDay(record: unknown) {
     let cod = 0;
     let dod = 0;
     keys.forEach((key) => { cod += set[key].c; dod += set[key].d; });
-    cod = Math.round(cod * 100) / 100;
-    dod = Math.round(dod * 100) / 100;
-    return { cod: cod, dod: dod, total: Math.round((cod + dod) * 100) / 100, count: keys.length };
+    cod = roundMoney(cod);
+    dod = roundMoney(dod);
+    return { cod: cod, dod: dod, total: roundMoney(cod + dod), count: keys.length };
 }
 
 export const COLLECTED_CLOSER_ZTO = 'zto';
@@ -346,9 +347,9 @@ export function collectedClosersOfDay(day: string, record: unknown, rows: readon
     });
     const rank = (closer: string) => closer === COLLECTED_CLOSER_UNKNOWN ? 2 : closer === COLLECTED_CLOSER_ZTO ? 1 : 0;
     return [...sums.entries()].map(([closer, sum]): CollectedCloserTally => {
-        const cod = Math.round(sum.c * 100) / 100;
-        const dod = Math.round(sum.d * 100) / 100;
-        return { closer: closer, count: sum.count, cod: cod, dod: dod, total: Math.round((cod + dod) * 100) / 100 };
+        const cod = roundMoney(sum.c);
+        const dod = roundMoney(sum.d);
+        return { closer: closer, count: sum.count, cod: cod, dod: dod, total: roundMoney(cod + dod) };
     }).sort((a, b) => rank(a.closer) - rank(b.closer) || b.count - a.count || (a.closer < b.closer ? -1 : a.closer > b.closer ? 1 : 0));
 }
 

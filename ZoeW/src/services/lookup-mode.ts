@@ -9,14 +9,14 @@ export function safeLookupReason(raw: unknown) {
     return /^[A-Za-z0-9_.:@-]{1,80}$/.test(text) ? text : '';
 }
 
-export function lookupApiIsZto(cfg: MaybeLookupConfig) {
+export function lookupApiIsZto(cfg: MaybeLookupConfig): cfg is LookupConfig {
     if (!cfg || !cfg.url) return false;
     return /(?:^|\/)\.netlify\/functions\/zto-order-detail\/?(?:[?#]|$)/i.test(String(cfg.url).trim());
 }
 
-export function lookupApiIsPalm(cfg: MaybeLookupConfig) {
+export function lookupApiIsPalm(cfg: MaybeLookupConfig): cfg is LookupConfig {
     if (!lookupApiIsZto(cfg)) return false;
-    try { return new URL((cfg as LookupConfig).url, window.location.href).searchParams.get('palm') === '1'; } catch (_) { return false; }
+    try { return new URL(cfg.url, window.location.href).searchParams.get('palm') === '1'; } catch (_) { return false; }
 }
 
 export function getLookupApiConfig(adoptLegacy = true): LookupConfig | null {

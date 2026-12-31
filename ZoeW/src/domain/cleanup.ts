@@ -30,6 +30,7 @@ import { restoreClaimedItemToScanHistory, awaitReturnedItem, prepareCleanupTrash
 import { runAutomaticDeletedCleanup, settleLoneDeductions } from './trash-purge';
 import { cleanupAdmissionMatches, cleanupPartialTrashId, cleanupScanDateOf, cleanupReadFailureTransient } from './cleanup-row';
 import { quietFailure, quietly } from '../core/quiet';
+import { roundMoney } from '../core/money';
 export { trashRetentionMs } from './trash-reason';
 export * from './cleanup-types';
 export * from './cleanup-row';
@@ -140,8 +141,8 @@ function cleanupMoveOf(id: string, reason: string, claimedWhole: ClaimedParcel |
         const partialIsPickup = reason !== 'abandon';
         trashItem = { ...claimedPartial, id: cleanupPartialTrashId(id, reason, claimedPartial) };
         trashItem.barcodes = trashItem.barcodes.map(b => partialIsPickup ? ({ ...b, isFromDeletion: true }) : ({ ...b,
-            cod: Math.round((parseFloat(b.cod) || 0) * 100) / 100,
-            dod: Math.round((parseFloat(b.dod) || 0) * 100) / 100,
+            cod: roundMoney(parseFloat(b.cod) || 0),
+            dod: roundMoney(parseFloat(b.dod) || 0),
             isDeducted: false, isFromDeletion: false }));
         trashItem.count = trashItem.barcodes.length;
         recalcItemMoneyFromBarcodes(trashItem);
@@ -167,12 +168,12 @@ function cleanupMoveOf(id: string, reason: string, claimedWhole: ClaimedParcel |
             trashItem.isFromDeletion = false;
             trashItem.trashReason = 'returned';
             trashItem.barcodes = trashItem.barcodes.map(b => ({ ...b,
-                cod: Math.round((parseFloat(b.cod) || 0) * 100) / 100,
-                dod: Math.round((parseFloat(b.dod) || 0) * 100) / 100,
+                cod: roundMoney(parseFloat(b.cod) || 0),
+                dod: roundMoney(parseFloat(b.dod) || 0),
                 isDeducted: false, isFromDeletion: false }));
             recalcItemMoneyFromBarcodes(trashItem);
-            revenue = { scanDate: cleanupScanDateOf(trashItem), cod: Math.round((parseFloat(trashItem.cod) || 0) * 100) / 100,
-                dod: Math.round((parseFloat(trashItem.dod) || 0) * 100) / 100, count: trashItem.barcodes.length };
+            revenue = { scanDate: cleanupScanDateOf(trashItem), cod: roundMoney(parseFloat(trashItem.cod) || 0),
+                dod: roundMoney(parseFloat(trashItem.dod) || 0), count: trashItem.barcodes.length };
         } else {
             trashItem.isFromDeletion = true;
             trashItem.trashReason = 'pickup';

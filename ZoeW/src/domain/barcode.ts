@@ -1,6 +1,7 @@
 import { ABANDON_AGE_MS, TWO_HOURS_MS } from './time-limits';
 import type { DeletedParcelRow, ParcelBarcode, ParcelRow } from './parcel';
 import { priceOperationMarkerValid } from './price-marker';
+import { roundMoney } from '../core/money';
 
 export type BarcodeEntry = { barcode: ParcelBarcode; index: number };
 type MaybeBarcode = ParcelBarcode | null | undefined;
@@ -116,9 +117,9 @@ export function restorePendingCode(item: Pick<ParcelRow, 'restoreClaimId' | 'res
 
 export function recalcItemMoneyFromBarcodes(target: Pick<ParcelRow, 'cod' | 'dod' | 'price' | 'barcodes'>) {
     if (!target.barcodes) throw new TypeError('ROW_BARCODES_MISSING');
-    target.cod = Math.round(target.barcodes.reduce((sum, b) => sum + (parseFloat(b.cod) || 0), 0) * 100) / 100;
-    target.dod = Math.round(target.barcodes.reduce((sum, b) => sum + (parseFloat(b.dod) || 0), 0) * 100) / 100;
-    target.price = Math.round((target.cod + target.dod) * 100) / 100;
+    target.cod = roundMoney(target.barcodes.reduce((sum, b) => sum + (parseFloat(b.cod) || 0), 0));
+    target.dod = roundMoney(target.barcodes.reduce((sum, b) => sum + (parseFloat(b.dod) || 0), 0));
+    target.price = roundMoney(target.cod + target.dod);
 }
 
 export function applyBarcodeCloseState<T extends MaybeBarcode>(barcode: T, closed: unknown, at?: number): T {

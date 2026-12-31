@@ -288,7 +288,7 @@ export function noteInfoListenerAlive(pathKey?: string) {
     clearInfoListenerRecovery();
 }
 
-export function handleInfoListenerError(err: unknown, pathKey?: string) {
+export function handleInfoListenerError(_err: unknown, pathKey?: string) {
     if (pathKey) infoListenerFailedPaths.add(pathKey);
     firebaseState.infoListenersFailed = true;
     if (!pathKey || pathKey === INFO_LISTENER_KEY_CONNECTED) firebaseState.isDatabaseConnected = false;

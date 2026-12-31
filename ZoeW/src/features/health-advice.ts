@@ -1,4 +1,6 @@
-import type { HealthRow } from './health-rows';export interface HealthAdvice { level: string; title: string; steps: string[]; healed: string[] }
+import type { HealthRow } from './health-rows';
+
+export interface HealthAdvice { level: 'ok' | 'warn' | 'bad' | 'info'; title: string; steps: string[]; healed: string[] }
 
 export const HEALTH_ADVICE_MAX_STEPS = 3;
 

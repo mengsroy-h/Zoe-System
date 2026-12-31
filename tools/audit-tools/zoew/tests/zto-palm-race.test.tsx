@@ -170,7 +170,7 @@ describe.each(BACKENDS)('ZTO Palm race លើ backend %s', (backend) => {
             barcodes: [{ code: 'KH7000000001', isClosed: false, cod: 3.5, dod: 0 }] }] as any;
         const hold = holdFirst('list', (key) => key.startsWith('list:5:'));
         const cfg = getLookupApiConfig();
-        const sweep = closeZtoSignedBarcodes(cfg, [{ itemId: 'row-1', code: 'KH7000000001', key: 'KH7000000001' }], dataState.scanHistory);
+        const sweep = closeZtoSignedBarcodes(cfg, [{ itemId: 'row-1', code: 'KH7000000001', key: 'KH7000000001', since: 0 }], dataState.scanHistory);
         await hold.reached;
         clearSensitiveModalFields();
         hold.release();

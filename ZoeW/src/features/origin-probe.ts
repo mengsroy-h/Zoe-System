@@ -32,20 +32,37 @@ type ProbeTry = { n: number; at: number };
 type OriginKnown = { from: string; at: number };
 type OriginSeen = { at: number; late: boolean; ripeSince: number };
 
-const originProbeState = {
-    db: null as BackendDatabase | null,
-    known: new Map<string, OriginKnown>(),
+interface OriginProbeState {
+    db: BackendDatabase | null;
+    known: Map<string, OriginKnown>;
+    earlySweep: number;
+    earlyAt: number;
+    earlyDue: boolean;
+    settled: Set<string>;
+    tries: Map<string, ProbeTry>;
+    seen: Map<string, OriginSeen>;
+    resaved: Map<string, number>;
+    resave: { code: string; from: string }[];
+    baseline: number;
+    queue: { key: string; code: string }[];
+    queued: Set<string>;
+    running: boolean;
+}
+
+const originProbeState: OriginProbeState = {
+    db: null,
+    known: new Map(),
     earlySweep: 0,
     earlyAt: 0,
     earlyDue: false,
-    settled: new Set<string>(),
-    tries: new Map<string, ProbeTry>(),
-    seen: new Map<string, OriginSeen>(),
-    resaved: new Map<string, number>(),
-    resave: [] as { code: string; from: string }[],
+    settled: new Set(),
+    tries: new Map(),
+    seen: new Map(),
+    resaved: new Map(),
+    resave: [],
     baseline: 0,
-    queue: [] as { key: string; code: string }[],
-    queued: new Set<string>(),
+    queue: [],
+    queued: new Set(),
     running: false
 };
 

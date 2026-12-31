@@ -22,7 +22,7 @@ import { sheetImportCellToText, sheetImportToMoney } from './sheet-cells';
 import { failureOf, fieldsOf } from '../core/check';
 export type LookupScalar = string | number | null | undefined;
 
-export type CustomerRow = { barcode?: unknown; phone?: unknown; cod?: unknown; dod?: unknown };
+export type CustomerRow = { barcode?: unknown; phone?: LookupScalar; cod?: LookupScalar; dod?: LookupScalar };
 type ImportedCustomer = { barcode: string; dod: number; cod: number; phone: string };
 type ImportProof = { added?: number | null; keep?: { dod: boolean; cod: boolean; phone: boolean } | null } | null;
 

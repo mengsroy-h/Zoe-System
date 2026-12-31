@@ -18,6 +18,7 @@ import type { LedgerBucketView, PickupDayView } from '../domain/statistics';
 import { MONTHLY_REPORT_UNKNOWN, monthlyReportRiel, collectedMoneyText, collectedRielText } from '../ui/money-text';
 import { getFilteredDataByDate } from '../domain/date-filter';
 import { emptyViewMessage } from '../services/listener-health';
+import { roundMoney } from '../core/money';
 
 export type MonthlyReportDay = {
     date: string;
@@ -112,9 +113,9 @@ export function buildMonthlyReport(ym: unknown): MonthlyReport {
         const count = statsCount(revenue.totalCount);
         const picked = statsCount(pickup.packagesPickedUp);
         const customers = countPickedUpCustomers(pickup);
-        const total = Math.round((cod + dod) * 100) / 100;
+        const total = roundMoney(cod + dod);
         const collected = collectedValueOf(cod, dod, uncollectedMap[date]);
-        const pending = Math.round(Math.max(0, total - collected.total) * 100) / 100;
+        const pending = roundMoney(Math.max(0, total - collected.total));
         report.days.push({
             date: date,
             count: count,
@@ -138,13 +139,13 @@ export function buildMonthlyReport(ym: unknown): MonthlyReport {
         report.totals.picked += picked;
         report.totals.customers += customers;
     });
-    report.totals.cod = Math.round(report.totals.cod * 100) / 100;
-    report.totals.dod = Math.round(report.totals.dod * 100) / 100;
-    report.totals.total = Math.round((report.totals.cod + report.totals.dod) * 100) / 100;
-    report.totals.collectedCod = Math.round(report.totals.collectedCod * 100) / 100;
-    report.totals.collectedDod = Math.round(report.totals.collectedDod * 100) / 100;
-    report.totals.collectedTotal = Math.round(report.totals.collectedTotal * 100) / 100;
-    report.totals.pendingTotal = Math.round(report.totals.pendingTotal * 100) / 100;
+    report.totals.cod = roundMoney(report.totals.cod);
+    report.totals.dod = roundMoney(report.totals.dod);
+    report.totals.total = roundMoney(report.totals.cod + report.totals.dod);
+    report.totals.collectedCod = roundMoney(report.totals.collectedCod);
+    report.totals.collectedDod = roundMoney(report.totals.collectedDod);
+    report.totals.collectedTotal = roundMoney(report.totals.collectedTotal);
+    report.totals.pendingTotal = roundMoney(report.totals.pendingTotal);
     report.totals.activeDays = report.days.length;
     report.totals.pickupRate = report.totals.count > 0
         ? Math.round((report.totals.picked / report.totals.count) * 1000) / 10

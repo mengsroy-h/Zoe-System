@@ -86,8 +86,8 @@ interface QueueOwner {
     uid: string;
 }
 
-export const scanQueueState = createStore('scanQueue', {
-    rows: [] as ScanQueueRow[],
+export const scanQueueState = createStore<{ rows: ScanQueueRow[]; importing: boolean; progress: string; locked: boolean }>('scanQueue', {
+    rows: [],
     importing: false,
     progress: '',
     locked: false
@@ -384,7 +384,7 @@ function runScanQueueLookup(queuedRow: QueueEntry) {
     let moneyIssue = '';
     const live = () => owner === runOwner && ownerIsLive(runOwner) && entries.indexOf(queuedRow) !== -1 && queuedRow.state === 'looking';
     const sink = {
-        status(kind: string, text: string) { if (live()) queuedRow.note = text; },
+        status(_kind: string, text: string) { if (live()) queuedRow.note = text; },
         miss(text: string) {
             if (!live()) return;
             outcome = 'miss';

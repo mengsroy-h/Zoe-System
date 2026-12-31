@@ -23,7 +23,7 @@ export type DbSessionTools = Pick<DocView, 'answeredSeqs' | 'clearListeners' | '
     & Pick<ReturnType<typeof createWriteQueue>, 'cancelJournalRow'>
     & Pick<ReturnType<typeof createWriteSlot>, 'wakeAllWriteSlotWaiters'>;
 
-export function attachDbSession(db: SupabaseDatabase, live: LiveState, pending: PendingWrite[], hooks: SupabaseHooks, writeJournal: SupabaseRules['writeJournal'] | null, recovery: RecoveryState, tools: DbSessionTools) {
+export function attachDbSession(db: SupabaseDatabase, live: LiveState, _pending: PendingWrite[], hooks: SupabaseHooks, writeJournal: SupabaseRules['writeJournal'] | null, recovery: RecoveryState, tools: DbSessionTools) {
     const { answeredSeqs, clearListeners, clearServerView, forgetFired, markAllDirty, setConnected, rejectAllSyncWaiters, requestSync, wakeWaiters,
         cancelCacheSave, resetDocsCache, setCacheScope, clearDeferredSync, startRealtime, stopRealtime, markServerTimeStale, dropAllWrites, cancelJournalRow,
         wakeAllWriteSlotWaiters } = tools;

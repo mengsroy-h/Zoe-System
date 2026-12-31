@@ -12,6 +12,13 @@ import { getLookupApiConfig, refreshShopBoundUi, storeLookupApiConfig } from './
 import { lookupApiIsPalm, safeLookupReason } from './customer-table-prefetch';
 import { addZtoIdentityHeader } from './lookup-api';
 import { showToast } from '../ui/toast';
+import type { EncryptedSecret } from '../services/crypto';
+import type { LookupConfig, LookupReplyBody, MaybeLookupConfig, PalmAccount } from '../services/lookup-types';
+
+type PalmReply = LookupReplyBody & { account?: PalmAccount } | null | undefined;
+type LookupConfigPatch = { [K in keyof LookupConfig]?: LookupConfig[K] | string };
+type PalmLookupConfig = LookupConfig & { headerName: string };
+type SentProxyKey = { key: string; typed: boolean };
 
 let editGeneration = 0;
 
@@ -24,7 +31,7 @@ export const ZTO_BRANCH_UNSET_REASONS = ['site:missing', 'site:project-branch', 
 export const ZTO_BRANCH_UNSET_TEXT = 'គណនី ZoeW ដែលកំពុងចូលមិនទាន់មានលេខសាខា ZTO ត្រឹមត្រូវ — សូមប្រាប់អ្នកលក់ឲ្យកំណត់លេខសាខា';
 export const PALM_REFRESH_FINAL_CODES = ['ZTO_PALM_REFRESH_INVALID', 'ZTO_PALM_LOGIN_REJECTED', 'ZTO_PALM_VERIFICATION_REQUIRED', 'ZTO_PALM_COUNTRY_UNSUPPORTED', 'ZTO_OTHER_BRANCH'];
 
-let palmRefreshRun = null;
+let palmRefreshRun: Promise<string> | null = null;
 let palmRefreshFailedAt = 0;
 let palmRefreshRejectedAt = 0;
 let palmRefreshHeldAt = 0;
@@ -35,7 +42,7 @@ let palmRefreshDue = false;
 const PALM_DEVICE_FIELDS = ['palmTokenEnc', 'palmExpiresAt', 'palmRefreshTokenEnc'];
 export const PALM_CONFIG_FIELDS = ['palmTokenEnc', 'palmExpiresAt', 'palmAccount', 'palmRefreshTokenEnc', 'palmLoginAt', 'palmShared'];
 
-const PALM_LOGIN_MESSAGES = {
+const PALM_LOGIN_MESSAGES: Record<string, string> = {
     ZTO_PALM_LOGIN_REJECTED: 'Server ទទួលសោភ្ជាប់ ZoeW រួច តែ ZTO បដិសេធការចូល — គណនី ឬពាក្យសម្ងាត់ ZTO មិនត្រឹមត្រូវ ឬគណនីមិនមានសិទ្ធិ។',
     ZTO_PALM_VERIFICATION_REQUIRED: 'ZTO ស្នើការផ្ទៀងផ្ទាត់បន្ថែម។ សូមផ្ទៀងផ្ទាត់តាមកម្មវិធី ZTO ផ្លូវការ។',
     ZTO_PALM_NOT_CONFIGURED: 'Server មិនទាន់បានកំណត់ការភ្ជាប់ ZTO — សូមប្រាប់អ្នកលក់។',
@@ -50,7 +57,7 @@ const PALM_LOGIN_MESSAGES = {
     ZTO_PALM_STORE_UNAVAILABLE: 'Server រក្សាទុក Login ZTO មិនបានឥឡូវ — សូមសាកម្ដងទៀត។'
 };
 
-async function proxyKeyEvidence(sent) {
+async function proxyKeyEvidence(sent: SentProxyKey | undefined) {
     if (!sent || !sent.key) return '';
     let print = '—';
     try {
@@ -61,13 +68,13 @@ async function proxyKeyEvidence(sent) {
         + (/[^\x21-\x7e]/.test(sent.key) ? ' · មានតួអក្សរមើលមិនឃើញ ឬដកឃ្លា' : '');
 }
 
-export function ztoBranchUnsetReason(body) {
+export function ztoBranchUnsetReason(body: PalmReply) {
     if (!body || body.code !== 'ZTO_OTHER_BRANCH') return '';
     const reason = safeLookupReason(body.reason);
     return ZTO_BRANCH_UNSET_REASONS.indexOf(reason) !== -1 ? reason : '';
 }
 
-async function palmLoginFailureText(body, status, sent?) {
+async function palmLoginFailureText(body: PalmReply, status: number, sent?: SentProxyKey) {
     const code = body && typeof body.code === 'string' ? body.code : '';
     const reason = safeLookupReason(body && body.reason);
     let text = ztoBranchUnsetReason(body) ? ZTO_BRANCH_UNSET_TEXT + '។' : PALM_LOGIN_MESSAGES[code];
@@ -82,7 +89,7 @@ async function palmLoginFailureText(body, status, sent?) {
     return reason ? text + ' (' + reason + ')' : text;
 }
 
-function palmAccountOf(account) {
+function palmAccountOf(account: PalmAccount | null | undefined) {
     return {
         siteCode: String((account && account.siteCode) || '').slice(0, 64),
         siteName: String((account && account.siteName) || '').slice(0, 120)
@@ -98,11 +105,11 @@ export function cancelZtoPalmLogin() {
     viewState.palmLoginBusy = false;
 }
 
-export function palmIsShared(cfg) {
+export function palmIsShared(cfg: MaybeLookupConfig): cfg is LookupConfig & { palmShared: true } {
     return !!(cfg && lookupApiIsPalm(cfg) && cfg.palmShared === true);
 }
 
-function palmSiteText(account) {
+function palmSiteText(account: PalmAccount | null | undefined) {
     return (account && (account.siteName || account.siteCode)) || '—';
 }
 
@@ -114,21 +121,21 @@ export function refreshZtoPalmLogin() {
         ? 'ចូលគណនី ZTO ម្តង ➜ ទូរស័ព្ទគ្រប់គ្រឿងក្នុងហាងដែលមានសោភ្ជាប់ដដែលប្រើបានដោយមិនបាច់ Login ទៀត។'
         : palmIsShared(cfg)
             ? '✅ ប្រើ Login ZTO របស់ហាង (ទុកលើ Server) · សាខា ' + palmSiteText(cfg.palmAccount)
-            : '✅ បានភ្ជាប់ ZTO · សាខា ' + palmSiteText(cfg.palmAccount);
+            : '✅ បានភ្ជាប់ ZTO · សាខា ' + palmSiteText((cfg as LookupConfig).palmAccount);
     setFieldValue('ztoPalmUsernameInput', '');
     viewState.palmProxyKeyOpen = !(cfg && String(cfg.headerName || '').toLowerCase() === 'x-zoe-proxy-key' && cfg.headerValueEnc);
 }
 
-function palmConfigFor(url, headerValueEnc, account, shop, extra) {
-    const next: any = {
+function palmConfigFor(url: string, headerValueEnc: EncryptedSecret, account: PalmAccount | undefined, shop: string, extra: LookupConfigPatch) {
+    const next: PalmLookupConfig = {
         enabled: true, fastMode: true,
         url, headerName: 'X-Zoe-Proxy-Key', headerValueEnc, phoneField: 'phone', codField: 'cod', dodField: 'dod',
-        palmAccount: palmAccountOf(account), shop, palmLoginAt: Date.now(), ...extra
+        palmAccount: palmAccountOf(account), shop, palmLoginAt: Date.now(), ...extra as Partial<LookupConfig>
     };
     return next;
 }
 
-function applyPalmConfig(next) {
+function applyPalmConfig(next: PalmLookupConfig) {
     if (!storeLookupApiConfig(next)) return false;
     palmRefreshHeldAt = 0;
     palmRefreshHeldNoted = '';
@@ -145,7 +152,7 @@ function applyPalmConfig(next) {
     return true;
 }
 
-function addPalmSiteHeader(cfg, headers) {
+function addPalmSiteHeader(cfg: MaybeLookupConfig, headers: Record<string, string>) {
     const site = cfg && cfg.palmAccount && typeof cfg.palmAccount.siteCode === 'string' ? cfg.palmAccount.siteCode.trim() : '';
     if (/^[A-Za-z0-9_-]{1,32}$/.test(site)) headers['X-Zoe-Palm-Site'] = site;
     return headers;
@@ -155,7 +162,7 @@ function palmFunctionBase() {
     return new URL(resolveNativeApiUrl('/.netlify/functions/zto-order-detail'), window.location.href);
 }
 
-function palmLookupUrl(base) {
+function palmLookupUrl(base: URL) {
     base.search = '?palm=1&barcode={barcode}';
     base.hash = '';
     return base.href.replace('%7Bbarcode%7D', '{barcode}');
@@ -173,17 +180,17 @@ function palmEditSession() {
     return { generation, shop, key, current };
 }
 
-async function palmProxyKey(cfg) {
+async function palmProxyKey(cfg: MaybeLookupConfig): Promise<SentProxyKey> {
     const typedKey = fieldValue('ztoPalmProxyKeyInput').trim() || fieldValue('lookupApiHeaderValueInput').trim();
     if (typedKey) return { key: typedKey, typed: true };
     if (!cfg || String(cfg.headerName || '').toLowerCase() !== 'x-zoe-proxy-key') return { key: '', typed: false };
     return { key: cfg.headerValueEnc ? await decryptLookupSecret(cfg.headerValueEnc) : '', typed: false };
 }
 
-async function palmRequestCredentials(cfg) {
+async function palmRequestCredentials(cfg: MaybeLookupConfig) {
     const base = palmFunctionBase();
     if (!ztoIdentityTargetTrusted(base.href)) throw new Error('host');
-    const identityHeaders = {};
+    const identityHeaders: Record<string, string> = {};
     const [sent] = await Promise.all([palmProxyKey(cfg), addZtoIdentityHeader({ url: base.href }, identityHeaders)]);
     return { base, sent, identityHeaders };
 }
@@ -252,8 +259,8 @@ export async function submitZtoPalmLogin(event?: Event) {
     }
 }
 
-function disconnectZtoPalmLocally(cfg) {
-    const next = { ...cfg, enabled: false };
+function disconnectZtoPalmLocally(cfg: LookupConfig) {
+    const next: LookupConfig & Record<string, unknown> = { ...cfg, enabled: false };
     for (const name of ['provider', ...PALM_CONFIG_FIELDS]) delete next[name];
     const url = new URL(next.url, window.location.href);
     url.searchParams.delete('palm');
@@ -330,33 +337,33 @@ export function disconnectZtoPalm() {
     viewState.palmLoginStatus = 'បានផ្តាច់ ZTO លើទូរស័ព្ទនេះ · Login ZTO របស់សាខានៅលើ Server ➜ ទូរស័ព្ទផ្សេងប្រើបានដដែល · ចុច «ប្រើ Login ZTO របស់ហាង» ដើម្បីភ្ជាប់វិញ។';
 }
 
-const PALM_SESSION_LOST_TEXTS = {
+const PALM_SESSION_LOST_TEXTS: Record<string, string> = {
     'palm:no-session': 'Login ZTO របស់សាខានេះមិនមាននៅលើ Server',
     'palm:login-rejected': 'ZTO បដិសេធ Login ZTO របស់សាខានេះ (ពាក្យសម្ងាត់ប្តូរ ឬ ZTO ស្នើផ្ទៀងផ្ទាត់)',
     'palm:unreadable': 'Server អាន Login ZTO របស់សាខានេះមិនបាន',
     'palm:branch-unknown': 'Server មិនស្គាល់សាខារបស់ទូរស័ព្ទនេះ (សោភ្ជាប់មាន Login ZTO ច្រើនសាខា)'
 };
 
-export function palmSessionLostText(cfg, reason) {
+export function palmSessionLostText(cfg: MaybeLookupConfig, reason: string) {
     const text = palmIsShared(cfg) ? PALM_SESSION_LOST_TEXTS[reason] : '';
     return text || 'Session ZTO ផុតកំណត់';
 }
 
-export function palmRefreshAvailable(cfg?) {
+export function palmRefreshAvailable(cfg?: MaybeLookupConfig): cfg is LookupConfig {
     const current = cfg || getLookupApiConfig();
     return !!(current && lookupApiIsPalm(current) && current.palmRefreshTokenEnc);
 }
 
-function palmHoldSignature(cfg) {
+function palmHoldSignature(cfg: MaybeLookupConfig) {
     return JSON.stringify([shopScope(), cfg && cfg.palmRefreshTokenEnc || null]);
 }
 
-export function palmRefreshHeld(cfg?) {
+export function palmRefreshHeld(cfg?: MaybeLookupConfig) {
     return !!palmRefreshHeldAt && elapsedSince(palmRefreshHeldAt) < PALM_REFRESH_CONFIG_RETRY_MS
         && palmRefreshHeldFor === palmHoldSignature(cfg || getLookupApiConfig());
 }
 
-export function noteZtoPalmSessionRejected(cfg) {
+export function noteZtoPalmSessionRejected(cfg: MaybeLookupConfig) {
     const current = getLookupApiConfig();
     if (!palmRefreshAvailable(current)) return false;
     if (cfg && JSON.stringify(cfg.palmTokenEnc) !== JSON.stringify(current.palmTokenEnc)) return true;
@@ -371,9 +378,9 @@ export function noteZtoPalmSessionRejected(cfg) {
     return true;
 }
 
-function storedLookupConfigWith(stored, changes, drop) {
+function storedLookupConfigWith(stored: string | null, changes: LookupConfigPatch, drop: string[]) {
     let raw = null;
-    try { raw = JSON.parse(stored); } catch (_) { raw = null; }
+    try { raw = JSON.parse(stored as string); } catch (_) { raw = null; }
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return false;
     const next = Object.assign(raw, changes);
     for (const name of drop) delete next[name];
@@ -395,7 +402,7 @@ async function runZtoPalmRefresh() {
     if (palmRefreshHeld(cfg)) return 'skipped';
     const key = securityState.lookupSecretKey;
     const shop = shopScope();
-    if (!key || !shop || (navigator.onLine as boolean) === false || ztoState.ztoListSyncInFlight || viewState.palmLoginBusy) return 'skipped';
+    if (!key || !shop || navigator.onLine === false || ztoState.ztoListSyncInFlight || viewState.palmLoginBusy) return 'skipped';
     const auth = firebaseState.authGeneration;
     const stored = safeStoreGet(appLocalStore, 'zoew_lookup_api_config');
     const current = () => shopScope() === shop && firebaseState.authGeneration === auth && securityState.lookupSecretKey === key
@@ -472,7 +479,7 @@ async function runZtoPalmRefresh() {
     }
 }
 
-export function notePalmSiteName(site, siteName) {
+export function notePalmSiteName(site: unknown, siteName: unknown) {
     const name = typeof siteName === 'string' ? siteName.trim().slice(0, 120) : '';
     const code = typeof site === 'string' ? site.trim() : '';
     const cfg = getLookupApiConfig();

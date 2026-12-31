@@ -31,8 +31,9 @@ import { warmZtoLookupProxyNow } from '../core/app-calls';
 import type { ScanConfirmationOutcome, ScanReport, ManualScanFill } from '../core/scan-report';
 import { quietFailure, quietly } from '../core/quiet';
 import { must, fieldsOf } from '../core/check';
+import { roundMoney } from '../core/money';
 
-type HeldAnswer = { phone?: unknown; cod?: unknown; dod?: unknown } | null | undefined;
+type HeldAnswer = ReturnType<typeof takeHeldLookupAnswer>;
 type ScanFailure = CaughtFailure & { scanSettlement?: Promise<unknown> | null };
 type PendingScanSession = typeof scanState.pendingScanSession;
 type ServerSave = {
@@ -191,7 +192,7 @@ export function dropOptimisticBarcode(code: string | null | undefined) {
 function heldLookupMoneyOf(value: unknown) {
     const n = parseFloat(value as string);
     if (!Number.isFinite(n)) return null;
-    return n > 0 ? Math.round(n * 100) / 100 : 0;
+    return n > 0 ? roundMoney(n) : 0;
 }
 
 export function warnHeldLookupMoney(held: HeldAnswer, barcode: string, cod: number, dod: number) {
@@ -256,8 +257,8 @@ function readTypedScan(isSkip: boolean) {
         focusField(badField);
         return null;
     }
-    let cod = Math.round((parseFloat(fieldValue('modalCodInput')) || 0) * 100) / 100;
-    let dod = Math.round((parseFloat(fieldValue('modalDodInput')) || 0) * 100) / 100;
+    let cod = roundMoney(parseFloat(fieldValue('modalCodInput')) || 0);
+    let dod = roundMoney(parseFloat(fieldValue('modalDodInput')) || 0);
 
     const negative = cod < 0 ? 'modalCodInput' : (dod < 0 ? 'modalDodInput' : null);
     if (negative) {

@@ -160,10 +160,10 @@ export function toggleMoreDropdown(btn?: MenuAnchor, event?: MenuEvent, id?: str
     const item = dataState.scanHistory.find(i => i.id === id);
     const items: MoreMenuItem[] = [];
     if (item && item.barcodes && item.barcodes.length > 0) {
-        items.push({ label: '💵 កែតម្លៃកញ្ចប់', action: 'moreMenuViewList', args: [id as string] });
+        items.push({ label: '💵 កែតម្លៃកញ្ចប់', action: 'moreMenuViewList', args: [id] });
     }
-    items.push({ label: '✏️ កែលេខទូរស័ព្ទ', action: 'moreMenuEditPhone', args: [id as string] });
-    items.push({ label: '🗑️ លុប', action: 'moreMenuDelete', args: [id as string], cls: 'delete-opt' });
+    items.push({ label: '✏️ កែលេខទូរស័ព្ទ', action: 'moreMenuEditPhone', args: [id] });
+    items.push({ label: '🗑️ លុប', action: 'moreMenuDelete', args: [id], cls: 'delete-opt' });
     showGlobalMoreMenu(btn, event, items);
 }
 

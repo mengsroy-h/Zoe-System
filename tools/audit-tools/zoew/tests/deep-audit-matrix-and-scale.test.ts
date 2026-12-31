@@ -702,7 +702,7 @@ describe.each<BackendKind>(['firebase', 'supabase'])('Section 3 & 5 Matrix [%s b
             renderZtoSyncBanner(dataState.scanHistory, dataState.deletedItems);
             expect(ztoState.ztoBannerView?.headline).toContain('1 កញ្ចប់បិទក្នុង ZoeW តែ ZTO មិនទាន់បិទ');
 
-            setZtoPickupVerdict('ZTOBAR001', true, NOW, NOW - 2 * 60 * 1000);
+            setZtoPickupVerdict('ZTOBAR001', true, NOW, true);
             renderZtoSyncBanner(dataState.scanHistory, dataState.deletedItems);
             expect(ztoState.ztoBannerView).toBeNull();
 

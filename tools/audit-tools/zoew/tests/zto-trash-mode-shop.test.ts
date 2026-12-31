@@ -550,7 +550,7 @@ describe('a device without ZTO Lookup in a ZTO shop', () => {
         deviceLookup(null);
         shopMarker({ palm: getServerNow() - HOUR });
         abandonedPreparedRestore(getServerNow() - RESTORE_CLAIM_LEASE_MS - 1000);
-        ztoPickupStatus.set('C5', { closed: true, signedAt: getServerNow(), signedAtExact: true, checkedAt: getServerNow() });
+        ztoPickupStatus.set('C5', { closed: true, signedAt: getServerNow(), signedAtExact: true, at: getServerNow() });
         const money = clone(store[D]);
         await resumeInterruptedCleanups(); await settle();
         expect(at(`${H}/h1`).barcodes.map((b: any) => b.code)).toEqual(['K1']);
@@ -575,7 +575,7 @@ describe('a device without ZTO Lookup in a ZTO shop', () => {
         expect(at(`${H}/h1`).restoreClaimId).toBe('t1');
     });
 
-    const signC5 = () => ztoPickupStatus.set('C5', { closed: true, signedAt: getServerNow(), signedAtExact: true, checkedAt: getServerNow() });
+    const signC5 = () => ztoPickupStatus.set('C5', { closed: true, signedAt: getServerNow(), signedAtExact: true, at: getServerNow() });
 
     it('FIXSHOP-2 ៖ a claim stamped a little ahead by the claimant\'s clock is live ➜ the background pass never cancels it; a stamp beyond the tolerance is invalid ➜ cancelled', async () => {
         deviceLookup(null);

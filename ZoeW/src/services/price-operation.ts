@@ -16,6 +16,7 @@ import type { ParcelRow } from '../domain/parcel';
 import { priceOperationMarkerValid } from '../domain/price-marker';
 import { dbListenerViewIsStale } from './listener-health';
 import { failureOf, must } from '../core/check';
+import { moneyCents } from '../core/money';
 
 type PriceOwner = ReturnType<typeof priceOwner>;
 type OwnPriceOperation = ReturnType<typeof ownPriceOperations>[number];
@@ -48,18 +49,18 @@ async function readPriceNode<T = ParcelRow>(handle: PriceSource, current: () => 
 }
 
 function priceCents(value: StoredAmount) {
-    return Math.round((parseFloat(value) || 0) * 100);
+    return moneyCents(parseFloat(value) || 0);
 }
 
 function incrementSafe(value: StoredAmount, delta: number) {
     const stored = parseFloat(value) || 0;
-    const wanted = priceCents(stored) + Math.round(delta * 100);
-    return Number.isFinite(stored) && wanted >= 0 && Math.round((stored + delta) * 100) === wanted;
+    const wanted = priceCents(stored) + moneyCents(delta);
+    return Number.isFinite(stored) && wanted >= 0 && moneyCents(stored + delta) === wanted;
 }
 
 function priceIncrement(value: StoredAmount, delta: number) {
     const stored = parseFloat(value) || 0;
-    return priceCents(stored) + Math.round(delta * 100) === 0 ? -stored : delta;
+    return priceCents(stored) + moneyCents(delta) === 0 ? -stored : delta;
 }
 
 export async function commitPriceOperation(handle: PriceOperationHandle, current: () => boolean): Promise<PriceCommitVerdict> {

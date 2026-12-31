@@ -1,5 +1,8 @@
+import { moneyCents, roundMoney } from '../core/money';
 
-type MoneyShape = { text?: string; mark?: string; dot?: string; comma?: string; negative?: boolean };export function sheetImportMoneyShape(value: unknown): MoneyShape | null {
+type MoneyShape = { text?: string; mark?: string; dot?: string; comma?: string; negative?: boolean };
+
+export function sheetImportMoneyShape(value: unknown): MoneyShape | null {
     if (typeof value !== 'string') return null;
     let text = value.trim().replace(/[០-៩]/g, function (digit) { return String(digit.charCodeAt(0) - 0x17e0); });
     if (!text) return { text: '0', mark: '', negative: false };
@@ -49,17 +52,21 @@ type MoneyShape = { text?: string; mark?: string; dot?: string; comma?: string; 
     if (shape) shape.negative = negative;
     return shape;
 }
+
+function usableMoney(amount: number) {
+    return Number.isSafeInteger(moneyCents(amount)) ? roundMoney(amount) : null;
+}
+
 export function sheetImportStrictMoney(value: unknown, decimalMark: string) {
     if (value === null || value === undefined || value === '') return 0;
-    if (typeof value === 'number') return Number.isSafeInteger(Math.round(value * 100)) ? Math.round(value * 100) / 100 : null;
+    if (typeof value === 'number') return usableMoney(value);
     let shape = sheetImportMoneyShape(value);
     if (!shape) return null;
     let text = shape.text;
     if (text === undefined) text = decimalMark === '.' ? shape.dot : decimalMark === ',' ? shape.comma : undefined;
     if (text === undefined) return null;
-    let n = parseFloat(text);
-    let cents = Math.round((shape.negative ? -n : n) * 100);
-    return Number.isSafeInteger(cents) ? cents / 100 : null;
+    const amount = parseFloat(text);
+    return usableMoney(shape.negative ? -amount : amount);
 }
 export function sheetImportMoneyDecimalMark(values: unknown[]) {
     let seen = '';

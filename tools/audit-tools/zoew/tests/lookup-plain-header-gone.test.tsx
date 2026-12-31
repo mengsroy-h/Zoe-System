@@ -76,8 +76,8 @@ afterEach(() => {
 
 describe('Header Lookup ធម្មតា (`headerValue`) ៖ គ្មានអ្នកអាន គ្មានអ្នកសរសេរ', () => {
     it('`buildLookupRequestHeaders()` ៖ API ផ្សេង · ZTO Cookie ➜ គ្មាន Header ពីសោធម្មតា', async () => {
-        expect(await buildLookupRequestHeaders({ enabled: true, url: API, headerName: 'X-Api-Key', headerValue: PLAIN })).toEqual({});
-        expect(await buildLookupRequestHeaders({ enabled: true, url: ZTO, headerName: 'X-Zoe-Proxy-Key', headerValue: PLAIN })).toEqual({});
+        expect(await buildLookupRequestHeaders({ enabled: true, url: API, headerName: 'X-Api-Key', headerValue: PLAIN } as never)).toEqual({});
+        expect(await buildLookupRequestHeaders({ enabled: true, url: ZTO, headerName: 'X-Zoe-Proxy-Key', headerValue: PLAIN } as never)).toEqual({});
     });
 
     it('ស្កេន ➜ សំណើចេញ តែគ្មានសោធម្មតា (ក្នុង Header ឬ URL)', async () => {

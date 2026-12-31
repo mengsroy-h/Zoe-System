@@ -8,6 +8,7 @@ import { decryptLookupSecret } from '../services/crypto';
 import { withTimeout } from '../services/network';
 import { openModalHelper } from '../ui/modal';
 import { ztoIdentityTargetTrusted } from '../platform/native';
+import type { LookupConfig, MaybeLookupConfig } from '../services/lookup-types';
 
 export function clearZtoWarmSoon() {
     if (lookupState.ztoWarmSoonTimer) {
@@ -63,7 +64,7 @@ export function warmZtoLookupProxyNow() {
     }
 }
 
-export function lookupApiIsAppsScript(cfg) {
+export function lookupApiIsAppsScript(cfg: MaybeLookupConfig) {
     if (!cfg || !cfg.url) return false;
     const raw = String(cfg.url).trim();
     let host = '';
@@ -76,12 +77,12 @@ export function lookupApiIsAppsScript(cfg) {
     return /(^|\.)script\.google\.com$/i.test(host) || /(^|\.)script\.googleusercontent\.com$/i.test(host);
 }
 
-export function lookupApiSendsHeader(cfg) {
+export function lookupApiSendsHeader(cfg: MaybeLookupConfig): cfg is LookupConfig & { headerName: string } {
     return !!(cfg && cfg.headerName) && !lookupApiIsAppsScript(cfg);
 }
 
-export async function buildLookupRequestHeaders(cfg) {
-    const headers = {};
+export async function buildLookupRequestHeaders(cfg: MaybeLookupConfig) {
+    const headers: Record<string, string> = {};
     if (lookupApiIsPalm(cfg) && !ztoIdentityTargetTrusted(cfg.url)) throw new Error('Palm lookup host is not trusted');
     if (lookupApiSendsHeader(cfg) && cfg.headerValueEnc) {
         const decrypted = await decryptLookupSecret(cfg.headerValueEnc);
@@ -91,7 +92,7 @@ export async function buildLookupRequestHeaders(cfg) {
     return headers;
 }
 
-export async function addPalmSessionHeader(cfg, headers) {
+export async function addPalmSessionHeader(cfg: MaybeLookupConfig, headers: Record<string, string>) {
     if (!lookupApiIsPalm(cfg)) return;
     if (!ztoIdentityTargetTrusted(cfg.url)) throw new Error('Palm lookup host is not trusted');
     const site = cfg.palmAccount && typeof cfg.palmAccount.siteCode === 'string' ? cfg.palmAccount.siteCode.trim() : '';
@@ -103,7 +104,7 @@ export async function addPalmSessionHeader(cfg, headers) {
 export const ZTO_ID_TOKEN_TIMEOUT_MS = 8000;
 export const ZTO_ID_TOKEN_LOOKUP_TIMEOUT_MS = 3000;
 
-export async function ztoIdToken(timeoutMs?) {
+export async function ztoIdToken(timeoutMs?: number) {
     try {
         if (!firebaseState.fb || typeof firebaseState.fb.getIdTokenResult !== 'function' || !firebaseState.auth || !firebaseState.auth.currentUser) return '';
         const out = await withTimeout(firebaseState.fb.getIdTokenResult(firebaseState.auth.currentUser), timeoutMs || ZTO_ID_TOKEN_TIMEOUT_MS, 'ID token timed out');
@@ -119,7 +120,7 @@ export function ztoAccountSignedIn() {
     } catch (e) { return false; }
 }
 
-export async function addZtoIdentityHeader(cfg, headers) {
+export async function addZtoIdentityHeader(cfg: MaybeLookupConfig, headers: Record<string, string>) {
     if (!lookupApiIsZto(cfg) || !ztoIdentityTargetTrusted(cfg && cfg.url)) return 'none';
     const token = await ztoIdToken(ZTO_ID_TOKEN_LOOKUP_TIMEOUT_MS);
     if (token) {
@@ -129,16 +130,16 @@ export async function addZtoIdentityHeader(cfg, headers) {
     return ztoAccountSignedIn() ? 'unread' : 'none';
 }
 
-export function ztoIdentityRefusalIsTransient(reason, identity) {
+export function ztoIdentityRefusalIsTransient(reason: unknown, identity: string) {
     const text = String(reason === null || reason === undefined ? '' : reason);
     return (text === 'idtoken:missing' && identity === 'unread') || ZTO_IDENTITY_RETRY_REASONS.indexOf(text) !== -1;
 }
 
-export function lookupApiSupportsList(cfg) {
+export function lookupApiSupportsList(cfg: MaybeLookupConfig): cfg is LookupConfig {
     return !!(cfg && cfg.url && !lookupApiIsZto(cfg));
 }
 
-export function buildCustomerListApiUrl(cfg, wantFresh) {
+export function buildCustomerListApiUrl(cfg: MaybeLookupConfig, wantFresh?: unknown) {
     if (!lookupApiSupportsList(cfg)) return null;
     let url = cfg.url.trim();
     if (/[?&][^=&]*=\{barcode\}/.test(url)) {

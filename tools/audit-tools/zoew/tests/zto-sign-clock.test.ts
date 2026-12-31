@@ -138,7 +138,7 @@ it.each([START + 3 * HOUR, '2026-11-08 10:00:00'])('បញ្ជី Sign %s រ�
         suspend();
         return { measured: true, codes: ['row'], signedRows: [{ barcode: 'row', at: raw }], partial: false, truncated: false } as any;
     });
-    const out = await closeZtoSignedBarcodes({}, [], dataState.scanHistory, false, [{ key: 'ROW', code: 'row', since: START - HOUR }]);
+    const out = await closeZtoSignedBarcodes({ url: '' }, [], dataState.scanHistory, false, [{ key: 'ROW', code: 'row', since: START - HOUR }]);
     expect(out.flipped).toBe(1);
     expect(ztoPickupStatus.get('ROW').signedAtPending).toBe(raw);
     expect(await syncZtoFinalMarks()).toBe(0);

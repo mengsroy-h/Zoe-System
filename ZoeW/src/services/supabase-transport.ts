@@ -139,7 +139,7 @@ export function sbFetchWithTimeout(fetchImpl: FetchLike, url: string, init: Requ
         throw new SbNetworkError(String((e && e.message) || e || 'network'));
     });
     return Promise.race([run, guard]).finally(() => {
-        clearTimeout(timer as Timer);
+        clearTimeout(timer);
         scope?.dispose();
     });
 }
@@ -172,7 +172,7 @@ export function sbFetchWithCeiling(fetchImpl: FetchLike, input: RequestInfo | UR
         return new Response(empty ? null : body, { status: res.status, statusText: res.statusText, headers: res.headers });
     });
     return Promise.race([run, guard]).finally(() => {
-        clearTimeout(timer as Timer);
+        clearTimeout(timer);
         if (source && typeof source.removeEventListener === 'function') source.removeEventListener('abort', abort);
     });
 }
@@ -198,7 +198,7 @@ export function sbWithin<T>(promise: Promise<T>, timeoutMs: number): Promise<T> 
     const guard = new Promise<never>((_, reject) => {
         timer = setTimeout(() => reject(new SbNetworkError('timeout')), timeoutMs);
     });
-    return Promise.race([promise, guard]).finally(() => clearTimeout(timer as Timer));
+    return Promise.race([promise, guard]).finally(() => clearTimeout(timer));
 }
 
 export function sbStatusIsGateway(status: number) {
@@ -384,7 +384,7 @@ export function createSupabaseTransport(config: BackendConfig, deps?: TransportD
             let timer: Timer | null = null;
             const ceiling = new Promise<null>((resolve) => { timer = setTimeout(() => resolve(null), ceilingMs); });
             const loaded = client.auth.getSession().then((out) => ({ out }), () => null);
-            const settled = await Promise.race([loaded, ceiling]).finally(() => clearTimeout(timer as Timer));
+            const settled = await Promise.race([loaded, ceiling]).finally(() => clearTimeout(timer));
             if (closed || epoch !== generation) return null;
             const out = settled && settled.out;
             let restored: SupabaseSession | null = null;

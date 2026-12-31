@@ -24,6 +24,7 @@ import { lookupApiIsPalm, getLookupApiConfig } from '../services/lookup-mode';
 import type { ParcelBarcode, ParcelRow } from '../domain/parcel';
 import type { LookupConfig, MaybeLookupConfig } from '../services/lookup-types';
 import { must, fieldsOf, failureOf } from '../core/check';
+import { roundMoney } from '../core/money';
 
 const pendingPalmSignPhotos = new Map<string, { current: () => boolean }>();
 
@@ -79,7 +80,7 @@ export function palmSignScannedMoney() {
         dod += Number(barcode?.dod) || 0;
     }
     const rate = Number(dataState.exchangeRateRiel) || 0;
-    const usd = Math.round((cod + dod) * 100) / 100;
+    const usd = roundMoney(cod + dod);
     const riel = Math.round(usd * rate);
     return { count, usd, riel };
 }

@@ -73,6 +73,42 @@ it('អត្ថបទដែលមិនមែនលេខទូរស័ព្�
     expect(BOXES['ធុងសំរាម']('zz022')).toEqual([]);
 });
 
+describe('A1095 ៖ ជួរដែលមានលេខច្រើន ➜ លេខនីមួយៗវាស់ដាច់ពីគ្នា', () => {
+    const PAIR = '012345678/098765432', COMMA = '011222333,077888999', SPACED = '010111222 089333444', ONE = '012-345 999';
+    beforeEach(() => {
+        dataState.scanHistory = [PAIR, COMMA, SPACED, ONE].map((phone, i) => ({ id: 'm' + i, phone, scanDate: '2026-12-24', time: '10:00:00', createdAt: NOW - i, cod: 0, dod: 0,
+            barcodes: [{ code: 'ZTM' + i, cod: 0, dod: 0, locker: 'B-' + i }] })) as any;
+    });
+
+    describe.each(Object.entries(BOXES))('%s', (_name, search) => {
+        it.each([
+            ['ចុងលេខទី ១ តភ្ជាប់ដើមលេខទី ២', '7809', []],
+            ['ចុងលេខទី ១ តភ្ជាប់ដើមលេខទី ២ (លេខខ្មែរ)', khmer('7809'), []],
+            ['ឆ្លងសញ្ញាក្បៀស', '333077', []],
+            ['ឆ្លងដកឃ្លារវាងលេខពេញ ២', '222089', []],
+            ['កន្ទុយ ៤ ខ្ទង់នៃលេខទី ១', '5678', [PAIR]],
+            ['កន្ទុយ ៣ ខ្ទង់នៃលេខទី ២', '432', [PAIR]],
+            ['+855 លេខទី ២', '+855 98 765 432', [PAIR]],
+            ['855 លេខទី ២ នៃជួរក្បៀស', '85577888999', [COMMA]],
+            ['លេខទី ២ នៃជួរដកឃ្លា', '089333', [SPACED]],
+            ['ដកឃ្លា និងសញ្ញាដក ក្នុងលេខតែមួយ នៅជាលេខតែមួយ', '345999', [ONE]]
+        ])('%s ៖ «%s»', (_case, query, expected) => { expect(search(query)).toEqual(expected); });
+    });
+
+    it.each([['លេខទាំង ២ ដូចក្នុងជួរ', PAIR, [PAIR]], ['លេខទាំង ២ ប្តូរលំដាប់', '098765432/012345678', [PAIR]], ['+855 ទាំង ២', '+85512345678 / +85598765432', [PAIR]],
+        ['លេខទី ១ ត្រូវ លេខទី ២ ខុស', '012345678/099999999', []]])('ប្រអប់ទំព័រដើម ៖ %s', (_case, query, expected) => { expect(BOXES['ទំព័រដើម'](query)).toEqual(expected); });
+
+    it('ជ្រើសលេខស្នើដែលមានលេខ ២ ➜ បញ្ជីនៅមានជួរនោះ · កន្ទុយនៃលេខណាមួយ ឡើងមុនលេខដែលត្រូវតែកណ្តាល', () => {
+        dataState.scanHistory.push({ id: 'mid', phone: '015678000', createdAt: NOW + 9, barcodes: [{ code: 'ZTMID' }] } as any);
+        const offered = collectPhoneSuggestions('5678');
+        expect(offered.map((row) => row.phone)).toEqual([PAIR, '015678000']);
+        renderPhoneSuggestions(offered);
+        uiState.phoneSuggestOpen = true;
+        pickPhoneSuggestion(0);
+        expect(phones(uiState.historyView)).toEqual([PAIR]);
+    });
+});
+
 describe('A945 ៖ Barcode វាយជាលេខខ្មែរ (keyboard ខ្មែរលើទូរស័ព្ទ ឬកុំព្យូទ័រ)', () => {
     const CODES = ['77161234567890', '77169999888877', 'SPXKH0277100555'];
     const trash = (query: string) => { uiState.deletedSearchQuery = query; renderRecentlyDeleted(); return phones(uiState.trashView?.rows?.map((row: any) => ({ phone: row.phone ?? row.group?.phone }))); };

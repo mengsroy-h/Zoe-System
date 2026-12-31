@@ -32,7 +32,7 @@ type SignReply = { res: { status: number; ok: boolean }; body?: LookupReplyBody 
 type MaybeSignReply = SignReply | null | undefined;
 
 export type SignQueueView = { restartAllowed?: boolean; restartPending?: boolean; restartReady?: boolean; id: string; code: string; signMan?: string; message: string; phase: SignJob['phase']; warning?: string; continuationAllowed?: boolean; verificationRequired?: boolean; manualReviewReason?: string; recovery?: boolean; recoveryContinuation?: boolean; dismissed?: boolean; signed?: boolean; statusUnavailable?: boolean; photoVerified?: boolean; cleanupAt?: number; busy: boolean };
-export const palmSignOutboxState = createStore('palmSignOutbox', { owner: '', rows: [] as SignQueueView[], recoveryRows: [] as SignQueueView[], message: '', unreadable: 0 });
+export const palmSignOutboxState = createStore<{ owner: string; rows: SignQueueView[]; recoveryRows: SignQueueView[]; message: string; unreadable: number }>('palmSignOutbox', { owner: '', rows: [], recoveryRows: [], message: '', unreadable: 0 });
 registerStore(palmSignOutboxState);
 let running: Promise<void> | null = null;
 let rerun = false;

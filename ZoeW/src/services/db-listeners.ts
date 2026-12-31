@@ -22,6 +22,7 @@ import type { BackendDatabase, BackendReference, BackendSdk } from './backend-ty
 import { runAutomaticDeletedCleanup } from '../domain/trash-purge';
 import { quietFailure } from '../core/quiet';
 import { must } from '../core/check';
+import { roundMoney } from '../core/money';
 export { anyDbListenerViewIsStale, dbListenerViewIsStale, emptyViewMessage, viewCountText, viewIsMeasurable } from './listener-health';
 
 export const dbListenerReportedFailures = new Set();
@@ -405,7 +406,7 @@ export function initDatabaseListeners() {
                 item.dod = parseParcelNumber(item.dod) || 0;
             }
 
-            item.price = Math.round((item.cod + item.dod) * 100) / 100;
+            item.price = roundMoney(item.cod + item.dod);
 
             if (Array.isArray(item.barcodes) || (item.barcodes && typeof item.barcodes === 'object')) {
                 normalizeBarcodesOf(item);

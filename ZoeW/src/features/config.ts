@@ -27,7 +27,7 @@ type SetupLinkResult = { parsed?: SetupLink; error?: 'not-link' | 'bad' };
 type ConfigFailure = { message?: unknown; missing?: string[] };
 type NormalizedConfig = { config: BackendConfig; extras: string[] };
 
-export function checkPinAndOpenConfig(isFirstTime = false) {
+export function checkPinAndOpenConfig(_isFirstTime = false) {
     if (isPinFlowPending()) return;
     securityState.pinTargetAction = null;
     applyPinPromptText('config');

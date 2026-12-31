@@ -74,7 +74,7 @@ it.each(['stable', 'replacement', 'expired'])('ត្រាអាន Sign តា
         if (mode === 'expired') resetServerClock();
         return { measured: true, codes: [], partial: false, truncated: false } as any;
     });
-    await closeZtoSignedBarcodes({}, [{ key: 'A', code: 'A', itemId: 'a' }], [], false, [], 0,
+    await closeZtoSignedBarcodes({ url: '' }, [{ key: 'A', code: 'A', itemId: 'a', since: 0 }], [], false, [], 0,
         { refresh() {}, current: () => true, identity: () => null });
     expect(ztoState.ztoSignedCompleteServerAt).toBe(mode === 'stable' ? lower : 0);
     await Promise.resolve();

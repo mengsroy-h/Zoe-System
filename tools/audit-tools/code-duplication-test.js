@@ -65,25 +65,6 @@ const SHIP_FILES = [
 const ACCEPTED = [
     {
         file: 'ZoeW/app.js',
-        signature: 'if (!pickupJournal.add(pickupScanDate, serverPickupMarks.map((mark) => mark.key)) || !pickupJournal.confirm(serverPickupMarks.filter((mark) => mark.closed).map((mark) => mark.key))) return;',
-        names: ['reconcilePickupDeltaWithServer'],
-        // ⛔ closure នេះបិទលើអថេរ `let` ក្នុងស្រុក ៥ (`pickupApplied` ·
-        // `serverPickupMarks` · `pickupScanDate` · `pickupSeed` · `serverApplied`)
-        // ដែល **តួ function ទាំងមូលអាន និងសរសេរ**។ ការរួបរួមទាមទារបំប្លែង
-        // អថេរទាំង ៥ ទៅជាវាលរបស់ object ➜ ការកែ ~៤០ បន្ទាត់ក្នុង
-        // `toggleIndividualBarcodeClose` និង `toggleCloseStatus` ដែលជា ២
-        // function ដែលប៉ះលុយ **ដោយផ្ទាល់** ដើម្បីលុបការជាន់គ្នា ៨ បន្ទាត់។
-        // ផ្ទៃហានិភ័យធំជាងអត្ថប្រយោជន៍ ➜ **ទទួលយកដោយចេតនា** (2026-09-05)។
-        // ⚠️ 2026-09-09 ៖ ធាតុនេះធ្លាប់ការពារ **១៥** បន្ទាត់ ព្រោះ
-        // `revertPickupDeltaAfterNoOp` ជាន់គ្នាដែរ — តែវា **មិនដែលត្រូវហៅ**
-        // សោះ (កូដងាប់) ➜ ត្រូវលុបចេញ។ allowlist នៃការជាន់គ្នា **មិនវាស់ថា
-        // កូដនោះរស់ឬអត់** ➜ វាអាចបិទបាំងកូដងាប់បាន។
-        // ⚠️ MX-1 ៖ `pickupIntentTracker(closeIsCurrent, <id>)` ទទួល id កញ្ចប់ (`itemId` ⟷ `id`) ➜ បន្ទាត់មុន closure លែងដូចគ្នា
-        //    ➜ detector រាយតែតួ closure ➜ signature ត្រូវជាបន្ទាត់ក្នុងតួ (លេចទាំងក្នុងប្លុកតួ និងប្លុកដែលមានការប្រកាស closure)។
-        reason: 'closure លើអថេរក្នុងស្រុក ៥ — ការរួបរួមប៉ះផ្លូវលុយ ~៤០ បន្ទាត់ ដើម្បីលុប ៨'
-    },
-    {
-        file: 'ZoeW/app.js',
         signature: 'const finalDiffY = endedTouch ? endedTouch.clientY - startY : 0;',
         // ⛔ `finishMainSwipe` និង `finishScrollerSwipe` ចែកក្បាល ៦ បន្ទាត់
         // (អាន touch ដែលលើក · គណនា diff · ច្រកចេញ PTR) រួច **បែកគ្នាទាំងស្រុង**

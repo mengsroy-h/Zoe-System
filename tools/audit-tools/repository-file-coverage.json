@@ -1606,6 +1606,15 @@
     "tools/audit-tools/zoew/scripts/split-trace-cases/cleanup-claim.mjs": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/scripts/split-trace-cases/close-barcode.mjs": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/scripts/split-trace-cases/close-row.mjs": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/scripts/split-trace-worlds/close.mjs": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/scripts/split-trace-cases/import-scan-queue.mjs": {
       "policy": "zoew-self-verification"
     },
@@ -2219,6 +2228,9 @@
       "policy": "zoew-app"
     },
     "ZoeW/src/features/clear-history.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/features/close-flow.ts": {
       "policy": "zoew-app"
     },
     "ZoeW/src/features/code128.ts": {

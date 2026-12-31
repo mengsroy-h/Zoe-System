@@ -307,7 +307,7 @@ for (const name of SAMPLES.slice(0, 4)) {
         ["const res = send({});\ncheck(process.env.FX_M, res.status === 413);\n", 'HTTP ៖ body ធំ ➜ 413', '📍 កូដដែល checker វាស់ ៖ ' + CORE],
         // helper ដែលប៉ះតែអថេរ App មិនជំនួសឯកសារដែល checker បើក · តារាងធំមិនមែនការហៅ · mock ដែលមានឈ្មោះដូច function មិនបិទឈ្មោះក្នុងការអះអាង
         ["function reset() { D.scanHistory = []; }\nreset();\ncheck(process.env.FX_M, false);\n", 'ទិន្នន័យសល់', '📍 កូដដែល checker វាស់ ៖ supabase/package.json'],
-        ["const KNOWN = [\n['ធាតុលើកលែងដែលលែងត្រូវការ', 'reconcilePickupDeltaWithServer'], ['ផ្សេង', 'toggleCloseStatus']];\nconst hits = KNOWN.length;\nfor (const [name] of KNOWN) check(name, hits < 0);\n", 'x', '📍 កូដដែល checker វាស់ ៖ ZoeW/src/features/entry-ops.ts · supabase/package.json'],
+        ["const KNOWN = [\n['ធាតុលើកលែងដែលលែងត្រូវការ', 'askedRowHolds'], ['ផ្សេង', 'toggleCloseStatus']];\nconst hits = KNOWN.length;\nfor (const [name] of KNOWN) check(name, hits < 0);\n", 'x', '📍 កូដដែល checker វាស់ ៖ ZoeW/src/features/entry-ops.ts · supabase/package.json'],
         ["const context = { normalizeInviteCode: (x) => x };\ncheck(process.env.FX_M, /x/.test(String(context.y) + 'normalizeInviteCode('));\n", 'កូដអញ្ជើញ', '📍 កូដ   ៖ ' + lineOf('supabase/functions/_shared/invite-code.ts', 'function normalizeInviteCode(') + ' normalizeInviteCode()'],
         ["check(process.env.FX_M, pkg.length === 0);\n", 'កំណែ SDK ស្មើ package.json', '📍 ឯកសារ ៖ supabase/package.json'],
         ["check(process.env.FX_M, false, \"error: 'x'\\n stack: |-\\n  prepareActivation (file://\" + path.join(ROOT, 'supabase/scripts/registration-onboarding.mjs') + ':58:15)');\n", 'preflight ខុស', '📍 កូដ   ៖ supabase/scripts/registration-onboarding.mjs:58']
@@ -361,7 +361,7 @@ for (const name of SAMPLES.slice(0, 4)) {
     const shell = code(runFixture('fx-shell-test.js', "const swOf = (app) => require('path').join(__dirname, '../..', app, 'sw.js');\n" + failing('ZoeW ៖ ក្រៅបណ្តាញនៅជា HTML')));
     check(shell === '📍 កូដដែល checker វាស់ ៖ ZoeW/src/sw/sw.ts', 'checker របស់ Service Worker ដែលសារមិនប្រាប់ឈ្មោះ ➜ `ZoeW/src/sw/sw.ts`', shell);
     // error ក្នុង browser ៖ checker ទទួលតែ `e.message` ➜ កន្លែងមកពី stack របស់ Playwright (bundle ➜ `ZoeW/src` · ZoeKeyGen ➜ `app.js` ផ្ទាល់)
-    const literal = 'toggleCloseStatus late transaction failed';
+    const literal = 'deleteSingleItem late transaction failed';
     const bundled = fs.existsSync(path.join(VIEWS, 'assets')) ? fs.readdirSync(path.join(VIEWS, 'assets')).filter((name) => /^index-.*\.js$/.test(name)).map((name) => [name, read(path.join(VIEWS, 'assets', name))]).find(([, text]) => text.includes(literal)) : null;
     const before = bundled ? bundled[1].slice(0, bundled[1].indexOf(literal)).split('\n') : [''];
     const inSource = 'ZoeW/src/features/entry-ops.ts:' + (sourceLines('ZoeW/src/features/entry-ops.ts').findIndex((line) => line.includes(literal)) + 1);

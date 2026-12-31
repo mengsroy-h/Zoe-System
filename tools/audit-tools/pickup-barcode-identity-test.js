@@ -398,6 +398,8 @@ function makeDevice(shared, name) {
     ].join('\n\n'))).runInContext(ctx);
     // ⛔ រយៈថ្ងៃ (A695) ៖ `applyPickupMarksInMemory()` ពិតហៅ `dailyScopeLoaded()` ➜ helper ពិត · រយៈបើកលំនាំដើមរបស់ `dailyWindowRuntime()` (ថ្ងៃ fixture នៅក្នុងរយៈ · ថ្ងៃចាស់មិនទាន់មក)
     vm.runInContext(require('./react-view').dailyWindowRuntime(SRC, { context: ctx }), ctx);
+    // លំហូរបិទ/បើករួម (`features/close-flow.ts`) និងជំនួយការរបស់វា ៖ declaration ពិតតាមម៉ូឌុល
+    require('./app-sandbox.cjs').completeSandbox(ctx, ROOT);
 
     dev.ctx = ctx;
     dev.sync = () => {

@@ -1357,7 +1357,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
 
-### 2026-12-31 · លើកគុណភាព ZoeW ទាំងមូល ៖ TypeScript · ការបង្គត់ · ស្វែងរកលេខ · ឯកសារធំ (ZoeW 2.50.338 · A1096–A1104)
+### 2026-12-31 · លើកគុណភាព ZoeW ទាំងមូល ៖ TypeScript · ការបង្គត់ · ស្វែងរកលេខ · ឯកសារធំ (ZoeW 2.50.338 · A1096–A1105)
 
 សំណើម្ចាស់គម្រោង ៖ audit ទាំងមូល ហើយកែក្នុង branch និង PR តែមួយ ៖ បើក TypeScript strict «throughout the project» · «centralized money utility» · កែ «7809» · ឯកសារធំរួម `zto-list-sync.ts` និង `zto-status.ts`។ សំណើនេះជាមូលដ្ឋាននៃការប៉ះឯកសារជាប់សោ។
 
@@ -1370,6 +1370,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 - **A1102 · ផ្លូវបរាជ័យនៃលុយដែលគ្មានតេស្តហៅ (តេស្ត)** ៖ វាស់ coverage ពេញ (V8 · តេស្តក្រុម `code`) ៖ statement នៃ `src/domain` ផ្នែកលុយ 93.86% តិចជាងគោលដៅ 95%។ ដែលខ្វះភាគច្រើនជាផ្លូវពេល Server បដិសេធ ចម្លើយបាត់ ប្តូរគណនីកណ្តាលទី ឬកន្លែងផ្ទុកពេញ។ **បន្ថែម** តេស្ត ១១០ ករណីលើ Server ក្នុងសតិ (`helpers/memory-server.ts`) ៖ `cleanup-claim-changes.test.ts` · `cleanup-collected-holds.test.ts` · `cleanup-resume-guards.test.ts` · `ledger-correction-outcomes.test.ts` · `pickup-heal-rules.test.ts` · `pickup-journal-limits.test.ts` · `registry-release-outcomes.test.ts` ➜ 95.18% statement · 98.54% បន្ទាត់។ កូដ App មិនប្រែ ហើយមិនរកឃើញកំហុសថ្មី។ ធ្វើឲ្យកូដខូច ១៩ កន្លែង ៖ ចាប់បាន ១៨; មួយដែលនៅសល់មានការពារពីរជាន់។ `spy-targets.test.ts` រំលងឯកសារដែលគ្មាន mock មុនវិភាគ ➜ ម៉ាស៊ីនរវល់លែងហួស 5 វិនាទី។ ដែនកំណត់ ៖ V8 coverage លើតេស្តទូរស័ព្ទច្រើនអស់សតិ ➜ វាស់ជាចំណែក រួចបូក។
 - **A1103 · fixture លុយដែលក្រហមតែពេលយប់ (តេស្ត)** ៖ ជុំផ្ទៀងទី ២ រត់ម៉ោង 00:28 នៅភ្នំពេញ ➜ `supabase-money-multishop-test` ក្រហម «collected-duplicate» ដូចគ្នាលើ `origin/main`។ Fixture ដាក់ម៉ោងយក «៣ ម៉ោងមុន» លើកញ្ចប់ដែលទើបស្កេន ➜ ចន្លោះម៉ោង ០–៣ យប់ វាធ្លាក់ទៅថ្ងៃមុនថ្ងៃស្កេន ដែល App ពិតមិនអាចបង្កើតបាន (`pinnedCloseTime()` ទប់ម៉ោងយកមិនឲ្យមុនម៉ោងស្កេន) ហើយច្បាប់ A1077 រាប់ស្លឹកចំណូលនោះជារបស់ការស្កេនមុន។ CI មិនដែលរត់ក្នុងចន្លោះនោះក្រោយ A1077។ **កែ** ៖ `collectedFixtureAgeOps()` បដិសេធថ្ងៃយកមុនថ្ងៃស្កេន · matrix ទាំង ៣ ថយម៉ោងយកតាម `agedPickupRow()` តែមួយ (ម៉ោងស្កេនថយតាម; ជួរដែលម៉ោងស្កេនភ្ជាប់នឹងវិក្កយបត្រមិនយក)។ តេស្ត ៖ ៥ ករណីធ្លាក់លើកូដមុន។ កូដ App មិនប្រែ។
 - **A1104 · តេស្តត្រា Sign ដែលពឹងលើល្បឿនម៉ាស៊ីន (តេស្ត)** ៖ CI ក្រហមម្តង «palm · ack-cleanup-session-pending» ៖ តេស្តហៅ `syncZtoFinalMarks()` ផ្ទាល់ ហើយរំពឹង «1 ត្រូវសរសេរ» តែ timer ពិត ២ វិនាទីរបស់ App (`scheduleZtoFinalMarks()`) ឬ timer ដែលនៅសល់ពីករណីមុន សរសេរត្រាមុនលើម៉ាស៊ីនយឺត។ បញ្ជាក់ ៖ ពន្យឺត 2.5 វិនាទី ➜ ១០ ករណីក្រហម។ **កែ** ៖ `helpers/zto-final-mark-timer.ts` កាន់ timer ក្នុង `born-closed-public-baseline.test.ts` និង `scan-evidence-owner-exit-provable.test.ts` · `zto-returned-cleanup.test.ts` reset មុន និងក្រោយ (ករណី A1095 មួយធ្លាប់ឆ្លងតែព្រោះ timer សល់ពីករណីមុន; វារាប់ការសរសេរពិត និងទិន្នន័យដដែល) · `zto-final-mark-timer.test.ts` ចាប់តេស្តណាដែលភ្លេច។ ក្រោយកែ ពន្យឺត 2.6 វិនាទីក៏ឆ្លងទាំង ៧៧។ កូដ App មិនប្រែ។
+- **A1105 · តេស្តប្តូរ PIN ដែលជិតពិដានពេល (តេស្ត)** ៖ រត់ suite `code` ទាំងមូលលើម៉ាស៊ីនដែលយឺតដោយចេតនា ➜ ឆ្លង 19,417 ក្នុង 19,419 ហើយក្រហម ២ ក្នុង `pin-change.test.tsx`។ ករណីមួយគណនាកូនសោ PBKDF2 ពិត 40 ដង (3.4 វិនាទីលើម៉ាស៊ីនទំនេរ · ពិដាន ៥) ហើយពេលវាត្រូវកាត់ វារត់បន្តពីក្រោយ ➜ ករណីបន្ទាប់ក្រហមតាម។ **កែ** ៖ កូនសោ PIN ចាស់គណនាម្តងក្នុងឯកសារ (3.4 ➜ 1.0 វិនាទី) · ពិដានផ្ទាល់ ២០ វិនាទី · scope បិទទោះករណីធ្លាក់។ ការអះអាងដដែល ហើយកូដ App មិនប្រែ។
 - **ល្បឿន** (`scale-bench.mjs` · Node 24 · ms មធ្យម មុន ➜ ក្រោយ លើកញ្ចប់ក្លែង 50,000) ៖ លេខស្នើ 12.6–19.3 ➜ 13.8–19.4 · បញ្ជីថ្ងៃនេះ 21.0–27.3 ➜ 22.0–24.5 · ធុងសំរាម 58.9 ➜ 52.7–55.5 · `moneyBooks` 28.3–29.6 ➜ 22.6–30.5។ កំណែដំបូងនៃ A1096 យឺត ~៣ ដង (42–69 ms) ➜ ច្រានជួរដែលមិនអាចត្រូវចោលមុន មុនបំបែកលេខ។
 - **ពិនិត្យហើយល្អ** ៖ `npm audit` ០ ចំណុចខ្សោយ · គ្មាន `innerHTML`/`eval` · គ្មានសម្ងាត់ក្នុង repo ក្រៅពី fixture តេស្ត · CSP គ្មាន `unsafe-inline` សម្រាប់ script · timer វដ្តតែមួយនៅ `lifecycle-scope.ts` ដែលមានការបិទ។
 
@@ -3145,7 +3146,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/pickup-transition-proof.test.ts` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/pickup-transition-rules.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/pin-change-outbox-idb.test.ts` | — | ផ្នែក ៩ |
-| `tools/audit-tools/zoew/tests/pin-change.test.tsx` | — | ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/pin-change.test.tsx` | ផ្នែក ២ | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/pin-flow-race.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/pin-lockout-clock.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/pin-salted-hash-only.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |

@@ -1,6 +1,6 @@
 import { firebaseState } from '../core/state';
 import { requestPinBeforeConfig } from './pin';
-import { drawerAction } from '../ui/page-nav';
+import { drawerAction } from '../ui/drawer-state';
 import { askInApp } from '../ui/ask';
 import { showToast } from '../ui/toast';
 import { withTimeout } from '../services/network';

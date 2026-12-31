@@ -2,15 +2,21 @@ import { viewState } from '../core/view-state';
 import { securityState } from '../core/state';
 import { appLocalStore, safeStoreGet } from '../core/storage';
 import { BIOMETRIC_STORAGE_KEY } from '../core/storage-keys';
-import { capturePinFlow, completePinUnlock, requestPinBeforeConfig } from './pin';
+import { requestPinBeforeConfig } from './pin';
 import { verifyStoredPin } from '../services/crypto';
 import { askInApp } from '../ui/ask';
 import { showToast } from '../ui/toast';
 import { isNativeApp } from '../platform/native';
 import { appLockLockoutSecondsLeft, endAppLockExcuse, noteAppLockExcuse } from '../services/app-lock-state';
-import { quietly } from '../core/quiet';
 import { must } from '../core/check';
-export type BiometricRecord = { mode: string; credentialId: string; wrapped: { iv: string; data: string } };
+import { clearBiometricRecord, isBiometricEnabled, readBiometricRecord, refreshBiometricUi } from './biometric-state';
+import { capturePinFlow } from './pin-flow';
+import { completePinUnlock } from './pin-unlock';
+import type { BiometricRecord } from './biometric-state';
+
+export { clearBiometricRecord, isBiometricEnabled, readBiometricRecord, refreshBiometricUi } from './biometric-state';
+export type { BiometricRecord } from './biometric-state';
+
 type PrfResults = { prf?: { enabled?: boolean; results?: { first?: BufferSource | null } | null } | null } | null | undefined;
 
 export const BIOMETRIC_PRF_SALT = 'zoew-biometric-pin-wrap-v1';
@@ -29,20 +35,6 @@ export function b64ToBytes(b64: string) {
     return bytes;
 }
 
-export function readBiometricRecord(): BiometricRecord | null {
-    try {
-        const raw = must(appLocalStore, 'appLocalStore').getItem(BIOMETRIC_STORAGE_KEY);
-        if (!raw) return null;
-        const rec = JSON.parse(raw);
-        if (!rec || typeof rec.credentialId !== 'string' || !rec.credentialId) return null;
-        if (rec.mode !== 'prf' && rec.mode !== 'native') return null;
-        if (!rec.wrapped || typeof rec.wrapped.iv !== 'string' || typeof rec.wrapped.data !== 'string') return null;
-        return rec;
-    } catch (e) {
-        return null;
-    }
-}
-
 export function writeBiometricRecord(rec: BiometricRecord) {
     try {
         must(appLocalStore, 'appLocalStore').setItem(BIOMETRIC_STORAGE_KEY, JSON.stringify(rec));
@@ -50,20 +42,6 @@ export function writeBiometricRecord(rec: BiometricRecord) {
     } catch (e) {
         return false;
     }
-}
-
-export function clearBiometricRecord() {
-    try {
-        must(appLocalStore, 'appLocalStore').removeItem(BIOMETRIC_STORAGE_KEY);
-        if (isNativeApp()) import('../platform/native-biometric').then((m) => m.nativeForgetPin(), quietly('biometric'));
-        return true;
-    } catch (e) {
-        return false;
-    }
-}
-
-export function isBiometricEnabled() {
-    return !!readBiometricRecord();
 }
 
 export async function biometricPlatformAvailable() {
@@ -197,13 +175,6 @@ export function setBiometricLabel(target: string, busy: boolean) {
 
 export function setBiometricBusy(busy: boolean) {
     setBiometricLabel('pin', busy);
-}
-
-export function refreshBiometricUi() {
-    const enabled = isBiometricEnabled();
-    viewState.biometricToggleText = enabled ? 'បើក' : 'បិទ';
-    viewState.biometricToggleOn = enabled;
-    viewState.pinBiometricVisible = enabled;
 }
 
 export async function runBiometricUnlock() {

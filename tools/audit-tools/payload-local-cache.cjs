@@ -30,7 +30,7 @@ function localCacheWrites(source, programs, views) {
     const call = (node, object, property) => node?.type === 'CallExpression' && member(node.callee, object, property);
     for (const [moduleName, mapName, writerName, fields] of [
         ['src/features/zto-final-marks.ts', 'ztoReturnedEvidence', 'pruneZtoReturnedEvidence', ['noted']],
-        ['src/features/zto-status.ts', 'ztoPickupStatus', 'resolveZtoPickupSignTime', ['signedAt', 'signedAtExact']]
+        ['src/services/zto-verdicts.ts', 'ztoPickupStatus', 'resolveZtoPickupSignTime', ['signedAt', 'signedAtExact']]
     ]) {
         const range = ranges.find(part => part.name === moduleName);
         const ast = range && programs.find(program => program.start === range.start && program.end === range.end);

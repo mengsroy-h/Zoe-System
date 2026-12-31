@@ -1,6 +1,6 @@
-import type { PickupResetAppliedReceipt, PickupResetCas, pickupResetBoundReceipt, pickupResetCasOf, pickupResetReceiptMatches } from '../domain/pickup-reset-proof';
-import type { SupabaseReplyDoc as ReplyDoc, SupabaseRpc, SupabaseSessionView } from './supabase-types';
-import type { PendingWrite, SbNode, SbOp } from './supabase-types';
+import type { PickupResetAppliedReceipt } from '../domain/statistics';
+import type { PickupResetCas, pickupResetBoundReceipt, pickupResetCasOf, pickupResetReceiptMatches } from '../domain/pickup-reset-proof';
+import type { SupabaseReplyDoc as ReplyDoc, SupabaseRpc, SupabaseSessionView, PendingWrite, SbNode, SbOp } from './supabase-types';
 import { SbNetworkError, SbRpcError, describe, toCanonical, canonicalJson, cloneCanonical, firebaseLikeError, SbSnapshot, opDocKeys } from './supabase-rtdb-nodes';
 import { quietFailure } from '../core/quiet';
 import { deferred } from '../core/deferred';

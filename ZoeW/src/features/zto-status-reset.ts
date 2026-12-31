@@ -1,0 +1,57 @@
+import { ztoState } from '../core/state';
+import { appLocalStore, safeStoreRemove } from '../core/storage';
+import { ZTO_STATUS_STORE_KEY } from '../core/storage-keys';
+import { viewState } from '../core/view-state';
+import { createScanImportProofCache } from '../services/scan-import-proof';
+import { ztoPickupStatus, ztoPickupVerdictSeenAt } from '../services/zto-verdicts';
+import { ztoListSignedEvidence, ztoListSignedProbe } from './zto-list-model';
+import { renderZtoSyncBanner } from './zto-sync-bar';
+
+export const ztoSignedCloseFailedAt = new Map<string, number>();
+export const ztoSignedTimeProbeAt = new Map<string, number>();
+export const ztoStatusAskedAt = new Map<string, number>();
+export const ztoReturnedTrashAskedAt = new Map<string, number>();
+export const ztoBarWalk = { from: 0 };
+export const ztoReturnedOwed = { from: '', partials: 0 };
+
+export function clearZtoPickupStatusStore() {
+    ztoState.ztoSessionGeneration++;
+    clearTimeout(ztoState.ztoStatusSweepTimer);
+    ztoState.ztoStatusSweepTimer = null;
+    ztoState.ztoStatusInFlight = false;
+    ztoState.ztoStatusLastSweepAt = 0;
+    ztoState.ztoStatusSweepCursor = 0;
+    ztoState.ztoListSyncInFlight = false;
+    ztoState.ztoListSyncResult = null;
+    ztoState.ztoListPreview = null;
+    ztoListSignedProbe.clear();
+    ztoListSignedEvidence.clear();
+    viewState.ztoListSyncSite = '';
+    ztoState.ztoSignedSweepAt = 0;
+    ztoState.ztoSignedSweepOkAt = 0;
+    ztoState.ztoSignedSweepWaitMs = 0;
+    ztoState.ztoReturnedSweepAt = 0;
+    ztoState.ztoSignedCompleteAt = 0;
+    ztoState.ztoSignedCompleteServerAt = 0;
+    ztoSignedCloseFailedAt.clear();
+    ztoPickupVerdictSeenAt.clear();
+    ztoSignedTimeProbeAt.clear();
+    ztoStatusAskedAt.clear();
+    ztoReturnedTrashAskedAt.clear();
+    ztoBarWalk.from = 0;
+    Object.assign(ztoReturnedOwed, { from: '', partials: 0 });
+    ztoState.ztoSignedSplitAt = 0;
+    ztoState.ztoSignedSplitFrom = '';
+    ztoState.ztoSignedMismatchFrom = '';
+    ztoState.ztoSignedMismatchWideAt = 0;
+    ztoState.ztoSignedOff = false;
+    ztoState.ztoSignedTruncatedNoted = false;
+    ztoState.ztoAbandonHoldSince = 0;
+    ztoPickupStatus.clear();
+    createScanImportProofCache(appLocalStore).clear();
+    ztoState.ztoStatusBannerSig = '';
+    ztoState.ztoStatusModalSig = '';
+    ztoState.ztoStatusFailStreak = 0;
+    safeStoreRemove(appLocalStore, ZTO_STATUS_STORE_KEY);
+    renderZtoSyncBanner();
+}

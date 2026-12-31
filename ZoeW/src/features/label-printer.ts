@@ -5,7 +5,8 @@ import { LABEL_AUTO_PRINT_KEY, LABEL_FAST_SEND_KEY } from '../core/storage-keys'
 import { viewState } from '../core/view-state';
 import { createScratchCanvas } from '../platform/document-io';
 import { createNiimbotClient, labelPrinterSupport, niimbotFastLink, type LabelPrinterSupport } from '../platform/niimbot-transport';
-import { phoneViewMoneyText, type PhoneViewEntry } from './phone-view';
+import { type PhoneViewEntry } from './phone-view';
+import { phoneViewMoneyText } from './phone-view-text';
 import { quietFailure, quietly } from '../core/quiet';
 import { failureOf } from '../core/check';
 

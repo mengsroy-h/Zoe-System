@@ -9,7 +9,7 @@ const REPO = fileURLToPath(new URL('../', import.meta.url));
 
 const LOCKED_WITH_EMPTY_CATCH = [
     'ZoeW/src/app/behaviors/pull-to-refresh.ts', 'ZoeW/src/app/behaviors/panel-motion.ts',
-    'ZoeW/src/features/zto-list-sync.ts', 'ZoeW/src/features/zto-palm-login.ts',
+    'ZoeW/src/features/zto-list-import.ts', 'ZoeW/src/features/zto-palm-pull.ts', 'ZoeW/src/features/zto-palm-session.ts',
     'ZoeW/src/services/zto-shop-sweep.ts', 'ZoeW/src/services/zto-sweep-lane.ts'
 ];
 const EMPTY_HANDLER = ':matches(ArrowFunctionExpression, FunctionExpression)[body.type="BlockStatement"][body.body.length=0]';

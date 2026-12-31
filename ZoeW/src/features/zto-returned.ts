@@ -4,9 +4,9 @@ import { shopScopePending } from '../core/shop-scope';
 import { ztoScanStampMillis } from '../core/timezone';
 import { barcodeReturnBasis, barcodeReturnCounts, itemHasRestoreMarkers } from '../domain/barcode';
 import { claimAndCleanupItem } from '../domain/cleanup';
-import { pickupBarcodeKey } from '../domain/pickup';
+import { pickupBarcodeKey } from '../domain/pickup-marks';
 import { type ZtoReturnedEntry, noteZtoReturnedEvidence, scheduleZtoFinalMarks, trashZtoTerminalDecision, trashZtoStatusEnrichment, ztoReturnsOwed } from './zto-final-marks';
-import { ZTO_OPEN_RECHECK_MS, ztoAutoCloseEnabled, ztoStatusFeatureConfig } from './zto-status';
+import { ZTO_OPEN_RECHECK_MS, ztoAutoCloseEnabled, ztoStatusFeatureConfig } from './zto-switches';
 import type { DeletedParcelRow } from '../domain/parcel';
 
 type ZtoReturnedKind = 'misplaced' | 'returned' | 'left' | 'sent';

@@ -4,8 +4,8 @@ import { liveShopScope, shopScopePending } from '../core/shop-scope';
 import { dataState, firebaseState } from '../core/state';
 import { DB_LISTENER_KEY_DAILY_COLLECTED, DB_LISTENER_KEY_DAILY_PICKUP, DB_LISTENER_KEY_DELETED, DB_LISTENER_KEY_HISTORY } from '../core/text';
 import { type PickupMismatch, findPickupMismatches, settlePickupCopies } from '../domain/pickup-heal';
-import { pickupIntentsLive, readPickupJournal } from '../domain/pickup';
-import { anyDbListenerViewIsStale } from '../services/db-listeners';
+import { pickupIntentsLive, readPickupJournal } from '../domain/pickup-journal';
+import { anyDbListenerViewIsStale } from '../services/listener-health';
 import { quietlyAs } from '../core/quiet';
 
 export const PICKUP_HEAL_CONFIRM_MS = 5 * 60 * 1000;

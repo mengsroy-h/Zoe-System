@@ -1,55 +1,19 @@
-import { firebaseState, lookupState, uiState } from '../core/state';
+import { lookupState } from '../core/state';
 import { elapsedSince } from '../core/elapsed';
-import { autoLookupInFlight } from './auto-lookup';
 import { fetchCustomerDataTableRows } from './customer-table';
-import { lookupApiSupportsList } from './lookup-api';
-import { fetchWithTimeout, linkIsFrugal } from '../services/network';
-import { ZTO_BARCODE_RE, ztoBarcodeShapeIsValid } from '../services/scan-formats';
-import { lookupApiIsZto, lookupApiIsPalm, getLookupApiConfig } from '../services/lookup-mode';
-import type { MaybeLookupConfig } from '../services/lookup-types';
-import { quietly } from '../core/quiet';
+import { getLookupApiConfig } from '../services/lookup-mode';
+import { lookupApiSupportsList } from '../services/lookup-request';
+import { CUSTOMER_TABLE_FAIL_COOLDOWN_MS, CUSTOMER_TABLE_SOON_BUSY_MS, CUSTOMER_TABLE_SOON_MAX_WAIT_MS, clearCustomerTableRetry, clearCustomerTableSoonRefresh, customerTableNeedsRefresh, customerTablePrefetchAllowed } from './customer-table-timing';
+
 export { safeLookupReason, lookupApiIsZto, lookupApiIsPalm } from '../services/lookup-mode';
-
-export { ZTO_BARCODE_RE, ztoBarcodeShapeIsValid };
-
-export const CUSTOMER_TABLE_CACHE_MS = 5 * 60 * 1000;
-
-export const CUSTOMER_TABLE_FAIL_COOLDOWN_MS = 60 * 1000;
-
-export const CUSTOMER_TABLE_TRUST_MS = 2 * CUSTOMER_TABLE_CACHE_MS;
-
-export const CUSTOMER_TABLE_TICK_SLACK_MS = 5 * 1000;
+export { ZTO_BARCODE_RE, ztoBarcodeShapeIsValid } from '../services/scan-formats';
+export { CUSTOMER_TABLE_CACHE_MS, CUSTOMER_TABLE_FAIL_COOLDOWN_MS, CUSTOMER_TABLE_SOON_BUSY_MS, CUSTOMER_TABLE_SOON_MAX_WAIT_MS, CUSTOMER_TABLE_TICK_SLACK_MS, CUSTOMER_TABLE_TRUST_MS, ZTO_WARMUP_COOLDOWN_MS, ZTO_WARMUP_TIMEOUT_MS, clearCustomerTableRetry, clearCustomerTableSoonRefresh, customerTableNeedsRefresh, customerTablePrefetchAllowed, warmZtoLookupProxyIfConfigured } from './customer-table-timing';
 
 export const CUSTOMER_TABLE_RETRY_STEPS_MS = [65 * 1000, 2 * 60 * 1000, 5 * 60 * 1000, 15 * 60 * 1000];
 
 export const CUSTOMER_TABLE_RETRY_BUSY_MS = 20 * 1000;
 
 export const CUSTOMER_TABLE_SOON_MS = 1200;
-
-export const CUSTOMER_TABLE_SOON_BUSY_MS = 3000;
-
-export const CUSTOMER_TABLE_SOON_MAX_WAIT_MS = 90 * 1000;
-
-export const ZTO_WARMUP_COOLDOWN_MS = 4 * 60 * 1000;
-
-export const ZTO_WARMUP_TIMEOUT_MS = 6000;
-
-export function customerTablePrefetchAllowed() {
-    if (!firebaseState.auth || !firebaseState.auth.currentUser) return false;
-    if (navigator.onLine === false) return false;
-    if (linkIsFrugal()) return false;
-    if (uiState.isModalOpen) return false;
-    if (autoLookupInFlight.size > 0) return false;
-    return true;
-}
-
-export function clearCustomerTableRetry() {
-    if (lookupState.customerTableRetryTimer) {
-        clearTimeout(lookupState.customerTableRetryTimer);
-        lookupState.customerTableRetryTimer = null;
-    }
-    lookupState.customerTableFailStreak = 0;
-}
 
 export function scheduleCustomerTableRetry() {
     if (lookupState.customerTableRetryTimer) return;
@@ -70,20 +34,6 @@ export function runCustomerTableRetry() {
         return;
     }
     fetchCustomerDataTableRows(true);
-}
-
-export function customerTableNeedsRefresh() {
-    if (!Array.isArray(lookupState.customerDataTableRows)) return true;
-    if (lookupState.customerTableIsPartial) return true;
-    return elapsedSince(lookupState.customerDataTableFetchedAt) >= CUSTOMER_TABLE_CACHE_MS - CUSTOMER_TABLE_TICK_SLACK_MS;
-}
-
-export function clearCustomerTableSoonRefresh() {
-    if (lookupState.customerTableSoonTimer) {
-        clearTimeout(lookupState.customerTableSoonTimer);
-        lookupState.customerTableSoonTimer = null;
-    }
-    lookupState.customerTableSoonArmedAt = 0;
 }
 
 export function scheduleCustomerTableSoonRefresh(force?: boolean) {
@@ -112,18 +62,4 @@ export function runCustomerTableSoonRefresh() {
     if (elapsedSince(lookupState.customerDataTableLastFailedAt) < CUSTOMER_TABLE_FAIL_COOLDOWN_MS) return;
     const cfg = getLookupApiConfig();
     if (lookupApiSupportsList(cfg)) fetchCustomerDataTableRows(true, true);
-}
-
-export function warmZtoLookupProxyIfConfigured(cfg: MaybeLookupConfig) {
-    if (!cfg || !cfg.enabled || !lookupApiIsZto(cfg) || lookupState.ztoWarmupInFlight || elapsedSince(lookupState.ztoWarmupAt) < ZTO_WARMUP_COOLDOWN_MS) return false;
-    const raw = String(cfg.url).trim();
-    const marker = '/.netlify/functions/zto-order-detail';
-    const markerAt = raw.toLowerCase().indexOf(marker);
-    const target = (markerAt === -1 ? marker : raw.slice(0, markerAt) + marker) + (lookupApiIsPalm(cfg) ? '?palm=1' : '');
-    lookupState.ztoWarmupAt = Date.now();
-    lookupState.ztoWarmupInFlight = true;
-    fetchWithTimeout(target, { method: 'OPTIONS', cache: 'no-store', credentials: 'same-origin' }, ZTO_WARMUP_TIMEOUT_MS, 'ZTO warmup timed out')
-        .catch(quietly('customer-table-prefetch'))
-        .finally(() => { lookupState.ztoWarmupInFlight = false; });
-    return true;
 }

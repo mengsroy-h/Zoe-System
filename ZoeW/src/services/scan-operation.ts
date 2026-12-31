@@ -6,13 +6,12 @@ import { applyBarcodeCloseState, barcodeEntriesOf, barcodeSignIdentity, generate
 import { ledgerLatestMonths, ledgerOpRing, ledgerTokenSeen } from '../domain/ledger';
 import { trashSourceUnconsumed, TRASH_CONSUMPTIONS_ROOT } from '../domain/trash-generation';
 import { collectedDayOfStamp, collectedRetentionCutoffKey, reconcileCollectedHistory } from '../domain/collected';
-import { capturePickupContext, commitPickupMarks, getPickupPhoneKey, pickupBarcodeKey } from '../domain/pickup';
+import { getPickupPhoneKey, pickupBarcodeKey } from '../domain/pickup-marks';
+import { capturePickupContext, commitPickupMarks } from '../domain/pickup-day';
 import { captureClockOperation, cleanupClockIsTrustworthy, getServerClockBounds } from '../core/clock';
-import { SCAN_LEDGER_MAX_MONEY, SCAN_OPERATIONS_ROOT, SCAN_PENDING_ROOT, scanLedgerIncrementSafe, scanOperationSame, scanOperationValid, scanPendingMatches, scanStoredMoney,
-    scanRegistryOwned, scanRegistryOwner, type ScanOperation } from '../domain/scan-protocol';
+import { SCAN_LEDGER_MAX_MONEY, SCAN_OPERATIONS_ROOT, SCAN_PENDING_ROOT, scanLedgerIncrementSafe, scanOperationSame, scanOperationValid, scanPendingMatches, scanStoredMoney, scanRegistryOwned, scanRegistryOwner, type ScanOperation } from '../domain/scan-protocol';
 import { createScanEvidenceJournal, type ScanEvidencePayload, type ScanEvidenceRecord } from './scan-evidence';
-import { finishPendingScan, notePendingScan, pendingScanIsCurrent, pendingScanIsLive, pendingScanScope, releasePendingScan, retainedPendingScans,
-    SCAN_EVIDENCE_LOCK_PREFIX, warnPendingScans, withIdleScanEvidence, type PendingScanHandle } from './scan-pending';
+import { finishPendingScan, notePendingScan, pendingScanIsCurrent, pendingScanIsLive, pendingScanScope, releasePendingScan, retainedPendingScans, SCAN_EVIDENCE_LOCK_PREFIX, warnPendingScans, withIdleScanEvidence, type PendingScanHandle } from './scan-pending';
 import { scanImportProofValid, SCAN_IMPORT_CACHE_TTL_MS, type ScanImportBinding } from './scan-import-proof';
 import { rowOperationActive } from './row-operation-lock';
 import { releaseScanRowClaim, resolveScanRowTarget, scanRowClaimKey, SCAN_ROW_LOOKS_MAX, settledScanRow, takeScanRowClaim, type ScanRowClaim } from './scan-row-claim';

@@ -16,7 +16,7 @@ import { ledgerMonthTrimmed } from './ledger';
 import type { LedgerDeductionRecord, PickupContext } from './statistics';
 import { transactionOutcomeUnknown } from '../services/tx-outcome';
 import { getManualZtoTrashMode } from '../services/lookup-mode';
-import { pickupContextIsCurrent } from './pickup';
+import { pickupContextIsCurrent } from './pickup-day';
 import { trashSlotSharesClaim, cleanupTrashLifecycleMatches, cleanupPartialTrashId, cleanupTrashCodes, cleanupScanDateOf, cleanupDropsMirror } from './cleanup-row';
 
 export async function restoreClaimedItemToScanHistory(id: string, claimedWhole: DeletedParcelRow | null, claimedPartial: DeletedParcelRow | null) {

@@ -13,7 +13,9 @@ import { applyBarcodeCloseState, barcodeEntriesOf, barcodeZtoSigned, itemHasRest
 import { deviceCloserKey } from './device-info';
 import { healPickupKeysLeftRow, holdCollectedSettle, reapplyPickupMarks, reconcileCollectedHistory, revertPickupMarks } from '../domain/collected';
 import { beginTrashClaim, claimTrashBarcodes, trashClaimOwned, trashMoveWitness } from '../domain/trash-claim';
-import { collectPickupMarks, getPickupPhoneKey, markPickupBarcodes, pickupBarcodeKey, pickupIntentTracker, preparePickupClose, failPickupClose } from '../domain/pickup';
+import { collectPickupMarks, getPickupPhoneKey, pickupBarcodeKey } from '../domain/pickup-marks';
+import { pickupIntentTracker, preparePickupClose, failPickupClose } from '../domain/pickup';
+import { markPickupBarcodes } from '../domain/pickup-day';
 import { TRASH_WRITE_SLOW_NOTICE_MS } from '../domain/time-limits';
 import { updateRecentPhonesList } from '../services/db-listeners';
 import { patchHistoryItemFields } from '../services/history-write';

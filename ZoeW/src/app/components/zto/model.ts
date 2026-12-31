@@ -1,6 +1,6 @@
-import { originLabel } from '../../../features/barcode-origin';
-import { ZTO_LIST_PREVIEW_ROWS, ztoListSkipText, ztoListTrashLabel } from '../../../features/zto-list-sync';
-import type { ZtoListRow } from '../../../features/zto-list-sync';
+import { originLabel } from '../../../features/known-origin';
+import { ZTO_LIST_PREVIEW_ROWS, ztoListSkipText, ztoListTrashLabel } from '../../../features/zto-list-model';
+import type { ZtoListRow } from '../../../features/zto-list-model';
 import type { ZtoListGroup } from './ZtoListSyncBody';
 
 export function ztoListGroupModel(title: string, rows: ZtoListRow[], tone: string): ZtoListGroup {

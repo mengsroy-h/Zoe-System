@@ -3,7 +3,7 @@ import type { RefName } from '../app/refs';
 import { commitNow } from '../app/flush';
 import { elementSize, fieldValue, rectOfElement, setFieldValue } from '../app/refs';
 import { dataState, uiState } from '../core/state';
-import { openViewListModal } from './barcode-ops';
+import { openViewListModal } from './barcode-remove';
 import { requestPinBeforeClearHistory } from './clear-history';
 import { deleteSingleItem } from './entry-ops';
 import { requestEditExchangeRate, requestEditPhone } from './protected-edits';

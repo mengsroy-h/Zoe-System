@@ -1,4 +1,5 @@
-import { APP_LOCK_EXCUSE_SELECTOR, noteAppLockAway, relockAppAfterAway } from '../../features/app-lock';
+import { relockAppAfterAway } from '../../features/app-lock';
+import { APP_LOCK_EXCUSE_SELECTOR, noteAppLockAway } from '../../features/app-lock-screen';
 import { endAppLockExcuse, noteAppLockExcuse } from '../../services/app-lock-state';
 import { elementTarget } from '../../ui/dom-target';
 

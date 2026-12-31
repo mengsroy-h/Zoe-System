@@ -5,7 +5,7 @@ import { PICKUP_DATE_KEY_PATTERN, getServerNow } from '../core/clock';
 import { STATS_DAILY_VIEW_KEYS } from '../core/text';
 import { getFormattedClockTime, getZoneDateKey } from '../core/timezone';
 import { statsMoney, statsPositive } from '../domain/ledger';
-import { countPickedUpCustomers } from '../domain/pickup';
+import { countPickedUpCustomers } from '../domain/pickup-marks';
 import { updateDailyScheduleStats } from './daily-stats';
 import { beginPdfPrint, collectedValueIsMeasurable, collectedValueOf, exportFailureMessage, forceSheetTextCells, loadScriptOnce, pickupStatsAreMeasurable, uncollectedValueByDate } from './export';
 import { requestDailyArchive } from '../services/db-listeners';

@@ -1,4 +1,3 @@
-import { createStore } from '../core/store';
 import { firebaseState } from '../core/state';
 import { captureClockOperation, getServerNow } from '../core/clock';
 import { elapsedSince } from '../core/elapsed';
@@ -11,12 +10,11 @@ import { getZoneDateKey } from '../core/timezone';
 import { generateUniqueId } from '../domain/barcode';
 import { claimBarcodeInRegistry, isBarcodeAlreadyUsed, releaseLateBarcodeClaim } from '../domain/registry';
 import { attemptAutoLookup } from './auto-lookup';
-import { originText, saveBarcodeOrigins } from './barcode-origin';
-import { noteKnownOrigins } from './origin-probe';
+import { originText } from '../domain/origin-hold';
+import { saveBarcodeOrigins } from './barcode-origin';
 import { currentScanSource, sheetLookupConnected, ZTO_NOT_ANSWERED_TEXT, type DataSource } from './data-source';
-import { isPinFlowPending } from './config';
 import { requestPinBeforeConfig } from './pin';
-import { SCAN_COMMIT_NOT_STARTED, addOrUpdateEntry, scanVerdictAt, triggerScanAction } from './scan-action';
+import { addOrUpdateEntry, triggerScanAction } from './scan-action';
 import { playBeep } from '../services/history-write';
 import { armLateWrite, withTimeout } from '../services/network';
 import { finishPendingScan, notePendingScan, pendingScanIsCurrent, preparePendingScan, releasePendingScan, releasePendingScanAfter, retainedPendingScans, sameScanIsLive, scanEvidenceRefusalText, warnPendingScans, type PendingScanHandle } from '../services/scan-pending';
@@ -26,11 +24,17 @@ import { refreshCurrentHistoryView } from '../ui/history-refresh';
 import { askInApp } from '../ui/ask';
 import { closeModal, openModalHelper } from '../ui/modal';
 import { showToast } from '../ui/toast';
-import { getLookupApiConfig } from '../services/lookup-mode';
 import type { BackendDatabase, BackendScanCommitItem, BackendScanCommitResult } from '../services/backend-types';
 import { SCAN_MONEY_MAX, lookupMoneyOf } from '../domain/parcel-number';
 import { quietFailure, quietly } from '../core/quiet';
 import { failureOf, must } from '../core/check';
+import { noteKnownOrigins } from './known-origin';
+import { isPinFlowPending } from './pin-flow';
+import { SCAN_COMMIT_NOT_STARTED, SCAN_QUEUE_MODE, scanQueueActive, scanQueueState, scanVerdictAt } from './scan-shared';
+import type { ScanQueueRow } from './scan-shared';
+
+export { SCAN_QUEUE_MODE, scanQueueActive, scanQueueState } from './scan-shared';
+export type { ScanQueueRow, ScanQueueRowState } from './scan-shared';
 
 type SavedQueue = { shop: string; uid: string; codes: unknown[] };
 type EvidenceRefusal = { code?: unknown; reason?: unknown };
@@ -52,22 +56,9 @@ export const SCAN_QUEUE_RETRY_STEPS_MS = [7000, 20000, 45000];
 export const SCAN_QUEUE_OFFLINE_RECHECK_MS = 3000;
 export const SCAN_QUEUE_BUSY_RETRY_MS = 1000;
 
-export const SCAN_QUEUE_MODE = 'queue-import';
 const SCAN_QUEUE_UNSAVED_NOTE = '⚠️ បញ្ចូលមិនបាន — សូមចុច «បញ្ចូល» ម្ដងទៀត';
 
 export const SCAN_QUEUE_OWNERS_MAX = 8;
-
-export type ScanQueueRowState = 'wait' | 'looking' | 'found' | 'missing' | 'retry' | 'failed' | 'locked' | 'saving';
-
-export interface ScanQueueRow {
-    code: string;
-    state: ScanQueueRowState;
-    phone: string;
-    cod: number;
-    dod: number;
-    from: string;
-    note: string;
-}
 
 interface QueueEntry extends ScanQueueRow {
     key: string;
@@ -85,13 +76,6 @@ interface QueueOwner {
     shop: string;
     uid: string;
 }
-
-export const scanQueueState = createStore<{ rows: ScanQueueRow[]; importing: boolean; progress: string; locked: boolean }>('scanQueue', {
-    rows: [],
-    importing: false,
-    progress: '',
-    locked: false
-});
 
 let entries: QueueEntry[] = [];
 let savedKeys = new Set<string>();
@@ -111,11 +95,6 @@ function ownerIsLive(o: QueueOwner | null) {
     if (!o) return false;
     const now = liveOwner();
     return o.db === now.db && o.auth === now.auth && o.shop === now.shop && o.uid === now.uid;
-}
-
-export function scanQueueActive() {
-    const cfg = getLookupApiConfig();
-    return !!(cfg && cfg.enabled && cfg.url);
 }
 
 function rowView(queuedRow: QueueEntry): ScanQueueRow {

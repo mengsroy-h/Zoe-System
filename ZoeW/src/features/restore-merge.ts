@@ -2,7 +2,7 @@ import { rowOperationActive } from '../services/row-operation-lock';
 import { firebaseState } from '../core/state';
 import { canonicalBarcodeRegistryKey } from '../domain/barcode-key';
 import { barcodeEntriesOf, cloneRestoreItem, recalcItemMoneyFromBarcodes } from '../domain/barcode';
-import { pickupBarcodeKey } from '../domain/pickup';
+import { pickupBarcodeKey } from '../domain/pickup-marks';
 import { dbOp } from '../services/network';
 import type { DeletedParcelRow, ParcelBarcode, ParcelRow } from '../domain/parcel';
 

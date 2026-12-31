@@ -291,7 +291,7 @@ describe('ទ្វារចូល ៖ បើក App · ត្រឡប់មក
     });
 
     it('PIN ៖ ក្រោយដោះសោ (សោអ៊ិនគ្រីបមានហើយ)', () => {
-        const pin = src('src/features/pin.ts');
+        const pin = src('src/features/pin-unlock.ts');
         const start = pin.indexOf('export async function completePinUnlock');
         const unlock = pin.slice(start, pin.indexOf('(securityState.pinTargetAction', start));
         expect(unlock.indexOf('refreshZtoPalmSession()')).toBeGreaterThan(unlock.indexOf('securityState.lookupSecretKey = await deriveLookupSecretKey'));

@@ -1,7 +1,8 @@
 import { memoBarcodeHold } from '../domain/cleanup';
 import { elapsedSince } from '../core/elapsed';
 import { barcodeAbandonIsRipe, barcodeSignBasis } from '../domain/barcode';
-import { ZTO_STATUS_TTL_MS, loadZtoPickupStatusOnce, ztoAutoCloseEnabled, getZtoPickupVerdict, ztoVerdictCandidate } from './zto-status';
+import { ZTO_STATUS_TTL_MS, loadZtoPickupStatusOnce, getZtoPickupVerdict, ztoVerdictCandidate } from '../services/zto-verdicts';
+import { ztoAutoCloseEnabled } from './zto-switches';
 import type { ParcelRow } from '../domain/parcel';
 import type { CleanupHoldOf } from '../domain/cleanup-types';
 

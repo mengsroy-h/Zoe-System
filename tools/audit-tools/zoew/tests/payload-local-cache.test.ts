@@ -8,7 +8,7 @@ const require = createRequire(import.meta.url);
 const { modulePrograms } = require('../../audit-module-ast');
 const { localCacheWrites } = require('../../payload-local-cache.cjs');
 const root = path.resolve(import.meta.dirname, '../../../../ZoeW');
-const names = ['src/features/zto-final-marks.ts', 'src/features/zto-status.ts'];
+const names = ['src/features/zto-final-marks.ts', 'src/services/zto-verdicts.ts'];
 const originals = Object.fromEntries(names.map(name => [name, moduleView(fs.readFileSync(path.join(root, name), 'utf8'), name)]));
 function count(views: Record<string, string>) {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'payload-cache-'));

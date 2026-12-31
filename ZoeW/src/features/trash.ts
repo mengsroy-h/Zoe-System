@@ -3,29 +3,23 @@ import { buildTrashRowModel, buildTrashSummaryModel, TRASH_FILTER_META, trashGro
 import { fieldValue, setFieldValue } from '../app/refs';
 import { dataState, uiState } from '../core/state';
 import { DB_LISTENER_KEY_DELETED, latinDigits, searchText } from '../core/text';
-import { trashReasonOf } from '../domain/trash-reason';
-export { trashReasonOf } from '../domain/trash-reason';
 import { DELETED_LIST_MAX_ROWS, expandedTrashGroups } from './locker';
 import { closeModal, openModalHelper } from '../ui/modal';
-import { explainZtoRestoreBlock, trashItemMisplaced, trashItemSentOut, trashRestoreBlockOf } from './zto-final-marks';
+import { explainZtoRestoreBlock, trashRestoreBlockOf } from './zto-final-marks';
 import { phoneHasDigits, phoneQueryDigits, PHONE_QUERY_PATTERN } from '../domain/phone-match';
 import type { DeletedParcelRow, ParcelRow } from '../domain/parcel';
-import type { TrashReason } from '../domain/trash-reason';
 import type { TrashFilter, TrashGroup } from './trash-rows';
 import { emptyViewMessage } from '../services/listener-health';
 import { roundMoney } from '../core/money';
+import { trashDisplayReasonOf } from './trash-reason-text';
+
+export { trashReasonOf } from '../domain/trash-reason';
+export { trashDisplayReasonOf } from './trash-reason-text';
 
 export const TRASH_PAGE_ROWS = 20;
 
 export function trashFilterOf(value: unknown): TrashFilter {
     return value === 'deducted' || value === 'kept' ? value : '';
-}
-
-export function trashDisplayReasonOf(item: DeletedParcelRow): TrashReason {
-    const reason = trashReasonOf(item);
-    if (reason !== 'returned') return reason;
-    if (trashItemMisplaced(item)) return 'misplaced';
-    return trashItemSentOut(item) ? 'sent' : reason;
 }
 
 export function trashGroupKeyOf(item: ParcelRow, reason: string) {

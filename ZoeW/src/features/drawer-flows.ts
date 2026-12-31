@@ -1,5 +1,5 @@
 import { loginWithFirebase, logoutApp } from './auth';
-import { drawerAction } from '../ui/page-nav';
+import { drawerAction } from '../ui/drawer-state';
 import { requestPinBeforeConfig } from './pin';
 import { openLockerSettingsModal } from './locker';
 import { openLookupApiConfigModal } from './lookup-config';

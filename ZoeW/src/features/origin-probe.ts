@@ -2,122 +2,29 @@ import { firebaseState } from '../core/state';
 import { elapsedSince } from '../core/elapsed';
 import { barcodeAbandonBasis } from '../domain/barcode';
 import { canonicalBarcodeRegistryKey } from '../domain/barcode-key';
-import { itemStoredOrigin, originHoldMs, originText } from '../domain/origin-hold';
+import { itemStoredOrigin, originText } from '../domain/origin-hold';
 import { ABANDON_AGE_MS } from '../domain/time-limits';
 import { fetchWithTimeout } from '../services/network';
 import { saveBarcodeOrigins } from './barcode-origin';
-import { ztoBarcodeShapeIsValid } from './customer-table-prefetch';
-import { addZtoIdentityHeader, buildLookupRequestHeaders } from './lookup-api';
-import { lookupKeyedUrl, lookupSecretLocked } from './lookup-config';
+import { ztoBarcodeShapeIsValid } from '../services/scan-formats';
 import { ztoShopSweepHolds } from '../services/zto-shop-sweep';
-import { noteZtoPalmSessionRejected } from './zto-palm-login';
 import { lookupApiIsPalm, lookupApiIsZto, getLookupApiConfig } from '../services/lookup-mode';
-import type { BackendDatabase } from '../services/backend-types';
 import type { ParcelRow } from '../domain/parcel';
 import { quietFailure, quietly } from '../core/quiet';
+import { addZtoIdentityHeader, buildLookupRequestHeaders, lookupKeyedUrl, lookupSecretLocked } from '../services/lookup-request';
+import { noteKnownOrigins, originProbeScoped, originProbeState, trimOldest } from './known-origin';
+import { noteZtoPalmSessionRejected } from './zto-palm-session';
 
-type OriginView = Pick<ParcelRow, 'origins'> | null | undefined;
-type OldestFirst = { readonly size: number; keys(): Iterable<string>; delete(key: string): unknown };
+export { ORIGIN_KNOWN_MAX, barcodeHoldMs, barcodeOrigin, noteKnownOrigins, resetOriginProbe } from './known-origin';
 
 export const ORIGIN_PROBE_LEAD_MS = 3 * 24 * 60 * 60 * 1000;
 export const ORIGIN_PROBE_TIMEOUT_MS = 13000;
 export const ORIGIN_PROBE_RETRY_MS = 10 * 60 * 1000;
 export const ORIGIN_PROBE_TRIES_MAX = 3;
-export const ORIGIN_KNOWN_MAX = 5000;
+
 export const ORIGIN_SETTLE_MS = 15 * 60 * 1000;
 export const ORIGIN_ARRIVAL_GRACE_MS = 2 * 60 * 1000;
 export const ORIGIN_RESAVE_MS = 60 * 1000;
-
-type ProbeTry = { n: number; at: number };
-type OriginKnown = { from: string; at: number };
-type OriginSeen = { at: number; late: boolean; ripeSince: number };
-
-interface OriginProbeState {
-    db: BackendDatabase | null;
-    known: Map<string, OriginKnown>;
-    earlySweep: number;
-    earlyAt: number;
-    earlyDue: boolean;
-    settled: Set<string>;
-    tries: Map<string, ProbeTry>;
-    seen: Map<string, OriginSeen>;
-    resaved: Map<string, number>;
-    resave: { code: string; from: string }[];
-    baseline: number;
-    queue: { key: string; code: string }[];
-    queued: Set<string>;
-    running: boolean;
-}
-
-const originProbeState: OriginProbeState = {
-    db: null,
-    known: new Map(),
-    earlySweep: 0,
-    earlyAt: 0,
-    earlyDue: false,
-    settled: new Set(),
-    tries: new Map(),
-    seen: new Map(),
-    resaved: new Map(),
-    resave: [],
-    baseline: 0,
-    queue: [],
-    queued: new Set(),
-    running: false
-};
-
-export function resetOriginProbe() {
-    originProbeState.db = firebaseState.db;
-    originProbeState.known.clear();
-    originProbeState.earlySweep = 0;
-    originProbeState.earlyAt = 0;
-    originProbeState.earlyDue = false;
-    originProbeState.settled.clear();
-    originProbeState.tries.clear();
-    originProbeState.seen.clear();
-    originProbeState.resaved.clear();
-    originProbeState.resave = [];
-    originProbeState.baseline = Date.now();
-    originProbeState.queue = [];
-    originProbeState.queued.clear();
-}
-
-function trimOldest(collection: OldestFirst) {
-    for (const oldest of collection.keys()) {
-        if (collection.size <= ORIGIN_KNOWN_MAX) return;
-        collection.delete(oldest);
-    }
-}
-
-function originProbeScoped() {
-    if (originProbeState.db !== firebaseState.db) resetOriginProbe();
-    return originProbeState;
-}
-
-export function noteKnownOrigins(entries: unknown) {
-    const state = originProbeScoped();
-    const list = Array.isArray(entries) ? entries : [];
-    for (let i = 0; i < list.length; i++) {
-        const text = originText(list[i] && list[i].from);
-        const key = canonicalBarcodeRegistryKey(list[i] && list[i].code);
-        if (!text || !key) continue;
-        state.known.delete(key);
-        state.known.set(key, { from: text, at: Date.now() });
-    }
-    trimOldest(state.known);
-}
-
-export function barcodeOrigin(item: OriginView, code: unknown) {
-    const stored = itemStoredOrigin(item, code);
-    if (stored) return stored;
-    const key = canonicalBarcodeRegistryKey(code);
-    const known = key ? originProbeScoped().known.get(key) : undefined;
-    return known ? known.from : '';
-}
-
-export function barcodeHoldMs(item: OriginView, barcode: { code?: unknown } | null | undefined) {
-    return originHoldMs(barcodeOrigin(item, barcode && barcode.code));
-}
 
 export function originProbeAvailable() {
     const cfg = getLookupApiConfig();

@@ -18,7 +18,7 @@ import type { TrashConsumption } from '../domain/trash-generation';
 import type { LiveBackend } from '../services/backend-types';
 import { dailyScopeLoaded } from '../services/daily-window';
 import { forgetRestoredNotes, goneNotesOf } from '../services/day-count-note';
-import { anyDbListenerViewIsStale } from '../services/db-listeners';
+import { anyDbListenerViewIsStale } from '../services/listener-health';
 import { dbOp } from '../services/network';
 import { readRestoreServerNode } from '../services/server-node';
 import { txSameValue } from '../services/tx-outcome';

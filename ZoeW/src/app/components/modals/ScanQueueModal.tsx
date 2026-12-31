@@ -1,6 +1,7 @@
 import { useState, type ReactElement } from 'react';
-import { originLabel } from '../../../features/barcode-origin';
-import { SCAN_QUEUE_IMPORT_MAX, clearScanQueue, fillScanQueueRow, importScanQueue, openScanQueueModal, removeScanQueueRow, retryScanQueueLookups, scanQueueRowCounts, scanQueueState, unlockScanQueueLookups, type ScanQueueRow } from '../../../features/scan-queue';
+import { originLabel } from '../../../features/known-origin';
+import { SCAN_QUEUE_IMPORT_MAX, clearScanQueue, fillScanQueueRow, importScanQueue, openScanQueueModal, removeScanQueueRow, retryScanQueueLookups, scanQueueRowCounts, unlockScanQueueLookups } from '../../../features/scan-queue';
+import { scanQueueState, type ScanQueueRow } from '../../../features/scan-shared';
 import { closeModal } from '../../../ui/modal';
 import { useStoreFields } from '../../hooks/useStore';
 import { Modal } from './Modal';

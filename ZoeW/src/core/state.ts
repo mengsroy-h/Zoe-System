@@ -7,7 +7,7 @@ import type { DeletedParcelRow, ParcelRow } from '../domain/parcel';
 import type { BackendAuth, BackendConfig, BackendDatabase, BackendReference, BackendSdk } from '../services/backend-types';
 import type { CollectedDayView, LedgerBucketView, PickupDayView } from '../domain/statistics';
 import type { EntryMode } from './view-state';
-import type { CustomerRow } from '../features/customer-table';
+import type { CustomerRow } from '../features/customer-table-rows';
 import type { BarcodeListRow, CardsView, CollectedStatCard, CustomerTableView, DailyStatCard, EntryListRow, LockerBarcodeEntry, LockerGridView, LockerListView, MonthlyReportView, MoreMenuItem, PdfExportView, ScannedRemoval, ScannedRemovalOperation, SheetImportView, SheetWorkbook, ToastView, TrashSummaryModel, TrashView, ZtoBannerView, ZtoListPreview, ZtoSyncListView } from '../ui/view-types';
 import type { PhoneSuggestion } from '../domain/phone-match';
 import type { ZtoWireRow } from './zto-types';

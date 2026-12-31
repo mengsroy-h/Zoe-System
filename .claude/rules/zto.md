@@ -1,8 +1,8 @@
 ---
 paths:
   - "ZoeW/netlify/functions/**"
-  - "ZoeW/src/features/{zto-*,auto-lookup,lookup-api,lookup-config,origin-probe,barcode-origin}.ts"
-  - "ZoeW/src/services/{zto-*,lookup-mode,lookup-operation}.ts"
+  - "ZoeW/src/features/{zto-*,auto-lookup,auto-lookup-state,lookup-store,shop-bound-ui,known-origin,code128,lookup-api,lookup-config,origin-probe,barcode-origin}.ts"
+  - "ZoeW/src/services/{zto-*,lookup-mode,lookup-request,lookup-operation}.ts"
   - "ZoeW/src/platform/{zto-*}.ts"
   - "ZoeW/src/app/components/zto/**"
   - "ZoeW/src/app/components/modals/Zto*.tsx"

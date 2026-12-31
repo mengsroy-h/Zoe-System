@@ -1,32 +1,20 @@
 import { rowOperationActive } from '../services/row-operation-lock';
 import { dataState, firebaseState, ztoState } from '../core/state';
 import { itemHasRestoreMarkers } from '../domain/barcode';
-import { ORIGIN_COUNTRIES, ORIGIN_TEXT_MAX, itemStoredOrigin, originCountry, originText } from '../domain/origin-hold';
+import { originText } from '../domain/origin-hold';
 import { dbOp, dbOpStalled } from '../services/network';
-import { noteKnownOrigins } from './origin-probe';
 import type { ParcelRow } from '../domain/parcel';
 import type { CaughtFailure } from '../services/backend-types';
 import { barcodeRegistryKey } from '../domain/barcode-key';
 import { failureOf } from '../core/check';
+import { itemOriginOf, noteKnownOrigins, originLabel } from './known-origin';
+
+export { ORIGIN_COUNTRIES, ORIGIN_TEXT_MAX, originText } from '../domain/origin-hold';
+export { itemOriginOf, originLabel } from './known-origin';
 
 type OriginEntry = { code?: unknown; from?: unknown } | null | undefined;
 type OriginMap = Record<string, string>;
 type Failure = NonNullable<CaughtFailure>;
-
-export { ORIGIN_COUNTRIES, ORIGIN_TEXT_MAX, originText };
-
-export function originLabel(raw: unknown) {
-    const text = originText(raw);
-    if (!text) return { icon: '', name: '', short: '', full: '' };
-    const country = originCountry(text);
-    if (!country) return { icon: '📍', name: text, short: '📍 ' + text, full: '📍 ' + text };
-    const short = country.flag + ' ' + country.name;
-    return { icon: country.flag, name: country.name, short: short, full: short + ' · ' + text };
-}
-
-export function itemOriginOf(item: Pick<ParcelRow, 'origins'> | null | undefined, code: unknown) {
-    return itemStoredOrigin(item, code);
-}
 
 export function itemOriginSummary(item: ParcelRow | null | undefined) {
     const counts = new Map<string, number>();

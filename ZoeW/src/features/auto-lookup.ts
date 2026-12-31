@@ -1,30 +1,29 @@
 import { captureConnectionOperation } from '../services/connection-flow';
-import { activeElementIsInModal, activeElementIsTextField, fieldValue, focusField, setFieldValue } from '../app/refs';
 import { viewState } from '../core/view-state';
 import { lookupState, scanState, uiState } from '../core/state';
 import { elapsedSince } from '../core/elapsed';
-import { normalizeStoredPhone } from '../core/text';
-import { isPinFlowPending } from './config';
-import { findCustomerDataTableRow, getNestedField, rememberCustomerTableRow } from './customer-table';
-import { lookupApiIsPalm, lookupApiIsZto, safeLookupReason, scheduleCustomerTableSoonRefresh, ztoBarcodeShapeIsValid } from './customer-table-prefetch';
-import { addPalmSessionHeader, addZtoIdentityHeader, lookupApiSendsHeader, ztoIdentityRefusalIsTransient } from './lookup-api';
-import { ZTO_BRANCH_UNSET_TEXT, noteZtoPalmSessionRejected, palmRefreshHeld, palmSessionLostText, ztoBranchUnsetReason } from './zto-palm-login';
-import { getLookupApiConfig, lookupKeyedUrl, lookupSecretLocked } from './lookup-config';
+import { lookupApiIsPalm, lookupApiIsZto, safeLookupReason, getLookupApiConfig } from '../services/lookup-mode';
+import { scheduleCustomerTableSoonRefresh } from './customer-table-prefetch';
+import { ztoBarcodeShapeIsValid } from '../services/scan-formats';
 import { requestPinBeforeConfig } from './pin';
 import { confirmPhone } from './scan-action';
 import { captureLookupOperation } from '../services/lookup-operation';
 import { decryptLookupSecret } from '../services/crypto';
-import { fetchWithTimeout, lookupFailureCooldownMs, lookupFailureIsDefinitive, lookupResponseError, markLookupTimeoutNoRetry, retryAsync, retryTransientLookupResponse } from '../services/network';
+import { fetchWithTimeout, lookupFailureIsDefinitive, lookupResponseError, markLookupTimeoutNoRetry, retryAsync, retryTransientLookupResponse } from '../services/network';
+import { lookupFailureCooldownMs } from '../core/app-calls';
 import { showToast } from '../ui/toast';
-import type { RefName } from '../app/refs';
 import type { LookupConfig } from '../services/lookup-types';
 import type { LookupFailure } from '../services/network';
-import type { LookupScalar } from './customer-table';
-import { roundMoney } from '../core/money';
+import { AUTO_LOOKUP_TIMEOUT_MS, ZTO_AUTO_LOOKUP_TIMEOUT_MS, addPalmSessionHeader, addZtoIdentityHeader, lookupApiSendsHeader, lookupKeyedUrl, lookupSecretLocked, ztoIdentityRefusalIsTransient } from '../services/lookup-request';
+import { autoLookupFailureAt, autoLookupInFlight, autoLookupQueueRetries, dropAutoLookupQueueEntry, fillEmptyLookupFields, getFastLookupRow, lookupAnswersHeldWhileSaving, lookupMoneyText, setFastLookupRow, setLookupStatus } from './auto-lookup-state';
+import { findCustomerDataTableRow, getNestedField, rememberCustomerTableRow } from './customer-table-rows';
+import { isPinFlowPending } from './pin-flow';
+import { ZTO_BRANCH_UNSET_TEXT, noteZtoPalmSessionRejected, palmRefreshHeld, palmSessionLostText, ztoBranchUnsetReason } from './zto-palm-session';
+import type { LookupScalar } from './customer-table-rows';
 
-type LookupTimer = ReturnType<typeof setTimeout> | null;
-type LookupAnswer = { phone: LookupScalar; cod: LookupScalar; dod: LookupScalar };
-type LookupQueueEntry = { timer: LookupTimer; pending?: boolean; armedAt: number };
+export { AUTO_LOOKUP_TIMEOUT_MS, LOOKUP_TEST_TIMEOUT_MS, ZTO_AUTO_LOOKUP_TIMEOUT_MS, ZTO_TEST_TIMEOUT_MS } from '../services/lookup-request';
+export { LOOKUP_FAST_CACHE_MAX, LOOKUP_FAST_CACHE_TTL_MS, LOOKUP_FOCUS_GRACE_MS, LOOKUP_FOCUS_MAX_WAIT_MS, LOOKUP_MANUAL_FALLBACK_MS, armLookupFocus, autoLookupFailureAt, autoLookupInFlight, autoLookupQueueRetries, cancelPendingLookupUnlock, clearAutoLookupQueueRetries, clearLookupStatus, dropAutoLookupQueueEntry, fillEmptyLookupFields, getFastLookupRow, lookupAnswersHeldWhileSaving, lookupFastCache, lookupIsWorkingOn, setFastLookupRow, setLookupStatus, takeHeldLookupAnswer } from './auto-lookup-state';
+
 type FillConfig = LookupConfig & { autoSubmit?: boolean };
 
 export const AUTO_LOOKUP_FAIL_COOLDOWN_MS = 30 * 1000;
@@ -33,62 +32,13 @@ export const AUTO_LOOKUP_TRANSIENT_COOLDOWN_MS = 6 * 1000;
 
 export const AUTO_LOOKUP_FAILURE_MAX = 100;
 
-export const LOOKUP_FOCUS_GRACE_MS = 250;
-
-export const LOOKUP_MANUAL_FALLBACK_MS = 1800;
-
-export const LOOKUP_FOCUS_MAX_WAIT_MS = 15000;
-
 export const AUTO_LOOKUP_MAX_IN_FLIGHT = 2;
 
 export const AUTO_LOOKUP_QUEUE_RETRY_MS = 400;
 
 export const AUTO_LOOKUP_QUEUE_MAX_WAIT_MS = 20000;
 
-export const AUTO_LOOKUP_TIMEOUT_MS = 16000;
-
-export const ZTO_AUTO_LOOKUP_TIMEOUT_MS = 13000;
-
-export const LOOKUP_TEST_TIMEOUT_MS = 20000;
-
-export const ZTO_TEST_TIMEOUT_MS = 11000;
-
-export const LOOKUP_FAST_CACHE_TTL_MS = 10 * 60 * 1000;
-
-export const LOOKUP_FAST_CACHE_MAX = 300;
-
 export const ZTO_BARCODE_SHAPE_TEXT = '⚠️ Barcode នេះមិនមែនទម្រង់ ZTO — សូមបញ្ចូលព័ត៌មានដោយដៃ';
-
-export const autoLookupInFlight = new Map<string, object>();
-
-export const autoLookupFailureAt = new Map<string, number | { at: number; ms: number }>();
-
-export const autoLookupQueueRetries = new Map<string, LookupQueueEntry>();
-
-export const lookupFastCache = new Map<string, { storedAt: number; row: LookupAnswer }>();
-
-export const lookupAnswersHeldWhileSaving = new Map<string, LookupAnswer>();
-
-export function takeHeldLookupAnswer(barcode: string) {
-    const key = String(barcode || '').trim().toUpperCase();
-    const held = lookupAnswersHeldWhileSaving.get(key) || null;
-    lookupAnswersHeldWhileSaving.delete(key);
-    return held;
-}
-
-export function clearAutoLookupQueueRetries() {
-    autoLookupQueueRetries.forEach((queued) => {
-        if (queued && queued.timer) clearTimeout(queued.timer);
-    });
-    autoLookupQueueRetries.clear();
-}
-
-export function dropAutoLookupQueueEntry(key: string) {
-    const queued = autoLookupQueueRetries.get(key);
-    if (!queued) return;
-    if (queued.timer) clearTimeout(queued.timer);
-    autoLookupQueueRetries.delete(key);
-}
 
 export function scheduleAutoLookupQueueRetry(barcode: string) {
     const key = String(barcode || '').trim().toUpperCase();
@@ -130,80 +80,6 @@ export function pumpAutoLookupQueue() {
     attemptAutoLookup(barcode);
 }
 
-export function clearLookupStatus() {
-    viewState.lookupStatus = { kind: '', text: '' };
-    lookupAnswersHeldWhileSaving.clear();
-}
-
-export function setLookupStatus(barcode: string, kind: string, text: string) {
-    if (barcode && (scanState.pendingBarcode !== barcode || !uiState.isModalOpen)) return false;
-    const classes: Record<string, string> = {
-        loading: 'lookup-status-loading',
-        success: 'lookup-status-success',
-        warn: 'lookup-status-warn',
-        error: 'lookup-status-error',
-        offline: 'lookup-status-offline',
-        cache: 'lookup-status-cache'
-    };
-    viewState.lookupStatus = { kind: classes[kind] || 'lookup-status-warn', text: String(text || '') };
-    return true;
-}
-
-export function getFastLookupRow(barcode: string, cfg: LookupConfig) {
-    if (!cfg.fastMode) return null;
-    const key = String(barcode || '').trim().toUpperCase();
-    const entry = lookupFastCache.get(key);
-    if (!entry) return null;
-    if (elapsedSince(entry.storedAt) >= LOOKUP_FAST_CACHE_TTL_MS) {
-        lookupFastCache.delete(key);
-        return null;
-    }
-    lookupFastCache.delete(key);
-    lookupFastCache.set(key, entry);
-    return entry.row;
-}
-
-export function setFastLookupRow(barcode: string, phone: LookupScalar, cod: LookupScalar, dod: LookupScalar, cfg: Pick<LookupConfig, 'fastMode'>) {
-    if (!cfg.fastMode) return;
-    const key = String(barcode || '').trim().toUpperCase();
-    if (!key) return;
-    lookupFastCache.delete(key);
-    lookupFastCache.set(key, {
-        storedAt: Date.now(),
-        row: { phone: phone, cod: cod, dod: dod }
-    });
-    while (lookupFastCache.size > LOOKUP_FAST_CACHE_MAX) {
-        lookupFastCache.delete(lookupFastCache.keys().next().value as string);
-    }
-}
-
-export function fillEmptyLookupFields(phoneVal: LookupScalar, codVal: LookupScalar, dodVal: LookupScalar) {
-    let filledAny = false;
-    let phoneWasAutoFilled = false;
-
-    if (phoneVal && !fieldValue('modalPhoneInput')) {
-        setFieldValue('modalPhoneInput', normalizeStoredPhone(phoneVal));
-        filledAny = true;
-        phoneWasAutoFilled = true;
-    }
-
-    if (codVal !== null && codVal !== undefined && !isNaN(parseFloat(codVal)) && !fieldValue('modalCodInput')) {
-        setFieldValue('modalCodInput', String(parseFloat(codVal)));
-        filledAny = true;
-    }
-
-    if (dodVal !== null && dodVal !== undefined && !isNaN(parseFloat(dodVal)) && !fieldValue('modalDodInput')) {
-        setFieldValue('modalDodInput', String(parseFloat(dodVal)));
-        filledAny = true;
-    }
-    return { filledAny, phoneWasAutoFilled };
-}
-
-function lookupMoneyText(value: LookupScalar) {
-    const n = parseFloat(value);
-    return Number.isFinite(n) ? String(roundMoney(n)) : '—';
-}
-
 export function applyLookupFillToModal(barcode: string, phoneVal: LookupScalar, codVal: LookupScalar, dodVal: LookupScalar, cfg: FillConfig) {
     if (scanState.pendingBarcode !== barcode || !uiState.isModalOpen) return false;
     if (viewState.phoneModalBusy) {
@@ -236,66 +112,6 @@ export function retryPendingLookupAfterUnlock() {
         return;
     }
     Promise.resolve(attemptAutoLookup(barcode)).then(resolve, resolve);
-}
-
-export function cancelPendingLookupUnlock() {
-    const resolve = lookupState.pendingLookupUnlockResolve;
-    lookupState.pendingLookupUnlockBarcode = '';
-    lookupState.pendingLookupUnlockResolve = null;
-    lookupState.lookupLockedNoticeShown = false;
-    if (resolve) resolve();
-}
-
-export function lookupIsWorkingOn(barcode: string) {
-    const key = String(barcode || '').trim().toUpperCase();
-    if (!key) return false;
-    if (autoLookupInFlight.has(key)) return true;
-    if (autoLookupQueueRetries.has(key)) return true;
-    return String(lookupState.pendingLookupUnlockBarcode || '').trim().toUpperCase() === key;
-}
-
-export function armLookupFocus(phoneInputName: RefName, barcode: string, lookupPromise: unknown) {
-    let focused = false;
-    let fallbackTimer: LookupTimer = null;
-    let waitingForPin = false;
-    const armedAt = Date.now();
-    const lookupStillWorking = () => elapsedSince(armedAt) < LOOKUP_FOCUS_MAX_WAIT_MS && lookupIsWorkingOn(barcode);
-    const focusIfEmpty = () => {
-        if (focused || isPinFlowPending()) return;
-        if (!uiState.isModalOpen || scanState.pendingBarcode !== barcode) return;
-        if (!phoneInputName || fieldValue(phoneInputName)) return;
-        if (scanState.phoneModalTyped || (activeElementIsTextField() && activeElementIsInModal())) return;
-        focused = true;
-        focusField(phoneInputName);
-    };
-    const armFallback = (ms: number) => {
-        if (fallbackTimer !== null) clearTimeout(fallbackTimer);
-        fallbackTimer = setTimeout(runFallback, ms);
-    };
-    const runFallback = () => {
-        fallbackTimer = null;
-        if (focused) return;
-        if (!uiState.isModalOpen || scanState.pendingBarcode !== barcode) return;
-        if (isPinFlowPending()) {
-            waitingForPin = true;
-            armFallback(LOOKUP_FOCUS_GRACE_MS);
-            return;
-        }
-        if (waitingForPin) {
-            waitingForPin = false;
-            armFallback(LOOKUP_MANUAL_FALLBACK_MS);
-            return;
-        }
-        if (lookupStillWorking()) {
-            armFallback(LOOKUP_FOCUS_GRACE_MS);
-            return;
-        }
-        focusIfEmpty();
-    };
-    armFallback(isPinFlowPending() ? LOOKUP_FOCUS_GRACE_MS : LOOKUP_MANUAL_FALLBACK_MS);
-    return Promise.resolve(lookupPromise).finally(() => {
-        armFallback(LOOKUP_FOCUS_GRACE_MS);
-    });
 }
 
 export interface LookupSink {

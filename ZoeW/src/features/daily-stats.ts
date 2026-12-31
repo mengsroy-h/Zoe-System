@@ -2,7 +2,7 @@ import { fieldValue, setFieldValue } from '../app/refs';
 import { viewState } from '../core/view-state';
 import { dataState, uiState } from '../core/state';
 import { DB_LISTENER_KEY_DAILY_PICKUP, DB_LISTENER_KEY_DAILY_REVENUE, DB_LISTENER_KEY_HISTORY } from '../core/text';
-import { countPickedUpCustomers, getPickupPhoneKey } from '../domain/pickup';
+import { countPickedUpCustomers, getPickupPhoneKey } from '../domain/pickup-marks';
 import { scanConfirmedBarcodes } from '../domain/scan-protocol';
 import { parseParcelNumber } from '../domain/parcel-number';
 import { priceValueUnproven } from '../services/row-operation-lock';

@@ -148,7 +148,7 @@ function tabFor(app, shared, suffix) {
     // ⛔ ប្លុកមកពីម៉ូឌុលផ្ទាល់ ៖ លំដាប់ម៉ូឌុលក្នុង `app.js` ប្តូរពេល import ប្តូរ ➜ មិនកាត់ពីម៉ូឌុលមួយទៅមួយទៀត
     const views = JSON.parse(fs.readFileSync(path.join(APP_ROOT, app, 'audit-module-views.json'), 'utf8'));
     const [node, claims, restore] = ['src/services/server-node.ts', 'src/domain/restore-claim.ts', 'src/features/restore.ts'].map((name) => views[name] || '');
-    const parts = ['src/features/restore-merge.ts', 'src/features/restore-ledger.ts'].map((name) => views[name] || '');
+    const parts = ['restore-standing', 'restore-merge', 'restore-ledger', 'restore-claims'].map((name) => views['src/features/' + name + '.ts'] || '');
     const end = restore.indexOf('    async function executeRestoreItem()');
     if (!node || parts.includes('') || !claims.includes('    const RESTORE_CLAIM_LEASE_MS =') || end === -1) throw new Error(app + ': restore helper block not found');
     // ⛔ ពិដានការហៅ Firebase (db-stall-guard) ស្ថិត **ក្រៅ** ប្លុកនេះ ➜

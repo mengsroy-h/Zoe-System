@@ -1,17 +1,17 @@
 import { fieldHasBadInput, fieldValue, focusField, focusFieldSoon, setFieldValue } from '../app/refs';
 import { viewState } from '../core/view-state';
-import { dataState, firebaseState, scanState, uiState } from '../core/state';
+import { firebaseState, scanState, uiState } from '../core/state';
 import { sessionUserActionAllowed } from '../core/session-verification';
 import { appLocalStore, safeStoreSet } from '../core/storage';
 import { latinDigits, normalizeStoredPhone } from '../core/text';
 import { safeFocusScanner } from '../core/timezone';
-import { generateUniqueId, recalcItemMoneyFromBarcodes } from '../domain/barcode';
+import { generateUniqueId } from '../domain/barcode';
 import { claimBarcodeInRegistry, isBarcodeAlreadyUsed, releaseLateBarcodeClaim } from '../domain/registry';
-import { armLookupFocus, attemptAutoLookup, clearLookupStatus, fillEmptyLookupFields, lookupAnswersHeldWhileSaving, takeHeldLookupAnswer } from './auto-lookup';
+import { attemptAutoLookup } from './auto-lookup';
 import { handleLockerScan } from './locker-assign';
 import { handleRemoveScan } from './scan-remove';
 import { showScannedPhone } from './phone-view';
-import { SCAN_QUEUE_MODE, enqueueScannedBarcode, returnCancelledScan, scanQueueActive } from './scan-queue';
+import { enqueueScannedBarcode, returnCancelledScan } from './scan-queue';
 import { updateRecentPhonesList } from '../services/db-listeners';
 import { playBeep } from '../services/history-write';
 import { withTimeout } from '../services/network';
@@ -25,13 +25,17 @@ import { rejectScanAndRefocus } from '../ui/modal-stack';
 import { showToast } from '../ui/toast';
 import { currentScanSource, sheetLookupConnected, ztoLookupConnected } from './data-source';
 import { getLookupApiConfig } from '../services/lookup-mode';
-import type { BackendScanCommitItemResult, BackendScanCommitResult, CaughtFailure } from '../services/backend-types';
+import type { CaughtFailure } from '../services/backend-types';
 import { SCAN_MONEY_MAX } from '../domain/parcel-number';
 import { warmZtoLookupProxyNow } from '../core/app-calls';
 import type { ScanConfirmationOutcome, ScanReport, ManualScanFill } from '../core/scan-report';
 import { quietFailure, quietly } from '../core/quiet';
 import { must, fieldsOf } from '../core/check';
 import { roundMoney } from '../core/money';
+import { armLookupFocus, clearLookupStatus, fillEmptyLookupFields, lookupAnswersHeldWhileSaving, takeHeldLookupAnswer } from './auto-lookup-state';
+import { SCAN_COMMIT_NOT_STARTED, SCAN_QUEUE_MODE, scanQueueActive, scanVerdictAt } from './scan-shared';
+
+export { SCAN_COMMIT_NOT_STARTED, dropOptimisticBarcode, scanVerdictAt } from './scan-shared';
 
 type HeldAnswer = ReturnType<typeof takeHeldLookupAnswer>;
 type ScanFailure = CaughtFailure & { scanSettlement?: Promise<unknown> | null };
@@ -50,12 +54,6 @@ type ServerSave = {
     released: boolean;
     outcome: ScanConfirmationOutcome;
 };
-
-export const SCAN_COMMIT_NOT_STARTED = new Set(['busy', 'held', 'failed', 'duplicate_in_batch']);
-
-export function scanVerdictAt(answer: BackendScanCommitResult, index: number): BackendScanCommitItemResult {
-    return answer.results[index] ?? { opId: null, status: 'in_progress' };
-}
 
 type ServerScanOutcome = 'saved' | 'taken' | 'refused' | 'held' | 'pending' | null;
 
@@ -176,21 +174,6 @@ export function triggerScanAction(barcode: unknown, report?: ScanReport, manual?
 
 export function notePhoneModalInput() {
     if (scanState.pendingBarcode) scanState.phoneModalTyped = true;
-}
-
-export function dropOptimisticBarcode(code: string | null | undefined) {
-    if (!code) return;
-    for (let i = dataState.scanHistory.length - 1; i >= 0; i--) {
-        const item = dataState.scanHistory[i];
-        if (!item || !Array.isArray(item.barcodes)) continue;
-        const at = item.barcodes.findIndex((b) => b && b.code === code);
-        if (at === -1) continue;
-        item.barcodes.splice(at, 1);
-        if (!item.barcodes.length) { dataState.scanHistory.splice(i, 1); return; }
-        item.count = item.barcodes.length;
-        recalcItemMoneyFromBarcodes(item);
-        return;
-    }
 }
 
 function heldLookupMoneyOf(value: unknown) {

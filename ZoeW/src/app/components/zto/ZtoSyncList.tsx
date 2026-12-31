@@ -2,7 +2,7 @@ import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { ztoState } from '../../../core/state';
 import { useStoreFields } from '../../hooks/useStore';
 import { Code128Svg } from './Code128Svg';
-import { code128Bars } from '../../../features/zto-status';
+import { code128Bars } from '../../../features/code128';
 
 export interface ZtoSyncEntry { code: string; phone: string; locker: string }
 export interface ZtoSyncListView { empty: string | null; entries: ZtoSyncEntry[] }

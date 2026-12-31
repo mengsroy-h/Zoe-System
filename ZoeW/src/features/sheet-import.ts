@@ -1,5 +1,5 @@
 import { sheetImportStrictMoney, sheetImportMoneyDecimalMark, validateSheetImportDelimitedBytes } from './sheet-import-validation';
-import { uiState } from '../core/state';
+import { uiState, firebaseState, lookupState, sheetImportState } from '../core/state';
 import { emptySheetImportView, type SheetImportView, type SheetTone } from './sheet-import-view';
 function patchSheetImportView(patch: Partial<SheetImportView>) {
     uiState.sheetImportView = Object.assign({}, uiState.sheetImportView || emptySheetImportView(), patch);
@@ -11,17 +11,17 @@ function sheetImportViewNow(): SheetImportView {
 
 import { fieldValue, openFilePicker, setFieldValue } from '../app/refs';
 import { viewState } from '../core/view-state';
-import { firebaseState, lookupState, sheetImportState } from '../core/state';
 import { appLocalStore, safeStoreSet } from '../core/storage';
 import { SHEET_IMPORT_STORE_KEY } from '../core/storage-keys';
 import { shopScope } from '../core/shop-scope';
-import { clearCustomerDataTableCache, seedCustomerTableFromImport } from './customer-table';
+import { seedCustomerTableFromImport } from './customer-table';
+import { clearCustomerDataTableCache } from './customer-table-rows';
 import { scheduleCustomerTableSoonRefresh } from './customer-table-prefetch';
 import { loadScriptOnce } from './export';
 import { requestPinBeforeConfig } from './pin';
 import { askInApp } from '../ui/ask';
 import { closeModal, openModalHelper } from '../ui/modal';
-import { drawerAction } from '../ui/page-nav';
+import { drawerAction } from '../ui/drawer-state';
 import { showToast } from '../ui/toast';
 import { sheetImportCellToText } from './sheet-cells';
 import { deriveSheetImportKey } from './sheet-key';

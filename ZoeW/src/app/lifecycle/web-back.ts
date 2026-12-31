@@ -4,7 +4,7 @@ import { firebaseState, securityState, uiState } from '../../core/state';
 import { isDesktopUaTouchDevice } from '../../core/timezone';
 import { viewState } from '../../core/view-state';
 import { isNativeAndroid } from '../../platform/native';
-import { isSideDrawerOpen } from '../../ui/page-nav';
+import { isSideDrawerOpen } from '../../ui/drawer-state';
 import { closeTopmostLayer, topmostModal } from './layers';
 import type { LifecycleScope } from '../../platform/lifecycle-scope';
 import { quietFailure } from '../../core/quiet';

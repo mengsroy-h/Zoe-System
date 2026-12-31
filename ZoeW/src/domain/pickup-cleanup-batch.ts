@@ -7,7 +7,7 @@ import { shopScopePending } from '../core/shop-scope';
 import { barcodeCloseIsRipe, itemHasRestoreMarkers, normalizeBarcodesOf } from './barcode';
 import { collectedDayOfStamp, collectedMarkValueOf, collectedRetentionCutoffKey, collectedSettleHeld } from './collected';
 import type { ParcelBarcode, ParcelRow } from './parcel';
-import { pickupBarcodeKey } from './pickup';
+import { pickupBarcodeKey } from './pickup-marks';
 import type { CollectedDayView } from './statistics';
 import { trashClaimHeldByOther } from './trash-claim';
 import { claimAndCleanupItem } from './cleanup';

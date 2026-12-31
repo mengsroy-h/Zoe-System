@@ -18,17 +18,32 @@ import { describe, expect, it } from 'vitest';
 const APP = path.resolve(__dirname, '../../../../ZoeW');
 
 const LOCK: Record<string, string> = {
-    'src/features/zto-palm-login.ts': 'c12e27a3fc03773e447b94158beeeb7fbd8198cba2ab0be9f7d86cfa184c4fe2',
+    'src/features/zto-palm-login.ts': 'fa578d8085614cc57b31c5aca88832c245a957583ae86fb0dc0b931f15292250',
     'netlify/functions/_shared/zto-palm.js': '31cb5a069740439284e91730a85a58397fd6374f3a75eeff3ef308ac5722dc32',
     'netlify/functions/_shared/zto-order-detail-core.cjs': '66aad0900df862fa96b93e848f9bc0086b17b5d32901a8ffc2c4a6c145d49985',
     'netlify/functions/zto-order-detail.mjs': '4d04fb7f59cecf411b3c2d697e0d8f568a3f666191271ff9996b60f175a99bca',
-    'src/features/zto-list-sync.ts': '2f9a8a14840149a475870d9002490acb58bceeea79fbaf83a7e8a52a5bfc37f3',
-    'src/features/zto-status.ts': '8fcc70a090285770d5729099cbe34a68d94a3127a11bf4abdb2e02090ac492f3',
+    'src/features/zto-list-sync.ts': '4e759e94c24c6656b147d1fd5cb65c7f5c4ad7479f943b458e100026f1f0b01b',
+    'src/features/zto-status.ts': '33eda90ce593324e9b66e3dd30048565f9533ff3b2419a0b5fe83e6167abefaf',
+    'src/features/zto-palm-session.ts': 'c072d3df322fecfa31fa649b23f7f17d6bdba0e106616e7665e388c8b4ace13c',
+    'src/features/zto-list-model.ts': '816f90f48a812201b07c05a337249a26f6f8765e35895d973822475657eb537d',
+    'src/features/zto-list-fetch.ts': '0ecb702cb9ff53baa3b3e66541b0c8867736173404c4a41a2eae4c172957e330',
+    'src/features/zto-list-import.ts': 'fe2ae7e6f5e62c8950c7d2bd5b2d9667cdc566be4fb6e15b3a7ef239fbe93d3a',
+    'src/features/zto-palm-pull.ts': '077408a3a274627610c0e278f8d21082c74ec3c684f55dbc2ae17786202e0da8',
+    'src/features/zto-status-queue.ts': '02cfebc4f10180bfe38ed165a9f679f60e304e6d2b24b48d8129a3032ec232a8',
+    'src/features/zto-signed-sweep.ts': '32871cffefe8378c760f33fa1c0b1fd0f2be9ba60c6ff4bda71bbaa7ef1a11f2',
+    'src/features/zto-status-reset.ts': 'dad8fe024203270f88edf86e9c91a0c5e966e0261f38835ec97c5d659d0d865e',
+    'src/features/zto-sync-bar.ts': 'e00425cbe380c4215185c3b4cc2011a04948dec0a020e26e946c019c672f26f2',
+    'src/features/zto-switches.ts': '014aeb4c37355ef0f262bdd8ef42419ac25157482e04d1ce0ca3c40a1ecf7028',
+    'src/features/code128.ts': '3f952243ecb42cd009d6022adbef1c4f59a8a9e0d84bdece70b3e9990d9259a9',
+    'src/features/auto-lookup-state.ts': '64e4bc1b325f3e25e13a9b17e82869cb3a95e4e1203548c35f05a9db042bc9d3',
+    'src/features/customer-table-timing.ts': 'dbb578c7b01c63d46a9d6ad507180b0da604e64855b9a83ed8d42f57784bb42e',
+    'src/services/zto-verdicts.ts': '1172530d95e4e2b9efc6168570a8a1ba22a604131db6507ae7ffc722d2af10ce',
+    'src/services/lookup-request.ts': '0188b6176c1d4bca3b71b7503917b3195369e4e5247fd714dab0876cfe816ef8',
     'src/services/zto-shop-sweep.ts': 'de2b952aae67e1e7353eaffe9e1e91d9dc1c29d00d7e6f9d6956dd21032b3537',
     'src/services/zto-sweep-lane.ts': 'dc0163b036a24dd2b3ec895d483f61c92f2bd7e8bec007cae133cdbca1c8c084',
-    'src/features/auto-lookup.ts': '34e9b430d861d2f3180a3eb50ee0b846f157ab8c17bcb376a03be077cce8cff9',
-    'src/features/lookup-api.ts': '70582aa61e6257441ef60cc3157874fd4f9e723c0c23361204eafff005fe3792',
-    'src/app/components/zto/model.ts': 'ad221b09179f6363538acc9c04b800fffe17e2807da481bd7244b65caeb05df4',
+    'src/features/auto-lookup.ts': '1c541386b5925f0b26e2f03435e3dcb23491f5fb95dceec58d51edfa5d04bd35',
+    'src/features/lookup-api.ts': 'ca917e6872d1acb2e02ca7e66e333dae4e59906ca1f3164a91912c907385bff6',
+    'src/app/components/zto/model.ts': 'a04293e2b2f8c787dbe76460de6f7c614c4e113f9bd6261790be0c09c097b353',
     'src/app/components/zto/ZtoListSyncBody.tsx': '536788294eb906579ae4a37b0f2956cba6f577690556c2de91e63704c847050e',
     'src/app/components/modals/ZtoListSyncModal.tsx': 'c9d3c9bc49ac2d133ffefed161039040563994d4c0190a634e7bdb44cb2eb08e'
 };
@@ -57,7 +72,7 @@ describe('⛔ សោ ZTO ៖ ឯកសារដែលផ្ទៀងផ្ទា
     }
 
     it('ទិសផ្ទុយ ៖ ការកែមួយតួអក្សរប្តូរស្នាមម្រាមដៃ (សោវាស់ការប្រែពិត)', () => {
-        const rel = 'src/features/zto-status.ts';
+        const rel = 'src/features/zto-signed-sweep.ts';
         const text = readFileSync(path.join(APP, rel), 'utf8').replace(/\r\n?/g, '\n');
         const mutated = createHash('sha256').update(text.replace('ZTO_STATUS_SWEEP_BATCH = 10', 'ZTO_STATUS_SWEEP_BATCH = 11')).digest('hex');
         expect(text).toContain('ZTO_STATUS_SWEEP_BATCH = 10');

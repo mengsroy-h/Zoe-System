@@ -1,7 +1,7 @@
 import type { DeletedParcelRow, ParcelBarcode, ParcelRow } from '../domain/parcel';
 import { dataState } from '../core/state';
 import { TRASH_REASON_META } from '../domain/trash-reason';
-import { trashRestoreHalf, trashRowBusy } from './restore';
+import { trashRestoreHalf, trashRowBusy } from './restore-standing';
 import { trashRestoreBlockOf, trashZtoTerminalDecision } from './zto-final-marks';
 import { barcodeEntriesOf, barcodeReturnBasis, barcodeZtoSigned } from '../domain/barcode';
 import type { TrashReason } from '../domain/trash-reason';

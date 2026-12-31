@@ -32,7 +32,7 @@ const SRC = APP + '/src/';
 const MAX_LINES = 200;
 const RELEASE_LINES = 150;
 const UPPER_LAYER = /^(app|features|ui)\//;
-const START = { domain: { files: 0, imports: 0, names: 0 }, services: { files: 1, imports: 5, names: 9 }, functions: 21 };
+const START = { domain: { files: 0, imports: 0, names: 0 }, services: { files: 1, imports: 3, names: 5 }, functions: 21 };
 
 type Allowed = Record<string, { names: string[]; why: string }>;
 
@@ -42,12 +42,10 @@ const SERVICES_UPWARD: Record<string, Allowed> = {
     'services/palm-sign-transport.ts': {
         'features/barcode-ops.ts': { names: ['applyBarcodeCloseChange'], why: 'Sign បានភស្តុតាង ➜ បិទ barcode តាមផ្លូវលុយដដែលនឹងការបិទដោយដៃ' },
         'features/device-info.ts': { names: ['deviceCloserKey'], why: 'ឈ្មោះឧបករណ៍ដែលបិទ ត្រូវដូចគ្នានឹងការបិទដោយដៃ' },
-        'features/lookup-api.ts': { names: ['addZtoIdentityHeader', 'buildLookupRequestHeaders'], why: 'header របស់សំណើ ZTO នៅក្នុងឯកសារជាប់សោ (`zto-lock`)' },
-        'features/zto-palm-login.ts': {
+        'features/zto-palm-session.ts': {
             names: ['ZTO_BRANCH_UNSET_TEXT', 'palmRefreshHeld', 'ztoBranchUnsetReason'],
             why: 'ស្ថានភាពចូល Palm នៅក្នុងឯកសារជាប់សោ (`zto-lock`)'
-        },
-        'features/zto-status.ts': { names: ['setZtoPickupVerdict', 'ztoSignedTimeMillis'], why: 'សាលក្រម ZTO នៅក្នុងឯកសារជាប់សោ (`zto-lock`)' }
+        }
     }
 };
 
@@ -57,12 +55,12 @@ const CORE_TYPES: Record<string, string[]> = {
     'core/backend-scope.ts': ['services/backend-types.ts'],
     'core/local-logout-intent.ts': ['services/backend-types.ts'],
     'core/shop-scope.ts': ['services/backend-types.ts'],
-    'core/state.ts': ['domain/parcel.ts', 'domain/phone-match.ts', 'domain/statistics.ts', 'features/customer-table.ts', 'services/backend-types.ts', 'ui/view-types.ts'],
+    'core/state.ts': ['domain/parcel.ts', 'domain/phone-match.ts', 'domain/statistics.ts', 'features/customer-table-rows.ts', 'services/backend-types.ts', 'ui/view-types.ts'],
     'core/view-state.ts': ['ui/view-types.ts']
 };
-const LOOPS = [42, 4, 4, 3, 2, 2, 2];
+const LOOPS = [5, 4, 4, 4, 3, 2, 2, 2, 2, 2];
 
-const CASTS: Record<string, number> = { app: 64, core: 19, domain: 52, features: 242, platform: 13, services: 212, sw: 3, ui: 3 };
+const CASTS: Record<string, number> = { app: 64, core: 19, domain: 52, features: 240, platform: 13, services: 214, sw: 3, ui: 3 };
 
 const LAYERS: Record<string, Record<string, Allowed>> = { domain: DOMAIN_UPWARD, services: SERVICES_UPWARD };
 
@@ -75,8 +73,8 @@ const OLD_LONG: Record<string, string> = {
     'features/barcode-ops.ts › applyBarcodeCloseChange': 'បិទ/បើក barcode មួយ',
     'features/entry-ops.ts › toggleCloseStatus': 'បិទ/បើកកញ្ចប់ទាំងមូល',
     'features/scan-queue.ts › importScanQueue': 'បញ្ចូលជួរស្កេន',
-    'features/zto-list-sync.ts › fetchZtoPalmListAllPages': 'តំបន់ ZTO ចាក់សោ (`zto-lock`)',
-    'features/zto-list-sync.ts › importZtoListRows': 'តំបន់ ZTO ចាក់សោ (`zto-lock`)',
+    'features/zto-palm-pull.ts › fetchZtoPalmListAllPages': 'តំបន់ ZTO ចាក់សោ (`zto-lock`)',
+    'features/zto-list-import.ts › importZtoListRows': 'តំបន់ ZTO ចាក់សោ (`zto-lock`)',
     'features/zto-status.ts › runZtoStatusSweep': 'តំបន់ ZTO ចាក់សោ (`zto-lock`)',
     'services/native-write-recovery.ts › createNativeWriteRecovery': 'closure នៃ journal សង្គ្រោះ Firebase',
     'services/supabase-transaction.ts › runTransaction': 'transaction របស់ Supabase',

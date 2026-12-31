@@ -7,7 +7,6 @@ import { DB_LISTENER_KEY_DELETED, DB_LISTENER_KEY_HISTORY } from '../core/text';
 import { safeFocusScanner } from '../core/timezone';
 import { ensureBarcodeArrayForItem } from '../domain/barcode';
 import { collectItemBarcodes } from '../domain/registry';
-import { removeSingleBarcode } from './barcode-ops';
 import { isValidLockerName, openLockerPicker, updateActiveLockerLabel } from './locker';
 import { playBeep } from '../services/history-write';
 import { LOCK_STALL_RELEASE_MS, settleLockWithin } from '../services/network';
@@ -18,6 +17,10 @@ import type { ParcelBarcode, ParcelRow } from '../domain/parcel';
 import { lockerCodeKey, buildLockerBarcodeIndex } from '../domain/locker-index';
 import { dbListenerViewIsStale } from '../services/listener-health';
 import { must } from '../core/check';
+import { removeSingleBarcode } from './barcode-remove';
+import { clearScannedRemovalInFlight, refreshRemoveScanBanner } from './scan-shared';
+
+export { clearScannedRemovalInFlight, refreshRemoveScanBanner } from './scan-shared';
 
 type RemovalTarget = { itemId: string; barcodeCode: string; item: ParcelRow; barcode: ParcelBarcode };
 
@@ -42,22 +45,6 @@ export function setScannedRemovalText(id: ScanRemoveTextId, value: unknown) {
     viewState.scanRemoveTexts = Object.assign({}, viewState.scanRemoveTexts, {
         [id]: String(value === null || value === undefined || value === '' ? '—' : value)
     });
-}
-
-export function refreshRemoveScanBanner() {
-    viewState.removeScanDetail = uiState.scanRemoveInFlight
-        ? `កំពុងដក Barcode ${uiState.scanRemoveInFlight.barcodeCode}… សូមកុំស្កេនស្ទួន។`
-        : 'ស្កេន Barcode ហើយផ្ទៀងផ្ទាត់ព័ត៌មានមុនដក។';
-}
-
-export function clearScannedRemovalInFlight(itemId: string, barcodeCode: string, operationToken: object) {
-    if (!uiState.scanRemoveInFlight) return;
-    if (operationToken && uiState.scanRemoveInFlight.operationToken !== operationToken) return;
-    if (itemId && uiState.scanRemoveInFlight.itemId !== itemId) return;
-    if (barcodeCode && uiState.scanRemoveInFlight.barcodeCode !== barcodeCode) return;
-    uiState.scanRemoveInFlight = null;
-    refreshRemoveScanBanner();
-    safeFocusScanner();
 }
 
 export function fillScannedRemovalPreview(target: RemovalTarget) {

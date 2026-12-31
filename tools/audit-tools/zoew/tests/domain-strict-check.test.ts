@@ -32,7 +32,7 @@ describe('domain-strict-check', { timeout: 60000 }, () => {
 
     it.each([
         ['parameter គ្មាន type', swap('domain/origin-hold', 'originText(raw: unknown)', 'originText(raw)'), 'TS7006'],
-        ['អានតម្លៃដែលអាច null', swap('domain/unproven-write', "op?.k === 'cas'", "op.k === 'cas'"), 'TS18047'],
+        ['អានតម្លៃដែលអាច null', swap('domain/unproven-write', "op?.k === 'cas'", "op.k === 'cas'"), 'TS18049'],
         ['អាន catch ដោយមិនពិនិត្យ', swap('domain/pickup-cleanup-batch', 'failureOf(error).txOutcome', 'error.txOutcome'), 'TS2339'],
         ['លាក់ដោយ any', swap('domain/trash-reason', 'trashReasonDeducted(item: TrashReasonSource)', 'trashReasonDeducted(item: any)'), 'any 1 (អនុញ្ញាត 0)'],
         ['លាក់ដោយ !', swap('domain/unproven-write', "op?.k === 'cas'", "op!.k === 'cas'"), 'non-null'],

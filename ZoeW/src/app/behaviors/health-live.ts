@@ -7,7 +7,8 @@ import { modalIsOpen } from '../../core/modals';
 import { buildHealthAdvice } from '../../features/health-advice';
 import { healthPendingRow, healthWaitingRow } from '../../features/health-rows';
 import type { HealthRow } from '../../features/health-rows';
-import { forgetHealthDatabaseMeasure, healthCheckResultIsCurrent, healthClockRow, healthCustomerTableRow, healthDatabaseRow, healthDatabaseShownRow, healthNetworkRow, healthSheetScriptRow, invalidateHealthCheck, runHealthCheck } from '../../features/health-check';
+import { forgetHealthDatabaseMeasure, healthCheckResultIsCurrent, healthDatabaseShownRow, invalidateHealthCheck, runHealthCheck } from '../../features/health-check';
+import { healthClockRow, healthCustomerTableRow, healthDatabaseRow, healthNetworkRow, healthSheetScriptRow } from '../../features/health-live-rows';
 
 const HEALTH_POLL_INTERVAL_MS = 30000;
 const HEALTH_CHANGE_DEBOUNCE_MS = 250;

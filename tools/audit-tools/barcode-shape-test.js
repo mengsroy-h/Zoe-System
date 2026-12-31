@@ -1,6 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const { sliceConst } = require('./react-view.js');
 
 const ROOT = process.env.BARCODE_APP_DIR || path.join(__dirname, '../..');
 
@@ -49,6 +50,8 @@ function makeCtx(src) {
     vm.createContext(ctx);
     const numberParser = extractFn(src, 'parseParcelNumber');
     if (numberParser) vm.runInContext(numberParser, ctx);
+    vm.runInContext(['CENTS_PER_DOLLAR', 'HALF_CENT_NEARNESS', 'FAST_CENTS_LIMIT'].map((name) => sliceConst(src, name))
+        .concat(['decimalCents', 'moneyCents', 'roundMoney'].map((name) => extractFn(src, name))).join('\n'), ctx);
     const helper = extractFn(src, 'barcodeEntriesOf');
     if (helper) vm.runInContext(helper, ctx);
     vm.runInContext("var SCANNER_LOOKUP_BARCODE_INDEX_FIELD = '__zoeScannerLookupIndex';", ctx);

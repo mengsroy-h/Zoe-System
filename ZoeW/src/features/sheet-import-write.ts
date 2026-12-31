@@ -118,17 +118,16 @@ async function preparedSheetWrite_(kind: SheetWriteKind, payload: object, env: S
         env.storage.setItem(entry.key, completed);
         if (env.storage.getItem(entry.key) !== completed) throw fail('IMPORT_CLIENT_STORAGE_HOLD', true);
         return result;
-    } catch (caught) {
-        const err = caught as SheetWriteFailure;
-        if (dispatched || priorPending) err.outcomeUnknown = true;
-        var code = err && err.message ? err.message : String(err);
+    } catch (err) {
+        if (dispatched || priorPending) (err as SheetWriteFailure).outcomeUnknown = true;
+        var code = err && (err as SheetWriteFailure).message ? (err as SheetWriteFailure).message : String(err);
         var text = /^(?:Error: )?ពាក្យសម្ងាត់មិនត្រឹមត្រូវ$/.test(code) ? 'ពាក្យសម្ងាត់មិនត្រឹមត្រូវ'
-            : !(err && err.outcomeUnknown) && code === 'ឧបករណ៍ក្រៅបណ្ដាញ — សូមភ្ជាប់អ៊ីនធឺណិតជាមុនសិន' ? 'ឧបករណ៍ក្រៅបណ្ដាញ — សូមភ្ជាប់អ៊ីនធឺណិតជាមុនសិន'
+            : !(err && (err as SheetWriteFailure).outcomeUnknown) && code === 'ឧបករណ៍ក្រៅបណ្ដាញ — សូមភ្ជាប់អ៊ីនធឺណិតជាមុនសិន' ? 'ឧបករណ៍ក្រៅបណ្ដាញ — សូមភ្ជាប់អ៊ីនធឺណិតជាមុនសិន'
             : /STORAGE/.test(code) ? 'មិនអាចរក្សាភស្តុតាងសង្គ្រោះក្នុងឧបករណ៍។ បានផ្អាកការសរសេរ; សូមរក្សាទិន្នន័យ និងពិនិត្យការផ្ទុក។'
             : /STALE|SHEET_CHANGED|TARGET_CHANGED|SOURCE_CHANGED/.test(code) ? 'Sheet ឬឯកសារបានផ្លាស់ប្ដូរក្រោយការពិនិត្យ។ បានផ្អាកប្រតិបត្តិការដើម; សូមផ្ទៀងផ្ទាត់ទិន្នន័យមុនប្រតិបត្តិការថ្មី។'
             : /UPGRADE|INTENT_REQUIRED/.test(code) ? 'Apps Script នាំចូលត្រូវធ្វើបច្ចុប្បន្នភាពជាមួយ App មុនប្រើ។ មិនបានសរសេរទិន្នន័យ។'
             : 'លទ្ធផលប្រតិបត្តិការមុនមិនទាន់អាចផ្ទៀងផ្ទាត់បាន។ បានរក្សាភស្តុតាងដើម និងមិនសរសេរឡើងវិញ; សូមពិនិត្យ Sheet និងឯកសារដើម។';
-        throw Object.assign(new Error(text), { code: code, outcomeUnknown: !!(err && err.outcomeUnknown) });
+        throw Object.assign(new Error(text), { code: code, outcomeUnknown: !!(err && (err as SheetWriteFailure).outcomeUnknown) });
     }
 }
 

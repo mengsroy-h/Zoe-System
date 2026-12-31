@@ -113,7 +113,7 @@ export function beginPickupIntent(scanDateStr: string | null | undefined, keys: 
     const id = ownership?.id || 'pk' + generateUniqueId().slice(3);
     if (safeStoreGet(appLocalStore, PICKUP_JOURNAL_V2_PREFIX + id) !== null) return null;
     const entry: PickupJournalEntry = { id, protocol: ownership?.kind === 'restore' ? 3 : 2, ...(ownership?.kind === 'restore' ? { kind: 'restore' } : {}), stage: 'prepared', owner: pickupPageOwner, locked: ownership?.locked === true, scope, uid, date: scanDateStr, keys: list, at: Date.now() };
-    if (pickupJournalItemId(itemId)) entry.item = itemId;
+    if (itemId !== undefined && pickupJournalItemId(itemId)) entry.item = itemId;
     const serverAt = entry.protocol === 2 ? pickupServerStampNow() : 0;
     if (pickupServerStampValid(serverAt)) entry.serverAt = serverAt;
     if (entry.protocol === 3 && !pickupRestoreEntryValid(entry)) return null;
@@ -214,15 +214,19 @@ export function stampPickupTransition(item: PickupRow, previousBarcodes: readonl
         .filter((change): change is { barcode: ParcelBarcode; previous: ParcelBarcode } => !!change.barcode && !!change.previous && (change.barcode.isClosed === true) !== (change.previous.isClosed === true));
     changed.forEach(({ barcode }) => { delete barcode.pickupTransition; });
     if (!changed.length) return false;
-    const proofs = changed.map(({ barcode }) => ({
-        intent: entry.id, actorUid: entry.uid, scope: entry.scope, scanDate: entry.date, itemId: entry.item,
-        code: barcode.code, epoch: entry.pickupResetEpoch, birth: barcode.createdAt, restored: barcode.restoredAt ?? 0,
-        closed: barcode.isClosed === true, closedAt: barcode.isClosed === true ? barcode.closedAt : 0, changes: changed.length
-    }));
-    const keys = proofs.map((proof) => pickupBarcodeKey(proof.code));
-    if (new Set(keys).size !== keys.length || !proofs.every((proof, index): proof is PickupTransition => pickupTransitionShape(proof) && entry.keys.includes(keys[index])
-        && changed[index].previous.createdAt === proof.birth && (changed[index].previous.restoredAt ?? 0) === proof.restored)) return false;
-    changed.forEach(({ barcode }, index) => { barcode.pickupTransition = proofs[index]; });
+    const keys = changed.map(({ barcode }) => pickupBarcodeKey(barcode.code));
+    if (new Set(keys).size !== keys.length || !keys.every((key) => entry.keys.includes(key))) return false;
+    const proven: { barcode: ParcelBarcode; proof: PickupTransition }[] = [];
+    for (const { barcode, previous: before } of changed) {
+        const proof = {
+            intent: entry.id, actorUid: entry.uid, scope: entry.scope, scanDate: entry.date, itemId: entry.item,
+            code: barcode.code, epoch: entry.pickupResetEpoch, birth: barcode.createdAt, restored: barcode.restoredAt ?? 0,
+            closed: barcode.isClosed === true, closedAt: barcode.isClosed === true ? barcode.closedAt : 0, changes: changed.length
+        };
+        if (!pickupTransitionShape(proof) || before.createdAt !== proof.birth || (before.restoredAt ?? 0) !== proof.restored) return false;
+        proven.push({ barcode, proof });
+    }
+    proven.forEach(({ barcode, proof }) => { barcode.pickupTransition = proof; });
     return true;
 }
 

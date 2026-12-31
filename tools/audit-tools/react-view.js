@@ -82,7 +82,6 @@ const MODULE_PARTS = {
     'src/services/row-operation-lock.ts': ['src/domain/price-marker.ts'],
     'src/domain/cleanup.ts': CLEANUP_PARTS.map((name) => 'src/domain/' + name + '.ts'),
     'src/domain/pickup.ts': ['pickup-marks', 'pickup-plan', 'pickup-journal'].map((name) => 'src/domain/' + name + '.ts'),
-    'src/features/barcode-ops.ts': ['src/features/barcode-list.ts', 'src/features/barcode-price-edit.ts'],
     'src/features/palm-sign-outbox.ts': ['src/features/palm-sign-rules.ts'],
     'src/features/restore.ts': ['src/features/restore-merge.ts', 'src/features/restore-ledger.ts'],
     'src/features/sheet-import.ts': ['src/features/sheet-import-config.ts', 'src/features/sheet-import-write.ts'],
@@ -314,14 +313,14 @@ const REACT_HELPERS = [
     'nativeFunctionRequest', 'moveQueryToHeader',
     // ការសម្អាតផ្ទៃ (`blankElementById()`) ៖ ជំនួស `el.value = ''` / `el.innerHTML = ''` របស់ App ដើម ➜ សរសេរ
     // ឃ្លាំងដែល JSX គូរ (តារាង · ប្រអប់ · សារ) — `clearSensitiveModalFields()` ឆ្លងកាត់វា
-    'blankElementById', 'resetReactOwned', 'blankScanRemoveText',
+    'isRefName', 'blankElementById', 'resetReactOwned', 'blankScanRemoveText',
     'safeStoreGet', 'safeStoreSet', 'safeStoreRemove', 'emptySheetImportView', 'sheetPatch', 'sheetMsgClear', 'sheetMapClear', 'patchSheetImportView', 'sheetImportViewNow',
     'observationIsCurrent', 'stopObservation', 'scheduleObservation', 'watchFirebaseWebsocket', 'firebaseWebsocketIsBlocked', 'isSupabaseConfig', 'ztoListPageLimit'
 ];
 
 // ⛔ ថេរដែល helper ខាងលើអាន (`REF_NAMES` ៖ ឈ្មោះ ref ដែលចង `ref={…}` ពិត · `TEXT_BLANKERS` ៖ អត្ថបទ viewState ·
 //    `scriptScrollTops` ៖ ទីតាំងដែល `setElementScrollTop()` សរសេរ សម្រាប់ `takeScriptScrollTop()`)
-const REACT_CONSTS = ['appLocalStore', 'appSessionStore', 'REF_NAMES', 'TEXT_BLANKERS', 'scriptScrollTops', 'NATIVE_QUERY_HEADER', 'NATIVE_QUERY_MAX',
+const REACT_CONSTS = ['appLocalStore', 'appSessionStore', 'REF_NAMES', 'refNames', 'TEXT_BLANKERS', 'scriptScrollTops', 'NATIVE_QUERY_HEADER', 'NATIVE_QUERY_MAX',
     'FIREBASE_WEBSOCKET_WAIT_MS', 'FIREBASE_WEBSOCKET_RECHECK_MS', 'FIREBASE_WEBSOCKET_BLOCKED_TEXT'];
 
 // A695 ៖ រយៈថ្ងៃនៃ listener ប្រចាំថ្ងៃ (`services/daily-window.ts` និងផ្នែករបស់ `services/db-listeners.ts`)។ អេក្រង់ និងការសម្រេច

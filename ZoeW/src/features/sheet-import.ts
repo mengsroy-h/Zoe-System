@@ -1,6 +1,5 @@
 import { sheetImportStrictMoney, sheetImportMoneyDecimalMark, validateSheetImportDelimitedBytes } from './sheet-import-validation';
 import { uiState } from '../core/state';
-import type { SheetWorkbook } from '../ui/view-types';
 import { emptySheetImportView, type SheetImportView, type SheetTone } from './sheet-import-view';
 function patchSheetImportView(patch: Partial<SheetImportView>) {
     uiState.sheetImportView = Object.assign({}, uiState.sheetImportView || emptySheetImportView(), patch);
@@ -53,7 +52,7 @@ export const SHEET_IMPORT_MSG_CLASSES = { ok: 'si-msg si-msg-ok', warn: 'si-msg 
 
 export const SHEET_IMPORT_CHIP_CLASSES = { ok: 'si-chip si-chip-ok', warn: 'si-chip si-chip-warn', bad: 'si-chip si-chip-bad' };
 
-export const SHEET_IMPORT_VALUE_FIELDS = ['dod', 'cod', 'phone'];
+export const SHEET_IMPORT_VALUE_FIELDS: SheetField[] = ['dod', 'cod', 'phone'];
 
 export const SHEET_IMPORT_KEEP_UNMAPPED_VERSION = 3;
 
@@ -293,16 +292,17 @@ export function handleSheetImportFileInput(inputEl?: { files?: ArrayLike<File> |
     handleSheetImportFile(file);
 }
 
-export function sheetImportLibFailureMessage(e: { code?: unknown; message?: string } | null | undefined) {
-    if (e && e.code === 'SCRIPT_LOAD_TIMEOUT') {
+export function sheetImportLibFailureMessage(e: unknown) {
+    const { code, message } = failureOf(e);
+    if (code === 'SCRIPT_LOAD_TIMEOUT') {
         return 'ផ្ទុកឯកសារអាន Excel យូរពេក (បណ្តាញឆ្លើយមិនចេញ) — សូមសាកម្តងទៀត';
     }
-    if (e && e.code === 'SCRIPT_LOAD_FAILED') {
+    if (code === 'SCRIPT_LOAD_FAILED') {
         return navigator.onLine === false
             ? 'ឧបករណ៍ក្រៅបណ្ដាញ ហើយឯកសារអាន Excel មិនទាន់ចូល cache ទេ'
             : 'ផ្ទុកឯកសារអាន Excel មិនបានទេ — សូម Refresh ទំព័រម្តង';
     }
-    return e && e.message ? e.message : String(e);
+    return message ? String(message) : String(e);
 }
 
 function readSheetImportWorkbook(bytes: Uint8Array, options: SheetReadOptions) {
@@ -331,7 +331,7 @@ export async function handleSheetImportFile(file: File | null | undefined) {
         buffer = await readSheetImportFileBuffer(file);
     } catch (e) {
         if (generation !== sheetFileGeneration) return;
-        setSheetImportMsg('siFileMsg', 'អានឯកសារមិនបានទេ៖ ' + sheetImportLibFailureMessage(e as Error), 'bad');
+        setSheetImportMsg('siFileMsg', 'អានឯកសារមិនបានទេ៖ ' + sheetImportLibFailureMessage(e), 'bad');
         return;
     }
     if (generation !== sheetFileGeneration) return;
@@ -340,8 +340,9 @@ export async function handleSheetImportFile(file: File | null | undefined) {
         const delimiter = validateSheetImportDelimitedBytes(sheetImportBytes, file.name || '');
         const options = sheetImportReadOptions(sheetImportBytes);
         if (delimiter) options.FS = delimiter;
-        sheetImportState.sheetImportWorkbook = readSheetImportWorkbook(sheetImportBytes, options);
-        const names = (sheetImportState.sheetImportWorkbook as SheetWorkbook).SheetNames || [];
+        const workbook = readSheetImportWorkbook(sheetImportBytes, options);
+        sheetImportState.sheetImportWorkbook = workbook;
+        const names = workbook.SheetNames || [];
         if (!names.length) throw new Error('ឯកសារនេះគ្មាន tab ទេ');
         patchSheetImportView({ sheetNames: names, sheetValue: names[0] || '' });
         setSheetImportMsg('siFileMsg', 'អាន «' + file.name + '» រួចរាល់', 'ok');
@@ -441,7 +442,7 @@ export function applySheetImportMapping(mapping: Partial<Record<SheetField, unkn
 
 export function currentSheetImportMapping() {
     const view = sheetImportViewNow();
-    const mapping = {} as SheetMapping;
+    const mapping: SheetMapping = { barcode: -1, dod: -1, cod: -1, phone: -1 };
     SHEET_IMPORT_FIELDS.forEach((field) => {
         const cfg = view.mapping[SHEET_IMPORT_FIELD_SELECT_IDS[field]];
         const parsed = parseInt(cfg ? cfg.value : '-1', 10);
@@ -538,7 +539,7 @@ export async function runSheetImport() {
     }
     const mode = fieldValue('siModeSel');
     const mapping = currentSheetImportMapping();
-    const unmapped = mode === 'upsert' ? SHEET_IMPORT_VALUE_FIELDS.filter((field) => mapping[field as SheetField] < 0) : [];
+    const unmapped = mode === 'upsert' ? SHEET_IMPORT_VALUE_FIELDS.filter((field) => mapping[field] < 0) : [];
     if (unmapped.length && sheetImportWriterVersion() < SHEET_IMPORT_KEEP_UNMAPPED_VERSION) {
         setSheetImportMsg('siActionMsg', SHEET_IMPORT_UPSERT_UNMAPPED_TEXT, 'bad');
         return;

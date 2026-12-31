@@ -20,7 +20,10 @@ export function restoreMergeInto(target: ParcelRow, itemToRestore: ParcelRow, re
                     copyRestoredOrigin(target, itemToRestore, restoredBc && restoredBc.code);
                 }
             }
-            else if (target.restoreClaimId === restoredId && restoredBc.code !== undefined && addedCodes?.includes(restoredBc.code) && !restoredBc.isClosed) existing.restoredAt = restoredBc.restoredAt;
+            else if (target.restoreClaimId === restoredId && restoredBc.code !== undefined && addedCodes?.includes(restoredBc.code) && !restoredBc.isClosed) {
+                if (restoredBc.restoredAt === undefined) delete existing.restoredAt;
+                else existing.restoredAt = restoredBc.restoredAt;
+            }
         });
     }
     target.count = target.barcodes.length;
@@ -71,10 +74,12 @@ export function restoreRowWithout(item: ParcelRow, drop: (barcode: ParcelBarcode
     delete next.restoreClaimId;
     delete next.restoreClaimToken;
     delete next.restoreAddedCodes;
-    if (!next.barcodes.length) return null;
+    const [first] = next.barcodes;
+    if (!first) return null;
     next.count = next.barcodes.length;
     recalcItemMoneyFromBarcodes(next);
-    next.barcode = next.barcodes[0].code;
+    if (first.code === undefined) delete next.barcode;
+    else next.barcode = first.code;
     const closedStamps = next.barcodes.map(b => b.closedAt).filter((stamp): stamp is number => typeof stamp === 'number' && isFinite(stamp));
     next.isClosed = next.barcodes.every(b => !!b.isClosed);
     if (!next.isClosed) delete next.closedAt;

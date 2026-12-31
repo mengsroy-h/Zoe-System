@@ -154,7 +154,7 @@ describe('SUPABASE-6 ៖ អ្នកហៅ fb.update( គ្រប់កន្�
     });
 
     const INCREMENT_FEEDS: Record<string, string> = {
-        'features/restore.ts#appendRestoreRevenueIncrements': 'features/restore.ts#finalizeClaimedRestore',
+        'features/restore-ledger.ts#appendRestoreRevenueIncrements': 'features/restore.ts#finalizeClaimedRestore',
         'services/scan-operation.ts#finalizeScanOperation': 'services/scan-operation.ts#finalizeScanOperation',
         'services/price-operation.ts#commitPriceOperation': 'services/price-operation.ts#commitPriceOperation',
         'services/manual-adjust.ts#appendBucketIncrements': 'services/manual-adjust.ts#commitManualAdjustment'

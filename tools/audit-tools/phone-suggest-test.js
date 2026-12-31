@@ -123,7 +123,7 @@ function makeContext(app) {
     const names = ['latinDigits', 'sanitizePhoneNumber', 'updateRecentPhonesList', 'searchByPhone', 'openModalHelper', 'showAppChrome'];
     // ⛔ `phoneSearchFocused`/`phoneSearchBlurred` ៖ handler `onFocus`/`onBlur` ពិតរបស់ប្រអប់ស្វែងរក (JSX)
     //    — App React មិនចាក់ listener តាម `addEventListener` ទៀតទេ
-    const optional = ['cssPx', 'normalizePhoneDigits', 'phoneQueryDigits', 'phoneHasDigits', 'collectPhoneSuggestions', 'renderPhoneSuggestions', 'positionPhoneSuggestBox', 'showPhoneSuggestions', 'hidePhoneSuggestions', 'setupPhoneSuggestions',
+    const optional = ['cssPx', 'normalizePhoneDigits', 'phoneNumbersOf', 'phoneQueryDigits', 'phoneHasDigits', 'phoneMatchRank', 'collectPhoneSuggestions', 'renderPhoneSuggestions', 'positionPhoneSuggestBox', 'showPhoneSuggestions', 'hidePhoneSuggestions', 'setupPhoneSuggestions',
         'phoneSearchGlideRunning',
         'phoneSearchFocused', 'phoneSearchBlurred'];
     const src = fs.readFileSync(path.join(appRoot, app + '/app.js'), 'utf8');
@@ -132,6 +132,7 @@ function makeContext(app) {
     const present = optional.filter((n) => src.indexOf('function ' + n + '(') !== -1);
     const consts = src.match(/const PHONE_SUGGEST_MAX = \d+;/);
     const consts2 = src.match(/const RECENT_PHONES_MAX = \d+;/);
+    const numberDecls = (src.match(/^ *const (?:PHONE_NUMBER_SEPARATORS|SPACED_PHONE_MIN_DIGITS) = .*$/gm) || []).join('\n');
     const stateDecls = (src.match(/^ *let phoneSuggest\w+ = .*$/gm) || []).join('\n');
     const recentSigDecl = (shippedDecl(src.match(/^ *let recentPhonesSignature = .*$/m), 'recentPhonesSignature', ['let recentPhonesSignature = null;']))[0];
     const chromeDecl = (shippedDecl(src.match(/^ *let chromeHidden = .*$/m), 'chromeHidden', ['let chromeHidden = false;']))[0]
@@ -144,7 +145,7 @@ function makeContext(app) {
         ok('RECENT_PHONES_MAX អានពី ZoeW/src/** ពិត', !!consts2, 'រកមិនឃើញ');
     }
     vm.runInContext((consts ? consts[0] : 'const PHONE_SUGGEST_MAX = 1;') + '\n' +
-        (consts2 ? consts2[0] : 'const RECENT_PHONES_MAX = 1;') + '\n' +
+        (consts2 ? consts2[0] : 'const RECENT_PHONES_MAX = 1;') + '\n' + numberDecls + '\n' +
         (shippedDecl(stateDecls, 'phoneSuggestItems', 'let phoneSuggestItems = []; let phoneSuggestActiveIndex = -1;')) + '\n' +
         recentSigDecl + '\n' + chromeDecl +
         '\nlet isModalOpen = false;', ctx);

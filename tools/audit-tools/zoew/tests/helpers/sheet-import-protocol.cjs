@@ -57,7 +57,8 @@ return cases;
 /** កូដរបស់ client ៖ App បែងចែកជា ៣ ឯកសារ (`sheet-import*.ts`) · វេប ជា `Index.html` តែមួយ។ */
 function clientSource(base, kind) {
 const files=kind==='app'?['-config','-write',''].map(part=>'ZoeW/src/features/sheet-import'+part+'.ts'):['tools/zto-import/Index.html'];
-return files.map(file=>fs.readFileSync(base+file,'utf8')).join('\n');
+const texts=files.map(file=>fs.readFileSync(base+file,'utf8'));
+return kind==='app'?texts.map(text=>text.replace(/^(?:import|export) [^\n]* from '[^']+';$/gm,'').replace(/^export (?=(?:async )?function )/gm,'')).join('\n'):texts[0];
 }
 
 function clientCases(repoRoot) {

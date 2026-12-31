@@ -20,6 +20,7 @@ import type { RefName } from '../app/refs';
 import type { LookupConfig } from '../services/lookup-types';
 import type { LookupFailure } from '../services/network';
 import type { LookupScalar } from './customer-table';
+import { roundMoney } from '../core/money';
 
 type LookupTimer = ReturnType<typeof setTimeout> | null;
 type LookupAnswer = { phone: LookupScalar; cod: LookupScalar; dod: LookupScalar };
@@ -200,7 +201,7 @@ export function fillEmptyLookupFields(phoneVal: LookupScalar, codVal: LookupScal
 
 function lookupMoneyText(value: LookupScalar) {
     const n = parseFloat(value);
-    return Number.isFinite(n) ? String(Math.round(n * 100) / 100) : '—';
+    return Number.isFinite(n) ? String(roundMoney(n)) : '—';
 }
 
 export function applyLookupFillToModal(barcode: string, phoneVal: LookupScalar, codVal: LookupScalar, dodVal: LookupScalar, cfg: FillConfig) {

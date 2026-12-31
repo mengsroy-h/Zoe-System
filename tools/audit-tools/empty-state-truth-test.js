@@ -68,7 +68,7 @@ function readNumConst(name, fallback) {
 }
 
 // ⛔ រកឈ្មោះមិនឃើញ ➜ **stub** មិនមែន exit (បើអត់ ការអះអាងខាងក្រោមត្រូវបិទបាំង)។
-const WANT = ['latinDigits', 'searchText', 'sanitizePhoneNumber', 'normalizePhoneDigits', 'phoneQueryDigits', 'phoneHasDigits', 'sanitizeInput', 'ledgerNumber', 'statsMonthOf', 'statsPositive', 'statsMoney',
+const WANT = ['latinDigits', 'searchText', 'sanitizePhoneNumber', 'normalizePhoneDigits', 'phoneNumbersOf', 'phoneQueryDigits', 'phoneHasDigits', 'sanitizeInput', 'ledgerNumber', 'statsMonthOf', 'statsPositive', 'statsMoney',
     'statsCount', 'countPickedUpCustomers', 'uncollectedBarcodeValue', 'uncollectedItemValue',
     'uncollectedValueByDate', 'collectedValueOf', 'collectedMoneyText',
     'collectedRielText', 'monthlyReportRiel', 'buildStatCardItem', 'buildMonthlyReport', 'buildMonthlyReportView',
@@ -115,7 +115,7 @@ function sliceConstObject(name) {
     return SRC.slice(at, i) + ';';
 }
 const CONSTS = ['TRASH_REASON_META', 'TRASH_FILTER_META'].map(sliceConstObject)
-    .concat((/^ *const PHONE_QUERY_PATTERN = .*$/m.exec(SRC) || [''])[0]).join('\n');
+    .concat(['PHONE_QUERY_PATTERN', 'PHONE_NUMBER_SEPARATORS', 'SPACED_PHONE_MIN_DIGITS'].map((name) => (new RegExp('^ *const ' + name + ' = .*$', 'm').exec(SRC) || [''])[0])).join('\n');
 
 function textOf(html) {
     return String(html === undefined || html === null ? '' : html)

@@ -43,8 +43,7 @@ export function readSheetImportStoredConfig(): SheetStoredConfig | null {
 export function maskSheetImportUrl(url: string) {
     try {
         const parsed = new URL(url);
-        const parts = parsed.pathname.split('/').filter(Boolean);
-        const id = parts.length >= 3 ? parts[2] : '';
+        const id = parsed.pathname.split('/').filter(Boolean)[2] ?? '';
         const shortId = id.length > 10 ? id.slice(0, 6) + '…' + id.slice(-4) : id;
         return parsed.host + '/…/' + shortId + '/exec';
     } catch (e) {

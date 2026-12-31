@@ -379,7 +379,7 @@ it('M-16៖ Palm Sign Queue៖ 1) 401/5xx/RETRY_LATER មិន block ឬជា�
     firebaseState.db = { name: 'wave4-db' } as any;
     firebaseState.isDatabaseConnected = true;
     acceptFixtureSession();
-    const archiveSrc = fs.readFileSync(path.join(ROOT, 'ZoeW/src/features/palm-sign-outbox.ts'), 'utf8');
+    const archiveSrc = ['palm-sign-outbox', 'palm-sign-rules'].map((name) => fs.readFileSync(path.join(ROOT, 'ZoeW/src/features/' + name + '.ts'), 'utf8')).join('\n');
     expect(archiveSrc).not.toContain('if (value.row.leaseUntil > 0)');
     expect(archiveSrc).not.toContain('|| value.row.leaseUntil > 0)');
     void dataState;

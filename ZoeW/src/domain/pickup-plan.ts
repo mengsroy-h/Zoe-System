@@ -262,22 +262,24 @@ export function pickupClosePlanState(entry: PickupJournalEntry, item: PickupRow)
     const plan = entry.closePlan;
     const all = barcodeEntriesOf(item.barcodes).map(({ barcode }) => barcode);
     if (plan.whole && all.length !== plan.targets.length) return { kind: 'conflict' };
-    const barcodes = plan.targets.map((target) => all.filter((barcode) => pickupBarcodeKey(barcode?.code) === target.key));
-    if (barcodes.some((found) => found.length !== 1)) return { kind: 'conflict' };
-    const selected = barcodes.map((found) => found[0]);
+    const pairs: { target: PickupCloseTarget; barcode: ParcelBarcode; basis: PickupCloseTarget | null }[] = [];
+    for (const target of plan.targets) {
+        const found = all.filter((barcode) => pickupBarcodeKey(barcode?.code) === target.key), [barcode] = found;
+        if (found.length !== 1 || !barcode) return { kind: 'conflict' };
+        pairs.push({ target, barcode, basis: pickupCloseBasis(item, barcode) });
+    }
+    const selected = pairs.map(({ barcode }) => barcode);
     if (selected.some((barcode) => barcode.trashClaim !== undefined || barcode.trashClaimAt !== undefined)) return { kind: 'conflict', claimed: true };
     if (!plan.desiredClosed && selected.some(barcodeZtoSigned)) return { kind: 'conflict', signed: true };
-    const bases = selected.map((barcode) => pickupCloseBasis(item, barcode));
     const changed = plan.targets.filter((target) => target.closed !== plan.desiredClosed);
     const marks = (plan.desiredClosed ? changed : plan.targets).map((target) => ({ key: target.key, phoneKey: getPickupPhoneKey(item), closed: plan.desiredClosed }));
-    if (bases.every((basis, index) => pickupCloseBasisSame(basis, plan.targets[index]))) return { kind: 'before', marks, selected };
+    if (pairs.every(({ target, basis }) => pickupCloseBasisSame(basis, target))) return { kind: 'before', marks, selected };
     const proven = pickupTransitionProofKeys(entry, [item], []);
-    if (changed.length && proven && selected.every((barcode, index) => {
-        const target = plan.targets[index];
-        if (target.closed === plan.desiredClosed) return pickupCloseBasisSame(bases[index], target);
+    if (changed.length && proven && pairs.every(({ target, barcode, basis }) => {
+        if (target.closed === plan.desiredClosed) return pickupCloseBasisSame(basis, target);
         const proof = barcode.pickupTransition;
-        return !!bases[index] && bases[index].birth === target.birth && bases[index].restored === target.restored
-            && bases[index].identity === target.identity && proof?.intent === entry.id && proof.changes === changed.length
+        return !!basis && basis.birth === target.birth && basis.restored === target.restored
+            && basis.identity === target.identity && proof?.intent === entry.id && proof.changes === changed.length
             && proof.closed === plan.desiredClosed && proof.closedAt === (plan.desiredClosed ? pickupCloseTimestamp(plan) : 0);
     })) return { kind: 'applied', marks, selected };
     return { kind: 'conflict' };
@@ -299,9 +301,9 @@ export function pickupClosePlanNeverLanded(entry: PickupJournalEntry, historyIte
         || pickupClosePlanState(entry, item).kind !== 'conflict') return false;
     return entry.closePlan.targets.some((target) => {
         if (target.closed === entry.closePlan.desiredClosed) return false;
-        const matches = records.filter(({ barcode }) => pickupBarcodeKey(barcode?.code) === target.key);
-        if (matches.length !== 1 || matches[0].item !== item) return false;
-        const barcode = matches[0].barcode;
+        const matches = records.filter(({ barcode }) => pickupBarcodeKey(barcode?.code) === target.key), [match] = matches;
+        if (matches.length !== 1 || match?.item !== item) return false;
+        const barcode = match.barcode;
         return barcode.trashClaim === undefined && barcode.trashClaimAt === undefined && pickupCloseBasisSame(pickupCloseBasis(item, barcode), target);
     });
 }
@@ -312,13 +314,17 @@ export function pickupTargetsAtRest(entry: Pick<PickupJournalEntry, 'date'>, tar
         for (const { barcode } of barcodeEntriesOf(item?.barcodes)) found.get(pickupBarcodeKey(barcode?.code))?.push({ item, barcode });
     }
     const resting = targets.map((target) => ({ target, copies: found.get(target.key) || [] }));
+    const settled: (PickupBarcodeHolder & { target: PickupCloseTarget; mark: PickupMark | undefined })[] = [];
     return resting.every(({ target, copies }) => {
-        if (copies.length !== 1) return false;
-        const { item, barcode } = copies[0];
-        return pickupCloseBasis(item, barcode)?.birth === target.birth && item.scanDate === entry.date && !item.clearClaim && !itemHasRestoreMarkers(item)
+        const [copy] = copies;
+        if (copies.length !== 1 || !copy) return false;
+        const { item, barcode } = copy;
+        const rests = pickupCloseBasis(item, barcode)?.birth === target.birth && item.scanDate === entry.date && !item.clearClaim && !itemHasRestoreMarkers(item)
             && !rowOperationActive(item) && barcode.trashClaim === undefined && barcode.trashClaimAt === undefined
             && (!trashItems.includes(item) || item.trashReason !== undefined && ['delete', 'remove', 'returned'].includes(item.trashReason) || item.trashReason === 'pickup' && barcode.isClosed === true);
-    }) ? resting.map(({ target, copies }) => ({ target, ...copies[0], mark: pickupCopyMarks(copies[0].item, trashItems.includes(copies[0].item)).find((mark) => mark.key === target.key) })) : null;
+        if (rests) settled.push({ target, item, barcode, mark: pickupCopyMarks(item, trashItems.includes(item)).find((mark) => mark.key === target.key) });
+        return rests;
+    }) ? settled : null;
 }
 
 export function pickupForeignCloseTargets(entry: PickupJournalEntry, historyItems: readonly DeletedParcelRow[], trashItems: readonly DeletedParcelRow[]) {
@@ -343,9 +349,9 @@ export function pickupForeignCloseTargets(entry: PickupJournalEntry, historyItem
     const checked = new Set<string>();
     const targets: (PickupMark & { required: boolean })[] = [];
     for (const target of plan.targets) {
-        const matches = selected.filter((record) => record.key === target.key);
-        if (matches.length !== 1) return null;
-        const barcode = matches[0].barcode, basis = pickupCloseBasis(item, barcode);
+        const matches = selected.filter((record) => record.key === target.key), [match] = matches;
+        if (matches.length !== 1 || !match) return null;
+        const barcode = match.barcode, basis = pickupCloseBasis(item, barcode);
         if (!basis || barcode.trashClaim !== undefined || barcode.trashClaimAt !== undefined
             || basis.closed !== plan.desiredClosed || !plan.desiredClosed && barcodeZtoSigned(barcode)) return null;
         const changed = target.closed !== plan.desiredClosed;

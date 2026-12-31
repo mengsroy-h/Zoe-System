@@ -47,6 +47,7 @@ import type { PendingScanHandle } from '../services/scan-pending';
 import type { ScanImportBinding, ScanImportProof } from '../services/scan-import-proof';
 import type { ScanImportReport } from '../services/scan-operation';
 import type { BackendDatabase, BackendScanCommitItem, BackendSdk, CaughtFailure } from '../services/backend-types';
+import { roundMoney } from '../core/money';
 
 type ZtoSession = ReturnType<typeof captureZtoSession>;
 export type ZtoListRow = ReturnType<typeof ztoListRowOf> & { closeInZoew?: boolean };
@@ -248,7 +249,7 @@ export async function resolveZtoListSignedVerdicts(cfg: LookupConfig | null | un
 
 function ztoListMoneyOf(value: unknown) {
     const n = Number(value);
-    return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : 0;
+    return Number.isFinite(n) && n > 0 ? roundMoney(n) : 0;
 }
 
 export function ztoListRowOf(raw: ZtoWireRow, key: string) {

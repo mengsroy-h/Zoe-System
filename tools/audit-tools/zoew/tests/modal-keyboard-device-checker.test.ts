@@ -26,7 +26,7 @@ simple(parse(source, { ecmaVersion: 'latest' }), {
         if (body === 'glidedBack++;') closePredicate = source.slice(node.test.start, node.test.end);
     }
 });
-const appSource = readFileSync(path.resolve('src/app/behaviors/modal-keyboard.ts'), 'utf8');
+const appSource = ['glide-curve', 'modal-keyboard'].map((name) => readFileSync(path.resolve('src/app/behaviors/' + name + '.ts'), 'utf8')).join('\n');
 const ast = ts.createSourceFile('modal-keyboard.ts', appSource, ts.ScriptTarget.Latest, true);
 const names = new Set(['MODAL_GLIDE_MS', 'MODAL_GLIDE_CURVE', 'MODAL_GLIDE_ANDROID_MS', 'MODAL_GLIDE_ANDROID_CURVE', 'bezierPoint', 'bezierSlope', 'bezierParam', 'glideCurveAt']);
 const selected = ast.statements.filter(node => names.has((node as any).name?.text) || (ts.isVariableStatement(node) && node.declarationList.declarations.some(d => names.has(d.name.getText(ast)))));

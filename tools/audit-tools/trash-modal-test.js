@@ -294,6 +294,8 @@ vm.runInContext(reactRuntime(src, { context: ctx }), ctx);
  sliceFn(src, 'searchText'),
  sliceFn(src, 'sanitizePhoneNumber'),
  sliceFn(src, 'normalizePhoneDigits'),
+ (src.match(/^ *const (?:PHONE_NUMBER_SEPARATORS|SPACED_PHONE_MIN_DIGITS) = .*$/gm) || []).join('\n'),
+ sliceFn(src, 'phoneNumbersOf'),
  sliceFn(src, 'phoneQueryDigits'),
  sliceFn(src, 'phoneHasDigits'),
  (/^ *const PHONE_QUERY_PATTERN = .*$/m.exec(src) || [''])[0],

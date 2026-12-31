@@ -1,5 +1,11 @@
 // ⛔ ផលិតដោយ `node tools/audit-tools/money-reality-check.js --emit-core ZoeW/dist-audit/ZoeW/app.js tools/audit-tools/money-core.js`
 //    (`npm --prefix ZoeW run money:core`) ពីកូដលុយពិតរបស់ ZoeW React — កុំកែដោយដៃ។ `money-reality-test` ធ្លាក់ពេលវាចាស់ជាងកូដ។
+const CENTS_PER_DOLLAR = 100;
+
+const HALF_CENT_NEARNESS = 1e-4;
+
+const FAST_CENTS_LIMIT = 1e10;
+
 const APP_TIME_ZONE = 'Asia/Phnom_Penh';
 
 const APP_TIME_ZONE_OFFSET_MINUTES = 420;
@@ -22,6 +28,23 @@ const isOpen = (b) => b.isClosed !== true;
 
 const keepsMoney = (b) => b.isClosed !== true && b.isDeducted !== true;
 
+function decimalCents(amount) {
+        const [digits, exponent = '0'] = String(amount).split('e');
+        return Math.round(Number(digits + 'e' + (Number(exponent) + 2)));
+    }
+
+function moneyCents(value) {
+        if (!Number.isFinite(value)) return value;
+        const amount = Math.abs(value), scaled = amount * CENTS_PER_DOLLAR;
+        const nearHalf = Math.abs(scaled - Math.floor(scaled) - 0.5) < HALF_CENT_NEARNESS;
+        const cents = nearHalf || scaled > FAST_CENTS_LIMIT ? decimalCents(amount) : Math.round(scaled);
+        return value < 0 && cents ? -cents : cents;
+    }
+
+function roundMoney(value) {
+        return moneyCents(value) / CENTS_PER_DOLLAR;
+    }
+
 function ledgerNumber(value) {
         const n = parseFloat(value);
         return isFinite(n) ? n : 0;
@@ -38,7 +61,7 @@ function statsPositive(value) {
     }
 
 function statsMoney(value) {
-        return Math.round(statsPositive(value) * 100) / 100;
+        return roundMoney(statsPositive(value));
     }
 
 function statsCount(value) {
@@ -120,9 +143,9 @@ function uncollectedValueByDate() {
 
 function collectedValueOf(ledgerCod, ledgerDod, uncollected) {
         const open = (uncollected && typeof uncollected === 'object') ? uncollected : {};
-        const cod = Math.round(Math.max(0, statsMoney(ledgerCod) - statsMoney(open.cod)) * 100) / 100;
-        const dod = Math.round(Math.max(0, statsMoney(ledgerDod) - statsMoney(open.dod)) * 100) / 100;
-        return { cod: cod, dod: dod, total: Math.round((cod + dod) * 100) / 100 };
+        const cod = roundMoney(Math.max(0, statsMoney(ledgerCod) - statsMoney(open.cod)));
+        const dod = roundMoney(Math.max(0, statsMoney(ledgerDod) - statsMoney(open.dod)));
+        return { cod: cod, dod: dod, total: roundMoney(cod + dod) };
     }
 
 function collectedSetFromRecord(record) {
@@ -142,16 +165,16 @@ function collectedTotalsOfDay(record) {
         let cod = 0;
         let dod = 0;
         keys.forEach((key) => { cod += set[key].c; dod += set[key].d; });
-        cod = Math.round(cod * 100) / 100;
-        dod = Math.round(dod * 100) / 100;
-        return { cod: cod, dod: dod, total: Math.round((cod + dod) * 100) / 100, count: keys.length };
+        cod = roundMoney(cod);
+        dod = roundMoney(dod);
+        return { cod: cod, dod: dod, total: roundMoney(cod + dod), count: keys.length };
     }
 
 function recalcItemMoneyFromBarcodes(target) {
         if (!target.barcodes) throw new TypeError('ROW_BARCODES_MISSING');
-        target.cod = Math.round(target.barcodes.reduce((sum, b) => sum + (parseFloat(b.cod) || 0), 0) * 100) / 100;
-        target.dod = Math.round(target.barcodes.reduce((sum, b) => sum + (parseFloat(b.dod) || 0), 0) * 100) / 100;
-        target.price = Math.round((target.cod + target.dod) * 100) / 100;
+        target.cod = roundMoney(target.barcodes.reduce((sum, b) => sum + (parseFloat(b.cod) || 0), 0));
+        target.dod = roundMoney(target.barcodes.reduce((sum, b) => sum + (parseFloat(b.dod) || 0), 0));
+        target.price = roundMoney(target.cod + target.dod);
     }
 
 function barcodeRegistryKey(code) {
@@ -256,7 +279,7 @@ function scanProtocolInteger(value, minimum = 0) {
 
 function scanProtocolMoney(value) {
         return typeof value === 'number' && Number.isFinite(value) && value >= 0
-            && Math.round(value * 100) / 100 === value && scanProtocolInteger(Math.round(value * 100));
+            && roundMoney(value) === value && scanProtocolInteger(moneyCents(value));
     }
 
 function isRecord(value) {

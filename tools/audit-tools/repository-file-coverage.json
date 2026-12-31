@@ -7145,12 +7145,6 @@
     "ZoeW/src/features/after-history-sync.ts": {
       "policy": "zoew-app"
     },
-    "ZoeW/src/features/barcode-list.ts": {
-      "policy": "zoew-app"
-    },
-    "ZoeW/src/features/barcode-price-edit.ts": {
-      "policy": "zoew-app"
-    },
     "ZoeW/src/services/listener-health.ts": {
       "policy": "zoew-app"
     },

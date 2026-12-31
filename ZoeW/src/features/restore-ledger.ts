@@ -38,14 +38,12 @@ export function appendRestoreRevenueIncrements(updates: Record<string, unknown>,
         const value = roundMoney(parseFloat(amount) || 0);
         if (value) updates[path] = must(firebaseState.fb, 'fb').increment(value);
     };
-    Object.keys(daily).forEach((scanDate) => {
-        const delta = daily[scanDate];
+    Object.entries(daily).forEach(([scanDate, delta]) => {
         append(`zoew_daily_revenue_cod_dod/${scanDate}/codDollar`, delta.cod);
         append(`zoew_daily_revenue_cod_dod/${scanDate}/dodDollar`, delta.dod);
         append(`zoew_daily_revenue_cod_dod/${scanDate}/totalCount`, delta.count);
     });
-    Object.keys(monthly).forEach((month) => {
-        const delta = monthly[month];
+    Object.entries(monthly).forEach(([month, delta]) => {
         append(`zoew_monthly_revenue_cod_dod/${month}/codDollar`, delta.cod);
         append(`zoew_monthly_revenue_cod_dod/${month}/dodDollar`, delta.dod);
         append(`zoew_monthly_revenue_cod_dod/${month}/totalCount`, delta.count);

@@ -19,7 +19,7 @@ const inspect = (options = {}) => (inspectDomainStrict({ parsed, ...options }) a
 const inspectNext = (options = {}) => (inspectNextStrict({ parsed, ...options }) as { clean: number; counts: Record<string, number>; problems: string[] });
 
 /** ⛔ ពិដាននេះថយបាន តែឡើងមិនបាន ៖ កំហុសដែលនៅសល់ក្រោម `NEXT_FLAGS`។ */
-const NEXT_LEFT_MAX = 749;
+const NEXT_LEFT_MAX = 708;
 
 /** ករណីនីមួយៗ compile គម្រោងពិតម្តង ➜ ពិដានលំនាំដើម ៥ វិនាទី តឹងពេកលើម៉ាស៊ីន CI ដែលរត់តេស្តច្រើនស្របគ្នា។ */
 describe('domain-strict-check', { timeout: 60000 }, () => {

@@ -38,7 +38,7 @@ export interface PickupDayView {
     pickedUpPhones?: Record<string, number> | null;
     pickedUpBarcodes?: Record<string, string> | null;
     pickupRevision?: number;
-    pickupResetEpoch?: number;
+    pickupResetEpoch?: number | undefined;
     pickupResetApplied?: unknown;
     restoreGuard?: unknown;
 }

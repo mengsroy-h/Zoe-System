@@ -2,7 +2,7 @@ import { PALM_SIGN_OUTBOX_DB_NAME } from '../core/storage-keys';
 import { quietFailure } from '../core/quiet';
 
 type RecoveryMark = { archivedAt: number; previousPhase: SignJob['phase']; previousMessage: string; dismissed?: boolean };
-export type SignRecoveryCheck = { at: number; signed?: boolean; photoVerified: boolean; reason?: string; continuation?: 'reserved' | 'blocked'; statusChecked?: boolean; statusUnavailable?: boolean; signedStatusVerified?: boolean };
+export type SignRecoveryCheck = { at: number; signed?: boolean | undefined; photoVerified: boolean; reason?: string; continuation?: 'reserved' | 'blocked'; statusChecked?: boolean; statusUnavailable?: boolean; signedStatusVerified?: boolean };
 export type SignJob = {
     signQueuedAt?: number; userRetryAt?: number; signedCleanupConfirmed?: boolean; signedVerifiedAt?: number; signedCleanupAt?: number;
     code: string; itemId: string; requestId: string; signMan: string; photo: string; dispatchProof: string;

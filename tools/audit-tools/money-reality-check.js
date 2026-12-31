@@ -44,7 +44,7 @@ function sliceConst(src, name) {
     const m = new RegExp('\\bconst ' + name + ' = ([^;\n]+);').exec(src);
     return m ? 'const ' + name + ' = ' + m[1] + ';' : '';
 }
-const WANT = ['ledgerNumber', 'statsMonthOf', 'statsPositive', 'statsMoney', 'statsCount',
+const WANT = ['decimalCents', 'moneyCents', 'roundMoney', 'ledgerNumber', 'statsMonthOf', 'statsPositive', 'statsMoney', 'statsCount',
     'countPickedUpCustomers', 'uncollectedBarcodeValue', 'uncollectedItemValue',
     'ledgerDedOf', 'trashDeductionLanded', 'uncollectedValueByDate', 'collectedValueOf', 'collectedSetFromRecord', 'collectedTotalsOfDay',
     'recalcItemMoneyFromBarcodes', 'barcodeRegistryKey', 'barcodeEntriesOf', 'rawSnapshotToItemList',
@@ -52,7 +52,7 @@ const WANT = ['ledgerNumber', 'statsMonthOf', 'statsPositive', 'statsMoney', 'st
     'canonicalBarcodeRegistryKey', 'scanProtocolText', 'scanProtocolInteger', 'scanProtocolMoney',
     'isRecord', 'scanOperationValid', 'scanRegistryOwner', 'scanRegistryOwned', 'scanPendingSlot', 'scanConfirmedBarcodes', 'scanPendingMatches',
     'parseParcelNumber', 'units', 'notedCount', 'replacedPickupCount', 'findPackageCountGaps'];
-const WANT_CONST = ['APP_TIME_ZONE', 'APP_TIME_ZONE_OFFSET_MINUTES', 'SCAN_PROTOCOL_MAX_INTEGER',
+const WANT_CONST = ['CENTS_PER_DOLLAR', 'HALF_CENT_NEARNESS', 'FAST_CENTS_LIMIT', 'APP_TIME_ZONE', 'APP_TIME_ZONE_OFFSET_MINUTES', 'SCAN_PROTOCOL_MAX_INTEGER',
     'DAY_MS', 'TRASH_RETENTION_MS', 'DAY_NOTE_MANUAL', 'DAY_NOTE_GONE', 'DAY_NOTE_PAID', 'DAY_RE', 'isOpen', 'keepsMoney'];
 function extractMoneyCore(src) {
     const missing = [];

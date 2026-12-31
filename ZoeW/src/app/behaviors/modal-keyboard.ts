@@ -17,6 +17,11 @@ import { activePanelSections, panelIsCollapsed, usesIOSPanelHandoff } from './pa
 import { quietFailure, quietly } from '../../core/quiet';
 import { fieldsOf, must } from '../../core/check';
 import { elementTarget, htmlTarget, nodeTarget } from '../../ui/dom-target';
+import { glideCurveAt, glideCurveFrom } from './glide-curve';
+import type { GlideCurve } from './glide-curve';
+
+export { glideCurveAt, glideCurveFrom } from './glide-curve';
+export type { GlideCurve } from './glide-curve';
 
 export const MODAL_FIELD_MARGIN_PX = 12;
 export const MODAL_KEYBOARD_GAP_PX = 8;
@@ -29,7 +34,6 @@ export const PAGE_TAP_PHONE_MAX_WIDTH = 600;
 export const KEYBOARD_MEMORY_MAX = 24;
 export const KEYBOARD_SETTLE_MS = 400;
 export const KEYBOARD_TRUST_MS = 1000;
-export type GlideCurve = readonly [number, number, number, number];
 export const MODAL_GLIDE_MS = 250;
 export const MODAL_GLIDE_CURVE: GlideCurve = [0.33, 1, 0.68, 1];
 export const MODAL_GLIDE_ANDROID_MS = 285;
@@ -429,46 +433,6 @@ function topmostModalCard(): { id: string; card: HTMLElement } | null {
 function cardLayoutTop(card: HTMLElement): number {
     const modal = card.parentElement;
     return modal && card.offsetParent === modal && card.offsetHeight > 0 ? modal.getBoundingClientRect().top + card.offsetTop : NaN;
-}
-
-function bezierPoint(p1: number, p2: number, s: number): number {
-    const r = 1 - s;
-    return 3 * p1 * s * r * r + 3 * p2 * s * s * r + s * s * s;
-}
-
-function bezierSlope(p1: number, p2: number, s: number): number {
-    const r = 1 - s;
-    return 3 * p1 * r * r + 6 * (p2 - p1) * s * r + 3 * (1 - p2) * s * s;
-}
-
-function bezierParam(x1: number, x2: number, x: number): number {
-    let lo = 0;
-    let hi = 1;
-    let s = x;
-    for (let i = 0; i < 24; i++) {
-        const err = bezierPoint(x1, x2, s) - x;
-        if (Math.abs(err) < 1e-5) return s;
-        if (err > 0) hi = s;
-        else lo = s;
-        const slope = bezierSlope(x1, x2, s);
-        const next = slope > 1e-6 ? s - err / slope : NaN;
-        s = next > lo && next < hi ? next : (lo + hi) / 2;
-    }
-    return s;
-}
-
-export function glideCurveAt(curve: GlideCurve, t: number): { progress: number; slope: number } {
-    const x = Math.min(1, Math.max(0, Number.isFinite(t) ? t : 0));
-    const s = bezierParam(curve[0], curve[2], x);
-    const dx = bezierSlope(curve[0], curve[2], s);
-    return { progress: bezierPoint(curve[1], curve[3], s), slope: dx > 1e-6 ? bezierSlope(curve[1], curve[3], s) / dx : 0 };
-}
-
-export function glideCurveFrom(base: GlideCurve, from: number, velocity: number | null, duration: number): GlideCurve {
-    if (velocity === null) return base;
-    const slope = -velocity * duration / from;
-    const lift = Number.isFinite(slope) ? Math.min(1, Math.max(0, slope * base[0])) : base[1];
-    return [base[0], lift, base[2], base[3]];
 }
 
 function glideMotion(glide: ModalGlide): { offset: number; velocity: number } {

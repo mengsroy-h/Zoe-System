@@ -1,21 +1,19 @@
 import { TRASH_CONSUMPTIONS_ROOT, trashConsumptionOf, trashConsumptionSame, trashConsumptionValid, trashGenerationOf, trashSourceUnconsumed, type TrashConsumption } from '../domain/trash-generation';
 import { captureTrashGenerationOwner, readTrashConsumption, trashGenerationOwnerCurrent, type TrashGenerationOwner } from '../services/trash-generation';
 import { rowOperationActive } from '../services/row-operation-lock';
-import type { DeletedParcelRow, ParcelBarcode, ParcelRow } from '../domain/parcel';
+import type { DeletedParcelRow, ParcelRow } from '../domain/parcel';
 import type { BackendDatabase, BackendSdk, BackendSnapshot, BackendTransactionResult } from '../services/backend-types';
 import { modalIsOpen, setModalDisplay } from '../core/modals';
 import { STORAGE_FULL_TEXT, appLocalStore, safeStoreGet, safeStoreSet, storageRefused } from '../core/storage';
 import { liveShopScope, shopScope } from '../core/shop-scope';
 import { dataState, firebaseState, uiState } from '../core/state';
 import { captureClockOperation, cleanupClockIsTrustworthy, getServerNow } from '../core/clock';
-import { DB_LISTENER_KEY_DAILY_REVENUE, DB_LISTENER_KEY_DELETED, ZTO_RESTORE_FINAL_TEXT } from '../core/text';
+import { DB_LISTENER_KEY_DELETED, ZTO_RESTORE_FINAL_TEXT } from '../core/text';
 import { getFormattedDate } from '../core/timezone';
-import { canonicalBarcodeRegistryKey } from '../domain/barcode-key';
-import { barcodeEntriesOf, barcodeZtoSigned, cloneRestoreItem, generateUniqueId, normalizeBarcodesOf, recalcItemMoneyFromBarcodes, restoreAddedCodesOf } from '../domain/barcode';
+import { barcodeEntriesOf, barcodeZtoSigned, cloneRestoreItem, generateUniqueId, normalizeBarcodesOf, restoreAddedCodesOf } from '../domain/barcode';
 import { healPickupKeysLeftRow, reconcileCollectedHistory } from '../domain/collected';
 import { capturePickupContext, getPickupPhoneKey, markPickupBarcodes, pickupBarcodeKey, pickupIntentTracker } from '../domain/pickup';
 import { settlePickupBeforeMove } from '../domain/pickup-heal';
-import { ledgerDedOf, ledgerMonthTrimmed } from '../domain/ledger';
 import { TRASH_WRITE_SLOW_NOTICE_MS } from '../domain/time-limits';
 import { openRecentlyDeletedModal, renderRecentlyDeleted } from './trash';
 import { trashReasonDeducted } from '../domain/trash-reason';
@@ -32,25 +30,27 @@ import { requestRestoreAuthorization, verifyZtoRestoreStatus } from './zto-resto
 import { readRestoreServerNode } from '../services/server-node';
 import { activeRestoreClaims, isActiveRestoreClaim, clearRestoreFinalization } from '../domain/restore-claim';
 import { rawSnapshotToItemList } from '../domain/snapshot-rows';
-import type { LedgerBucketView, LedgerDeduction, PickupContext, PickupMark } from '../domain/statistics';
+import type { PickupContext, PickupMark } from '../domain/statistics';
 import type { ActiveRestoreClaim, RestoreClaimTarget } from '../domain/restore-claim';
 import { dbListenerViewIsStale } from '../services/listener-health';
 import { quietFailure, quietly } from '../core/quiet';
 import { createRetryPace } from '../core/retry-pace';
 import { failureOf, fieldsOf, must } from '../core/check';
-import { roundMoney } from '../core/money';
+import { closedPickupKeysOf, findRestoreTargetId, isRestoreMergeTarget, restoreMergeInto, restoreRowWithout } from './restore-merge';
+import type { RestoreMerge } from './restore-merge';
+import { appendRestoreRevenueIncrements, restoreAwaitsLedgerView, restoreLedgerKeyFor } from './restore-ledger';
+import type { RestoreLedgerKey, RestoreRevenueDelta } from './restore-ledger';
+
+export { appendRestoreRevenueIncrements, restoreAwaitsLedgerView, restoreLedgerKeyFor } from './restore-ledger';
+
+export { findRestoreTargetId, isRestoreMergeTarget, restoreMergeInto, restoreRowWithout } from './restore-merge';
 
 type StoredRestoreClaim = RestoreClaimTarget & { scope?: string; spent?: boolean; finals?: number[] };
 type RestoreFailure = { message?: string; code?: unknown; txOutcome?: unknown; source?: DeletedParcelRow; attestedTerminal?: boolean };
 type RestoreRow = DeletedParcelRow & { id: string };
 type RestoreClock = ReturnType<typeof captureClockOperation>;
-type RestoreRevenueDelta = { scanDate: string; bucket?: string; cod?: number; dod?: number; count?: number };
-type RestoreLedgerKey = { path: string; value: { at: number; cod: number; dod: number; count: number; back: true; undo?: true } };
-type RestoreLedgerEntry = LedgerDeduction & { trimmed?: boolean };
 type RestoreFinalization = RestoreClaimTarget & { finalizedAt: number };
 type RestoreCallPatch = { isCalled: boolean; callMark: string | null; callMarkTime: number };
-type RestoreMerge = (target: ParcelRow, addedCodes: string[], insertMissing?: boolean) => ParcelRow;
-type RestoreTotals = Record<string, { cod: number; dod: number; count: number }>;
 type RestorePickupJournal = ReturnType<typeof pickupIntentTracker>;
 type RestorePickupPlan = {
     targetId: string;
@@ -90,63 +90,6 @@ export function saveRestoreClaim(id: string, claim: StoredRestoreClaim | null) {
     if (claim) claims[id] = { ...(claims[id]?.token === claim.token ? claims[id] : null), ...claim, scope: liveShopScope() };
     else delete claims[id];
     if (!safeStoreSet(appLocalStore, RESTORE_INTENTS_KEY, JSON.stringify(claims))) throw new Error('write_journal_unavailable');
-}
-
-export function restoreMergeInto(target: ParcelRow, itemToRestore: ParcelRow, restoredId: string, addedCodes: readonly string[] | null | undefined, insertMissing = true) {
-    if (!target.barcodes || !Array.isArray(target.barcodes)) target.barcodes = [];
-    const merged = target.barcodes;
-    if (itemToRestore.barcodes && Array.isArray(itemToRestore.barcodes)) {
-        itemToRestore.barcodes.forEach(restoredBc => {
-            const existing = merged.find(b => b && b.code === restoredBc.code);
-            if (!existing) {
-                if (insertMissing) {
-                    merged.push({ ...restoredBc });
-                    copyRestoredOrigin(target, itemToRestore, restoredBc && restoredBc.code);
-                }
-            }
-            else if (target.restoreClaimId === restoredId && restoredBc.code !== undefined && addedCodes?.includes(restoredBc.code) && !restoredBc.isClosed) existing.restoredAt = restoredBc.restoredAt;
-        });
-    }
-    target.count = target.barcodes.length;
-    recalcItemMoneyFromBarcodes(target);
-    return target;
-}
-
-function originsOf(item: ParcelRow | null | undefined) {
-    return item && item.origins && typeof item.origins === 'object' && !Array.isArray(item.origins) ? item.origins : null;
-}
-
-function copyRestoredOrigin(target: ParcelRow, source: ParcelRow, code: string | undefined) {
-    const key = canonicalBarcodeRegistryKey(code);
-    const from = key ? originsOf(source)?.[key] : undefined;
-    if (typeof from !== 'string' || !from) return;
-    const origins = originsOf(target) || {};
-    if (origins[key]) return;
-    target.origins = { ...origins, [key]: from };
-}
-
-export function isRestoreMergeTarget(target: ParcelRow | null | undefined, itemToRestore: ParcelRow | null | undefined) {
-    return !!(target && !target.clearClaim && itemToRestore && (!target.restoreClaimId || target.restoreClaimId === itemToRestore.id) && itemToRestore.phone !== "គ្មានលេខ" && target.phone === itemToRestore.phone && Array.isArray(target.barcodes) && Array.isArray(itemToRestore.barcodes) && target.scanDate === itemToRestore.scanDate && !target.isClosed);
-}
-
-export async function findRestoreTargetId(itemToRestore: DeletedParcelRow) {
-    if (!itemToRestore || !itemToRestore.id || !firebaseState.dbRefHistory || !firebaseState.fb) return itemToRestore && itemToRestore.id;
-    const historySnap = await dbOp(firebaseState.fb.get(firebaseState.dbRefHistory));
-    const history = historySnap && historySnap.val();
-    if (!history || typeof history !== 'object') return itemToRestore.id;
-    const existingClaim = itemToRestore.restoreClaim;
-    const preparedTarget = existingClaim?.targetId ? history[existingClaim.targetId] : null;
-    if (existingClaim && preparedTarget && preparedTarget.restoreClaimId === itemToRestore.id && preparedTarget.restoreClaimToken === existingClaim.token) {
-        if (rowOperationActive(preparedTarget)) throw new Error('ROW_OPERATION_BUSY');
-        return existingClaim.targetId;
-    }
-    const matchingId = Object.keys(history).find((id) => {
-        const candidate = cloneRestoreItem(history[id]);
-        const matches = candidate && isRestoreMergeTarget(candidate, itemToRestore);
-        if (matches && rowOperationActive(candidate)) throw new Error('ROW_OPERATION_BUSY');
-        return matches;
-    });
-    return matchingId || itemToRestore.id;
 }
 
 export const restoreCancellationInFlight = new Set<string>();
@@ -245,23 +188,6 @@ export async function cancelBlockedRestore(id: string, expectedToken?: string | 
         restoreCancellationInFlight.delete(id);
         if (rowWritten && !current() && window.ZoeErrors) ZoeErrors.capture(new Error('Restore cancellation stopped after a session switch'), { zone: 'money', context: 'cancelBlockedRestore session switch', itemId: id });
     }
-}
-
-export function restoreRowWithout(item: ParcelRow, drop: (barcode: ParcelBarcode) => unknown): ParcelRow | null {
-    const next: ParcelRow & { barcodes?: ParcelBarcode[] } = cloneRestoreItem(item);
-    next.barcodes = (Array.isArray(next.barcodes) ? next.barcodes : []).filter(b => b && !drop(b));
-    delete next.restoreClaimId;
-    delete next.restoreClaimToken;
-    delete next.restoreAddedCodes;
-    if (!next.barcodes.length) return null;
-    next.count = next.barcodes.length;
-    recalcItemMoneyFromBarcodes(next);
-    next.barcode = next.barcodes[0].code;
-    const closedStamps = next.barcodes.map(b => b.closedAt).filter((stamp): stamp is number => typeof stamp === 'number' && isFinite(stamp));
-    next.isClosed = next.barcodes.every(b => !!b.isClosed);
-    if (!next.isClosed) delete next.closedAt;
-    else if (closedStamps.length) next.closedAt = Math.max(...closedStamps);
-    return next;
 }
 
 let restoreRecoveryHoldScope = '';
@@ -466,98 +392,6 @@ export async function applyClaimedRestoreToHistory(targetId: string, sourceId: s
     return { targetChanged: false, item: snapshotItem, lost };
 }
 
-export function appendRestoreRevenueIncrements(updates: Record<string, unknown>, deltas: readonly RestoreRevenueDelta[]) {
-    const daily: RestoreTotals = {};
-    const monthly: RestoreTotals = {};
-    deltas.forEach((delta) => {
-        const scanDate = delta.scanDate || getFormattedDate();
-        const month = scanDate.substring(0, 7);
-        if (!daily[scanDate]) daily[scanDate] = { cod: 0, dod: 0, count: 0 };
-        if (!monthly[month]) monthly[month] = { cod: 0, dod: 0, count: 0 };
-        if (delta.bucket !== 'monthly') {
-            daily[scanDate].cod += parseFloat(delta.cod) || 0;
-            daily[scanDate].dod += parseFloat(delta.dod) || 0;
-            daily[scanDate].count += parseFloat(delta.count) || 0;
-        }
-        if (delta.bucket !== 'daily') {
-            monthly[month].cod += parseFloat(delta.cod) || 0;
-            monthly[month].dod += parseFloat(delta.dod) || 0;
-            monthly[month].count += parseFloat(delta.count) || 0;
-        }
-    });
-    const append = (path: string, amount: number) => {
-        const value = roundMoney(parseFloat(amount) || 0);
-        if (value) updates[path] = must(firebaseState.fb, 'fb').increment(value);
-    };
-    Object.keys(daily).forEach((scanDate) => {
-        const delta = daily[scanDate];
-        append(`zoew_daily_revenue_cod_dod/${scanDate}/codDollar`, delta.cod);
-        append(`zoew_daily_revenue_cod_dod/${scanDate}/dodDollar`, delta.dod);
-        append(`zoew_daily_revenue_cod_dod/${scanDate}/totalCount`, delta.count);
-    });
-    Object.keys(monthly).forEach((month) => {
-        const delta = monthly[month];
-        append(`zoew_monthly_revenue_cod_dod/${month}/codDollar`, delta.cod);
-        append(`zoew_monthly_revenue_cod_dod/${month}/dodDollar`, delta.dod);
-        append(`zoew_monthly_revenue_cod_dod/${month}/totalCount`, delta.count);
-    });
-}
-
-export function restoreAwaitsLedgerView(item: DeletedParcelRow | null | undefined) {
-    return !!item && (item.trashReason === 'returned' || item.trashReason === 'remove') && Array.isArray(item.barcodes) && item.barcodes.length > 0
-        && !item.barcodes.some((b) => b && b.isDeducted) && dbListenerViewIsStale(DB_LISTENER_KEY_DAILY_REVENUE);
-}
-
-export async function restoreLedgerKeyFor(item: DeletedParcelRow | null | undefined, trashId: string, revenueDeltas: RestoreRevenueDelta[]) {
-    const at = item ? item.deletedAt : null;
-    const needsProof = !!item && (item.trashReason === 'returned' || item.trashReason === 'remove' || item.isFromDeletion === false || 'deducted' in item && item.deducted === true || barcodeEntriesOf(item.barcodes).some(({ barcode }) => barcode?.isDeducted));
-    if (!item || !needsProof && item.trashReason !== 'returned' && item.trashReason !== 'remove') return null;
-    if (typeof at !== 'number' || !isFinite(at) || at <= 0) {
-        if (needsProof) throw new Error('RESTORE_LEDGER_PROOF_REQUIRED');
-        return null;
-    }
-    const scanDate = item.scanDate || getFormattedDate(new Date(at));
-    if (typeof scanDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(scanDate) || !/^[a-zA-Z0-9_-]{1,64}$/.test(trashId)) {
-        if (needsProof) throw new Error('RESTORE_LEDGER_PROOF_REQUIRED');
-        return null;
-    }
-    const readDb = firebaseState.db;
-    const generation = firebaseState.authGeneration;
-    const api = firebaseState.fb;
-    const paths = [`zoew_daily_revenue_cod_dod/${scanDate}`, `zoew_monthly_revenue_cod_dod/${scanDate.substring(0, 7)}`];
-    const records = await Promise.all(paths.map(path => readRestoreServerNode<LedgerBucketView>(must(api, 'api'), must(readDb, 'readDb'), path)));
-    if (firebaseState.db !== readDb || firebaseState.authGeneration !== generation) throw new Error('RESTORE_SESSION_SWITCHED');
-    const monthTrimmed = records[1] === null && ledgerMonthTrimmed(await readRestoreServerNode(must(api, 'api'), must(readDb, 'readDb'), 'zoew_monthly_revenue_cod_dod'), scanDate.substring(0, 7));
-    if (firebaseState.db !== readDb || firebaseState.authGeneration !== generation) throw new Error('RESTORE_SESSION_SWITCHED');
-    const entries: (RestoreLedgerEntry | null)[] = records.map(record => {
-        const entry = ledgerDedOf(record, trashId);
-        return entry && entry.at === at ? entry : null;
-    });
-    if (monthTrimmed && entries[0]) entries[1] = { ...entries[0], trimmed: true };
-    if (needsProof && entries.some(entry => !entry)) {
-        const listed = barcodeEntriesOf(item.barcodes);
-        const pending = listed.length > 0 && !listed.some(({ barcode }) => barcode?.isDeducted) && entries.every(entry => !entry);
-        throw new Error(pending ? 'RESTORE_LEDGER_PENDING' : 'RESTORE_LEDGER_PROOF_REQUIRED');
-    }
-    if (!revenueDeltas.length && entries[0] && !entries[0].back) {
-        revenueDeltas.push({ scanDate, cod: entries[0].cod, dod: entries[0].dod, count: entries[0].count });
-    }
-    const fallback = revenueDeltas.map(delta => ({ ...delta }));
-    revenueDeltas.length = 0;
-    const keys: RestoreLedgerKey[] = [];
-    ['daily', 'monthly'].forEach((bucket, i) => {
-        const entry = entries[i];
-        if (entry?.trimmed || bucket === 'monthly' && monthTrimmed) return;
-        if (!entry) {
-            fallback.forEach(delta => revenueDeltas.push({ ...delta, bucket }));
-            return;
-        }
-        revenueDeltas.push({ scanDate, bucket, cod: entry.back ? 0 : entry.cod, dod: entry.back ? 0 : entry.dod, count: entry.back ? 0 : entry.count });
-        keys.push({ path: `${paths[i]}/ded/${trashId}`, value: { at, cod: entry.cod, dod: entry.dod, count: entry.count, back: true } });
-    });
-    return keys;
-}
-
 function followFinalWrite(restoredId: string, token: string, write: Promise<void>) {
     write.then(() => {
         const claim = activeRestoreClaims.get(restoredId);
@@ -706,11 +540,6 @@ async function moveRestoreTarget(claimedSource: DeletedParcelRow, restoredId: st
         if (rebound.kind !== 'allow') throw new Error('RESTORE_GENERATION_HOLD');
         Object.assign(claimedSource, rebound.source);
     } else await bindRestoreClaimTarget(restoredId, token, targetId, restoreIsCurrent);
-}
-
-function closedPickupKeysOf(item: DeletedParcelRow) {
-    return barcodeEntriesOf(item.barcodes)
-        .filter(({ barcode }) => barcode?.isClosed).map(({ barcode }) => pickupBarcodeKey(barcode.code)).filter(Boolean);
 }
 
 function refreshRestoredItem(itemToRestore: DeletedParcelRow, restoreClock: RestoreClock) {

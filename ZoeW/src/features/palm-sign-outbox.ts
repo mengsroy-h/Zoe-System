@@ -5,7 +5,7 @@ import { PALM_PHOTO_PROTOCOL as PHOTO_PROTOCOL, palmOriginalPhotoHash, palmScanC
 import { createStore, registerStore } from '../core/store';
 import { dataState, firebaseState, securityState } from '../core/state';
 import { shopScope } from '../core/shop-scope';
-import { barcodeSignIdentity, barcodeZtoSigned } from '../domain/barcode';
+import { barcodeSignIdentity } from '../domain/barcode';
 import { noteZtoPalmSessionRejected } from './zto-palm-login';
 import { dbOp, fetchWithTimeout } from '../services/network';
 import { PALM_KEY_REFUSED_TEXT, endpoint, failureMessage, headersFor, palmKeyRefused, palmSignConfigKey, palmSignConnectionKey, palmSignConnectionKeyNow, recordPalmSignResult, requestPalmSignWithConfirmation } from '../services/palm-sign-transport';
@@ -21,15 +21,11 @@ import { isNativeAndroid } from '../platform/native';
 import { holdSignKeepAlive } from '../platform/sign-keep-alive';
 import { reportPalmSignRefusal } from '../services/palm-sign-report';
 import { lookupApiIsPalm, getLookupApiConfig } from '../services/lookup-mode';
-import type { LookupConfig, LookupReplyBody } from '../services/lookup-types';
+import type { LookupConfig } from '../services/lookup-types';
 import type { BackendDatabase } from '../services/backend-types';
 import { cleanupHistoryForRecovery } from '../domain/cleanup-collected';
-import { cleanupPartialTrashId } from '../domain/cleanup-row';
 import { quietFailure, quietly } from '../core/quiet';
-import { failureOf } from '../core/check';
-
-type SignReply = { res: { status: number; ok: boolean }; body?: LookupReplyBody | null };
-type MaybeSignReply = SignReply | null | undefined;
+import { SIGNED_RETAINED_TEXT, UNVERIFIED_OPEN_SIGN_TEXT, applyFreshSignStatus, freshDispatchProof, freshSignStatus, freshSignedStatus, manualReview, manualReviewMessage, matchingTrash, originalParcelIsOpen, previousSignCheck, recoveryMessage, recoveryParentCurrent, reservationBinding, reservationReady, restartBinding, restartEligible, retainedParcelCurrent, sameConnection, signJobShapeError, signedEvidence, signedStatusTime, trashMatches, warningOf, warningRefreshRequired } from './palm-sign-rules';
 
 export type SignQueueView = { restartAllowed?: boolean; restartPending?: boolean; restartReady?: boolean; id: string; code: string; signMan?: string; message: string; phase: SignJob['phase']; warning?: string; continuationAllowed?: boolean; verificationRequired?: boolean; manualReviewReason?: string; recovery?: boolean; recoveryContinuation?: boolean; dismissed?: boolean; signed?: boolean; statusUnavailable?: boolean; photoVerified?: boolean; cleanupAt?: number; busy: boolean };
 export const palmSignOutboxState = createStore<{ owner: string; rows: SignQueueView[]; recoveryRows: SignQueueView[]; message: string; unreadable: number }>('palmSignOutbox', { owner: '', rows: [], recoveryRows: [], message: '', unreadable: 0 });
@@ -52,9 +48,6 @@ const DISPATCH_REFRESH_GAP_MS = 300000;
 export const SIGN_BACKGROUND_MAX_MS = 170000;
 let hiddenSince = 0;
 let persisting = 0;
-const UNVERIFIED_OPEN_SIGN_TEXT = '⚠️ ZTO បង្ហាញថា Sign រួច តែរូបដើមមិនទាន់ផ្ទៀងត្រូវ។ កញ្ចប់ក្នុង ZoeW មិនទាន់បិទ។ រូប និងសំណើដើមនៅរក្សាទុក; សូមពិនិត្យស្ថានភាព មិនផ្ញើ Sign ស្ទួន។';
-const SIGNED_RETAINED_TEXT = '✅ ZTO បញ្ជាក់ Sign រួច។ ការងារ រូបដើម និងប្រវត្តិក្នុងឧបករណ៍នឹងលុបអចិន្ត្រៃយ៍ក្រោយ 24 ម៉ោង។';
-
 function pendingDeadline(deadline: number, now: number, maximum: number) {
     return Number.isFinite(deadline) && deadline > now && deadline - now <= maximum;
 }
@@ -155,10 +148,6 @@ async function connectionView(local: NonNullable<ReturnType<typeof localContext>
     return { ...local, configKey: palmSignConfigKey(cfg), signature: palm ? palmSignConnectionKeyNow(cfg) ?? await palmSignConnectionKey(cfg) : '' };
 }
 
-function sameConnection(job: SignJob, op: { signature: string; configKey: string }) {
-    return !!job.signature && (job.signature === op.signature || job.signature === op.configKey);
-}
-
 export function canQueuePalmSign() {
     const cfg = getLookupApiConfig();
     return typeof indexedDB !== 'undefined' && !!localContext() && !!cfg?.enabled && lookupApiIsPalm(cfg);
@@ -217,120 +206,6 @@ async function request(op: NonNullable<ReturnType<typeof context>>, body: object
     if (!current()) throw new Error('outbox:session');
     return fetchWithTimeout(endpoint(op.cfg, 'sign'), { method: 'POST', headers, body: JSON.stringify(body) },
         45000, 'Palm sign timed out', (r) => r.json().catch(() => null));
-}
-
-function reservationBinding(body: LookupReplyBody | null | undefined, job: SignJob) {
-    return body?.stage === 'receipt'
-        && body.barcode === job.code && body.requestId === job.requestId && body.photoProtocol === PHOTO_PROTOCOL
-        && body.originalSHA256 === job.originalSHA256 && body.originalFingerprint === job.originalFingerprint
-        && body.reservationProtocol === PALM_RESERVATION_PROTOCOL
-        && typeof body.reservationOwner === 'string' && body.reservationOwner.length > 0 && body.reservationOwner.length <= 256
-        && (!job.reservationOwner || body.reservationOwner === job.reservationOwner)
-        && typeof body.reservationToken === 'string' && body.reservationToken.length > 0 && body.reservationToken.length <= 8192;
-}
-
-function reservationReady(out: MaybeSignReply, job: SignJob) {
-    return out?.res?.status === 409 && out.body?.code === 'ZTO_PALM_SIGN_RESUME_READY' && reservationBinding(out.body, job);
-}
-
-function warningRefreshRequired(out: MaybeSignReply, job: SignJob) {
-    return out?.res?.status === 409 && out.body?.code === 'ZTO_PALM_SIGN_WARNING_REFRESH_REQUIRED' && out.body.warningRefreshRequired === true
-        && reservationBinding(out.body, job) && out.body.reservationToken === job.reservationToken
-        && !!job.confirmationToken && out.body.confirmationToken === job.confirmationToken;
-}
-
-function manualReview(out: MaybeSignReply, job: SignJob) {
-    const body = out?.body;
-    return body?.code === 'ZTO_PALM_SIGN_MANUAL_REVIEW_REQUIRED' && body.manualReview === true && body.stage === 'receipt'
-        && body.barcode === job.code && body.requestId === job.requestId && body.photoProtocol === PHOTO_PROTOCOL
-        && body.originalSHA256 === job.originalSHA256
-        && body.reservationProtocol === job.reservationProtocol && body.originalFingerprint === job.originalFingerprint
-        && typeof body.reason === 'string' && /^[a-z_]{1,64}$/.test(body.reason);
-}
-
-function manualReviewMessage(reason: string) {
-    const reasons: Record<string, string> = {
-        missing_journal: 'Server មិនរកឃើញការកក់ការងារដើមដែលបានបញ្ជាក់។',
-        preimage_uncertain: 'មិនទាន់បញ្ជាក់លទ្ធផលផ្ញើរូបដើម ដូច្នេះមិនផ្ញើស្ទួន។',
-        photo_unverified: 'មិនទាន់ផ្ទៀងរូបនៅ ZTO ថាដូចរូបដើម។',
-        blocked: 'ZTO មិនអនុញ្ញាតឱ្យបន្តការងារនេះដោយស្វ័យប្រវត្តិ។',
-        reservation_conflict: 'ភស្តុតាងកក់ការងារមិនត្រូវនឹងសំណើនេះ។',
-        different_request: 'Barcode នេះមានការងារសំណើផ្សេងដែលត្រូវផ្ទៀងជាមុន។',
-        unsupported_photo: 'ទម្រង់ចម្លើយរូបពី ZTO មិនទាន់អាចផ្ទៀងដោយស្វ័យប្រវត្តិ។',
-        server_unavailable: 'មិនទាន់អានស្ថានភាពសំណើដើមពី Server បាន។',
-        key_refused: PALM_KEY_REFUSED_TEXT,
-        parent_unavailable: 'មិនមានកញ្ចប់សកម្មដែលត្រូវនឹងការងារដើមសម្រាប់បន្ត។'
-    };
-    return '⚠️ ' + (reasons[reason] || 'ត្រូវផ្ទៀងការងារ និងរូបដើមក្នុង ZTO ដោយដៃ។') + ' រូបដើមនៅរក្សាទុក; អាចចុចពិនិត្យស្ថានភាពឡើងវិញ។';
-}
-
-function matchingTrash(job: SignJob) {
-    if (dataState.scanHistory.some(item => item.id === job.itemId && item.barcodes?.some(barcode => barcode.code === job.code))) return null;
-    return dataState.deletedItems.find(item => trashMatches(job, item));
-}
-
-function partialTrashReason(item: DeletedParcelRow) {
-    return item.trashReason === 'pickup' ? 'close' : item.trashReason === 'returned' ? 'abandon' : item.trashReason === 'remove' ? 'remove' : '';
-}
-
-function trashMatches(job: SignJob, item: DeletedParcelRow | null | undefined): item is DeletedParcelRow {
-    return (item && typeof item.id === 'string' && /^[a-zA-Z0-9_-]+$/.test(item.id)
-        && Number.isFinite(item.deletedAt) && item.deletedAt > 0 && Array.isArray(item.barcodes)
-        && (item.id === job.itemId || !!partialTrashReason(item) && item.id === cleanupPartialTrashId(job.itemId, partialTrashReason(item), item))
-        && item.barcodes.some(barcode => barcode?.code === job.code && barcodeSignIdentity(item, barcode) === job.parcelIdentity)) as boolean;
-}
-
-function signedEvidence(job: SignJob) {
-    if (job.scanCompleted === true || job.recoveryCheck?.signed === true) return true;
-    const item = dataState.scanHistory.find(row => row.id === job.itemId && row.barcodes?.some(barcode => barcode.code === job.code)) || matchingTrash(job);
-    const barcode = item?.barcodes?.find(row => row.code === job.code && barcodeSignIdentity(item, row) === job.parcelIdentity);
-    return !!barcode && barcodeZtoSigned(barcode);
-}
-
-function recoveryMessage(check: SignRecoveryCheck) {
-    const status = check.signed === true ? check.photoVerified ? '✅ Sign និងរូបដើមរបស់ការងារនេះបានផ្ទៀង។' : '✅ Sign រួច · មិនទាន់ផ្ទៀងរូបដើមរបស់ការងារនេះ។'
-        : check.signed === false ? 'ℹ️ ពេលផ្ទៀងចុងក្រោយ ZTO មិនទាន់ Sign។' : 'ℹ️ មិនទាន់បានស្ថានភាព Sign ថ្មីពី ZTO។';
-    const detail = check.continuation ? ' អាចស្នើបន្តការផ្ញើដើម; App នឹងផ្ទៀងសិទ្ធិម្ដងទៀតមុនបន្ត។'
-        : check.signed === true ? ' មិនផ្ញើ Sign ឬបន្ថែមរូបស្វ័យប្រវត្តិ។'
-            : check.reason ? ' ' + manualReviewMessage(check.reason) : ' ត្រូវផ្ទៀងសំណើដើម មុនអាចបន្តបាន។';
-    return (check.statusUnavailable ? 'ពិនិត្យ ZTO ថ្មីមិនបាន។ ស្ថានភាពដែលរក្សាទុក៖ ' : '') + status + detail + ' រូប និងការងារដើមនៅរក្សាទុកក្នុងឧបករណ៍នេះ។';
-}
-
-function freshSignStatus(out: MaybeSignReply, job: SignJob): boolean | undefined {
-    if (out?.res?.ok === true && out.res.status === 200 && out.body?.success === true && out.body.stage === 'status'
-        && out.body.barcode === job.code && typeof out.body.ztoClosed === 'boolean' && out.body.cached !== true
-        && out.body.returned !== true && out.body.ztoReturned !== true) return out.body.ztoClosed;
-}
-
-function freshSignedStatus(out: MaybeSignReply, job: SignJob) {
-    return freshSignStatus(out, job) === true;
-}
-
-function previousSignCheck(job: SignJob): SignRecoveryCheck {
-    return { at: Date.now(), signed: job.recoveryCheck?.signed ?? (signedEvidence(job) ? true : undefined),
-        photoVerified: job.photoVerified === true || job.recoveryCheck?.photoVerified === true,
-        statusChecked: true, statusUnavailable: true, signedStatusVerified: false };
-}
-
-function applyFreshSignStatus(check: SignRecoveryCheck, out: MaybeSignReply, job: SignJob) {
-    const signed = freshSignStatus(out, job);
-    check.statusChecked = true;
-    check.statusUnavailable = signed === undefined;
-    check.signedStatusVerified = signed === true;
-    if (signed !== undefined) check.signed = signed;
-}
-
-function retainedParcelCurrent(job: SignJob) {
-    const item = dataState.scanHistory.find(row => row.id === job.itemId);
-    const trash = matchingTrash(job);
-    return item?.barcodes?.some(barcode => barcode.code === job.code && barcodeSignIdentity(item, barcode) === job.parcelIdentity)
-        || !!trash && !trash.restoreClaim && !trash.restoreClaimId && !trash.restoreClaimToken;
-}
-
-function originalParcelIsOpen(job: SignJob) {
-    const item = dataState.scanHistory.find(row => row.id === job.itemId);
-    const barcode = item?.barcodes?.find(entry => entry.code === job.code && barcodeSignIdentity(item, entry) === job.parcelIdentity);
-    return !!barcode && !barcode.isClosed;
 }
 
 async function retainSignedJob(op: NonNullable<ReturnType<typeof context>>, value: StoredSignJob, check: SignRecoveryCheck) {
@@ -413,18 +288,6 @@ async function checkTrashedParent(op: NonNullable<ReturnType<typeof context>>, v
         message: '⚠️ កញ្ចប់ដើមនេះបង្ហាញក្នុងធុងសំរាម ZoeW។ ' + (verified ? 'Sign និងរូបដើមនៅ ZTO បានផ្ទៀង តែស្ថានភាពកញ្ចប់ក្នុង ZoeW មិនទាន់បញ្ជាក់។' : signed ? 'Sign រួច · មិនទាន់ផ្ទៀងរូបដើមរបស់ការងារនេះ។' : 'មិនទាន់បានស្ថានភាព Sign ថ្មី និងភស្តុតាងរូបដើមរបស់ការងារនេះ។')
             + ' រូបដើមនៅរក្សាទុក; អាចរក្សាទុករូប និងពិនិត្យឡើងវិញដោយមិនផ្ញើ Sign។' });
     return true;
-}
-
-function warningOf(out: SignReply, code: string) {
-    const b = out.body;
-    return out.res.status === 409 && b?.code === 'ZTO_PALM_SIGN_CONFIRM_REQUIRED' && b.barcode === code && b.stage === 'receipt'
-        && typeof b.message === 'string' && b.message.trim() && b.message.length <= 4000
-        && typeof b.confirmationToken === 'string' && b.confirmationToken.length > 0 && b.confirmationToken.length <= 8192;
-}
-
-function signedStatusTime(out: MaybeSignReply, job: SignJob) {
-    const at = freshSignedStatus(out, job) ? out?.body?.ztoSignedAt : undefined;
-    return typeof at === 'string' && at.length > 0 && at.length <= 32 ? at : undefined;
 }
 
 async function finishLocal(op: NonNullable<ReturnType<typeof context>>, value: StoredSignJob, known?: { signedAt?: string }) {
@@ -559,13 +422,6 @@ async function applyRefreshDecision(op: NonNullable<ReturnType<typeof context>>,
         await updateJob(op, value, { continueRequested: false, warningRefreshRetryAfter: 0 }, 0, value.row.leaseUntil);
     }
     return out;
-}
-
-function freshDispatchProof(out: MaybeSignReply, job: SignJob) {
-    const body = out?.body;
-    return out?.res?.ok === true && body?.success === true && body.stage === 'status' && body.barcode === job.code
-        && body.ztoClosed === false && body.dispatched === true && typeof body.dispatchProof === 'string'
-        && body.dispatchProof.length > 0 && body.dispatchProof.length <= 8192 ? body.dispatchProof : '';
 }
 
 async function refreshDispatchProof(op: NonNullable<ReturnType<typeof context>>, value: StoredSignJob, current: () => boolean) {
@@ -734,10 +590,6 @@ async function processJob(op: NonNullable<ReturnType<typeof context>>, value: St
             try { await waitForPhoto(op, value, '⏳ បណ្ដាញ ឬការរក្សាទុកមិនទាន់បញ្ជាក់ · ការងារនៅរង់ចាំ'); } catch (e) { quietFailure('palm-sign-outbox', e); }
         }
     }
-}
-
-function signJobShapeError(error: unknown) {
-    return error instanceof SyntaxError || failureOf(error).message === 'outbox:shape';
 }
 
 async function readJobs(op: NonNullable<ReturnType<typeof localContext>>) {
@@ -967,12 +819,6 @@ async function archiveQueuedSign(id: string) {
     }
 }
 
-function recoveryParentCurrent(job: SignJob) {
-    const item = dataState.scanHistory.find(row => row.id === job.itemId);
-    const barcode = item?.barcodes?.find(row => row.code === job.code);
-    return !!barcode && barcodeSignIdentity(item, barcode) === job.parcelIdentity && !barcodeZtoSigned(barcode);
-}
-
 async function inspectRecovery(op: NonNullable<ReturnType<typeof context>>, value: StoredSignJob, seen?: { signedAt?: string }) {
     const job = value.job;
     const check = previousSignCheck(job);
@@ -1060,18 +906,6 @@ async function recoverQueuedSign(id: string, resume: boolean) {
         if (op.current()) await publish(op).catch(quietly('palm-sign-outbox'));
     }
     if (start) void runPalmSignOutbox();
-}
-
-function restartEligible(job: SignJob) {
-    return !signedEvidence(job) && recoveryParentCurrent(job) && !job.verificationRequired && !job.cancelRequested
-        && !job.refreshStage && (job.restartIntent !== undefined || (job.manualReviewReason || job.recoveryCheck?.reason) === 'different_request');
-}
-
-function restartBinding(body: LookupReplyBody | null | undefined, job: SignJob) {
-    return !!job.restartIntent && body?.barcode === job.code && body.requestId === job.restartIntent.requestId
-        && body.restartFromRequestId === job.requestId && body.photoProtocol === PHOTO_PROTOCOL
-        && body.originalSHA256 === job.originalSHA256 && body.reservationProtocol === PALM_RESERVATION_PROTOCOL
-        && body.originalFingerprint === job.restartIntent.originalFingerprint;
 }
 
 async function restartQueuedSign(id: string) {

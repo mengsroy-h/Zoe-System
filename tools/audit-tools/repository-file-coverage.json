@@ -5896,6 +5896,9 @@
     "tools/audit-tools/zoew/scripts/source-function-reachability.mjs": {
       "policy": "source-function-report"
     },
+    "tools/audit-tools/zoew/scripts/strict-next-pending.json": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/scripts/zto-edge-bundle.mjs": {
       "policy": "zoew-self-verification"
     },
@@ -6743,6 +6746,9 @@
     "ZoeW/src/app/behaviors/android-web-keyboard.ts": {
       "policy": "zoew-react-ui"
     },
+    "ZoeW/src/app/behaviors/glide-curve.ts": {
+      "policy": "zoew-app"
+    },
     "tools/audit-tools/zoew/tests/android-web-keyboard.test.tsx": {
       "policy": "zoew-self-verification"
     },
@@ -7139,6 +7145,12 @@
     "ZoeW/src/features/after-history-sync.ts": {
       "policy": "zoew-app"
     },
+    "ZoeW/src/features/barcode-list.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/features/barcode-price-edit.ts": {
+      "policy": "zoew-app"
+    },
     "ZoeW/src/services/listener-health.ts": {
       "policy": "zoew-app"
     },
@@ -7202,6 +7214,12 @@
     "ZoeW/src/core/money-outcome.ts": {
       "policy": "zoew-app"
     },
+    "ZoeW/src/core/money.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/core/zto-types.ts": {
+      "policy": "zoew-app"
+    },
     "ZoeW/src/features/money-messages.ts": {
       "policy": "zoew-app"
     },
@@ -7209,6 +7227,21 @@
       "policy": "zoew-app"
     },
     "ZoeW/src/features/cleanup-resume.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/features/palm-sign-rules.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/features/restore-ledger.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/features/restore-merge.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/features/sheet-import-config.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/features/sheet-import-write.ts": {
       "policy": "zoew-app"
     },
     "tools/audit-tools/zoew/tests/money-messages.test.ts": {
@@ -7220,7 +7253,19 @@
     "ZoeW/src/domain/cleanup-standing.ts": {
       "policy": "zoew-app"
     },
+    "ZoeW/src/domain/pickup-journal.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/domain/pickup-marks.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/domain/pickup-plan.ts": {
+      "policy": "zoew-app"
+    },
     "tools/audit-tools/zoew/tests/close-journal-ends.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/money-rounding-policy.test.ts": {
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/pickup-heal-idle.test.ts": {

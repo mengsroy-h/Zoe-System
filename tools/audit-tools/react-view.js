@@ -81,6 +81,11 @@ const CLEANUP_PARTS = ['trash-reason', 'cleanup-row', 'cleanup-journal', 'cleanu
 const MODULE_PARTS = {
     'src/services/row-operation-lock.ts': ['src/domain/price-marker.ts'],
     'src/domain/cleanup.ts': CLEANUP_PARTS.map((name) => 'src/domain/' + name + '.ts'),
+    'src/domain/pickup.ts': ['pickup-marks', 'pickup-plan', 'pickup-journal'].map((name) => 'src/domain/' + name + '.ts'),
+    'src/features/barcode-ops.ts': ['src/features/barcode-list.ts', 'src/features/barcode-price-edit.ts'],
+    'src/features/palm-sign-outbox.ts': ['src/features/palm-sign-rules.ts'],
+    'src/features/restore.ts': ['src/features/restore-merge.ts', 'src/features/restore-ledger.ts'],
+    'src/features/sheet-import.ts': ['src/features/sheet-import-config.ts', 'src/features/sheet-import-write.ts'],
     'src/domain/registry.ts': ['src/domain/barcode-key.ts'],
     'src/services/db-listeners.ts': ['src/services/listener-health.ts'],
     'src/services/connection.ts': ['src/services/listener-health.ts']
@@ -480,6 +485,7 @@ const LEAF_MODULES = [
     { file: 'src/core/check.ts', consts: ['NO_FIELDS'], fns: ['isRecord', 'hasFields', 'fieldsOf', 'failureOf', 'failureText', 'must'], give: ['isRecord', 'fieldsOf', 'failureOf', 'failureText', 'must'] },
     { file: 'src/core/retry-pace.ts', consts: ['RETRY_REST_MAX_MS', 'RETRY_REST_STEPS'], fns: ['createRetryPace'], give: ['createRetryPace'],
         needs: 'const elapsedSince = (at) => typeof globalThis.elapsedSince === "function" ? globalThis.elapsedSince(at) : Math.abs(Date.now() - at);' },
+    { file: 'src/core/money.ts', consts: ['CENTS_PER_DOLLAR', 'HALF_CENT_NEARNESS', 'FAST_CENTS_LIMIT'], fns: ['decimalCents', 'moneyCents', 'roundMoney'], give: ['moneyCents', 'roundMoney'] },
     { file: 'src/core/deferred.ts', consts: [], fns: ['deferred'], give: ['deferred'] },
     { file: 'src/features/money-messages.ts', consts: ['STORAGE_FULL_TEXT', 'SCAN_EVIDENCE_EXIT_HINT', 'CLOSE_REVERTED_TEXT', 'CLOSE_UNPROVEN_TEXT', 'PLAIN_TEXTS', 'FIXED_WHY', 'HELD_WHY'], fns: ['changesOf', 'adjustmentText', 'moneyOutcomeText', 'tellMoneyOutcome'], give: ['tellMoneyOutcome', 'CLOSE_REVERTED_TEXT'] },
     { file: 'src/domain/parcel-row.ts', consts: ['isParcelRow'], fns: ['parcelRowOf'], give: ['parcelRowOf'] },

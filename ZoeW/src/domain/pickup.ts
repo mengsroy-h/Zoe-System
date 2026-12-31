@@ -3,200 +3,51 @@ import { elapsedSince } from '../core/elapsed';
 import { createRetryPace } from '../core/retry-pace';
 import { dataState, firebaseState } from '../core/state';
 import { liveShopScope, shopScope, shopScopePending } from '../core/shop-scope';
-import { appLocalStore, safeStoreGet, safeStoreRemove, safeStoreSet } from '../core/storage';
-import { CLEANUP_JOURNAL_KEY, CLEANUP_LEGACY_JOURNAL_KEY, PICKUP_JOURNAL_KEY } from '../core/storage-keys';
 import { DB_LISTENER_KEY_DELETED, DB_LISTENER_KEY_HISTORY } from '../core/text';
 import { captureClockOperation, getServerClockBounds, getServerNow } from '../core/clock';
 import { getFormattedDate, getZoneDateKey } from '../core/timezone';
 import { DAILY_COLLECTED_KEEP_DAYS, collectedDayOfStamp, collectedRetentionCutoffKey, commitCollectedMarks, reconcileCollectedHistory } from './collected';
-import { applyBarcodeCloseState, barcodeEntriesOf, barcodeSignIdentity, barcodeZtoSigned, generateUniqueId, itemHasRestoreMarkers, latestBarcodeCloseStamp, normalizeBarcodesOf, restorePendingCode } from './barcode';
-import { trashReasonDeducted } from './trash-reason';
+import { applyBarcodeCloseState, barcodeEntriesOf, generateUniqueId, itemHasRestoreMarkers, latestBarcodeCloseStamp, normalizeBarcodesOf } from './barcode';
 import { dailyScopeLoaded } from '../services/daily-window';
 import { NATIVE_RECEIPT_RETENTION_MS } from '../services/native-write-recovery';
 import { LOCK_STALL_RELEASE_MS, dbOp, settleLockWithin } from '../services/network';
 import { TX_ROOT_READ_TIMEOUT_MS, txDelay, txReadServerValue, txRestUrl, txSameValue } from '../services/tx-outcome';
-import { assertPickupResetApplied, preservePickupResetApplied } from './pickup-reset-proof';
-import { trashConsumptionSame, trashConsumptionValid } from './trash-generation';
+import { assertPickupResetApplied } from './pickup-reset-proof';
+import { trashConsumptionSame } from './trash-generation';
 import { clearRestoreFinalization } from './restore-claim';
 import { tellMoneyOutcome } from '../core/app-calls';
 import type { BackendReference, BackendTransactionResult } from '../services/backend-types';
-import type { DeletedParcelRow, ParcelBarcode, ParcelRow, PickupTransition } from './parcel';
+import type { DeletedParcelRow, ParcelBarcode, ParcelRow } from './parcel';
 import type { PickupApplied, PickupContext, PickupDayView, PickupFence, PickupMark, PickupOwner, PickupPreviousMark, PickupRestoreGuard } from './statistics';
 import type { TrashConsumption } from './trash-generation';
 import { dropStaleRestoreMarkers } from './restore-markers';
-import { CLEANUP_LEDGER_RETRY_MAX, cleanupJournalStorageKeys, cleanupJournalEntryKey, readCleanupJournal } from './cleanup-journal';
+import { CLEANUP_LEDGER_RETRY_MAX } from './cleanup-journal';
 import { dbListenerViewIsStale } from '../services/listener-health';
-import { barcodeRegistryKey } from './barcode-key';
 import { quietly } from '../core/quiet';
+import { applyPickupMarksToSet, buildPickupRecordFromSet, collectPickupMarks, getPickupPhoneKey, pickupBarcodeKey, pickupCopyMarks, pickupDayAgrees, pickupDayMapsMalformed, pickupSetFromRecord } from './pickup-marks';
+import type { PickupMarks, PickupRecord, PickupRow, PickupRows } from './pickup-marks';
+import { PICKUP_PROTOCOL_MAX, createPickupClosePlan, pickupCloseAcknowledgedKeys, pickupCloseAddsNothingAdmitted, pickupCloseBasis, pickupCloseBasisSame, pickupClosePlanNeverLanded, pickupClosePlanState, pickupClosePlanValid, pickupCloseTimestamp, pickupClosedReceiptKeys, pickupForeignCloseTargets, pickupJournalItemId, pickupJournalStarted, pickupOwnReceipts, pickupRestorePlanValid, pickupTargetsAtRest, pickupTransitionNumber, pickupTransitionProofKeys } from './pickup-plan';
+import type { PickupAdmittedEntry, PickupClosePlan, PickupCloseTarget, PickupJournalEntry, PickupPlannedEntry, PickupRestoreEntry, PickupRestorePlan, PickupRestorePlanned } from './pickup-plan';
+import { acquirePickupIntent, addPickupIntentKeys, admitPickupKeys, admitPickupKeysClosedAgain, beginPickupIntent, endPickupIntent, notePickupIntentDone, patchPickupJournalEntry, pickupIntentsLive, pickupOwners, pickupPageOwner, pickupServerStampValid, readPickupJournal, releasePickupIntent, removePickupJournalEntry, stampPickupTransition, withPickupIntentOwnership } from './pickup-journal';
+import type { PickupOwnerView } from './pickup-journal';
 
-type PickupRow = DeletedParcelRow | null | undefined;
-type PickupRows = readonly PickupRow[] | null | undefined;
-type PickupRecord = PickupDayView | null | undefined;
-type PickupMarks = readonly (PickupMark | null | undefined)[] | null | undefined;
+export { PICKUP_JOURNAL_MAX, PICKUP_JOURNAL_V2_PREFIX, addPickupIntentKeys, admitPickupKeysClosedAgain, beginPickupIntent, endPickupIntent, notePickupIntentDone, notePickupIntentOwes, patchPickupJournalEntry, pickupIntentsLive, pickupPendingSummary, pickupServerStampValid, readPickupJournal, releasePickupIntent, stampPickupTransition, writePickupJournal } from './pickup-journal';
+
+export { PICKUP_PROTOCOL_MAX, pickupClosedReceiptKeys, pickupJournalItemId, pickupTransitionProofKeys } from './pickup-plan';
+export type { PickupClosePlan, PickupCloseTarget, PickupJournalEntry, PickupRestorePlan, PickupRestoreTarget } from './pickup-plan';
+
+export { PICKUP_PHONE_KEY_MAX, applyPickupMarksToSet, buildPickupRecordFromSet, collectPickupMarks, countPickedUpCustomers, getPickupPhoneKey, pickupBarcodeKey, pickupCopyMarks, pickupSetFromRecord, pickupSetSize, tallyPickupPhones } from './pickup-marks';
+
 type PickupKeys = readonly string[] | null | undefined;
-type PickupOwnerView = { [Field in 'db' | 'sdk' | 'uid' | 'date']?: PickupOwner[Field] | null } & Pick<PickupOwner, 'generation' | 'scope'>;
 type PickupCaptureBasis = PickupOwnerView & { epoch?: number; intent?: string };
 type PickupTruthRow = DeletedParcelRow & { id: string };
 type PickupTruth = { history: PickupTruthRow[]; trash: PickupTruthRow[] };
-type PickupTransitionView = { [Field in keyof PickupTransition]?: unknown } | null | undefined;
-type PickupBarcodeHolder = { item: DeletedParcelRow; barcode: ParcelBarcode };
 type PickupCurrent = () => boolean;
 type PickupFailure = { code?: unknown; message?: unknown; txOutcome?: unknown } | null | undefined;
 
-export interface PickupCloseTarget {
-    key: string;
-    code: string;
-    birth: number;
-    restored: number;
-    closed: boolean;
-    closedAt: number;
-    identity: string;
-    prior: string | null;
-}
-
-export interface PickupClosePlan {
-    v: number;
-    desiredClosed: boolean;
-    whole: boolean;
-    serverTransitionAt?: number;
-    at?: number;
-    targets: PickupCloseTarget[];
-}
-
-export interface PickupRestoreTarget extends PickupCloseTarget {
-    scanIntent: string | null;
-}
-
-export interface PickupRestorePlan {
-    v: number;
-    consumption: TrashConsumption & { token: string; targetId: string };
-    finalization: { token: string; targetId: string; finalizedAt: number };
-    phone: string;
-    phoneKey: string;
-    targets: PickupRestoreTarget[];
-}
-
-export interface PickupJournalEntry {
-    id: string;
-    protocol: number;
-    kind?: string;
-    stage?: string;
-    owner?: string;
-    locked?: boolean;
-    scope?: string;
-    uid?: string;
-    date: string;
-    keys: string[];
-    at?: number;
-    serverAt?: number;
-    item?: string;
-    phoneKey?: string;
-    pickupResetEpoch?: number;
-    allowedAddKeys?: string[];
-    closePlan?: PickupClosePlan;
-    restorePlan?: PickupRestorePlan;
-    existingOnly?: boolean;
-    transitionKnown?: boolean;
-    pickupDone?: boolean;
-    outcome?: string;
-    hold?: string;
-    collectedTries?: number;
-    commitTries?: number;
-    commitRefusedAt?: number;
-    inFlightAt?: number;
-    inFlightExpired?: boolean;
-}
-
-type PickupJournalPatch = Partial<Omit<PickupJournalEntry, 'allowedAddKeys'>> & { allowedAddKeys?: unknown };
-type PickupReceiptEntry = Pick<PickupJournalEntry, 'id' | 'uid' | 'scope' | 'item' | 'date' | 'pickupResetEpoch' | 'keys'>;
-type PickupPlannedEntry = PickupJournalEntry & { closePlan: PickupClosePlan; item: string };
-type PickupRestorePlanned = PickupJournalEntry & { restorePlan: PickupRestorePlan };
-type PickupRestoreEntry = PickupRestorePlanned & { item: string };
-type PickupAdmittedEntry = PickupJournalEntry & { allowedAddKeys: string[] };
 type PickupRestoreProof = { keys: string[]; guards: PickupRestoreGuard[] };
-type PickupClosePlanState = { kind: 'conflict'; claimed?: boolean; signed?: boolean }
-    | { kind: 'before' | 'applied'; marks: PickupMark[]; selected: ParcelBarcode[] };
 type PickupCloseResult = { committed?: boolean } | null | undefined;
 type PickupCollectedGroup = [itemId: string | undefined, keys: string[]];
-
-export const PICKUP_PHONE_KEY_MAX = 64;
-
-export function getPickupPhoneKey(item: Pick<ParcelRow, 'id' | 'phone'> | null | undefined) {
-    const rawPhone = item && item.phone;
-    if (!rawPhone || rawPhone === "គ្មានលេខ") return '__item_' + (item && item.id);
-    const safePhone = String(rawPhone).replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, PICKUP_PHONE_KEY_MAX);
-    return safePhone || ('__item_' + (item && item.id));
-}
-
-export function countPickedUpCustomers(record: PickupRecord) {
-    return record && record.pickedUpPhones ? Object.keys(record.pickedUpPhones).length : 0;
-}
-
-export function pickupBarcodeKey(code: unknown) {
-    const raw = String(code === undefined || code === null ? '' : code).trim();
-    return raw ? barcodeRegistryKey(raw) : '';
-}
-
-export function pickupSetSize(set: unknown) {
-    return (set && typeof set === 'object') ? Object.keys(set).length : 0;
-}
-
-export function tallyPickupPhones(set: Record<string, unknown> | null | undefined): Record<string, number> {
-    const phones = new Map<string, number>();
-    Object.values(set || {}).forEach((phone) => {
-        if (typeof phone !== 'string' || !phone) return;
-        phones.set(phone, (phones.get(phone) || 0) + 1);
-    });
-    return Object.fromEntries(phones);
-}
-
-export function pickupSetFromRecord(record: PickupRecord): Record<string, string> {
-    return record && record.pickedUpBarcodes && typeof record.pickedUpBarcodes === 'object' ? { ...record.pickedUpBarcodes } : {};
-}
-
-export function buildPickupRecordFromSet(set: Record<string, string> | null | undefined, metadata?: { revision: number; epoch: number | undefined }, previous?: unknown): PickupDayView {
-    const size = pickupSetSize(set);
-    const phones = tallyPickupPhones(set);
-    return preservePickupResetApplied(previous, {
-        ...(metadata ? { pickupRevision: metadata.revision, pickupResetEpoch: metadata.epoch } : {}),
-        packagesPickedUp: size,
-        pickedUpPhones: Object.keys(phones).length ? phones : null,
-        pickedUpBarcodes: size ? { ...set } : null
-    });
-}
-
-export function applyPickupMarksToSet(set: Record<string, string>, marks: PickupMarks, existingOnly = false) {
-    (marks || []).forEach((mark) => {
-        if (!mark || !mark.key) return;
-        if (existingOnly && !Object.prototype.hasOwnProperty.call(set, mark.key)) return;
-        if (mark.closed) {
-            if (typeof mark.phoneKey === 'string' && mark.phoneKey) Object.defineProperty(set, mark.key, { value: mark.phoneKey, writable: true, enumerable: true, configurable: true });
-        } else delete set[mark.key];
-    });
-    return set;
-}
-
-export function collectPickupMarks(item: PickupRow, closed?: boolean, phoneKey?: string | null): PickupMark[] {
-    if (!item) return [];
-    const owner = phoneKey || getPickupPhoneKey(item);
-    const marks: PickupMark[] = [];
-    barcodeEntriesOf(item.barcodes).forEach(({ barcode: b }) => {
-        if (!b) return;
-        const key = pickupBarcodeKey(b.code);
-        if (key) marks.push({ key: key, phoneKey: owner, closed: closed === undefined ? !!b.isClosed : !!closed });
-    });
-    return marks;
-}
-
-export function pickupCopyMarks(item: PickupRow, inTrash: boolean): PickupMark[] {
-    if (!item) return [];
-    if (inTrash) return collectPickupMarks(item, trashReasonDeducted(item) ? false : undefined);
-    const marks = collectPickupMarks(item);
-    if (!itemHasRestoreMarkers(item)) return marks;
-    const codes = barcodeEntriesOf(item.barcodes).map(({ barcode }) => barcode && barcode.code);
-    const pending = new Set(codes.filter((code) => restorePendingCode(item, code)).map(pickupBarcodeKey));
-    return marks.filter((mark) => !pending.has(mark.key));
-}
 
 export function applyPickupMarksInMemory(scanDateStr: string, marks: PickupMarks, existingOnly = false): { previous: PickupPreviousMark[]; changed: boolean } {
     if (!dailyScopeLoaded(scanDateStr)) {
@@ -250,18 +101,9 @@ function notePickupKeyAdds(marks: PickupMarks) {
     }
 }
 
-export const PICKUP_PROTOCOL_MAX = 9007199254740990;
-export const PICKUP_JOURNAL_V2_PREFIX = 'zoew_pickup_journal_v2:';
 export const PICKUP_FENCE_CONFIRM_TRIES = 16;
 export const PICKUP_FENCE_CONFIRM_GAP_MS = 50;
 export const PICKUP_FENCE_CONFIRM_GAP_MAX_MS = 1000;
-export const PICKUP_JOURNAL_MAX = 200;
-export const pickupIntentsLive = new Set<string>();
-let pickupStorageFailure = '';
-let pickupReadFailed = false;
-const pickupPageOwner = generateUniqueId();
-const pickupLocks = new Map<string, () => void>();
-const pickupOwners = new Map<string, PickupOwnerView>();
 let pickupResumeOwner: { context: PickupOwnerView } | null = null;
 
 export function pickupMetadata(record: PickupRecord) {
@@ -271,10 +113,6 @@ export function pickupMetadata(record: PickupRecord) {
     if (revision === undefined && epoch === undefined) return { revision: 0, epoch: 0 };
     if (typeof revision !== 'number' || typeof epoch !== 'number' || !Number.isSafeInteger(revision) || revision < 1 || revision > PICKUP_PROTOCOL_MAX || !Number.isSafeInteger(epoch) || epoch < 0 || epoch > PICKUP_PROTOCOL_MAX) throw new Error('PICKUP_PROTOCOL_INVALID');
     return { revision, epoch };
-}
-
-function pickupJournalChanged() {
-    dataState.pickupPendingVersion++;
 }
 
 export function pickupContextIsCurrent(context: PickupOwnerView | null | undefined): boolean {
@@ -489,348 +327,6 @@ export function markPickupBarcodes(scanDateStr: string | null | undefined, marks
     return { scanDate: scanDateStr, marks: list, previous: applied.previous, changed: applied.changed, commit, context: owner, ...(existingOnly ? { existingOnly: true } : {}) };
 }
 
-export function readPickupJournal(): PickupJournalEntry[] {
-    try {
-        if (!appLocalStore) throw new Error('PICKUP_STORAGE_UNAVAILABLE');
-        const entries: PickupJournalEntry[] = [];
-        for (let i = 0; i < appLocalStore.length; i++) {
-            const key = appLocalStore.key(i);
-            if (!key?.startsWith(PICKUP_JOURNAL_V2_PREFIX)) continue;
-            const entry = JSON.parse(appLocalStore.getItem(key) ?? 'null');
-            if (!entry || ![2, 3].includes(entry.protocol) || typeof entry.id !== 'string' || key !== PICKUP_JOURNAL_V2_PREFIX + entry.id || typeof entry.date !== 'string' || !/^[0-9-]+$/.test(entry.date) || !Array.isArray(entry.keys)
-                || entry.protocol === 3 && !pickupRestoreEntryValid(entry) || entry.protocol === 2 && (entry.kind !== undefined || entry.restorePlan !== undefined)) throw new Error('PICKUP_JOURNAL_INVALID');
-            entries.push(entry);
-        }
-        pickupReadFailed = false;
-        return entries;
-    } catch (e) {
-        pickupStorageFailure = liveShopScope();
-        pickupReadFailed = true;
-        return [];
-    }
-}
-
-export function writePickupJournal(entries: readonly (PickupJournalPatch & { id: string })[] | null | undefined) {
-    let saved = true;
-    for (const entry of entries || []) {
-        const key = PICKUP_JOURNAL_V2_PREFIX + entry.id;
-        const raw = JSON.stringify(entry);
-        if (!safeStoreSet(appLocalStore, key, raw) || safeStoreGet(appLocalStore, key) !== raw) saved = false;
-    }
-    if (!saved) pickupStorageFailure = liveShopScope();
-    else pickupStorageFailure = '';
-    pickupJournalChanged();
-    return saved;
-}
-
-function removePickupJournalEntry(id: string) {
-    const key = PICKUP_JOURNAL_V2_PREFIX + id;
-    const saved = safeStoreRemove(appLocalStore, key) && safeStoreGet(appLocalStore, key) === null;
-    if (!saved) pickupStorageFailure = liveShopScope();
-    pickupJournalChanged();
-    return saved;
-}
-
-export function pickupPendingSummary() {
-    const scope = liveShopScope();
-    const uid = firebaseState.auth?.currentUser?.uid;
-    if (!scope || !uid) return { total: 0, held: 0, reasons: [] };
-    const allEntries = readPickupJournal();
-    const entries = allEntries.filter((entry) => entry.scope === scope && entry.uid === uid);
-    const reasons = new Set<string>(entries.map((entry) => entry.hold || 'recovery-pending'));
-    if (allEntries.length >= PICKUP_JOURNAL_MAX) reasons.add('capacity');
-    let legacy = 0;
-    let cleanupHeld = 0;
-    let cleanupPending = 0;
-    try {
-        const cleanups = readCleanupJournal();
-        const valid = new Set(cleanups.map(cleanupJournalEntryKey));
-        const prefix = CLEANUP_JOURNAL_KEY + encodeURIComponent(scope) + ':';
-        if (cleanupJournalStorageKeys().some((key) => key.startsWith(prefix) && !valid.has(key))) reasons.add('storage-unavailable');
-        cleanups.filter((entry) => entry.scope === scope && entry.actorUid === uid && (entry.pickupHold || entry.stage === 'collected' && Number.isSafeInteger(entry.pickupResetEpoch)))
-            .forEach((entry) => { cleanupPending++; if (entry.pickupHold) cleanupHeld++; reasons.add(entry.pickupHold || 'recovery-pending'); });
-        for (const key of [PICKUP_JOURNAL_KEY, CLEANUP_LEGACY_JOURNAL_KEY]) {
-            const old = JSON.parse(safeStoreGet(appLocalStore, key) || '[]');
-            if (!Array.isArray(old)) throw new Error('JOURNAL_LEGACY_INVALID');
-            legacy += old.filter((entry) => entry && (!entry.scope || entry.scope === scope)).length;
-        }
-        if (legacy) reasons.add('legacy-proof');
-    } catch (e) { reasons.add('storage-unavailable'); }
-    if (pickupStorageFailure === scope) reasons.add('storage-unavailable');
-    return { total: entries.length + legacy + cleanupPending, held: entries.filter((entry) => !!entry.hold).length + legacy + cleanupHeld, reasons: [...reasons] };
-}
-
-export function pickupJournalItemId(value: unknown) {
-    return typeof value === 'string' && /^[a-zA-Z0-9_-]+$/.test(value) ? value : '';
-}
-
-export function beginPickupIntent(scanDateStr: string | null | undefined, keys: readonly unknown[] | null | undefined, itemId?: string, ownership?: { id?: string; locked?: boolean; kind?: string }) {
-    const list = (keys || []).filter((k): k is string => typeof k === 'string' && !!k);
-    if (!scanDateStr || !/^[0-9-]+$/.test(scanDateStr) || !list.length) return null;
-    const prior = readPickupJournal();
-    const scope = liveShopScope();
-    const uid = firebaseState.auth?.currentUser?.uid;
-    if (!scope || !uid || pickupReadFailed || prior.length >= PICKUP_JOURNAL_MAX) {
-        tellMoneyOutcome({ kind: 'pickup-unrecorded' });
-        return null;
-    }
-    const id = ownership?.id || 'pk' + generateUniqueId().slice(3);
-    if (safeStoreGet(appLocalStore, PICKUP_JOURNAL_V2_PREFIX + id) !== null) return null;
-    const entry: PickupJournalEntry = { id, protocol: ownership?.kind === 'restore' ? 3 : 2, ...(ownership?.kind === 'restore' ? { kind: 'restore' } : {}), stage: 'prepared', owner: pickupPageOwner, locked: ownership?.locked === true, scope, uid, date: scanDateStr, keys: list, at: Date.now() };
-    if (pickupJournalItemId(itemId)) entry.item = itemId;
-    const serverAt = entry.protocol === 2 ? pickupServerStampNow() : 0;
-    if (pickupServerStampValid(serverAt)) entry.serverAt = serverAt;
-    if (entry.protocol === 3 && !pickupRestoreEntryValid(entry)) return null;
-    if (!writePickupJournal([entry])) {
-        tellMoneyOutcome({ kind: 'storage-full' });
-        return null;
-    }
-    pickupIntentsLive.add(id);
-    pickupOwners.set(id, { db: firebaseState.db, sdk: firebaseState.fb, generation: firebaseState.authGeneration, scope, uid, date: scanDateStr });
-    return id;
-}
-
-export function patchPickupJournalEntry(id: string | null | undefined, patch: PickupJournalPatch | null | undefined) {
-    if (!id || !patch) return false;
-    const entry = readPickupJournal().find((e) => e.id === id);
-    return !!entry && writePickupJournal([{ ...entry, ...patch }]);
-}
-
-export function notePickupIntentDone(id: string) {
-    patchPickupJournalEntry(id, { pickupDone: true });
-}
-
-export function notePickupIntentOwes(id: string | null | undefined) {
-    patchPickupJournalEntry(id, { pickupDone: false });
-}
-
-function admitPickupKeys(entry: Pick<PickupJournalEntry, 'id' | 'allowedAddKeys'>, keys: readonly string[], patch: PickupJournalPatch = {}) {
-    const allowed = entry.allowedAddKeys || [], added = [...new Set(keys)].filter((key) => !allowed.includes(key));
-    return patchPickupJournalEntry(entry.id, { ...patch, allowedAddKeys: [...allowed, ...added], ...(added.length ? { pickupDone: false } : {}) });
-}
-
-export function addPickupIntentKeys(id: string, keys: readonly unknown[] | null | undefined) {
-    const entry = readPickupJournal().find((e) => e.id === id);
-    if (!entry) return false;
-    return patchPickupJournalEntry(id, { keys: [...new Set([...entry.keys, ...(keys || []).filter((key): key is string => typeof key === 'string' && !!key)])] });
-}
-
-export function releasePickupIntent(id: string | null | undefined) {
-    if (!id) return;
-    pickupIntentsLive.delete(id);
-    pickupOwners.delete(id);
-    pickupLocks.get(id)?.();
-    pickupLocks.delete(id);
-}
-
-export function endPickupIntent(id: string | null | undefined, settled?: unknown): Promise<boolean> {
-    if (!id) return Promise.resolve(true);
-    return Promise.resolve(settled === undefined ? true : settled).then((saved) => {
-        const done = saved === true && removePickupJournalEntry(id);
-        releasePickupIntent(id);
-        return done;
-    }, () => { releasePickupIntent(id); return false; });
-}
-
-async function acquirePickupIntent(id: string) {
-    const locks = typeof navigator !== 'undefined' && navigator.locks;
-    if (!locks || typeof locks.request !== 'function') return false;
-    let active = true;
-    let release = () => {};
-    const held = new Promise<void>((resolve) => { release = resolve; });
-    try {
-        await dbOp(new Promise<void>((resolve, reject) => {
-            Promise.resolve(locks.request('zoew-pickup-live:' + id, () => {
-                if (!active) return;
-                pickupLocks.set(id, release);
-                resolve();
-                return held;
-            })).catch(reject);
-        }));
-        return true;
-    } catch (e) {
-        active = false;
-        release();
-        throw e;
-    }
-}
-
-async function withPickupIntentOwnership(entry: PickupJournalEntry, run: () => Promise<void>): Promise<void> {
-    if (entry.owner !== pickupPageOwner && entry.locked !== true) {
-        patchPickupJournalEntry(entry.id, { hold: 'recovery-pending' });
-        return;
-    }
-    const locks = typeof navigator !== 'undefined' && navigator.locks;
-    if (locks && typeof locks.request === 'function') {
-        try { return await locks.request('zoew-pickup-live:' + entry.id, { ifAvailable: true }, (lock) => lock ? run() : undefined); }
-        catch (e) { return; }
-    }
-    if (entry.owner === pickupPageOwner && entry.locked !== true) return run();
-    patchPickupJournalEntry(entry.id, { hold: 'recovery-pending' });
-}
-
-function pickupTransitionNumber(value: unknown, minimum = 0): value is number {
-    return typeof value === 'number' && Number.isSafeInteger(value) && value >= minimum && value <= PICKUP_PROTOCOL_MAX;
-}
-
-function pickupTransitionText(value: unknown, maximum: number): value is string {
-    return typeof value === 'string' && value.length > 0 && value.length <= maximum;
-}
-
-function pickupTransitionShape(proof: PickupTransitionView): proof is PickupTransition {
-    return !!proof && typeof proof === 'object' && !Array.isArray(proof)
-        && pickupTransitionText(proof.intent, 128) && pickupTransitionText(proof.actorUid, 2048)
-        && pickupTransitionText(proof.scope, 2048) && pickupTransitionText(proof.itemId, 128)
-        && pickupTransitionText(proof.code, 2048) && typeof proof.scanDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(proof.scanDate)
-        && pickupTransitionNumber(proof.epoch) && pickupTransitionNumber(proof.birth, 1)
-        && pickupTransitionNumber(proof.restored) && pickupTransitionNumber(proof.closedAt)
-        && pickupTransitionNumber(proof.changes, 1) && typeof proof.closed === 'boolean'
-        && (proof.closed ? proof.closedAt > 0 : proof.closedAt === 0);
-}
-
-export function stampPickupTransition(item: PickupRow, previousBarcodes: readonly (ParcelBarcode | null | undefined)[] | null | undefined, intent: string | null | undefined) {
-    const entry = readPickupJournal().find((candidate) => candidate.id === intent);
-    if (!entry || entry.stage !== 'started' || entry.scope !== liveShopScope() || entry.uid !== firebaseState.auth?.currentUser?.uid
-        || !item || item.scanDate !== entry.date || !Array.isArray(previousBarcodes)) return false;
-    const previous = new Map(previousBarcodes.filter((barcode) => !!barcode).map((barcode) => [barcode.code, barcode]));
-    const changed = barcodeEntriesOf(item.barcodes).map(({ barcode }) => ({ barcode, previous: previous.get(barcode?.code) }))
-        .filter((change): change is { barcode: ParcelBarcode; previous: ParcelBarcode } => !!change.barcode && !!change.previous && (change.barcode.isClosed === true) !== (change.previous.isClosed === true));
-    changed.forEach(({ barcode }) => { delete barcode.pickupTransition; });
-    if (!changed.length) return false;
-    const proofs = changed.map(({ barcode }) => ({
-        intent: entry.id, actorUid: entry.uid, scope: entry.scope, scanDate: entry.date, itemId: entry.item,
-        code: barcode.code, epoch: entry.pickupResetEpoch, birth: barcode.createdAt, restored: barcode.restoredAt ?? 0,
-        closed: barcode.isClosed === true, closedAt: barcode.isClosed === true ? barcode.closedAt : 0, changes: changed.length
-    }));
-    const keys = proofs.map((proof) => pickupBarcodeKey(proof.code));
-    if (new Set(keys).size !== keys.length || !proofs.every((proof, index): proof is PickupTransition => pickupTransitionShape(proof) && entry.keys.includes(keys[index])
-        && changed[index].previous.createdAt === proof.birth && (changed[index].previous.restoredAt ?? 0) === proof.restored)) return false;
-    changed.forEach(({ barcode }, index) => { barcode.pickupTransition = proofs[index]; });
-    return true;
-}
-
-function pickupOwnReceipts(entry: PickupReceiptEntry, historyItems: PickupRows, trashItems: PickupRows) {
-    const found = new Map<string, PickupTransition>();
-    let changes = 0;
-    for (const item of [...(historyItems || []), ...(trashItems || [])]) {
-        if (!item || itemHasRestoreMarkers(item)) continue;
-        for (const { barcode } of barcodeEntriesOf(item.barcodes)) {
-            const proof = barcode?.pickupTransition;
-            if (!proof || proof.intent !== entry.id) continue;
-            const key = pickupBarcodeKey(barcode.code);
-            if (!pickupTransitionShape(proof) || proof.actorUid !== entry.uid || proof.scope !== entry.scope
-                || proof.itemId !== entry.item || proof.scanDate !== entry.date || item.scanDate !== entry.date
-                || proof.epoch !== entry.pickupResetEpoch || proof.code !== barcode.code || !entry.keys.includes(key)
-                || proof.birth !== barcode.createdAt || proof.restored !== (barcode.restoredAt ?? 0)
-                || proof.closed !== (barcode.isClosed === true) || proof.closedAt !== (barcode.isClosed === true ? barcode.closedAt : 0)
-                || changes && proof.changes !== changes || found.has(key)) return null;
-            changes = proof.changes;
-            found.set(key, proof);
-        }
-    }
-    return { found, changes };
-}
-
-export function pickupTransitionProofKeys(entry: PickupReceiptEntry, historyItems: PickupRows, trashItems: PickupRows): string[] | null {
-    const own = pickupOwnReceipts(entry, historyItems, trashItems);
-    return own?.changes && own.found.size === own.changes ? [...own.found].filter(([, proof]) => proof.closed).map(([key]) => key) : null;
-}
-
-export function pickupClosedReceiptKeys(entry: Pick<PickupReceiptEntry, 'scope' | 'date' | 'pickupResetEpoch'>, historyItems: PickupRows, trashItems: PickupRows) {
-    return [...(historyItems || []), ...(trashItems || [])].filter((item): item is DeletedParcelRow => !!item && item.scanDate === entry.date && !itemHasRestoreMarkers(item))
-        .flatMap((item) => barcodeEntriesOf(item.barcodes).map(({ barcode }) => barcode))
-        .filter((barcode) => {
-            const proof = barcode?.pickupTransition;
-            return pickupTransitionShape(proof) && proof.closed && proof.scope === entry.scope && proof.scanDate === entry.date
-                && proof.epoch === entry.pickupResetEpoch && proof.code === barcode.code && proof.birth === barcode.createdAt
-                && proof.restored === (barcode.restoredAt ?? 0) && barcode.isClosed === true && proof.closedAt === barcode.closedAt;
-        }).map((barcode) => pickupBarcodeKey(barcode.code));
-}
-
-export function admitPickupKeysClosedAgain(id: string | null | undefined, keys: readonly string[], historyItems: PickupRows, trashItems: PickupRows) {
-    const stored = () => readPickupJournal().find((candidate) => candidate.id === id);
-    const entry = stored(), allowed = entry?.allowedAddKeys;
-    if (!entry || !Array.isArray(allowed)) return entry;
-    const proven = pickupClosedReceiptKeys(entry, historyItems, trashItems).filter((key) => keys.includes(key) && !allowed.includes(key));
-    return proven.length && admitPickupKeys(entry, proven) ? stored() : entry;
-}
-
-const PICKUP_TRANSITION_FIELDS: (keyof PickupTransition)[] = ['intent', 'actorUid', 'scope', 'scanDate', 'itemId', 'code', 'epoch', 'birth', 'restored', 'closed', 'closedAt', 'changes'];
-
-function pickupClosePriorReceipt(value: PickupTransitionView): string | null | undefined {
-    if (value === undefined || value === null) return null;
-    if (!pickupTransitionShape(value) || Object.keys(value).length !== PICKUP_TRANSITION_FIELDS.length) return undefined;
-    return JSON.stringify(PICKUP_TRANSITION_FIELDS.map((key) => value[key]));
-}
-
-function pickupCloseBasis(item: PickupRow, barcode: ParcelBarcode | null | undefined): PickupCloseTarget | null {
-    const prior = pickupClosePriorReceipt(barcode?.pickupTransition);
-    const closed = barcode?.isClosed === true;
-    const closedAt = closed ? barcode.closedAt : 0;
-    if (!barcode || !pickupTransitionText(barcode.code, 2048) || !pickupTransitionNumber(barcode.createdAt, 1)
-        || !pickupTransitionNumber(barcode.restoredAt ?? 0) || !pickupTransitionNumber(closedAt, closed ? 1 : 0)
-        || !closed && barcode.closedAt != null || prior === undefined) return null;
-    return { key: pickupBarcodeKey(barcode.code), code: barcode.code, birth: barcode.createdAt,
-        restored: barcode.restoredAt ?? 0, closed, closedAt, identity: barcodeSignIdentity(item, barcode), prior };
-}
-
-function pickupClosePriorValid(prior: unknown) {
-    if (prior === null) return true;
-    if (!pickupTransitionText(prior, 16384)) return false;
-    try {
-        const values = JSON.parse(prior);
-        if (!Array.isArray(values) || values.length !== PICKUP_TRANSITION_FIELDS.length) return false;
-        return pickupClosePriorReceipt(Object.fromEntries(PICKUP_TRANSITION_FIELDS.map((key, index) => [key, values[index]]))) === prior;
-    } catch (e) { return false; }
-}
-
-function pickupCloseBasisSame(a: PickupCloseTarget | null | undefined, b: PickupCloseTarget | null | undefined) {
-    return !!a && !!b && (['key', 'code', 'birth', 'restored', 'closed', 'closedAt', 'identity', 'prior'] as const).every((key) => a[key] === b[key]);
-}
-
-function pickupRestorePlanValid(entry: PickupJournalEntry | null | undefined): entry is PickupRestoreEntry {
-    const plan = entry?.restorePlan;
-    if (entry?.protocol !== 3 || entry.kind !== 'restore' || entry.stage !== 'started' || entry.closePlan !== undefined
-        || !plan || typeof plan !== 'object' || Array.isArray(plan) || Object.keys(plan).length !== 6 || plan.v !== 1
-        || !trashConsumptionValid(plan.consumption) || plan.consumption.kind !== 'restore'
-        || plan.consumption.actorUid !== entry.uid || plan.consumption.scope !== entry.scope || plan.consumption.targetId !== entry.item
-        || !plan.finalization || typeof plan.finalization !== 'object' || Array.isArray(plan.finalization) || Object.keys(plan.finalization).length !== 3
-        || plan.finalization.token !== plan.consumption.token || plan.finalization.targetId !== entry.item || !pickupTransitionNumber(plan.finalization.finalizedAt, 1)
-        || typeof plan.phone !== 'string' || plan.phone.length > 2048 || !pickupTransitionText(plan.phoneKey, 256)
-        || !Array.isArray(plan.targets) || !Array.isArray(entry.keys) || plan.targets.length > entry.keys.length) return false;
-    const keys = new Set();
-    return plan.targets.every(target => {
-        if (!target || typeof target !== 'object' || Array.isArray(target) || Object.keys(target).length !== 9 || !pickupTransitionText(target.code, 2048)
-            || target.key !== pickupBarcodeKey(target.code) || !entry.keys.includes(target.key) || keys.has(target.key)
-            || !pickupTransitionNumber(target.birth, 1) || !pickupTransitionNumber(target.restored) || target.closed !== true || !pickupTransitionNumber(target.closedAt, 1)
-            || !pickupTransitionText(target.identity, 8192) || target.prior !== null || target.scanIntent !== null && (typeof target.scanIntent !== 'string' || !/^scan_[a-f0-9]{32}$/.test(target.scanIntent))) return false;
-        keys.add(target.key);
-        return true;
-    });
-}
-
-function pickupRestoreEntryValid(entry: PickupJournalEntry) {
-    const fields = ['id', 'protocol', 'kind', 'stage', 'owner', 'locked', 'scope', 'uid', 'date', 'keys', 'at', 'item', 'pickupResetEpoch', 'allowedAddKeys', 'restorePlan', 'transitionKnown', 'pickupDone', 'hold', 'collectedTries', 'commitTries', 'commitRefusedAt', 'existingOnly', 'outcome'];
-    if (entry.kind !== 'restore' || entry.stage !== 'prepared' && entry.stage !== 'started' || Object.keys(entry).some(key => !fields.includes(key))
-        || !pickupTransitionText(entry.id, 128) || !pickupTransitionText(entry.owner, 128) || typeof entry.locked !== 'boolean'
-        || !pickupTransitionText(entry.scope, 2048) || !pickupTransitionText(entry.uid, 2048) || !/^\d{4}-\d{2}-\d{2}$/.test(entry.date)
-        || !pickupJournalItemId(entry.item) || !pickupTransitionNumber(entry.at, 1) || !entry.keys.length || new Set(entry.keys).size !== entry.keys.length
-        || entry.keys.some(key => !pickupTransitionText(key, 768)) || entry.transitionKnown !== undefined && typeof entry.transitionKnown !== 'boolean'
-        || entry.pickupDone !== undefined && typeof entry.pickupDone !== 'boolean' || entry.existingOnly !== undefined && typeof entry.existingOnly !== 'boolean'
-        || entry.hold !== undefined && !pickupTransitionText(entry.hold, 64) || entry.collectedTries !== undefined && !pickupTransitionNumber(entry.collectedTries)
-        || entry.commitTries !== undefined && !pickupTransitionNumber(entry.commitTries) || entry.commitRefusedAt !== undefined && !pickupTransitionNumber(entry.commitRefusedAt)
-        || entry.outcome !== undefined && entry.outcome !== 'not-applied') return false;
-    const captured = entry.pickupResetEpoch !== undefined || entry.allowedAddKeys !== undefined;
-    if ((captured || entry.stage === 'started') && (!pickupTransitionNumber(entry.pickupResetEpoch) || !Array.isArray(entry.allowedAddKeys)
-        || new Set(entry.allowedAddKeys).size !== entry.allowedAddKeys.length || entry.allowedAddKeys.some(key => !entry.keys.includes(key)))) return false;
-    return entry.restorePlan === undefined ? entry.transitionKnown !== true && entry.pickupDone !== true : pickupRestorePlanValid(entry);
-}
-
-function pickupJournalStarted(entry: PickupJournalEntry | null | undefined): entry is PickupJournalEntry {
-    return entry?.stage === 'started' && (entry.protocol === 2 && entry.kind === undefined && entry.restorePlan === undefined
-        || entry.protocol === 3 && pickupRestorePlanValid(entry));
-}
-
 async function readPickupNode(context: PickupOwner, path: string): Promise<unknown> {
     const ref = context.sdk.ref(context.db, path), url = txRestUrl(ref);
     const value = url ? await txReadServerValue(url, TX_ROOT_READ_TIMEOUT_MS) : (await dbOp(context.sdk.get(ref))).val();
@@ -871,104 +367,6 @@ function pickupRestoreProof(entry: PickupRestoreEntry, context: PickupOwner, tru
     if (!pickupContextIsCurrent(context) || !current || !(['id', 'protocol', 'kind', 'stage', 'uid', 'scope', 'date', 'item', 'pickupResetEpoch', 'keys', 'restorePlan'] as const)
         .every(key => txSameValue(current[key], entry[key]))) return null;
     return { keys: plan.targets.map(target => target.key), guards };
-}
-
-function pickupCloseTimestamp(plan: PickupClosePlan | null | undefined) {
-    const legacy = !!plan && Object.prototype.hasOwnProperty.call(plan, 'at');
-    const current = !!plan && Object.prototype.hasOwnProperty.call(plan, 'serverTransitionAt');
-    return legacy === current ? undefined : current ? plan.serverTransitionAt : plan?.at;
-}
-
-function pickupClosePlanValid(entry: PickupJournalEntry | null | undefined): entry is PickupPlannedEntry {
-    const plan = entry?.closePlan;
-    if (!plan || Object.keys(plan).length !== 5 || plan.v !== 1 || typeof plan.desiredClosed !== 'boolean'
-        || typeof plan.whole !== 'boolean' || !pickupTransitionNumber(pickupCloseTimestamp(plan), 1) || !Array.isArray(plan.targets) || !plan.targets.length
-        || !Array.isArray(entry.keys) || plan.targets.length !== entry.keys.length || !pickupJournalItemId(entry.item)) return false;
-    const keys = new Set();
-    return plan.targets.every((target) => {
-        if (!target || Object.keys(target).length !== 8 || !pickupTransitionText(target.code, 2048)
-            || target.key !== pickupBarcodeKey(target.code) || !entry.keys.includes(target.key) || keys.has(target.key)
-            || !pickupTransitionNumber(target.birth, 1) || !pickupTransitionNumber(target.restored)
-            || typeof target.closed !== 'boolean' || !pickupTransitionNumber(target.closedAt, target.closed ? 1 : 0)
-            || !target.closed && target.closedAt !== 0 || !pickupTransitionText(target.identity, 8192)
-            || !pickupClosePriorValid(target.prior)) return false;
-        keys.add(target.key);
-        return true;
-    });
-}
-
-function createPickupClosePlan(entry: PickupJournalEntry | null | undefined, item: PickupRow, desiredClosed: boolean, whole: boolean, at = 0): PickupClosePlan | null {
-    if (!entry || !item || item.scanDate !== entry.date || typeof desiredClosed !== 'boolean') return null;
-    const bases = barcodeEntriesOf(item.barcodes).filter(({ barcode }) => entry.keys.includes(pickupBarcodeKey(barcode?.code)))
-        .map(({ barcode }) => pickupCloseBasis(item, barcode));
-    const targets = bases.filter((basis) => !!basis);
-    if (targets.length !== bases.length) return null;
-    const plan: PickupClosePlan = { v: 1, desiredClosed, whole: whole === true, serverTransitionAt: desiredClosed && at > 0 ? at : getServerNow(), targets };
-    return pickupClosePlanValid({ ...entry, closePlan: plan }) ? plan : null;
-}
-
-function pickupClosePlanState(entry: PickupJournalEntry, item: PickupRow): PickupClosePlanState {
-    if (!pickupClosePlanValid(entry) || !item || item.scanDate !== entry.date) return { kind: 'conflict' };
-    const plan = entry.closePlan;
-    const all = barcodeEntriesOf(item.barcodes).map(({ barcode }) => barcode);
-    if (plan.whole && all.length !== plan.targets.length) return { kind: 'conflict' };
-    const barcodes = plan.targets.map((target) => all.filter((barcode) => pickupBarcodeKey(barcode?.code) === target.key));
-    if (barcodes.some((found) => found.length !== 1)) return { kind: 'conflict' };
-    const selected = barcodes.map((found) => found[0]);
-    if (selected.some((barcode) => barcode.trashClaim !== undefined || barcode.trashClaimAt !== undefined)) return { kind: 'conflict', claimed: true };
-    if (!plan.desiredClosed && selected.some(barcodeZtoSigned)) return { kind: 'conflict', signed: true };
-    const bases = selected.map((barcode) => pickupCloseBasis(item, barcode));
-    const changed = plan.targets.filter((target) => target.closed !== plan.desiredClosed);
-    const marks = (plan.desiredClosed ? changed : plan.targets).map((target) => ({ key: target.key, phoneKey: getPickupPhoneKey(item), closed: plan.desiredClosed }));
-    if (bases.every((basis, index) => pickupCloseBasisSame(basis, plan.targets[index]))) return { kind: 'before', marks, selected };
-    const proven = pickupTransitionProofKeys(entry, [item], []);
-    if (changed.length && proven && selected.every((barcode, index) => {
-        const target = plan.targets[index];
-        if (target.closed === plan.desiredClosed) return pickupCloseBasisSame(bases[index], target);
-        const proof = barcode.pickupTransition;
-        return !!bases[index] && bases[index].birth === target.birth && bases[index].restored === target.restored
-            && bases[index].identity === target.identity && proof?.intent === entry.id && proof.changes === changed.length
-            && proof.closed === plan.desiredClosed && proof.closedAt === (plan.desiredClosed ? pickupCloseTimestamp(plan) : 0);
-    })) return { kind: 'applied', marks, selected };
-    return { kind: 'conflict' };
-}
-
-function pickupCloseAddsNothingAdmitted(entry: PickupJournalEntry): entry is PickupPlannedEntry & PickupAdmittedEntry {
-    const allowed = entry.allowedAddKeys;
-    return pickupClosePlanValid(entry) && entry.protocol !== 3 && entry.closePlan.desiredClosed === true && entry.transitionKnown !== true
-        && Array.isArray(allowed)
-        && !entry.closePlan.targets.some((target) => target.closed !== true && allowed.includes(target.key));
-}
-
-function pickupClosePlanNeverLanded(entry: PickupJournalEntry, historyItems: readonly DeletedParcelRow[], trashItems: readonly DeletedParcelRow[]) {
-    if (!pickupCloseAddsNothingAdmitted(entry)) return false;
-    const records = [...historyItems, ...trashItems].flatMap((item) => barcodeEntriesOf(item?.barcodes).map(({ barcode }) => ({ item, barcode })));
-    if (records.some(({ barcode }) => barcode?.pickupTransition?.intent === entry.id)) return false;
-    const item = historyItems.find((candidate) => candidate?.id === entry.item);
-    if (!item || item.scanDate !== entry.date || item.clearClaim || itemHasRestoreMarkers(item) || rowOperationActive(item)
-        || pickupClosePlanState(entry, item).kind !== 'conflict') return false;
-    return entry.closePlan.targets.some((target) => {
-        if (target.closed === entry.closePlan.desiredClosed) return false;
-        const matches = records.filter(({ barcode }) => pickupBarcodeKey(barcode?.code) === target.key);
-        if (matches.length !== 1 || matches[0].item !== item) return false;
-        const barcode = matches[0].barcode;
-        return barcode.trashClaim === undefined && barcode.trashClaimAt === undefined && pickupCloseBasisSame(pickupCloseBasis(item, barcode), target);
-    });
-}
-
-function pickupTargetsAtRest(entry: Pick<PickupJournalEntry, 'date'>, targets: readonly PickupCloseTarget[], historyItems: readonly DeletedParcelRow[], trashItems: readonly DeletedParcelRow[]) {
-    const found = new Map<string, PickupBarcodeHolder[]>(targets.map((target) => [target.key, []]));
-    for (const item of [...historyItems, ...trashItems]) {
-        for (const { barcode } of barcodeEntriesOf(item?.barcodes)) found.get(pickupBarcodeKey(barcode?.code))?.push({ item, barcode });
-    }
-    const resting = targets.map((target) => ({ target, copies: found.get(target.key) || [] }));
-    return resting.every(({ target, copies }) => {
-        if (copies.length !== 1) return false;
-        const { item, barcode } = copies[0];
-        return pickupCloseBasis(item, barcode)?.birth === target.birth && item.scanDate === entry.date && !item.clearClaim && !itemHasRestoreMarkers(item)
-            && !rowOperationActive(item) && barcode.trashClaim === undefined && barcode.trashClaimAt === undefined
-            && (!trashItems.includes(item) || item.trashReason !== undefined && ['delete', 'remove', 'returned'].includes(item.trashReason) || item.trashReason === 'pickup' && barcode.isClosed === true);
-    }) ? resting.map(({ target, copies }) => ({ target, ...copies[0], mark: pickupCopyMarks(copies[0].item, trashItems.includes(copies[0].item)).find((mark) => mark.key === target.key) })) : null;
 }
 
 export async function pickupKeysReleased(keys: readonly string[], context: PickupOwner) {
@@ -1084,68 +482,6 @@ async function pickupEndedMarks(entry: PickupPlannedEntry & PickupAdmittedEntry,
     return marks;
 }
 
-function pickupForeignCloseTargets(entry: PickupJournalEntry, historyItems: readonly DeletedParcelRow[], trashItems: readonly DeletedParcelRow[]) {
-    if (!pickupClosePlanValid(entry) || !entry.closePlan.targets.some((target) => target.closed !== entry.closePlan.desiredClosed)) return null;
-    const item = historyItems.find((item) => item?.id === entry.item);
-    if (!item || item.scanDate !== entry.date || item.clearClaim || itemHasRestoreMarkers(item) || rowOperationActive(item)) return null;
-    const plan = entry.closePlan;
-    const records = [...historyItems, ...trashItems].flatMap((item) => barcodeEntriesOf(item?.barcodes).map(({ barcode }) => ({ item, barcode, key: pickupBarcodeKey(barcode?.code) })));
-    const selected = records.filter((record) => entry.keys.includes(record.key));
-    if (selected.length !== plan.targets.length || selected.some((record) => record.item !== item)
-        || plan.whole && barcodeEntriesOf(item.barcodes).length !== plan.targets.length) return null;
-    const groups = new Map<string, (PickupBarcodeHolder & { key: string })[]>();
-    for (const record of records) {
-        const id = record.barcode?.pickupTransition?.intent;
-        if (id) {
-            const group = groups.get(id);
-            if (group) group.push(record);
-            else groups.set(id, [record]);
-        }
-    }
-    if (groups.has(entry.id)) return null;
-    const checked = new Set<string>();
-    const targets: (PickupMark & { required: boolean })[] = [];
-    for (const target of plan.targets) {
-        const matches = selected.filter((record) => record.key === target.key);
-        if (matches.length !== 1) return null;
-        const barcode = matches[0].barcode, basis = pickupCloseBasis(item, barcode);
-        if (!basis || barcode.trashClaim !== undefined || barcode.trashClaimAt !== undefined
-            || basis.closed !== plan.desiredClosed || !plan.desiredClosed && barcodeZtoSigned(barcode)) return null;
-        const changed = target.closed !== plan.desiredClosed;
-        if (changed && plan.desiredClosed && entry.allowedAddKeys?.includes(target.key)) return null;
-        if (!changed) {
-            if (!pickupCloseBasisSame(basis, target)) return null;
-        } else {
-            const proof = barcode.pickupTransition;
-            if (!proof || pickupClosePriorReceipt(proof) === undefined || proof.intent === entry.id
-                || target.prior !== null && proof.intent === JSON.parse(target.prior)[0]
-                || proof.scope !== entry.scope || proof.scanDate !== entry.date || proof.itemId !== entry.item
-                || proof.epoch !== entry.pickupResetEpoch || basis.birth !== target.birth || basis.restored !== target.restored || basis.identity !== target.identity) return null;
-            if (!checked.has(proof.intent)) {
-                const group = groups.get(proof.intent) || [];
-                if (group.some(({ key }) => records.filter((record) => record.key === key).length !== 1)
-                    || group.some(({ item, barcode }) => item.clearClaim || itemHasRestoreMarkers(item) || rowOperationActive(item) || barcode.trashClaim !== undefined
-                        || barcode.trashClaimAt !== undefined || pickupClosePriorReceipt(barcode.pickupTransition) === undefined)) return null;
-                const foreign = { ...entry, id: proof.intent, uid: proof.actorUid, keys: group.map((record) => record.key) };
-                if (pickupTransitionProofKeys(foreign, [...new Set(group.map((record) => record.item))], []) === null) return null;
-                checked.add(proof.intent);
-            }
-        }
-        targets.push({ key: target.key, phoneKey: getPickupPhoneKey(item), closed: plan.desiredClosed, required: changed || !plan.desiredClosed });
-    }
-    return targets;
-}
-
-function pickupDayMapsMalformed(day: PickupRecord) {
-    return [day?.pickedUpBarcodes, day?.pickedUpPhones].some((map) => map != null && (typeof map !== 'object' || Array.isArray(map)));
-}
-
-function pickupDayAgrees(day: PickupRecord) {
-    const set = pickupSetFromRecord(day);
-    return !pickupDayMapsMalformed(day) && !Object.values(set).some((phone) => typeof phone !== 'string' || !phone)
-        && day?.packagesPickedUp === pickupSetSize(set) && txSameValue(day?.pickedUpPhones || {}, tallyPickupPhones(set));
-}
-
 async function pickupForeignCloseSatisfied(entry: PickupJournalEntry, context: PickupOwner) {
     if (!pickupContextIsCurrent(context) || !pickupClosePlanValid(entry)) return false;
     const before = await readPickupDay(context), metadata = pickupMetadata(before);
@@ -1185,13 +521,6 @@ function applyPickupClosePlan(entry: PickupJournalEntry | null | undefined, item
     if (plan.desiredClosed) { delete item.callMark; delete item.callMarkTime; }
     if (changing.length && !stampPickupTransition(item, previous, entry.id)) return { kind: 'conflict' };
     return { ...state, item };
-}
-
-function pickupCloseAcknowledgedKeys(entry: PickupJournalEntry, item: PickupRow): string[] | null {
-    const state = pickupClosePlanState(entry, item), plan = entry.closePlan;
-    if (state.kind === 'applied') return state.marks.filter((mark) => mark.closed).map((mark) => mark.key);
-    if (state.kind === 'before' && plan?.targets.every((target) => target.closed === plan.desiredClosed)) return [];
-    return null;
 }
 
 async function replayPickupClosePlan(entry: PickupPlannedEntry, context: PickupOwner) {
@@ -1512,15 +841,6 @@ function pickupKeyInFlight(entry: PickupAdmittedEntry, truth: PickupTruth, prese
 
 export const PICKUP_KEY_INFLIGHT_HOLD_MS = 30 * 60 * 1000;
 export const PICKUP_PHONE_HOLD_MS = 2 * 60 * 1000;
-
-export function pickupServerStampValid(value: unknown): value is number {
-    return typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
-}
-
-function pickupServerStampNow() {
-    const bounds = getServerClockBounds();
-    return bounds ? Math.ceil(bounds.upperMs) : 0;
-}
 
 function pickupHoldExpired(entry: PickupJournalEntry, since: 'serverAt' | 'inFlightAt', holdMs: number) {
     const bounds = getServerClockBounds(), start = entry[since];

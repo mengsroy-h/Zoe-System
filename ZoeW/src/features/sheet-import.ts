@@ -15,70 +15,30 @@ import { viewState } from '../core/view-state';
 import { firebaseState, lookupState, sheetImportState } from '../core/state';
 import { appLocalStore, safeStoreSet } from '../core/storage';
 import { SHEET_IMPORT_STORE_KEY } from '../core/storage-keys';
-import { shopOwnsSetting, shopScope } from '../core/shop-scope';
+import { shopScope } from '../core/shop-scope';
 import { clearCustomerDataTableCache, seedCustomerTableFromImport } from './customer-table';
 import { scheduleCustomerTableSoonRefresh } from './customer-table-prefetch';
 import { loadScriptOnce } from './export';
 import { requestPinBeforeConfig } from './pin';
-import { fetchFailureText, fetchWithTimeout } from '../services/network';
 import { askInApp } from '../ui/ask';
 import { closeModal, openModalHelper } from '../ui/modal';
 import { drawerAction } from '../ui/page-nav';
 import { showToast } from '../ui/toast';
-import type { EncryptedSecret } from '../services/crypto';
 import { sheetImportCellToText } from './sheet-cells';
 import { deriveSheetImportKey } from './sheet-key';
 import { failureOf, failureText, must } from '../core/check';
+import { decryptSheetImportSecret, encryptSheetImportSecret, maskSheetImportUrl, readSheetImportFileBuffer, readSheetImportStoredConfig, sheetImportColumnLetter, sheetImportReadOptions } from './sheet-import-config';
+import type { SheetReadOptions, SheetStoredConfig } from './sheet-import-config';
+import { callSheetImportApi, forgetCompletedSheetWrites_, forgetSheetImportWriterVersion, runPreparedAppWrite_, sheetImportWriterVersion, sheetPendingScope_ } from './sheet-import-write';
+import type { SheetField } from './sheet-import-write';
 
-type SheetField = 'barcode' | 'dod' | 'cod' | 'phone';
+export { SHEET_IMPORT_TIMEOUT_MS, callSheetImportApi, sheetImportWriterVersion } from './sheet-import-write';
+
+export { SHEET_IMPORT_COLUMN_LETTER_MAX, decryptSheetImportSecret, encryptSheetImportSecret, maskSheetImportUrl, readSheetImportFileBuffer, readSheetImportStoredConfig, sheetImportColumnLetter, sheetImportIsBinaryWorkbook, sheetImportReadOptions } from './sheet-import-config';
+
 type SheetMapping = Record<SheetField, number>;
 type SheetMappedRow = [string, number | null, number | null, string];
 type SheetMappingView = SheetImportView['mapping'][string] & { filled?: boolean };
-type SheetStoredConfig = { v?: unknown; u?: EncryptedSecret | null; p?: EncryptedSecret | null; shop?: string };
-type SheetReadOptions = { type: 'array'; raw?: boolean; FS?: string };
-type SheetWriteKind = 'import' | 'clear';
-type SheetWriteIntent = { id: string; kind?: unknown; preparedAt: number; sourceHash?: unknown };
-type SheetWriteRecord = { v: number; state: string; scopeHash: string; inputHash?: string; kind: string; intent: SheetWriteIntent };
-type SheetWriteRequest = { kind: SheetWriteKind; payload: object; intent?: SheetWriteIntent };
-type SheetWriteFailure = Error & { outcomeUnknown?: boolean };
-type SheetImportReceipt = { v?: unknown; id?: unknown; sourceHash?: unknown; revision?: unknown; current?: unknown };
-type SheetApiData = {
-    spreadsheetName?: unknown;
-    sheetName?: unknown;
-    rowCount?: unknown;
-    writeProtocol?: unknown;
-    writeScope?: unknown;
-    protocol?: unknown;
-    intent?: SheetWriteIntent | null;
-    signature?: unknown;
-    mapping?: Partial<Record<SheetField, unknown>> | null;
-    source?: unknown;
-    mode?: string;
-    importReceipt?: SheetImportReceipt | null;
-    importCurrent?: unknown;
-    currentStatus?: SheetApiData | null;
-    replayed?: unknown;
-    rowsAfter?: unknown;
-    added?: unknown;
-    updated?: unknown;
-    unchanged?: unknown;
-    removed?: unknown;
-    skippedNoBarcode?: unknown;
-    duplicatesInFile?: unknown;
-};
-type SheetApiReply = { ok?: unknown; error?: string; written?: unknown; scriptVersion?: unknown; data?: SheetApiData } | null;
-type SheetWriteCurrent = () => unknown;
-type SheetWriteEnv = {
-    storage: Storage | null;
-    crypto: Crypto;
-    scope: string;
-    current?: SheetWriteCurrent;
-    responseCurrent?: SheetWriteCurrent;
-    rpc: (step: 'status' | 'prepare' | 'execute', body?: SheetWriteRequest) => Promise<SheetApiData>;
-};
-
-export const SHEET_IMPORT_TIMEOUT_MS = 30000;
-
 export const SHEET_IMPORT_MAX_ROWS = 20000;
 
 export const SHEET_IMPORT_PREVIEW_ROWS = 8;
@@ -103,50 +63,6 @@ export const SHEET_IMPORT_PREPARE_PENDING_TEXT = 'កំពុងរកការ
 
 export const SHEET_IMPORT_UNKNOWN_TEXT = 'មិនទាន់ដឹងលទ្ធផលទេ — Sheet អាចបានទទួលរួច។ តារាងអតិថិជនក្នុងឧបករណ៍ត្រូវបានបោះចោល ហើយនឹងទាញថ្មី។ រក្សាប្រតិបត្តិការដើម ហើយផ្ទៀងផ្ទាត់ Sheet មុនប្រតិបត្តិការថ្មី។';
 
-export async function encryptSheetImportSecret(plainText: string): Promise<EncryptedSecret | null> {
-    if (!sheetImportState.sheetImportKey || !plainText) return null;
-    try {
-        const iv = crypto.getRandomValues(new Uint8Array(12));
-        const cipherBuf = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, sheetImportState.sheetImportKey, new TextEncoder().encode(plainText));
-        return { iv: Array.from(iv), data: Array.from(new Uint8Array(cipherBuf)) };
-    } catch (e) {
-        return null;
-    }
-}
-
-export async function decryptSheetImportSecret(encObj: Partial<EncryptedSecret> | null | undefined) {
-    if (!sheetImportState.sheetImportKey || !encObj || !Array.isArray(encObj.iv) || !Array.isArray(encObj.data)) return '';
-    try {
-        const plainBuf = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: new Uint8Array(encObj.iv) }, sheetImportState.sheetImportKey, new Uint8Array(encObj.data));
-        return new TextDecoder().decode(plainBuf);
-    } catch (e) {
-        return '';
-    }
-}
-
-export function readSheetImportStoredConfig(): SheetStoredConfig | null {
-    try {
-        const raw = must(appLocalStore, 'appLocalStore').getItem(SHEET_IMPORT_STORE_KEY);
-        if (!raw) return null;
-        const parsed = JSON.parse(raw);
-        return parsed && parsed.u && parsed.p && shopOwnsSetting(parsed, SHEET_IMPORT_STORE_KEY) ? parsed : null;
-    } catch (e) {
-        return null;
-    }
-}
-
-export function maskSheetImportUrl(url: string) {
-    try {
-        const parsed = new URL(url);
-        const parts = parsed.pathname.split('/').filter(Boolean);
-        const id = parts.length >= 3 ? parts[2] : '';
-        const shortId = id.length > 10 ? id.slice(0, 6) + '…' + id.slice(-4) : id;
-        return parsed.host + '/…/' + shortId + '/exec';
-    } catch (e) {
-        return 'URL មិនត្រឹមត្រូវ';
-    }
-}
-
 export function setSheetImportMsg(hostId: string, text: string, kind?: SheetTone) {
     const msgs = Object.assign({}, sheetImportViewNow().msgs);
     msgs[hostId] = text ? { text: text, kind: kind || 'warn' } : null;
@@ -158,39 +74,13 @@ export function showSheetImportPart(id: string, on: boolean) {
     viewState.siParts = Object.assign({}, viewState.siParts, { [id]: !!on });
 }
 
-export function sheetImportIsBinaryWorkbook(bytes: ArrayLike<number> | null | undefined) {
-    if (!bytes || bytes.length < 8) return false;
-    if (bytes[0] === 0x50 && bytes[1] === 0x4b) return true;
-    if (bytes[0] === 0xd0 && bytes[1] === 0xcf && bytes[2] === 0x11 && bytes[3] === 0xe0) return true;
-    return false;
-}
-
-export function sheetImportReadOptions(bytes: ArrayLike<number> | null | undefined) {
-    const options: SheetReadOptions = { type: 'array' };
-    if (!sheetImportIsBinaryWorkbook(bytes)) options.raw = true;
-    return options;
-}
-
-export const SHEET_IMPORT_COLUMN_LETTER_MAX = 12;
-
-export function sheetImportColumnLetter(index: unknown) {
-    let letter = '';
-    let n = Math.floor(Number(index));
-    if (!Number.isFinite(n) || n < 0) return '';
-    while (n >= 0 && letter.length < SHEET_IMPORT_COLUMN_LETTER_MAX) {
-        letter = String.fromCharCode(65 + (n % 26)) + letter;
-        n = Math.floor(n / 26) - 1;
-    }
-    return letter;
-}
-
 export function clearSheetImportSession() {
     sheetConfigOwner = null;
     sheetOperationGeneration++;
     sheetPrepareGeneration++;
     sheetFileGeneration++;
     sheetPreparePending = false;
-    sheetWriterVersion = { url: '', version: 0 };
+    forgetSheetImportWriterVersion();
     sheetImportState.sheetImportKey = null;
     sheetImportState.sheetImportUrl = '';
     sheetImportState.sheetImportPassword = '';
@@ -275,162 +165,6 @@ export function editSheetImportConfig() {
     showSheetImportPart('siActionCard', false);
 }
 
-async function preparedSheetWrite_(kind: SheetWriteKind, payload: object, env: SheetWriteEnv) {
-    var current = env.current || function () { return true; };
-    var responseCurrent = env.responseCurrent || current;
-    var fail = function (code: string, unknown = false) { return Object.assign(new Error(code), { outcomeUnknown: !!unknown }); };
-    var hash = async function (value: unknown) {
-        var bytes = await env.crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(value)));
-        return Array.from(new Uint8Array(bytes)).map(function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
-    };
-    var dispatched = false;
-    var priorPending = false;
-    try {
-        if (!current()) throw fail('IMPORT_SESSION_CHANGED');
-        if (!env.storage) throw fail('IMPORT_CLIENT_STORAGE_HOLD');
-        var scopeHash = await hash({ scope: env.scope });
-        var inputHash = await hash({ kind: kind, source: payload });
-        if (!current()) throw fail('IMPORT_SESSION_CHANGED');
-        for (var pendingIndex = 0; pendingIndex < env.storage.length; pendingIndex++) {
-            var pendingKey = env.storage.key(pendingIndex);
-            if (!pendingKey || pendingKey.indexOf('zoe_sheet_pending_v1_') !== 0) continue;
-            var prior: SheetWriteRecord | null;
-            try { prior = JSON.parse(env.storage.getItem(pendingKey) as string); } catch (err) { throw fail('IMPORT_CLIENT_STORAGE_HOLD'); }
-            if (!prior || prior.v !== 1 || !prior.intent || ['pending', 'done'].indexOf(prior.state) < 0) throw fail('IMPORT_CLIENT_STORAGE_HOLD');
-            if (prior.state === 'pending' && prior.scopeHash === scopeHash && prior.kind === kind && (!prior.inputHash || prior.inputHash === inputHash)) priorPending = true;
-        }
-        var status = await env.rpc('status');
-        if (!current()) throw fail('IMPORT_SESSION_CHANGED');
-        if (!status || status.writeProtocol !== 1 || !/^[a-f0-9]{64}$/.test(status.writeScope as string)) throw fail('IMPORT_UPGRADE_REQUIRED');
-        var prefix = 'zoe_sheet_pending_v1_' + await hash({ scope: env.scope, writer: status.writeScope, kind: kind, source: payload }) + '_';
-        if (!current()) throw fail('IMPORT_SESSION_CHANGED');
-        var pending: { key: string; raw: string; saved: SheetWriteRecord }[] = [];
-        for (var i = 0; i < env.storage.length; i++) {
-            var key = env.storage.key(i);
-            if (!key || key.indexOf(prefix) !== 0) continue;
-            var raw = env.storage.getItem(key), saved: SheetWriteRecord | null;
-            try { saved = JSON.parse(raw as string); } catch (err) { throw fail('IMPORT_CLIENT_STORAGE_HOLD'); }
-            if (!saved || saved.v !== 1 || ['pending', 'done'].indexOf(saved.state) < 0 || saved.scopeHash !== scopeHash || saved.kind !== kind || saved.inputHash && saved.inputHash !== inputHash || !saved.intent || typeof saved.intent.id !== 'string' || key !== prefix + saved.intent.id) throw fail('IMPORT_CLIENT_STORAGE_HOLD');
-            pending.push({ key: key, raw: raw as string, saved: saved });
-        }
-        pending.sort(function (a, b) { return a.saved.intent.preparedAt - b.saved.intent.preparedAt || a.saved.intent.id.localeCompare(b.saved.intent.id); });
-        var entry = pending[0];
-        if (!entry) {
-            var prepared = await env.rpc('prepare', { kind: kind, payload: payload });
-            if (!current()) throw fail('IMPORT_SESSION_CHANGED');
-            if (!prepared || prepared.protocol !== 1 || !prepared.intent || prepared.intent.kind !== kind || !/^[0-9a-f-]{36}$/i.test(prepared.intent.id)) throw fail('IMPORT_PREPARE_UNREADABLE');
-            var created = { v: 1, state: 'pending', scopeHash: scopeHash, inputHash: inputHash, kind: kind, intent: prepared.intent };
-            entry = { key: prefix + prepared.intent.id, raw: JSON.stringify(created), saved: created };
-            env.storage.setItem(entry.key, entry.raw);
-            if (env.storage.getItem(entry.key) !== entry.raw) throw fail('IMPORT_CLIENT_STORAGE_HOLD');
-        }
-        if (!current()) throw fail('IMPORT_SESSION_CHANGED');
-        if (env.storage.getItem(entry.key) !== entry.raw) throw fail('IMPORT_CLIENT_STORAGE_HOLD');
-        dispatched = true;
-        var result = await env.rpc('execute', { kind: kind, payload: payload, intent: entry.saved.intent });
-        if (!responseCurrent()) throw fail('IMPORT_SESSION_CHANGED', true);
-        var receipt = result && result.importReceipt;
-        if (!receipt || receipt.v !== 1 || receipt.id !== entry.saved.intent.id || receipt.sourceHash !== entry.saved.intent.sourceHash || typeof receipt.revision !== 'string' || typeof receipt.current !== 'boolean' || result.importCurrent !== receipt.current) throw fail('IMPORT_REPLY_UNREADABLE', true);
-        if (!receipt.current) {
-            var fresh = await env.rpc('status');
-            if (!responseCurrent()) throw fail('IMPORT_SESSION_CHANGED', true);
-            result.currentStatus = fresh;
-        }
-        if (env.storage.getItem(entry.key) !== entry.raw) throw fail('IMPORT_CLIENT_STORAGE_HOLD', true);
-        entry.saved.state = 'done';
-        var completed = JSON.stringify(entry.saved);
-        env.storage.setItem(entry.key, completed);
-        if (env.storage.getItem(entry.key) !== completed) throw fail('IMPORT_CLIENT_STORAGE_HOLD', true);
-        return result;
-    } catch (caught) {
-        const err = caught as SheetWriteFailure;
-        if (dispatched || priorPending) err.outcomeUnknown = true;
-        var code = err && err.message ? err.message : String(err);
-        var text = /^(?:Error: )?ពាក្យសម្ងាត់មិនត្រឹមត្រូវ$/.test(code) ? 'ពាក្យសម្ងាត់មិនត្រឹមត្រូវ'
-            : !(err && err.outcomeUnknown) && code === 'ឧបករណ៍ក្រៅបណ្ដាញ — សូមភ្ជាប់អ៊ីនធឺណិតជាមុនសិន' ? 'ឧបករណ៍ក្រៅបណ្ដាញ — សូមភ្ជាប់អ៊ីនធឺណិតជាមុនសិន'
-            : /STORAGE/.test(code) ? 'មិនអាចរក្សាភស្តុតាងសង្គ្រោះក្នុងឧបករណ៍។ បានផ្អាកការសរសេរ; សូមរក្សាទិន្នន័យ និងពិនិត្យការផ្ទុក។'
-            : /STALE|SHEET_CHANGED|TARGET_CHANGED|SOURCE_CHANGED/.test(code) ? 'Sheet ឬឯកសារបានផ្លាស់ប្ដូរក្រោយការពិនិត្យ។ បានផ្អាកប្រតិបត្តិការដើម; សូមផ្ទៀងផ្ទាត់ទិន្នន័យមុនប្រតិបត្តិការថ្មី។'
-            : /UPGRADE|INTENT_REQUIRED/.test(code) ? 'Apps Script នាំចូលត្រូវធ្វើបច្ចុប្បន្នភាពជាមួយ App មុនប្រើ។ មិនបានសរសេរទិន្នន័យ។'
-            : 'លទ្ធផលប្រតិបត្តិការមុនមិនទាន់អាចផ្ទៀងផ្ទាត់បាន។ បានរក្សាភស្តុតាងដើម និងមិនសរសេរឡើងវិញ; សូមពិនិត្យ Sheet និងឯកសារដើម។';
-        throw Object.assign(new Error(text), { code: code, outcomeUnknown: !!(err && err.outcomeUnknown) });
-    }
-}
-
-async function forgetCompletedSheetWrites_(storage: Storage | null, scope: string, kind: SheetWriteKind, cryptoApi: Crypto, current?: SheetWriteCurrent) {
-    if (!storage) throw new Error('IMPORT_CLIENT_STORAGE_HOLD');
-    var bytes = await cryptoApi.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify({ scope: scope })));
-    var scopeHash = Array.from(new Uint8Array(bytes)).map(function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
-    if (current && !current()) throw new Error('IMPORT_SESSION_CHANGED');
-    var remove: { key: string; raw: string | null }[] = [];
-    for (var i = 0; i < storage.length; i++) {
-        var key = storage.key(i);
-        if (!key || key.indexOf('zoe_sheet_pending_v1_') !== 0) continue;
-        var raw = storage.getItem(key), saved: SheetWriteRecord | null;
-        try { saved = JSON.parse(raw as string); } catch (err) { throw new Error('IMPORT_CLIENT_STORAGE_HOLD'); }
-        if (saved && saved.v === 1 && saved.state === 'done' && saved.scopeHash === scopeHash && saved.kind === kind) remove.push({ key: key, raw: raw });
-    }
-    remove.forEach(function (entry) {
-        if (storage.getItem(entry.key) !== entry.raw) throw new Error('IMPORT_CLIENT_STORAGE_HOLD');
-        storage.removeItem(entry.key);
-        if (storage.getItem(entry.key) !== null) throw new Error('IMPORT_CLIENT_STORAGE_HOLD');
-    });
-}
-
-function sheetPendingScope_() { return shopScope() + '|' + (firebaseState.auth?.currentUser?.uid || '') + '|' + sheetImportState.sheetImportUrl; }
-
-function runPreparedAppWrite_(kind: SheetWriteKind, payload: object, current: SheetWriteCurrent, responseCurrent = current) {
-    const url = sheetImportState.sheetImportUrl, password = sheetImportState.sheetImportPassword;
-    const scope = sheetPendingScope_();
-    return preparedSheetWrite_(kind, payload, { storage: appLocalStore, crypto, scope, current, responseCurrent,
-        rpc: (step, body) => {
-            if (step === 'status') return callSheetImportApi('status', {}, url, password);
-            const write = must(body, 'sheet write');
-            if (step === 'prepare') return callSheetImportApi('prepareWrite', { request: { kind: write.kind, payload: write.payload, confirm: 'CLEAR' } }, url, password);
-            return write.kind === 'clear' ? callSheetImportApi('clear', { confirm: 'CLEAR', intent: write.intent }, url, password) : callSheetImportApi('import', { payload: { ...write.payload, intent: write.intent } }, url, password);
-        } });
-}
-
-export async function callSheetImportApi(action: string, extra: object | null | undefined, url?: string, password?: string): Promise<SheetApiData> {
-    const target = url || sheetImportState.sheetImportUrl;
-    const secret = password === undefined ? sheetImportState.sheetImportPassword : password;
-    if (!target) throw new Error('មិនទាន់កំណត់ URL ទេ');
-    if (navigator.onLine === false) throw new Error('ឧបករណ៍ក្រៅបណ្ដាញ — សូមភ្ជាប់អ៊ីនធឺណិតជាមុនសិន');
-    const payload = Object.assign({ action: action, password: secret }, extra || {});
-    const writes = action === 'import' || action === 'clear';
-    const unknownOutcome = (err: SheetWriteFailure) => {
-        if (writes) err.outcomeUnknown = true;
-        return err;
-    };
-    let out;
-    try {
-        out = await fetchWithTimeout(target, {
-            method: 'POST',
-            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify(payload),
-            redirect: 'follow'
-        }, SHEET_IMPORT_TIMEOUT_MS, 'សំណើអស់ពេល — សូមពិនិត្យបណ្តាញ', (r) => r.text());
-    } catch (e) {
-        const err: SheetWriteFailure = e instanceof Error && e.name !== 'TypeError' ? e : new Error(fetchFailureText(e));
-        err.outcomeUnknown = true;
-        throw err;
-    }
-    if (!out.res.ok) throw unknownOutcome(new Error('ម៉ាស៊ីនបម្រើឆ្លើយ ' + out.res.status));
-    let parsed: SheetApiReply;
-    try {
-        parsed = JSON.parse(out.body);
-    } catch (e) {
-        throw unknownOutcome(new Error('ចម្លើយមិនមែនជា JSON — សូមពិនិត្យថា Deploy ជា Web app ហើយ «Who has access» ជា Anyone'));
-    }
-    if (!parsed || typeof parsed !== 'object') throw unknownOutcome(new Error('សំណើបរាជ័យ'));
-    sheetWriterVersion = { url: target, version: Number.isFinite(parsed.scriptVersion) ? parsed.scriptVersion : 0 };
-    if (!parsed.ok) {
-        const refused = new Error(parsed.error || 'សំណើបរាជ័យ');
-        throw parsed.written === false ? refused : unknownOutcome(refused);
-    }
-    if (writes && (!parsed.data || typeof parsed.data !== 'object')) throw unknownOutcome(new Error('ចម្លើយគ្មានលទ្ធផល'));
-    return parsed.data as SheetApiData;
-}
-
 export function setSheetImportFoot(text: string) {
     viewState.siStatusFoot = text;
 }
@@ -441,12 +175,6 @@ export function sheetImportStatusText(spreadsheetName: unknown, sheetName: unkno
 }
 
 let sheetOperationGeneration = 0;
-
-let sheetWriterVersion = { url: '', version: 0 };
-
-export function sheetImportWriterVersion() {
-    return sheetWriterVersion.url && sheetWriterVersion.url === sheetImportState.sheetImportUrl ? sheetWriterVersion.version : 0;
-}
 
 function captureSheetImportData() {
     const shop = shopScope();
@@ -563,15 +291,6 @@ export function pickSheetImportFile() {
 export function handleSheetImportFileInput(inputEl?: { files?: ArrayLike<File> | null } | null) {
     const file = inputEl && inputEl.files ? inputEl.files[0] : null;
     handleSheetImportFile(file);
-}
-
-export function readSheetImportFileBuffer(file: Blob) {
-    return new Promise<ArrayBuffer>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = (evt) => resolve(must(evt.target, 'target').result as ArrayBuffer);
-        reader.onerror = () => reject(new Error('អានឯកសារមិនបានទេ'));
-        reader.readAsArrayBuffer(file);
-    });
 }
 
 export function sheetImportLibFailureMessage(e: { code?: unknown; message?: string } | null | undefined) {

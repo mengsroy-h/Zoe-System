@@ -14,7 +14,7 @@ import { saveBarcodeOrigins } from '../../../../ZoeW/src/features/barcode-origin
 import { clearHistory, claimHistoryItemForClear, resetClearHistoryOperationState } from '../../../../ZoeW/src/features/clear-history';
 import { applyClaimedRestoreToHistory, findRestoreTargetId } from '../../../../ZoeW/src/features/restore';
 import { claimTrashBarcodes, releaseTrashClaims, trashClaimOwner } from '../../../../ZoeW/src/domain/trash-claim';
-import { cleanupInFlight, cleanupJournalLive, claimAndCleanupItem } from '../../../../ZoeW/src/domain/cleanup';
+import { cleanupInFlight, cleanupJournalLive, claimAndCleanupItem, runScheduledCleanup } from '../../../../ZoeW/src/domain/cleanup';
 import { dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
 import { buildHistoryRowModel } from '../../../../ZoeW/src/app/components/history/rowModel';
 import { buildLockerBarcodeIndex } from '../../../../ZoeW/src/domain/locker-index';
@@ -253,6 +253,23 @@ it.each([true, false])('pending queue ៖ metadata intent រង់ចាំស�
     const unlocked = row(); delete unlocked.scanPending; setAt(H + '/itemI', unlocked); dataState.scanHistory = [clone(unlocked)];
     flushPendingHistoryPatches(); await settle();
     expect(row().callMark).toBe('no-answer');
+    expect(pendingHistoryPatches.size).toBe(0);
+});
+
+// ⛔ A1088 ៖ ខ្សែត្រឡប់មកវិញមុនការសម្គាល់ចូលជួរ ➜ ព្រឹត្តិការណ៍ «ភ្ជាប់» កន្លងហើយ ➜ ជួរត្រូវការជុំរាល់នាទី
+it('pending queue ៖ «📞» ដែលចូលជួរក្រោយខ្សែត្រឡប់ ➜ រក្សាទុកក្នុងជុំរាល់នាទី · ខ្សែដាច់ ➜ រង់ចាំដោយមិនប្រើ retry budget', async () => {
+    Object.assign(firebaseState, { isDatabaseInitialized: true, dbListenersFailed: false, isDatabaseConnected: false });
+    uiState.markingItemId = 'itemI'; lab.fault = 'lost';
+    await setCallMark('no-answer');
+    expect(pendingHistoryPatches.size).toBe(1);
+    lab.fault = '';
+    runScheduledCleanup(); await settle();
+    expect(row().callMark).toBeUndefined();
+    expect(pendingHistoryPatches.get('itemI')?.attempts).toBe(0);
+    firebaseState.isDatabaseConnected = true;
+    runScheduledCleanup(); await settle();
+    expect(row().callMark).toBe('no-answer');
+    expect(row().callMarkTime).toBe(dataState.scanHistory[0].callMarkTime);
     expect(pendingHistoryPatches.size).toBe(0);
 });
 

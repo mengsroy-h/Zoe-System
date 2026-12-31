@@ -528,12 +528,13 @@ class RandomDay {
         }
     }
     /** អ្វីដែល ZTO ដឹង ធៀបនឹងប្រវត្តិ ធុង ត្រា និងបារំលឹក។ */
+    /** ⛔ A1087 (បើក · ឯកសារជាប់សោ) ៖ ZTO ត្រឡប់ហើយផ្ញើចេញ ➜ Function ប្រាប់តែម៉ោងត្រឡប់ ➜ កញ្ចប់ដែលបញ្ចូលក្រោយម៉ោងនោះ នៅដល់ច្បាប់ 7 ថ្ងៃ។ */
     private judgeZto() {
         const zto = this.zto!, last = (code: string, kind: string) => Math.max(0, ...zto.parcels.get(code)!.scans.filter((scan) => scan.kind === kind && scan.at <= this.now).map((scan) => scan.at));
         const signs = (code: string) => zto.parcels.get(code)!.scans.filter((scan) => scan.kind === 'sign'), byStaff = new Set(this.done.filter((line) => / (close|toggle) /.test(line)).map((line) => line.split(' ')[2])), toggled = this.done.some((line) => line.includes(' toggle '));
         for (const where of ['history', 'trash'] as const) for (const [, row] of this.rows(where)) for (const one of list(row.barcodes)) {
             if (!zto.parcels.has(one.code)) continue;
-            const basis = Math.max(+one.restoredAt || 0, +row.restoredAt || 0), signed = zto.signedAt(one.code), back = Math.max(last(one.code, 'return'), last(one.code, 'send')), stamp = Math.max(+one.ztoReturnedAt || 0, +one.ztoSentOutAt || 0, +one.ztoMisplacedAt || 0);
+            const basis = Math.max(+one.restoredAt || 0, +row.restoredAt || 0), signed = zto.signedAt(one.code), home = last(one.code, 'return'), back = home && home >= last(one.code, 'arrive') ? home : Math.max(home, last(one.code, 'send')), stamp = Math.max(+one.ztoReturnedAt || 0, +one.ztoSentOutAt || 0, +one.ztoMisplacedAt || 0);
             const seen = signed && signed >= basis, gone = !signed && back > 0 && back >= last(one.code, 'arrive') && Math.floor(back / 1000) * 1000 >= Math.max(+one.createdAt || 0, basis), say = (text: string) => this.wrong.push(`${one.code} ${where} ${row.trashReason || ''} ៖ ${text}`);
             if (where === 'history' && !one.isClosed && seen) say('ZTO Sign រួច តែនៅបើក');
             if (where === 'history' && !one.isClosed && gone) say('ZTO ត្រឡប់រួច តែនៅបើក');

@@ -1,13 +1,17 @@
 import { cleanupClockIsTrustworthy, getServerNow } from '../core/clock';
+import { fieldsOf } from '../core/check';
 import { quietFailure } from '../core/quiet';
 import { sessionVerificationRequired } from '../core/session-verification';
+import type { MoneyOutcome } from '../core/money-outcome';
 import { liveShopScope, shopScopePending } from '../core/shop-scope';
 import { dataState, firebaseState } from '../core/state';
 import { DB_LISTENER_KEY_DAILY_REVENUE, DB_LISTENER_KEY_DELETED, DB_LISTENER_KEY_HISTORY, DB_LISTENER_KEY_MONTHLY_REVENUE } from '../core/text';
 import { getFormattedDate } from '../core/timezone';
 import { DAY_NOTE_FIXED, DAY_NOTE_PAID, ledgerCarryDed, ledgerDedOf, ledgerLatestMonths, ledgerManualNotes, ledgerOpRing, ledgerOpWitness, ledgerTagged, ledgerTotalsOf, type LedgerMap } from '../domain/ledger';
-import { type MoneyDays, misplacedParcels, moneyBooks, moneyCauseOf, moneyGapOf, moneyIsZero, moneyLess, moneyOf, monthGapOf } from '../domain/money-check';
+import { type MoneyBook, type MoneyDays, type MoneyScan, alteredParcels, misplacedParcels, moneyBooks, moneyCauseOf, moneyGapOf, moneyIsZero, moneyLess, moneyOf, monthGapOf } from '../domain/money-check';
+import { barcodeRegistryKey } from '../domain/barcode-key';
 import type { DeletedParcelRow, ParcelRow } from '../domain/parcel';
+import { SCAN_OPERATIONS_ROOT, type ScanOperation } from '../domain/scan-protocol';
 import type { LedgerBucketView, LedgerDelta } from '../domain/statistics';
 import { DAY_MS, TRASH_RETENTION_MS } from '../domain/time-limits';
 import type { TrashConsumption } from '../domain/trash-generation';
@@ -24,11 +28,13 @@ export const MONEY_HEAL_CONFIRM_MS = 5 * 60 * 1000;
 export const MONEY_HEAL_BREAK_MS = 3 * 60 * 1000;
 export const MONEY_HEAL_RETRY_MAX_MS = 60 * 60 * 1000;
 const BALANCED_KEY = 'zoew_money_balanced_v1';
+const SCAN_READS_AT_ONCE = 10;
 const MONEY_VIEWS = [DB_LISTENER_KEY_HISTORY, DB_LISTENER_KEY_DELETED, DB_LISTENER_KEY_DAILY_REVENUE, DB_LISTENER_KEY_MONTHLY_REVENUE];
 const HISTORY = 'zoew_scan_history_cod_dod', TRASH = 'zoew_recently_deleted_cod_dod', DAILY = 'zoew_daily_revenue_cod_dod', MONTHLY = 'zoew_monthly_revenue_cod_dod';
 
 type Sighting = { gap: string; since: number; due: number; wait: number };
 type Verdict = 'fixed' | 'moved' | 'held' | 'told';
+type MoneyHeldReason = Extract<MoneyOutcome, { kind: 'money-held' }>['reason'];
 
 const sightings = new Map<string, Sighting>();
 const moneyTold = new Set<string>();
@@ -114,6 +120,20 @@ async function commitTotals(path: string, expected: LedgerBucketView | null, rec
 
 const listOf = <T extends object>(rows: Record<string, T> | null | undefined): T[] => Object.entries(rows || {}).map(([id, row]) => ({ ...row, id }));
 
+async function scansOf(book: MoneyBook | undefined, keys: Record<string, unknown> | null, current: () => boolean): Promise<MoneyScan[]> {
+    const { fb: sdk, db } = firebaseState as typeof firebaseState & LiveBackend;
+    const claimed = (book?.parcels || []).flatMap((parcel) => {
+        const { intent } = fieldsOf(keys?.[barcodeRegistryKey(parcel.code)]);
+        return typeof intent === 'string' && !parcel.landed ? [{ parcel, intent }] : [];
+    });
+    const scans: MoneyScan[] = [];
+    for (let at = 0; at < claimed.length && current(); at += SCAN_READS_AT_ONCE) {
+        scans.push(...await Promise.all(claimed.slice(at, at + SCAN_READS_AT_ONCE).map(async ({ parcel, intent }) =>
+            ({ parcel, scan: await readRestoreServerNode<ScanOperation>(sdk, db, `${SCAN_OPERATIONS_ROOT}/${intent}`) }))));
+    }
+    return scans;
+}
+
 async function proveDay(day: string, current: () => boolean) {
     const { fb: sdk, db } = firebaseState as typeof firebaseState & LiveBackend;
     if (goneNotesOf(day).length && !await forgetRestoredNotes(day)) return null;
@@ -127,7 +147,7 @@ async function proveDay(day: string, current: () => boolean) {
     const bornOn = (at: number) => getFormattedDate(new Date(at));
     const unmeasured = Object.entries(consumed || {}).some(([id, receipt]) => receipt?.kind === 'purge' && bornOn(receipt.rowBirth || receipt.deletedAt) === day
         && !ledgerDedOf(record, DAY_NOTE_PAID + id) && ledgerDedOf(record, id)?.at !== receipt.deletedAt);
-    return { record, book, gap: moneyGapOf(day, days, books), unmeasured, ...misplacedParcels(keys, { history, trash }, bornOn, day) };
+    return { record, book, gap: moneyGapOf(day, days, books), unmeasured, keys, ...misplacedParcels(keys, { history, trash }, bornOn, day) };
 }
 
 function sayOnce(key: string, say: () => void) {
@@ -149,14 +169,20 @@ async function healDay(day: string, seen: LedgerDelta, scope: string, current: (
         sayOnce(name, () => report('Money of a day cannot be measured: a purge left no note', { date: day, gap: sizeText(gap) }));
         return 'told';
     }
-    if (codes.length || over && under) {
+    const hold = (reason: MoneyHeldReason, named: readonly string[]): Verdict => {
         sayOnce(name, () => {
-            report('Money of a day does not match its parcels', { date: day, gap: sizeText(gap), lost: lost.length, twice: proof.twice.length });
+            report('Money of a day does not match its parcels', { date: day, gap: sizeText(gap), reason, parcels: named.length });
             moneyHeldDays.add(scope + '|' + day);
-            tellMoneyOutcome({ kind: 'money-held', day, ...gap, reason: proof.twice.length ? 'twice' : lost.length ? 'lost' : 'mixed', codes });
+            tellMoneyOutcome({ kind: 'money-held', day, ...gap, reason, codes: named });
         });
         return 'told';
-    }
+    };
+    if (codes.length) return hold(proof.twice.length ? 'twice' : 'lost', codes);
+    if (proof.moved.length) return hold('moved', proof.moved);
+    if (over && under) return hold('mixed', []);
+    const altered = alteredParcels(book, await scansOf(book, proof.keys, current), gap);
+    if (!current()) return 'moved';
+    if (altered.length) return hold('altered', altered);
     const why = moneyCauseOf(gap, book), sum = moneyLess(moneyOf(record), gap);
     const recordOf = (value: unknown) => (value && typeof value === 'object' ? value as LedgerBucketView : null);
     if (!await commitTotals(`${DAILY}/${day}`, record, recordOf, (_value, next) => next, sum, true)) return 'moved';

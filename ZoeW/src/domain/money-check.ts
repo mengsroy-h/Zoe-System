@@ -9,7 +9,8 @@ import { trashReasonDeducted } from './trash-reason';
 
 export type MoneyDays = Partial<Record<string, LedgerBucketView>>;
 export type MoneyViews = { days: MoneyDays; history: readonly ParcelRow[]; trash: readonly DeletedParcelRow[] };
-export type MoneyParcel = { code: string; cod: number; dod: number; trashId?: string; flagged: boolean; landed: boolean };
+export type MoneyParcel = { code: string; cod: number; dod: number; src?: unknown; trashId?: string; flagged: boolean; landed: boolean };
+export type MoneyScan = { parcel: MoneyParcel; scan: { cod?: unknown; dod?: unknown } | null };
 export type MoneyCause = 'added-twice' | 'never-added' | 'not-deducted' | 'deducted-twice' | 'price' | 'unknown';
 export type MoneyBook = { sum: LedgerDelta; held: boolean; parcels: MoneyParcel[] };
 
@@ -50,7 +51,7 @@ export function moneyBooks({ days, history, trash }: MoneyViews): Map<string, Mo
         if (buried?.restoreClaim) book.held = true;
         for (const { barcode } of entries) {
             if (!barcode || !barcode.code) { book.held = true; continue; }
-            const parcel: MoneyParcel = { code: String(barcode.code), cod: cents(barcode.cod), dod: cents(barcode.dod), flagged: barcode.isDeducted === true, landed, ...(buried ? { trashId } : {}) };
+            const parcel: MoneyParcel = { code: String(barcode.code), cod: cents(barcode.cod), dod: cents(barcode.dod), src: barcode.src, flagged: barcode.isDeducted === true, landed, ...(buried ? { trashId } : {}) };
             book.parcels.push(parcel);
             if (parcel.flagged || landed) continue;
             if (buried && trashReasonDeducted(buried)) book.held = true;
@@ -100,12 +101,14 @@ export function moneyCauseOf(gap: LedgerDelta, book: MoneyBook | undefined): { c
 }
 
 export function misplacedParcels(keys: Record<string, unknown> | null | undefined, views: Pick<MoneyViews, 'history' | 'trash'>, dayOfBirth: (birth: number) => string, day: string) {
-    const held = new Map<string, number>(), codes = new Map<string, string>();
+    const held = new Map<string, number>(), codes = new Map<string, string>(), moved = new Set<string>();
     for (const rows of [views.history, views.trash]) for (const item of rows) for (const { barcode } of barcodeEntriesOf(item?.barcodes)) {
         const key = barcode?.code ? barcodeRegistryKey(barcode.code) : null;
         if (!key) continue;
         held.set(key, (held.get(key) || 0) + 1);
         if (item.scanDate === day) codes.set(key, String(barcode?.code));
+        const { birth } = fieldsOf(keys?.[key]);
+        if (typeof birth === 'number' && (dayOfBirth(birth) === day) !== (item.scanDate === day)) moved.add(String(barcode?.code));
     }
     const lost: string[] = [], undated: string[] = [];
     for (const [key, value] of Object.entries(keys || {})) {
@@ -114,5 +117,18 @@ export function misplacedParcels(keys: Record<string, unknown> | null | undefine
         if (typeof birth !== 'number') undated.push(key);
         else if (dayOfBirth(birth) === day) lost.push(key);
     }
-    return { lost, undated, twice: [...codes].filter(([key]) => (held.get(key) || 0) > 1).map(([, code]) => code) };
+    return { lost, undated, moved: [...moved], twice: [...codes].filter(([key]) => (held.get(key) || 0) > 1).map(([, code]) => code) };
+}
+
+export function alteredParcels(book: MoneyBook | undefined, scans: readonly MoneyScan[], gap: LedgerDelta): string[] {
+    const changed = scans.flatMap(({ parcel, scan }) => {
+        const cod = cents(cents(scan?.cod) - parcel.cod), dod = cents(cents(scan?.dod) - parcel.dod);
+        return scan && (cod || dod) ? [{ parcel, cod, dod }] : [];
+    });
+    const locked = changed.filter(({ parcel }) => parcel.src === 'zto');
+    const whole = { cod: 0, dod: 0, count: 0 };
+    for (const { cod, dod } of changed) moneyPlus(whole, { cod, dod, count: 0 });
+    const named = locked.length ? locked : changed.length && moneyIsZero(moneyLess(gap, whole)) ? changed : [];
+    const hidden = (book?.parcels || []).filter((parcel) => parcel.flagged && parcel.trashId === undefined);
+    return [...new Set([...named.map(({ parcel }) => parcel), ...hidden].map((parcel) => parcel.code))];
 }

@@ -46,6 +46,8 @@ const FIXED_WHY: Record<Extract<MoneyOutcome, { kind: 'money-fixed' }>['cause'],
 const HELD_WHY: Record<Extract<MoneyOutcome, { kind: 'money-held' }>['reason'], (codes: string) => string> = {
     lost: (codes) => `កញ្ចប់ ${codes} មិនមានក្នុងបញ្ជី និងធុងសំរាម`,
     twice: (codes) => `កញ្ចប់ ${codes} មានពីរកន្លែង`,
+    moved: (codes) => `ថ្ងៃរបស់កញ្ចប់ ${codes} មិនដូចពេលស្កេន`,
+    altered: (codes) => `តម្លៃ ឬស្ថានភាពកញ្ចប់ ${codes} មិនដូចពេលស្កេន`,
     mixed: () => 'លុយខ្លះលើស ខ្លះខ្វះ'
 };
 

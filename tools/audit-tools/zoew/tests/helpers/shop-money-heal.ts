@@ -117,6 +117,54 @@ export function runMoneyHeal(backend: Backend) {
             lab.close();
         }, 120000);
 
+        // ⛔ A1093 ៖ កញ្ចប់ត្រូវបានប្តូរក្រៅពី App ➜ កំណត់ត្រាស្កេនដើមជាភស្តុតាង ៖ មិនបន្ថយលុយថ្ងៃតាមតម្លៃក្លែង
+        const scanned = (lab: ShopLab, src?: string) => {
+            const store = lab.shop(), row = store.raw(`${ROOTS.history}/${ROW}`), birth = Date.parse(`${LAB_DAY}T03:00:00Z`);
+            for (const [slot, barcode] of Object.entries(row.barcodes) as [string, Json][]) {
+                const id = 'scan_' + barcode.code.toLowerCase().replace(/[^a-f0-9]/g, '').padStart(32, '0');
+                store.seed(`zoew_barcode_registry/${barcode.code}`, { v: 2, intent: id, actorUid: 'lab', birth });
+                store.seed(`zoew_scan_operations/${id}`, { v: 2, id, actorUid: 'lab', scope: 'lab', code: barcode.code, registryKey: barcode.code, birth, scanDate: LAB_DAY, month: MONTH,
+                    cod: barcode.cod, dod: barcode.dod, count: 1, monthToken: 'op_m' + id.slice(5), phase: 'committed', targetId: ROW, payloadHash: '0'.repeat(64), phone: row.phone, locker: 'N/A', closedAt: 0 });
+                if (src) store.seed(`${ROOTS.history}/${ROW}/barcodes/${slot}/src`, src);
+            }
+        };
+        const price = (lab: ShopLab, code: string, cod: number) => {
+            const row = lab.shop().raw(`${ROOTS.history}/${ROW}`), slots = Object.entries(row.barcodes) as [string, Json][];
+            const barcodes = Object.fromEntries(slots.map(([slot, barcode]) => [slot, barcode.code === code ? { ...barcode, cod } : barcode]));
+            const sum = (Object.values(barcodes) as Json[]).reduce((total, barcode) => total + barcode.cod, 0);
+            lab.shop().seed(`${ROOTS.history}/${ROW}`, { ...row, barcodes, cod: sum, price: sum + row.dod });
+        };
+        it.each<[string, string | undefined, (lab: ShopLab) => void, string]>([
+            ['តម្លៃកញ្ចប់ ZTO ត្រូវបានប្តូរ', 'zto', (lab) => price(lab, 'C1', 1), 'តម្លៃ ឬស្ថានភាពកញ្ចប់ C1 មិនដូចពេលស្កេន'],
+            ['តម្លៃកញ្ចប់គ្មានប្រភពត្រូវបានប្តូរ', undefined, (lab) => price(lab, 'C1', 1), 'តម្លៃ ឬស្ថានភាពកញ្ចប់ C1 មិនដូចពេលស្កេន'],
+            ['តម្លៃកញ្ចប់ Sheet ត្រូវបានប្តូរ ដោយលុយថ្ងៃមិនប្រែ', 'sheet', (lab) => price(lab, 'C1', 1), 'តម្លៃ ឬស្ថានភាពកញ្ចប់ C1 មិនដូចពេលស្កេន'],
+            ['កញ្ចប់ត្រូវបានដាក់ថា «ដករួច» ដោយមិនចូលធុងសំរាម', 'zto', (lab) => lab.shop().seed(`${ROOTS.history}/${ROW}/barcodes/0/isDeducted`, true), 'មិនដូចពេលស្កេន'],
+            ['ថ្ងៃស្កេនត្រូវបានប្តូរទៅអនាគត', 'zto', (lab) => lab.shop().seed(`${ROOTS.history}/${ROW}/scanDate`, '2099-01-01'), 'ថ្ងៃរបស់កញ្ចប់ C1, C2 មិនដូចពេលស្កេន']
+        ])('%s ➜ ⛔ មិនបន្ថយលុយ ប្រាប់លេខកញ្ចប់ម្តង', async (_title, src, spoil, why) => {
+            const { lab } = await shop(['A', 'B']);
+            scanned(lab, src);
+            await lab.run(2 * MINUTE);
+            spoil(lab);
+            const money = [lab.books().daily, lab.books().monthly];
+            await lab.run(40 * MINUTE);
+            expect([lab.books().daily, lab.books().monthly, fixes(lab)]).toEqual([...money, []]);
+            const said = toasts(lab).filter((text) => text.includes('App មិនកែដោយស្មានទេ'));
+            expect(said.length, said.join('\n')).toBe(2);
+            expect(said[0]).toContain(why);
+            lab.close();
+        }, 120000);
+
+        it('កញ្ចប់ Sheet ដែលហាងកែតម្លៃធម្មតា រួចលុយថ្ងៃខុសដោយហេតុផ្សេង ➜ នៅតែជួសជុល', async () => {
+            const { lab } = await shop(['A', 'B']);
+            scanned(lab, 'sheet');
+            price(lab, 'C1', 5); both(lab, -2, 0, 0);
+            await lab.run(3 * MINUTE);
+            both(lab, 7, 2, 1);
+            await lab.run(25 * MINUTE);
+            expect([moneyFaults(lab, [0, 0, 0]), fixes(lab)]).toEqual([[], ['- 7 2 1']]);
+            lab.close();
+        }, 120000);
+
         it('ការកែស្ថិតិដោយដៃ ➜ ⛔ មិនរាប់ជាកំហុស មិនលុបវាចោល', async () => {
             const { lab, phones: [a] } = await shop(['A', 'B']);
             a.disk.set('zoew_lookup_api_config', JSON.stringify({ enabled: true, url: 'https://script.google.com/macros/s/LAB/exec' }));

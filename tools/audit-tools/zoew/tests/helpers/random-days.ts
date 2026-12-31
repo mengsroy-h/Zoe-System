@@ -390,6 +390,7 @@ class RandomDay {
         for (const name of this.names) this.judgeScreens(name, this.phones[name].app);
         if (this.zto) this.judgeZto();
         if (this.plan.visits) this.judgeOtherShop();
+        for (const shop of this.lab.shops.values()) for (const text of shop.unproven) this.wrong.push('សោលុយបដិសេធការងារធម្មតា ៖ ' + text);
     }
     /** កញ្ចប់ក្នុងជួរ «📥» មិនដែលបាត់ ៖ ចូលប្រវត្តិ ឬនៅតែក្នុងជួរ · ទូរស័ព្ទទាំងអស់ឃើញជួរដូច Server គ្រប់វាល។ */
     private judgeQueues() {

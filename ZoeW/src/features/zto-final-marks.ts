@@ -13,6 +13,7 @@ import type { DeletedParcelRow, ParcelBarcode, ParcelRow } from '../domain/parce
 import { trashRetentionMs } from '../domain/trash-reason';
 import { failureOf } from '../core/check';
 
+export type ZtoReturnedEntry = { barcode?: unknown; at?: unknown; problemAt?: unknown; misplaced?: unknown; sentOut?: unknown; sentUnverified?: unknown } | null | undefined;
 export type ZtoReturnedMark = { at: number; noted: number; notedPending?: boolean; kind: string };
 type ZtoFinalWish = { signed?: number; signedExact?: boolean; returned?: number; misplaced?: boolean; sentOut?: number };
 type ZtoFinalWishes = Record<string, ZtoFinalWish>;
@@ -44,6 +45,8 @@ export const ZTO_RESTORE_BLOCK_TEXT = {
 };
 
 export const ztoReturnedEvidence = new Map<string, ZtoReturnedMark>();
+
+export const ztoReturnsOwed = new Map<string, { entry: ZtoReturnedEntry; noted: number; db: unknown }>();
 
 export const ztoFinalFailedAt = new Map<string, number>();
 
@@ -357,5 +360,6 @@ export function resetZtoFinalMarks() {
     ztoState.ztoFinalRefusedDb = null;
     ztoState.ztoFinalRefusedAt = 0;
     ztoReturnedEvidence.clear();
+    ztoReturnsOwed.clear();
     ztoFinalFailedAt.clear();
 }

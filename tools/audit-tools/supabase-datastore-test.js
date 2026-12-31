@@ -706,7 +706,7 @@ async function quotaCleanupCases(c, rec, extra) {
         await c.query("update public.zoe_tenant_state set bytes = bytes + private.zoe_doc_bytes($2, 'OLD', null), quota_bytes = bytes + private.zoe_doc_bytes($2, 'OLD', null) where tenant_id = $1", [tenant.tid, root]);
     };
     const MONTH = 'zoew_monthly_revenue_cod_dod';
-    const I = await create([{ k: 'set', p: [MONTH, 'ABC'], v: { totalCount: 1 } }, { k: 'set', p: [MONTH, 'DEF'], v: { totalCount: 2 } }]);
+    const I = await create([{ k: 'set', p: [MONTH, '2026-08'], v: { totalCount: 1 } }, { k: 'set', p: [MONTH, '2026-09'], v: { totalCount: 2 } }]);
     await makeTombstone(I, MONTH);
     const rootDelete = await I.write('rootdel_quota_01', [{ k: 'set', p: [MONTH], v: null }]);
     const rootState = await state(I.tid);

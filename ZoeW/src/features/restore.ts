@@ -33,7 +33,7 @@ import { rawSnapshotToItemList } from '../domain/snapshot-rows';
 import type { PickupContext, PickupMark } from '../domain/statistics';
 import type { ActiveRestoreClaim, RestoreClaimTarget } from '../domain/restore-claim';
 import { dbListenerViewIsStale } from '../services/listener-health';
-import { quietFailure, quietly } from '../core/quiet';
+import { quietFailure, quietly, quietlyAs } from '../core/quiet';
 import { createRetryPace } from '../core/retry-pace';
 import { failureOf, fieldsOf, must } from '../core/check';
 import { closedPickupKeysOf, findRestoreTargetId, isRestoreMergeTarget, restoreMergeInto, restoreRowWithout } from './restore-merge';
@@ -946,7 +946,7 @@ export async function releaseStaleRestoreClaimForPurge(id: string | null | undef
     if (source.restoreAttestationId) {
         const result = await requestRestoreAuthorization({ ...source, id }, {
             token: claim.token as string, targetId: claim.targetId, current: () => current() && clockOperation.current(), action: 'release'
-        }).catch(() => null);
+        }).catch(quietlyAs('restore', null));
         return current() && result?.kind === 'released';
     }
     let released = false;

@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -69,5 +70,18 @@ describe('គ្មាន catch ទទេក្នុងប្រភព', () => 
         expect(listed.length).toBeLessThanOrEqual(6);
         expect(listed.filter((file) => !locks.includes(file.replace(/^src\//, '')))).toEqual([]);
         for (const file of listed) expect(readFileSync(resolve(REPO, 'ZoeW', file), 'utf8'), file).toMatch(/catch(?: \(\w+\))? \{\s*\}/);
+    });
+
+    it('`quietlyAs()` ប្រគល់តម្លៃជំនួស ហើយទុកស្នាម · ផ្លូវលុយ និងសង្គ្រោះមិនលេបកំហុសដោយគ្មានស្នាម', async () => {
+        vi.resetModules();
+        const debug = vi.spyOn(console, 'debug').mockImplementation(() => {});
+        const { quietlyAs } = await import('../../../../ZoeW/src/core/quiet');
+        expect(await Promise.reject(Object.assign(new Error('phone 012345678'), { code: 'E_NET' })).catch(quietlyAs('price', null))).toBeNull();
+        expect(debug.mock.calls.flat().join(' ')).toBe('[quiet] price: Error E_NET ×1');
+        for (const [file, zone] of [['domain/collected.ts', 'pickup-heal'], ['features/pickup-self-heal.ts', 'pickup-heal'], ['services/manual-adjust.ts', 'manual-adjust'],
+            ['services/price-operation.ts', 'price'], ['features/package-count-guard.ts', 'package-count'], ['features/restore.ts', 'restore']] as const) {
+            expect(readFileSync(path.resolve(__dirname, '../../../../ZoeW/src', file), 'utf8'), file).toContain("quietlyAs('" + zone + "', ");
+        }
+        debug.mockRestore();
     });
 });

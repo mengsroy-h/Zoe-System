@@ -21,3 +21,10 @@ export function quietFailure(zone: string, error: unknown): void {
 export function quietly(zone: string): (error: unknown) => void {
     return (error) => quietFailure(zone, error);
 }
+
+export function quietlyAs<T>(zone: string, value: T): (error: unknown) => T {
+    return (error) => {
+        quietFailure(zone, error);
+        return value;
+    };
+}

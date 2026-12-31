@@ -7,7 +7,7 @@ import { filterCustomerDataTable } from '../../../../ZoeW/src/features/customer-
 import { renderPhoneSuggestions, searchByPhone } from '../../../../ZoeW/src/features/phone-suggest';
 import { renderRecentlyDeleted, trashGroupMatchesQuery } from '../../../../ZoeW/src/features/trash';
 import { renderEntryList, renderLockerList } from '../../../../ZoeW/src/ui/entry-list';
-import { collectPhoneSuggestions } from '../../../../ZoeW/src/domain/phone-match';
+import { collectPhoneSuggestions, phoneHasDigits, phoneQueryDigits } from '../../../../ZoeW/src/domain/phone-match';
 
 const FIELDS = ['searchPhoneInput', 'entryListSearchInput', 'lockerListSearchInput', 'customerDataTableSearchInput'] as const;
 const NOW = Date.parse('2026-12-24T15:00:00+07:00');
@@ -97,6 +97,21 @@ describe('A1095 ៖ ជួរដែលមានលេខច្រើន ➜ ល�
 
     it.each([['លេខទាំង ២ ដូចក្នុងជួរ', PAIR, [PAIR]], ['លេខទាំង ២ ប្តូរលំដាប់', '098765432/012345678', [PAIR]], ['+855 ទាំង ២', '+85512345678 / +85598765432', [PAIR]],
         ['លេខទី ១ ត្រូវ លេខទី ២ ខុស', '012345678/099999999', []]])('ប្រអប់ទំព័រដើម ៖ %s', (_case, query, expected) => { expect(BOXES['ទំព័រដើម'](query)).toEqual(expected); });
+
+    it('ផ្លូវលឿន (ច្រានលេខដែលមិនអាចត្រូវចោលមុន) ឆ្លើយដូចការប្រៀបធៀបលេខម្តងមួយៗ', () => {
+        const numbers = ['012345678', '098765432', '0967809123', '011222333', '7809', '855123456'], glue = ['/', ',', ' ', ' / ', ';', '-', '\n', ''];
+        let seed = 7, found = 0;
+        const next = (size: number) => ((seed = Math.imul(seed, 1103515245) + 12345 >>> 0) >>> 16) % size;
+        for (let round = 0; round < 4000; round++) {
+            const phone = numbers[next(6)] + glue[next(8)] + numbers[next(6)], at = next(12), from = next(2) ? phone : numbers[next(6)] + numbers[next(6)], wanted = phoneQueryDigits(next(4) ? from.replace(/[^0-9]/g, '').slice(at, at + 3 + next(6)) : from);
+            const parts = phone.split(/[/,;|\n]+/).flatMap((part) => { const words = part.trim().split(/\s+/).map((word) => word.replace(/[^0-9]/g, '')); return words.length > 1 && words.every((word) => word.length >= 8) ? words : [words.join('')]; });
+            const expected = wanted.some((query) => query.split('/').every((part) => parts.some((digits) => digits.includes(part))));
+            expect(phoneHasDigits(phone, wanted), JSON.stringify([phone, wanted])).toBe(expected);
+            if (expected) found++;
+        }
+        expect(found).toBeGreaterThan(500);
+        expect(found).toBeLessThan(3500);
+    });
 
     it('ជ្រើសលេខស្នើដែលមានលេខ ២ ➜ បញ្ជីនៅមានជួរនោះ · កន្ទុយនៃលេខណាមួយ ឡើងមុនលេខដែលត្រូវតែកណ្តាល', () => {
         dataState.scanHistory.push({ id: 'mid', phone: '015678000', createdAt: NOW + 9, barcodes: [{ code: 'ZTMID' }] } as any);

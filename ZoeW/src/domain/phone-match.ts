@@ -45,10 +45,17 @@ export function phoneQueryDigits(query: string | null | undefined) {
     return typed === local ? [typed] : [typed, local];
 }
 
+function everyPartIn(query: string, held: (part: string) => boolean) {
+    return query.includes('/') ? query.split('/').every(held) : held(query);
+}
+
 export function phoneHasDigits(phone: unknown, wanted: string[]) {
     if (!wanted.length) return false;
+    const joined = normalizePhoneDigits(phone);
+    const possible = wanted.filter((query) => everyPartIn(query, (part) => joined.includes(part)));
+    if (!possible.length) return false;
     const numbers = phoneNumbersOf(phone);
-    return wanted.some((query) => query.split('/').every((part) => numbers.some((digits) => digits.includes(part))));
+    return possible.some((query) => everyPartIn(query, (part) => numbers.some((digits) => digits.includes(part))));
 }
 
 function phoneMatchRank(phone: unknown, wanted: string[]) {

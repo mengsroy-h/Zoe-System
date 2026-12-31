@@ -68,13 +68,13 @@ function readNumConst(name, fallback) {
 }
 
 // ⛔ រកឈ្មោះមិនឃើញ ➜ **stub** មិនមែន exit (បើអត់ ការអះអាងខាងក្រោមត្រូវបិទបាំង)។
-const WANT = ['latinDigits', 'searchText', 'sanitizePhoneNumber', 'normalizePhoneDigits', 'phoneNumbersOf', 'phoneQueryDigits', 'phoneHasDigits', 'sanitizeInput', 'ledgerNumber', 'statsMonthOf', 'statsPositive', 'statsMoney',
+const WANT = ['latinDigits', 'searchText', 'sanitizePhoneNumber', 'normalizePhoneDigits', 'phoneNumbersOf', 'phoneQueryDigits', 'everyPartIn', 'phoneHasDigits', 'sanitizeInput', 'ledgerNumber', 'statsMonthOf', 'statsPositive', 'statsMoney',
     'statsCount', 'countPickedUpCustomers', 'uncollectedBarcodeValue', 'uncollectedItemValue',
     'uncollectedValueByDate', 'collectedValueOf', 'collectedMoneyText',
     'collectedRielText', 'monthlyReportRiel', 'buildStatCardItem', 'buildMonthlyReport', 'buildMonthlyReportView',
     'openDailyStatsModal', 'renderDailyStatsView', 'openCollectedStatsModal', 'renderCollectedStatsView', 'renderMonthlyReport',
     'monthlyReportMismatchNote', 'renderHistory', 'renderRecentlyDeleted',
-    'buildTrashGroups', 'trashGroupMatchesQuery', 'trashCodeMatchesQuery', 'trashCodesFoundFirst', 'trashFilterOf', 'trashGroupInFilter', 'renderTrashSummary', 'trashGroupRowHtml',
+    'buildTrashGroups', 'trashPhoneDigits', 'trashGroupMatchesQuery', 'trashCodeMatchesQuery', 'trashCodesFoundFirst', 'trashFilterOf', 'trashGroupInFilter', 'renderTrashSummary', 'trashGroupRowHtml',
     'trashSummaryCardHtml', 'trashReasonOf', 'trashItemTotals', 'parseTimestampFromId',
     'trashGroupKeyOf', 'trashGroupSignature', 'trashItemCodes', 'trashItemPhone',
     'barcodeEntriesOf', 'formatScanStamp', 'buildHistoryRowContent', 'escapeAttr',

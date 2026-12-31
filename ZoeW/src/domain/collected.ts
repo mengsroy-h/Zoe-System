@@ -15,7 +15,7 @@ import type { ParcelBarcode, ParcelRow } from './parcel';
 import type { CollectedAmount, CollectedAmountView, CollectedMark, CollectedMarkBatch, PickupApplied, PickupContext, PickupMark } from './statistics';
 import type { BackendSnapshot } from '../services/backend-types';
 import { dbListenerViewIsStale } from '../services/listener-health';
-import { quietFailure } from '../core/quiet';
+import { quietFailure, quietlyAs } from '../core/quiet';
 import { failureOf } from '../core/check';
 import { roundMoney } from '../core/money';
 
@@ -463,7 +463,7 @@ export function healPickupKeysLeftRow(itemId: string | undefined, applied: Picku
             if (await commitPickupMarks(healDay, repair, existingOnly, true, keep, fence, true, existingOnly) === true) return settled;
         }
         return null;
-    }).catch(() => null);
+    }).catch(quietlyAs('pickup-heal', null));
     return { ...applied, commit, pickupCommit: written.some((m) => m.closed) ? applied.commit : commit };
 }
 

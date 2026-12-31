@@ -480,7 +480,7 @@ const storeDefinitions = memoBySource((src) => {
 // ⛔ `core/quiet.ts` · `core/check.ts` ៖ កន្លែងចាប់កំហុស និងកន្លែងពិនិត្យតម្លៃ ហៅវាស្ទើរគ្រប់ឯកសារ ➜ sandbox នីមួយៗត្រូវការវា។ ដាក់លើ
 // `globalThis` ពី IIFE (មិនជាន់ឈ្មោះដែល checker ស្រង់ខ្លួនឯង) · sandbox គ្មាន `console.debug` ➜ កត់ចោល។ ប្រភពហៅវា តែរកវាមិនឃើញ ➜ បោះកំហុស (មិន stub)។
 const LEAF_MODULES = [
-    { file: 'src/core/quiet.ts', consts: ['QUIET_KINDS_MAX', 'QUIET_DETAIL_MAX_CHARS', 'quietFailuresSeen'], fns: ['quietFailureKind', 'quietFailure', 'quietly'], give: ['quietFailure', 'quietly'] },
+    { file: 'src/core/quiet.ts', consts: ['QUIET_KINDS_MAX', 'QUIET_DETAIL_MAX_CHARS', 'quietFailuresSeen'], fns: ['quietFailureKind', 'quietFailure', 'quietly', 'quietlyAs'], give: ['quietFailure', 'quietly', 'quietlyAs'] },
     { file: 'src/core/check.ts', consts: ['NO_FIELDS'], fns: ['isRecord', 'hasFields', 'fieldsOf', 'failureOf', 'failureText', 'must'], give: ['isRecord', 'fieldsOf', 'failureOf', 'failureText', 'must'] },
     { file: 'src/core/retry-pace.ts', consts: ['RETRY_REST_MAX_MS', 'RETRY_REST_STEPS'], fns: ['createRetryPace'], give: ['createRetryPace'],
         needs: 'const elapsedSince = (at) => typeof globalThis.elapsedSince === "function" ? globalThis.elapsedSince(at) : Math.abs(Date.now() - at);' },

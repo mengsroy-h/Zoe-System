@@ -20,7 +20,7 @@ import { rawSnapshotToItemList } from '../domain/snapshot-rows';
 import { invalidateStaleNotifyViews, refreshNotifyRemovedView, renderRecentlyDeleted, liveSuccessCount, refreshLiveToasts, showToast } from '../core/app-calls';
 import type { BackendDatabase, BackendReference, BackendSdk } from './backend-types';
 import { runAutomaticDeletedCleanup } from '../domain/trash-purge';
-import { quietFailure } from '../core/quiet';
+import { quietFailure, quietly } from '../core/quiet';
 import { must } from '../core/check';
 import { roundMoney } from '../core/money';
 export { anyDbListenerViewIsStale, dbListenerViewIsStale, emptyViewMessage, viewCountText, viewIsMeasurable } from './listener-health';
@@ -461,7 +461,7 @@ export function initDatabaseListeners() {
 
     firebaseState.isDatabaseInitialized = true;
     listenersAuthGeneration = firebaseState.authGeneration;
-    if (firebaseState.auth?.currentUser?.uid) void resumePickupResetOutcomes().catch(() => undefined);
+    if (firebaseState.auth?.currentUser?.uid) void resumePickupResetOutcomes().catch(quietly('pickup-reset'));
     return true;
 }
 

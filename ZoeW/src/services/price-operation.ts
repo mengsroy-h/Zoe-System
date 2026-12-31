@@ -17,6 +17,7 @@ import { priceOperationMarkerValid } from '../domain/price-marker';
 import { dbListenerViewIsStale } from './listener-health';
 import { failureOf, must } from '../core/check';
 import { moneyCents } from '../core/money';
+import { quietlyAs } from '../core/quiet';
 
 type PriceOwner = ReturnType<typeof priceOwner>;
 type OwnPriceOperation = ReturnType<typeof ownPriceOperations>[number];
@@ -217,7 +218,7 @@ export async function resumePriceOperations() {
                 const handle = priceOperationFromRow(operation.itemId, row);
                 if (!handle || handle.marker.token !== operation.marker.token || priceOperationProtocol(handle.marker) !== 'v2') return null;
                 return finishPriceOperation(handle, current);
-            }, true).catch(() => null);
+            }, true).catch(quietlyAs('price', null));
             priceResumePace.tried(turnOf(operation));
             if (!current()) return;
             if (verdict === 'committed') tellMoneyOutcome({ kind: 'price-resumed', code: operation.marker.code });
@@ -259,7 +260,7 @@ export async function settleStuckPriceOperations() {
                 wantCod: operation.marker.wantCod, wantDod: operation.marker.wantDod
             });
             return done;
-        }, true).catch(() => null);
+        }, true).catch(quietlyAs('price', null));
         if (verdict) result.settled++; else result.kept++;
     }
     if (current()) notePriceOperationsStuck(ownPriceOperations());

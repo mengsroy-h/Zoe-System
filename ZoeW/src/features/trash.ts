@@ -68,10 +68,14 @@ export function buildTrashGroups(items: unknown) {
     return groups.sort((a, b) => b.deletedAt - a.deletedAt);
 }
 
-export function trashGroupMatchesQuery(group: TrashGroup, query: string) {
+function trashPhoneDigits(query: string) {
+    return PHONE_QUERY_PATTERN.test(latinDigits(query)) ? phoneQueryDigits(query) : [];
+}
+
+export function trashGroupMatchesQuery(group: TrashGroup, query: string, phoneDigits = trashPhoneDigits(query)) {
     if (!query) return true;
     if (String(group.phone).toLowerCase().indexOf(query) !== -1) return true;
-    if (PHONE_QUERY_PATTERN.test(latinDigits(query)) && phoneHasDigits(group.phone, phoneQueryDigits(query))) return true;
+    if (phoneHasDigits(group.phone, phoneDigits)) return true;
     return group.codes.some((code) => trashCodeMatchesQuery(code, query));
 }
 
@@ -138,7 +142,8 @@ export function renderRecentlyDeleted() {
     const query = searchText(uiState.deletedSearchQuery || '');
     const filter = trashFilterOf(uiState.trashReasonFilter);
     const allGroups = buildTrashGroups(dataState.deletedItems);
-    const found = query ? allGroups.filter((group) => trashGroupMatchesQuery(group, query)) : allGroups;
+    const phoneDigits = trashPhoneDigits(query);
+    const found = query ? allGroups.filter((group) => trashGroupMatchesQuery(group, query, phoneDigits)) : allGroups;
     const groups = filter ? found.filter((group) => trashGroupInFilter(group, filter)) : found;
     renderTrashSummary(found, query, filter);
 

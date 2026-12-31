@@ -82,7 +82,7 @@ export function buildHistoryRowModel(item: ParcelRow, rowNum: number, isOld: boo
         originMore: origin.more,
         lockerLoc: String(lockerLoc),
         activeCount,
-        money: { hasCod: activeCod > 0, hasDod: activeDod > 0, cod: activeCod, dod: activeDod, codRiel, dodRiel, sum, sumRiel: codRiel + dodRiel },
+        money: { hasCod: activeCod > 0, hasDod: activeDod > 0, cod: activeCod, dod: activeDod, codRiel, dodRiel, sum, sumRiel: Math.round(sum * dataState.exchangeRateRiel) },
         callKind,
         needsRecall,
         closeIsReopen: !!item.isClosed,

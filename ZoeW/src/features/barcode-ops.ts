@@ -106,7 +106,8 @@ export function openViewListModal(id?: string) {
         if (hasCod && hasDod) {
             money.push({ cls: bcMoneyClass, kindDod: false, label: 'COD', dollars: itemCod.toFixed(2), riel: bcCodRiel.toLocaleString() });
             money.push({ cls: bcMoneyClass, kindDod: true, label: 'DOD', dollars: itemDod.toFixed(2), riel: bcDodRiel.toLocaleString() });
-            sum = { cls: bcMoneyClass, dollars: (Math.round((itemCod + itemDod) * 100) / 100).toFixed(2), riel: (bcCodRiel + bcDodRiel).toLocaleString() };
+            const sumDollars = Math.round((itemCod + itemDod) * 100) / 100;
+            sum = { cls: bcMoneyClass, dollars: sumDollars.toFixed(2), riel: Math.round(sumDollars * dataState.exchangeRateRiel).toLocaleString() };
         } else if (hasDod) {
             money.push({ cls: bcMoneyClass, kindDod: true, label: 'DOD', dollars: itemDod.toFixed(2), riel: bcDodRiel.toLocaleString() });
         } else {

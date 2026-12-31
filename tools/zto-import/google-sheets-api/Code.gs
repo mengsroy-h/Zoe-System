@@ -1,4 +1,4 @@
-var SCRIPT_VERSION = 3;
+var SCRIPT_VERSION = 4;
 var CACHE_TTL_SECONDS = 60;
 var CACHE_KEY_PREFIX = 'customer_rows_v2_';
 
@@ -104,7 +104,8 @@ function toMoney(value) {
   if (typeof value === 'number') {
     n = value;
   } else if (typeof value === 'string') {
-    var text = value.trim().replace(/^(?:USD|KHR|\$|៛)\s*/i, '').replace(/\s*(?:USD|KHR|\$|៛)$/i, '').trim();
+    if (/KHR|៛|រៀល/i.test(value)) return null;
+    var text = value.trim().replace(/^(?:USD|\$)\s*/i, '').replace(/\s*(?:USD|\$)$/i, '').trim();
     if (!text) return value.trim() === '' ? 0 : null;
     if (!/^-?(?:[0-9]+(?:[.,][0-9]*)*|[.,][0-9]+)$/.test(text)) return null;
     var negative = text.charAt(0) === '-';

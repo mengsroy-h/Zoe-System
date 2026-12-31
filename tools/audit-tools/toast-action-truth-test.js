@@ -249,7 +249,7 @@ ok('scan/trash helper៖ database ឬម្ចាស់វគ្គអវត្�
     /if \(!owner \|\| admission !== 'ok'\) throw /.test(trashSlotFn));
 
 async function runRateSessionChecks() {
-    const names = ['saveExchangeRate', 'dbOp', 'dbOpStalled', 'withTimeout', 'armLateWrite'];
+    const names = ['saveExchangeRate', 'usableExchangeRate', 'dbOp', 'dbOpStalled', 'withTimeout', 'armLateWrite'];
     const functions = names.map((name) => {
         const found = sliceFn(APP, name);
         ok('អត្រាប្រាក់៖ ស្រង់ helper ពិត ' + name, !!found);

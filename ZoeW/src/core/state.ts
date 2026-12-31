@@ -1,5 +1,6 @@
 import { createStore, registerStore } from './store';
 import { appLocalStore, safeStoreGet } from './storage';
+import { EXCHANGE_RATE_DEFAULT, usableExchangeRate } from './exchange-rate';
 import { ACTIVE_LOCKER_KEY, ENTRY_SCAN_MODE_KEY } from './storage-keys';
 import { storedThemePref, systemPrefersDark, themeIsDark, type ThemePref } from './theme-pref';
 import type { DeletedParcelRow, ParcelRow } from '../domain/parcel';
@@ -169,7 +170,7 @@ export interface DataState {
 }
 
 export const dataState = createStore<DataState>('dataState', {
-    exchangeRateRiel: parseFloat(safeStoreGet(appLocalStore, 'zoew_exchange_rate')) || 4100,
+    exchangeRateRiel: usableExchangeRate(safeStoreGet(appLocalStore, 'zoew_exchange_rate')) ?? EXCHANGE_RATE_DEFAULT,
     exchangeRateObservedVersion: 0,
     scanHistory: [],
     deletedItems: [],

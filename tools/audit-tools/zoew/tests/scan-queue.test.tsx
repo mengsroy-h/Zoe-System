@@ -759,6 +759,30 @@ describe('ជួរ «📥» ៖ រកមិនឃើញ ➜ ផ្នែក «
         expect(fieldValue('modalPhoneInput')).toBe('081000201');
     });
 
+    it('Lookup Sheet/API ឆ្លើយ COD ជារៀល ឬអក្សរលាយ ➜ «⚠️» មិនអានជាដុល្លារ · «$4.50» និង «4.50 USD» ➜ ដុល្លារធម្មតា', async () => {
+        const A5 = '77130500000105';
+        const A6 = '77130500000106';
+        lookupConfig({ url: 'https://sheet.example.invalid/api?barcode={barcode}', phoneField: 'data.phone', codField: 'data.cod', dodField: 'data.dod' });
+        upstream = {
+            [A1]: { phone: '081000301', cod: '20000៛', dod: 0 },
+            [A2]: { phone: '081000302', cod: 'KHR 5000', dod: 0 },
+            [A3]: { phone: '081000303', cod: '1,250', dod: 0 },
+            [A4]: { phone: '081000304', cod: 2, dod: '12abc' },
+            [A5]: { phone: '081000305', cod: '$4.50', dod: 0 },
+            [A6]: { phone: '081000306', cod: '4.50 USD', dod: '1' }
+        };
+        for (const code of [A1, A2, A3, A4, A5, A6]) triggerScanAction(code);
+        await settle(120);
+        expect(row(A1), '«20000៛» មិនមែន $20000').toMatchObject({ state: 'missing', cod: 0 });
+        expect(row(A1)!.note).toContain('COD «20000៛»');
+        expect(row(A2), '«KHR 5000» មិនមែន $5000').toMatchObject({ state: 'missing', cod: 0 });
+        expect(row(A3), '«1,250» មិនមែន $1').toMatchObject({ state: 'missing', cod: 0 });
+        expect(row(A4), '«12abc» មិនមែន $12').toMatchObject({ state: 'missing', cod: 2, dod: 0 });
+        expect(row(A4)!.note).toContain('DOD «12abc»');
+        expect(row(A5)).toMatchObject({ state: 'found', cod: 4.5, dod: 0 });
+        expect(row(A6)).toMatchObject({ state: 'found', cod: 4.5, dod: 1 });
+    });
+
     it('✏️ បំពេញ ➜ ផ្ទាំងលេខទូរស័ព្ទមាន COD ពី Lookup · គ្មាន Lookup ម្ដងទៀត ➜ វាយលេខ ➜ យល់ព្រម ➜ ចូលប្រវត្តិ ជាមួយប្រភព ZTO · ចេញពីជួរ', async () => {
         upstream = { [A3]: { billCode: A3, consigneeMobile: '', agentAmount: 2, recSite: 'Guangzhou' } };
         triggerScanAction(A3);

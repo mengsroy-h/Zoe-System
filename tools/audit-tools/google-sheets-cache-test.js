@@ -202,7 +202,7 @@ function testMoneyFormatsFailClosed() {
         assert.deepStrictEqual([one.dod, one.cod], [expected, expected], 'ទឹកប្រាក់ត្រូវអានត្រឹមត្រូវ៖ ' + value);
         assert.deepStrictEqual(api.request({ list: '1' }).rows[0], { barcode: 'MONEY-1', dod: expected, cod: expected, phone: '012 000 001' });
     }
-    for (const value of ['12abc34', 'abc', '1,234', '1.234', '1,23,4', '--12', '1e3']) {
+    for (const value of ['12abc34', 'abc', '1,234', '1.234', '1,23,4', '--12', '1e3', '៛20000', '20000៛', 'KHR 5000', '5000 KHR', '5000 រៀល', 'khr5']) {
         const api = createApi({ rows: [['MONEY-1', value, 2, '012 000 001']] });
         for (const result of [api.request({ code: 'MONEY-1' }), api.request({ list: '1' })]) {
             assert.strictEqual(result.error, 'invalid-money', 'ទឹកប្រាក់មិនច្បាស់ត្រូវបដិសេធ៖ ' + value);

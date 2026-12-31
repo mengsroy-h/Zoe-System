@@ -48,7 +48,7 @@ type HealthDiagnostics = {
 } | null | undefined;
 type KeyValidity = { exp?: unknown; daysLeft?: unknown };
 
-export const SHEET_SCRIPT_VERSION_EXPECTED = 3;
+export const SHEET_SCRIPT_VERSION_EXPECTED = 4;
 
 export function healthBackendKind() {
     const saved = safeStoreGet(appLocalStore, 'zoew_firebase_config');

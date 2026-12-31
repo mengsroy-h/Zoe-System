@@ -274,3 +274,16 @@ it.each(['=1+1', '+1+1', '@SUM(1,1)', '＝1+1', '＋1+1', '－1+1', '＠SUM(1,1)
     expect(rows[1][2]).toBe('="001234567890"');
     expect(rows[1].slice(4, 7)).toEqual(['1.25', '0.50', '1.75']);
 });
+
+it('Export ៖ តម្លៃដែលមានលើសសេន (ទិន្នន័យចាស់) បង្គត់ដល់សេនក្នុងជួរ ➜ Excel · CSV · PDF សរុបដូចគ្នា', () => {
+    uiState.currentFilterMode = 'all';
+    dataState.scanHistory = [{
+        id: 'subcent', phone: '012345678', scanDate: dates[0], isClosed: false,
+        barcodes: [1, 2, 3].map((n) => ({ code: 'SUB-' + n, cod: 1.006, dod: 0.004, isClosed: false }))
+    }] as any;
+    const rows = buildExportRows();
+    expect(rows.map((r) => [r.cod, r.dod, r.total])).toEqual([[1.01, 0, 1.01], [1.01, 0, 1.01], [1.01, 0, 1.01]]);
+    const sumOfRows = Math.round(rows.reduce((sum, r) => sum + Number(r.cod.toFixed(2)), 0) * 100) / 100;
+    expect(sumOfRows).toBe(3.03);
+    expect(Math.round(rows.reduce((sum, r) => sum + r.cod, 0) * 100) / 100).toBe(sumOfRows);
+});

@@ -96,7 +96,7 @@ it.each([['Cookie', ''], ['Palm', 'palm=1&']])('Server Lookup ទៅមិនដ
 });
 it('កំណែ Sheet ជាចម្លើយចុងក្រោយ ត្រូវប្រាប់អាយុប្រភព', () => {
     localStorage.setItem('zoew_lookup_api_config', JSON.stringify({ enabled: true, url: 'https://script.google.com/macros/s/synthetic/exec' }));
-    lookupState.sheetScriptVersionSeen = 3;
+    lookupState.sheetScriptVersionSeen = SHEET_SCRIPT_VERSION_EXPECTED;
     expect(healthSheetScriptRow().detail).toContain('ចុងក្រោយ');
 });
 it('ចម្លើយ Lookup ប្រាប់កំណែ Script ➜ 🩺 ប្រាប់ចាស់ · ត្រូវ · ថ្មីជាង App · តម្លៃខូចមិនជំនួសកំណែដែលបានឃើញ', () => {

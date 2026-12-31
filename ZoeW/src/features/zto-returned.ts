@@ -107,8 +107,9 @@ export function removeReturnedZtoBarcodes(returned: unknown, dataToScan: Deleted
     }
     if (targets.length) returnRetries = 0;
     for (const target of targets) target.returnedAt.forEach((at, code) => noteZtoReturnedEvidence(code, at, target.kinds.get(code)));
-    const found = new Map(targets.flatMap((target) => [...target.returnedAt].map(([code, at]) => [pickupBarcodeKey(code), at] as const)));
-    for (const entry of (Array.isArray(returned) ? returned : []) as ZtoReturnedEntry[]) {
+    const found = new Map(targets.flatMap((target) => [...target.returnedAt].map(([code, at]): [string, number] => [pickupBarcodeKey(code), at])));
+    const entries: ZtoReturnedEntry[] = Array.isArray(returned) ? returned : [];
+    for (const entry of entries) {
         const key = pickupBarcodeKey(entry?.barcode);
         if (found.has(key) && ztoScanStampMillis(entry?.at) === found.get(key)) ztoReturnsOwed.set(key, { entry, noted: getServerNow(), db: firebaseState.db });
     }

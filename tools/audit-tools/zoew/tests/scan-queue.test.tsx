@@ -16,7 +16,7 @@ import { acceptFixtureSession } from './helpers/accepted-session';
  */
 
 import { fieldValue, refTo } from '../../../../ZoeW/src/app/refs';
-import { dataState, firebaseState, scanState, securityState, uiState } from '../../../../ZoeW/src/core/state';
+import { dataState, firebaseState, lookupState, scanState, securityState, uiState } from '../../../../ZoeW/src/core/state';
 import { resumePendingScanOperations } from '../../../../ZoeW/src/services/scan-operation';
 import { getFormattedDate } from '../../../../ZoeW/src/core/timezone';
 import { appLocalStore } from '../../../../ZoeW/src/core/storage';
@@ -781,6 +781,24 @@ describe('ជួរ «📥» ៖ រកមិនឃើញ ➜ ផ្នែក «
         expect(row(A4)!.note).toContain('DOD «12abc»');
         expect(row(A5)).toMatchObject({ state: 'found', cod: 4.5, dod: 0 });
         expect(row(A6)).toMatchObject({ state: 'found', cod: 4.5, dod: 1 });
+    });
+
+    it.each(['20000៛', '៛20000', '1,250', 'KHR 5000'].flatMap((cod) => [[cod, true], [cod, false]] as const))('Lookup API ឆ្លើយ COD «%s» ហើយតារាងអតិថិជនទាញរួច (cache លឿន %s) ➜ «🔄» ក្រោយ cache ផុត នៅ «⚠️» · មិនក្លាយជាដុល្លារ ឬ $0', async (cod, fastMode) => {
+        lookupConfig({ url: 'https://sheet.example.invalid/api?barcode={barcode}', phoneField: 'data.phone', codField: 'data.cod', dodField: 'data.dod', fastMode });
+        lookupState.customerDataTableRows = [{ barcode: A2, phone: '081000302', cod: 3, dod: 0 }];
+        lookupState.customerDataTableFetchedAt = Date.now();
+        upstream = { [A1]: { phone: '081000301', cod, dod: 0 } };
+        triggerScanAction(A1);
+        await settle(120);
+        expect(row(A1)).toMatchObject({ state: 'missing', cod: 0 });
+        lookupFastCache.clear();
+        retryScanQueueLookups(A1);
+        await settle(120);
+        expect(row(A1)).toMatchObject({ state: 'missing', cod: 0 });
+        expect(row(A1)!.note).toContain(`COD «${cod}»`);
+        await importScanQueue();
+        expect(historyOwning(A1)).toBeUndefined();
+        expect(lookupState.customerDataTableRows!.map((r) => [r.barcode, r.cod])).toEqual([[A2, 3]]);
     });
 
     it('✏️ បំពេញ ➜ ផ្ទាំងលេខទូរស័ព្ទមាន COD ពី Lookup · គ្មាន Lookup ម្ដងទៀត ➜ វាយលេខ ➜ យល់ព្រម ➜ ចូលប្រវត្តិ ជាមួយប្រភព ZTO · ចេញពីជួរ', async () => {

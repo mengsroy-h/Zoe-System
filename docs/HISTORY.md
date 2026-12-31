@@ -99,7 +99,7 @@
 
 **ZoeW** (`zoew-v599` ➜ `zoew-v600`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ គ្មាន SQL · rules Firebase · Function · env · package ថ្មី · ឯកសារជាប់សោមិនប៉ះ។ Apps Script `google-sheets-api/Code.gs` ឡើង `SCRIPT_VERSION` 4។
 
-- **ទឹកប្រាក់ជារៀលពី Sheet** (A1089) ៖ `tools/zto-import/google-sheets-api/Code.gs` (`toMoney`) · `src/features/scan-queue.ts` (`moneyOf`)។
+- **ទឹកប្រាក់ជារៀលពី Sheet** (A1089) ៖ `tools/zto-import/google-sheets-api/Code.gs` (`toMoney`) · `src/domain/parcel-number.ts` (`lookupMoneyOf`) · `src/features/scan-queue.ts` · `src/features/customer-table.ts`។
 - **អត្រាប្រាក់** (A1090) ៖ `src/core/exchange-rate.ts` (`usableExchangeRate()`) · `src/features/exchange-rate.ts` · `src/services/db-listeners.ts` · `src/core/state.ts` · រៀលសរុប ៖ `src/features/zto-palm-sign.ts` · `src/features/barcode-ops.ts` · `src/app/components/history/rowModel.ts`។
 - **«កែទឹកប្រាក់» លើស ២ ខ្ទង់** (A1091) ៖ `src/features/stats-modals.ts`។
 - **Export បង្គត់សេន** (A1092) ៖ `src/features/export.ts`។
@@ -1325,7 +1325,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 
 សំណើម្ចាស់គម្រោង ៖ «ធ្វើការ Audit ផ្នែកលុយ» ហើយ «កែទាំង ៨ ចំណុច» · «ការកែទាំងអស់មិនត្រូវអោយប៉ះពាល់ល្បឿន app យឺតជាងមុនឡើយ»។ អានកូដ main `c823303` និង Supabase ពិតតែប៉ុណ្ណោះ (RLS · policy · grant · trigger · migration · advisor)។
 
-- **A1089 · Sheet អានរៀលជាដុល្លារ (Medium · Sheet Lookup)** ៖ `toMoney` ដកស្លាក `KHR`/`៛` ចេញ ហើយឆ្លើយលេខជាដុល្លារ ➜ `៛20000` = COD $20,000 (ក្រោម `SCAN_MONEY_MAX`) ➜ «📥 បញ្ចូល» រក្សាទុកបាន។ `moneyOf` របស់ជួរប្រើ `parseFloat` ➜ `20000៛` = 20000 · `1,250` = 1 · `12abc` = 12។ **កែ** ៖ `toMoney` ឆ្លើយ `invalid-money` ពេលឃើញ `KHR`/`៛`/`រៀល` · `moneyOf` ទទួលតែលេខ ឬ `$`/`USD` ជាមួយលេខច្បាស់។ ផ្ទាំងស្កេនប្រើ `auto-lookup.ts` (ជាប់សោ) ➜ មិនប៉ះ តែ Script ថ្មីបិទប្រភពរួច។
+- **A1089 · Sheet អានរៀលជាដុល្លារ (Medium · Sheet Lookup)** ៖ `toMoney` ដកស្លាក `KHR`/`៛` ចេញ ហើយឆ្លើយលេខជាដុល្លារ ➜ `៛20000` = COD $20,000 (ក្រោម `SCAN_MONEY_MAX`) ➜ «📥 បញ្ចូល» រក្សាទុកបាន។ `moneyOf` របស់ជួរប្រើ `parseFloat` ➜ `20000៛` = 20000 · `1,250` = 1 · `12abc` = 12។ **កែ** ៖ `toMoney` ឆ្លើយ `invalid-money` ពេលឃើញ `KHR`/`៛`/`រៀល` · `lookupMoneyOf` ទទួលតែលេខ ឬ `$`/`USD` ជាមួយលេខច្បាស់ · តារាងអតិថិជនក្នុងទូរស័ព្ទ (`rememberCustomerTableRow`) ប្រើអ្នកអានដដែល ហើយមិនទុកជួរដែលប្រាក់អានមិនបាន ➜ «🔄» សួរ Lookup ម្តងទៀត (មុននេះ `20000៛` ត្រឡប់ជា $20,000 ហើយ `៛20000` ត្រឡប់ជា $0)។ ផ្ទាំងស្កេនប្រើ `auto-lookup.ts` (ជាប់សោ) ➜ មិនប៉ះ តែ Script ថ្មីបិទប្រភពរួច។
 - **A1090 · អត្រាប្រាក់មានទសភាគ ឬក្រៅចន្លោះ (Low)** ៖ ការរក្សាទុកទទួល 4050.5 · ការអានពី server ឬទូរស័ព្ទមិនពិនិត្យចន្លោះ (41000 ➜ រៀល ១០ ដង) · Palm Sign · បញ្ជី Barcode និងជួរប្រវត្តិ បូករៀល COD និង DOD ដាច់ពីគ្នា (4123.45 ៖ 248 ៛ ទល់ 247 ៛)។ **កែ** ៖ `usableExchangeRate()` មួយសម្រាប់រក្សាទុក អានពី server អានពីទូរស័ព្ទ និងអានបញ្ជាក់ · រៀលសរុបគិតពីដុល្លារសរុប។ ច្បាប់ Firebase មិនតឹង ៖ តេស្តប្រើផ្លូវនេះសរសេរ 4300/4400 ជាការសរសេរធម្មតា ហើយការអានបដិសេធរួច។
 - **A1091 · «កែទឹកប្រាក់» បង្គត់ពាក់កណ្តាលសេនខុសតាមសញ្ញា (Low)** ៖ `+0.125` ➜ 0.13 តែ `-0.125` ➜ -0.12 ➜ កែ ហើយដកវិញ នៅសល់ $0.01។ **កែ** ៖ បដិសេធលើស ២ ខ្ទង់។
 - **A1092 · សរុបមិនស៊ីគ្នាបន្តិច (Low)** ៖ Export ៖ Excel សរសេរ float ដើម CSV បង្គត់ជួរ PDF បង្គត់សរុប ➜ **កែ** ៖ បង្គត់ Barcode មុនសរុប។ បញ្ជីថ្ងៃនេះអានសរុបជួរដែលរក្សាទុក (ប្រវត្តិ និង Export គិតពី Barcode) ➜ **មិនកែ** ៖ ការបូក Barcode គ្រប់ជួរយឺតជាង ~៣០ ដង (300 ជួរ × 8 ៖ 0.01 ➜ 0.4 ms ក្នុងម៉ាស៊ីន) ហើយម្ចាស់ស្នើកុំឲ្យ App យឺត · សរុបជួរស្មើផលបូក Barcode រួចហើយ (rules · trigger · `item-money-integrity-test`)។

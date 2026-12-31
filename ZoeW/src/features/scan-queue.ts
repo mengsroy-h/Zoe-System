@@ -28,7 +28,7 @@ import { closeModal, openModalHelper } from '../ui/modal';
 import { showToast } from '../ui/toast';
 import { getLookupApiConfig } from '../services/lookup-mode';
 import type { BackendDatabase, BackendScanCommitItem, BackendScanCommitResult } from '../services/backend-types';
-import { SCAN_MONEY_MAX } from '../domain/parcel-number';
+import { SCAN_MONEY_MAX, lookupMoneyOf } from '../domain/parcel-number';
 import { quietFailure, quietly } from '../core/quiet';
 import { failureOf, must } from '../core/check';
 
@@ -295,15 +295,6 @@ export function enqueueScannedBarcodes(codes: string[]) {
     return { added, used, queued, full };
 }
 
-function moneyOf(value: unknown) {
-    const text = typeof value === 'string' ? value.trim() : value;
-    if (text === null || text === undefined || text === '') return 0;
-    const plain = typeof text === 'string' ? /^(?:\$\s*)?([0-9]+(?:\.[0-9]+)?)(?:\s*(?:\$|USD))?$/i.exec(text) : null;
-    if (typeof text === 'string' ? !plain : typeof text !== 'number') return NaN;
-    const n = Math.round(Number(plain ? plain[1] : text) * 100) / 100;
-    return Number.isFinite(n) && n >= 0 ? n + 0 : NaN;
-}
-
 function moneyIssueText(label: string, value: unknown) {
     return `⚠️ ${label} «${String(value).trim().slice(0, 24)}» មិនត្រឹមត្រូវ (អវិជ្ជមាន ឬមិនមែនជាលេខ) — សូមពិនិត្យ ហើយបំពេញដោយដៃ`;
 }
@@ -404,8 +395,8 @@ function runScanQueueLookup(queuedRow: QueueEntry) {
             if (!live()) return;
             outcome = 'fill';
             queuedRow.phone = normalizeStoredPhone(phoneVal === null || phoneVal === undefined ? '' : String(phoneVal));
-            const cod = moneyOf(codVal);
-            const dod = moneyOf(dodVal);
+            const cod = lookupMoneyOf(codVal);
+            const dod = lookupMoneyOf(dodVal);
             moneyIssue = Number.isNaN(cod) ? moneyIssueText('COD', codVal) : Number.isNaN(dod) ? moneyIssueText('DOD', dodVal) : '';
             queuedRow.cod = Number.isNaN(cod) ? 0 : cod;
             queuedRow.dod = Number.isNaN(dod) ? 0 : dod;

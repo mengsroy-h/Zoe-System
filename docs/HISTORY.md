@@ -1357,7 +1357,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
 
-### 2026-12-31 · លើកគុណភាព ZoeW ទាំងមូល ៖ TypeScript · ការបង្គត់ · ស្វែងរកលេខ · ឯកសារធំ (ZoeW 2.50.338 · A1096–A1101)
+### 2026-12-31 · លើកគុណភាព ZoeW ទាំងមូល ៖ TypeScript · ការបង្គត់ · ស្វែងរកលេខ · ឯកសារធំ (ZoeW 2.50.338 · A1096–A1102)
 
 សំណើម្ចាស់គម្រោង ៖ audit ទាំងមូល ហើយកែក្នុង branch និង PR តែមួយ ៖ បើក TypeScript strict «throughout the project» · «centralized money utility» · កែ «7809» · ឯកសារធំរួម `zto-list-sync.ts` និង `zto-status.ts`។ សំណើនេះជាមូលដ្ឋាននៃការប៉ះឯកសារជាប់សោ។
 
@@ -1367,6 +1367,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 - **A1099 · ឯកសារធំ** ៖ ឯកសារវែងបំផុតក្នុង `src/` 1822 ➜ 848 បន្ទាត់ · ឯកសារលើស ១០០០ បន្ទាត់ ៦ ➜ ០ · វដ្ត import ធំបំផុត ៤២ ➜ ៥ ឯកសារ។ ឯកសារដើម export ឈ្មោះចាស់បន្ត (តារាងក្នុង `docs/zoew/ARCHITECTURE.md`)។ ប្រកាសដែលផ្លាស់កន្លែងត្រូវបានធៀបគ្រប់ token (`split-equivalence.mjs`) ៖ ២៣៥៧ ប្រកាសដដែល · ១៤ កែដោយចេតនា។
 - **A1100 · ការបរាជ័យដែលគ្មានស្នាមក្នុងផ្លូវលុយ (Low)** ៖ ៨ កន្លែងក្នុងការកែតម្លៃ ការកែថ្ងៃដោយដៃ ការជួសជុល «យករួច» អ្នកយាមចំនួនកញ្ចប់ Reset និងការស្តារ លេបកំហុស (`catch(() => null)`)។ លទ្ធផលត្រឹមត្រូវ (សាកម្តងទៀតពេលក្រោយ) តែគ្មានអ្វីប្រាប់មូលហេតុ។ **កែ** ៖ `quietlyAs()` ទុក breadcrumb ដោយគ្មានទិន្នន័យអតិថិជន។ ឥរិយាបថដដែល។
 - **A1101 · function វែង និង mock ដែលខុសគោលដៅ** ៖ សំណើម្ចាស់ «បើមានអីវែងពេកត្រូវបំបែកសូមបំបែកចុះ … ត្រូវតែសាងតេស្តធៀប» ➜ function លើស ២០០ បន្ទាត់ក្នុងបញ្ជីចាស់ ២១ ➜ ១៣។ បំបែក ៖ `claimAndCleanupItem` · `importScanQueue` · `importZtoListRows` · `applyBarcodeCloseChange` និង `toggleCloseStatus` (លំហូររួម `close-flow.ts`) · `attemptAutoLookup` · `fetchZtoPalmListAllPages` · `runZtoStatusSweep`។ មុនបំបែកនីមួយៗ `split-trace.mjs` កត់ដានគ្រប់ការហៅ ការរង់ចាំ និង state លើសេណារីយ៉ូចៃដន្យ ➜ ១០ ០០០–២០ ០០០ ករណីនីមួយៗ ខុស ០; ការបំប្លែងកូដម្តងមួយកន្លែងចាប់បាន ៨២–៩៥% (អ្វីដែលនៅសល់ភាគច្រើនជាការពិនិត្យស្ទួន)។ ឯកសារ ZTO ចាក់សោប្រែតាមសំណើនេះ ➜ `LOCK` ថ្មី ហើយម៉ូឌុលដែលបំបែកចេញចូលក្នុង `LOCK` ដែរ។ **រកឃើញតាមផ្លូវ** ៖ `vi.mock` ១០៣ កន្លែងក្នុង ៤៥ ឯកសារតេស្តចង្អុលទៅឯកសារដែលគ្រាន់តែ export បន្ត ➜ តេស្តហៅកូដពិតដោយស្ងាត់; `spy-targets.test.ts` ចាប់រូបនេះហើយ។ `toast-backend.test.tsx` រាប់តារាងពាក្យ `CloseWords`។ `cleanup-journal-claim-race.test.ts` រង់ចាំ microtask ច្រើនជាងមុន (ជំហាន `await` បន្ថែម)។ ការលើកលែងចម្លងកូដនៃការបិទ (`code-duplication`) និង `localMarkedKeys` ដែលគ្មានអ្នកប្រើ ត្រូវដកចេញ។ ទុកដដែល ៖ កាយវិការតំបន់ហាម (ត្រូវការទូរស័ព្ទពិត) និងរោងចក្រ closure នៃ transaction និងការសង្គ្រោះ។
+- **A1102 · ផ្លូវបរាជ័យនៃលុយដែលគ្មានតេស្តហៅ (តេស្ត)** ៖ វាស់ coverage ពេញ (V8 · តេស្តក្រុម `code`) ៖ statement នៃ `src/domain` ផ្នែកលុយ 93.86% តិចជាងគោលដៅ 95%។ ដែលខ្វះភាគច្រើនជាផ្លូវពេល Server បដិសេធ ចម្លើយបាត់ ប្តូរគណនីកណ្តាលទី ឬកន្លែងផ្ទុកពេញ។ **បន្ថែម** តេស្ត ១១០ ករណីលើ Server ក្នុងសតិ (`helpers/memory-server.ts`) ៖ `cleanup-claim-changes.test.ts` · `cleanup-collected-holds.test.ts` · `cleanup-resume-guards.test.ts` · `ledger-correction-outcomes.test.ts` · `pickup-heal-rules.test.ts` · `pickup-journal-limits.test.ts` · `registry-release-outcomes.test.ts` ➜ 95.18% statement · 98.54% បន្ទាត់។ កូដ App មិនប្រែ ហើយមិនរកឃើញកំហុសថ្មី។ ធ្វើឲ្យកូដខូច ១៩ កន្លែង ៖ ចាប់បាន ១៨; មួយដែលនៅសល់មានការពារពីរជាន់។ `spy-targets.test.ts` រំលងឯកសារដែលគ្មាន mock មុនវិភាគ ➜ ម៉ាស៊ីនរវល់លែងហួស 5 វិនាទី។ ដែនកំណត់ ៖ V8 coverage លើតេស្តទូរស័ព្ទច្រើនអស់សតិ ➜ វាស់ជាចំណែក រួចបូក។
 - **ល្បឿន** (`scale-bench.mjs` · Node 24 · ms មធ្យម មុន ➜ ក្រោយ លើកញ្ចប់ក្លែង 50,000) ៖ លេខស្នើ 12.6–19.3 ➜ 13.8–19.4 · បញ្ជីថ្ងៃនេះ 21.0–27.3 ➜ 22.0–24.5 · ធុងសំរាម 58.9 ➜ 52.7–55.5 · `moneyBooks` 28.3–29.6 ➜ 22.6–30.5។ កំណែដំបូងនៃ A1096 យឺត ~៣ ដង (42–69 ms) ➜ ច្រានជួរដែលមិនអាចត្រូវចោលមុន មុនបំបែកលេខ។
 - **ពិនិត្យហើយល្អ** ៖ `npm audit` ០ ចំណុចខ្សោយ · គ្មាន `innerHTML`/`eval` · គ្មានសម្ងាត់ក្នុង repo ក្រៅពី fixture តេស្ត · CSP គ្មាន `unsafe-inline` សម្រាប់ script · timer វដ្តតែមួយនៅ `lifecycle-scope.ts` ដែលមានការបិទ។
 
@@ -2854,6 +2855,8 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/cleanup-anchor-recovery.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/cleanup-applied-foreign-op.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/cleanup-applied-ownership.test.ts` | ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/cleanup-claim-changes.test.ts` | ផ្នែក ២ | — |
+| `tools/audit-tools/zoew/tests/cleanup-collected-holds.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/cleanup-deduct-order.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/cleanup-foreign-slot.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/cleanup-journal-cap.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
@@ -2865,6 +2868,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/cleanup-journal-restored-retire.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/cleanup-ledger-key.test.ts` | ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/cleanup-remove-flip-sweep.test.ts` | — | ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/cleanup-resume-guards.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/cleanup-resume-session.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/cleanup-slot-standing.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/cleanup-sweep-batch.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
@@ -2985,6 +2989,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/late-return-firebase.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/late-return-supabase.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/layout-react-node-ownership.test.tsx` | — | ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/ledger-correction-outcomes.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/ledger-event-once.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/ledger-late-session-notice.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/ledger-native-retry-identity.test.ts` | ផ្នែក ២ | ផ្នែក ៨ |
@@ -3118,7 +3123,9 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/pickup-context-creation-race.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/pickup-day-lane.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/pickup-heal-idle.test.ts` | ផ្នែក ១ | — |
+| `tools/audit-tools/zoew/tests/pickup-heal-rules.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/pickup-interrupted-close.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/pickup-journal-limits.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/pickup-old-day-revert.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/pickup-pending-replay.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/pickup-protocol.test.ts` | — | ផ្នែក ៩ |
@@ -3169,6 +3176,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/registry-claim-proven.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/registry-flush-scale.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/registry-purge-large-group-native.test.ts` | — | ផ្នែក ៨ |
+| `tools/audit-tools/zoew/tests/registry-release-outcomes.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/registry-session-race.test.ts` | — | ផ្នែក ៧ · ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/relocated-checker-paths.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/remember-password.test.tsx` | — | ផ្នែក ៧ · ផ្នែក ៩ |

@@ -40,6 +40,7 @@ for (const file of files(SRC)) {
 const missesUsers = (module: string, name: string) => passes.get(module)?.has(name) === true && [...(takenFrom.get(name) || [])].some((home) => home !== module);
 
 function hollowSpies(file: string, text: string) {
+    if (!/\bspyOn\(|\bvi\.(?:mock|doMock)\(/.test(text)) return [];
     const source = parse(file, text), spaces = new Map<string, string>(), found: string[] = [];
     const check = (spec: string | undefined, name: string) => {
         const module = spec && moduleOf(file, spec);
@@ -67,7 +68,7 @@ describe('spy និង mock ត្រូវចង្អុលឯកសារដ
         const all = files(TESTS);
         expect(all.length).toBeGreaterThan(500);
         expect(all.flatMap((file) => hollowSpies(file, fs.readFileSync(file, 'utf8')))).toEqual([]);
-    });
+    }, 60_000);
     it('ចាប់ spy និង mock ដែលចង្អុលច្រកឆ្លង ហើយទទួលឯកសារដើម', () => {
         const at = path.join(TESTS, 'fixture.test.ts'), src = '../../../../ZoeW/src/';
         const spy = (module: string) => `import * as m from '${src}${module}';\nvi.spyOn(m, 'clearCustomerDataTableCache');`;

@@ -3304,6 +3304,9 @@
     "tools/audit-tools/zoew/tests/helpers/cleanup-server-read.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/helpers/memory-server.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/helpers/leftover-timers.ts": {
       "policy": "zoew-self-verification"
     },
@@ -7485,6 +7488,27 @@
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/cleanup-slot-standing.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/cleanup-claim-changes.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/cleanup-collected-holds.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/cleanup-resume-guards.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/ledger-correction-outcomes.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/pickup-heal-rules.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/pickup-journal-limits.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/registry-release-outcomes.test.ts": {
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/stale-claim-sweeps.test.ts": {

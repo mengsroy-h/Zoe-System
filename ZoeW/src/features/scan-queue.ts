@@ -12,6 +12,7 @@ import { generateUniqueId } from '../domain/barcode';
 import { claimBarcodeInRegistry, isBarcodeAlreadyUsed, releaseLateBarcodeClaim } from '../domain/registry';
 import { attemptAutoLookup } from './auto-lookup';
 import { originText, saveBarcodeOrigins } from './barcode-origin';
+import { noteKnownOrigins } from './origin-probe';
 import { currentScanSource, sheetLookupConnected, ZTO_NOT_ANSWERED_TEXT, type DataSource } from './data-source';
 import { isPinFlowPending } from './config';
 import { requestPinBeforeConfig } from './pin';
@@ -533,6 +534,7 @@ export function fillScanQueueRow(code: string) {
     triggerScanAction(queuedRow.code, (outcome, typed) => {
         if (owner !== runOwner || !ownerIsLive(runOwner)) return;
         if (outcome === 'saved' && origin) saveBarcodeOrigins([{ code: queuedRow.code, from: origin }]).catch(() => 0);
+        else if (outcome === 'pending') noteKnownOrigins([{ code: queuedRow.code, from: origin }]);
         if (entries.indexOf(queuedRow) === -1) return;
         if (outcome === 'saving') filledRows.set(queuedRow.key, Object.assign(queuedRow, typed, { state: 'saving', note: '', src: source, operation: '' }));
         else filledRowUnsaved(queuedRow);
@@ -611,7 +613,11 @@ export async function importScanQueue() {
         if (kind === 'saved') { saved++; if (queuedRow.from) origins.push({ code: queuedRow.code, from: queuedRow.from }); }
         else if (kind === 'existing') existing++;
         else if (kind === 'taken') { taken++; takenRows.add(queuedRow); }
-        else { pending++; waitingRows.add(queuedRow); }
+        else {
+            pending++;
+            waitingRows.add(queuedRow);
+            noteKnownOrigins([{ code: queuedRow.code, from: queuedRow.from }]);
+        }
     };
     try {
         const serialized = !!runSdk && typeof runSdk === 'object' && runSdk.__supabase === true;

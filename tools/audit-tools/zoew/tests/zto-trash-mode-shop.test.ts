@@ -14,7 +14,7 @@ import { RESTORE_AUTHORITY_UNSET_TEXT, RESTORE_PROJECT_MISMATCH_TEXT, RESTORE_CL
 import { trashRestoreBlockOf } from '../../../../ZoeW/src/features/zto-final-marks';
 import { ztoPickupStatus } from '../../../../ZoeW/src/features/zto-status';
 import {
-    ZTO_TRASH_MODE_ACTIVE_MS, ZTO_TRASH_MODE_MARK_GAP_MS, ZTO_TRASH_MODE_PATH, ZTO_TRASH_MODE_RETRY_MS, attachZtoTrashModeListener, effectiveZtoTrashMode, markZtoTrashMode,
+    ZTO_TRASH_MODE_ACTIVE_MS, ZTO_TRASH_MODE_HOLD_MS, ZTO_TRASH_MODE_MARK_GAP_MS, ZTO_TRASH_MODE_PATH, ZTO_TRASH_MODE_RETRY_MS, attachZtoTrashModeListener, effectiveZtoTrashMode, markZtoTrashMode,
     noteZtoTrashMode, noteZtoTrashModeError, resetZtoTrashMode, shopZtoTrashMode, ztoTrashModeDeviceKey
 } from '../../../../ZoeW/src/services/zto-trash-mode';
 import { RESTORE_CLAIM_LEASE_MS, activeRestoreClaims } from '../../../../ZoeW/src/domain/restore-claim';
@@ -92,6 +92,11 @@ function shopMarker(val: any) {
     }
     noteZtoTrashMode(out);
 }
+function holdPassed() {
+    resetZtoTrashMode();
+    appLocalStore.setItem('zoew_trash_mode_hold_v1', JSON.stringify({ shop: 'https://shop.firebaseio.com', newest: Number.MAX_SAFE_INTEGER, used: ZTO_TRASH_MODE_HOLD_MS, last: getServerNow() - 60000 }));
+    shopMarker({ palm: getServerNow() - ZTO_TRASH_MODE_ACTIVE_MS - 1 });
+}
 const own = (kind: string) => `${ZTO_TRASH_MODE_PATH}/${kind}/${ztoTrashModeDeviceKey()}`;
 const useShop = () => appLocalStore.setItem('zoew_firebase_config', JSON.stringify({ databaseURL: 'https://shop.firebaseio.com' }));
 async function settle() { for (let i = 0; i < 20; i++) await new Promise((r) => setTimeout(r, 0)); }
@@ -134,6 +139,8 @@ describe('shop-wide trash mode marker', () => {
         shopMarker({ palm: now + 30 * 24 * HOUR });
         expect(effectiveZtoTrashMode('local'), 'a stamp ahead of this clock beyond what the rules accept counts as active (fail closed)').toBe('palm');
         shopMarker({ palm: now - ZTO_TRASH_MODE_ACTIVE_MS - 1 });
+        expect(effectiveZtoTrashMode('local'), 'every stamp just went stale ➜ held first').toBe('palm');
+        holdPassed();
         expect(effectiveZtoTrashMode('local'), 'a stamp older than the window still expires').toBe('local');
         noteZtoTrashModeError({ code: 'PERMISSION_DENIED' });
         expect(shopZtoTrashMode(), 'rules not published ➜ device rules').toBe('local');
@@ -301,6 +308,20 @@ describe('a device without ZTO Lookup in a ZTO shop', () => {
         expect(at(`${H}/signed`)).toBeNull();
         expect(at(`${T}/signed`)).toMatchObject({ trashReason: 'pickup', trashMode: 'palm', restoreBlocked: true });
         expect(at(`${D}/${DAY}`)).toEqual({ codDollar: 6, dodDollar: 0, totalCount: 1 });
+    });
+
+    it('A1083 ៖ ហាង Palm បិទលើស ៧ ថ្ងៃ ៖ ទូរស័ព្ទគ្មាន ZTO បើកមុនគេ មិនយកកញ្ចប់បិទតែ ZTO មិនទាន់ Sign ចូលធុងសំរាម', async () => {
+        deviceLookup(null);
+        shopMarker({ palm: getServerNow() - 9 * 24 * HOUR });
+        seedHistory(closedItem('unsigned', 'C1'));
+        runAutomaticCleanupRules();
+        await settle();
+        expect({ writes, left: !!at(`${H}/unsigned`), trash: at(`${T}/unsigned`) }).toEqual({ writes: [], left: true, trash: null });
+        holdPassed();
+        runAutomaticCleanupRules();
+        await settle();
+        expect(at(`${H}/unsigned`), 'ហាងលែងប្រើ Palm ពិត ➜ ច្បាប់ក្នុងហាងដើរវិញ').toBeNull();
+        expect(at(`${T}/unsigned`)).toMatchObject({ trashReason: 'pickup', trashMode: 'local' });
     });
 
     it('marker not arrived yet ➜ no automatic cleanup at all (no local 2h guess)', async () => {

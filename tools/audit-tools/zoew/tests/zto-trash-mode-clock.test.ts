@@ -15,6 +15,7 @@ function clock(lower = NOW - 100, upper = NOW + 100) {
 function seed(palm: Record<string, number> = {}, cookie: Record<string, number> = {}) {
     mode.noteZtoTrashMode({ palm, cookie });
 }
+const holdPassed = () => appLocalStore.setItem('zoew_trash_mode_hold_v1', JSON.stringify({ shop: `https://clock-${shopNumber}.firebaseio.com`, newest: NOW, used: mode.ZTO_TRASH_MODE_HOLD_MS, last: NOW - 1000 }));
 async function flush() { await Promise.resolve(); await Promise.resolve(); }
 beforeEach(() => {
     vi.spyOn(Date, 'now').mockReturnValue(NOW);
@@ -60,7 +61,7 @@ it('មិន stamp ពី clock មិនប្រាកដ', () => {
 });
 it.each(['prune', 'stamp'])('បញ្ឈប់ %s ពេល clock ប្ដូរក្នុង updater', async (op) => {
     const old = NOW - mode.ZTO_TRASH_MODE_ACTIVE_MS - 1000;
-    seed({ device0001: old });
+    holdPassed(); seed({ device0001: old });
     expect(op === 'prune' ? mode.pruneZtoTrashMode() : mode.markZtoTrashMode('cookie')).toBeTruthy();
     await flush(); expect(pending).toHaveLength(1);
     resetServerClock(); clock();
@@ -76,7 +77,7 @@ it.each(['auth', 'database', 'account', 'shop'])('បញ្ឈប់ updater ព
 });
 it('prune ពិនិត្យ bounds ថ្មី និង CAS រាល់ updater', async () => {
     const old = NOW - mode.ZTO_TRASH_MODE_ACTIVE_MS - 150;
-    seed({ device0001: old }); expect(mode.pruneZtoTrashMode()).toBe(1); await flush();
+    holdPassed(); seed({ device0001: old }); expect(mode.pruneZtoTrashMode()).toBe(1); await flush();
     expect(pending[0].update(old + 1)).toBeUndefined();
     expect(pending[0].update(old)).toBeNull();
     clock(NOW - 200, NOW + 100);
@@ -88,4 +89,37 @@ it('stamp រក្សាតម្លៃ point និង withdrawal មិនទ
     expect(pending[0].update(null)).not.toBe(getServerClockBounds()!.lowerMs);
     resetServerClock(); expect(mode.withdrawZtoTrashMode('palm')).toBe(true); await flush();
     expect(pending[1].update(NOW)).toBeNull();
+});
+it('ហាងបិទលើស ៧ ថ្ងៃ ៖ ទូរស័ព្ទគ្មាន ZTO រក្សា Palm ២៤ ម៉ោងពីពេលឃើញដំបូង ហើយមិនលុបត្រាដែលនាំ Palm', () => {
+    const at = (ms: number) => {
+        vi.mocked(Date.now).mockReturnValue(NOW + ms); resetServerClock();
+        expect(acceptServerClockOffset(0, Object.freeze({ epochMs: NOW + ms - 100, estimateEpochMs: NOW + ms, uncertaintyMs: 200, monotonicMs: 1000, wallMs: NOW + ms }) as any, false)).toBe(true);
+    };
+    const HOUR = 3600000, HOLD = mode.ZTO_TRASH_MODE_HOLD_MS, old = NOW - mode.ZTO_TRASH_MODE_ACTIVE_MS - 3 * 24 * 3600000;
+    seed({ device0001: old, device0002: old - 1000 }, { device0003: old - 2000 });
+    expect(mode.effectiveZtoTrashMode('local'), 'ពេលបើកដំបូង').toBe('palm');
+    expect(mode.pruneZtoTrashMode(), 'មិនលុបត្រាក្នុងពេលរង់ចាំ').toBe(0);
+    at(HOLD / 2); expect(mode.shopZtoTrashMode()).toBe('palm');
+    at(HOLD - HOUR); mode.resetZtoTrashMode(); seed({ device0002: old - 1000 });
+    expect(mode.shopZtoTrashMode(), 'បើក App ឡើងវិញ ៖ រាប់បន្តពីមុន').toBe('palm');
+    at(HOLD + HOUR);
+    expect(mode.shopZtoTrashMode(), 'គ្មានទូរស័ព្ទ Palm ណាបើកទេ').toBe('local');
+    expect(mode.pruneZtoTrashMode()).toBe(1);
+    const fresh = HOLD + HOUR, days = (n: number) => fresh + mode.ZTO_TRASH_MODE_ACTIVE_MS + n * HOLD;
+    seed({ device0004: NOW + fresh });
+    expect(mode.shopZtoTrashMode()).toBe('palm');
+    at(days(33)); seed({ device0004: NOW + fresh });
+    expect(mode.shopZtoTrashMode(), 'ត្រាថ្មីចាស់ម្តងទៀត ➜ រង់ចាំម្តងទៀត').toBe('palm');
+    at(days(43));
+    expect(mode.shopZtoTrashMode(), 'ហាងបិទ ១០ ថ្ងៃទៀតក្នុងពេលរង់ចាំ ➜ ពេលបិទរាប់ត្រឹម ១២ ម៉ោង').toBe('palm');
+    at(days(45));
+    expect(mode.shopZtoTrashMode(), 'បើកប្រើ ៣ ដងឆ្ងាយៗគ្នា គ្មាន Palm ➜ ឈប់រង់ចាំ').toBe('local');
+});
+it('ទូរស័ព្ទ Palm បើកឡើងវិញ ៖ ត្រាខ្លួនឯងដែលចាស់ត្រូវសរសេរថ្មី ⛔ មិនលុបមុន (ហាងមិនក្លាយជា «គ្មាន ZTO» សូម្បីមួយភ្លែត)', async () => {
+    const own = mode.ztoTrashModeDeviceKey();
+    seed({ [own]: NOW - mode.ZTO_TRASH_MODE_ACTIVE_MS - 24 * 3600000 });
+    expect(mode.pruneZtoTrashMode()).toBe(0);
+    expect(mode.markZtoTrashMode('palm')).toBe(true); await flush();
+    expect(pending.map((row) => row.path)).toEqual([`${mode.ZTO_TRASH_MODE_PATH}/palm/${own}`]);
+    expect(pending[0].update(NOW - mode.ZTO_TRASH_MODE_ACTIVE_MS - 24 * 3600000)).toBe(getServerNow());
 });

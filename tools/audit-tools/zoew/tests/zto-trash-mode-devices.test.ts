@@ -121,6 +121,11 @@ function device(name: string, url?: string | null) {
 function storedDevices(store: Storage = appLocalStore) {
     return JSON.parse(store.getItem(DEVICE_STORE) || 'null');
 }
+/** ពេលរង់ចាំ ២៤ ម៉ោងបន្ទាប់ពីត្រាទាំងអស់ចាស់ បានផុតហើយ។ */
+function holdPassed() {
+    const row = JSON.stringify({ shop: SHOP, newest: Number.MAX_SAFE_INTEGER, used: trashMode.ZTO_TRASH_MODE_HOLD_MS, last: getServerNow() - 60000 });
+    freshPage.local.zoew_trash_mode_hold_v1 = row; appLocalStore.setItem('zoew_trash_mode_hold_v1', row);
+}
 function stampsIn(node: any): number[] {
     if (typeof node === 'number') return [node];
     if (!node || typeof node !== 'object') return [];
@@ -569,6 +574,7 @@ describe('FIXSHOP-3 ៖ ត្រារបៀបធុងសំរាមហា�
             await settle();
             expect(at(`${ZTO_TRASH_MODE_PATH}/palm`)).toEqual({ [key]: real - HOUR });
             put(`${ZTO_TRASH_MODE_PATH}/palm/${key}`, real - ZTO_TRASH_MODE_ACTIVE_MS - 1);
+            holdPassed();
             device('N', null);
             expect(getShopZtoTrashMode(), 'older than the window ➜ local').toBe('local');
         } finally {
@@ -777,6 +783,7 @@ describe('FIXSHOP-3 ៖ ត្រារបៀបធុងសំរាមហា�
         const palm: Record<string, number> = {};
         for (let i = 0; i < PRUNE_MAX * 2; i++) palm['stale00' + String(i).padStart(2, '0')] = old;
         put(ZTO_TRASH_MODE_PATH, { palm });
+        holdPassed();
         const stuck = new Set(Object.keys(palm).sort().slice(0, PRUNE_MAX));
         const api: any = firebaseState.fb, plain = api.runTransaction;
         api.runTransaction = async (r: any, update: any) => {
@@ -919,6 +926,7 @@ describe('FIXSHOP-3 review 4 ៖ rollout before the rules · advisory writes · 
         const api: any = firebaseState.fb, plain = api.runTransaction;
         const old = getServerNow() - ZTO_TRASH_MODE_ACTIVE_MS - HOUR;
         put(ZTO_TRASH_MODE_PATH, { palm: { stale0001: old } });
+        holdPassed();
         let release: (() => void) | null = null;
         api.runTransaction = (r: any, update: any) => (perDevice(r.path) && !r.path.endsWith('/stale0001')
             ? new Promise((_, reject) => { release = () => reject(refusing()); }) : plain(r, update));
@@ -1041,6 +1049,7 @@ describe('FIXSHOP-3 review 4 ៖ rollout before the rules · advisory writes · 
             appLocalStore.setItem('zoew_lookup_api_config', JSON.stringify(lookupCfg(COOKIE_URL)));
             const key = ztoTrashModeDeviceKey();
             resetZtoTrashMode();
+            holdPassed();
             noteZtoTrashMode({ palm: op === 'prune' ? { staledev1: old } : { [key]: old + ZTO_TRASH_MODE_ACTIVE_MS } });
             if (op === 'prune') expect(pruneZtoTrashMode()).toBe(1);
             else expect(withdrawZtoTrashMode('palm')).toBe(true);

@@ -34,7 +34,9 @@ const plans: [string, Omit<DayPlan, 'backend'>][] = [
     ['ZTO Cookie', { mode: 'cookie' }],
     ['ជួរ «📥» · បញ្ជី Sheet · ស្កេនដក · Locker · ទូរស័ព្ទភ្ញៀវ លើ ២ ផ្ទាំង', { more: true, tabs: true, taps: true }],
     ['ZTO Palm · បញ្ជី ZTO · ជួរ «📥» · ស្កេនដក · លេខដដែល', { mode: 'palm', more: true, again: true }],
-    ['ZTO Cookie · បញ្ជី ZTO · ជួរ «📥» · ប្តូរហាងទៅមក', { mode: 'cookie', more: true, visits: true }]
+    ['ZTO Cookie · បញ្ជី ZTO · ជួរ «📥» · ប្តូរហាងទៅមក', { mode: 'cookie', more: true, visits: true }],
+    ['ហាងលាយ ៖ ZTO Palm លើទូរស័ព្ទ A · ទូរស័ព្ទផ្សេងគ្មាន ZTO', { mode: 'palm', mixed: true }],
+    ['ហាងលាយ ៖ ZTO Cookie លើទូរស័ព្ទ A · ទូរស័ព្ទផ្សេងគ្មាន ZTO', { mode: 'cookie', mixed: true }]
 ];
 
 describe.each(['firebase', 'supabase'] as const)('%s', (backend) => {

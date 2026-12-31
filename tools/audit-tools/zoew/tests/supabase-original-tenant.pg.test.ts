@@ -797,7 +797,11 @@ it('C04 reviewed audit schema allowance rejects ACL, RLS, column, index, sequenc
 it('C04 reviewed restore authority rejects ACL, RLS, column, index, namespace and engine-hook mutations', async () => {
     const reviewed = { relations: reviewedAttestationRelations('force_rls') };
     expect(projectReviewedAttestation(reviewed, 'force_rls')).toEqual({ relations: [] });
-    const mutated = (change: (rows: any[]) => void) => { const rows = structuredClone(reviewed.relations); change(rows); return { relations: rows }; };
+    const ADMIN_ROWS = 4;
+    const mutated = (change: (rows: any[], adminRows: any[]) => void) => {
+        const rows = structuredClone(reviewed.relations); const adminRows = rows.splice(0, ADMIN_ROWS);
+        change(rows, adminRows); return { relations: [...adminRows, ...rows] };
+    };
     for (const changed of [
         mutated(rows => { rows[0].acl += ',authenticated=r/postgres'; }),
         mutated(rows => { rows[2].acl += ',service_role=w/postgres'; }),
@@ -812,9 +816,15 @@ it('C04 reviewed restore authority rejects ACL, RLS, column, index, namespace an
         mutated(rows => { rows[7].acl = '{authenticated=U/postgres}'; }),
         mutated(rows => { rows[9].index_definition = rows[9].index_definition.replace('id DESC', 'id'); }),
         mutated(rows => { rows.push({ ...rows[6], name: 'zoe_restore_policy_events_unreviewed' }); }),
-        mutated(rows => { rows.splice(6, 1); })
+        mutated(rows => { rows.splice(6, 1); }),
+        mutated((_rows, adminRows) => { adminRows[0].acl += ',authenticated=r/postgres'; }),
+        mutated((_rows, adminRows) => { adminRows[0].rls = false; }),
+        mutated((_rows, adminRows) => { adminRows[1].acl = '{authenticated=U/postgres}'; }),
+        mutated((_rows, adminRows) => { adminRows.splice(3, 1); })
     ]) expect(() => projectReviewedAttestation(changed, 'force_rls')).toThrow('Reviewed attestation table/index shape or ACL changed');
-    expect(reviewed.relations.slice(6).map((row: any) => row.name)).toEqual(['zoe_restore_policy_events', 'zoe_restore_policy_events_id_seq',
+    expect(reviewed.relations.slice(0, ADMIN_ROWS).map((row: any) => row.name)).toEqual(['zoe_admin_events', 'zoe_admin_events_id_seq',
+        'zoe_admin_events_pkey', 'zoe_admin_events_tenant_idx']);
+    expect(reviewed.relations.slice(ADMIN_ROWS + 6).map((row: any) => row.name)).toEqual(['zoe_restore_policy_events', 'zoe_restore_policy_events_id_seq',
         'zoe_restore_policy_events_pkey', 'zoe_restore_policy_events_tenant_idx']);
     const engine = (await admin.query("select pg_get_functiondef('private.zoe_apply_engine_v1(uuid,text,jsonb,boolean,boolean,jsonb)'::regprocedure) as definition")).rows[0].definition;
     const fragment = "        ctx := private.zoe_restore_rules_cache_v1(ctx) || jsonb_build_object('now',private.zoe_now_ms());\n";

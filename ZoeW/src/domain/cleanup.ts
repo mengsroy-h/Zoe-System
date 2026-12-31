@@ -2,6 +2,7 @@ import { sessionVerificationRequired } from '../core/session-verification';
 import { captureConnectionOperation } from '../services/connection-flow';
 import { captureTrashGenerationOwner, trashGenerationOwnerCurrent } from '../services/trash-generation';
 import { rowOperationActive } from '../services/row-operation-lock';
+import { flushPendingHistoryPatches } from '../services/history-write';
 import type { BackendTransactionResult } from '../services/backend-types';
 import type { ParcelBarcode, ParcelRow } from './parcel';
 import { dataState, firebaseState, ztoState } from '../core/state';
@@ -513,6 +514,7 @@ export function runScheduledCleanup() {
     if (!firebaseState.db || !firebaseState.isDatabaseInitialized || firebaseState.dbListenersFailed) return;
     if (typeof ztoState.ztoListSyncInFlight === 'boolean' && ztoState.ztoListSyncInFlight) return;
     flushPendingRegistryReleases();
+    if (firebaseState.isDatabaseConnected) flushPendingHistoryPatches();
     runAutomaticCleanupRules(CLEANUP_SWEEP_BATCH);
     runAutomaticDeletedCleanup();
     runCleanupLedgerKeySweep();

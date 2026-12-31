@@ -905,6 +905,8 @@ const CAPTURE = process.env.FUZZ_CAPTURE ? [] : null;
                     //    និងការសម្អាតត្រាចាស់របស់ឧបករណ៍ផ្សេង (`pruneZtoTrashMode()` ៖ CAS លើតម្លៃដែលឃើញ ➜ null) ជាផ្លូវសរសេរពិតដែល replay ជាមួយ rules ពិតដែរ
                     if (typeof window.withdrawZtoTrashMode !== 'function' || typeof window.noteZtoTrashMode !== 'function') return;
                     window.__setPath('zoew_settings/zto_trash_mode/palm/fuzzolddevice01', Date.now() - 8 * 24 * 60 * 60 * 1000);
+                    // ⛔ A1083 ៖ ត្រាចាស់ត្រូវសម្អាតតែពេលហាងមានត្រាថ្មី ៖ ត្រាចាស់ទាំងអស់ ➜ App កាន់វាទុក ➜ ត្រូវមានឧបករណ៍មួយទៀតកំពុងប្រើ
+                    window.__setPath('zoew_settings/zto_trash_mode/palm/fuzznewdevice01', Date.now());
                     window.noteZtoTrashMode(window.__fakeStore.zoew_settings && window.__fakeStore.zoew_settings.zto_trash_mode);
                     online();
                     window.withdrawZtoTrashMode('palm');

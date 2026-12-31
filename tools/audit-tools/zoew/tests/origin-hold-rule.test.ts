@@ -553,6 +553,26 @@ describe('A746 ៖ ការត្រួតជុំ ២', () => {
         expect(getAt(HISTORY + '/id_cn/origins/CN0000000302')).toBe(CHINA);
     }, 30000);
 
+    it('A1085 ៖ ប្រភពស្គាល់តែការបញ្ចូលចុះយឺត (កញ្ចប់អាយុ ១ ថ្ងៃ) ➜ ១ នាទីក្រោយ ប្រភពចូលកញ្ចប់ម្ដង (មិនរង់ចាំដល់ថ្ងៃទី ៤) · មុន ១ នាទី គ្មានការសរសេរ', async () => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        const t0 = Date.now();
+        install([{ id: 'id_new', code: 'VN0000000305', ageMs: HOUR, from: VIETNAM }]);
+        setAt(HISTORY + '/id_cn', seedItem({ id: 'id_cn', code: 'CN0000000305', ageMs: DAY_MS }, 1));
+        await saveBarcodeOrigins([{ code: 'CN0000000305', from: CHINA }]);
+        syncViews();
+        const writes = () => lab.tx.filter((t: any) => t.path === HISTORY + '/id_cn').length;
+        lab.tx.length = 0;
+        await sweep();
+        expect(writes(), 'ការបញ្ចូលទើបចប់ ➜ ការរក្សាប្រភពធម្មតានៅធ្វើការ').toBe(0);
+        vi.setSystemTime(new Date(t0 + 61000));
+        await sweep();
+        expect(getAt(HISTORY + '/id_cn/origins/CN0000000305')).toBe(CHINA);
+        syncViews();
+        vi.setSystemTime(new Date(t0 + 200000));
+        await sweep();
+        expect(writes(), 'រក្សាទុករួច ➜ មិនសរសេរម្ដងទៀត').toBe(1);
+    }, 30000);
+
     it('កញ្ចប់ដែល ZTO ចុះហត្ថលេខា (ការរង់ចាំបិទ) មិនធ្វើអោយម៉ោងរង់ចាំបញ្ជី «ចុះហត្ថលេខា» ដើររហូត', async () => {
         install([{ id: 'id_vn', code: 'VN0000000303', ageMs: ABANDON_AGE_MS + HOUR, from: VIETNAM }]);
         localStorage.setItem('zoew_lookup_api_config', JSON.stringify({ enabled: true, shop: FIREBASE_HOST, fastMode: true,

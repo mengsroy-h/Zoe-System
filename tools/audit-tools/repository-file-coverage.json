@@ -6662,6 +6662,9 @@
     "tools/audit-tools/zoew/tests/supabase-noop-write-cursor.test.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/supabase-admin-events.pg.test.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/supabase-admin-restore-policy.pg.test.ts": {
       "policy": "zoew-self-verification"
     },
@@ -6939,6 +6942,9 @@
       "policy": "supabase-db"
     },
     "supabase/migrations/20261230160000_zoe_paired_write.sql": {
+      "policy": "supabase-db"
+    },
+    "supabase/migrations/20261231090000_zoe_admin_events.sql": {
       "policy": "supabase-db"
     },
     "supabase/pending-production-sql/20261115020214_zoe_pickup_reset_receipt_retention.sql": {

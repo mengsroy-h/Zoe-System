@@ -3,17 +3,22 @@ import { captureClockOperation, cleanupClockIsTrustworthy, getServerClockBounds,
 import { elapsedSince } from '../core/elapsed';
 import { sameShop, shopScope } from '../core/shop-scope';
 import { appLocalStore, appSessionStore, safeStoreGet, safeStoreSet } from '../core/storage';
-import { ZTO_TRASH_MODE_DEVICE_KEY, ZTO_TRASH_MODE_WITHDRAW_KEY } from '../core/storage-keys';
+import { ZTO_TRASH_MODE_DEVICE_KEY, ZTO_TRASH_MODE_HOLD_KEY, ZTO_TRASH_MODE_WITHDRAW_KEY } from '../core/storage-keys';
 import type { BackendDatabase, BackendSdk, CaughtFailure } from './backend-types';
 import { quietFailure, quietly } from '../core/quiet';
 import { must } from '../core/check';
 
 type StoredDevices = Record<string, unknown>;
 type WithdrawIntent = { shop: string; path: string };
+type ModeHold = { shop: string; newest: number; used: number; last: number };
+type ClockBounds = { lowerMs: number; upperMs: number };
 
 export const ZTO_TRASH_MODE_PATH = 'zoew_settings/zto_trash_mode';
 export const ZTO_TRASH_MODE_MARK_GAP_MS = 6 * 60 * 60 * 1000;
 export const ZTO_TRASH_MODE_ACTIVE_MS = 7 * 24 * 60 * 60 * 1000;
+export const ZTO_TRASH_MODE_HOLD_MS = 24 * 60 * 60 * 1000;
+export const ZTO_TRASH_MODE_HOLD_NOTE_MS = 60 * 60 * 1000;
+export const ZTO_TRASH_MODE_HOLD_GAP_MS = 12 * 60 * 60 * 1000;
 export const ZTO_TRASH_MODE_RETRY_MS = 5 * 60 * 1000;
 export const ZTO_TRASH_MODE_REFUSED_RETRY_MS = 6 * 60 * 60 * 1000;
 export const ZTO_TRASH_MODE_PRUNE_MAX = 4;
@@ -35,6 +40,7 @@ let ztoTrashModeNotedDb: BackendDatabase | null = null;
 let ztoTrashModeRefused: { db: BackendDatabase | null; generation: number } = { db: null, generation: -1 };
 let ztoTrashModeRefusal: { db: BackendDatabase | null; at: number } = { db: null, at: 0 };
 let ztoTrashModeIntentMemory: WithdrawIntent[] | null = null;
+let ztoTrashModeHold: ModeHold | null = null;
 
 function ztoTrashModeStamp(v: unknown) {
     return typeof v === 'number' && isFinite(v) && v > 0 ? v : 0;
@@ -129,6 +135,7 @@ export function resetZtoTrashMode() {
     ztoTrashModePruneTurn = 0;
     ztoTrashModeWithdrawnAt = {};
     ztoTrashModeNotedDb = null;
+    ztoTrashModeHold = null;
 }
 
 export function noteZtoTrashMode(val: unknown) {
@@ -176,6 +183,31 @@ export function retryZtoTrashModeListener() {
     return attachZtoTrashModeListener(firebaseState.dbListenerGeneration, true);
 }
 
+function storedZtoTrashModeHold(): ModeHold | null {
+    try {
+        const row = JSON.parse(safeStoreGet(appLocalStore, ZTO_TRASH_MODE_HOLD_KEY) || 'null');
+        return row && typeof row.shop === 'string' && ztoTrashModeStamp(row.newest) && ztoTrashModeStamp(row.last) && row.used >= 0 ? row : null;
+    } catch (e) {
+        return null;
+    }
+}
+
+function ztoTrashModeStillHeld(bounds: ClockBounds) {
+    const newest = Math.max(ztoState.ztoTrashMode.palmAt, ztoState.ztoTrashMode.cookieAt);
+    if (!newest || bounds.lowerMs - newest <= ZTO_TRASH_MODE_ACTIVE_MS) return false;
+    const shop = shopScope();
+    const seen = ztoTrashModeHold || storedZtoTrashModeHold();
+    const same = !!seen && sameShop(seen.shop, shop) && newest <= seen.newest && seen.last <= bounds.upperMs;
+    const gap = same ? bounds.lowerMs - seen.last : 0;
+    const used = same ? seen.used + Math.min(Math.max(gap, 0), ZTO_TRASH_MODE_HOLD_GAP_MS) : 0;
+    if (same) ztoTrashModeHold = seen;
+    if (!same || gap > ZTO_TRASH_MODE_HOLD_NOTE_MS) {
+        ztoTrashModeHold = { shop, newest: Math.max(newest, same ? seen.newest : 0), used, last: bounds.upperMs };
+        safeStoreSet(appLocalStore, ZTO_TRASH_MODE_HOLD_KEY, JSON.stringify(ztoTrashModeHold));
+    }
+    return used < ZTO_TRASH_MODE_HOLD_MS;
+}
+
 export function shopZtoTrashMode() {
     const shop = ztoState.ztoTrashMode;
     if (shop.state === 'pending' || shop.state === 'failed') return '';
@@ -185,8 +217,9 @@ export function shopZtoTrashMode() {
         const prior = lastSeenShopZtoTrashMode();
         return prior === 'palm' || prior === 'cookie' ? prior : '';
     }
-    const mode = shop.palmAt && bounds.lowerMs - shop.palmAt <= ZTO_TRASH_MODE_ACTIVE_MS ? 'palm'
-        : shop.cookieAt && bounds.lowerMs - shop.cookieAt <= ZTO_TRASH_MODE_ACTIVE_MS ? 'cookie' : 'local';
+    const held = ztoTrashModeStillHeld(bounds);
+    const mode = shop.palmAt && (held || bounds.lowerMs - shop.palmAt <= ZTO_TRASH_MODE_ACTIVE_MS) ? 'palm'
+        : shop.cookieAt && (held || bounds.lowerMs - shop.cookieAt <= ZTO_TRASH_MODE_ACTIVE_MS) ? 'cookie' : 'local';
     const scope = shopScope();
     if (ztoTrashModeSeen.shop !== scope || ztoTrashModeSeen.mode !== mode) ztoTrashModeSeen = { shop: scope, mode };
     return mode;
@@ -364,7 +397,8 @@ export function pruneZtoTrashMode() {
     const clockOperation = captureClockOperation();
     const bounds = getServerClockBounds();
     if (!clockOperation.current() || !bounds) return 0;
-    const stale = Object.keys(shop.stamps).filter((path) => bounds.lowerMs - shop.stamps[path] > ZTO_TRASH_MODE_ACTIVE_MS
+    const held = ztoTrashModeStillHeld(bounds);
+    const stale = Object.keys(shop.stamps).filter((path) => !held && bounds.lowerMs - shop.stamps[path] > ZTO_TRASH_MODE_ACTIVE_MS
         || shop.stamps[path] - bounds.upperMs > ZTO_TRASH_MODE_FUTURE_MS).sort();
     if (!stale.length) return 0;
     const start = ztoTrashModePruneTurn % stale.length;

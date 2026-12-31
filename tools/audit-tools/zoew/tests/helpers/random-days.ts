@@ -9,7 +9,7 @@ import { scanIn } from './shop-scenes';
 import { ZTO_ENTRY, ZTO_SITE, type ZtoMode, ZtoWorld } from './zto-world';
 
 type Json = any;
-export type DayPlan = { backend: Backend; mode?: ZtoMode; steps?: number; edits?: boolean; taps?: boolean; clocks?: boolean; full?: boolean; edge?: boolean; visits?: boolean; again?: boolean; wipes?: boolean; tabs?: boolean; more?: boolean };
+export type DayPlan = { backend: Backend; mode?: ZtoMode; steps?: number; edits?: boolean; taps?: boolean; clocks?: boolean; full?: boolean; edge?: boolean; visits?: boolean; again?: boolean; wipes?: boolean; tabs?: boolean; more?: boolean; mixed?: boolean };
 export type DayResult = { seed: number; wrong: string[]; done: string[]; trace: string[] };
 type Life = { code: string; birth: number; where: '' | 'history' | 'trash'; reason: string; cod: number; dod: number; closed: boolean; closedAt: number; phone: string; day: string; gone: boolean; back: number; lost: boolean; row: string; deletedAt: number; cleared: boolean; unsure: boolean };
 type Edit = { cod: number; dod: number; count: number; day: string; from: number; by: string; saved: boolean; refused: boolean };
@@ -86,6 +86,7 @@ class RandomDay {
     private readonly sheet = new Map<string, Json>();
     private scans = 0;
     private visits = 0;
+    private readonly looks: Record<string, number[]> = {};
     private readonly scope: string;
 
     constructor(readonly seed: number, readonly plan: DayPlan, script: ReturnType<typeof bundleApp>) {
@@ -162,10 +163,21 @@ class RandomDay {
         return gap;
     }
 
+    /** ហាងលាយ ៖ ទូរស័ព្ទ A ភ្ជាប់ ZTO តាមរបៀបហាង · B និង C ម្នាក់ៗប្រើ ZTO ដូចគ្នា ឬគ្មាន ZTO (Sheet)។ */
+    private modeOf(name: string): ZtoMode { return !this.plan.mixed || name === 'A' || (this.seed + name.charCodeAt(0)) % 3 === 0 ? this.mode : 'local'; }
+
+    /** ពេលទូរស័ព្ទនីមួយៗកំពុងបើក ➜ រាប់ការប្រើ App ក្រោយទូរស័ព្ទ ZTO បាត់។ */
+    private look() { for (const name of this.names) if (this.phones[name] && !this.phones[name].dead && !this.asleep.has(name)) (this.looks[name] ||= []).push(this.now); }
+    /** ទូរស័ព្ទ ZTO បាត់លើស ៧ ថ្ងៃ ហើយទូរស័ព្ទមួយប្រើ App គ្រប់ ២៤ ម៉ោង (ចន្លោះមួយរាប់មិនលើស ១២ ម៉ោង) ➜ ហាងលែងជារបៀប ZTO។ */
+    private ztoLeft(at: number) {
+        const last = Math.max(0, ...this.names.filter((name) => this.modeOf(name) === this.mode).flatMap((name) => this.looks[name] || []).filter((seen) => seen <= at));
+        return Object.values(this.looks).some((all) => [...all.filter((seen) => seen < at && seen > last + 7 * DAY), at].reduce((sum, seen, turn, times) => sum + (turn ? Math.min(seen - times[turn - 1], 12 * HOUR) : 0), 0) >= 23 * HOUR);
+    }
+
     private async open(name: string) {
         this.lab.faults = [];
         const phone = this.phones[name] = await this.lab.open(name);
-        if (this.zto) await this.zto.arm(phone, this.mode); else phone.disk.set('zoew_lookup_api_config', JSON.stringify({ shop: this.scope, enabled: true, url: 'https://script.google.com/macros/s/LAB/exec' + (this.plan.more ? '?code={barcode}&key=k' : ''), phoneField: 'phone', codField: 'cod', dodField: 'dod' }));
+        if (this.zto) await this.zto.arm(phone, this.modeOf(name)); else phone.disk.set('zoew_lookup_api_config', JSON.stringify({ shop: this.scope, enabled: true, url: 'https://script.google.com/macros/s/LAB/exec' + (this.plan.more ? '?code={barcode}&key=k' : ''), phoneField: 'phone', codField: 'cod', dodField: 'dod' }));
     }
 
     /** ការងារមួយរបស់បុគ្គលិកម្នាក់ (អាចចុច 2–3 ដងជាប់គ្នា)។ */
@@ -319,7 +331,8 @@ class RandomDay {
             if (plan.full && this.roll() < .2) { const name = this.pick(names); if (!lab.fullPhones.delete(name)) lab.fullPhones.add(name); this.done.push(`${name} ${lab.fullPhones.has(name) ? 'ពេញទំហំ' : 'មានទំហំ'}`); }
             if (plan.edge && this.roll() < .25) await lab.run(this.pick([20, 60, 150]) * MINUTE);
             if (plan.visits && this.roll() < .2) await this.visit();
-            if (this.roll() < .15) { const hours = this.pick([3, 25, 25, 74, 24 * 8, 24 * 10, 24 * 33]); this.done.push(`+${hours} ម៉ោង`); lab.now += hours * HOUR; await lab.run(4 * MINUTE); }
+            this.look();
+            if (this.roll() < .15) { const hours = this.pick([3, 25, 25, 74, 24 * 8, 24 * 10, 24 * 33]); this.done.push(`+${hours} ម៉ោង`); lab.now += hours * HOUR; await lab.run(4 * MINUTE); this.look(); }
         }
     }
     private closeModals() { for (const { app, dead } of Object.values(this.phones)) if (!dead) for (const id of [...app.openModalIds(), 'recentlyDeletedModal'].reverse()) app.closeModal(id); }
@@ -337,7 +350,7 @@ class RandomDay {
         if (!phone.dead) { const code = 'QB' + String(++this.visits).padStart(6, '0'); await this.lab.finish(phone.start('visitor', (app: Json) => scanIn(app, code, '0977000111', '3', '1'))); await this.lab.run(5000); }
         if (busy && !busy.done) await this.lab.finish(busy);
         if (!phone.dead) { await phone.moveTo('project', 'a'); await this.lab.run(20000); }
-        if (!phone.dead && this.zto) { await this.zto.arm(phone, this.mode); phone.app.retryScanQueueLookups(); await this.lab.run(5000); }
+        if (!phone.dead && this.zto) { await this.zto.arm(phone, this.modeOf(phone.name)); phone.app.retryScanQueueLookups(); await this.lab.run(5000); }
         if (phone.dead) { phone.disk.set('zoew_firebase_config', phone.config('a')); phone.shopName = 'a'; await this.open(phone.name); }
     }
 
@@ -347,11 +360,11 @@ class RandomDay {
         lab.fullPhones.clear();
         lab.faults = [];
         for (const name of names) if (phones[name].dead) await this.open(name);
-        for (let turn = 0; turn < 4; turn++) { await lab.run(12 * MINUTE); lab.now += this.pick([1, 25, 26]) * HOUR; await lab.run(3 * MINUTE); }
+        for (let turn = 0; turn < 4; turn++) { await lab.run(12 * MINUTE); lab.now += this.pick([1, 25, 26]) * HOUR; await lab.run(3 * MINUTE); this.look(); }
         if (this.zto) {
             this.zto.down = this.zto.rejected = false;
             this.closeModals();
-            if (this.mode === 'palm') for (const name of names) await this.zto.loginAgain(phones[name]);
+            if (this.mode === 'palm') for (const name of names) if (this.modeOf(name) === 'palm') await this.zto.loginAgain(phones[name]);
             await lab.run(60 * MINUTE);
         }
         for (let turn = 0; this.plan.more && turn < 5; turn++) for (const name of names) {
@@ -489,6 +502,17 @@ class RandomDay {
             }
             if (Math.abs(sum - report.totals.collectedTotal) > .005 || report.mismatch) say(`របាយការណ៍ ${month} សរុប ${report.totals.collectedTotal} ត្រូវ ${cents(sum)}`);
         }
+        // «ជិតត្រឡប់» ៖ ចិន 10 ថ្ងៃ · វៀតណាម និងមិនស្គាល់ 7 ថ្ងៃ · ក្នុងស្រុកមិនកំណត់ ➜ បង្ហាញតែ 24 ម៉ោងចុងក្រោយ
+        for (const ahead of [0, 5 * DAY + 7 * HOUR, 6.5 * DAY, 9.5 * DAY]) {
+            const at = this.now + ahead, near = (row: Json, one: Json) => {
+                const from = String(row.origins?.[one.code] || ''), kept = !from ? 7 * DAY : /taobao|guangzhou|ក្វាងចូវ/i.test(from) ? 10 * DAY : /shopee/i.test(from) ? 7 * DAY : Infinity;
+                const age = at - Math.max(+row.createdAt || 0, +one.restoredAt || 0);
+                return !one.isClosed && !one.ztoSignedAt && age + DAY > kept;
+            };
+            const want = this.rows('history').map(([id, row]) => `${id}:${list(row.barcodes).filter((one) => near(row, one)).length}`).filter((text) => !text.endsWith(':0')).sort();
+            const got = (app.nearExpiryView(app.dataState.scanHistory, at, false).rows as Json[]).map((row) => `${row.key}:${row.count}`).sort();
+            if (!same(got, want)) say(`«ជិតត្រឡប់» +${Math.round(ahead / DAY)} ថ្ងៃ បង្ហាញ [${got}] ត្រូវ [${want}]`);
+        }
         if (!same(this.leaves(app.dataState.dailyCollectedData), this.leaves(this.shop.raw(ROOTS.collected)))) say('«ចំណូលតាមថ្ងៃយក» ខុសពី Server');
         for (const filter of ['all', 'today']) {
             app.uiState.currentFilterMode = filter;
@@ -504,19 +528,20 @@ class RandomDay {
         }
     }
     /** អ្វីដែល ZTO ដឹង ធៀបនឹងប្រវត្តិ ធុង ត្រា និងបារំលឹក។ */
+    /** ⛔ A1087 (បើក · ឯកសារជាប់សោ) ៖ ZTO ត្រឡប់ហើយផ្ញើចេញ ➜ Function ប្រាប់តែម៉ោងត្រឡប់ ➜ កញ្ចប់ដែលបញ្ចូលក្រោយម៉ោងនោះ នៅដល់ច្បាប់ 7 ថ្ងៃ។ */
     private judgeZto() {
         const zto = this.zto!, last = (code: string, kind: string) => Math.max(0, ...zto.parcels.get(code)!.scans.filter((scan) => scan.kind === kind && scan.at <= this.now).map((scan) => scan.at));
         const signs = (code: string) => zto.parcels.get(code)!.scans.filter((scan) => scan.kind === 'sign'), byStaff = new Set(this.done.filter((line) => / (close|toggle) /.test(line)).map((line) => line.split(' ')[2])), toggled = this.done.some((line) => line.includes(' toggle '));
         for (const where of ['history', 'trash'] as const) for (const [, row] of this.rows(where)) for (const one of list(row.barcodes)) {
             if (!zto.parcels.has(one.code)) continue;
-            const basis = Math.max(+one.restoredAt || 0, +row.restoredAt || 0), signed = zto.signedAt(one.code), back = Math.max(last(one.code, 'return'), last(one.code, 'send')), stamp = Math.max(+one.ztoReturnedAt || 0, +one.ztoSentOutAt || 0, +one.ztoMisplacedAt || 0);
+            const basis = Math.max(+one.restoredAt || 0, +row.restoredAt || 0), signed = zto.signedAt(one.code), home = last(one.code, 'return'), back = home && home >= last(one.code, 'arrive') ? home : Math.max(home, last(one.code, 'send')), stamp = Math.max(+one.ztoReturnedAt || 0, +one.ztoSentOutAt || 0, +one.ztoMisplacedAt || 0);
             const seen = signed && signed >= basis, gone = !signed && back > 0 && back >= last(one.code, 'arrive') && Math.floor(back / 1000) * 1000 >= Math.max(+one.createdAt || 0, basis), say = (text: string) => this.wrong.push(`${one.code} ${where} ${row.trashReason || ''} ៖ ${text}`);
             if (where === 'history' && !one.isClosed && seen) say('ZTO Sign រួច តែនៅបើក');
             if (where === 'history' && !one.isClosed && gone) say('ZTO ត្រឡប់រួច តែនៅបើក');
             if (one.ztoSignedAt && !signs(one.code).length) say('មានត្រា Sign ដែល ZTO គ្មាន');
             if (one.ztoSignedAt && one.ztoSignedExact === true && !signs(one.code).some((scan) => Math.abs(Math.floor(scan.at / 1000) * 1000 - one.ztoSignedAt) < 1000)) say('ពេល Sign ខុសពី ZTO');
             if (one.isClosed && !byStaff.has(one.code) && !toggled && !signs(one.code).length) say('បិទដោយគ្មានអ្នកបិទ');
-            if (where === 'trash' && row.trashReason === 'pickup' && this.mode === 'palm' && !signs(one.code).length) say('Palm Cleanup មុន Sign');
+            if (where === 'trash' && row.trashReason === 'pickup' && this.mode === 'palm' && !signs(one.code).length && !this.ztoLeft(row.deletedAt)) say('Palm Cleanup មុន Sign');
             if (where === 'trash' && row.trashReason === 'returned' && gone && !stamp && row.deletedAt - back < 7 * DAY) say('ត្រឡប់ តែគ្មានត្រា');
             if (where === 'trash' && one.ztoSignedAt && row.restoreBlocked !== true) say('Sign រួច តែនៅស្តារបាន');
             if (where === 'history' && one.isClosed && one.closedAt && this.now - one.closedAt > 4 * HOUR && (this.mode === 'cookie' || seen)) say('បិទយូរហើយ តែមិន Cleanup');

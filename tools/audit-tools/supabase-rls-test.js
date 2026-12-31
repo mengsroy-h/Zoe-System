@@ -192,6 +192,8 @@ const EXPECT_PRIVATE_EXEC = {
     zoe_scan_inspect_v1: [],
     zoe_scan_commit_item_v1: [],
     zoe_barcode_source_guard_v1: [],
+    zoe_row_day_guard_v1: [],
+    zoe_ledger_key_guard_v1: [],
     zoe_scan_sign_v1: [],
     zoe_scan_commit_signed_v1: [],
     zoe_pickup_cleanup_item_v1: [],

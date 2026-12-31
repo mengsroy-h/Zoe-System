@@ -820,12 +820,15 @@ it('C04 reviewed restore authority rejects ACL, RLS, column, index, namespace an
         mutated((_rows, adminRows) => { adminRows[0].acl += ',authenticated=r/postgres'; }),
         mutated((_rows, adminRows) => { adminRows[0].rls = false; }),
         mutated((_rows, adminRows) => { adminRows[1].acl = '{authenticated=U/postgres}'; }),
-        mutated((_rows, adminRows) => { adminRows.splice(3, 1); })
+        mutated((_rows, adminRows) => { adminRows.splice(3, 1); }),
+        mutated(rows => { rows[10].acl += ',authenticated=r/postgres'; }),
+        mutated(rows => { rows[10].rls = false; }),
+        mutated(rows => { rows.splice(11, 1); })
     ]) expect(() => projectReviewedAttestation(changed, 'force_rls')).toThrow('Reviewed attestation table/index shape or ACL changed');
     expect(reviewed.relations.slice(0, ADMIN_ROWS).map((row: any) => row.name)).toEqual(['zoe_admin_events', 'zoe_admin_events_id_seq',
         'zoe_admin_events_pkey', 'zoe_admin_events_tenant_idx']);
     expect(reviewed.relations.slice(ADMIN_ROWS + 6).map((row: any) => row.name)).toEqual(['zoe_restore_policy_events', 'zoe_restore_policy_events_id_seq',
-        'zoe_restore_policy_events_pkey', 'zoe_restore_policy_events_tenant_idx']);
+        'zoe_restore_policy_events_pkey', 'zoe_restore_policy_events_tenant_idx', 'zoe_sheet_scans', 'zoe_sheet_scans_pkey']);
     const engine = (await admin.query("select pg_get_functiondef('private.zoe_apply_engine_v1(uuid,text,jsonb,boolean,boolean,jsonb)'::regprocedure) as definition")).rows[0].definition;
     const fragment = "        ctx := private.zoe_restore_rules_cache_v1(ctx) || jsonb_build_object('now',private.zoe_now_ms());\n";
     for (const changed of [engine.replace(fragment, ''), engine.replace(fragment, fragment + fragment), engine.replace('private.zoe_now_ms());\n        for loc in', '0);\n        for loc in')])

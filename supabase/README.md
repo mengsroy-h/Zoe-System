@@ -352,6 +352,11 @@ select committed_at, tenant_id, actor_uid, actor_role, subject, action, before_v
 from private.zoe_admin_events order by id desc limit 50;
 ```
 
+### សោលុយកញ្ចប់ (`private.zoe_sheet_scans`)
+
+កញ្ចប់ដែលលេចឡើងថ្មីក្នុងជួរ (ស្តារ · ផ្លាស់ទី · ប្តូរកូដ · បង្កើតឡើងវិញ) ត្រូវមាន COD · DOD · ថ្ងៃ និងប្រភព ដូចកំណត់ត្រាស្កេនដើម (`zoew_scan_operations`) ➜ ខុស = `permission_denied`។
+តារាង `private.zoe_sheet_scans` ទុកតែលេខស្កេនដែលលុយមកពី Sheet ➜ ហាង ZTO មិនសរសេរអ្វីថែម។ ⛔ App និង RPC អានមិនបាន · លុបជាមួយហាង។
+
 ### គណនីកំព្រា
 
 ករណីកម្រ (បណ្តាញដាច់ចំពេលចុះឈ្មោះ) អាចបន្សល់គណនី auth គ្មានហាង — វា **មើលអ្វីមិនឃើញ** (RLS) តែ username នោះជាប់។ រាយវា ៖

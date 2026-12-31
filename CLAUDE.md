@@ -65,7 +65,7 @@ are evidence about that session; resolve today's authorization from the active c
 
 | App | Role | Current version | Sentry tag |
 |---|---|---|---|
-| **ZoeW** | Business app — parcels, COD/DOD, Locker positions, stats, Export, Excel import · also an **Android app** (Capacitor) · backend **Firebase or Supabase** per Config | `2.50.336` (`zoew-v600`) | `zoew` |
+| **ZoeW** | Business app — parcels, COD/DOD, Locker positions, stats, Export, Excel import · also an **Android app** (Capacitor) · backend **Firebase or Supabase** per Config | `2.50.337` (`zoew-v601`) | `zoew` |
 | **ZoeKeyGen** | Seller tool — create/Revoke/Extend Activation Keys, Setup Link/QR · tab "🏪 ហាង" (Supabase shops · invite codes · password-reset codes · devices per shop) · **separate Firebase project** | `2.25.7` (`zoekeygen-v179`) | `zoekeygen` |
 
 - ZoeW code lives in `ZoeW/src/**` (the single hand-edited source; same function names and storage keys as vanilla ZoeW)
@@ -170,7 +170,7 @@ are evidence about that session; resolve today's authorization from the active c
 
 ## Accepted by design — don't report as bugs
 
-- **Users can write revenue/pickup numbers directly** (these paths do not recompute and validate deltas or aggregates on a trusted server). The same holds for a raw write that changes a barcode's money by renaming or recreating it past the source lock, and for the day or month key of a ledger write (no trusted server clock or registry binding; owner decision).
+- **Users can write revenue/pickup numbers directly** (these paths do not recompute and validate deltas or aggregates on a trusted server). The same holds for the COD/DOD a phone sends at the first scan (no server asks ZTO). A later change of a barcode's money, source or day is not covered by this: see «Money source lock» in `.claude/rules/money.md`.
 - **"Inspect element" protection can't be hardened** (`devtools-guard` is an obstacle, not protection) ⛔ don't try.
 - **`tools/zto-import/google-sheets-api/Code.gs` is a template** — repo edits don't change the deployed script (paste into
   script.google.com and deploy a new version by hand).

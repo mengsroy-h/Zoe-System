@@ -2,7 +2,8 @@
 const { isDeepStrictEqual } = require('node:util');
 // Exact reviewed persistence introduced by the restore-attestation migration and the
 // restore-policy change log (admin restore policy migration: actor · previous ➜ new · time), plus the
-// seller/shop-account change log (A1084 admin events migration: actor · before ➜ after · time).
+// seller/shop-account change log (A1084 admin events migration: actor · before ➜ after · time), plus the
+// list of scans whose money came from a Sheet (A1093 barcode evidence lock migration: shop · scan id).
 // These rows contain schema metadata only; no private keys, grants or user data.
 const REVIEWED_ATTESTATION_RELATIONS = [
     {"schema":"private","name":"zoe_admin_events","kind":"r","rls":true,"forced_rls":false,"acl":"{postgres=arwdDxtm/postgres}","columns":[["id","bigint",true],["tenant_id","uuid",false],["actor_uid","uuid",false],["actor_role","text",true],["subject","text",true],["action","text",true],["before_value","jsonb",false],["after_value","jsonb",false],["committed_at","timestamp with time zone",true]],"index_definition":null},
@@ -18,10 +19,12 @@ const REVIEWED_ATTESTATION_RELATIONS = [
     {"schema":"private","name":"zoe_restore_policy_events","kind":"r","rls":true,"forced_rls":false,"acl":"{postgres=arwdDxtm/postgres}","columns":[["id","bigint",true],["tenant_id","uuid",true],["actor_uid","uuid",false],["actor_role","text",true],["previous_policy","jsonb",false],["policy","jsonb",false],["committed_at","timestamp with time zone",true]],"index_definition":null},
     {"schema":"private","name":"zoe_restore_policy_events_id_seq","kind":"S","rls":false,"forced_rls":false,"acl":null,"columns":[["last_value","bigint",true],["log_cnt","bigint",true],["is_called","boolean",true]],"index_definition":null},
     {"schema":"private","name":"zoe_restore_policy_events_pkey","kind":"i","rls":false,"forced_rls":false,"acl":null,"columns":[["id","bigint",false]],"index_definition":"CREATE UNIQUE INDEX zoe_restore_policy_events_pkey ON private.zoe_restore_policy_events USING btree (id)"},
-    {"schema":"private","name":"zoe_restore_policy_events_tenant_idx","kind":"i","rls":false,"forced_rls":false,"acl":null,"columns":[["tenant_id","uuid",false],["id","bigint",false]],"index_definition":"CREATE INDEX zoe_restore_policy_events_tenant_idx ON private.zoe_restore_policy_events USING btree (tenant_id, id DESC)"}
+    {"schema":"private","name":"zoe_restore_policy_events_tenant_idx","kind":"i","rls":false,"forced_rls":false,"acl":null,"columns":[["tenant_id","uuid",false],["id","bigint",false]],"index_definition":"CREATE INDEX zoe_restore_policy_events_tenant_idx ON private.zoe_restore_policy_events USING btree (tenant_id, id DESC)"},
+    {"schema":"private","name":"zoe_sheet_scans","kind":"r","rls":true,"forced_rls":false,"acl":"{postgres=arwdDxtm/postgres}","columns":[["tenant_id","uuid",true],["op_id","text",true]],"index_definition":null},
+    {"schema":"private","name":"zoe_sheet_scans_pkey","kind":"i","rls":false,"forced_rls":false,"acl":null,"columns":[["tenant_id","uuid",false],["op_id","text",false]],"index_definition":"CREATE UNIQUE INDEX zoe_sheet_scans_pkey ON private.zoe_sheet_scans USING btree (tenant_id, op_id)"}
 ];
 
-const attestationName = row => row.schema === 'private' && ['zoe_admin_events', 'zoe_restore_attest', 'zoe_restore_policy_events'].some(name => row.name.startsWith(name));
+const attestationName = row => row.schema === 'private' && ['zoe_admin_events', 'zoe_restore_attest', 'zoe_restore_policy_events', 'zoe_sheet_scans'].some(name => row.name.startsWith(name));
 function reviewedAttestationRelations(forceRlsKey = 'forced_rls') {
     return REVIEWED_ATTESTATION_RELATIONS.map(row => {
         const copy = structuredClone(row);

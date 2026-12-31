@@ -5,13 +5,17 @@ import { ztoScanStampMillis } from '../core/timezone';
 import { barcodeReturnBasis, barcodeReturnCounts, itemHasRestoreMarkers } from '../domain/barcode';
 import { claimAndCleanupItem } from '../domain/cleanup';
 import { pickupBarcodeKey } from '../domain/pickup';
-import { noteZtoReturnedEvidence, scheduleZtoFinalMarks, trashZtoTerminalDecision, trashZtoStatusEnrichment } from './zto-final-marks';
-import { ztoAutoCloseEnabled, ztoStatusFeatureConfig } from './zto-status';
+import { type ZtoReturnedEntry, noteZtoReturnedEvidence, scheduleZtoFinalMarks, trashZtoTerminalDecision, trashZtoStatusEnrichment, ztoReturnsOwed } from './zto-final-marks';
+import { ZTO_OPEN_RECHECK_MS, ztoAutoCloseEnabled, ztoStatusFeatureConfig } from './zto-status';
 import type { DeletedParcelRow } from '../domain/parcel';
 
 type ZtoReturnedKind = 'misplaced' | 'returned' | 'left' | 'sent';
-type ZtoReturnedEntry = { barcode?: unknown; at?: unknown; problemAt?: unknown; misplaced?: unknown; sentOut?: unknown; sentUnverified?: unknown } | null | undefined;
 type ZtoReturnedTarget = { itemId: string; codes: string[]; returnedAt: Map<string, number>; kinds: Map<string, ZtoReturnedKind | undefined> };
+
+export const ZTO_RETURN_RETRY_MS = 60 * 1000;
+
+let returnRetryTimer: ReturnType<typeof setTimeout> | null = null;
+let returnRetries = 0;
 
 export function ztoReturnedKindOf(entry: ZtoReturnedEntry): ZtoReturnedKind {
     if (entry && entry.misplaced === true) return 'misplaced';
@@ -66,17 +70,50 @@ export function ztoReturnedTargets(returned: unknown, dataToScan: DeletedParcelR
     return out;
 }
 
+function owedReturnTargets() {
+    const fresh = [...ztoReturnsOwed.values()].filter((owed) => owed.db === firebaseState.db && getServerNow() - owed.noted < ZTO_OPEN_RECHECK_MS);
+    const targets = ztoReturnedTargets(fresh.map((owed) => owed.entry));
+    const open = new Set(targets.flatMap((target) => target.codes.map(pickupBarcodeKey)));
+    ztoReturnsOwed.forEach((_owed, key) => { if (!open.has(key)) ztoReturnsOwed.delete(key); });
+    return targets;
+}
+
+function returnClaimSettled() {
+    scheduleZtoFinalMarks();
+    if (returnRetryTimer || !ztoReturnsOwed.size || !owedReturnTargets().length) return;
+    returnRetryTimer = setTimeout(() => {
+        returnRetryTimer = null;
+        if (!claimReturnedParcels(owedReturnTargets())) returnClaimSettled();
+    }, ZTO_RETURN_RETRY_MS * 2 ** returnRetries++);
+}
+
+function claimReturnedParcels(targets: ZtoReturnedTarget[]) {
+    if (!firebaseState.db || !ztoStatusFeatureConfig() || !ztoAutoCloseEnabled()) return 0;
+    if (!cleanupClockIsTrustworthy() || shopScopePending()) return 0;
+    for (const target of targets) {
+        Promise.resolve(claimAndCleanupItem(target.itemId, 'abandon', { codes: target.codes, returnedAt: target.returnedAt })).then(returnClaimSettled, returnClaimSettled);
+    }
+    return targets.reduce((sum, target) => sum + target.codes.length, 0);
+}
+
 export function removeReturnedZtoBarcodes(returned: unknown, dataToScan: DeletedParcelRow[] = dataState.scanHistory, signedCodes?: unknown) {
     if (!firebaseState.db || !ztoStatusFeatureConfig() || !ztoAutoCloseEnabled()) return 0;
     if (!cleanupClockIsTrustworthy() || shopScopePending()) return 0;
+    if (Array.isArray(signedCodes)) signedCodes.forEach((code) => ztoReturnsOwed.delete(pickupBarcodeKey(code)));
     const targets = ztoReturnedTargets(returned, dataToScan, signedCodes);
-    let queued = 0;
-    for (let i = 0; i < targets.length; i++) {
-        targets[i].returnedAt.forEach((at, code) => noteZtoReturnedEvidence(code, at, targets[i].kinds.get(code)));
-        Promise.resolve(claimAndCleanupItem(targets[i].itemId, 'abandon', { codes: targets[i].codes, returnedAt: targets[i].returnedAt }))
-            .then(scheduleZtoFinalMarks, scheduleZtoFinalMarks);
-        queued += targets[i].codes.length;
+    if (targets.length && returnRetryTimer) {
+        clearTimeout(returnRetryTimer);
+        returnRetryTimer = null;
     }
+    if (targets.length) returnRetries = 0;
+    for (const target of targets) target.returnedAt.forEach((at, code) => noteZtoReturnedEvidence(code, at, target.kinds.get(code)));
+    const found = new Map(targets.flatMap((target) => [...target.returnedAt].map(([code, at]): [string, number] => [pickupBarcodeKey(code), at])));
+    const entries: ZtoReturnedEntry[] = Array.isArray(returned) ? returned : [];
+    for (const entry of entries) {
+        const key = pickupBarcodeKey(entry?.barcode);
+        if (found.has(key) && ztoScanStampMillis(entry?.at) === found.get(key)) ztoReturnsOwed.set(key, { entry, noted: getServerNow(), db: firebaseState.db });
+    }
+    const queued = claimReturnedParcels(targets);
     const removedEarlier = ztoReturnedTargets(returned, (Array.isArray(dataState.deletedItems) ? dataState.deletedItems : [])
         .filter((item) => item && (item.trashReason === 'returned' || trashZtoTerminalDecision(item) || trashZtoStatusEnrichment(item)) && !item.restoreClaim), signedCodes, true);
     removedEarlier.forEach((target) => target.returnedAt.forEach((at, code) => noteZtoReturnedEvidence(code, at, target.kinds.get(code))));

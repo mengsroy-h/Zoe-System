@@ -14,6 +14,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import vm from 'node:vm';
+import { canonicalBarcodeRegistryKey } from '../../../../../ZoeW/src/domain/barcode-key';
 import { ServerRefusal, cleanupPickup, purge } from './shop-lab-rpc';
 
 export type Backend = 'firebase' | 'supabase';
@@ -100,11 +101,14 @@ export class Shop {
     watchers = new Set<() => void>();
     /** វិនាទីនៃការចូលគណនី (`auth_time` ក្នុង ID token) ➜ ច្បាប់ស្តារប្រៀបវាជាមួយភស្តុតាងរបស់ Server។ */
     loginAt = () => Math.floor(this.now() / 1000);
-    constructor(readonly name: string, private now: () => number) {}
+    /** ការសរសេររបស់ App ដែលសោលុយ (`zoe_barcode_evidence_lock`) បដិសេធ ៖ Supabase បដិសេធពិត · Firebase កត់ទុក ➜ ផ្លូវធម្មតាត្រូវនៅទទេ។ */
+    unproven: string[] = [];
+    sheetScans = new Set<string>();
+    constructor(readonly name: string, private now: () => number, private locked = () => false) {}
     get(at: string) { return clone(served(dig(this.tree, segments(at)))); }
     raw(at: string) { return dig(this.tree, segments(at)); }
     seed(at: string, value: Json) { this.commit([[segments(at), normal(value)]]); }
-    copy(from: Shop) { this.tree = clone(from.tree); this.seq = from.seq; this.docs = new Map(clone([...from.docs])); this.ops = new Map(clone([...from.ops])); }
+    copy(from: Shop) { this.tree = clone(from.tree); this.seq = from.seq; this.docs = new Map(clone([...from.docs])); this.ops = new Map(clone([...from.ops])); this.sheetScans = new Set(from.sheetScans); }
     private resolve(at: string[], value: Json): Json {
         if (!value || typeof value !== 'object') return normal(value);
         const special = value['.sv'];
@@ -139,6 +143,30 @@ export class Shop {
         };
         below(at, rule);
     }
+    /** `private.zoe_barcode_source_guard_v1` · `zoe_row_day_guard_v1` · `zoe_ledger_key_guard_v1` (គ្មានការលើកលែងកញ្ចប់ចាស់តាមថ្ងៃ ➜ តឹងជាង Server) */
+    private prove(at: string[], after: Json) {
+        const [root, only] = at, keys = only === undefined ? Object.keys(dig(after, [root]) || {}) : [only];
+        for (const key of keys) {
+            const was = dig(this.tree, [root, key]), now = dig(after, [root, key]), refuse = (why: string) => {
+                this.unproven.push(`${root}/${key} ៖ ${why}`);
+                if (this.locked()) throw new Refused('permission_denied ' + root + '/' + key + ' ' + why);
+            };
+            if (!now) continue;
+            if ((root === ROOTS.daily || root === ROOTS.monthly) && !was && (!/^20\d\d-(0[1-9]|1[0-2])(-\d\d)?$/.test(key) || key > new Date(this.now() + 31 * 3600000).toISOString().slice(0, key.length))) refuse('ថ្ងៃ ឬខែ');
+            if (root !== ROOTS.history && root !== ROOTS.trash) continue;
+            if (was?.scanDate !== undefined && was.scanDate !== now.scanDate) refuse('ថ្ងៃស្កេនប្តូរ');
+            const left = (Object.values(was?.barcodes || {}) as Json[]).slice(), same = (x: Json, y: Json) => (x ?? 0) === (y ?? 0);
+            for (const barcode of Object.values(now.barcodes || {}) as Json[]) {
+                if (typeof barcode?.code !== 'string') continue;
+                const spot = left.findIndex((one) => one?.code === barcode.code), held = spot < 0 ? null : left.splice(spot, 1)[0];
+                if (held) { if (held.src !== barcode.src || held.src !== 'sheet' && !(same(held.cod, barcode.cod) && same(held.dod, barcode.dod))) refuse('លុយ ឬប្រភពប្តូរ ' + barcode.code); continue; }
+                const scan = dig(this.tree, ['zoew_scan_operations', String(dig(after, ['zoew_barcode_registry', canonicalBarcodeRegistryKey(barcode.code)])?.intent)]);
+                if (!scan) continue;
+                if (barcode.src === 'sheet' && scan.phase === 'prepared' && now.scanPending?.intent === scan.id) this.sheetScans.add(scan.id);
+                if (scan.scanDate !== now.scanDate || (barcode.src === 'sheet' ? !this.sheetScans.has(scan.id) : !(same(scan.cod, barcode.cod) && same(scan.dod, barcode.dod)))) refuse('មិនស្មើកំណត់ត្រាស្កេន ' + barcode.code);
+            }
+        }
+    }
     private commit(updates: [string[], Json][]) {
         const touched = new Set<string>();
         const s = ++this.seq;
@@ -160,6 +188,7 @@ export class Shop {
         const values = updates.map(([at, value]) => [at, this.resolve(at, value)] as [string[], Json]);
         const after = values.reduce((tree, [at, value]) => placed(tree, at, value), this.tree);
         for (const [at] of values) this.judge(uid, after, at);
+        for (const [at] of values) this.prove(at, after);
         return this.commit(values);
     }
 }
@@ -226,7 +255,7 @@ export class ShopLab {
     private nextId = 0;
     constructor(readonly backend: Backend, readonly script: vm.Script, readonly seed = 1) { this.random = rng(seed * 7919 + 17); }
     shop(name = 'a') {
-        if (!this.shops.has(name)) this.shops.set(name, new Shop(name, () => LAB_NOW + this.now));
+        if (!this.shops.has(name)) this.shops.set(name, new Shop(name, () => LAB_NOW + this.now, () => this.backend === 'supabase' && !this.oldServer));
         return this.shops.get(name)!;
     }
     say(device: Device | null, text: string) { if (!device?.dead) this.trace.push(`${this.now} ${device ? device.name : '*'} ${text}`); }

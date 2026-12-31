@@ -26,7 +26,7 @@ import { TRASH_REASON_META, trashReasonOf } from '../../../../ZoeW/src/domain/tr
 import { buildTrashGroups, trashDisplayReasonOf } from '../../../../ZoeW/src/features/trash';
 import { removedParcelsView } from '../../../../ZoeW/src/features/notifications';
 import { executeRestoreItem, restoreLedgerKeyFor } from '../../../../ZoeW/src/features/restore';
-import { removeReturnedZtoBarcodes } from '../../../../ZoeW/src/features/zto-returned';
+import { ZTO_RETURN_RETRY_MS, removeReturnedZtoBarcodes } from '../../../../ZoeW/src/features/zto-returned';
 import { collectZtoFinalTargets, syncZtoFinalMarks, trashRestoreBlockOf, ztoReturnedEvidence, ztoFinalFailedAt } from '../../../../ZoeW/src/features/zto-final-marks';
 import { verifyZtoRestoreStatus } from '../../../../ZoeW/src/features/zto-restore-status';
 import { runZtoListSyncPreview } from '../../../../ZoeW/src/features/zto-list-sync';
@@ -275,6 +275,63 @@ describe('↩️ `removeReturnedZtoBarcodes()` ៖ ស្គាល់ថាត�
         expect(historyCodes()).toEqual(['B']);
         expect(trashItems().map((t: any) => t.barcodes.map((b: any) => b.code))).toEqual([['A']]);
         expect(ledger().codDollar).toBe(90);
+    });
+
+    /** A1095 ៖ បញ្ជីត្រឡប់ (Cookie) អានម្តងក្នុង 1 ម៉ោង ហើយមិនប្រាប់ម្តងទៀត ➜ ជួរដែលកំពុងរវល់ ត្រូវសាកម្តងទៀត។ */
+    describe('A1095 ៖ ជួរកំពុងរវល់ ពេលដឹងថាត្រឡប់', () => {
+        const back = () => [{ barcode: 'A', at: ztoStamp(getServerNow() - DAY_MS) }];
+        const pass = async (ms: number) => { await vi.advanceTimersByTimeAsync(ms); };
+        beforeEach(() => { vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'], now: Date.now() }); });
+        afterEach(async () => { await pass(3 * 3600000); vi.useRealTimers(); });
+
+        it('កញ្ចប់ផ្សេងក្នុងជួរដដែលកំពុងចូលធុងសំរាម ➜ សាកម្តងទៀតក្រោយ 1 នាទី ➜ ធុងសំរាម «ត្រឡប់» · លុយដកម្តង', async () => {
+            seed([youngItem([['A', 10], ['B', 5]])]);
+            cleanupInFlight.add(ID);
+            removeReturnedZtoBarcodes(back());
+            await pass(1000);
+            expect(historyCodes(), 'ជួររវល់ ➜ មិនប៉ះ').toEqual(['A', 'B']);
+            cleanupInFlight.delete(ID);
+            await pass(ZTO_RETURN_RETRY_MS + 5000);
+            expect(historyCodes()).toEqual(['B']);
+            expect(trashItems().map((t: any) => [t.trashReason, t.barcodes.map((b: any) => b.code)])).toEqual([['returned', ['A']]]);
+            expect(ledger().codDollar).toBe(90);
+            dataState.scanHistory = Object.values(getAt(HISTORY)) as any;
+            const writes = lab.tx.length;
+            await pass(3600000);
+            expect(lab.tx.length, 'ចប់ហើយ ➜ លែងសរសេរ').toBe(writes);
+            expect(ledger().codDollar).toBe(90);
+        });
+
+        it('នៅរវល់យូរ ➜ សាកមិនលើស 5 ដងក្នុង 1 ម៉ោង រួចឈប់ (ចម្លើយ ZTO ចាស់ពេក) ➜ ច្បាប់ 7 ថ្ងៃ', async () => {
+            seed([youngItem([['A', 10], ['B', 5]])]);
+            cleanupInFlight.add(ID);
+            const asked = vi.spyOn(cleanupInFlight, 'has');
+            removeReturnedZtoBarcodes(back());
+            await pass(4 * 3600000);
+            expect(asked.mock.calls.filter(([id]) => id === ID).length).toBeLessThanOrEqual(6);
+            asked.mockRestore();
+            cleanupInFlight.delete(ID);
+            await pass(4 * 3600000);
+            expect(historyCodes()).toEqual(['A', 'B']);
+        });
+
+        it.each<[string, () => void]>([
+            ['បិទដោយបុគ្គលិក', () => { (dataState.scanHistory[0] as any).barcodes[0].isClosed = true; }],
+            ['ZTO Sign ក្នុងការអានថ្មី', () => { removeReturnedZtoBarcodes([], dataState.scanHistory, ['A']); }],
+            ['ប្តូរហាង', () => { firebaseState.db = { ...(firebaseState.db as any) }; }],
+            ['កុងតាក់ «បិទតាម ZTO ស្វ័យប្រវត្តិ» បិទ', () => { appLocalStore.setItem('zoew_zto_autoclose_v1', '0'); }]
+        ])('%s មុនសាកម្តងទៀត ➜ មិនដក', async (_name, change) => {
+            seed([youngItem([['A', 10], ['B', 5]])]);
+            cleanupInFlight.add(ID);
+            removeReturnedZtoBarcodes(back());
+            await pass(1000);
+            cleanupInFlight.delete(ID);
+            change();
+            await pass(2 * 3600000);
+            expect(historyCodes()).toEqual(['A', 'B']);
+            expect(trashItems()).toHaveLength(0);
+            expect(ledger().codDollar).toBe(100);
+        });
     });
 
     it('📍 ខុសទីតាំង (ZTO ស្កេនបញ្ជូនចេញក្រោយមកដល់) ➜ ដកដូចត្រឡប់ (ធុងសំរាម returned · លុយដក) · 🔔 និងធុងសំរាមស្លាក «ខុសទីតាំង»', async () => {

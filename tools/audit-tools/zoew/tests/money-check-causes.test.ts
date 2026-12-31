@@ -3,7 +3,7 @@
  *    តេស្តនេះវាស់ការគណនាសុទ្ធ ៖ មូលហេតុ · កំណត់ចំណាំថ្ងៃ (`man_` · `gone_` · `paid_`) · ខែធៀបថ្ងៃ · លេខកញ្ចប់ដែលគ្មានជួរ។
  */
 import { describe, expect, it } from 'vitest';
-import { type MoneyBook, type MoneyParcel, type MoneyViews, keptMoneyOf, misplacedParcels, moneyBooks, moneyCauseOf, moneyGapOf, moneyIsZero, moneyLess, moneyOf, monthGapOf } from '../../../../ZoeW/src/domain/money-check';
+import { type MoneyBook, type MoneyParcel, type MoneyViews, alteredParcels, keptMoneyOf, misplacedParcels, moneyBooks, moneyCauseOf, moneyGapOf, moneyIsZero, moneyLess, moneyOf, monthGapOf } from '../../../../ZoeW/src/domain/money-check';
 import { barcodeRegistryKey } from '../../../../ZoeW/src/domain/barcode-key';
 
 const DAY = '2026-09-20', AT = 1758337200000, ZERO = { cod: 0, dod: 0, count: 0 };
@@ -87,10 +87,31 @@ describe('លេខកញ្ចប់ធៀបជួរ', () => {
     it('លេខគ្មានជួរនៅថ្ងៃនោះ ➜ បាត់ · គ្មានម៉ោងកើត ➜ មិនស្គាល់ថ្ងៃ · លេខមានពីរច្បាប់ ➜ ស្ទួន', () => {
         const keys = { [key('LOST')]: { birth: 7 }, [key('OTHER')]: { birth: 8 }, [key('OLD')]: true, [key('C1')]: { birth: 7 }, [key('FREE')]: null };
         const found = misplacedParcels(keys, views({ history: [row()], trash: [row({ id: 'id_2' }), row({ id: 'id_3', scanDate: '2026-09-19', barcodes: [{ code: 'X' }, { code: '' }] })] }), birthDay, DAY);
-        expect(found).toEqual({ lost: [key('LOST')], undated: [key('OLD')], twice: ['C1'] });
+        expect(found).toEqual({ lost: [key('LOST')], undated: [key('OLD')], moved: [], twice: ['C1'] });
+    });
+
+    it('ថ្ងៃកើតក្នុង registry មិនត្រូវនឹងថ្ងៃរបស់ជួរ ➜ ផ្លាស់ថ្ងៃ (ទាំងចេញ និងចូលថ្ងៃនោះ)', () => {
+        const keys = { [key('C1')]: { birth: 8 }, [key('GONE')]: { birth: 7 }, [key('SAME')]: { birth: 7 }, [key('FAR')]: { birth: 8 } };
+        const history = [row(), row({ id: 'id_4', barcodes: [{ code: 'SAME' }] }), row({ id: 'id_5', scanDate: '2026-09-19', barcodes: [{ code: 'GONE' }, { code: 'FAR' }] })];
+        expect(misplacedParcels(keys, views({ history }), birthDay, DAY)).toEqual({ lost: [], undated: [], moved: ['C1', 'GONE'], twice: [] });
     });
 
     it('គ្មាន registry និងជួរទទេ ➜ គ្មានអ្វីត្រូវប្រាប់', () => {
-        for (const keys of [null, undefined, {}]) expect(misplacedParcels(keys, views({ history: [null] }), birthDay, DAY)).toEqual({ lost: [], undated: [], twice: [] });
+        for (const keys of [null, undefined, {}]) expect(misplacedParcels(keys, views({ history: [null] }), birthDay, DAY)).toEqual({ lost: [], undated: [], moved: [], twice: [] });
     });
+});
+
+describe('តម្លៃកញ្ចប់ធៀបកំណត់ត្រាស្កេន', () => {
+    const scan = (code: string, cod: number, dod: number, more: Partial<MoneyParcel> = {}) => ({ parcel: parcel({ code, ...more }), scan: { cod, dod } });
+    it.each<[string, Parameters<typeof alteredParcels>, string[]]>([
+        ['តម្លៃដូចពេលស្កេន ➜ គ្មាន', [bookWith(), [scan('A', 5, 1)], size(3, 0, 0)], []],
+        ['គ្មានកំណត់ត្រាស្កេន ➜ គ្មានការចោទ', [bookWith(), [{ parcel: parcel({ src: 'zto' }), scan: null }], size(3, 0, 0)], []],
+        ['ប្រភព ZTO ប្រែតម្លៃ ➜ ឈ្មោះវា ទោះចន្លោះមិនស្មើ', [bookWith(), [scan('A', 8, 1, { src: 'zto' }), scan('B', 6, 1)], size(99, 0, 0)], ['A']],
+        ['បញ្ចូលដោយដៃប្រែតម្លៃ ហើយផលបូកស្មើចន្លោះ ➜ ឈ្មោះទាំងអស់', [bookWith(), [scan('A', 8, 1), scan('B', 5, 2.5)], size(3, 1.5, 0)], ['A', 'B']],
+        ['បញ្ចូលដោយដៃប្រែតម្លៃ តែផលបូកមិនស្មើចន្លោះ ➜ គ្មាន', [bookWith(), [scan('A', 8, 1)], size(2, 0, 0)], []],
+        ['ខុសក្រោមកន្លះសេន ➜ មិនមែនការប្រែ', [bookWith(), [scan('A', 5.004, 1, { src: 'zto' })], size(3, 0, 0)], []],
+        ['ជួរក្នុងបញ្ជីមានសញ្ញាដករួច ➜ ឈ្មោះវា · ច្បាប់ក្នុងធុងសំរាម មិនរាប់', [bookWith(parcel({ code: 'H', flagged: true }), parcel({ code: 'T', flagged: true, trashId: 't1' })), [], size(3, 0, 0)], ['H']],
+        ['លេខដដែលជាប់ទាំងពីរមូលហេតុ ➜ ម្តងគត់', [bookWith(parcel({ code: 'A', flagged: true })), [scan('A', 8, 1, { src: 'zto' })], size(3, 0, 0)], ['A']],
+        ['គ្មានសៀវភៅថ្ងៃ ➜ មិនគាំង', [undefined, [], size(0, 0, 0)], []],
+    ])('%s', (_name, args, expected) => { expect(alteredParcels(...args)).toEqual(expected); });
 });

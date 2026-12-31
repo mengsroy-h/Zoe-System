@@ -23,6 +23,6 @@ export type MoneyOutcome =
     | { kind: 'adjustment-refused'; day: string; cod: number; dod: number; count: number }
     | { kind: 'money-fixed'; day: string; cod: number; dod: number; count: number; cause: 'added-twice' | 'never-added' | 'not-deducted' | 'deducted-twice' | 'price' | 'unknown'; code?: string }
     | { kind: 'month-fixed'; month: string; cod: number; dod: number; count: number }
-    | { kind: 'money-held'; day: string; cod: number; dod: number; count: number; reason: 'lost' | 'twice' | 'mixed'; codes: readonly string[] }
+    | { kind: 'money-held'; day: string; cod: number; dod: number; count: number; reason: 'lost' | 'twice' | 'moved' | 'altered' | 'mixed'; codes: readonly string[] }
     | { kind: 'scans-await-collected' | 'scans-unconfirmed'; count: number; codes: readonly (string | undefined)[] }
     | { kind: 'price-resumed' | 'price-not-resumed' | 'scan-cancelled' | 'scan-proof-expired'; code: string | undefined };

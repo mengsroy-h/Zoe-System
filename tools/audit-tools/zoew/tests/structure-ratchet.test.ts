@@ -62,7 +62,7 @@ const CORE_TYPES: Record<string, string[]> = {
 };
 const LOOPS = [42, 4, 4, 3, 2, 2, 2];
 
-const CASTS: Record<string, number> = { app: 64, core: 28, domain: 54, features: 244, platform: 13, services: 213, sw: 3, ui: 3 };
+const CASTS: Record<string, number> = { app: 64, core: 28, domain: 54, features: 242, platform: 13, services: 213, sw: 3, ui: 3 };
 
 const LAYERS: Record<string, Record<string, Allowed>> = { domain: DOMAIN_UPWARD, services: SERVICES_UPWARD };
 

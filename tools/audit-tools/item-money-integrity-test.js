@@ -67,6 +67,15 @@ const MODULE_ASTS = require('./react-view').auditModuleSources(path.join(ROOT, '
         return { source, modulePath: paths.length === 1 ? paths[0] : null, ast: acorn.parse(source, { ecmaVersion: 2022 }) };
     });
 
+// ⛔ ច្បាប់បង្គត់ពិតរបស់ App (`src/core/money.ts`) ត្រូវស្ថិតក្នុង sandbox ដែលរត់រូបមន្ត
+const MONEY_SOURCE = MODULE_VIEWS['src/core/money.ts'];
+if (typeof MONEY_SOURCE !== 'string' || !MONEY_SOURCE.includes('function roundMoney(')) throw new Error('src/core/money.ts must be in the audit module views');
+// រូបមន្តរំពឹង **ឯករាជ្យ** ពី App ៖ អានខ្ទង់ទសភាគជាអក្សរ ហើយបង្គត់កន្លះសេនឡើង (ដូច `round(numeric, 2)` របស់ PostgreSQL)
+const centsText = (x) => {
+    const [whole, part = ''] = x.toLocaleString('en-US', { useGrouping: false, maximumFractionDigits: 20 }).split('.');
+    return Number(BigInt(whole + part.padEnd(2, '0').slice(0, 2)) + (part[2] >= '5' ? 1n : 0n)) / 100;
+};
+
 // ═══ ជាន់ ១ ៖ AST — កន្លែងសរសេរលុយលើ item ═══
 // ⛔ allowlist ៖ រាល់ធាតុមានហេតុផលសរសេរជាប់។ ធាតុគ្មានហេតុផលនឹងលាក់កំហុសបន្ទាប់។
 const WRITE_ALLOW = {
@@ -183,13 +192,14 @@ function moneyWriteAllowed(hit) {
         const ctx = { Math, parseFloat, Number, Array, Object, JSON };
         ctx.authGeneration = 0;
         vm.createContext(ctx);
-        vm.runInContext(helper, ctx);
-        const round2 = (x) => Math.round(x * 100) / 100;
+        vm.runInContext(MONEY_SOURCE + '\n' + helper, ctx);
+        const round2 = centsText;
         const CASES = [];
         const V = [0, 1, 2.5, 10, 20.5, 0.005, 0.1, 0.2, 7.75, 1e6, '3.3', '', 'abc', null, undefined, NaN, Infinity, true];
         for (const a of V) for (const b of V) CASES.push([{ cod: a, dod: b }]);
         CASES.push([{ cod: 0.1, dod: 0 }, { cod: 0.2, dod: 0 }]);          // float ៖ 0.1+0.2
         CASES.push([{ cod: 1.005, dod: 0 }]);                              // rounding edge
+        CASES.push([{ cod: 1.015, dod: 2.675 }], [{ cod: 10.075, dod: 8.325 }], [{ cod: 1.004, dod: 1.0049 }]);
         CASES.push([{ cod: 33.33, dod: 0 }, { cod: 33.33, dod: 0 }, { cod: 33.34, dod: 0 }]);
         let bad2 = 0, ran = 0;
         for (const bcs of CASES) {
@@ -208,6 +218,9 @@ function moneyWriteAllowed(hit) {
                 if (bad2 <= 3) console.log('        ' + JSON.stringify(bcs) + ' ➜ ' + JSON.stringify({ cod: t.cod, dod: t.dod, price: t.price }) + ' រំពឹង ' + JSON.stringify({ cod: eCod, dod: eDod, price: ePrice }));
             }
         }
+        const edge = { barcodes: [{ cod: 1.005, dod: 2.675 }] };
+        ctx.recalcItemMoneyFromBarcodes(edge);
+        check(edge.cod === 1.01 && edge.dod === 2.68 && edge.price === 3.69, '⛔ កន្លះសេនបង្គត់ឡើង ៖ 1.005 ➜ 1.01 · 2.675 ➜ 2.68', JSON.stringify(edge));
         check(ran >= 300, '⛔ ជាន់អប្បបរមា ៖ ករណី helper >= 300 (' + ran + ')');
         check(bad2 === 0, 'helper ៖ ' + ran + ' ករណី ➜ `cod`/`dod`/`price` ត្រឹមត្រូវទាំងអស់ (រួម float · string · NaN · rounding)');
     }
@@ -225,7 +238,7 @@ function moneyWriteAllowed(hit) {
     if (!MODULE_ASTS.some(module => module.modulePath === 'src/services/row-operation-lock.ts' && module.ast === priced.ast)) throw new Error('pricedRow provenance mismatch');
     const copy = priced.ast.body.flatMap(node => node.type === 'VariableDeclaration' ? node.declarations : []).find(node => node.id?.name === 'copy');
     if (!copy) throw new Error('Missing actual price copy binding');
-    const setup = 'const ' + priced.source.slice(copy.start, copy.end) + ';\n' + named('barcodeEntriesOf').text + '\n';
+    const setup = MONEY_SOURCE + '\nconst ' + priced.source.slice(copy.start, copy.end) + ';\n' + named('barcodeEntriesOf').text + '\n';
     const inspect = (code) => {
         const ctx = { Math, parseFloat, Number, Array, Object, JSON };
         vm.createContext(ctx); vm.runInContext(setup + code, ctx);

@@ -177,7 +177,7 @@ const MUTATIONS = [
     },
     {
         name: 'ការសរសេរ ledger ធ្លាក់ តែសតិមិនដកវិញ (អេក្រង់បង្ហាញលុយដែល server គ្មាន)',
-        from: 'recordRef.codDollar = Math.round((ledgerNumber(recordRef.codDollar) - applied.cod) * 100) / 100;',
+        from: 'recordRef.codDollar = roundMoney(ledgerNumber(recordRef.codDollar) - applied.cod);',
         to: 'recordRef.codDollar = ledgerNumber(recordRef.codDollar);'
     }
 ];

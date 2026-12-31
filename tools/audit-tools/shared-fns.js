@@ -98,7 +98,11 @@ for (const app of APPS) {
     modulePrograms(src, path.join(root, app, 'app.js'), { ecmaVersion: 2022, sourceType: 'script' }).forEach(ast => walk(ast, (node) => {
         if (node.type !== 'FunctionDeclaration' || !node.id) return;
         // ⛔ ZoeW កត់កំហុសស្ងាត់ (`quietFailure()` · `quietly()`) ចំណែក ZoeKeyGen ទុក handler ទទេ ➜ ការប្រៀបធៀបមើលរំលងតែការកត់នោះ
-        const body = src.slice(node.start, node.end)
+        // ⛔ TypeScript (`noUnusedParameters`) ដាក់ `_` មុខប៉ារ៉ាម៉ែត្រដែលមិនប្រើ ➜ ដកវាតែពេលតួ function មិនប្រើឈ្មោះនោះពិត
+        const unused = node.params.filter((param) => param.type === 'Identifier' && /^_[a-z]/i.test(param.name)
+            && !new RegExp('(?<![\\w$])' + param.name + '(?![\\w$])').test(src.slice(node.body.start, node.body.end))).map((param) => param.name);
+        const signature = unused.reduce((text, name) => text.replace(new RegExp('(?<![\\w$])' + name + '(?![\\w$])'), name.slice(1)), src.slice(node.start, node.body.start));
+        const body = (signature + src.slice(node.body.start, node.end))
             .replace(/catch\s*(?:\(\w+\))?\s*\{\s*(?:quietFailure\([^;\n]*\);\s*)?\}/g, 'catch {}')
             .replace(/quietly\((["'])[\w-]+\1\)|\(\) => \{\s*\}/g, '() => {}')
             .split('\n').map((l) => l.trim()).join('\n');

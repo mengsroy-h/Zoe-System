@@ -113,7 +113,8 @@ export function beginPickupIntent(scanDateStr: string | null | undefined, keys: 
     const id = ownership?.id || 'pk' + generateUniqueId().slice(3);
     if (safeStoreGet(appLocalStore, PICKUP_JOURNAL_V2_PREFIX + id) !== null) return null;
     const entry: PickupJournalEntry = { id, protocol: ownership?.kind === 'restore' ? 3 : 2, ...(ownership?.kind === 'restore' ? { kind: 'restore' } : {}), stage: 'prepared', owner: pickupPageOwner, locked: ownership?.locked === true, scope, uid, date: scanDateStr, keys: list, at: Date.now() };
-    if (itemId !== undefined && pickupJournalItemId(itemId)) entry.item = itemId;
+    const item = itemId ?? '';
+    if (pickupJournalItemId(item)) entry.item = item;
     const serverAt = entry.protocol === 2 ? pickupServerStampNow() : 0;
     if (pickupServerStampValid(serverAt)) entry.serverAt = serverAt;
     if (entry.protocol === 3 && !pickupRestoreEntryValid(entry)) return null;

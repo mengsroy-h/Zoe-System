@@ -10,8 +10,9 @@ it('runtime ផ្ទុក numeric helper ពិតពីប្រភពដែ�
     const require = createRequire(import.meta.url);
     const ts: typeof import('typescript') = require('typescript');
     const { reactRuntime } = require('../../react-view.js');
-    const typed = fs.readFileSync(path.resolve('src/domain/parcel-number.ts'), 'utf8');
-    const helper = ts.transpileModule(typed, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext } }).outputText.replace(/^export /gm, '');
+    const plain = (file: string) => ts.transpileModule(fs.readFileSync(path.resolve(file), 'utf8'), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext } })
+        .outputText.replace(/^import .*;\n/gm, '').replace(/^export /gm, '');
+    const helper = plain('src/core/money.ts') + plain('src/domain/parcel-number.ts');
     const prelude = "function createStore(name, value) { return value; }\n" + ['firebaseState', 'dataState', 'scanState', 'uiState', 'viewState']
         .map(name => "const " + name + " = createStore('" + name + "', {});").join('\n') + '\n';
     const evaluate = (source: string, context: Record<string, unknown> = {}, exclude: string[] = []) => {

@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
+import { moneyCents } from '../../../../ZoeW/src/core/money';
 
 const file = path.resolve(__dirname, '../../../../ZoeW/src/services/price-operation.ts');
 const source = fs.readFileSync(file, 'utf8');
@@ -14,7 +15,7 @@ const pick = (name: string) => {
 };
 const js = ts.transpileModule(['type StoredAmount = any;', pick('priceCents'), pick('incrementSafe'), pick('priceIncrement'),
     'return { incrementSafe, priceIncrement };'].join('\n'), { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
-const { incrementSafe, priceIncrement } = new Function(js)() as { incrementSafe: (v: unknown, d: number) => boolean; priceIncrement: (v: unknown, d: number) => number };
+const { incrementSafe, priceIncrement } = new Function('moneyCents', js)(moneyCents) as { incrementSafe: (v: unknown, d: number) => boolean; priceIncrement: (v: unknown, d: number) => number };
 
 describe('priceIncrement ៖ ដកអស់ ➜ សូន្យពិត', () => {
     it.each([[0.3, -0.3], [0.1 + 0.2, -0.3], [12.34, -12.34], ['5.10', -5.1], [100.07, -100.07]])('%s + (%s) ➜ 0 ពិត', (stored, delta) => {

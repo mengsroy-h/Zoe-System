@@ -41,10 +41,9 @@ function blankScanRemoveText(id: ScanRemoveTextId): void {
     viewState.scanRemoveTexts = Object.assign({}, viewState.scanRemoveTexts, { [id]: '' });
 }
 
-const refNames: readonly string[] = REF_NAMES;
-
 function isRefName(id: string): id is RefName {
-    return refNames.includes(id);
+    const names: readonly string[] = REF_NAMES;
+    return names.includes(id);
 }
 
 export function blankElementById(id: string): boolean {

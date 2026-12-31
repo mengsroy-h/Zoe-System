@@ -320,7 +320,7 @@ const REACT_HELPERS = [
 
 // ⛔ ថេរដែល helper ខាងលើអាន (`REF_NAMES` ៖ ឈ្មោះ ref ដែលចង `ref={…}` ពិត · `TEXT_BLANKERS` ៖ អត្ថបទ viewState ·
 //    `scriptScrollTops` ៖ ទីតាំងដែល `setElementScrollTop()` សរសេរ សម្រាប់ `takeScriptScrollTop()`)
-const REACT_CONSTS = ['appLocalStore', 'appSessionStore', 'REF_NAMES', 'refNames', 'TEXT_BLANKERS', 'scriptScrollTops', 'NATIVE_QUERY_HEADER', 'NATIVE_QUERY_MAX',
+const REACT_CONSTS = ['appLocalStore', 'appSessionStore', 'REF_NAMES', 'TEXT_BLANKERS', 'scriptScrollTops', 'NATIVE_QUERY_HEADER', 'NATIVE_QUERY_MAX',
     'FIREBASE_WEBSOCKET_WAIT_MS', 'FIREBASE_WEBSOCKET_RECHECK_MS', 'FIREBASE_WEBSOCKET_BLOCKED_TEXT'];
 
 // A695 ៖ រយៈថ្ងៃនៃ listener ប្រចាំថ្ងៃ (`services/daily-window.ts` និងផ្នែករបស់ `services/db-listeners.ts`)។ អេក្រង់ និងការសម្រេច

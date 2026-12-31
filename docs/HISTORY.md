@@ -106,7 +106,7 @@
 
 #### អ្នកយាម
 
-- `phone-search-boxes.test.ts` · `money-rounding-policy.test.ts` · `zto-list-money-cents.test.ts` · `domain-strict-check.test.ts` · `quiet-failure.test.ts` · `money-check-causes.test.ts` · `package-count-notes.test.ts` · `stale-claim-sweeps.test.ts` · `row-shape-boundaries.test.ts` · `trash-claim-recovery.test.ts`។
+- `phone-search-boxes.test.ts` · `money-rounding-policy.test.ts` · `zto-list-money-cents.test.ts` · `domain-strict-check.test.ts` · `quiet-failure.test.ts` · `money-check-causes.test.ts` · `package-count-notes.test.ts` · `stale-claim-sweeps.test.ts` · `row-shape-boundaries.test.ts` · `trash-claim-recovery.test.ts` · `cleanup-slot-standing.test.ts`។
 
 #### សកម្មភាពដែលត្រូវធ្វើដោយដៃ
 
@@ -2827,6 +2827,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/cleanup-ledger-key.test.ts` | ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/cleanup-remove-flip-sweep.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/cleanup-resume-session.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/cleanup-slot-standing.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/cleanup-sweep-batch.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/cleanup-trash-unreadable.test.ts` | ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/clear-history-foreign-slot.test.ts` | ផ្នែក ១ | ផ្នែក ៨ · ផ្នែក ៩ |

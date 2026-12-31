@@ -7277,6 +7277,9 @@
     "tools/audit-tools/zoew/tests/row-shape-boundaries.test.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/cleanup-slot-standing.test.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/stale-claim-sweeps.test.ts": {
       "policy": "zoew-self-verification"
     },

@@ -84,13 +84,11 @@ describe('ច្រកចូលប្រាក់ប្រើគោលការ�
 
 describe('⛔ រូបមន្តតែមួយកន្លែង', () => {
     const SRC = path.resolve(__dirname, '../../../../ZoeW/src');
-    /** ឯកសារជាប់សោ (`zto-lock.test.ts`) ៖ កែតែពេលម្ចាស់គម្រោងស្នើផ្ទាល់ */
-    const LOCKED = ['features/auto-lookup.ts', 'features/zto-list-sync.ts'];
 
-    it('គ្មាន `Math.round(… * 100)` ថ្មីក្រៅ `core/money.ts`', () => {
+    it('គ្មាន `Math.round(… * 100)` ក្រៅ `core/money.ts`', () => {
         const files = readdirSync(SRC, { recursive: true }).map(String).filter((file) => /\.tsx?$/.test(file)).map((file) => file.replace(/\\/g, '/'));
         expect(files.length).toBeGreaterThan(300);
         const found = files.filter((file) => /Math\.round\([^\n]*\* 100\)/.test(readFileSync(path.join(SRC, file), 'utf8'))).sort();
-        expect(found).toEqual(LOCKED);
+        expect(found).toEqual([]);
     });
 });

@@ -8,7 +8,7 @@ import { clearZtoPickupStatusStore, loadZtoPickupStatusOnce, getZtoPickupVerdict
 import { addOrUpdateEntry } from '../../../../ZoeW/src/features/scan-action';
 import { trashConsumptionOf } from '../../../../ZoeW/src/domain/trash-generation';
 import { claimAndCleanupItem } from '../../../../ZoeW/src/domain/cleanup';
-import { syncZtoFinalMarks } from '../../../../ZoeW/src/features/zto-final-marks';
+import { resetZtoFinalMarks, syncZtoFinalMarks } from '../../../../ZoeW/src/features/zto-final-marks';
 import { resetZtoTrashMode } from '../../../../ZoeW/src/services/zto-trash-mode';
 import { appLocalStore } from '../../../../ZoeW/src/core/storage';
 import { pickupResetRecord, readPickupJournal } from '../../../../ZoeW/src/domain/pickup';
@@ -17,6 +17,7 @@ import { pendingScanScope } from '../../../../ZoeW/src/services/scan-pending';
 import { finishScanImportCollected, resumePendingScanOperations } from '../../../../ZoeW/src/services/scan-operation';
 import { withTransactionOutcomeResolution } from '../../../../ZoeW/src/services/tx-outcome';
 import { acceptFixtureSession } from './helpers/accepted-session';
+import { holdZtoFinalMarkTimer } from './helpers/zto-final-mark-timer';
 
 const H = 'zoew_scan_history_cod_dod', D = 'zoew_daily_revenue_cod_dod', M = 'zoew_monthly_revenue_cod_dod';
 const P = 'zoew_daily_pickup_cod_dod', C = 'zoew_daily_collected_cod_dod';
@@ -24,9 +25,10 @@ const HOST = 'https://born-closed-baseline.firebaseio.com', DAY = '2026-10-30', 
 const copy = <T,>(value: T): T => value === undefined ? value : JSON.parse(JSON.stringify(value));
 const PHONE = '012999888';
 const originalStorageWrite = appLocalStore.setItem.bind(appLocalStore), originalStorageRemove = appLocalStore.removeItem.bind(appLocalStore);
-afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); vi.useRealTimers(); delete (window as any).ZoeErrors; });
+afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); vi.useRealTimers(); resetZtoFinalMarks(); delete (window as any).ZoeErrors; });
 
 it.each(['cookie', 'palm'].flatMap(provider => ['normal', 'late-save', 'handoff', 'after-ack', 'mirror-refused', 'phase-refused', 'ack-reused', 'ack-purged', 'ack-mirror-missing', 'ack-registry', 'ack-receipt', 'ack-session', 'ack-busy', 'ack-clear-empty', 'ack-trash-zero', 'ack-duplicate', 'ack-restored', 'ack-cross-copy', 'ack-sibling', 'ack-sign-metadata', 'ack-between-price', 'ack-between-closed-at', 'ack-between-intent', 'ack-between-deducted', 'ack-between-reopen', 'ack-between-restored', 'ack-between-trash', 'ack-cleanup', 'ack-cleanup-partial', 'ack-cleanup-consumed', 'ack-cleanup-deducted', 'ack-cleanup-young', 'ack-cleanup-untrusted', 'ack-cleanup-session-pending', 'newer-sign-verdict', 'newer-open-verdict', 'reset-after-epoch'].map(fault => ({ provider, fault }))))('ផ្លូវ import born-closed ពិត៖ $provider · $fault', async ({ provider, fault }) => {
+    holdZtoFinalMarkTimer();
     vi.useFakeTimers({ toFake: fault === 'late-save' ? ['Date', 'setTimeout', 'clearTimeout'] : ['Date'] }); vi.setSystemTime(NOW); vi.spyOn(clock, 'getServerNow').mockReturnValue(NOW);
     vi.stubGlobal('crypto', webcrypto); vi.stubGlobal('confirm', () => true);
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);

@@ -58,10 +58,10 @@ vi.mock('../../../../ZoeW/src/services/palm-sign-outbox-store', async (original)
 }));
 vi.mock('../../../../ZoeW/src/services/palm-sign-camera', () => ({ capturePalmSignPhoto: vi.fn(async () => ''), palmSignLocation: { status: 'ready' },
     palmSignPhotoFromFile: vi.fn(), startPalmSignCamera: () => () => {}, startPalmSignLocation: () => () => {}, subscribePalmSignLocation: () => () => {} }));
-vi.mock('../../../../ZoeW/src/features/barcode-ops', () => ({
-    openViewListModal: () => {}, removeSingleBarcode: async () => 'failed', toggleIndividualBarcodeClose: async () => false,
+vi.mock('../../../../ZoeW/src/features/barcode-ops', () => ({ toggleIndividualBarcodeClose: async () => false,
     openEditBarcodePriceModal: () => {}, closeEditBarcodeModal: () => {}, saveEditedBarcodePrice: () => {}, applyBarcodeCloseChange: vi.fn(async () => true)
 }));
+vi.mock('../../../../ZoeW/src/features/barcode-remove', async (original) => ({ ...(await original<any>()), openViewListModal: () => {}, removeSingleBarcode: async () => 'failed' }));
 const codes = ['77130500000012', '77130500000013', '77130500000014'];
 const photos = codes.map((_, n) => Buffer.from([255,216,255,192,0,11,8,0,1,0,1,1,1,17,0,255,218,0,8,1,1,0,0,63,0,n + 1,255,217]).toString('base64'));
 const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });

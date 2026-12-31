@@ -205,7 +205,7 @@ function buildRuntime(plan) {
     // `ReferenceError` បិទបាំងការអះអាងឥរិយាបថទាំងអស់ខាងក្រោម។
     vm.runInContext('if (typeof lookupFailureCooldownMs !== "function") { globalThis.lookupFailureCooldownMs = function () { return AUTO_LOOKUP_FAIL_COOLDOWN_MS; }; }', ctx);
     if (src.attemptAutoLookup) vm.runInContext(src.attemptAutoLookup.replace(/^\s{4}/gm, ''), ctx);
-    return ctx;
+    return require('./app-sandbox.cjs').completeSandbox(ctx, ROOT);
 }
 
 function run(plan, barcode, cfg) {

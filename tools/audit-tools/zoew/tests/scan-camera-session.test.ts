@@ -7,9 +7,9 @@ import { resetLiveScanQuality, resetScanConfirm, startZxingVideoScan } from '../
 import { stopCurrentStream } from '../../../../ZoeW/src/services/camera-stream';
 
 vi.mock('../../../../ZoeW/src/features/scan-action', () => ({
-    triggerScanAction: vi.fn(), confirmPhone: vi.fn(), addOrUpdateEntry: vi.fn(),
-    dropOptimisticBarcode: vi.fn(), notePhoneModalInput: vi.fn()
+    triggerScanAction: vi.fn(), confirmPhone: vi.fn(), addOrUpdateEntry: vi.fn(), notePhoneModalInput: vi.fn()
 }));
+vi.mock('../../../../ZoeW/src/features/scan-shared', async (original) => ({ ...(await original<any>()), dropOptimisticBarcode: vi.fn() }));
 
 const CODE = '77130500000012';
 const frames: Array<(now: number) => unknown> = [];

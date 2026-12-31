@@ -35,8 +35,6 @@ import { mount, step, unmount } from './native/react-harness';
 
 const h = vi.hoisted(() => ({ calls: [] as any[], ok: true, saves: [] as any[], confirms: [] as string[] }));
 vi.mock('../../../../ZoeW/src/features/barcode-ops', () => ({
-    openViewListModal: () => {},
-    removeSingleBarcode: async () => 'failed',
     toggleIndividualBarcodeClose: async () => false,
     openEditBarcodePriceModal: () => {},
     closeEditBarcodeModal: () => {},
@@ -46,11 +44,11 @@ vi.mock('../../../../ZoeW/src/features/barcode-ops', () => ({
         return h.ok;
     }
 }));
+vi.mock('../../../../ZoeW/src/features/barcode-remove', async (original) => ({ ...(await original<any>()), openViewListModal: () => {}, removeSingleBarcode: async () => 'failed' }));
 
 vi.mock('../../../../ZoeW/src/features/scan-action', () => ({
     triggerScanAction: () => {},
     confirmPhone: async () => {},
-    dropOptimisticBarcode: () => {},
     addOrUpdateEntry: async (barcode: string, phone: string, cod: number, dod: number, locker: string, stampMs: number, closedAtMs: number) => {
         h.saves.push({ barcode, phone, cod, dod, locker, stampMs, closedAtMs });
         const at = stampMs;
@@ -59,6 +57,7 @@ vi.mock('../../../../ZoeW/src/features/scan-action', () => ({
         return true;
     }
 }));
+vi.mock('../../../../ZoeW/src/features/scan-shared', async (original) => ({ ...(await original<any>()), dropOptimisticBarcode: () => {} }));
 
 const NOW = Date.UTC(2026, 9, 6, 3, 0, 0);
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });

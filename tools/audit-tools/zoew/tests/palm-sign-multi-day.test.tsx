@@ -34,11 +34,11 @@ const stopLocation = vi.fn();
 vi.mock('../../../../ZoeW/src/services/palm-sign-camera', () => ({ palmSignLocation: { status: 'ready' }, subscribePalmSignLocation: vi.fn(() => () => {}), capturePalmSignPhoto: vi.fn(async () => PHOTO), palmSignFramePhoto: vi.fn(() => PHOTO), startPalmSignCamera: vi.fn(() => () => {}),
     startPalmSignLocation: vi.fn(() => stopLocation) }));
 
-vi.mock('../../../../ZoeW/src/features/barcode-ops', () => ({
-    openViewListModal: () => {}, removeSingleBarcode: async () => 'failed', toggleIndividualBarcodeClose: async () => false,
+vi.mock('../../../../ZoeW/src/features/barcode-ops', () => ({ toggleIndividualBarcodeClose: async () => false,
     openEditBarcodePriceModal: () => {}, closeEditBarcodeModal: () => {}, saveEditedBarcodePrice: () => {},
     applyBarcodeCloseChange: vi.fn(async () => true)
 }));
+vi.mock('../../../../ZoeW/src/features/barcode-remove', async (original) => ({ ...(await original<any>()), openViewListModal: () => {}, removeSingleBarcode: async () => 'failed' }));
 const CODE = '77130500000012';
 const SECOND = '77130500000013';
 const PHOTO = '/9j/AAECAwQF/9k=';

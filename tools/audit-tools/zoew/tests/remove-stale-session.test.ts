@@ -2,7 +2,7 @@
  * Deep audit ជុំ ៥ (Toast និយាយការពិត · ផ្លូវលុយ) ៖ «ដក» barcode ➜ ការផ្ទៀងផ្ទាត់ ledger ចប់ **ក្រោយ** ការចាកចេញ/ប្តូរគម្រោង ➜
  *   មុនកែ ៖ «⚠️ បានដកកញ្ចប់ … ប៉ុន្តែស្ថិតិប្រាក់មិនទាន់ Sync ពេញលេញទេ! សូមប្រាប់ Admin។» + Sentry `zone: 'money'` ដល់វគ្គថ្មី (ការជូនដំណឹងលុយក្លែង —
  *   ការផ្ទៀងផ្ទាត់មិនបានវាស់អ្វីទេ · callback ចាស់មិនសរសេរក្រោយការប្តូរ) ➜ ក្រោយកែ ៖ ស្ងាត់។ ទិសផ្ទុយ ៖ វគ្គដដែល ➜ «✅ បានដកកញ្ចប់ … កាត់ប្រាក់ … រួចរាល់!»។
- *   ការសម្អាតស្វ័យប្រវត្តិ (`claimAndCleanupItem`) ប្រើច្រកដដែល ➜ អត្ថបទរបស់វាត្រូវពិនិត្យ `stale` មុនសារ/Sentry (ផ្លូវនេះធ្ងន់ពេកសម្រាប់ harness)។
+ *   ការសម្អាតស្វ័យប្រវត្តិ (`settleCleanupMoney()` ក្រោម `claimAndCleanupItem()`) ប្រើច្រកដដែល ➜ អត្ថបទរបស់វាត្រូវពិនិត្យ `stale` មុនសារ/Sentry (ផ្លូវនេះធ្ងន់ពេកសម្រាប់ harness)។
  */
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -151,8 +151,9 @@ describe('ដក barcode ៖ ការផ្ទៀងផ្ទាត់ ledger �
     });
 
     it('ការសម្អាតស្វ័យប្រវត្តិ ៖ ច្រក ledger ដដែលពិនិត្យ `stale` មុនសារ/Sentry', () => {
-        const src = readFileSync(path.join(__dirname, '../../../../ZoeW', 'src', 'domain', 'cleanup.ts'), 'utf8');
-        expect(src.indexOf('applyCleanupRevenue')).toBe(-1);
+        const read = (name: string) => readFileSync(path.join(__dirname, '../../../../ZoeW', 'src', 'domain', name), 'utf8');
+        const src = read('cleanup-finish.ts');
+        for (const name of ['cleanup.ts', 'cleanup-claim.ts', 'cleanup-finish.ts']) expect(read(name).indexOf('applyCleanupRevenue')).toBe(-1);
         const live = src.indexOf('const deduction = await deductCleanupRevenue(id, trashItem, revenue);');
         expect(live).toBeGreaterThan(0);
         const door = src.slice(live, live + 900);

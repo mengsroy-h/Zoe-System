@@ -3,8 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const seen = vi.hoisted(() => ({ biometric: false, scan: '' }));
 vi.mock('../../../../ZoeW/src/services/crypto', async (original) => ({ ...(await original<any>()), rememberLookupSecretKey: async () => true }));
-vi.mock('../../../../ZoeW/src/features/biometric', async (original) => ({ ...(await original<any>()),
-    isBiometricEnabled: () => seen.biometric, refreshBiometricUi: vi.fn(), runBiometricUnlock: vi.fn() }));
+vi.mock('../../../../ZoeW/src/features/biometric', async (original) => ({ ...(await original<any>()), runBiometricUnlock: vi.fn() }));
+vi.mock('../../../../ZoeW/src/features/biometric-state', async (original) => ({ ...(await original<any>()), isBiometricEnabled: () => seen.biometric, refreshBiometricUi: vi.fn() }));
 vi.mock('../../../../ZoeW/src/features/zto-status', async (original) => ({ ...(await original<any>()), scheduleZtoStatusSweep: vi.fn() }));
 vi.mock('../../../../ZoeW/src/services/palm-sign-camera', () => ({ palmSignLocation: { status: 'ready' }, subscribePalmSignLocation: () => () => {},
     capturePalmSignPhoto: vi.fn(), palmSignPhotoFromFile: vi.fn(), startPalmSignCamera: () => () => {}, startPalmSignLocation: () => () => {} }));

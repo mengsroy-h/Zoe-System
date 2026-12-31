@@ -12,14 +12,13 @@ import { runZtoListSyncPreview } from '../../../../ZoeW/src/features/zto-list-sy
 import { OTHER_SITE, SITE, noteText, setupWorld, teardownWorld, world } from './zto-palm-harness';
 
 vi.mock('../../../../ZoeW/src/features/barcode-ops', () => ({
-    openViewListModal: () => {},
-    removeSingleBarcode: async () => 'failed',
     toggleIndividualBarcodeClose: async () => false,
     openEditBarcodePriceModal: () => {},
     closeEditBarcodeModal: () => {},
     saveEditedBarcodePrice: () => {},
     applyBarcodeCloseChange: async () => true
 }));
+vi.mock('../../../../ZoeW/src/features/barcode-remove', async (original) => ({ ...(await original<any>()), openViewListModal: () => {}, removeSingleBarcode: async () => 'failed' }));
 
 afterEach(() => teardownWorld());
 

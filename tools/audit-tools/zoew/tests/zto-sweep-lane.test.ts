@@ -16,8 +16,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const h = vi.hoisted(() => ({ devices: [] as any[], closes: [] as { code: string; at: number }[] }));
 
 vi.mock('../../../../ZoeW/src/features/barcode-ops', () => ({
-    openViewListModal: () => {},
-    removeSingleBarcode: async () => 'failed',
     toggleIndividualBarcodeClose: async () => false,
     openEditBarcodePriceModal: () => {},
     closeEditBarcodeModal: () => {},
@@ -32,6 +30,7 @@ vi.mock('../../../../ZoeW/src/features/barcode-ops', () => ({
         return true;
     }
 }));
+vi.mock('../../../../ZoeW/src/features/barcode-remove', async (original) => ({ ...(await original<any>()), openViewListModal: () => {}, removeSingleBarcode: async () => 'failed' }));
 
 const T0 = Date.UTC(2026, 9, 22, 3, 0, 0);
 const SEC = 1000;

@@ -11,8 +11,7 @@ const lab = vi.hoisted(() => ({ reads: [] as string[], writes: [] as string[], a
     activeWrites: 0, maxWrites: 0, ledger: 0, signed: [] as string[], reject: '', hang: '',
     answers: {} as Record<string, boolean | null>, afterWrite: null as null | (() => void) }));
 
-vi.mock('../../../../ZoeW/src/features/barcode-ops', () => ({
-    openViewListModal: () => {}, removeSingleBarcode: async () => 'failed', toggleIndividualBarcodeClose: async () => false,
+vi.mock('../../../../ZoeW/src/features/barcode-ops', () => ({ toggleIndividualBarcodeClose: async () => false,
     openEditBarcodePriceModal: () => {}, closeEditBarcodeModal: () => {}, saveEditedBarcodePrice: () => {},
     applyBarcodeCloseChange: async (itemId: string, code: string) => {
         lab.activeWrites++;
@@ -31,6 +30,7 @@ vi.mock('../../../../ZoeW/src/features/barcode-ops', () => ({
         return true;
     }
 }));
+vi.mock('../../../../ZoeW/src/features/barcode-remove', async (original) => ({ ...(await original<any>()), openViewListModal: () => {}, removeSingleBarcode: async () => 'failed' }));
 
 const NOW = Date.UTC(2026, 9, 24, 3);
 const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200 });

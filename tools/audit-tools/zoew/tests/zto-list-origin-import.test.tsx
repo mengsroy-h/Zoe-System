@@ -17,18 +17,16 @@ import { clearZtoPickupStatusStore } from '../../../../ZoeW/src/features/zto-sta
 
 const h = vi.hoisted(() => ({ saves: [] as any[], tx: [] as any[], reject: false }));
 vi.mock('../../../../ZoeW/src/features/barcode-ops', () => ({
-    openViewListModal: () => {},
-    removeSingleBarcode: async () => 'failed',
     toggleIndividualBarcodeClose: async () => false,
     openEditBarcodePriceModal: () => {},
     closeEditBarcodeModal: () => {},
     saveEditedBarcodePrice: () => {},
     applyBarcodeCloseChange: async () => true
 }));
+vi.mock('../../../../ZoeW/src/features/barcode-remove', async (original) => ({ ...(await original<any>()), openViewListModal: () => {}, removeSingleBarcode: async () => 'failed' }));
 vi.mock('../../../../ZoeW/src/features/scan-action', () => ({
     triggerScanAction: () => {},
     confirmPhone: async () => {},
-    dropOptimisticBarcode: () => {},
     addOrUpdateEntry: async (barcode: string, phone: string, cod: number, dod: number) => {
         h.saves.push({ barcode, phone, cod, dod });
         dataState.scanHistory = dataState.scanHistory.concat([{ id: 'it' + barcode, phone, scanDate: '2026-10-05', isClosed: false,
@@ -36,6 +34,7 @@ vi.mock('../../../../ZoeW/src/features/scan-action', () => ({
         return true;
     }
 }));
+vi.mock('../../../../ZoeW/src/features/scan-shared', async (original) => ({ ...(await original<any>()), dropOptimisticBarcode: () => {} }));
 
 const NOW = Date.UTC(2026, 9, 6, 3, 0, 0);
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });

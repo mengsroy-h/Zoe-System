@@ -14,14 +14,13 @@ import { clearCustomerDataTableCache } from '../../../../ZoeW/src/features/custo
 import { clearZtoPickupStatusStore } from '../../../../ZoeW/src/features/zto-status';
 
 vi.mock('../../../../ZoeW/src/features/barcode-ops', () => ({
-    openViewListModal: () => {},
-    removeSingleBarcode: async () => 'failed',
     toggleIndividualBarcodeClose: async () => false,
     openEditBarcodePriceModal: () => {},
     closeEditBarcodeModal: () => {},
     saveEditedBarcodePrice: () => {},
     applyBarcodeCloseChange: async () => false
 }));
+vi.mock('../../../../ZoeW/src/features/barcode-remove', async (original) => ({ ...(await original<any>()), openViewListModal: () => {}, removeSingleBarcode: async () => 'failed' }));
 
 const NOW = Date.UTC(2026, 9, 10, 3, 0, 0);
 const DAY = 24 * 60 * 60 * 1000;

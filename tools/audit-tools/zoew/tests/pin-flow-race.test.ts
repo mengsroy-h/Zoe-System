@@ -4,7 +4,8 @@ const lab = vi.hoisted(() => ({
     verify: null as null | Promise<boolean>,
     key: null as null | Promise<any>,
     hash: null as null | Promise<string>,
-    remember: null as null | Promise<boolean>
+    remember: null as null | Promise<boolean>,
+    biometric: false
 }));
 vi.mock('../../../../ZoeW/src/services/crypto', async (original) => ({
     ...(await original<any>()),
@@ -16,13 +17,8 @@ vi.mock('../../../../ZoeW/src/services/crypto', async (original) => ({
 vi.mock('../../../../ZoeW/src/features/zto-status', async (original) => ({
     ...(await original<any>()), scheduleZtoStatusSweep: vi.fn()
 }));
-vi.mock('../../../../ZoeW/src/features/zto-palm-login', async (original) => ({
-    ...(await original<any>()), refreshZtoPalmSession: vi.fn()
-}));
-vi.mock('../../../../ZoeW/src/features/biometric', async (original) => ({
-    ...(await original<any>()), isBiometricEnabled: () => false,
-    refreshBiometricUi: vi.fn(), clearBiometricRecord: vi.fn()
-}));
+vi.mock('../../../../ZoeW/src/features/zto-palm-session', async (original) => ({ ...(await original<any>()), refreshZtoPalmSession: vi.fn() }));
+vi.mock('../../../../ZoeW/src/features/biometric-state', async (original) => ({ ...(await original<any>()), isBiometricEnabled: () => lab.biometric, refreshBiometricUi: vi.fn(), clearBiometricRecord: vi.fn() }));
 vi.mock('../../../../ZoeW/src/ui/toast', async (original) => ({
     ...(await original<any>()), showToast: vi.fn()
 }));
@@ -41,7 +37,7 @@ import { forgetAppLockPin, showAppLockScreen, verifyAppLockPin } from '../../../
 import { completePinUnlock, requestPinBeforeConfig, saveNewSecurityPin, verifySecurityPin } from '../../../../ZoeW/src/features/pin';
 import { deriveLookupSecretKey, rememberLookupSecretKey, verifyStoredPin } from '../../../../ZoeW/src/services/crypto';
 import { scheduleZtoStatusSweep } from '../../../../ZoeW/src/features/zto-status';
-import { refreshZtoPalmSession } from '../../../../ZoeW/src/features/zto-palm-login';
+import { refreshZtoPalmSession } from '../../../../ZoeW/src/features/zto-palm-session';
 
 const deferred = <T>() => {
     let resolve!: (value: T) => void;
@@ -62,7 +58,7 @@ beforeEach(() => {
     securityState.appLockBusy = false;
     securityState.appIsLocked = false;
     firebaseState.auth = null;
-    lab.verify = null; lab.key = null; lab.hash = null; lab.remember = null;
+    lab.verify = null; lab.key = null; lab.hash = null; lab.remember = null; lab.biometric = false;
     for (const id of modalIds) { registerModalMeta(id, {}); setModalDisplay(id, 'none'); }
     refTo('securityPinInput')(document.createElement('input'));
     refTo('newSecurityPinInput')(document.createElement('input'));
@@ -163,6 +159,7 @@ describe('ការផ្ទៀងផ្ទាត់ PIN ចងនឹងសំ�
         Object.defineProperty(navigator, 'credentials', { configurable: true, value: { get } });
         const action = vi.fn();
         requestPinBeforeConfig(action, 'locker');
+        lab.biometric = true;
         const pending = runBiometricUnlock(); await turn();
         expect(get).toHaveBeenCalledOnce();
         cancelPinEntryFlow();

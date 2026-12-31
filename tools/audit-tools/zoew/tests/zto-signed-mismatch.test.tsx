@@ -24,14 +24,13 @@ import { clearZtoPickupStatusStore } from '../../../../ZoeW/src/features/zto-sta
 import { healthLookupRow, ztoSignedMismatchText } from '../../../../ZoeW/src/features/health-check';
 
 vi.mock('../../../../ZoeW/src/features/barcode-ops', () => ({
-    openViewListModal: () => {},
-    removeSingleBarcode: async () => 'failed',
     toggleIndividualBarcodeClose: async () => false,
     openEditBarcodePriceModal: () => {},
     closeEditBarcodeModal: () => {},
     saveEditedBarcodePrice: () => {},
     applyBarcodeCloseChange: async () => true
 }));
+vi.mock('../../../../ZoeW/src/features/barcode-remove', async (original) => ({ ...(await original<any>()), openViewListModal: () => {}, removeSingleBarcode: async () => 'failed' }));
 
 const NOW = Date.UTC(2026, 9, 6, 3, 0, 0);
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });

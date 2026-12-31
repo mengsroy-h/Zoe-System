@@ -89,7 +89,7 @@ const FNS = [
     'completeAppUnlock', 'retryPendingLookupAfterUnlock',
     'prefetchCustomerDataTableRowsIfConfigured',
     'ztoIdToken', 'addZtoIdentityHeader', 'ztoAccountSignedIn', 'ztoIdentityRefusalIsTransient',
-    'attemptAutoLookup', 'runSheetImport', 'captureSheetImportOperation', 'shopScope', 'safeStoreGet', 'lookupSecretLocked', 'lookupKeyedUrl', 'lookupUrlWithKey',
+    'attemptAutoLookup', 'answerFromDevice', 'waitForLookupPin', 'runSheetImport', 'captureSheetImportOperation', 'shopScope', 'safeStoreGet', 'lookupSecretLocked', 'lookupKeyedUrl', 'lookupUrlWithKey',
     'captureSheetImportData', 'captureSheetImportAsk', 'sheetImportWriterVersion',
     'preparedSheetWrite_', 'sheetPendingScope_', 'runPreparedAppWrite_'
 ];
@@ -129,7 +129,7 @@ ok('Fast Mode checkbox មានក្នុង API modal', HTML.includes('id="l
 // ⛔ React ៖ វាលធីកអានតាមច្រកចេញ `fieldChecked(<id>)` ➜ id ត្រូវស៊ីនឹងប្រអប់ធីកក្នុង index.html ពិត
 ok('Fast Mode ត្រូវបានរក្សាទុកក្នុង config', SRC.includes('fastMode: fastModeCb ? fastModeCb.checked : false')
     || SRC.includes("fastMode: fieldChecked('lookupApiFastModeCheckbox')"));
-ok('Fast Mode cache ត្រូវបានអានមុន customer table', src.attemptAutoLookup && src.attemptAutoLookup.indexOf('getFastLookupRow') < src.attemptAutoLookup.indexOf('findCustomerDataTableRow'));
+ok('Fast Mode cache ត្រូវបានអានមុន customer table', src.answerFromDevice && src.answerFromDevice.indexOf('getFastLookupRow') !== -1 && src.answerFromDevice.indexOf('getFastLookupRow') < src.answerFromDevice.indexOf('findCustomerDataTableRow'));
 ok('Fast Mode cache ត្រូវបានសម្អាតជាមួយ customer cache', src.clearCustomerDataTableCache && src.clearCustomerDataTableCache.includes('lookupFastCache.clear()'));
 ok('Fast Mode cache មាន TTL', src.getFastLookupRow && src.getFastLookupRow.includes('LOOKUP_FAST_CACHE_TTL_MS'));
 ok('Fast Mode cache មានពិដាន', src.setFastLookupRow && src.setFastLookupRow.includes('LOOKUP_FAST_CACHE_MAX'));
@@ -142,7 +142,7 @@ ok('Lookup ដែលរង់ចាំត្រូវបានសាកល្ប
 // ត្រង់នេះ ធ្វើឲ្យការដាក់ឈ្មោះសារត្រឹមត្រូវ **ធ្លាក់ដោយខុស** (វាស់បាន
 // 2.31.10)។ ➜ អះអាងលើអ្នកបន្ត បូកវត្តមាននៃឈ្មោះសារណាមួយ។
 ok('ស្កេនដំបូងបើក PIN ដោយស្វ័យប្រវត្តិពេល Secret នៅជាប់សោ',
-    !!(src.attemptAutoLookup && /requestPinBeforeConfig\(\s*retryPendingLookupAfterUnlock\s*,\s*'[^']+'\s*\)/.test(src.attemptAutoLookup)));
+    !!(src.waitForLookupPin && /requestPinBeforeConfig\(\s*retryPendingLookupAfterUnlock\s*,\s*'[^']+'\s*\)/.test(src.waitForLookupPin)));
 
 function makeClock() {
     let now = 1000000, seq = 0;
@@ -266,7 +266,7 @@ function build(opts) {
     if (fetchSrc) { try { vm.runInContext(fetchSrc, ctx); } catch (e) {} }
     // Admit the declared SDK actor through the selected target's actual auth runtime, once at fixture bootstrap.
     lookupAuthRuntime.install(ctx, backendConfig);
-    return ctx;
+    return require('./app-sandbox.cjs').completeSandbox(ctx, ROOT);
 }
 
 const pendingScenarios = [];

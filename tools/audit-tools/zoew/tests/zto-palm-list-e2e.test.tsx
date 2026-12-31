@@ -17,14 +17,13 @@ import { viewState } from '../../../../ZoeW/src/core/view-state';
 import { decryptLookupSecret, encryptLookupSecret } from '../../../../ZoeW/src/services/crypto';
 
 vi.mock('../../../../ZoeW/src/features/barcode-ops', () => ({
-    openViewListModal: () => {},
-    removeSingleBarcode: async () => 'failed',
     toggleIndividualBarcodeClose: async () => false,
     openEditBarcodePriceModal: () => {},
     closeEditBarcodeModal: () => {},
     saveEditedBarcodePrice: () => {},
     applyBarcodeCloseChange: async () => true
 }));
+vi.mock('../../../../ZoeW/src/features/barcode-remove', async (original) => ({ ...(await original<any>()), openViewListModal: () => {}, removeSingleBarcode: async () => 'failed' }));
 
 const req = createRequire(import.meta.url);
 const fn = req('../../../../ZoeW/netlify/functions/_shared/zto-order-detail-core.cjs');

@@ -16,14 +16,13 @@ import {
 import { getLookupApiConfig } from '../../../../ZoeW/src/services/lookup-mode';
 
 vi.mock('../../../../ZoeW/src/features/barcode-ops', () => ({
-    openViewListModal: () => {},
-    removeSingleBarcode: async () => 'failed',
     toggleIndividualBarcodeClose: async () => false,
     openEditBarcodePriceModal: () => {},
     closeEditBarcodeModal: () => {},
     saveEditedBarcodePrice: () => {},
     applyBarcodeCloseChange: async () => true
 }));
+vi.mock('../../../../ZoeW/src/features/barcode-remove', async (original) => ({ ...(await original<any>()), openViewListModal: () => {}, removeSingleBarcode: async () => 'failed' }));
 
 const BACKENDS: Backend[] = ['firebase', 'supabase'];
 const MODES: IdentityMode[] = ['off', 'optional', 'require'];

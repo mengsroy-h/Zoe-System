@@ -11,9 +11,7 @@ vi.mock('../../../../ZoeW/src/services/crypto', async (original) => ({
     ...(await original<any>()), hashPin: async () => 'test-pin-hash',
     deriveLookupSecretKey: async () => ({ type: 'secret' }), rememberLookupSecretKey: async () => true
 }));
-vi.mock('../../../../ZoeW/src/features/biometric', async (original) => ({ ...(await original<any>()),
-    isBiometricEnabled: () => false, refreshBiometricUi: vi.fn(), clearBiometricRecord: vi.fn()
-}));
+vi.mock('../../../../ZoeW/src/features/biometric-state', async (original) => ({ ...(await original<any>()), isBiometricEnabled: () => false, refreshBiometricUi: vi.fn(), clearBiometricRecord: vi.fn() }));
 import { fieldValue } from '../../../../ZoeW/src/app/refs';
 import { registerModalMeta, setModalDisplay, unregisterModalMeta } from '../../../../ZoeW/src/core/modals';
 import { securityState, uiState } from '../../../../ZoeW/src/core/state';

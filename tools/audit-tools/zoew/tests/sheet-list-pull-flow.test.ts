@@ -2,20 +2,22 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const pull = vi.hoisted(() => ({ sheet: true, fetch: async () => {}, scope: 'shop-A', enqueued: [] as string[][], toasts: [] as string[], fetches: 0 }));
 vi.mock('../../../../ZoeW/src/services/lookup-mode', async (load) => ({ ...(await load<object>()), getLookupApiConfig: () => ({ enabled: true }) }));
-vi.mock('../../../../ZoeW/src/features/lookup-config', () => ({ lookupSecretLocked: () => false }));
+vi.mock('../../../../ZoeW/src/services/lookup-request', () => ({ lookupSecretLocked: () => false }));
 vi.mock('../../../../ZoeW/src/features/data-source', () => ({ sheetLookupConnected: () => pull.sheet }));
 vi.mock('../../../../ZoeW/src/features/customer-table', () => ({
-    fetchCustomerDataTableRows: () => { pull.fetches++; return pull.fetch(); }, customerTableIsTrusted: () => true }));
+    fetchCustomerDataTableRows: () => { pull.fetches++; return pull.fetch(); } }));
+vi.mock('../../../../ZoeW/src/features/customer-table-rows', () => ({ customerTableIsTrusted: () => true }));
 vi.mock('../../../../ZoeW/src/features/scan-queue', () => ({
-    SCAN_QUEUE_MAX: 3, scanQueueActive: () => true, scanQueueState: { rows: [] }, openScanQueueModal: () => {},
+    SCAN_QUEUE_MAX: 3, openScanQueueModal: () => {},
     enqueueScannedBarcodes: (codes: string[]) => { pull.enqueued.push(codes); return { added: codes.length, used: 0, queued: 0, full: 0 }; } }));
+vi.mock('../../../../ZoeW/src/features/scan-shared', () => ({ scanQueueActive: () => true, scanQueueState: { rows: [] } }));
 vi.mock('../../../../ZoeW/src/core/session-verification', () => ({ sessionUserActionAllowed: () => true }));
 vi.mock('../../../../ZoeW/src/core/shop-scope', () => ({ liveShopScope: () => pull.scope, shopScopePending: () => false }));
 vi.mock('../../../../ZoeW/src/domain/registry', () => ({ isBarcodeAlreadyUsed: (code: string) => code === 'OLD1' }));
 vi.mock('../../../../ZoeW/src/ui/toast', () => ({ showToast: (text: string) => { pull.toasts.push(text); } }));
 vi.mock('../../../../ZoeW/src/ui/modal', () => ({ closeModal: () => {}, openModalHelper: () => {} }));
-vi.mock('../../../../ZoeW/src/features/config', () => ({ isPinFlowPending: () => false }));
-vi.mock('../../../../ZoeW/src/features/pin', () => ({ requestPinBeforeConfig: () => {}, resumeInSameSession: (run: () => unknown) => run }));
+vi.mock('../../../../ZoeW/src/features/pin-flow', () => ({ isPinFlowPending: () => false, resumeInSameSession: (run: () => unknown) => run }));
+vi.mock('../../../../ZoeW/src/features/pin', () => ({ requestPinBeforeConfig: () => {} }));
 
 import { registerModalMeta, unregisterModalMeta } from '../../../../ZoeW/src/core/modals';
 import { firebaseState, lookupState, uiState } from '../../../../ZoeW/src/core/state';

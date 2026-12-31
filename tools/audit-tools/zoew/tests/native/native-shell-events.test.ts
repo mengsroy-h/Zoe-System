@@ -10,6 +10,7 @@ import { refTo } from '../../../../../ZoeW/src/app/refs';
 import * as clock from '../../../../../ZoeW/src/core/clock';
 import { securityState, uiState } from '../../../../../ZoeW/src/core/state';
 import * as appLock from '../../../../../ZoeW/src/features/app-lock';
+import * as appLockScreen from '../../../../../ZoeW/src/features/app-lock-screen';
 import * as session from '../../../../../ZoeW/src/features/session';
 import { step } from './react-harness';
 
@@ -67,7 +68,7 @@ afterEach(() => {
 });
 
 it('ចេញពី App ➜ កត់ម៉ោងសម្រាប់សោ · ត្រឡប់មក ➜ ចាក់សោវិញ និងពិនិត្យវគ្គ · ថយក្រោយនៅទំព័រដើម ➜ លាក់ App', async () => {
-    const away = vi.spyOn(appLock, 'noteAppLockAway').mockImplementation(() => {});
+    const away = vi.spyOn(appLockScreen, 'noteAppLockAway').mockImplementation(() => {});
     const back = vi.spyOn(appLock, 'relockAppAfterAway').mockImplementation(() => {});
     const expiry = vi.spyOn(session, 'runSessionExpiryCheck').mockImplementation((() => {}) as any);
     const probe = vi.spyOn(clock, 'setServerClockSuspensionProbe');

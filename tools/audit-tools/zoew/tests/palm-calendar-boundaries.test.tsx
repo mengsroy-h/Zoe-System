@@ -2,12 +2,13 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { PalmSignQueueModal } from '../../../../ZoeW/src/app/components/modals/PalmSignQueueModal';
-import { palmSignOutboxState } from '../../../../ZoeW/src/features/palm-sign-outbox';
+import { palmSignOutboxState } from '../../../../ZoeW/src/features/palm-sign-queue-view';
 import { securityState } from '../../../../ZoeW/src/core/state';
 import { palmSignExifShot } from '../../../../ZoeW/src/services/palm-sign-camera';
-vi.mock('../../../../ZoeW/src/features/palm-sign-outbox', async () => {
+vi.mock('../../../../ZoeW/src/features/palm-sign-outbox', () => ({ actOnQueuedSign: vi.fn(), requestDiscardUnreadablePalmSignJobs: vi.fn() }));
+vi.mock('../../../../ZoeW/src/features/palm-sign-queue-view', async () => {
   const { createStore } = await import('../../../../ZoeW/src/core/store');
-  return { palmSignOutboxState: createStore('calendar-probe', { rows: [], recoveryRows: [], message: '' }), refreshPalmSignQueue: vi.fn(), actOnQueuedSign: vi.fn(), requestDiscardUnreadablePalmSignJobs: vi.fn() };
+  return { palmSignOutboxState: createStore('calendar-probe', { rows: [], recoveryRows: [], message: '' }), refreshPalmSignQueue: vi.fn() };
 });
 vi.mock('../../../../ZoeW/src/features/queued-sign-photo', () => ({ exportQueuedSignPhoto: vi.fn() }));
 vi.mock('../../../../ZoeW/src/app/components/modals/Modal', () => ({ Modal: ({ children }) => <div>{children}</div> }));

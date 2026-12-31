@@ -39,7 +39,7 @@ export default {
             saveBarcodeOrigins: async (rows) => { await answer('origins'); refuse('origins', 0.1, 'origins'); return rows.length % 3; },
             lookupApiIsPalm: () => w.seed % 2 === 0, ztoStatusFeatureConfig: () => ({}),
             askInApp: async (text, ok, holds) => { await answer('ask'); trouble('ask'); asked++; return w.chance('yes', 0.95) && holds(); },
-            isBarcodeAlreadyUsed: (code) => w.chance('used ' + code, 0.08), getZoneDateKey: (at) => new Date(at).toISOString().slice(0, 10),
+            isBarcodeAlreadyUsed: (code) => w.chance('used ' + code, 0.08), getZoneDateKey: (at) => 'D' + Math.floor(at / 86400000),
             ztoListImportProof: (one, row) => (row.closedAtZto && w.chance('proof ' + row.key, 0.7) ? { provider: 'zto', identity: row.key } : undefined),
             importPickupEpoch: async (date) => { await answer('epoch ' + date); refuse('epoch ' + date, 0.02, 'epoch'); return 3; },
             preparePendingScan: (barcode, cod, dod, birth, ...rest) => { refuse('prepare ' + barcode, 0.02, 'prepare'); return { id: 'E-' + barcode, record: { v: w.pick('v ' + barcode, 1, 2), createdAt: birth }, rest: rest.length }; },

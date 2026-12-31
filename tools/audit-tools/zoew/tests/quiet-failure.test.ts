@@ -79,7 +79,7 @@ describe('គ្មាន catch ទទេក្នុងប្រភព', () => 
         expect(await Promise.reject(Object.assign(new Error('phone 012345678'), { code: 'E_NET' })).catch(quietlyAs('price', null))).toBeNull();
         expect(debug.mock.calls.flat().join(' ')).toBe('[quiet] price: Error E_NET ×1');
         for (const [file, zone] of [['domain/collected.ts', 'pickup-heal'], ['features/pickup-self-heal.ts', 'pickup-heal'], ['services/manual-adjust.ts', 'manual-adjust'],
-            ['services/price-operation.ts', 'price'], ['features/package-count-guard.ts', 'package-count'], ['features/restore.ts', 'restore']] as const) {
+            ['services/price-operation.ts', 'price'], ['features/package-count-guard.ts', 'package-count'], ['features/restore-claims.ts', 'restore']] as const) {
             expect(readFileSync(path.resolve(__dirname, '../../../../ZoeW/src', file), 'utf8'), file).toContain("quietlyAs('" + zone + "', ");
         }
         debug.mockRestore();

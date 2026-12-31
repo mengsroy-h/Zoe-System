@@ -7,6 +7,7 @@
  *
  * `split-equivalence.mjs` បញ្ជាក់ប្រកាសដែលគ្រាន់តែផ្លាស់កន្លែង (ដដែលគ្រប់ token)។ function ដែលបំបែក **ខាងក្នុង** មាន token ខុស ➜ ត្រូវធៀបឥរិយាបថដោយឧបករណ៍នេះ។
  * ករណីនីមួយៗ (`split-trace-cases/<ឈ្មោះ>.mjs`) ប្រាប់ ៖ `entry` · `world(w)` = ព្រំដែនក្លែង (ឈ្មោះដែលមិនរាយ ➜ កូដពិតរបស់កំណែនោះ) · `run(entry, w)` · `final(g)`។
+ * `tools` ៖ អត្ថបទ object ដែលមើលឃើញអថេររបស់ម៉ូឌុល (`w.tools`) ៖ សម្រាប់អាន ឬប្តូរ state ខាងក្នុងពេលកំពុងរត់។
  *   w.pick(ឈ្មោះ, ជម្រើស…) ៖ ចម្លើយចៃដន្យតាម seed និងការហៅ (មិនអាស្រ័យលំដាប់) · w.wait(ms) ៖ ពេលក្លែង
  * `--mutants` ៖ បំប្លែងកូដមុនម្តងមួយកន្លែង (ត្រឡប់លក្ខខណ្ឌ · លុប statement) ➜ ដានត្រូវខុស; ចំនួនដែលមិនចាប់បាន ប្រាប់ថាសេណារីយ៉ូខ្វះត្រង់ណា។
  */
@@ -85,7 +86,7 @@ function createWorld(seed) {
         cancel(one) { const at = waiting.indexOf(one); if (at >= 0) waiting.splice(at, 1); }
     };
     w.settle = async () => {
-        for (let turn = 0; turn < 5000; turn++) {
+        for (let turn = 0; turn < 5000 && lines.length < 5000; turn++) {
             await new Promise((resolve) => setImmediate(resolve));
             if (!waiting.length) return;
             waiting.sort((a, b) => a.at - b.at);
@@ -114,7 +115,8 @@ export async function traceOf(code, one, seed) {
     const unhandled = (error) => w.log('unhandled ' + show(error));
     process.on('unhandledRejection', unhandled);
     try {
-        const entry = new Function(...Object.keys(all), code + '\nreturn ' + one.entry + ';')(...Object.values(all));
+        const [entry, tools] = new Function(...Object.keys(all), code + '\nreturn [' + one.entry + ', ' + (one.tools || 'null') + '];')(...Object.values(all));
+        w.tools = tools;
         const work = Promise.resolve().then(() => (one.run ? one.run(entry, w, all) : entry()));
         work.then((value) => w.log('ចប់ ' + show(value)), (error) => w.log('បោះ ' + show(error)));
         await w.settle();
@@ -137,12 +139,13 @@ function firstDifference(a, b, lane) {
     return null;
 }
 
-/** រង្វិលជុំដែលការបំប្លែងធ្វើឲ្យមិនចប់ ➜ បោះ (⛔ មិនព្យួរឧបករណ៍)។ */
+/** រង្វិលជុំ ឬ callback (ឧ. `Set.forEach` ដែលបន្ថែមធាតុចូលវិញ) ដែលការបំប្លែងធ្វើឲ្យមិនចប់ ➜ បោះ (⛔ មិនព្យួរឧបករណ៍ · មិនអស់អង្គចងចាំ)។ */
 const LOOPS = new Set([ts.SyntaxKind.WhileStatement, ts.SyntaxKind.ForStatement, ts.SyntaxKind.ForOfStatement, ts.SyntaxKind.DoStatement]);
 function guardLoops(source) {
     const file = ts.createSourceFile('m.ts', source, ts.ScriptTarget.Latest, true), at = [];
     (function visit(node) {
-        if (LOOPS.has(node.kind) && ts.isBlock(node.statement)) at.push(node.statement.getStart(file) + 1);
+        const body = LOOPS.has(node.kind) ? node.statement : ts.isArrowFunction(node) ? node.body : null;
+        if (body && ts.isBlock(body)) at.push(body.getStart(file) + 1);
         ts.forEachChild(node, visit);
     })(file);
     return at.sort((a, b) => b - a).reduce((text, one) => text.slice(0, one) + ' __turn();' + text.slice(one), source);

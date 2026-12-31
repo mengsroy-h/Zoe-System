@@ -12,14 +12,6 @@ const beeps = vi.fn();
 const enqueued = vi.fn();
 let lookupActive = false;
 
-vi.mock('../../../../ZoeW/src/features/auto-lookup', async (orig) => ({
-    ...(await orig<typeof import('../../../../ZoeW/src/features/auto-lookup')>()),
-    attemptAutoLookup: (code: string, sink: any) => new Promise<void>((resolve) => { lookups.push({ code, sink, resolve }); })
-}));
-vi.mock('../../../../ZoeW/src/features/pin', async (orig) => ({
-    ...(await orig<typeof import('../../../../ZoeW/src/features/pin')>()),
-    requestPinBeforeConfig: (target: () => void, key: string) => { pinRequests.push({ target, key }); }
-}));
 vi.mock('../../../../ZoeW/src/services/history-write', async (orig) => ({
     ...(await orig<typeof import('../../../../ZoeW/src/services/history-write')>()),
     playBeep: () => beeps()
@@ -29,15 +21,16 @@ vi.mock('../../../../ZoeW/src/core/session-verification', async (orig) => ({
     sessionUserActionAllowed: () => true
 }));
 
-// ⛔ នាំចូល phone-view មុនគេ ៖ factory នៃ mock `auto-lookup` នាំចូលម៉ូឌុលដើម (`orig()`) ដែលវិលជុំត្រឡប់មក phone-view វិញ ➜ បើ scan-action
-//    នាំចូលមុន phone-view នឹងចងនឹង `attemptAutoLookup` ពិត (តេស្ត Lookup ខាងក្រោមធ្លាក់ភ្លាម មិនមែនស្ងាត់)។
 import {
     PHONE_VIEW_NOT_SAVED_TEXT, PHONE_VIEW_RECENT_MAX, phoneViewMoneyText, phoneViewParts, resetPhoneView, showScannedPhone
 } from '../../../../ZoeW/src/features/phone-view';
 import { dataState, firebaseState, scanState, uiState } from '../../../../ZoeW/src/core/state';
 import { viewState } from '../../../../ZoeW/src/core/view-state';
 import { triggerScanAction } from '../../../../ZoeW/src/features/scan-action';
+import * as autoLookup from '../../../../ZoeW/src/features/auto-lookup';
+import * as pin from '../../../../ZoeW/src/features/pin';
 import * as scanQueue from '../../../../ZoeW/src/features/scan-queue';
+import * as scanShared from '../../../../ZoeW/src/features/scan-shared';
 import { clearSensitiveModalFields } from '../../../../ZoeW/src/features/session';
 import { openModalIds } from '../../../../ZoeW/src/core/modals';
 
@@ -57,7 +50,9 @@ beforeEach(() => {
     beeps.mockClear();
     enqueued.mockClear();
     lookupActive = false;
-    vi.spyOn(scanQueue, 'scanQueueActive').mockImplementation(() => lookupActive);
+    vi.spyOn(autoLookup, 'attemptAutoLookup').mockImplementation(((code: string, sink: any) => new Promise<void>((resolve) => { lookups.push({ code, sink, resolve }); })) as any);
+    vi.spyOn(pin, 'requestPinBeforeConfig').mockImplementation(((target: () => void, key: string) => { pinRequests.push({ target, key }); }) as any);
+    vi.spyOn(scanShared, 'scanQueueActive').mockImplementation(() => lookupActive);
     vi.spyOn(scanQueue, 'enqueueScannedBarcode').mockImplementation((code) => enqueued(code));
     resetPhoneView();
     dataState.scanHistory = [];

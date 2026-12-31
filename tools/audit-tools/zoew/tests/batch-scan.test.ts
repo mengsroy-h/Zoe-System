@@ -258,7 +258,7 @@ describe('បញ្ចូល Barcode ច្រើន ៖ ម្តងមួយ�
         const entry = readFileSync(path.join(root, 'app', 'components', 'PageEntry.tsx'), 'utf8');
         expect(entry).toMatch(/onAct\("openBatchScanModal"\)/);
         expect(entry).toMatch(/onAct\("stopBatchScan"\)/);
-        expect(readFileSync(path.join(root, 'features', 'session.ts'), 'utf8')).toMatch(/resetBatchScan\(\);/);
+        expect(readFileSync(path.join(root, 'features', 'login-session.ts'), 'utf8')).toMatch(/resetBatchScan\(\);/);
     });
 });
 

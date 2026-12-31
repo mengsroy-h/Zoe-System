@@ -1600,6 +1600,15 @@
     "tools/audit-tools/zoew/scripts/split-equivalence.mjs": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/scripts/split-trace.mjs": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/scripts/split-trace-cases/import-scan-queue.mjs": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/scripts/split-trace-cases/import-zto-rows.mjs": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/scripts/theme-check.mjs": {
       "policy": "zoew-self-verification"
     },
@@ -2374,6 +2383,9 @@
     "ZoeW/src/features/scan-queue.ts": {
       "policy": "zoew-app"
     },
+    "ZoeW/src/features/scan-queue-import.ts": {
+      "policy": "zoew-app"
+    },
     "ZoeW/src/features/scan-remove.ts": {
       "policy": "zoew-app"
     },
@@ -2414,6 +2426,15 @@
       "policy": "zoew-app"
     },
     "ZoeW/src/features/zto-list-import.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/features/zto-import-preview.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/features/zto-import-rows.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/features/zto-import-text.ts": {
       "policy": "zoew-app"
     },
     "ZoeW/src/features/zto-list-model.ts": {

@@ -989,7 +989,15 @@ it.each<[number, boolean, boolean, boolean]>([[2, false, false, false], [3, fals
             expect(before.job.phase).toBe('checking');
             // A clock rollback makes an active lease appear farther away than its maximum duration.
             disk.rows.get(before.row.id).leaseUntil = Date.now() + 3600000;
-            const otherTab = await vi.importActual<typeof import('../../../../ZoeW/src/features/palm-sign-outbox')>('../../../../ZoeW/src/features/palm-sign-outbox?rollback-takeover');
+            // ផ្ទាំងទីពីរ ៖ ស្ថានភាពរបស់ផ្ទាំងស្ថិតក្នុងម៉ូឌុល ៤ ➜ ម៉ូឌុលទាំង ៤ ត្រូវដំណើរការថ្មី (ស្ថានភាពរួមក្រៅពីនេះនៅដដែល)។
+            const secondTab = (name: string) => vi.importActual('../../../../ZoeW/src/features/' + name + '?rollback-takeover');
+            vi.doMock('../../../../ZoeW/src/features/palm-sign-queue-view', () => secondTab('palm-sign-queue-view'));
+            vi.doMock('../../../../ZoeW/src/features/palm-sign-context', () => secondTab('palm-sign-context'));
+            vi.doMock('../../../../ZoeW/src/features/palm-sign-steps', () => secondTab('palm-sign-steps'));
+            const otherTab = await secondTab('palm-sign-runner') as typeof import('../../../../ZoeW/src/features/palm-sign-runner');
+            const otherView = await import('../../../../ZoeW/src/features/palm-sign-queue-view');
+            for (const name of ['palm-sign-queue-view', 'palm-sign-context', 'palm-sign-steps']) vi.doUnmock('../../../../ZoeW/src/features/' + name);
+            expect(otherView.palmSignOutboxState).not.toBe(palmSignOutboxState);
             expect(otherTab.runPalmSignOutbox).not.toBe(runPalmSignOutbox);
             await otherTab.runPalmSignOutbox();
             await vi.waitFor(() => expect(bodies('receipt-status')).toHaveLength(count + 1));

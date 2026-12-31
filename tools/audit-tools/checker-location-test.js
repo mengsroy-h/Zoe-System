@@ -333,17 +333,17 @@ for (const name of SAMPLES.slice(0, 4)) {
     ].map(([name, body, message, wantedPlace]) => [openedBy(name, body, message), wantedPlace]);
     check(bareNames.every(([got, wantedPlace]) => got === wantedPlace), 'ឈ្មោះឯកសារទទេ និង tool ដែល checker សាក ➜ ឯកសារត្រឹមត្រូវ', JSON.stringify(bareNames, null, 1));
     // ឈ្មោះដូចគ្នាក្នុងឯកសារ ZoeW ច្រើន ➜ frame ដែលបោះ · ឈ្មោះតែមួយគត់ក្នុងសារ · ឯកសារដែល checker បើក សម្រេច មិនមែនឯកសារដំបូងតាមអក្ខរក្រម
-    const [queueRow, listRow] = ['scan-queue.ts', 'zto-list-import.ts'].map((name) => 'ZoeW/src/features/' + name)
-        .map((file) => file + ':' + (sourceLines(file).findIndex((line) => /^\s*const runRow = async \(/.test(line)) + 1) + ' runRow()');
-    const nestedSlice = (param) => "(() => { const s = require('fs').readFileSync(require('path').join(__dirname, '../../ZoeW/app.js'), 'utf8'); const i = s.search(/^ *const runRow = async \\(" + param + "\\)/m); const pad = /^ */.exec(s.slice(i))[0]; return s.slice(i, i + s.slice(i).indexOf('\\n' + pad + '};') + pad.length + 3); })()";
-    const inRow = (param) => code(runFixture('fx-row-test.js', runs([nestedSlice(param)], "vm.runInContext('runRow(null, null, null)', context);\n")));
-    const [first, second] = [inRow('queuedRow'), inRow('row')];
-    check(first === '📍 កូដ   ៖ ' + queueRow && second === '📍 កូដ   ៖ ' + listRow, 'error ក្នុង function ដែលឈ្មោះដូចគ្នាក្នុងឯកសារ ២ ➜ ឯកសារដែលបោះពិត', [first, second]);
-    const either = code(runFixture('fx-row-test.js', open('ZoeW') + failing('runRow() ខុស')));
-    check(either.includes(queueRow) && either.includes(listRow), 'សារប្រាប់តែឈ្មោះដែលមាន ២ កន្លែង ➜ បង្ហាញទាំង ២', either);
-    const byPeer = code(runFixture('fx-row-test.js', open('ZoeW') + failing('importZtoListRows() ➜ runRow() ខុស')));
-    const byFile = code(runFixture('fx-row-test.js', open('ZoeW') + "const file = 'src/features/zto-list-import.ts';\n" + failing('runRow() ខុស')));
-    check([byPeer, byFile].every((row) => row.includes(listRow) && !row.includes(queueRow)), 'ឈ្មោះជិតខាងក្នុងសារ ឬឯកសារដែល checker បើក ➜ ជ្រើសតែកន្លែងត្រូវ', [byPeer, byFile]);
+    const [nativeRow, supabaseRow] = ['native-write-recovery.ts', 'supabase-write-recovery.ts'].map((name) => 'ZoeW/src/services/' + name)
+        .map((file) => file + ':' + (sourceLines(file).findIndex((line) => /^\s*const holdRow = \(/.test(line)) + 1) + ' holdRow()');
+    const nestedSlice = (param) => "(() => { const s = require('fs').readFileSync(require('path').join(__dirname, '../../ZoeW/app.js'), 'utf8'); const i = s.search(/^ *const holdRow = \\(" + param + "\\)/m); const pad = /^ */.exec(s.slice(i))[0]; return s.slice(i, i + s.slice(i).indexOf('\\n' + pad + '};') + pad.length + 3); })()";
+    const inRow = (param) => code(runFixture('fx-row-test.js', runs([nestedSlice(param)], "vm.runInContext('holdRow(null, null)', context);\n")));
+    const [first, second] = [inRow('row'), inRow('row, error')];
+    check(first === '📍 កូដ   ៖ ' + nativeRow && second === '📍 កូដ   ៖ ' + supabaseRow, 'error ក្នុង function ដែលឈ្មោះដូចគ្នាក្នុងឯកសារ ២ ➜ ឯកសារដែលបោះពិត', [first, second]);
+    const either = code(runFixture('fx-row-test.js', open('ZoeW') + failing('holdRow() ខុស')));
+    check(either.includes(nativeRow) && either.includes(supabaseRow), 'សារប្រាប់តែឈ្មោះដែលមាន ២ កន្លែង ➜ បង្ហាញទាំង ២', either);
+    const byPeer = code(runFixture('fx-row-test.js', open('ZoeW') + failing('recoverWrites() ➜ holdRow() ខុស')));
+    const byFile = code(runFixture('fx-row-test.js', open('ZoeW') + "const file = 'src/services/supabase-write-recovery.ts';\n" + failing('holdRow() ខុស')));
+    check([byPeer, byFile].every((row) => row.includes(supabaseRow) && !row.includes(nativeRow)), 'ឈ្មោះជិតខាងក្នុងសារ ឬឯកសារដែល checker បើក ➜ ជ្រើសតែកន្លែងត្រូវ', [byPeer, byFile]);
     const many = code(runFixture('fx-row-test.js', open('ZoeW') + failing('isCurrent() ខុស')));
     check(!many.startsWith('📍 កូដ   ៖'), 'ឈ្មោះដែលមានកន្លែងច្រើនពេក ➜ មិនចោទកន្លែងណាមួយជា «កូដ» ប្រាកដ', many);
     const lib = code(runFixture('fx-lib-test.js', "const target = '../../ZoeW/netlify/lib/push-core.mjs';\n" + failing('settleWithin() ខុស')));

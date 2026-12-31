@@ -5,7 +5,7 @@ import { appLocalStore } from '../../../../ZoeW/src/core/storage';
 import { ZTO_AUTOCLOSE_KEY } from '../../../../ZoeW/src/core/storage-keys';
 import { ztoScanStampMillis } from '../../../../ZoeW/src/core/timezone';
 import { classifyZtoListRows, importZtoListRows } from '../../../../ZoeW/src/features/zto-list-sync';
-import * as lists from '../../../../ZoeW/src/features/zto-list-sync';
+import * as lists from '../../../../ZoeW/src/features/zto-list-fetch';
 import { closeZtoSignedBarcodes, ztoAbandonCleanupIsHeld, ZTO_ABANDON_HOLD_MAX_MS } from '../../../../ZoeW/src/features/zto-status';
 import { markZtoShopSweep, noteZtoShopSweep, ztoShopSweepHolds, ZTO_SHOP_SWEEP_ACTIVE_MS, ZTO_SHOP_SWEEP_MARK_GAP_MS } from '../../../../ZoeW/src/services/zto-shop-sweep';
 

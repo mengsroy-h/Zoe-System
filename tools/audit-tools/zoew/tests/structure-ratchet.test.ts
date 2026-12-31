@@ -32,7 +32,7 @@ const SRC = APP + '/src/';
 const MAX_LINES = 200;
 const RELEASE_LINES = 150;
 const UPPER_LAYER = /^(app|features|ui)\//;
-const START = { domain: { files: 0, imports: 0, names: 0 }, services: { files: 1, imports: 3, names: 5 }, functions: 21 };
+const START = { domain: { files: 0, imports: 0, names: 0 }, services: { files: 1, imports: 3, names: 5 }, functions: 19 };
 
 type Allowed = Record<string, { names: string[]; why: string }>;
 
@@ -72,9 +72,7 @@ const OLD_LONG: Record<string, string> = {
     'features/auto-lookup.ts › attemptAutoLookup': 'តំបន់ ZTO ចាក់សោ (`zto-lock`)',
     'features/barcode-ops.ts › applyBarcodeCloseChange': 'បិទ/បើក barcode មួយ',
     'features/entry-ops.ts › toggleCloseStatus': 'បិទ/បើកកញ្ចប់ទាំងមូល',
-    'features/scan-queue.ts › importScanQueue': 'បញ្ចូលជួរស្កេន',
     'features/zto-palm-pull.ts › fetchZtoPalmListAllPages': 'តំបន់ ZTO ចាក់សោ (`zto-lock`)',
-    'features/zto-list-import.ts › importZtoListRows': 'តំបន់ ZTO ចាក់សោ (`zto-lock`)',
     'features/zto-status.ts › runZtoStatusSweep': 'តំបន់ ZTO ចាក់សោ (`zto-lock`)',
     'services/native-write-recovery.ts › createNativeWriteRecovery': 'closure នៃ journal សង្គ្រោះ Firebase',
     'services/supabase-transaction.ts › runTransaction': 'transaction របស់ Supabase',

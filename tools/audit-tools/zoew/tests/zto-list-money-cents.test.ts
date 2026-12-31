@@ -42,7 +42,7 @@ describe('A557 ៖ COD/DOD ពីបញ្ជី ZTO បង្គត់ជាស
         }
     });
 
-    it('គោលការណ៍បង្គត់តែមួយ (A1096) ៖ ពាក់កណ្តាលសេនឡើង ដូច `round(numeric, 2)` របស់ PostgreSQL', () => {
+    it('គោលការណ៍បង្គត់តែមួយ (A1097) ៖ ពាក់កណ្តាលសេនឡើង ដូច `round(numeric, 2)` របស់ PostgreSQL', () => {
         for (const [input, cents] of [[1.005, 1.01], [1.015, 1.02], [2.675, 2.68], [10.075, 10.08], ['1.005', 1.01]] as const) {
             const row = ztoListRowOf(raw('ZTM0000004', input, input), pickupBarcodeKey('ZTM0000004'));
             expect([row.cod, row.dod], String(input)).toEqual([cents, cents]);

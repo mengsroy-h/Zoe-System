@@ -1,6 +1,6 @@
 ---
 paths:
-  - "ZoeW/src/features/{zto-palm-sign,palm-sign-outbox,queued-sign-photo}.ts"
+  - "ZoeW/src/features/{zto-palm-sign,palm-sign-outbox,palm-sign-rules,queued-sign-photo}.ts"
   - "ZoeW/src/services/palm-sign-*.ts"
   - "ZoeW/src/core/palm-sign-state.ts"
   - "ZoeW/src/platform/{sign-keep-alive,queued-photo-output,capture-cleanup}.ts"

@@ -7264,6 +7264,24 @@
     },
     "tools/audit-tools/zoew/tests/pickup-heal-idle.test.ts": {
       "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/scripts/scale-bench.mjs": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/money-check-causes.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/package-count-notes.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/row-shape-boundaries.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/stale-claim-sweeps.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/trash-claim-recovery.test.ts": {
+      "policy": "zoew-self-verification"
     }
   }
 }

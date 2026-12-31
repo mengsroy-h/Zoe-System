@@ -6,6 +6,7 @@ paths:
   - "ZoeW/src/platform/{zto-*}.ts"
   - "ZoeW/src/app/components/zto/**"
   - "ZoeW/src/app/components/modals/Zto*.tsx"
+  - "ZoeW/src/core/zto-types.ts"
   - "ZoeW/src/domain/origin-hold.ts"
   - "supabase/functions/zto-order-detail/**"
   - "tools/zto-cookie-sync-windows/**"

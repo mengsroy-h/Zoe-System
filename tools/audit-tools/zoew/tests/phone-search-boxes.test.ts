@@ -73,7 +73,7 @@ it('អត្ថបទដែលមិនមែនលេខទូរស័ព្�
     expect(BOXES['ធុងសំរាម']('zz022')).toEqual([]);
 });
 
-describe('A1095 ៖ ជួរដែលមានលេខច្រើន ➜ លេខនីមួយៗវាស់ដាច់ពីគ្នា', () => {
+describe('A1096 ៖ ជួរដែលមានលេខច្រើន ➜ លេខនីមួយៗវាស់ដាច់ពីគ្នា', () => {
     const PAIR = '012345678/098765432', COMMA = '011222333,077888999', SPACED = '010111222 089333444', ONE = '012-345 999';
     beforeEach(() => {
         dataState.scanHistory = [PAIR, COMMA, SPACED, ONE].map((phone, i) => ({ id: 'm' + i, phone, scanDate: '2026-12-24', time: '10:00:00', createdAt: NOW - i, cod: 0, dod: 0,

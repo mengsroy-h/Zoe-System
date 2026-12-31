@@ -60,6 +60,26 @@ ZoeW ប្រើ React + TypeScript ក្នុង `src/**` សម្រាប
 - លើកលែងតែមួយ ៖ `src/services/palm-sign-transport.ts` import ៥ ឯកសារពី `src/features` ព្រោះ Sign ប្រើច្បាប់បិទ barcode និងឯកសារ ZTO ជាប់សោដោយផ្ទាល់។
   បញ្ជី និងហេតុផលម្តងមួយ ៖ `SERVICES_UPWARD` ក្នុង `structure-ratchet.test.ts` (រួញបាន តែរីកមិនបាន)។
 
+### ឯកសារធំដែលបំបែកតាមទំនួលខុសត្រូវ
+
+អ្នកហៅនៅ import ពីឯកសារដើមដដែល (ឯកសារដើម export បន្ត) ៖ ម៉ូឌុលខាងស្តាំកាន់ផ្នែកសុទ្ធ ឬទំនួលខុសត្រូវតែមួយ។
+
+| ឯកសារដើម | ម៉ូឌុល | ទំនួលខុសត្រូវ |
+|---|---|---|
+| `domain/pickup.ts` | `pickup-marks.ts` · `pickup-plan.ts` · `pickup-journal.ts` | សញ្ញា «យករួច» · ផែនការបិទ/បើក · កំណត់ត្រាដែលរក្សាទុក |
+| `features/restore.ts` | `restore-merge.ts` · `restore-ledger.ts` | ការបញ្ចូលជួរដែលស្តារ · លុយដែលត្រូវបូកវិញ |
+| `features/palm-sign-outbox.ts` | `palm-sign-rules.ts` | ការសម្រេច និងសារនៃជួរ Sign |
+| `features/sheet-import.ts` | `sheet-import-config.ts` · `sheet-import-write.ts` | ការកំណត់ និង API · ការសរសេរទៅ Sheet |
+| `app/behaviors/modal-keyboard.ts` | `glide-curve.ts` | ខ្សែកោងចលនា |
+
+ឯកសារធំដែលនៅដដែល មានហេតុផល ៖ `barcode-ops.ts` (ការបំបែកធ្វើឲ្យវដ្ត import ធំជាងមុន) · `scan-queue.ts` (state រួមក្នុងម៉ូឌុល) · `core/state.ts` (ប្រភេទនៅជាប់តម្លៃដើម) ·
+`zto-list-sync.ts` និង `zto-status.ts` (តំបន់ចាក់សោ ZTO)។
+
+### ការបង្គត់ប្រាក់
+
+`src/core/money.ts` ជាកន្លែងតែមួយដែលបង្គត់ជាសេន ៖ `roundMoney()` (ដុល្លារ) · `moneyCents()` (សេនគត់)។ កន្លះសេនបង្គត់ចេញពីសូន្យ តាមអត្ថបទទសភាគ ដូច `round(numeric, 2)` របស់ PostgreSQL ៖
+`1.005` ➜ `1.01` · `2.675` ➜ `2.68` · `-1.005` ➜ `-1.01`។ តម្លៃដែលមិនមែនជាលេខ (`NaN` · `Infinity`) មិនក្លាយជា 0 នៅទីនេះទេ ៖ អ្នកហៅបដិសេធវាមុនរក្សាទុក។
+
 ⛔ **វដ្ត import ក្នុងស្រទាប់ `src/features` ត្រូវបានទទួលយក តែរីកមិនបាន** ៖ function នៃដែនមុខងារផ្សេងៗហៅគ្នាទៅវិញទៅមក។ ESM ដោះស្រាយវដ្តនៃ *function declaration* បានត្រឹមត្រូវ
 (hoisting) ហើយ bundler រៀបលំដាប់ឲ្យ។ ការបំបែកវដ្តដោយបង្កើតស្រទាប់សិប្បនិម្មិត
 នឹងផ្លាស់ទីកូដដោយគ្មានហេតុផលអាជីវកម្ម ➜ ហានិភ័យដោយគ្មានផលចំណេញ។ ទំហំវដ្តនីមួយៗចាក់សោក្នុង `structure-ratchet.test.ts` (`LOOPS`) ៖ វដ្តថ្មី ឬវដ្តដែលធំជាង ➜ ក្រហម; រួញបាន ➜ បន្ថយលេខ។ ឯកសារជាប់សោ (ZTO · កាយវិការ) កាន់វដ្តធំបំផុតភាគច្រើន។

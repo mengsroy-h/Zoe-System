@@ -40,7 +40,7 @@ import type { LookupConfig, MaybeLookupConfig } from '../services/lookup-types';
 
 type ZtoRows = DeletedParcelRow[];
 type ZtoStatusEntry = {
-    key: string; code: string; since: number; candidate?: ScanImportCandidate; itemId?: string; open?: boolean; signed?: boolean;
+    key: string; code: string; since: number; candidate?: ScanImportCandidate | undefined; itemId?: string; open?: boolean; signed?: boolean;
     closedAt?: number; deletedAt?: number; terminalDecision?: boolean; returnedTrash?: boolean;
 };
 type ZtoPlacedEntry = ZtoStatusEntry & { phone: string; locker: string };
@@ -503,7 +503,7 @@ export function drawerZtoAutoCloseFlow() {
     });
 }
 
-export function ztoOpenRecheckIsDue(entry: { at?: number } | null | undefined) {
+export function ztoOpenRecheckIsDue(entry: { at?: number | undefined } | null | undefined) {
     if (!entry) return true;
     return elapsedSince(entry.at) > ZTO_OPEN_RECHECK_MS;
 }
@@ -797,15 +797,15 @@ export async function closeZtoSignedBarcodes(cfg: LookupConfig, entries: ZtoStat
     };
     let tried = 0;
     let finished = true;
-    for (let i = 0; i < open.length; i++) {
-        if (!signedFor(entries[i])) continue;
-        if (!owners.current(open[i].key)) { finished = false; continue; }
-        if (ztoSignedCloseRetryIsHeld(entries[i].key)) {
+    for (const entry of open) {
+        if (!signedFor(entry)) continue;
+        if (!owners.current(entry.key)) { finished = false; continue; }
+        if (ztoSignedCloseRetryIsHeld(entry.key)) {
             finished = false;
-            out.keys.add(entries[i].key);
+            out.keys.add(entry.key);
             continue;
         }
-        if (ztoSignedCloseIsHeld(entries[i].key, force, entries[i].candidate) && !ztoSignedEntryAbandonRipe(entries[i], dataToScan)) continue;
+        if (ztoSignedCloseIsHeld(entry.key, force, entry.candidate) && !ztoSignedEntryAbandonRipe(entry, dataToScan)) continue;
         if (tried >= ZTO_STATUS_SWEEP_BATCH) {
             out.more = true;
             ztoState.ztoSignedSweepWaitMs = 1;
@@ -814,37 +814,37 @@ export async function closeZtoSignedBarcodes(cfg: LookupConfig, entries: ZtoStat
         }
         if (navigator.onLine === false) { finished = false; break; }
         tried++;
-        let signedAt = signedRawTimes.get(entries[i].key);
-        if (!signedAt && ztoSignMayPrecedeToday(entries[i], dataToScan) && ztoSignedNetworkAllowed(force)) {
-            const probe = await checkZtoStatusForBarcode(cfg, entries[i].code).catch(() => null);
+        let signedAt = signedRawTimes.get(entry.key);
+        if (!signedAt && ztoSignMayPrecedeToday(entry, dataToScan) && ztoSignedNetworkAllowed(force)) {
+            const probe = await checkZtoStatusForBarcode(cfg, entry.code).catch(() => null);
             if (!session.current()) return ztoSignedSweepNothing();
             owners.refresh();
-            if (!owners.current(open[i].key)) { finished = false; continue; }
+            if (!owners.current(entry.key)) { finished = false; continue; }
             if (probe && probe.closed === true && probe.signedAt) signedAt = probe.signedAt;
         }
-        const done = await autoCloseBarcodeFromZto(entries[i], dataToScan, owners.identity(open[i].key), signedAt);
+        const done = await autoCloseBarcodeFromZto(entry, dataToScan, owners.identity(entry.key), signedAt);
         if (!session.current()) return ztoSignedSweepNothing();
         owners.refresh();
-        if (!owners.current(open[i].key)) { finished = false; continue; }
+        if (!owners.current(entry.key)) { finished = false; continue; }
         if (done === undefined) { finished = false; break; }
-        if (done === false && ztoSignedBarcodeStillOpen(entries[i], dataToScan)) {
-            ztoSignedCloseFailedAt.set(entries[i].key, Date.now());
-            out.keys.add(entries[i].key);
+        if (done === false && ztoSignedBarcodeStillOpen(entry, dataToScan)) {
+            ztoSignedCloseFailedAt.set(entry.key, Date.now());
+            out.keys.add(entry.key);
             finished = false;
             continue;
         }
-        setZtoPickupVerdict(entries[i].code, true, signedAt);
-        out.keys.add(entries[i].key);
+        setZtoPickupVerdict(entry.code, true, signedAt);
+        out.keys.add(entry.key);
         if (done) out.closed++;
     }
-    for (let i = 0; i < stale.length; i++) {
-        if (out.keys.has(stale[i].key)) continue;
-        if (!signedFor(stale[i])) continue;
-        if (!owners.current(stale[i].key)) { finished = false; continue; }
-        const at = signedTimes.get(stale[i].key);
-        if (!at && (stale[i].terminalDecision || getZtoPickupVerdict(stale[i].code, stale[i].candidate)?.closed !== false)) continue;
-        setZtoPickupVerdict(stale[i].code, true, signedRawTimes.get(stale[i].key), true);
-        out.keys.add(stale[i].key);
+    for (const entry of stale) {
+        if (out.keys.has(entry.key)) continue;
+        if (!signedFor(entry)) continue;
+        if (!owners.current(entry.key)) { finished = false; continue; }
+        const at = signedTimes.get(entry.key);
+        if (!at && (entry.terminalDecision || getZtoPickupVerdict(entry.code, entry.candidate)?.closed !== false)) continue;
+        setZtoPickupVerdict(entry.code, true, signedRawTimes.get(entry.key), true);
+        out.keys.add(entry.key);
         out.flipped++;
     }
     if (out.flipped) saveZtoPickupStatus();
@@ -968,11 +968,10 @@ export function code128Values(text: unknown) {
 export function code128Bars(text: unknown) {
     const values = code128Values(text);
     if (!values) return null;
-    let sum = values[0];
-    for (let i = 1; i < values.length; i++) sum += values[i] * i;
+    const sum = values.reduce((total, value, i) => total + value * Math.max(1, i), 0);
     const seq = values.concat([sum % 103, CODE128_STOP]);
     let widths = '';
-    for (let i = 0; i < seq.length; i++) widths += CODE128_PATTERNS[seq[i]];
+    for (const value of seq) widths += CODE128_PATTERNS[value] ?? '';
     const bars = [];
     let x = CODE128_QUIET;
     let isBar = true;
@@ -1050,7 +1049,7 @@ export function ztoSignedNetworkAllowed(userAsked?: boolean) {
 
 export function ztoStatusSweepGapMs() {
     const idx = Math.min(ztoState.ztoStatusFailStreak, ZTO_STATUS_FAIL_BACKOFF_MS.length - 1);
-    const step = ZTO_STATUS_FAIL_BACKOFF_MS[idx];
+    const step = ZTO_STATUS_FAIL_BACKOFF_MS[idx] ?? 0;
     return step > ZTO_STATUS_SWEEP_GAP_MS ? step : ZTO_STATUS_SWEEP_GAP_MS;
 }
 
@@ -1108,8 +1107,8 @@ export async function checkZtoStatusForBarcode(cfg: LookupConfig, code: string) 
 function pruneZtoPickupVerdictSeen(closedAll: ZtoStatusEntry[], openAll: ZtoStatusEntry[]) {
     if (!ztoPickupVerdictSeenAt.size && !ztoSignedTimeProbeAt.size && !ztoStatusAskedAt.size) return;
     const keep = new Set();
-    for (let i = 0; i < closedAll.length; i++) keep.add(closedAll[i].key);
-    for (let i = 0; i < openAll.length; i++) keep.add(openAll[i].key);
+    for (const entry of closedAll) keep.add(entry.key);
+    for (const entry of openAll) keep.add(entry.key);
     ztoPickupVerdictSeenAt.forEach((_at, key) => { if (!keep.has(key)) ztoPickupVerdictSeenAt.delete(key); });
     ztoSignedTimeProbeAt.forEach((_at, key) => { if (!keep.has(key)) ztoSignedTimeProbeAt.delete(key); });
     ztoStatusAskedAt.forEach((_at, key) => { if (!keep.has(key)) ztoStatusAskedAt.delete(key); });
@@ -1318,6 +1317,7 @@ export async function runZtoStatusSweep(force: boolean, dataToScan: ZtoRows = da
             while (nextRead < work.length && nextRead < until) {
                 if (!session.current() || !ztoStatusNetworkAllowed(force)) return;
                 const entry = work[nextRead++];
+                if (!entry) return;
                 if (signedKeys.has(entry.key) || reads.has(entry.key) || !answerOwners.get(entry.key)?.()) continue;
                 const read = Promise.resolve().then(() => {
                     if (!session.current() || !ztoStatusNetworkAllowed(force) || !answerOwners.get(entry.key)?.()) return null;
@@ -1327,48 +1327,48 @@ export async function runZtoStatusSweep(force: boolean, dataToScan: ZtoRows = da
             }
         };
         try {
-            for (let i = 0; i < work.length; i++) {
-                if (signedKeys.has(work[i].key)) {
+            for (const [i, entry] of work.entries()) {
+                if (signedKeys.has(entry.key)) {
                     if (i >= barCount) queuePassed++;
                     continue;
                 }
                 if (!session.current() || !ztoStatusNetworkAllowed(force)) break;
                 fill(i + ZTO_STATUS_READ_CONCURRENCY);
-                if (work[i].returnedTrash) {
+                if (entry.returnedTrash) {
                     attempted++;
                     if (i >= barCount) queuePassed++;
-                    ztoReturnedTrashAskedAt.set(work[i].key, Date.now());
-                    const back = await reads.get(work[i].key);
+                    ztoReturnedTrashAskedAt.set(entry.key, Date.now());
+                    const back = await reads.get(entry.key);
                     if (!session.current() || !ztoStatusNetworkAllowed(force)) break;
-                    if (!back || !answerOwners.get(work[i].key)?.()) continue;
+                    if (!back || !answerOwners.get(entry.key)?.()) continue;
                     recorded++;
-                    if (back.returnedAt && back.closed !== true) removeReturnedZtoBarcodes([{ barcode: work[i].code, at: back.returnedAt,
+                    if (back.returnedAt && back.closed !== true) removeReturnedZtoBarcodes([{ barcode: entry.code, at: back.returnedAt,
                         misplaced: back.misplaced === true, sentOut: back.sentOut === true }], []);
                     continue;
                 }
-                const prior = getZtoPickupVerdict(work[i].code, work[i].candidate);
-                const probing = !work[i].open && prior?.closed === true;
-                const holdFalse = !work[i].open && !work[i].signed && prior?.closed === false;
+                const prior = getZtoPickupVerdict(entry.code, entry.candidate);
+                const probing = !entry.open && prior?.closed === true;
+                const holdFalse = !entry.open && !entry.signed && prior?.closed === false;
                 attempted++;
                 if (i >= barCount) queuePassed++;
-                ztoStatusAskedAt.set(work[i].key, Date.now());
-                const answer = await reads.get(work[i].key);
+                ztoStatusAskedAt.set(entry.key, Date.now());
+                const answer = await reads.get(entry.key);
                 if (!session.current() || !ztoStatusNetworkAllowed(force)) break;
-                if (!answer || !answerOwners.get(work[i].key)?.()) continue;
+                if (!answer || !answerOwners.get(entry.key)?.()) continue;
                 recorded++;
-                if (lookupApiIsPalm(cfg) && (answer.closed === true || probing)) ztoSignedTimeProbeAt.set(work[i].key, Date.now());
+                if (lookupApiIsPalm(cfg) && (answer.closed === true || probing)) ztoSignedTimeProbeAt.set(entry.key, Date.now());
                 if (probing && answer.closed !== true) continue;
                 if (holdFalse && typeof answer.closed !== 'boolean') {
-                    setZtoPickupVerdict(work[i].code, false);
+                    setZtoPickupVerdict(entry.code, false);
                     continue;
                 }
-                setZtoPickupVerdict(work[i].code, answer.closed, answer.signedAt);
-                if (answer.returnedAt && answer.closed !== true) removeReturnedZtoBarcodes([{ barcode: work[i].code, at: answer.returnedAt, misplaced: answer.misplaced === true,
-                    sentOut: answer.sentOut === true }], work[i].open ? dataToScan : []);
+                setZtoPickupVerdict(entry.code, answer.closed, answer.signedAt);
+                if (answer.returnedAt && answer.closed !== true) removeReturnedZtoBarcodes([{ barcode: entry.code, at: answer.returnedAt, misplaced: answer.misplaced === true,
+                    sentOut: answer.sentOut === true }], entry.open ? dataToScan : []);
                 if (typeof answer.closed === 'boolean') {
                     measured++;
-                    if (work[i].open && answer.closed === true) {
-                        if (await autoCloseBarcodeFromZto(work[i], dataToScan, undefined, answer.signedAt)) autoClosed++;
+                    if (entry.open && answer.closed === true) {
+                        if (await autoCloseBarcodeFromZto(entry, dataToScan, undefined, answer.signedAt)) autoClosed++;
                         if (!session.current()) return 0;
                     }
                     renderZtoSyncViews(dataToScan, trashToScan);

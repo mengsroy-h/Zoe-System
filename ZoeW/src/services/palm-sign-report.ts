@@ -1,7 +1,7 @@
 import { APP_VERSION } from '../core/version';
 import { quietFailure } from '../core/quiet';
 
-type PalmSignRefusal = { stage: 'dispatch' | 'receipt'; code?: unknown; reason?: unknown; status?: number; attempts?: number; queuedMs?: number };
+type PalmSignRefusal = { stage: 'dispatch' | 'receipt'; code?: unknown; reason?: unknown; status?: number; attempts?: number; queuedMs?: number | undefined };
 
 const CODE = /^[A-Z][A-Z0-9_]{0,63}$/;
 const REASON = /^[a-z][a-z0-9_-]{0,39}$/;

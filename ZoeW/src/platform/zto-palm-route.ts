@@ -146,7 +146,7 @@ export function ztoPalmEdgeTargetFor(edgeOrigin: string, target: string): string
     if (url.origin !== ZTO_PALM_NETLIFY_ORIGIN || url.username || url.password) return '';
     if (url.pathname !== PALM_FUNCTION_PATH && url.pathname !== PALM_FUNCTION_PATH + '/') return '';
     const palm = url.searchParams.getAll('palm');
-    if (palm.length !== 1 || PALM_VALUES.indexOf(palm[0]) === -1) return '';
+    if (palm.length !== 1 || PALM_VALUES.indexOf(palm[0] ?? '') === -1) return '';
     if (currentZtoPalmRoute() !== 'edge') return '';
     return edgeOrigin + ZTO_PALM_EDGE_PATH + url.search;
 }

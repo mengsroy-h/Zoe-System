@@ -164,7 +164,7 @@ function collectedTotalsOfDay(record) {
         const keys = Object.keys(set);
         let cod = 0;
         let dod = 0;
-        keys.forEach((key) => { cod += set[key].c; dod += set[key].d; });
+        Object.values(set).forEach((entry) => { cod += entry.c; dod += entry.d; });
         cod = roundMoney(cod);
         dod = roundMoney(dod);
         return { cod: cod, dod: dod, total: roundMoney(cod + dod), count: keys.length };
@@ -188,11 +188,10 @@ function barcodeEntriesOf(value) {
             return out;
         }
         if (value && typeof value === 'object') {
-            return Object.keys(value)
-                .filter((k) => /^\d+$/.test(k))
-                .sort((a, b) => Number(a) - Number(b))
-                .map((k) => ({ barcode: value[k], index: Number(k) }))
-                .filter((e) => e.barcode !== null && e.barcode !== undefined);
+            return Object.entries(value)
+                .filter(([k]) => /^\d+$/.test(k))
+                .sort(([a], [b]) => Number(a) - Number(b))
+                .flatMap(([k, barcode]) => (barcode === null || barcode === undefined ? [] : [{ barcode, index: Number(k) }]));
         }
         return [];
     }
@@ -202,7 +201,7 @@ function rawSnapshotToItemList(data, label) {
         const isRecord = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
         const records = Array.isArray(data)
             ? data.filter(isRecord)
-            : Object.keys(data).filter((key) => isRecord(data[key])).map((key) => { const v = data[key]; if (!v.id) v.id = key; return v; });
+            : Object.entries(data).flatMap(([key, v]) => { if (!isRecord(v)) return []; if (!v.id) v.id = key; return [v]; });
         const total = Array.isArray(data) ? data.filter((item) => item !== null && item !== undefined).length : Object.keys(data).length;
         if (records.length !== total && window.ZoeErrors) {
             ZoeErrors.capture(new Error('Skipped non-object records in snapshot'), { zone: 'data', context: 'rawSnapshotToItemList ' + (label || ''), skipped: total - records.length });

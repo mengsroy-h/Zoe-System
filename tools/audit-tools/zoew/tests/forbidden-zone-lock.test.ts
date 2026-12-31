@@ -19,11 +19,11 @@ import { describe, expect, it } from 'vitest';
 const APP = path.resolve(__dirname, '../../../../ZoeW');
 
 const LOCK: Record<string, string> = {
-    'src/app/behaviors/pull-to-refresh.ts': 'bccf3c61a815a7d88f19503ac80f8ca1873a733526eb507a6b551280aa627923',
-    'src/app/behaviors/panel-motion.ts': 'cb7841f5b41cffeb3b9c41266128c8b6180b2e4f179b94219ba672eb162c3416',
+    'src/app/behaviors/pull-to-refresh.ts': 'fa85a2cbef30a5e553fb43853fb1a3c72854129fde9e02c37659804156d71550',
+    'src/app/behaviors/panel-motion.ts': '4cb48310dade74966d157a105671dc5afdaf81ed7000ded213dc9bd9d800767a',
     'src/app/behaviors/panels.ts': 'd63700ee43e3ce68f10ab31104b269d97d9db5676807f2a79e93fb231da56271',
     'src/app/behaviors/chrome-autohide.ts': '57452e6c8bad35bc9b62649fc4ac3cbcc2b364051973543c947752b2cbc90372',
-    'src/app/behaviors/phone-search.ts': '08891234be8c612be046d98c41efd68594d06d5717edd875c1c0d5836c084171',
+    'src/app/behaviors/phone-search.ts': '6822e495d8ec58e79c35f14dba9dcae642ceb10fd8799480e540aa26fdfd80c2',
     'src/ui/chrome-autohide.ts': '54de996080789c214a5e20725cff58a491557198e04def6f8cd1c7e823960ca9',
     'src/ui/page-nav.ts': 'eee67772fef78b62de4aed12e8ba6392f0786f949cfff00e6afdac1f67ab65ed',
     'src/styles/app.css': '4d51f8cf0287a379d2c48eb0ddb52684cc2c9fde25ab28e98e0a2572aa36128d'

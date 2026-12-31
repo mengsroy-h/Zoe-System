@@ -57,5 +57,5 @@ export interface ZtoVerdict {
     at: number;
     signedAt?: number;
     signedAtExact?: boolean;
-    signedAtPending?: string | number;
+    signedAtPending?: string | number | undefined;
 }

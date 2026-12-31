@@ -4,7 +4,7 @@ export function healthRow(state: string, label: string, detail: string): HealthR
     const known = !!HEALTH_ICONS[state];
     return {
         state,
-        icon: HEALTH_ICONS[state] || HEALTH_ICONS.info,
+        icon: HEALTH_ICONS[state] || HEALTH_ICONS.info || '',
         cls: 'health-row health-' + (known ? state : 'info'),
         label,
         detail

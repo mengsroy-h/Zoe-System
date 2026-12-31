@@ -69,7 +69,7 @@ export async function findRestoreTargetId(itemToRestore: DeletedParcelRow) {
 }
 
 export function restoreRowWithout(item: ParcelRow, drop: (barcode: ParcelBarcode) => unknown): ParcelRow | null {
-    const next: ParcelRow & { barcodes?: ParcelBarcode[] } = cloneRestoreItem(item);
+    const next: ParcelRow & { barcodes?: ParcelBarcode[] | undefined } = cloneRestoreItem(item);
     next.barcodes = (Array.isArray(next.barcodes) ? next.barcodes : []).filter(b => b && !drop(b));
     delete next.restoreClaimId;
     delete next.restoreClaimToken;

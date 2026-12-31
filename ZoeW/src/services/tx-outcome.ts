@@ -95,8 +95,8 @@ export function txRestUrl(ref: { toString(): string } | null | undefined) {
         base = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(configured) ? configured : 'https://' + configured);
         const queryAt = configured.indexOf('?');
         if (queryAt >= 0) for (const segment of configured.slice(queryAt + 1).split('&')) {
-            const pair = segment.split('=');
-            if (pair.length === 2 && decodeURIComponent(pair[0]) === 'ns') namespace = decodeURIComponent(pair[1]);
+            const pair = segment.split('='), [name = '', value = ''] = pair;
+            if (pair.length === 2 && decodeURIComponent(name) === 'ns') namespace = decodeURIComponent(value);
         }
     } catch (e) {
         return '';
@@ -120,7 +120,7 @@ export async function txReadServerValue(restUrl: string, budgetMs = TX_OUTCOME_R
     if (remaining <= 0) throw new Error('Transaction outcome read timed out');
     const url = new URL(restUrl);
     url.searchParams.set('auth', String(token));
-    const out = await fetchWithTimeout(url.toString(), { cache: 'no-store', credentials: 'omit', signal },
+    const out = await fetchWithTimeout(url.toString(), { cache: 'no-store', credentials: 'omit', signal: signal ?? null },
         remaining, 'Transaction outcome read timed out',
         (res) => (res && res.ok ? res.json() : Promise.reject(new Error('HTTP ' + (res ? res.status : 0)))));
     return out.body === undefined ? null : out.body;
@@ -192,10 +192,10 @@ export function txPathKey(restUrl: string) {
 
 export function txResolvingBlockers(key: string): TxResolving[] {
     if (!key) return [];
-    const [path, ns] = key.split('|');
+    const [path = '', ns] = key.split('|');
     const out: TxResolving[] = [];
     txResolvingPaths.forEach((entry, other) => {
-        const [otherPath, otherNs] = other.split('|');
+        const [otherPath = '', otherNs] = other.split('|');
         if (ns !== otherNs) return;
         if (otherPath === path || otherPath.startsWith(path + '/') || path.startsWith(otherPath + '/')) entry.forEach((e) => out.push(e));
     });
@@ -261,8 +261,9 @@ export function txDailyDayOf(ref: unknown) {
         keys.unshift(String(key));
         node = node.parent as typeof node;
     }
-    if (keys.length < 2 || !TX_DAILY_WINDOW_ROOTS.has(keys[0])) return '';
-    return /^\d{4}-\d{2}-\d{2}$/.test(keys[1]) ? keys[1] : '';
+    const [root = '', day = ''] = keys;
+    if (keys.length < 2 || !TX_DAILY_WINDOW_ROOTS.has(root)) return '';
+    return /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : '';
 }
 
 function txHoldDailyDay(sdk: BackendSdk, ref: BackendReference, day = txDailyDayOf(ref)) {
@@ -330,9 +331,10 @@ export function runTransactionResolved(sdk: BackendSdk, ref: BackendReference, u
 function runTransactionLoaded(sdk: BackendSdk, ref: BackendReference, updater: BackendUpdater, options?: TxOptions): Promise<BackendTransactionResult> {
     const pathKey = txPathKey(txRestUrl(ref));
     const blockers = txResolvingBlockers(pathKey);
-    if (blockers.length) {
+    const [blocker] = blockers;
+    if (blocker) {
         const waited: Promise<BackendTransactionResult> = Promise.all(blockers.map((b) => b.released)).then(() => runTransactionResolved(sdk, ref, updater, options));
-        txDisconnectResolving.set(waited, blockers[0].error);
+        txDisconnectResolving.set(waited, blocker.error);
         waited.then(() => txDisconnectResolving.delete(waited), () => txDisconnectResolving.delete(waited));
         return waited;
     }

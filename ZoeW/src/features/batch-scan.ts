@@ -143,6 +143,7 @@ function pumpBatchScan() {
     while (run.index < run.queue.length) {
         const code = run.queue[run.index];
         run.index++;
+        if (code === undefined) continue;
         if (!run.scanner && isBarcodeAlreadyUsed(code)) { run.existing++; continue; }
         run.current = code;
         renderBatchScanStatus();

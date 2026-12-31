@@ -72,7 +72,7 @@ export function lookupApiIsAppsScript(cfg: MaybeLookupConfig) {
         host = new URL(raw).hostname;
     } catch (e) {
         const m = raw.match(/^https?:\/\/([^/?#]+)/i);
-        host = m ? m[1] : '';
+        host = m?.[1] ?? '';
     }
     return /(^|\.)script\.google\.com$/i.test(host) || /(^|\.)script\.googleusercontent\.com$/i.test(host);
 }

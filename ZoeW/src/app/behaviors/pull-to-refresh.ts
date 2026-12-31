@@ -299,6 +299,7 @@ export function setupIOSPullToRefresh() {
             return;
         }
         const touch = e.touches[0];
+        if (!touch) return;
         beginIOSTouch(touch);
         touchId = touch.identifier;
         startY = touch.clientY;

@@ -706,6 +706,7 @@ export async function deleteSingleItem(id: string, opts?: DeletionOptions): Prom
     const finalNote = trashEntryIsFinal(getManualZtoTrashMode(), dataState.scanHistory[index]) ? TRASH_FINAL_CONFIRM_NOTE : '';
     if (!(opts && opts.confirmed)) {
         const item = dataState.scanHistory[index];
+        if (!item) return 'missing';
         const codes = rowCodes(item);
         const askedRowHolds = () => {
             const row = dataState.scanHistory.find(i => i.id === id);

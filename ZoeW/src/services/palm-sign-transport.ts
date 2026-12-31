@@ -106,7 +106,7 @@ export function endpoint(cfg: LookupConfig, action: string) {
     return target.href;
 }
 
-type PalmSignRequest = { barcode: string; stage: string; confirmationToken?: string; [key: string]: unknown };
+type PalmSignRequest = { barcode: string; stage: string; confirmationToken?: string | undefined; [key: string]: unknown };
 type PalmSignWarning = { code?: unknown; uncertain?: unknown; barcode?: unknown; stage?: unknown; message?: unknown; confirmationToken?: unknown };
 type PalmSignReply = { res: { status: number }; body?: PalmSignWarning | null };
 type PalmPhotoProof = { protocol?: unknown; verified?: unknown; barcode?: unknown; requestId?: unknown; originalSHA256?: unknown };

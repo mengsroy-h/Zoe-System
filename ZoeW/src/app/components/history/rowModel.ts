@@ -41,9 +41,10 @@ export function buildHistoryRowModel(item: ParcelRow, rowNum: number, isOld: boo
 
     const barcodes = Array.isArray(item.barcodes) ? item.barcodes : [];
     const uniqueLockers = [...new Set(barcodes.map((b) => b.locker || 'N/A').filter((l) => l && l !== 'N/A'))];
+    const [onlyLocker] = uniqueLockers;
     let lockerLoc: string;
     if (uniqueLockers.length > 1) lockerLoc = `${uniqueLockers.join(', ')} (${uniqueLockers.length} កន្លែង)`;
-    else if (uniqueLockers.length === 1) lockerLoc = uniqueLockers[0];
+    else if (onlyLocker !== undefined) lockerLoc = onlyLocker;
     else lockerLoc = item.locker || 'N/A';
 
     const hasPhone = item.phone !== 'គ្មានលេខ';

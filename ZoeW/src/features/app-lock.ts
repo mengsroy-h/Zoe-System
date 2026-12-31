@@ -54,7 +54,7 @@ export function clearAppUnlockedForSession() {
 function appLockAbsenceNeedsPin() {
     const mark = safeStoreGet(appSessionStore, APP_LOCK_AWAY_KEY);
     if (!mark || !appLockIsEnabled()) return false;
-    const [leftAt, allowed] = mark.split(':').map(Number);
+    const [leftAt, allowed = NaN] = mark.split(':').map(Number);
     return !(elapsedSince(leftAt) < allowed);
 }
 

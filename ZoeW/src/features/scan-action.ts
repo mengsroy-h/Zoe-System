@@ -25,7 +25,7 @@ import { rejectScanAndRefocus } from '../ui/modal-stack';
 import { showToast } from '../ui/toast';
 import { currentScanSource, sheetLookupConnected, ztoLookupConnected } from './data-source';
 import { getLookupApiConfig } from '../services/lookup-mode';
-import type { CaughtFailure } from '../services/backend-types';
+import type { BackendScanCommitItemResult, BackendScanCommitResult, CaughtFailure } from '../services/backend-types';
 import { SCAN_MONEY_MAX } from '../domain/parcel-number';
 import { warmZtoLookupProxyNow } from '../core/app-calls';
 import type { ScanConfirmationOutcome, ScanReport, ManualScanFill } from '../core/scan-report';
@@ -53,6 +53,10 @@ type ServerSave = {
 
 export const SCAN_COMMIT_NOT_STARTED = new Set(['busy', 'held', 'failed', 'duplicate_in_batch']);
 
+export function scanVerdictAt(answer: BackendScanCommitResult, index: number): BackendScanCommitItemResult {
+    return answer.results[index] ?? { opId: null, status: 'in_progress' };
+}
+
 type ServerScanOutcome = 'saved' | 'taken' | 'refused' | 'held' | 'pending' | null;
 
 async function commitScanOnServer(handle: PendingScanHandle, phone: string, locker: string, closedAt: number, current: () => boolean): Promise<ServerScanOutcome> {
@@ -65,7 +69,7 @@ async function commitScanOnServer(handle: PendingScanHandle, phone: string, lock
         return 'pending';
     }
     if (!out) return null;
-    const result = out.results[0];
+    const result = scanVerdictAt(out, 0);
     if (!pendingScanIsCurrent(handle)) return 'pending';
     if (result.status === 'applied' || result.status === 'replayed') {
         finishPendingScan(handle, 'saved-and-ledger-confirmed');

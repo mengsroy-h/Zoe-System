@@ -26,16 +26,16 @@ const BACKEND_CHUNK_RE = /^\.\/assets\/supabase-backend-[^/]+\.js$/;
 
 function readAppVersion(): string {
     const src = readFileSync(path.join(ROOT, 'src/core/version.ts'), 'utf8');
-    const m = src.match(/APP_VERSION\s*=\s*'([^']+)'/);
-    if (!m) throw new Error('APP_VERSION not found in src/core/version.ts');
-    return m[1];
+    const version = src.match(/APP_VERSION\s*=\s*'([^']+)'/)?.[1];
+    if (!version) throw new Error('APP_VERSION not found in src/core/version.ts');
+    return version;
 }
 
 function readCacheVersion(): string {
     const src = readFileSync(path.join(ROOT, 'src/sw/cache-version.ts'), 'utf8');
-    const m = src.match(/CACHE_VERSION\s*=\s*'([^']+)'/);
-    if (!m) throw new Error('CACHE_VERSION not found in src/core/version.ts');
-    return m[1];
+    const version = src.match(/CACHE_VERSION\s*=\s*'([^']+)'/)?.[1];
+    if (!version) throw new Error('CACHE_VERSION not found in src/core/version.ts');
+    return version;
 }
 
 function walk(dir: string, base = dir): string[] {
@@ -101,8 +101,10 @@ function serviceWorkerPlugin(): Plugin {
                     __BACKEND_SHELL__: JSON.stringify(backend)
                 }
             });
+            const [bundle] = result.outputFiles;
+            if (!bundle) throw new Error('Service Worker bundle is empty');
             mkdirSync(dist, { recursive: true });
-            writeFileSync(path.join(dist, 'sw.js'), result.outputFiles[0].text);
+            writeFileSync(path.join(dist, 'sw.js'), bundle.text);
 
             const manifestPath = path.join(dist, 'manifest.json');
             const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
@@ -136,7 +138,7 @@ function auditRebindPlugin(): Plugin {
         name: 'zoew-audit-rebind',
         enforce: 'pre',
         transform(code, id) {
-            if (!AUDIT_REBIND_RE.test(id.split('?')[0])) return null;
+            if (!AUDIT_REBIND_RE.test(id.split('?')[0] ?? '')) return null;
             const names = [...code.matchAll(/^export (?:async )?function\s*\*?\s*([A-Za-z_$][\w$]*)/gm)].map((m) => m[1]);
             if (!names.length) return null;
             const cases = names.map((n) => `        case ${JSON.stringify(n)}: ${n} = value; return true;`).join('\n');
@@ -155,7 +157,7 @@ function auditEagerScreensPlugin(): Plugin {
         name: 'zoew-audit-eager-screens',
         enforce: 'pre',
         transform(code, id) {
-            if (!LATER_SCREENS_RE.test(id.split('?')[0])) return null;
+            if (!LATER_SCREENS_RE.test(id.split('?')[0] ?? '')) return null;
             const screens = [...code.matchAll(/^export const (\w+) = lazyScreen\('\w+', \(\) => import\('([^']+)'\)\);$/gm)];
             if (!screens.length) throw new Error('later-screens.ts: no lazyScreen found');
             const imports = screens.map(([, , from], i) => `import * as eager${i} from '${from}';`).join('\n');

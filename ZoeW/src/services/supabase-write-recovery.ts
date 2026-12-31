@@ -17,7 +17,7 @@ import { failureOf } from '../core/check';
 type RecoveryIntent = WriteJournalIntent;
 type RecoveryRow = WriteJournalRow;
 type RetiredWrite = { owner: string; ops: SbOp[]; context: string };
-type RecoveryHooks = { onWriteRecovery?: (report: { blocked: number; retired?: RetiredWrite[] }) => void; onListenerError: (error: unknown) => void };
+type RecoveryHooks = { onWriteRecovery?: ((report: { blocked: number; retired?: RetiredWrite[] | undefined }) => void) | undefined; onListenerError: (error: unknown) => void };
 
 export function createRecoveryState(hooks: RecoveryHooks) {
     const followUpOwners = new Map<string, () => boolean>();

@@ -202,7 +202,8 @@ export function panelMayYieldToPTR(identifier: number | null) {
 export function touchByIdentifier(list: TouchList | null, identifier: number | null) {
     if (!list || identifier === null) return null;
     for (let i = 0; i < list.length; i++) {
-        if (list[i].identifier === identifier) return list[i];
+        const touch = list[i];
+        if (touch && touch.identifier === identifier) return touch;
     }
     return null;
 }
@@ -281,10 +282,11 @@ export function bindPanelSwipe(config: PanelSwipeConfig) {
         scrollerTouchId = null;
         scrollerLastDiffY = 0;
         scrollerLastDiffX = 0;
-        if (e.touches.length !== 1) return;
-        scrollerTouchId = e.touches[0].identifier;
-        scrollerStartY = e.touches[0].clientY;
-        scrollerStartX = e.touches[0].clientX;
+        const touch = e.touches[0];
+        if (e.touches.length !== 1 || !touch) return;
+        scrollerTouchId = touch.identifier;
+        scrollerStartY = touch.clientY;
+        scrollerStartX = touch.clientX;
     };
     const scrollerTouchMove = (e: TouchEvent) => {
         if (e.touches.length !== 1 || window.innerWidth >= 992) {
@@ -351,10 +353,11 @@ export function bindPanelSwipe(config: PanelSwipeConfig) {
     mainSection.addEventListener('touchstart', (e) => {
         pendingAction = '';
         mainTouchId = null;
-        if (window.innerWidth >= 992 || e.touches.length !== 1) { isDragging = false; return; }
-        mainTouchId = e.touches[0].identifier;
-        startY = e.touches[0].clientY;
-        startX = e.touches[0].clientX;
+        const touch = e.touches[0];
+        if (window.innerWidth >= 992 || e.touches.length !== 1 || !touch) { isDragging = false; return; }
+        mainTouchId = touch.identifier;
+        startY = touch.clientY;
+        startX = touch.clientX;
         isDragging = true;
     }, { passive: true });
 

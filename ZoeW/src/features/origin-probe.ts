@@ -252,7 +252,7 @@ export async function pumpOriginProbes() {
                         state.tries.set(next.key, { n: (prior ? prior.n : 0) + 1, at: Date.now() });
                         trimOldest(state.tries);
                     }
-                    for (let i = 0; i < state.queue.length; i++) state.queued.delete(state.queue[i].key);
+                    for (const { key } of state.queue) state.queued.delete(key);
                     state.queue = [];
                     continue;
                 }

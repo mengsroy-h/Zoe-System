@@ -305,7 +305,7 @@ function readTiffExif(view: DataView, start: number, end: number, out: PalmSignE
 export function palmSignExifShot(exif: PalmSignExif) {
     const m = /^(\d{4}):(\d{2}):(\d{2}) (\d{2}):(\d{2}):(\d{2})$/.exec(exif && typeof exif.time === 'string' ? exif.time : '');
     if (!m) return { lines: [], at: 0 };
-    const [year, month, day, hour, minute, second] = m.slice(1).map(Number);
+    const [year = NaN, month = NaN, day = NaN, hour = NaN, minute = NaN, second = NaN] = m.slice(1).map(Number);
     if (year < 2000 || year > 2100 || month < 1 || month > 12 || day < 1 || day > 31 || hour > 23 || minute > 59 || second > 59) return { lines: [], at: 0 };
     if (day > new Date(Date.UTC(year, month, 0)).getUTCDate()) return { lines: [], at: 0 };
     const fix = isFinite(exif.lat) && isFinite(exif.lng) ? { lat: exif.lat, lng: exif.lng, at: 0 } : null;
@@ -429,9 +429,10 @@ export async function palmSignDecodeImage(img: HTMLImageElement, match: PalmSign
     if (!photoCanvas) throw new Error('canvas');
     let code = '';
     try { code = await nativeCode(photoCanvas, PALM_SIGN_IMAGE_TIMEOUT_MS, match); } catch (e) { quietFailure('palm-sign-camera', e); }
+    const [firstDim = 0] = PALM_SIGN_IMAGE_DIMS;
     for (const dim of PALM_SIGN_IMAGE_DIMS) {
         if (code && match(code)) break;
-        if (dim !== PALM_SIGN_IMAGE_DIMS[0] && Math.max(width, height) <= PALM_SIGN_IMAGE_DIMS[0]) break;
+        if (dim !== firstDim && Math.max(width, height) <= firstDim) break;
         const canvas = drawScaled(img, width, height, dim);
         if (!canvas) break;
         try { code = await readCode(canvas, true, match, PALM_SIGN_IMAGE_TIMEOUT_MS) || code; } catch (e) { quietFailure('palm-sign-camera', e); }

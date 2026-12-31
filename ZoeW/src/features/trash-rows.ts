@@ -128,6 +128,7 @@ export function buildTrashSummaryModel(groups: TrashGroup[], query: string, filt
 export function buildTrashRowModel(group: TrashGroup, expandedKeys: ReadonlySet<string>): TrashRowModel {
     const meta = TRASH_REASON_META[group.reason] || TRASH_REASON_META.delete;
     const expanded = expandedKeys.has(group.key);
+    const only = group.items.length === 1 ? group.items[0] : undefined;
     const whenText = [group.scanDate, group.time].filter(Boolean).join(' ') || 'មិនស្គាល់ពេល';
     return {
         key: group.key,
@@ -141,11 +142,11 @@ export function buildTrashRowModel(group: TrashGroup, expandedKeys: ReadonlySet<
         count: group.count,
         total: group.total,
         riel: Math.round(group.total * dataState.exchangeRateRiel),
-        singleId: group.items.length === 1 ? group.items[0].id ?? null : null,
-        singleBlock: group.items.length === 1 ? trashRestoreBlockOf(group.items[0]) : '',
-        singleExplain: group.items.length === 1 ? restoreExplanation(group.items[0]) : '',
-        singleHalf: group.items.length === 1 && trashRestoreHalf(group.items[0]),
-        singleBusy: group.items.length === 1 && trashRowBusy(group.items[0].id),
+        singleId: only?.id ?? null,
+        singleBlock: only ? trashRestoreBlockOf(only) : '',
+        singleExplain: only ? restoreExplanation(only) : '',
+        singleHalf: !!only && trashRestoreHalf(only),
+        singleBusy: !!only && trashRowBusy(only.id),
         expanded,
         groupHalf: group.items.length > 1 && group.items.some(trashRestoreHalf),
         itemCount: group.items.length,

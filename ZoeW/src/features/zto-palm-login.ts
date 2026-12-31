@@ -303,7 +303,7 @@ export async function connectSharedZtoPalm() {
             viewState.palmLoginStatus = ZTO_BRANCH_UNSET_TEXT + '។' + (reason ? ' (' + reason + ')' : '');
             return;
         }
-        if (body.otherBranch) { viewState.palmLoginStatus = PALM_LOGIN_MESSAGES.ZTO_OTHER_BRANCH; return; }
+        if (body.otherBranch) { viewState.palmLoginStatus = PALM_LOGIN_MESSAGES.ZTO_OTHER_BRANCH ?? ''; return; }
         if (body.branchUnknown) {
             viewState.palmLoginStatus = 'សោភ្ជាប់នេះមាន Login ZTO ច្រើនសាខា ហើយ Server មិនស្គាល់សាខារបស់គណនី ZoeW នេះ — សូម Login ZTO ដោយគណនីរបស់សាខានេះ។';
             return;

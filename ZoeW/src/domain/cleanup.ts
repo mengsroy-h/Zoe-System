@@ -132,7 +132,7 @@ export function scheduleCleanupSweepContinuation() {
     }, CLEANUP_SWEEP_YIELD_MS);
 }
 
-type CleanupMove = { trashItem: ClaimedTrash; revenue: { scanDate: string; cod?: number; dod?: number; count: number } | null };
+type CleanupMove = { trashItem: ClaimedTrash; revenue: { scanDate: string; cod?: number | undefined; dod?: number | undefined; count: number } | null };
 
 function cleanupMoveOf(id: string, reason: string, claimedWhole: ClaimedParcel | null, claimedPartial: ClaimedParcel | null, preparedEntry: CleanupJournalEntry | null, cleanupMode: string): CleanupMove {
     let trashItem: ClaimedTrash;
@@ -146,7 +146,7 @@ function cleanupMoveOf(id: string, reason: string, claimedWhole: ClaimedParcel |
             isDeducted: false, isFromDeletion: false }));
         trashItem.count = trashItem.barcodes.length;
         recalcItemMoneyFromBarcodes(trashItem);
-        trashItem.barcode = trashItem.barcodes[0].code;
+        trashItem.barcode = trashItem.barcodes[0]?.code;
         trashItem.deletedAt = getServerNow();
         if (partialIsPickup) {
             trashItem.isClosed = true;
@@ -257,7 +257,7 @@ export async function claimAndCleanupItem(id: string, reason: string, opts?: Cle
                 const updated = { ...currentItem, barcodes: stillActive };
                 updated.count = stillActive.length;
                 recalcItemMoneyFromBarcodes(updated);
-                updated.barcode = stillActive[0].code;
+                updated.barcode = stillActive[0]?.code;
                 return settleRowCloseState(updated, getServerNow);
             }
 
@@ -277,7 +277,7 @@ export async function claimAndCleanupItem(id: string, reason: string, opts?: Cle
                 const updated = { ...currentItem, barcodes: keptBarcodes };
                 updated.count = keptBarcodes.length;
                 recalcItemMoneyFromBarcodes(updated);
-                updated.barcode = keptBarcodes[0].code;
+                updated.barcode = keptBarcodes[0]?.code;
                 return settleRowCloseState(updated, getServerNow);
             }
 

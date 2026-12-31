@@ -3,7 +3,7 @@ import { TERMS_ACCEPT_KEY } from './storage-keys';
 
 export const TERMS_VERSION = 2;
 
-export const TERMS_VERSION_LABEL = String(TERMS_VERSION).replace(/\d/g, (d) => '០១២៣៤៥៦៧៨៩'[Number(d)]);
+export const TERMS_VERSION_LABEL = String(TERMS_VERSION).replace(/\d/g, (d) => '០១២៣៤៥៦៧៨៩'.charAt(Number(d)));
 
 export const TERMS_EFFECTIVE_DATE = '២៧ ធ្នូ ២០២៦';
 

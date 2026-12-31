@@ -57,7 +57,7 @@ export interface BackendAuth {
 
 export interface BackendTransport {
     rpc(name: string, args: Record<string, unknown>, timeoutMs?: number,
-        options?: { observational?: boolean; current?: () => boolean; deadline?: number; signal?: AbortSignal }): Promise<unknown>;
+        options?: { observational?: boolean; current?: () => boolean; deadline?: number; signal?: AbortSignal | undefined }): Promise<unknown>;
 }
 
 export interface BackendEvidenceAuth {
@@ -90,7 +90,7 @@ export type BackendUpdater = ((current: unknown) => unknown) & {
 export type BackendUpdateProof = { token: string; before: Array<{ path: string; ops: Record<string, number> }> };
 
 export interface BackendResetOwner {
-    tenant?: string | null;
+    tenant?: string | null | undefined;
     actorUid?: string;
     sessionCurrent?: () => boolean;
     tokenRealm?: () => Promise<string | null>;
@@ -100,7 +100,7 @@ export type LiveBackend = { fb: BackendSdk; db: BackendDatabase; auth: BackendAu
 
 export interface BackendRecoveryNote {
     blocked: number;
-    retired?: Array<{ owner: string; ops: unknown[] }>;
+    retired?: Array<{ owner: string; ops: unknown[] }> | undefined;
 }
 
 export interface BackendRecoveryState {
@@ -142,7 +142,7 @@ export interface BackendQuery<T = unknown> {
 export interface BackendSnapshot<T = unknown> {
     readonly key: string | null;
     readonly ref: BackendReference<T> | null;
-    readonly serverClockSample?: ZoeServerTimeSample | null;
+    readonly serverClockSample?: ZoeServerTimeSample | null | undefined;
     val(): T | null;
     exists(): boolean;
     child(path: string): BackendSnapshot;

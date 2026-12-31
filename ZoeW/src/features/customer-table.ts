@@ -205,8 +205,7 @@ export function findCustomerDataTableRow(barcode: unknown): CustomerRow | null {
     if (!lookupState.customerDataTableRows || !barcode) return null;
     if (!customerTableIsTrusted()) return null;
     const target = String(barcode).trim().toUpperCase();
-    for (let i = 0; i < lookupState.customerDataTableRows.length; i++) {
-        const r = lookupState.customerDataTableRows[i];
+    for (const r of lookupState.customerDataTableRows) {
         if (String(r.barcode || '').trim().toUpperCase() === target) return r;
     }
     return null;
@@ -253,8 +252,7 @@ export function seedCustomerTableFromImport(rows: unknown, mode: string, rowsAft
     const baseComplete = hadTable && !lookupState.customerTableIsPartial;
     const merged: CustomerRow[] = [];
     const index = Object.create(null);
-    for (let i = 0; i < base.length; i++) {
-        const row = base[i];
+    for (const row of base) {
         const key = String((row && row.barcode) || '').trim().toUpperCase();
         if (!key || index[key] !== undefined) continue;
         index[key] = merged.length;
@@ -262,12 +260,11 @@ export function seedCustomerTableFromImport(rows: unknown, mode: string, rowsAft
     }
     const added = Object.create(null);
     let addedCount = 0;
-    for (let j = 0; j < records.length; j++) {
-        const record = records[j];
+    for (const record of records) {
         const key = record.barcode.toUpperCase();
-        if (index[key] !== undefined) {
+        const current: CustomerRow | undefined = merged[index[key]];
+        if (current) {
             if (mode === 'newOnly') continue;
-            const current: CustomerRow = merged[index[key]];
             merged[index[key]] = keep ? {
                 barcode: current.barcode,
                 dod: keep.dod ? current.dod : record.dod,

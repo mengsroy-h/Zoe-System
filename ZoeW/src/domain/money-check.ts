@@ -10,7 +10,7 @@ import { roundMoney } from '../core/money';
 
 export type MoneyDays = Partial<Record<string, LedgerBucketView>>;
 export type MoneyViews = { days: MoneyDays; history: readonly ParcelRow[]; trash: readonly DeletedParcelRow[] };
-export type MoneyParcel = { code: string; cod: number; dod: number; src?: unknown; trashId?: string; flagged: boolean; landed: boolean };
+export type MoneyParcel = { code: string; cod: number; dod: number; src?: unknown; trashId?: string | undefined; flagged: boolean; landed: boolean };
 export type MoneyScan = { parcel: MoneyParcel; scan: { cod?: unknown; dod?: unknown } | null };
 export type MoneyCause = 'added-twice' | 'never-added' | 'not-deducted' | 'deducted-twice' | 'price' | 'unknown';
 export type MoneyBook = { sum: LedgerDelta; held: boolean; parcels: MoneyParcel[] };

@@ -162,7 +162,7 @@ export function settleIOSSearchPullDown(): void {
     const releaseSnap = beginPanelGlideSnapPause(IOS_SEARCH_PULLDOWN_SNAP_PAUSE_MS);
     if (pages.scrollTop > 0) {
         setElementScrollTop(pages, 0);
-        gliders.forEach((el, i) => panelGlideFrom(el, tops[i], PANEL_SEARCH_GLIDE));
+        gliders.forEach((el, i) => panelGlideFrom(el, tops[i] ?? NaN, PANEL_SEARCH_GLIDE));
     }
     releaseSnap();
     pullDownSettleTimer = setTimeout(restIOSSearchPullDown, IOS_SEARCH_PULLDOWN_SETTLE_MS);
@@ -182,6 +182,7 @@ export function noteIOSKeyboardTouchStart(e: TouchEvent): void {
     if (pullDownSettleTimer !== null && uiState.panelGliding) endPanelGlideSnapPause();
     if (!e.touches || e.touches.length !== 1 || !iosKeyboardPanLocked()) return;
     const t = e.touches[0];
+    if (!t) return;
     keyboardPan = { id: t.identifier, x: t.clientX, y: t.clientY, block: null };
 }
 
@@ -232,7 +233,8 @@ export function listenIOSKeyboard(scope: LifecycleScope): void {
 function touchById(list: ArrayLike<Touch> | null | undefined, id: number): Touch | null {
     if (!list) return null;
     for (let i = 0; i < list.length; i++) {
-        if (list[i] && list[i].identifier === id) return list[i];
+        const touch = list[i];
+        if (touch && touch.identifier === id) return touch;
     }
     return null;
 }
@@ -264,6 +266,7 @@ export function noteIOSSearchTouchStart(e: TouchEvent): void {
     const field = searchTapField(e.target);
     if (!e.touches || e.touches.length !== 1 || !field || (!ios && field === 'searchPhoneInput')) return;
     const t = e.touches[0];
+    if (!t) return;
     searchTap = { id: t.identifier, x: t.clientX, y: t.clientY, at: e.timeStamp, field };
 }
 

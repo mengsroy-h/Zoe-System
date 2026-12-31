@@ -126,7 +126,10 @@ export async function purgeTrashWithRegistry(source: PurgeSource, isCurrent = ()
                 ? Object.fromEntries(consumed.members.map((member, index) => [String(index), member]).filter(([, member]) => member !== null && member !== undefined))
                 : consumed.members;
             if (!members || Object.keys(members).length !== expected.entries.length) return false;
-            const found = await Promise.all(expected.entries.map(entry => members[entry.slot] ? read<RegistryPurgeReceipt>(REGISTRY_RELEASES_ROOT + '/' + members[entry.slot].id) : null));
+            const found = await Promise.all(expected.entries.map(entry => {
+                const member = members[entry.slot];
+                return member ? read<RegistryPurgeReceipt>(REGISTRY_RELEASES_ROOT + '/' + member.id) : null;
+            }));
             return current() && expected.entries.every((entry, index) => {
                 const member = members[entry.slot], receipt = found[index];
                 return !!member && !!receipt && receipt.id === member.id && (!entry.scanIntent || member.id === entry.scanIntent)
@@ -181,7 +184,10 @@ export async function purgeTrashWithRegistry(source: PurgeSource, isCurrent = ()
         if (!current()) return false;
         if (prior !== 'empty') return prior === 'done';
         const owners = await Promise.all(basis.entries.map(entry => read('zoew_barcode_registry/' + entry.registryKey)));
-        if (!current() || owners.some((value, index) => basis.entries[index].scanIntent ? !scanRegistryOwned(value, operations.get(basis.entries[index].scanIntent) as ScanOperation) : value !== true && value !== null && value !== undefined)) return false;
+        if (!current() || basis.entries.some((entry, index) => {
+            const value = owners[index];
+            return entry.scanIntent ? !scanRegistryOwned(value, operations.get(entry.scanIntent) as ScanOperation) : value !== true && value !== null && value !== undefined;
+        })) return false;
         const [[history, trash], latest] = await Promise.all([rowsHoldingBarcodes(owner.sdk, owner.db, basis.entries.map(entry => entry.code), read), read<DeletedParcelRow>(TRASH_ROOT + '/' + sourceId)]);
         const wanted = new Set(basis.entries.map(entry => entry.registryKey));
         const looked = new Set(basis.entries.map(entry => entry.code));

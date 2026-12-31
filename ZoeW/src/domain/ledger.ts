@@ -24,7 +24,7 @@ type LedgerServerReply = LedgerServerDelta | null | undefined;
 export interface LedgerRevenueApplied {
     isCurrent?: () => boolean;
     scanDate?: string;
-    manualAt?: number;
+    manualAt?: number | undefined;
     daily?: LedgerDelta;
     monthly?: LedgerDelta;
     dailyServer?: Promise<LedgerServerReply>;
@@ -180,10 +180,10 @@ export function ledgerOpRingOf(record: LedgerOpsView): LedgerRing {
 export function ledgerOpRing(record: LedgerOpsView, op: string): LedgerRing {
     const ring = ledgerOpRingOf(record);
     const keys = Object.keys(ring);
-    let top = keys.reduce((max, key) => Math.max(max, ring[key]), 0);
+    let top = Object.values(ring).reduce((max, at) => Math.max(max, at), 0);
     if (!keys.length && record && typeof record === 'object') top = 1;
     ring[op] = top + 1;
-    Object.keys(ring).sort((a, b) => ring[b] - ring[a]).slice(LEDGER_OP_RING_MAX).forEach((key) => { delete ring[key]; });
+    Object.entries(ring).sort(([, a], [, b]) => b - a).slice(LEDGER_OP_RING_MAX).forEach(([key]) => { delete ring[key]; });
     return ring;
 }
 
@@ -276,9 +276,9 @@ export function ledgerJournalWitness(value: unknown, prior: unknown, intent: Led
 }
 
 export function ledgerJournalSuperseded(value: unknown, sent: unknown, intent: LedgerJournalIntent) {
-    const mine = ledgerOpRing(ledgerJournalRecord(sent, intent), intent.token)[intent.token];
+    const mine = ledgerOpRing(ledgerJournalRecord(sent, intent), intent.token)[intent.token] ?? Infinity;
     const ring = ledgerOpRingOf(ledgerJournalRecord(value, intent));
-    return Object.keys(ring).filter((key) => ring[key] > mine).length >= LEDGER_OP_RING_MAX;
+    return Object.values(ring).filter((at) => at > mine).length >= LEDGER_OP_RING_MAX;
 }
 
 export function ledgerMonthSide(intent: LedgerJournalIntent): LedgerJournalIntent {

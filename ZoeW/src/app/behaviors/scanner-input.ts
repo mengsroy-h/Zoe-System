@@ -147,12 +147,12 @@ function tellCutScan(run: ScanBurst): void {
 }
 
 export function usLayoutChar(code: string, shift: boolean, caps = false): string {
-    const letter = /^Key([A-Z])$/.exec(code);
-    if (letter) return shift !== caps ? letter[1] : letter[1].toLowerCase();
-    const digit = /^Digit([0-9])$/.exec(code);
-    if (digit) return shift ? US_SHIFTED_DIGITS.charAt(Number(digit[1])) : digit[1];
-    const pad = /^Numpad([0-9])$/.exec(code);
-    if (pad) return pad[1];
+    const letter = /^Key([A-Z])$/.exec(code)?.[1];
+    if (letter) return shift !== caps ? letter : letter.toLowerCase();
+    const digit = /^Digit([0-9])$/.exec(code)?.[1];
+    if (digit) return shift ? US_SHIFTED_DIGITS.charAt(Number(digit)) : digit;
+    const pad = /^Numpad([0-9])$/.exec(code)?.[1];
+    if (pad) return pad;
     const pair = Object.prototype.hasOwnProperty.call(US_PUNCTUATION, code) ? US_PUNCTUATION[code] : '';
     return pair ? pair.charAt(shift ? 1 : 0) : '';
 }

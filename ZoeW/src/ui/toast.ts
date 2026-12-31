@@ -15,7 +15,7 @@ function toastItem(ref: ToastRef): ToastView | null {
     if (ref === null || ref === undefined) return null;
     const id = typeof ref === 'object' ? ref.id : ref;
     const list = uiState.toasts;
-    for (let i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+    for (const toast of list) if (toast.id === id) return toast;
     return null;
 }
 
@@ -73,7 +73,9 @@ export function expireLiveToast(toast: ToastView) {
 
 export const TOAST_CLASSES = { info: 'toast-info', success: 'toast-success', warn: 'toast-warn', error: 'toast-error' };
 
-export const TOAST_KIND_MARKS: [ToastKind, string[]][] = [
+type ToastKindMarks = [ToastKind, string[]];
+
+export const TOAST_KIND_MARKS: ToastKindMarks[] = [
     ['error', ['❌', '⛔', '🚫']],
     ['warn', ['⚠️', '⏱️']],
     ['success', ['✅', '🎉', '🔓']]
@@ -82,9 +84,9 @@ export const TOAST_KIND_MARKS: [ToastKind, string[]][] = [
 export function toastKindOf(msg: unknown): ToastKind {
     const text = String(msg === null || msg === undefined ? '' : msg).trim();
     for (let i = 0; i < TOAST_KIND_MARKS.length; i++) {
-        const marks = TOAST_KIND_MARKS[i][1];
+        const marks = (TOAST_KIND_MARKS[i] as ToastKindMarks)[1];
         for (let j = 0; j < marks.length; j++) {
-            if (text.indexOf(marks[j]) === 0) return TOAST_KIND_MARKS[i][0];
+            if (text.indexOf(marks[j] as string) === 0) return (TOAST_KIND_MARKS[i] as ToastKindMarks)[0];
         }
     }
     return 'info';
@@ -132,9 +134,9 @@ export function releaseHeldToasts(refresh = true) {
     const held = Array.from(heldToastDelays.entries());
     heldToastDelays.clear();
     if (refresh) refreshLiveToasts();
-    for (let i = 0; i < held.length; i++) {
-        if (toastTimers.has(held[i][0]) || !toastItem(held[i][0])) continue;
-        armToastDismiss(held[i][0], held[i][1]);
+    for (const [id, delay] of held) {
+        if (toastTimers.has(id) || !toastItem(id)) continue;
+        armToastDismiss(id, delay);
     }
 }
 
@@ -143,13 +145,13 @@ export function dropOldestToast(_container?: unknown) {
     const order = ['success', 'info', 'warn', 'error'];
     let victim: ToastView | null = null;
     for (let k = 0; k < order.length && !victim; k++) {
-        for (let i = 0; i < list.length; i++) {
-            if (list[i].live !== null || list[i].job || list[i].kind !== order[k]) continue;
-            victim = list[i];
+        for (const toast of list) {
+            if (toast.live !== null || toast.job || toast.kind !== order[k]) continue;
+            victim = toast;
             break;
         }
     }
-    if (!victim) victim = list[0];
+    if (!victim) victim = list[0] ?? null;
     if (!victim) return;
     clearToastTimer(victim.id);
     removeToastItem(victim.id);
@@ -169,7 +171,7 @@ export function showToast(msg: string, kind?: ToastKind | null, momentary = fals
     uiState.toasts = uiState.toasts.concat([{
         id: id,
         msg: msg,
-        kind: TOAST_CLASSES[kind as ToastKind] ? kind as ToastKind : toastKindOf(msg),
+        kind: kind && TOAST_CLASSES[kind] ? kind : toastKindOf(msg),
         show: false,
         live: null,
         momentary: momentary
@@ -196,12 +198,12 @@ export function settleLiveToast(el: ToastRef, momentary = false) {
 export function reannounceOrShowToast(msg: string) {
     msg = toastBackendText(msg);
     const list = uiState.toasts;
-    for (let i = 0; i < list.length; i++) {
-        if (list[i].msg !== msg) continue;
-        list[i].show = true;
+    for (const toast of list) {
+        if (toast.msg !== msg) continue;
+        toast.show = true;
         uiState.touch();
-        armToastDismiss(list[i].id, TOAST_LIFETIME_MS);
-        return list[i].id;
+        armToastDismiss(toast.id, TOAST_LIFETIME_MS);
+        return toast.id;
     }
     return showToast(msg);
 }
@@ -212,7 +214,8 @@ export function startJobToast(text: string) {
     const draw = () => {
         if (toastItem(id)) { paintToast(id, text, 'info'); return; }
         id = showToast(text, 'info');
-        (toastItem(id) as ToastView).job = true;
+        const shown = toastItem(id);
+        if (shown) shown.job = true;
         clearToastTimer(id);
         heldToastDelays.delete(id);
     };
@@ -257,8 +260,7 @@ export function showLiveToast(key: string) {
 
 export function refreshLiveToasts() {
     const live = uiState.toasts.filter((t) => t.live !== null);
-    for (let i = 0; i < live.length; i++) {
-        const el = live[i];
+    for (const el of live) {
         const state = liveToastState(el.live);
         if (!state) { settleLiveToast(el.id, true); continue; }
         paintToast(el.id, state.msg, state.kind);

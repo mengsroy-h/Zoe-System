@@ -91,7 +91,7 @@ export async function submitManualAdjustment(oldMonthAgreed = '') {
         alert("សូមបញ្ចូលកាលបរិច្ឆេទឱ្យបានត្រឹមត្រូវតាមទម្រង់ YYYY-MM-DD (ឧ. 2026-06-05)!");
         return;
     }
-    const [adjYear, adjMonth, adjDay] = dateVal.split('-').map(Number);
+    const [adjYear = NaN, adjMonth = NaN, adjDay = NaN] = dateVal.split('-').map(Number);
     const adjParsedDate = new Date(adjYear, adjMonth - 1, adjDay);
     if (adjParsedDate.getFullYear() !== adjYear || adjParsedDate.getMonth() !== adjMonth - 1 || adjParsedDate.getDate() !== adjDay) {
         alert("កាលបរិច្ឆេទមិនត្រឹមត្រូវទេ! សូមពិនិត្យខែ/ថ្ងៃម្តងទៀត (ឧ. ខែកុម្ភៈគ្មានថ្ងៃទី 30 ទេ)។");
@@ -243,7 +243,7 @@ export async function renameShopDevice(closer: unknown) {
     }
     if (result === 'stale') return;
     if (result !== 'saved') {
-        showToast(SHOP_DEVICE_LABEL_RESULT_TEXT[result] || SHOP_DEVICE_LABEL_RESULT_TEXT.failed);
+        showToast(SHOP_DEVICE_LABEL_RESULT_TEXT[result] || SHOP_DEVICE_LABEL_RESULT_TEXT.failed || '');
         return;
     }
     showToast(shopDeviceLabelText(typed) ? '✅ បានរក្សាទុកឈ្មោះទូរស័ព្ទ' : '✅ ទូរស័ព្ទនេះបង្ហាញម៉ូដែលវិញ');

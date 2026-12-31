@@ -27,7 +27,7 @@ import { cleanupHistoryForRecovery } from '../domain/cleanup-collected';
 import { quietFailure, quietly } from '../core/quiet';
 import { SIGNED_RETAINED_TEXT, UNVERIFIED_OPEN_SIGN_TEXT, applyFreshSignStatus, freshDispatchProof, freshSignStatus, freshSignedStatus, manualReview, manualReviewMessage, matchingTrash, originalParcelIsOpen, previousSignCheck, recoveryMessage, recoveryParentCurrent, reservationBinding, reservationReady, restartBinding, restartEligible, retainedParcelCurrent, sameConnection, signJobShapeError, signedEvidence, signedStatusTime, trashMatches, warningOf, warningRefreshRequired } from './palm-sign-rules';
 
-export type SignQueueView = { restartAllowed?: boolean; restartPending?: boolean; restartReady?: boolean; id: string; code: string; signMan?: string; message: string; phase: SignJob['phase']; warning?: string; continuationAllowed?: boolean; verificationRequired?: boolean; manualReviewReason?: string; recovery?: boolean; recoveryContinuation?: boolean; dismissed?: boolean; signed?: boolean; statusUnavailable?: boolean; photoVerified?: boolean; cleanupAt?: number; busy: boolean };
+export type SignQueueView = { restartAllowed?: boolean; restartPending?: boolean; restartReady?: boolean; id: string; code: string; signMan?: string | undefined; message: string; phase: SignJob['phase']; warning?: string; continuationAllowed?: boolean; verificationRequired?: boolean | undefined; manualReviewReason?: string | undefined; recovery?: boolean; recoveryContinuation?: boolean; dismissed?: boolean; signed?: boolean | undefined; statusUnavailable?: boolean; photoVerified?: boolean; cleanupAt?: number | undefined; busy: boolean };
 export const palmSignOutboxState = createStore<{ owner: string; rows: SignQueueView[]; recoveryRows: SignQueueView[]; message: string; unreadable: number }>('palmSignOutbox', { owner: '', rows: [], recoveryRows: [], message: '', unreadable: 0 });
 registerStore(palmSignOutboxState);
 let running: Promise<void> | null = null;
@@ -56,7 +56,7 @@ function waiting(row: StoredSignJob['row'], now: number, job: SignJob) {
     if (!pendingDeadline(row.leaseUntil, now, SIGN_OUTBOX_LEASE_MS) && photoGraceEnded(job, now)) return false;
     const step = job.photoPollStep;
     const maximum = job.scanCompleted && !job.photoVerified && Number.isInteger(step) && step > 0 && step <= PHOTO_POLL_DELAYS.length
-        && typeof job.photoPollDelay === 'number' && job.photoPollDelay > 0 && job.photoPollDelay <= PHOTO_POLL_DELAYS[step - 1] ? job.photoPollDelay : 15000;
+        && typeof job.photoPollDelay === 'number' && job.photoPollDelay > 0 && job.photoPollDelay <= (PHOTO_POLL_DELAYS[step - 1] ?? 0) ? job.photoPollDelay : 15000;
     return pendingDeadline(row.leaseUntil, now, SIGN_OUTBOX_LEASE_MS) || pendingDeadline(row.due, now, maximum);
 }
 
@@ -616,7 +616,7 @@ async function publish(op: ConnectionView, loaded?: Awaited<ReturnType<typeof re
     }
     palmSignOutboxState.owner = op.owner;
     palmSignOutboxState.unreadable = unreadable;
-    palmSignOutboxState.message = (malformed ? '⚠️ ការងារ Sign ' + String(malformed).replace(/\d/g, (digit) => '០១២៣៤៥៦៧៨៩'[Number(digit)]) + ' បង្ហាញមិនបាន (ទម្រង់មិនស្គាល់)។ ទិន្នន័យនៅរក្សាទុក។ ' : '') + (unreadable ? '⚠️ ការងារ Sign ' + String(unreadable).replace(/\d/g, (digit) => '០១២៣៤៥៦៧៨៩'[Number(digit)]) + ' អានមិនបានដោយ PIN បច្ចុប្បន្ន (ឧ. ក្រោយ «ភ្លេច PIN?»)។ ទិន្នន័យអ៊ិនគ្រីបនៅរក្សាទុក។ សូមប្រើ PIN ដើមដើម្បីអានរូប ហើយកុំលុបទិន្នន័យ App។' : '');
+    palmSignOutboxState.message = (malformed ? '⚠️ ការងារ Sign ' + String(malformed).replace(/\d/g, (digit) => '០១២៣៤៥៦៧៨៩'.charAt(Number(digit))) + ' បង្ហាញមិនបាន (ទម្រង់មិនស្គាល់)។ ទិន្នន័យនៅរក្សាទុក។ ' : '') + (unreadable ? '⚠️ ការងារ Sign ' + String(unreadable).replace(/\d/g, (digit) => '០១២៣៤៥៦៧៨៩'.charAt(Number(digit))) + ' អានមិនបានដោយ PIN បច្ចុប្បន្ន (ឧ. ក្រោយ «ភ្លេច PIN?»)។ ទិន្នន័យអ៊ិនគ្រីបនៅរក្សាទុក។ សូមប្រើ PIN ដើមដើម្បីអានរូប ហើយកុំលុបទិន្នន័យ App។' : '');
     palmSignOutboxState.rows = views.filter(row => !row.recovery);
     palmSignOutboxState.recoveryRows = views.filter(row => row.recovery);
 }
@@ -819,7 +819,7 @@ async function archiveQueuedSign(id: string) {
     }
 }
 
-async function inspectRecovery(op: NonNullable<ReturnType<typeof context>>, value: StoredSignJob, seen?: { signedAt?: string }) {
+async function inspectRecovery(op: NonNullable<ReturnType<typeof context>>, value: StoredSignJob, seen?: { signedAt?: string | undefined }) {
     const job = value.job;
     const check = previousSignCheck(job);
     const actualHash = await palmOriginalPhotoHash(job.photo);
@@ -1078,7 +1078,7 @@ export async function discardUnreadablePalmSignJobs() {
             if (inUse) showToast('⏳ ការងារ Sign នេះទើបប្រើហើយ។ សូមចុចម្ដងទៀតក្រោយ ២ នាទី។');
             return;
         }
-        const count = String(targets.length).replace(/\d/g, (digit) => '០១២៣៤៥៦៧៨៩'[Number(digit)]);
+        const count = String(targets.length).replace(/\d/g, (digit) => '០១២៣៤៥៦៧៨៩'.charAt(Number(digit)));
         if (!await askInApp('លុបការងារ Sign ' + count + ' ដែល PIN បច្ចុប្បន្នអានមិនបាន អចិន្ត្រៃយ៍?\n\nរូប និងការងារទាំងនេះនឹងអានមិនបានទៀតទេ ទោះប្រើ PIN ដើមវិញ។ ការងារដែលអានបាន និងស្ថានភាពកញ្ចប់មិនប៉ះពាល់។', '🗑️ លុបអចិន្ត្រៃយ៍', () => !!op?.current())) return;
         let removed = 0;
         for (const row of targets) {
@@ -1087,7 +1087,7 @@ export async function discardUnreadablePalmSignJobs() {
         }
         if (op.current()) showToast(removed === targets.length
             ? '✅ បានលុបការងារ Sign ' + count + ' ដែលអានមិនបាន។'
-            : '⚠️ លុបបានតែ ' + String(removed).replace(/\d/g, (digit) => '០១២៣៤៥៦៧៨៩'[Number(digit)]) + ' — ការងារខ្លះកំពុងប្រើ ឬបានប្រែ។ សូមសាកម្ដងទៀត។');
+            : '⚠️ លុបបានតែ ' + String(removed).replace(/\d/g, (digit) => '០១២៣៤៥៦៧៨៩'.charAt(Number(digit))) + ' — ការងារខ្លះកំពុងប្រើ ឬបានប្រែ។ សូមសាកម្ដងទៀត។');
     } catch (_) {
         if (op?.current()) showToast('⚠️ លុបការងារ Sign ដែលអានមិនបាន មិនបានសម្រេច។ សូមសាកម្ដងទៀត។');
     } finally {

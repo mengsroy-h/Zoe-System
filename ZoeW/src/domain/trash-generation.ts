@@ -33,12 +33,15 @@ function storedConsumption(value: unknown): unknown {
 export function purgeCertificateOf(entries: Array<{ slot: string; id: string; registryKey: string }>): PurgeCertificate | null {
     if (!Array.isArray(entries) || !entries.length) return null;
     const ordered = entries.slice().sort((left, right) => Number(left.slot) - Number(right.slot));
+    const [first] = ordered;
+    if (!first) return null;
     const members: Record<string, PurgeMember> = {}, keys: Record<string, string> = {};
     ordered.forEach((entry, index) => {
-        members[entry.slot] = { o: index, id: entry.id, ...(index ? { p: ordered[index - 1].slot } : {}), ...(index < ordered.length - 1 ? { n: ordered[index + 1].slot } : {}) };
+        const before = ordered[index - 1], after = ordered[index + 1];
+        members[entry.slot] = { o: index, id: entry.id, ...(before ? { p: before.slot } : {}), ...(after ? { n: after.slot } : {}) };
         keys[entry.registryKey] = entry.id;
     });
-    const certificate = { first: ordered[0].slot, members, keys };
+    const certificate = { first: first.slot, members, keys };
     return certificateValid(certificate) ? certificate : null;
 }
 
@@ -47,8 +50,8 @@ function certificateValid(value: Fields): boolean {
     const slots = Object.keys(value.members), keys = Object.keys(value.keys);
     if (!slots.length || slots.length !== keys.length || slots.some(slot => !SLOT_RE.test(slot))) return false;
     const ordered = slots.slice().sort((left, right) => Number(left) - Number(right)), ids = new Set<unknown>();
-    for (let index = 0; index < ordered.length; index++) {
-        const member = value.members[ordered[index]];
+    for (const [index, slot] of ordered.entries()) {
+        const member = value.members[slot];
         const expected = ['o', 'id', ...(index ? ['p'] : []), ...(index < ordered.length - 1 ? ['n'] : [])];
         if (!plain(member) || Object.keys(member).length !== expected.length || !expected.every(key => Object.prototype.hasOwnProperty.call(member, key))
             || member.o !== index || typeof member.id !== 'string' || !RELEASE_RE.test(member.id) || ids.has(member.id)

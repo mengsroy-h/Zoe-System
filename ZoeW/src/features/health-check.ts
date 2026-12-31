@@ -85,7 +85,7 @@ export async function healthNetworkLiveRow(signal?: AbortSignal) {
     try {
         const nonce = Array.from(crypto.getRandomValues(new Uint8Array(16)), (n) => n.toString(16).padStart(2, '0')).join('');
         const out = await fetchWithTimeout('/.netlify/functions/health?nonce=' + nonce,
-            { method: 'GET', cache: 'no-store', credentials: 'omit', redirect: 'error', signal },
+            { method: 'GET', cache: 'no-store', credentials: 'omit', redirect: 'error', signal: signal ?? null },
             4000, 'Network health timed out', (res) => res.ok && !res.redirected ? res.json() : null);
         return healthNetworkRow(!!out && out.res.ok && !out.res.redirected && out.body?.nonce === nonce);
     } catch (e) { return healthNetworkRow(); }
@@ -527,7 +527,7 @@ export async function healthLookupRow(verifyPalm = true, signal?: AbortSignal, c
     if (palm) return healthPalmLookupRow(cfg, headers, signal, current, unverified);
     try {
         const out = await fetchWithTimeout(ztoDiagnosticsUrl(cfg),
-            { method: 'GET', headers, cache: 'no-store', credentials: 'same-origin', signal },
+            { method: 'GET', headers, cache: 'no-store', credentials: 'same-origin', signal: signal ?? null },
             ZTO_TEST_TIMEOUT_MS, 'ZTO diagnostics timed out',
             (r) => (r.ok ? r.json() : null));
         const res = out && out.res;
@@ -589,7 +589,7 @@ async function healthPalmLookupRow(cfg: LookupConfig, headers: Record<string, st
     if (!current()) return unverified();
     try {
         const out = await fetchWithTimeout(ztoDiagnosticsUrl(cfg) + '&verify=1',
-            { method: 'GET', headers, cache: 'no-store', credentials: 'same-origin', signal },
+            { method: 'GET', headers, cache: 'no-store', credentials: 'same-origin', signal: signal ?? null },
             ZTO_TEST_TIMEOUT_MS, 'ZTO diagnostics timed out',
             (r) => r.json().catch(() => null));
         const res = out && out.res;

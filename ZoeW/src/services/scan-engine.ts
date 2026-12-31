@@ -58,7 +58,7 @@ export const SCAN_ENGINE_FAIL_TEXT = '⚠️ ម៉ាស៊ីនស្កេ�
 
 export function liveScanTargetWidth() {
     if (scanState.liveScanWidthIndex < 0) scanState.liveScanWidthIndex = LIVE_SCAN_WIDTH_STEPS.length - 1;
-    return Math.min(LIVE_SCAN_MAX_DIM, LIVE_SCAN_WIDTH_STEPS[scanState.liveScanWidthIndex]);
+    return Math.min(LIVE_SCAN_MAX_DIM, LIVE_SCAN_WIDTH_STEPS[scanState.liveScanWidthIndex] ?? LIVE_SCAN_MAX_DIM);
 }
 
 export function noteLiveScanCost(ms: number) {

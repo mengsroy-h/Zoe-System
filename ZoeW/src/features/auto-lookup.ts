@@ -145,7 +145,7 @@ export function setLookupStatus(barcode: string, kind: string, text: string) {
         offline: 'lookup-status-offline',
         cache: 'lookup-status-cache'
     };
-    viewState.lookupStatus = { kind: classes[kind] || classes.warn, text: String(text || '') };
+    viewState.lookupStatus = { kind: classes[kind] || 'lookup-status-warn', text: String(text || '') };
     return true;
 }
 

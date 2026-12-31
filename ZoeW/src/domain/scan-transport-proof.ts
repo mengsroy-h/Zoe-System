@@ -23,8 +23,9 @@ export function scanTransportIntent(ops: unknown): ScanTransportIntent | null {
         entries.set(path, op);
     }
     const candidates = [...entries].filter(([path]) => path.startsWith(SCAN_OPERATIONS_ROOT + '/'));
-    if (candidates.length !== 1) return null;
-    const [operationPath, op] = candidates[0];
+    const [candidate] = candidates;
+    if (candidates.length !== 1 || !candidate) return null;
+    const [operationPath, op] = candidate;
     const operation = op.v;
     if (op.k !== 'set' || !scanOperationValid(operation) || operationPath !== SCAN_OPERATIONS_ROOT + '/' + operation.id) return null;
     const expected = new Map<string, unknown>([[operationPath, operation]]);

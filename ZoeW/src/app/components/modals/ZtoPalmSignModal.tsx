@@ -150,7 +150,8 @@ function SignForm() {
                     const photo = v.photos[code];
                     const rowId = v.itemOf[code];
                     const groupSize = v.codes.filter((value) => v.itemOf[value] === rowId).length;
-                    const day = multiDay && (index === 0 || v.itemOf[v.codes[index - 1]] !== rowId)
+                    const above = v.codes[index - 1];
+                    const day = multiDay && (above === undefined || v.itemOf[above] !== rowId)
                         ? <div className="palm-sign-day"><span>📅 {v.dayOf[code] || '—'}{rowId === v.itemId ? ' · ជួរដែលបានចុច' : ''}</span><span>{groupSize} កញ្ចប់</span></div> : null;
                     return <Fragment key={code}>{day}<div className={'palm-sign-code' + (photo ? ' is-selected' : '')}>
                         {photo ? <img className="palm-sign-thumbnail" src={'data:image/jpeg;base64,' + photo} alt={'រូបកញ្ចប់ ' + code} />

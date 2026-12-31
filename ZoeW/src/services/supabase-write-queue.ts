@@ -152,7 +152,7 @@ export function createWriteQueue(live: LiveState, pending: PendingWrite[], hooks
                         }
                         settleWrite(w); notify(); done.reject(firebaseLikeError('permission_denied', path)); return;
                     }
-                    await delay(retrySteps[Math.min(live.retryAttempt, retrySteps.length - 1)]);
+                    await delay(retrySteps[Math.min(live.retryAttempt, retrySteps.length - 1)] ?? 0);
                     continue;
                 }
                 if (!live.ready) { await waitForSessionView(); continue; }
@@ -200,7 +200,7 @@ export function createWriteQueue(live: LiveState, pending: PendingWrite[], hooks
                         if (sendingWrite && !e.unsent) w.uncertain = true;
                         else markServerTimeStale();
                         if (sendEpoch === live.sessionEpoch && live.authScope === w.scope && live.tenantTopic === w.topic) { setConnected(false); scheduleRetry(); }
-                        await delay(retrySteps[Math.min(Math.max(live.retryAttempt, w.lostAttempts++), retrySteps.length - 1)]);
+                        await delay(retrySteps[Math.min(Math.max(live.retryAttempt, w.lostAttempts++), retrySteps.length - 1)] ?? 0);
                         continue;
                     }
                     if (w.uncertain && !purge && sbReplayRefusalProvesUnsent(e) || purge && sendingWrite && sbPurgeRefusalProvesUnsent(e)) {

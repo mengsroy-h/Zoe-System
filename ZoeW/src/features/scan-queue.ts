@@ -16,7 +16,7 @@ import { noteKnownOrigins } from './origin-probe';
 import { currentScanSource, sheetLookupConnected, ZTO_NOT_ANSWERED_TEXT, type DataSource } from './data-source';
 import { isPinFlowPending } from './config';
 import { requestPinBeforeConfig } from './pin';
-import { SCAN_COMMIT_NOT_STARTED, addOrUpdateEntry, triggerScanAction } from './scan-action';
+import { SCAN_COMMIT_NOT_STARTED, addOrUpdateEntry, scanVerdictAt, triggerScanAction } from './scan-action';
 import { playBeep } from '../services/history-write';
 import { armLateWrite, withTimeout } from '../services/network';
 import { finishPendingScan, notePendingScan, pendingScanIsCurrent, preparePendingScan, releasePendingScan, releasePendingScanAfter, retainedPendingScans, sameScanIsLive, scanEvidenceRefusalText, warnPendingScans, type PendingScanHandle } from '../services/scan-pending';
@@ -308,7 +308,7 @@ function scheduleScanQueueRetry(queuedRow: QueueEntry, note: string, busy = fals
     }
     queuedRow.state = 'retry';
     queuedRow.retryMark = Date.now();
-    queuedRow.retryGap = busy ? SCAN_QUEUE_BUSY_RETRY_MS : SCAN_QUEUE_RETRY_STEPS_MS[queuedRow.tries - 1];
+    queuedRow.retryGap = busy ? SCAN_QUEUE_BUSY_RETRY_MS : SCAN_QUEUE_RETRY_STEPS_MS[queuedRow.tries - 1] ?? SCAN_QUEUE_BUSY_RETRY_MS;
 }
 
 function askPinOnce() {
@@ -355,7 +355,7 @@ export function settleLateScanAnswer(handles: PendingScanHandle[], answer: Backe
     let returned = 0;
     let taken = 0;
     handles.forEach((handle, i) => {
-        const status = answer ? answer.results[i].status : 'failed';
+        const status = answer ? scanVerdictAt(answer, i).status : 'failed';
         if (status !== 'taken' && status !== 'bad_request' && !SCAN_COMMIT_NOT_STARTED.has(status)) return;
         if (!finishPendingScan(handle, 'compensated-and-release-confirmed')) return;
         if (status === 'taken') { taken++; return; }
@@ -671,9 +671,9 @@ export async function importScanQueue() {
                     legacy = queue.slice(at).filter((e) => !done.has(e));
                     break;
                 }
-                const results = out.results;
+                const answered = out;
                 items.forEach(({ queuedRow, handle }, i) => {
-                    const verdict = results[i];
+                    const verdict = scanVerdictAt(answered, i);
                     if (verdict.status === 'applied' || verdict.status === 'replayed') {
                         finishPendingScan(handle, 'saved-and-ledger-confirmed');
                         settle(queuedRow, 'saved');
@@ -768,7 +768,7 @@ export async function importScanQueue() {
             };
             const worker = async () => {
                 while (!stop && next < laneList.length) {
-                    const lane = laneList[next++];
+                    const lane = laneList[next++] ?? [];
                     for (const queuedRow of lane) {
                         if (stop) return;
                         if (navigator.onLine === false) { stop = true; return; }

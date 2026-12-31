@@ -99,8 +99,9 @@ export function createSupabaseDatabase(transport: SupabaseTransport, hooks: Supa
         ...queue, ...wait, ...rows, ...locks, ...sync, ...docs, ...clock, db, pairs: { refused: false }, hooks, writeJournal, ledgerRules, retrySteps, pending, rpc, assertWritable, rpcFailureToError,
         requireLedgerRetry: recovery.requireRetry,
         putDocFromConflict: (path: string[], value: SbNode) => {
+            const [root = '', key = ''] = path;
             if (path.length !== 2) return;
-            const entry = docs.server.get(path[0])?.get(path[1]);
+            const entry = docs.server.get(root)?.get(key);
             if (entry && canonicalJson(entry.v) !== canonicalJson(value)) requestSync();
         }
     };

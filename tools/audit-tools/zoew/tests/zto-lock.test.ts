@@ -18,17 +18,17 @@ import { describe, expect, it } from 'vitest';
 const APP = path.resolve(__dirname, '../../../../ZoeW');
 
 const LOCK: Record<string, string> = {
-    'src/features/zto-palm-login.ts': 'f1b4430ad538f2605355b54d2756e627bba20a3fe3d5abd0a67155456bec715d',
+    'src/features/zto-palm-login.ts': 'c12e27a3fc03773e447b94158beeeb7fbd8198cba2ab0be9f7d86cfa184c4fe2',
     'netlify/functions/_shared/zto-palm.js': '31cb5a069740439284e91730a85a58397fd6374f3a75eeff3ef308ac5722dc32',
     'netlify/functions/_shared/zto-order-detail-core.cjs': '66aad0900df862fa96b93e848f9bc0086b17b5d32901a8ffc2c4a6c145d49985',
     'netlify/functions/zto-order-detail.mjs': '4d04fb7f59cecf411b3c2d697e0d8f568a3f666191271ff9996b60f175a99bca',
-    'src/features/zto-list-sync.ts': 'a9314b845521fb134faf1ee8580014d1b03efd26763510019595abf133c68757',
-    'src/features/zto-status.ts': '0ddca2b4221ce8925b88273a1d6a49a9455e915cc776187f0cc67a814f10f924',
+    'src/features/zto-list-sync.ts': '2f9a8a14840149a475870d9002490acb58bceeea79fbaf83a7e8a52a5bfc37f3',
+    'src/features/zto-status.ts': '8fcc70a090285770d5729099cbe34a68d94a3127a11bf4abdb2e02090ac492f3',
     'src/services/zto-shop-sweep.ts': 'de2b952aae67e1e7353eaffe9e1e91d9dc1c29d00d7e6f9d6956dd21032b3537',
     'src/services/zto-sweep-lane.ts': 'dc0163b036a24dd2b3ec895d483f61c92f2bd7e8bec007cae133cdbca1c8c084',
-    'src/features/auto-lookup.ts': 'eb34873f15bd52781c73e6134a516ce856ecd9faf0c2dc75660c44510ce03a5d',
-    'src/features/lookup-api.ts': 'a77930476430cd423fc062fd2aa356e0eeb21cdea4b5fb0bb31a780962c1b6e1',
-    'src/app/components/zto/model.ts': '3fd5000fc612c315289f97ed04cd4120cea058734b777a51ffca6b7b6f0cc8cb',
+    'src/features/auto-lookup.ts': '34e9b430d861d2f3180a3eb50ee0b846f157ab8c17bcb376a03be077cce8cff9',
+    'src/features/lookup-api.ts': '70582aa61e6257441ef60cc3157874fd4f9e723c0c23361204eafff005fe3792',
+    'src/app/components/zto/model.ts': 'ad221b09179f6363538acc9c04b800fffe17e2807da481bd7244b65caeb05df4',
     'src/app/components/zto/ZtoListSyncBody.tsx': '536788294eb906579ae4a37b0f2956cba6f577690556c2de91e63704c847050e',
     'src/app/components/modals/ZtoListSyncModal.tsx': 'c9d3c9bc49ac2d133ffefed161039040563994d4c0190a634e7bdb44cb2eb08e'
 };

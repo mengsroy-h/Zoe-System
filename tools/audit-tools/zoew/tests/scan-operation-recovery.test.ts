@@ -4,7 +4,8 @@ import { dataState, firebaseState } from '../../../../ZoeW/src/core/state';
 import { appLocalStore } from '../../../../ZoeW/src/core/storage';
 import { viewState } from '../../../../ZoeW/src/core/view-state';
 import { scanRegistryOwner } from '../../../../ZoeW/src/domain/scan-protocol';
-import { SCAN_QUEUE_MODE, scanQueueState } from '../../../../ZoeW/src/features/scan-queue';
+import { SCAN_QUEUE_MODE, scanQueueState, settleLateScanAnswer } from '../../../../ZoeW/src/features/scan-queue';
+import { SCAN_COMMIT_NOT_STARTED, scanVerdictAt } from '../../../../ZoeW/src/features/scan-action';
 import { EVIDENCE_RETENTION_MS } from '../../../../ZoeW/src/services/evidence-retention';
 import { DB_OP_TIMEOUT_MS } from '../../../../ZoeW/src/services/network';
 import {
@@ -222,6 +223,17 @@ describe('commitScanBatchOnServer', () => {
         expect(send.mock.calls).toEqual([[firebaseState.db, items, current]]);
         send.mockResolvedValueOnce(undefined); expect(await commitScanBatchOnServer(firebaseState.db, items)).toBeNull();
         firebaseState.fb = null as any; expect(await commitScanBatchOnServer(firebaseState.db, items)).toBeNull();
+    });
+
+    /** ⛔ ចម្លើយដែលខ្វះជួរ មិនមែន «មិនបានធ្វើ» ៖ ដោះសោវា ➜ កញ្ចប់ដែល Server រក្សាទុករួច អាចបូកលុយម្តងទៀត។ */
+    it('ចម្លើយមួយបាច់ខ្វះជួរ ➜ កញ្ចប់នោះ «មិនទាន់ដឹង» · ភស្តុតាងនៅ · កញ្ចប់ដែលមានចម្លើយបញ្ចប់ធម្មតា', () => {
+        const refused = bench.start({ code: 'SENT1' }), unanswered = bench.start({ code: 'SENT2' });
+        const before = phase(unanswered.record.id), answer = { results: [{ opId: refused.record.id, status: 'failed' }] } as any;
+        const missing = scanVerdictAt(answer, 1).status;
+        expect([['applied', 'replayed', 'taken', 'bad_request'].includes(missing), SCAN_COMMIT_NOT_STARTED.has(missing)]).toEqual([false, false]);
+        settleLateScanAnswer([refused, unanswered], answer);
+        expect([phase(refused.record.id), phase(unanswered.record.id)]).toEqual([undefined, before]);
+        expect(before).toBeTruthy();
     });
 });
 

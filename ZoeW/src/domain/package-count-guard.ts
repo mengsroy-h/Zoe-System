@@ -8,7 +8,7 @@ import type { LedgerBucketView, PickupDayView } from './statistics';
 
 export type PackageCountGap = { day: string; scanned: number; picked: number; open: number; kept: number; gap: number };
 
-type CountedUnit = { isClosed?: boolean; isDeducted?: boolean };
+type CountedUnit = { isClosed?: boolean | undefined; isDeducted?: boolean };
 
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 

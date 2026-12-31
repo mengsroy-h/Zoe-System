@@ -117,9 +117,10 @@ export function phoneSearchKeyDown(e: { key: string; preventDefault(): void }) {
         return;
     }
     if (e.key === 'Enter') {
-        if (uiState.phoneSuggestActiveIndex >= 0 && uiState.phoneSuggestItems[uiState.phoneSuggestActiveIndex]) {
+        const picked = uiState.phoneSuggestItems[uiState.phoneSuggestActiveIndex];
+        if (uiState.phoneSuggestActiveIndex >= 0 && picked) {
             e.preventDefault();
-            applyPhoneSuggestion(uiState.phoneSuggestItems[uiState.phoneSuggestActiveIndex].phone);
+            applyPhoneSuggestion(picked.phone);
         } else {
             hidePhoneSuggestions();
             searchByPhone();

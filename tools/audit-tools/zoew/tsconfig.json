@@ -6,6 +6,8 @@
     "noImplicitAny": false,
     "useUnknownInCatchVariables": false,
     "noUnusedParameters": false,
+    "noUncheckedIndexedAccess": false,
+    "exactOptionalPropertyTypes": false,
     "tsBuildInfoFile": "../../../ZoeW/node_modules/.cache/zoew-audit.tsbuildinfo"
   },
   "include": ["tests", "runtime", "vitest.config.mts", "../../../ZoeW/src/types"],

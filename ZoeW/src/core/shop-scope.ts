@@ -9,14 +9,14 @@ export function shopScope(): string {
     try {
         const raw = safeStoreGet(appLocalStore, 'zoew_firebase_config');
         if (!raw) return '';
-        const found = /databaseURL"?'?\s*:\s*["']([^"']+)["']/.exec(raw);
-        if (found) return found[1];
-        const supabase = /supabaseUrl"?'?\s*:\s*["']([^"']+)["']/.exec(raw);
+        const found = /databaseURL"?'?\s*:\s*["']([^"']+)["']/.exec(raw)?.[1];
+        if (found) return found;
+        const supabase = /supabaseUrl"?'?\s*:\s*["']([^"']+)["']/.exec(raw)?.[1];
         if (!supabase || firebaseState.isInitializingFirebase) return '';
         const activeUrl = firebaseState.auth && firebaseState.auth.app && firebaseState.auth.app.options && firebaseState.auth.app.options.supabaseUrl;
-        if (activeUrl && String(activeUrl).replace(/\/+$/, '') !== supabase[1].replace(/\/+$/, '')) return '';
+        if (activeUrl && String(activeUrl).replace(/\/+$/, '') !== supabase.replace(/\/+$/, '')) return '';
         const tenant = firebaseState.fb && typeof firebaseState.fb.tenantScope === 'function' ? firebaseState.fb.tenantScope(must(firebaseState.auth, 'auth')) : '';
-        return tenant ? supabase[1] + '#' + tenant : '';
+        return tenant ? supabase + '#' + tenant : '';
     } catch (e) {
         return '';
     }

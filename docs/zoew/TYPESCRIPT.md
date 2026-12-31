@@ -8,6 +8,8 @@
 |---|---|
 | `strict` (រួម `strictNullChecks` · `noImplicitAny` · `useUnknownInCatchVariables`) | តម្លៃទទេត្រូវពិនិត្យមុនប្រើ · parameter ត្រូវមាន type · កំហុសក្នុង `catch` ជា `unknown` |
 | `noFallthroughCasesInSwitch` | `case` មិនធ្លាក់ចូល `case` បន្ទាប់ដោយភ្លេច |
+| `noUncheckedIndexedAccess` | `rows[i]` និង `map[key]` អាចគ្មានតម្លៃ ➜ ត្រូវពិនិត្យមុនប្រើ |
+| `exactOptionalPropertyTypes` | field ដែល «អាចខ្វះ» មិនដូច field ដែលមានតម្លៃ `undefined` (RTDB បដិសេធ `undefined`) |
 | `noImplicitOverride` | method ដែលជំនួសថ្នាក់មេ ត្រូវសរសេរ `override` |
 | `noUnusedLocals` · `noUnusedParameters` | អថេរ និង parameter ដែលមិនប្រើ; parameter ដែលត្រូវទុក ដាក់ឈ្មោះដើមដោយ `_` |
 
@@ -21,7 +23,6 @@
 
 - ជម្រើសក្នុងតារាងខាងលើត្រូវបើកជានិច្ច (`STRICT_FLAGS`) ហើយគ្រប់ឯកសារក្នុង `src/` ត្រូវគ្មានកំហុស។
 - `any` ថ្មី · សញ្ញា `!` · `@ts-ignore` ➜ ក្រហម។ `ANY_ALLOWED` កត់ `any` ដែលមានហេតុ ហើយចំនួនវារីកមិនបាន។
-- ជម្រើសតឹងបន្ទាប់ (`NEXT_FLAGS`) ៖ មើលផ្នែក ២។
 
 ឯកសារជាប់សោ (ZTO · កាយវិការ) ក៏ឆ្លងជម្រើសដដែល ៖ ការកែវានៅតែត្រូវការសំណើម្ចាស់គម្រោង និង sha256 ថ្មីក្នុង `LOCK`
 ([CLAUDE](../../CLAUDE.md) «Locked zone — ZTO» · «Forbidden zone»)។
@@ -71,24 +72,24 @@ locker, trash, reports, labels និង dialogs។ Raw setup payload នៅជ�
 
 ---
 
-## ២. ជម្រើសតឹងបន្ទាប់
+## ២. ការអានតម្លៃដែលអាចគ្មាន
 
-`domain-strict-check.mjs` វាស់ជម្រើសពីរទៀតដែលមិនទាន់បើកក្នុង `tsconfig.app.json` ៖
+`rows[i]` · `map[key]` · `text.split(':')[1]` មាន type `T | undefined`។ ជ្រើសវិធីតាមអត្ថន័យ ៖
 
-| ជម្រើស | ការពារអ្វី |
+| ស្ថានភាព | សរសេរ |
 |---|---|
-| `noUncheckedIndexedAccess` | `rows[i]` និង `map[key]` អាចគ្មានតម្លៃ ➜ ត្រូវពិនិត្យមុនប្រើ |
-| `exactOptionalPropertyTypes` | field ដែល «អាចខ្វះ» មិនដូច field ដែលមានតម្លៃ `undefined` (RTDB បដិសេធ `undefined`) |
+| ដើរគ្រប់ធាតុ | `for (const row of rows)` ឬ `for (const [i, row] of rows.entries())` |
+| ធាតុទីមួយដែលអាចគ្មាន | `const [first] = rows; if (!first) return null;` |
+| មានតែមួយទើបប្រើ | `const [match] = found; if (found.length !== 1 \|\| !match) return false;` |
+| កូន object | `Object.entries(map)` · `Object.values(map)` ជំនួស `Object.keys(map)` រួច `map[key]` |
+| អក្សរបង្ហាញ | `labels[key] ?? ''` |
+| តម្លៃដែលខ្វះជាកំហុសកូដ | `must(rows[i], 'ឈ្មោះ')` |
+| ចម្លើយនៃការសរសេរមួយបាច់ | `scanVerdictAt(answer, i)` ៖ ខ្វះចម្លើយ ➜ «មិនទាន់ដឹង» ហើយសោនៅជាប់ |
 
-- ឯកសារថ្មី ឬឯកសារដែលស្អាតរួច ត្រូវគ្មានកំហុសក្រោមជម្រើសទាំងពីរ។
-- `tools/audit-tools/zoew/scripts/strict-next-pending.json` កត់ចំនួនកំហុសដែលនៅសល់តាមឯកសារ ៖ ចំនួនកើន ➜ ក្រហម · ចំនួនថយ ➜ ត្រូវបន្ថយលេខក្នុងបញ្ជី ⛔ ហាមបន្ថែមឈ្មោះ ឬដំឡើងលេខ។
+⛔ **`?? null` ឬ `?? 0` មុនការសរសេរទិន្នន័យ** ៖ តម្លៃ `undefined` ដែលធ្លាប់បញ្ឈប់ការងារ (`toCanonical(undefined)` បោះកំហុស) អាចក្លាយជាការសរសេរ `null`
+លើថ្ងៃចំណូល។ ក្នុងផ្លូវលុយ សោ និងធុងសំរាម ត្រូវឈប់ ឬប្រើ `must()` មិនមែនដាក់តម្លៃជំនួស។
 
-វិធីបន្ថយ ៖
-
-១. ជ្រើសឯកសារមួយ ហើយមើលកំហុសរបស់វា ៖ លុបឈ្មោះវាចេញពីបញ្ជីជាបណ្ដោះអាសន្ន រួចរត់ `npm --prefix ZoeW run typecheck`
-២. ពិនិត្យតម្លៃពិត (`if (!row) continue;` · `fieldsOf()` · `must()`) ⛔ មិនប្រើ `!` ឬ `as` ដើម្បីបិទសារ
-៣. កូដដែលប្តូរ JavaScript ត្រូវមានតេស្តឥរិយាបថ; ការដាក់ type តែម្យ៉ាងត្រូវបញ្ចេញ JavaScript ដដែល
-៤. ពេលបញ្ជីទទេ ➜ បើកជម្រើសទាំងពីរក្នុង `tsconfig.app.json` ហើយផ្លាស់ឈ្មោះវាទៅ `STRICT_FLAGS`
+field ដែលអាចទទួល `undefined` ដោយចេតនា សរសេរ `name?: T | undefined`; field ដែលចូល database មិនទទួល `undefined`។
 
 ការចូលប្រើ DOM មាន type រួចហើយ ៖ `elementOf<T>()` ក្នុង `src/app/refs.ts` ត្រឡប់ `T | null` (ផ្នែក ៣)។
 

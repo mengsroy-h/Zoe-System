@@ -186,7 +186,7 @@ async function settleImportPickup(handle: PendingScanHandle, operation: ScanOper
 async function completeImportCollected(handle: PendingScanHandle, operation: ScanOperation, live: boolean, report?: ScanImportReport | null) {
     try {
         if (!pendingScanIsCurrent(handle) || live && (report?.collectedSaved !== true || report?.pickupSaved !== true)) return false;
-        const matches = (item: { scanDate?: string } | null | undefined, barcode: HeldBarcode) => item?.scanDate === operation.scanDate
+        const matches = (item: { scanDate?: string | undefined } | null | undefined, barcode: HeldBarcode) => item?.scanDate === operation.scanDate
             && barcode?.code === operation.code && barcode.scanIntent === operation.id && barcode.createdAt === operation.birth
             && barcode.isClosed === true && barcode.isDeducted !== true && barcode.closedAt === operation.closedAt
             && barcodeSignIdentity(item, barcode) === handle.record.importProof?.identity;
@@ -208,14 +208,16 @@ async function completeImportCollected(handle: PendingScanHandle, operation: Sca
                 && !(['clearClaim', 'restoreClaim'] as const).some(key => item[key] !== undefined && item[key] !== null)
                 && !(['trashClaim', 'trashClaimAt'] as const).some(key => barcode[key] !== undefined && barcode[key] !== null);
             const ownCodes = barcodeEntriesOf(target?.barcodes).filter(entry => entry.barcode?.code === operation.code);
-            if (ownCodes.length) return ownCodes.length === 1 && validHolder(target, ownCodes[0].barcode, operation.targetId)
-                ? { id: must(operation.targetId, 'targetId'), item: target, barcode: ownCodes[0].barcode, trash: false } : null;
+            const [own] = ownCodes;
+            if (own) return ownCodes.length === 1 && validHolder(target, own.barcode, operation.targetId)
+                ? { id: must(operation.targetId, 'targetId'), item: target, barcode: own.barcode, trash: false } : null;
             const values = await readOperationBarcodeRoots(handle, operation);
             const holders = values.flatMap((root, index) => Object.entries(root || {}).flatMap(([id, item]) =>
                 barcodeEntriesOf(item?.barcodes).filter(entry => entry.barcode?.code === operation.code)
                     .map(entry => ({ id, item, barcode: entry.barcode, trash: index === 1 }))));
-            if (holders.length !== 1) return null;
-            const holder = holders[0], { item, barcode } = holder;
+            const [holder] = holders;
+            if (holders.length !== 1 || !holder) return null;
+            const { item, barcode } = holder;
             if (!holder.trash || !validHolder(item, barcode, holder.id) || item.trashReason !== 'pickup'
                 || fieldsOf(item).isDeducted === true || !(item.trashGeneration !== undefined && item.trashGeneration > 0)) return null;
             const consumed = await readOperationNode(handle, operation, TRASH_CONSUMPTIONS_ROOT + '/' + holder.id);
@@ -280,8 +282,9 @@ async function finishCommittedScan(handle: PendingScanHandle, operation: ScanOpe
     const roots = await readOperationBarcodeRoots(handle, operation);
     const holders = roots.flatMap(root => Object.values(root || {}).flatMap((item) => barcodeEntriesOf(item?.barcodes)
         .filter(({ barcode }) => barcode?.code === operation.code).map(({ barcode }) => ({ item, barcode }))));
-    if (holders.length !== 1) return scanHeld(handle);
-    const { item, barcode } = holders[0];
+    const [holder] = holders;
+    if (holders.length !== 1 || !holder) return scanHeld(handle);
+    const { item, barcode } = holder;
     if (rowOperationActive(item) || (['clearClaim', 'restoreClaim', 'restoreClaimId', 'restoreClaimToken'] as const).some(key => item[key] !== undefined && item[key] !== null)
         || (['trashClaim', 'trashClaimAt'] as const).some(key => barcode[key] !== undefined && barcode[key] !== null)
         || barcode.isClosed !== true || barcode.scanIntent !== operation.id || barcode.createdAt !== operation.birth

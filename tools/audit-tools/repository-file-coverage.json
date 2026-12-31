@@ -5896,9 +5896,6 @@
     "tools/audit-tools/zoew/scripts/source-function-reachability.mjs": {
       "policy": "source-function-report"
     },
-    "tools/audit-tools/zoew/scripts/strict-next-pending.json": {
-      "policy": "zoew-self-verification"
-    },
     "tools/audit-tools/zoew/scripts/zto-edge-bundle.mjs": {
       "policy": "zoew-self-verification"
     },

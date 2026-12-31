@@ -76,7 +76,10 @@ function applePlatform(ua: string, major: string, minor: string, engine26: boole
 export function deviceFromUserAgent(ua: unknown, engine26 = false): { model: string; platform: string } {
     const s = typeof ua === 'string' ? ua : '';
     const apple = /\b(iPhone|iPad|iPod)\b[^)]*?OS (\d+)[_.](\d+)/.exec(s);
-    if (apple) return { model: apple[1], platform: applePlatform(s, apple[2], apple[3], engine26 === true) };
+    if (apple) {
+        const [, model = '', major = '', minor = ''] = apple;
+        return { model, platform: applePlatform(s, major, minor, engine26 === true) };
+    }
     const android = /Android (\d+(?:\.\d+)?)(?:;\s*([^;)]+))?/.exec(s);
     if (android) {
         const name = cleanDeviceText((android[2] || '').replace(/\s*Build\/.*$/, ''), 80);
@@ -101,7 +104,7 @@ async function webDeviceInfo(): Promise<{ model: string; platform: string }> {
                 DEVICE_INFO_TIMEOUT_MS, 'Device hints timed out');
             const hintModel = cleanDeviceText(hints && hints.model, 80);
             const hintPlatform = cleanDeviceText((hints && hints.platform) || uad.platform, 40);
-            const major = cleanDeviceText(hints && hints.platformVersion, 20).split('.')[0];
+            const [major = ''] = cleanDeviceText(hints && hints.platformVersion, 20).split('.');
             if (hintModel) model = hintModel;
             if (hintPlatform === 'Android' && /^\d+$/.test(major)) platform = 'Android ' + major;
             else if (hintPlatform && !platform) platform = hintPlatform;

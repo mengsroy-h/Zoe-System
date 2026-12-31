@@ -55,9 +55,9 @@ export function collectedDayOfThisScan(day: string, createdAt: Stamp) {
 export function collectedDayHoldingKey(key: string, createdAt?: Stamp) {
     if (!key || !dataState.dailyCollectedData || typeof dataState.dailyCollectedData !== 'object') return '';
     const days = Object.keys(dataState.dailyCollectedData).sort().reverse();
-    for (let i = 0; i < days.length; i++) {
-        const record = dataState.dailyCollectedData[days[i]];
-        if (record && typeof record === 'object' && Object.prototype.hasOwnProperty.call(record, key)) return collectedDayOfThisScan(days[i], createdAt) ? days[i] : '';
+    for (const day of days) {
+        const record = dataState.dailyCollectedData[day];
+        if (record && typeof record === 'object' && Object.prototype.hasOwnProperty.call(record, key)) return collectedDayOfThisScan(day, createdAt) ? day : '';
     }
     return '';
 }
@@ -181,7 +181,7 @@ export async function reconcileCollectedHistory(itemId: string | undefined, keys
         if (preserveCollectedDay || state.every(Boolean)) return state;
         const truth = await readPickupTruthViews();
         if (!isCurrent()) return [];
-        const place = (item: ParcelRow & { trashReason?: string }, inTrash: boolean) => {
+        const place = (item: ParcelRow & { trashReason?: string | undefined }, inTrash: boolean) => {
             if (inTrash && !item?.trashReason) return;
             const held = pickupCopyMarks(item, inTrash).filter((mark) => missing.has(mark.key));
             if (!held.length) return;
@@ -303,7 +303,7 @@ export function collectedTotalsOfDay(record: unknown) {
     const keys = Object.keys(set);
     let cod = 0;
     let dod = 0;
-    keys.forEach((key) => { cod += set[key].c; dod += set[key].d; });
+    Object.values(set).forEach((entry) => { cod += entry.c; dod += entry.d; });
     cod = roundMoney(cod);
     dod = roundMoney(dod);
     return { cod: cod, dod: dod, total: roundMoney(cod + dod), count: keys.length };
@@ -337,13 +337,13 @@ export function collectedClosersOfDay(day: string, record: unknown, rows: readon
         });
     });
     const sums = new Map<string, { count: number; c: number; d: number }>();
-    keys.forEach((key) => {
+    Object.entries(set).forEach(([key, entry]) => {
         const closer = collectedCloserOf(found.get(key) || []);
         let sum = sums.get(closer);
         if (!sum) sums.set(closer, sum = { count: 0, c: 0, d: 0 });
         sum.count += 1;
-        sum.c += set[key].c;
-        sum.d += set[key].d;
+        sum.c += entry.c;
+        sum.d += entry.d;
     });
     const rank = (closer: string) => closer === COLLECTED_CLOSER_UNKNOWN ? 2 : closer === COLLECTED_CLOSER_ZTO ? 1 : 0;
     return [...sums.entries()].map(([closer, sum]): CollectedCloserTally => {
@@ -489,9 +489,9 @@ export function revertPickupMarks(applied: PickupApplied | null | undefined): Pi
         const ended = await pickupKeysReleased(changedHere, fence);
         if (rollbackDb !== firebaseState.db || rollbackGeneration !== firebaseState.authGeneration) return null;
         const undone = changedHere.filter((key) => !ended.includes(key));
-        marks.push(...undone.map((key) => ({ key, phoneKey: owner.present[key], closed: true })));
+        marks.push(...undone.map((key) => ({ key, phoneKey: owner.present[key] ?? null, closed: true })));
         applyPickupMarksInMemory(scanDate, [...marks, ...nowhere.filter((key) => !undone.includes(key))
-            .map((key) => ({ key, phoneKey: counted(fence, key) ? fence.present[key] : null, closed: counted(fence, key) }))], existingOnly);
+            .map((key) => ({ key, phoneKey: counted(fence, key) ? fence.present[key] ?? null : null, closed: counted(fence, key) }))], existingOnly);
         const saved = marks.length ? await commitPickupMarks(scanDate, marks, existingOnly, false, undefined, fence, true) : true;
         return undone.length === atStake.length ? saved : null;
     }).catch(() => null);

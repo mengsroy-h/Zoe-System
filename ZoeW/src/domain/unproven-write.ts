@@ -19,6 +19,7 @@ const CALL_FIELDS = ['isCalled', 'callMark', 'callMarkTime'];
 
 const plain = (value: unknown): value is Fields => !!value && typeof value === 'object' && !Array.isArray(value);
 const amount = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
+const named = (names: readonly string[], part: string | undefined) => part !== undefined && names.includes(part);
 const pathOf = (op: unknown) => plain(op) && Array.isArray(op.p) && op.p.length && op.p.every((part: unknown) => typeof part === 'string' && part && !part.includes('/')) ? op.p.join('/') : '';
 const incrementOf = (op: WriteOp) => op.k === 'inc' ? op.d : plain(op.v) && plain(op.v['.sv']) ? op.v['.sv'].increment : undefined;
 
@@ -45,11 +46,11 @@ export function unprovenWriteOwner(ops: unknown, intent?: unknown): UnprovenWrit
     const all = (test: (path: string[], op: WriteOp) => boolean) => rows.every((op) => test(op.p, op));
     const put = (path: string) => entries.get(path)?.v;
     const revenue = (path: string[], op: WriteOp, fields: string[]) => path.length === 3 && (path[0] === DAILY_ROOT || path[0] === MONTHLY_ROOT)
-        && fields.includes(path[2]) && amount(incrementOf(op));
+        && named(fields, path[2]) && amount(incrementOf(op));
     if (all((path, op) => path[0] === COLLECTED_ROOT && (path.length === 3 || path.length === 2 && op.v === null) && op.k === 'set')) return 'collected';
-    if (all((path, op) => path.length === 2 && EVIDENCE_ROOTS.includes(path[0]) && op.k === 'set' && op.v === null)) return 'evidence';
+    if (all((path, op) => path.length === 2 && named(EVIDENCE_ROOTS, path[0]) && op.k === 'set' && op.v === null)) return 'evidence';
     if (all((path, op) => path.length === 3 && path[0] === 'zoew_settings' && path[1] === 'zto_signed_sweep'
-        && ['activeAt', 'completeAt'].includes(path[2]) && op.k === 'set' && amount(op.v))) return 'sweep';
+        && named(['activeAt', 'completeAt'], path[2]) && op.k === 'set' && amount(op.v))) return 'sweep';
     if (rows.length === 1 && amount(put('zoew_settings/exchange_rate'))) return 'rate';
     const consumption = rows.map((op) => op.p[0] === TRASH_CONSUMPTIONS_ROOT && op.p.length === 2 ? op.v : null).find((value) => value);
     if (consumption) {
@@ -57,9 +58,9 @@ export function unprovenWriteOwner(ops: unknown, intent?: unknown): UnprovenWrit
         const finalization = put('zoew_restore_finalizations/' + sourceId);
         return trashConsumptionValid(consumption) && consumption.kind === 'restore' && plain(finalization)
             && finalization.token === token && finalization.targetId === targetId && put(TRASH_ROOT + '/' + sourceId) === null
-            && all((path, op) => ['zoew_restore_finalizations', TRASH_ROOT, TRASH_CONSUMPTIONS_ROOT].includes(path[0]) && path.length === 2 && path[1] === sourceId
+            && all((path, op) => named(['zoew_restore_finalizations', TRASH_ROOT, TRASH_CONSUMPTIONS_ROOT], path[0]) && path.length === 2 && path[1] === sourceId
                 || path[0] === HISTORY_ROOT && path[1] === targetId && op.k === 'set' && (path.length === 2 && op.v === null
-                    || path.length === 3 && (CLAIM_FIELDS.includes(path[2]) && op.v === null || CALL_FIELDS.includes(path[2])))
+                    || path.length === 3 && (named(CLAIM_FIELDS, path[2]) && op.v === null || named(CALL_FIELDS, path[2])))
                 || revenue(path, op, ['codDollar', 'dodDollar', 'totalCount'])
                 || path.length === 4 && (path[0] === DAILY_ROOT || path[0] === MONTHLY_ROOT) && path[2] === 'ded' && path[3] === sourceId
                     && op.k === 'set' && plain(op.v) && op.v.back === true) ? 'restore' : '';
@@ -72,7 +73,7 @@ export function unprovenWriteOwner(ops: unknown, intent?: unknown): UnprovenWrit
     if (rows.length === 3 && plain(cleared) && typeof cleared.token === 'string' && plain(trashed) && put(HISTORY_ROOT + '/' + itemId) === null) return 'clear';
     return put(HISTORY_ROOT + '/' + itemId + '/pricePending/phase') === 'history'
         && all((path, op) => path[0] === HISTORY_ROOT && path[1] === itemId && op.k === 'set' && (path.length === 4 && path[2] === 'pricePending' && path[3] === 'phase'
-            || path.length === 3 && ['cod', 'dod', 'price'].includes(path[2]) && amount(op.v)
-            || path.length === 5 && path[2] === 'barcodes' && ['cod', 'dod'].includes(path[4]) && amount(op.v))
+            || path.length === 3 && named(['cod', 'dod', 'price'], path[2]) && amount(op.v)
+            || path.length === 5 && path[2] === 'barcodes' && named(['cod', 'dod'], path[4]) && amount(op.v))
             || revenue(path, op, ['codDollar', 'dodDollar'])) ? 'price' : '';
 }

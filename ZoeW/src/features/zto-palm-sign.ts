@@ -50,7 +50,7 @@ async function runPool<T>(items: T[], limit: number, work: (item: T) => Promise<
     const lane = async () => {
         while (!stopped && next < items.length) {
             const item = items[next++];
-            if (await work(item) === false) stopped = true;
+            if (item !== undefined && await work(item) === false) stopped = true;
         }
     };
     await Promise.all(Array.from({ length: Math.min(limit, items.length) }, lane));
@@ -309,7 +309,7 @@ function operation() {
     const pin = signPin();
     const generation = palmSignState.generation;
     const itemOf = { ...palmSignState.itemOf };
-    const itemFor = (code: string) => Object.prototype.hasOwnProperty.call(itemOf, code) ? itemOf[code] : '';
+    const itemFor = (code: string) => (Object.prototype.hasOwnProperty.call(itemOf, code) ? itemOf[code] : undefined) ?? '';
     const signature = palmSignConfigKey(cfg);
     const current = () => generation === palmSignState.generation && shopScope() === shop && auth === firebaseState.authGeneration
         && firebaseState.db === signDatabase && signPin() === pin && modalIsOpen('ztoPalmSignModal')
@@ -512,7 +512,7 @@ async function sendPalmSign(codes: string[], approval?: PalmSignConfirmation, wa
     palmSignState.busy = true;
     palmSignState.message = 'កំពុងរក្សារូប និងការងារ Sign…';
     try {
-        const jobs = chosen.map((code) => ({ current: currentSignParcel(op, code), input: { code, itemId: op.itemFor(code), photo: palmSignState.photos[code], signMan,
+        const jobs = chosen.map((code) => ({ current: currentSignParcel(op, code), input: { code, itemId: op.itemFor(code), photo: palmSignState.photos[code] ?? '', signMan,
             requestId: palmSignState.requestId, dispatchProof: palmSignProof(code),
             confirmationToken: approval?.code === code ? approval.token : undefined, autoConfirm: true } }));
         await runPool(jobs, PALM_SIGN_SEND_CONCURRENCY, async ({ input: job, current }) => {

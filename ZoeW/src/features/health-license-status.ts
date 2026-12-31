@@ -3,7 +3,7 @@ import { LICENSE_APP_CODE } from '../core/text';
 
 export interface HealthLicenseStatus {
     state: 'active' | 'required' | 'unverified' | 'offline-grace-exceeded';
-    reason?: string;
+    reason?: string | undefined;
     exp?: number;
     daysLeft?: number;
 }

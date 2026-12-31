@@ -342,8 +342,8 @@ export function setupParamFromText(text: unknown) {
     if (!value) return '';
     try {
         const link = new URL(value);
-        const fromHash = /^#setup=([^&]+)/.exec(link.hash);
-        if (fromHash) return decodeURIComponent(fromHash[1]);
+        const fromHash = /^#setup=([^&]+)/.exec(link.hash)?.[1];
+        if (fromHash) return decodeURIComponent(fromHash);
         const fromUrl = link.searchParams.get('setup');
         if (fromUrl) return fromUrl;
     } catch (e) { quietFailure('config', e); }
@@ -553,7 +553,7 @@ export function applySetupLinkFromUrl() {
     const fromHash = /^#setup=([^&]*)/.exec(window.location.hash || '');
     let setupParam = new URLSearchParams(window.location.search).get('setup');
     if (fromHash) {
-        try { setupParam = decodeURIComponent(fromHash[1]); } catch (e) { setupParam = ''; }
+        try { setupParam = decodeURIComponent(fromHash[1] ?? ''); } catch (e) { setupParam = ''; }
     }
     if (!fromHash && !setupParam) return;
 
@@ -591,7 +591,7 @@ export function setupLinkInUse() {
     return urlSetupLink && { pinWindow };
 }
 
-export function continueSetupLink(link: { pinWindow?: string }) {
+export function continueSetupLink(link: { pinWindow?: string | undefined }) {
     if (link.pinWindow) openModalHelper(link.pinWindow);
     else askPinForSetupLink();
 }

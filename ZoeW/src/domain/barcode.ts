@@ -10,7 +10,7 @@ type CloseView = { isClosed?: unknown; closedAt?: unknown; ztoSignedAt?: unknown
 type ReceiptView = { createdAt?: unknown; time?: unknown; restoredAt?: unknown };
 type RestoreCopy<T> = T extends null | undefined ? null : T;
 type TrashPolicyStamp = Pick<DeletedParcelRow, 'trashMode' | 'restoreBlocked'>;
-type TrashPolicyView = { barcodes?: unknown; trashReason?: string } & TrashPolicyStamp | null | undefined;
+type TrashPolicyView = { barcodes?: unknown; trashReason?: string | undefined } & TrashPolicyStamp | null | undefined;
 
 export function parseTimestampFromId(idStr: string | null | undefined) {
     if (!idStr) return null;
@@ -37,11 +37,10 @@ export function barcodeEntriesOf(value: unknown): BarcodeEntry[] {
         return out;
     }
     if (value && typeof value === 'object') {
-        return Object.keys(value)
-            .filter((k) => /^\d+$/.test(k))
-            .sort((a, b) => Number(a) - Number(b))
-            .map((k) => ({ barcode: (value as Record<string, ParcelBarcode>)[k], index: Number(k) }))
-            .filter((e) => e.barcode !== null && e.barcode !== undefined);
+        return Object.entries(value as Record<string, ParcelBarcode | null | undefined>)
+            .filter(([k]) => /^\d+$/.test(k))
+            .sort(([a], [b]) => Number(a) - Number(b))
+            .flatMap(([k, barcode]) => (barcode === null || barcode === undefined ? [] : [{ barcode, index: Number(k) }]));
     }
     return [];
 }
@@ -251,9 +250,9 @@ export function stampTrashPolicy<T extends TrashPolicyView>(item: T, mode = 'loc
 export function itemAbandonRipeAt(item: Pick<ParcelRow, 'barcodes'> | null | undefined, parentCreatedAt: number, now: number, holdOf: (barcode: ParcelBarcode) => number = (_barcode) => ABANDON_AGE_MS) {
     const barcodes = item && Array.isArray(item.barcodes) ? item.barcodes : [];
     let latest = 0;
-    for (let i = 0; i < barcodes.length; i++) {
-        const holdMs = holdOf(barcodes[i]);
-        if (barcodeAbandonIsRipe(barcodes[i], parentCreatedAt, now, holdMs)) latest = Math.max(latest, barcodeAbandonBasis(barcodes[i], parentCreatedAt) + holdMs);
+    for (const barcode of barcodes) {
+        const holdMs = holdOf(barcode);
+        if (barcodeAbandonIsRipe(barcode, parentCreatedAt, now, holdMs)) latest = Math.max(latest, barcodeAbandonBasis(barcode, parentCreatedAt) + holdMs);
     }
     return latest || parentCreatedAt + ABANDON_AGE_MS;
 }

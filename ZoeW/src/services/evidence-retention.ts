@@ -107,7 +107,7 @@ async function listEvidence(owner: EvidenceOwner, root: string, field: string, b
             && Number.isFinite(value[field]) && value[field] < before) };
 }
 
-function viewHolds(list: readonly ({ id?: string } | null)[] | null | undefined, id: string) {
+function viewHolds(list: readonly ({ id?: string | undefined } | null)[] | null | undefined, id: string) {
     return Array.isArray(list) && list.some(item => item && item.id === id);
 }
 

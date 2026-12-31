@@ -52,17 +52,18 @@ function parseRegistryPurgeIntent(ops: unknown): RegistryPurgeIntent | null {
     const shape = rows.length ? 'row' : 'slot';
     const sourceId = trash[0]?.parts[1];
     const slotOps = new Set<string>(), fields: string[] = [];
-    if (!trash.length || trash.some(({ parts, value }) => value !== null || parts[1] !== sourceId)) return null;
+    if (!trash.length || sourceId === undefined || trash.some(({ parts, value }) => value !== null || parts[1] !== sourceId)) return null;
     if (shape === 'row') { if (trash.length !== 1) return null; }
     else for (const { parts } of trash) {
-        if (parts.length === 4 && parts[2] === 'barcodes' && /^(0|[1-9][0-9]{0,8})$/.test(parts[3])) slotOps.add(parts[3]);
-        else if (parts.length === 3 && parts[2] !== 'barcodes' && parts[2].length <= 768) fields.push(parts[2]);
+        const [, , field = '', slot = ''] = parts;
+        if (parts.length === 4 && field === 'barcodes' && /^(0|[1-9][0-9]{0,8})$/.test(slot)) slotOps.add(slot);
+        else if (parts.length === 3 && field !== 'barcodes' && field.length <= 768) fields.push(field);
         else return null;
     }
     const receipts = [...entries].filter(([path]) => path.startsWith(REGISTRY_RELEASES_ROOT + '/')).map(([path, value]) => ({ path, value } as { path: string; value: RegistryPurgeReceiptView }));
     if (!receipts.length || receipts.some(({ value }) => value?.rowCount !== receipts.length)) return null;
     const keys = new Set<string>(), slots = new Set<string>();
-    const first = receipts[0].value;
+    const first = receipts[0]?.value;
     const consumption = entries.get(TRASH_CONSUMPTIONS_ROOT + '/' + sourceId);
     if (shape === 'slot' && (first?.v !== 2 || !fields.length || slotOps.size !== receipts.length)) return null;
     if (entries.size !== (shape === 'slot' ? 1 + fields.length + slotOps.size : first?.v === 2 ? 2 : 1) + 2 * receipts.length) return null;
@@ -141,7 +142,8 @@ export function registryPurgeBindingPreimage(ops: unknown): string | null {
     const intent = boundedRegistryPurgeIntent(ops);
     if (!intent) return null;
     const receipts = intent.receipts.slice().sort((left, right) => left.id < right.id ? -1 : left.id > right.id ? 1 : 0);
-    const first = receipts[0];
+    const [first] = receipts;
+    if (!first) return null;
     return JSON.stringify(['zoew-registry-purge-v1', 2, intent.sourceId, first.generation, first.releasedBy, first.scope,
         first.deletedAt, first.rowBirth, first.rowCount, receipts.map(receipt => [receipt.id, receipt.kind, receipt.actorUid,
             receipt.code, receipt.registryKey, receipt.birth, receipt.slot])]);

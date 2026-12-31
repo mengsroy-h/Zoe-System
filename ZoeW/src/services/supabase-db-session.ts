@@ -153,7 +153,7 @@ export function attachDbRecovery(db: SupabaseDatabase, live: LiveState, pending:
     db.recoveryState = () => {
         const own = pending.filter(w => w.scope === live.authScope && w.topic === live.tenantTopic);
         return { blocked: recovery.blocked(), recovering: recovery.active(),
-            pending: own.length, pendingSince: own.length ? own[0].since : null };
+            pending: own.length, pendingSince: own[0]?.since ?? null };
     };
     db.resumeAcceptedSession = () => {
         if (live.closed || !writeSessionCurrent()) return false;

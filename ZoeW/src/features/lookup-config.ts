@@ -73,14 +73,16 @@ export function lookupModeOf(cfg: MaybeLookupConfig): LookupMode {
     return 'custom';
 }
 
-function fillLookupSecretHints(cfg: Partial<LookupConfig>) {
+type LookupFormFill = { [Field in keyof LookupConfig]?: LookupConfig[Field] | undefined };
+
+function fillLookupSecretHints(cfg: LookupFormFill) {
     const readable = !viewState.lookupSecretUnreadable;
     viewState.lookupUrlKeyNote = readable && cfg.urlKeyEnc ? LOOKUP_URL_KEY_NOTE : '';
     viewState.lookupHeaderValuePlaceholder = readable && cfg.headerValueEnc ? '•••••••• (មានរួច — ទុកទទេប្រសិនបើមិនចង់ប្តូរ)' : 'ឧ. Bearer xxxxx ឬ Secret Key';
     viewState.sheetKeyPlaceholder = readable && cfg.urlKeyEnc ? '•••••••• (មានរួច — ទុកទទេដើម្បីរក្សា)' : 'API_KEY ដែលដាក់ក្នុង Script Properties';
 }
 
-function fillLookupFields(cfg: Partial<LookupConfig>) {
+function fillLookupFields(cfg: LookupFormFill) {
     const setVal = (id: RefName, val: string | undefined) => { setFieldValue(id, val || ''); };
     setFieldChecked('lookupApiEnabledCheckbox', !!cfg.enabled);
     setFieldChecked('lookupApiFastModeCheckbox', !!cfg.fastMode);

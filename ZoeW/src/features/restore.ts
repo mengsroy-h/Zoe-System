@@ -286,7 +286,7 @@ export async function claimDeletedItemForRestore(id: string, token: string, targ
         barcodeEntriesOf(item?.barcodes).map(({ barcode }) => [barcode?.code, barcode?.createdAt ?? 0, barcode?.scanIntent ?? null, barcode?.restoredAt ?? null])
             .sort((left, right) => String(left[0]).localeCompare(String(right[0])))]);
     let claimedItem: DeletedParcelRow | null = null;
-    let replacedClaim: { token?: string; targetId?: string } | null = null;
+    let replacedClaim: { token?: string | undefined; targetId?: string | undefined } | null = null;
     let claimStatus = 'ALREADY_RESTORED';
     let claimedTargetId = targetId;
     const trashRef = must(firebaseState.fb, 'fb').ref<DeletedParcelRow>(must(firebaseState.db, 'db'), `zoew_recently_deleted_cod_dod/${id}`);

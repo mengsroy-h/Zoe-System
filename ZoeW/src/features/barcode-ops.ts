@@ -80,7 +80,7 @@ export type BarcodeCloseOptions = {
     closedBy?: string;
     expectedSignIdentity?: string | null;
     claimCloser?: boolean;
-    settlementReport?: object | null;
+    settlementReport?: object | null | undefined;
 };
 
 export function openViewListModal(id?: string) {
@@ -200,7 +200,7 @@ function takeBarcodeFromRow(removal: Removal, currentItem: ParcelRow | null | un
     const idx = currentItem.barcodes.findIndex(b => b && b.code === removal.barcodeCode && trashClaimOwned(b, removal.claimToken, getServerNow()));
     if (idx === -1) return currentItem;
     removal.claimedParent = currentItem;
-    removal.claimedBarcode = currentItem.barcodes[idx];
+    removal.claimedBarcode = currentItem.barcodes[idx] ?? null;
     const kept = currentItem.barcodes.filter((_b, i) => i !== idx);
     if (kept.length === 0) {
         removal.claimedWhole = currentItem;
@@ -209,7 +209,7 @@ function takeBarcodeFromRow(removal: Removal, currentItem: ParcelRow | null | un
     const updated = { ...currentItem, barcodes: kept };
     updated.count = kept.length;
     recalcItemMoneyFromBarcodes(updated);
-    updated.barcode = kept[0].code;
+    updated.barcode = kept[0]?.code;
     return settleRowCloseState(updated, getServerNow);
 }
 
@@ -715,7 +715,7 @@ export async function applyBarcodeCloseChange(itemId: string, barcodeCode: strin
             const itemWasClosed = currentItem.isClosed === true && typeof currentItem.closedAt === 'number';
             if (!stateUnchanged) {
                 applyBarcodeCloseState(b, desiredClosed, pickupJournal.closeTime());
-                stampBarcodeCloser(b, previousBarcodes[0].isClosed === true, opts.closedBy);
+                stampBarcodeCloser(b, previousBarcodes[0]?.isClosed === true, opts.closedBy);
             }
             if (opts.claimCloser === true) claimBarcodeCloser(b, opts.closedBy);
             const serverPickupKey = pickupBarcodeKey(barcodeCode);

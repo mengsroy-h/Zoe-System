@@ -55,11 +55,10 @@ export function applyPickupMarksInMemory(scanDateStr: string, marks: PickupMarks
         return { previous: unknown, changed: false };
     }
     const set = pickupSetFromRecord(dataState.dailyPickupData[scanDateStr] || null);
-    const previous = (marks || []).filter((m): m is PickupMark => !!m && !!m.key).map((m) => ({
-        key: m.key,
-        phoneKey: typeof set[m.key] === 'string' ? set[m.key] : null,
-        closed: Object.prototype.hasOwnProperty.call(set, m.key)
-    }));
+    const previous = (marks || []).filter((m): m is PickupMark => !!m && !!m.key).map((m) => {
+        const phoneKey = set[m.key];
+        return { key: m.key, phoneKey: typeof phoneKey === 'string' ? phoneKey : null, closed: Object.prototype.hasOwnProperty.call(set, m.key) };
+    });
     applyPickupMarksToSet(set, marks, existingOnly);
     const record = dataState.dailyPickupData[scanDateStr];
     const next = buildPickupRecordFromSet(set, record?.pickupRevision ? { revision: record.pickupRevision, epoch: record.pickupResetEpoch } : undefined, record);
@@ -352,15 +351,16 @@ function pickupRestoreProof(entry: PickupRestoreEntry, context: PickupOwner, tru
     const guards: PickupRestoreGuard[] = [];
     if (!plan.targets.every(target => {
         const found = records.filter(({ barcode }) => pickupBarcodeKey(barcode?.code) === target.key);
-        if (found.length !== 1 || found[0].item !== item || !pickupTransitionNumber(found[0].index)
-            || !Object.prototype.hasOwnProperty.call(item.barcodes, String(found[0].index)) || item.barcodes?.[found[0].index] !== found[0].barcode
-            || (found[0].barcode.scanIntent ?? null) !== target.scanIntent
-            || !pickupCloseBasisSame(pickupCloseBasis(item, found[0].barcode), target)) return false;
+        const [match] = found;
+        if (found.length !== 1 || !match || match.item !== item || !pickupTransitionNumber(match.index)
+            || !Object.prototype.hasOwnProperty.call(item.barcodes, String(match.index)) || item.barcodes?.[match.index] !== match.barcode
+            || (match.barcode.scanIntent ?? null) !== target.scanIntent
+            || !pickupCloseBasisSame(pickupCloseBasis(item, match.barcode), target)) return false;
         const consumed = plan.consumption;
         guards.push({ v: 1, sourceId: consumed.sourceId, token: consumed.token, targetId: consumed.targetId, finalizedAt: plan.finalization.finalizedAt,
             generation: consumed.generation, deletedAt: consumed.deletedAt, rowBirth: consumed.rowBirth, actorUid: consumed.actorUid, scope: consumed.scope,
             phone: plan.phone, phoneKey: plan.phoneKey, date: entry.date, epoch,
-            target: { slot: String(found[0].index), key: target.key, code: target.code, birth: target.birth, restored: target.restored, closedAt: target.closedAt, scanIntent: target.scanIntent ?? '' } });
+            target: { slot: String(match.index), key: target.key, code: target.code, birth: target.birth, restored: target.restored, closedAt: target.closedAt, scanIntent: target.scanIntent ?? '' } });
         return true;
     })) return null;
     const current = readPickupJournal().find(candidate => candidate.id === entry.id);
@@ -457,7 +457,7 @@ function pickupPlanMoney(plan: PickupClosePlan) {
     return plan.desiredClosed ? plan.targets.filter((target) => !target.closed).map((target) => ({ ...target, closedAt: pickupCloseTimestamp(plan) })) : plan.targets;
 }
 
-async function dropEndedCollected(entry: PickupJournalEntry, targets: readonly { key: string; closedAt?: number }[], isCurrent: PickupCurrent) {
+async function dropEndedCollected(entry: PickupJournalEntry, targets: readonly { key: string; closedAt?: number | undefined }[], isCurrent: PickupCurrent) {
     const marks = targets.map((target) => ({ key: target.key, day: collectedDayOfStamp(target.closedAt), value: null })).filter((mark) => mark.day);
     if (!marks.length) return true;
     const saved = await dbOp(commitCollectedMarks(marks, true));
@@ -800,7 +800,7 @@ export function pickupTruthMarks(dateKey: string | null | undefined, keys: Picku
     };
     collect(historyItems, false);
     collect(trashItems, true);
-    return Object.keys(found).map((k) => found[k]);
+    return Object.values(found);
 }
 
 export function pickupCollectedKeys(itemId: string | null | undefined, keys: PickupKeys, historyItems: PickupRows, trashItems: PickupRows, moved = false) {

@@ -11,7 +11,7 @@ function TerminalBadges({ badges = [] }: { badges?: TrashTerminalBadge[] }) {
         style={{ padding: '1px 6px', borderRadius: 4, fontSize: 'calc(9 * var(--fs-unit))', fontWeight: 700, whiteSpace: 'nowrap' }}>{badge.label}</span>);
 }
 
-function RowActions({ id, restoreBlock, restoreExplain, restoreHalf, busy }: { id: string; restoreBlock: string; restoreExplain?: string; restoreHalf: boolean; busy: boolean }) {
+function RowActions({ id, restoreBlock, restoreExplain, restoreHalf, busy }: { id: string; restoreBlock: string; restoreExplain?: string | undefined; restoreHalf: boolean; busy: boolean }) {
     return (
         <div className="trash-row-actions">
             {busy ? <button className="btn-sm trash-restore-btn" title="កំពុងដំណើរការ" disabled>⏳</button> : restoreBlock

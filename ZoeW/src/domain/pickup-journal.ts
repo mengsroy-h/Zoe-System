@@ -14,7 +14,7 @@ import type { PickupOwner } from './statistics';
 import type { PickupRow, PickupRows } from './pickup-marks';
 import type { PickupJournalEntry } from './pickup-plan';
 
-export type PickupOwnerView = { [Field in 'db' | 'sdk' | 'uid' | 'date']?: PickupOwner[Field] | null } & Pick<PickupOwner, 'generation' | 'scope'>;
+export type PickupOwnerView = { [Field in 'db' | 'sdk' | 'uid' | 'date']?: PickupOwner[Field] | null | undefined } & Pick<PickupOwner, 'generation' | 'scope'>;
 type PickupJournalPatch = Partial<Omit<PickupJournalEntry, 'allowedAddKeys'>> & { allowedAddKeys?: unknown };
 export const PICKUP_JOURNAL_V2_PREFIX = 'zoew_pickup_journal_v2:';
 export const PICKUP_JOURNAL_MAX = 200;
@@ -100,7 +100,7 @@ export function pickupPendingSummary() {
     return { total: entries.length + legacy + cleanupPending, held: entries.filter((entry) => !!entry.hold).length + legacy + cleanupHeld, reasons: [...reasons] };
 }
 
-export function beginPickupIntent(scanDateStr: string | null | undefined, keys: readonly unknown[] | null | undefined, itemId?: string, ownership?: { id?: string; locked?: boolean; kind?: string }) {
+export function beginPickupIntent(scanDateStr: string | null | undefined, keys: readonly unknown[] | null | undefined, itemId?: string, ownership?: { id?: string; locked?: boolean; kind?: string | undefined }) {
     const list = (keys || []).filter((k): k is string => typeof k === 'string' && !!k);
     if (!scanDateStr || !/^[0-9-]+$/.test(scanDateStr) || !list.length) return null;
     const prior = readPickupJournal();

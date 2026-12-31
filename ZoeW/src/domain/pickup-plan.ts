@@ -69,9 +69,9 @@ export interface PickupJournalEntry {
     outcome?: string;
     hold?: string;
     collectedTries?: number;
-    commitTries?: number;
-    commitRefusedAt?: number;
-    inFlightAt?: number;
+    commitTries?: number | undefined;
+    commitRefusedAt?: number | undefined;
+    inFlightAt?: number | undefined;
     inFlightExpired?: boolean;
 }
 

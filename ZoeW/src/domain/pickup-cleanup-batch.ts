@@ -120,7 +120,7 @@ async function settleServerPickupCleanup(call: Promise<BackendPickupCleanupResul
         return true;
     }
     if (!current()) return true;
-    const fallback = plans.filter((_plan, index) => out === null || !DONE_STATUSES.includes(out.results[index]?.status));
+    const fallback = plans.filter((_plan, index) => out === null || !DONE_STATUSES.includes(out.results[index]?.status ?? ''));
     fallback.forEach((plan) => {
         if (out !== null) pickupCleanupBatch.retryAt.set(plan.itemId, Date.now());
         claimAndCleanupItem(plan.itemId, 'close');

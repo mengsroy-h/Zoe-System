@@ -29,7 +29,7 @@ export function ztoListGroupModel(title: string, rows: ZtoListRow[], tone: strin
                     row.removeInZoew === true ? '🗑️ បើកក្នុង ZoeW ➜ ធុងសំរាម «' + ztoListTrashLabel(row) + '» (ដកលុយ និងចំនួនកញ្ចប់)' : '',
                     row.removeHeld === 'switch' ? '📌 បើកក្នុង ZoeW · «បិទតាម ZTO ស្វ័យប្រវត្តិ» បិទ ➜ មិនដក' : '',
                     row.removeHeld === 'signed' ? '📌 បើកក្នុង ZoeW · អានបញ្ជីចុះហត្ថលេខាមិនគ្រប់ ➜ មិនទាន់ដក (ទាញម្តងទៀត)' : '',
-                    ztoListSkipText(row.skip)].filter(Boolean)
+                    ztoListSkipText(row.skip) || ''].filter(Boolean)
             };
         })
     };

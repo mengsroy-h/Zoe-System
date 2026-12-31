@@ -270,7 +270,7 @@ function bytesToB64url(buf: ArrayBuffer | null): string {
     if (!buf) return '';
     const bytes = new Uint8Array(buf);
     let bin = '';
-    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    for (const byte of bytes) bin += String.fromCharCode(byte);
     return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 

@@ -15,7 +15,7 @@ type Failure = { message?: unknown };
 type StoredSession = { access_token?: string; expires_at?: number; user?: { id: string; email?: string } | null };
 type StoredAccount = { uid?: string; row?: BackendAccount | null };
 type TextReply = { status: number; ok: boolean; text: string };
-type RpcObservation = { observational?: boolean; current?: () => boolean; deadline?: number; signal?: AbortSignal };
+type RpcObservation = { observational?: boolean; current?: () => boolean; deadline?: number; signal?: AbortSignal | undefined };
 type TransportDeps = {
     fetch?: FetchLike;
     fetchTimeoutMs?: number;
@@ -227,7 +227,7 @@ export function sbSessionRevokedReply(res: Pick<TextReply, 'status' | 'text'> | 
     return err.code === 'PT401' && err.message === 'session-revoked';
 }
 
-export function sbRefreshRefused(refreshed: { error?: { status?: number } | null } | null | undefined) {
+export function sbRefreshRefused(refreshed: { error?: { status?: number | undefined } | null } | null | undefined) {
     const err = refreshed && refreshed.error;
     const status = err && typeof err.status === 'number' ? err.status : 0;
     return status >= 400 && status < 500 && status !== 429;
@@ -296,7 +296,7 @@ export function createSupabaseTransport(config: BackendConfig, deps?: TransportD
     const post = async (path: string, body: unknown, token: string | null, timeoutMs: number, signal?: AbortSignal) => {
         const headers: Record<string, string> = { apikey: key, 'Content-Type': 'application/json', Accept: 'application/json' };
         if (token) headers.Authorization = 'Bearer ' + token;
-        return sbFetchWithTimeout(fetchImpl, url + path, { method: 'POST', headers, body: JSON.stringify(body || {}), cache: 'no-store', credentials: 'omit', signal }, timeoutMs);
+        return sbFetchWithTimeout(fetchImpl, url + path, { method: 'POST', headers, body: JSON.stringify(body || {}), cache: 'no-store', credentials: 'omit', signal: signal ?? null }, timeoutMs);
     };
     const sessionStored = () => {
         try { return !!storage.getItem(SB_AUTH_STORAGE_KEY); } catch (e) { return false; }

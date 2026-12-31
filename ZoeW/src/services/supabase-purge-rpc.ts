@@ -36,9 +36,9 @@ export function createPurgeRpc(live: LiveState, writeJournal: SupabaseRules['wri
 
     const purgeContext = async (row: WriteJournalRow): Promise<Record<string, unknown> & { tenant: string }> => {
         const intent = row?.v === 1 && row.writeProtocol === 3 ? purgeScopedIntent(row) : null;
-        if (!intent || typeof row.purgeHash !== 'string' || !/^[a-f0-9]{64}$/.test(row.purgeHash)
+        const first = intent?.receipts[0];
+        if (!intent || !first || typeof row.purgeHash !== 'string' || !/^[a-f0-9]{64}$/.test(row.purgeHash)
             || await must(purgeRules, 'purgeRules').hash(row.ops) !== row.purgeHash) throw new SbRpcError('purge context unverified', 'purge_context', 0, '');
-        const first = intent.receipts[0];
         return { v: 1, tenant: row.topic.slice(4), actorUid: first.releasedBy, opId: row.opId, hash: row.purgeHash,
             sourceId: intent.sourceId, generation: first.generation, deletedAt: first.deletedAt, rowBirth: first.rowBirth, rowCount: first.rowCount };
     };
@@ -93,7 +93,7 @@ export function createPurgeRpc(live: LiveState, writeJournal: SupabaseRules['wri
                     seen.add(key); return false;
                 })) throw new SbRpcError('purge effects unreadable', 'bad_response', 0, '');
             } else if (!readOnly && proof.proof === 'operation' && data.replayed !== true) {
-                data.docs = rowOps.filter(op => op.v === null).map(op => ({ r: op.p[0], k: op.p[1], v: null, s: data.seq }));
+                data.docs = rowOps.filter(op => op.v === null).map(({ p: [r = '', k = ''] }) => ({ r, k, v: null, s: data.seq }));
             }
             if (!live.closed && epoch === live.sessionEpoch && row.scope === live.authScope && row.topic === live.tenantTopic) noteServerTime(data.now, t0, wallStarted);
         } catch (error) {

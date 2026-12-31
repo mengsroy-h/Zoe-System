@@ -1,12 +1,12 @@
 import type { EncryptedSecret } from './crypto';
 
-export type PalmAccount = { siteCode?: string; siteName?: string };
+export type PalmAccount = { siteCode?: string | undefined; siteName?: string };
 
 export type LookupConfig = {
     enabled?: boolean;
     fastMode?: boolean;
     url: string;
-    urlKeyEnc?: EncryptedSecret | null;
+    urlKeyEnc?: EncryptedSecret | null | undefined;
     headerName?: string;
     headerValueEnc?: EncryptedSecret | null;
     phoneField?: string;

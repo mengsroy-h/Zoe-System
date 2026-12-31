@@ -167,9 +167,10 @@ export async function reportUnsavedAdjustment(ops: unknown[]) {
     const day = (ops as AdjustOp[]).filter((op) => op.p[0] + '/' === DAILY_ROOT);
     const named = day.find((op) => op.p[2] === 'ops' && op.v !== null);
     if (!named) return;
-    const saved = await txReadServerValue(txRestUrl(sdk.ref(db, DAILY_ROOT + named.p[1]))).catch(quietlyAs('manual-adjust', null));
-    if (firebaseState.db !== db || firebaseState.authGeneration !== authGeneration || ledgerTokenSeen(saved, named.p[3])) return;
+    const [, namedDay = '', , token = ''] = named.p;
+    const saved = await txReadServerValue(txRestUrl(sdk.ref(db, DAILY_ROOT + namedDay))).catch(quietlyAs('manual-adjust', null));
+    if (firebaseState.db !== db || firebaseState.authGeneration !== authGeneration || ledgerTokenSeen(saved, token)) return;
     const changeOf = (field: string) => Number(day.find((op) => op.p[2] === field)?.v?.['.sv']?.increment) || 0;
-    if (window.ZoeErrors) ZoeErrors.capture(new Error('Interrupted manual adjustment refused by the server'), { zone: 'money', context: 'reportUnsavedAdjustment', scanDate: named.p[1] });
-    tellMoneyOutcome({ kind: 'adjustment-refused', day: named.p[1], cod: changeOf('codDollar'), dod: changeOf('dodDollar'), count: changeOf('totalCount') });
+    if (window.ZoeErrors) ZoeErrors.capture(new Error('Interrupted manual adjustment refused by the server'), { zone: 'money', context: 'reportUnsavedAdjustment', scanDate: namedDay });
+    tellMoneyOutcome({ kind: 'adjustment-refused', day: namedDay, cod: changeOf('codDollar'), dod: changeOf('dodDollar'), count: changeOf('totalCount') });
 }

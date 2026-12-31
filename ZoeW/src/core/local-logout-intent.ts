@@ -3,7 +3,8 @@ import type { BackendAuth, BackendUser } from '../services/backend-types';
 
 type IntentStore = Pick<Storage, 'length' | 'key' | 'getItem' | 'setItem'> | null | undefined;
 type IntentRead = { available: boolean; value: string | null };
-export type LogoutIntentCapture = { scope: string; ready: boolean; stores: Array<Map<string, string>>; memory: Map<string, string>; unacknowledged: Set<string> };
+type IntentRows = Map<string, string>;
+export type LogoutIntentCapture = { scope: string; ready: boolean; stores: IntentRows[]; memory: Map<string, string>; unacknowledged: Set<string> };
 
 export const LOCAL_LOGOUT_INTENT_PREFIX = 'zoew_local_logout_v1:';
 
@@ -83,7 +84,7 @@ export function createLocalLogoutIntentStore(local: IntentStore, session: Intent
             const key = keyFor(scope, uid), own = captured === undefined ? memory.get(key) : undefined;
             let before: IntentRead[];
             try { before = captured === undefined ? stores.map((store) => read(store, key))
-                : stores.map((_store, index) => ({ available: true, value: captured.stores[index].get(key) ?? null })); }
+                : stores.map((_store, index) => ({ available: true, value: (captured.stores[index] as IntentRows).get(key) ?? null })); }
             catch (e) { return () => false; }
             let ended = blocked(scope, uid);
             try { if (initial && (typeof captured?.unacknowledged?.has !== 'function' || captured.unacknowledged.has(key))) ended = true; }
@@ -92,7 +93,7 @@ export function createLocalLogoutIntentStore(local: IntentStore, session: Intent
                 if (ended) return false;
                 ended = memory.get(key) !== own || stores.some((store, index) => {
                     const current = read(store, key);
-                    return !current.available || !before[index].available || current.value !== before[index].value;
+                    return !current.available || !(before[index] as IntentRead).available || current.value !== (before[index] as IntentRead).value;
                 }) || blocked(scope, uid);
                 return !ended;
             };
@@ -117,7 +118,7 @@ export function createLocalLogoutIntentStore(local: IntentStore, session: Intent
             const tokens: Array<string | null> = [];
             for (let i = 0; i < stores.length; i++) {
                 const current = read(stores[i], key);
-                if (!current.available || current.value !== (captured.stores[i].get(key) ?? null)) return false;
+                if (!current.available || current.value !== ((captured.stores[i] as IntentRows).get(key) ?? null)) return false;
                 tokens.push(current.value);
             }
             for (let i = 0; i < stores.length; i++) if (tokens[i] !== null && !write(stores[i], key + ':ack', tokens[i] as string)) return false;

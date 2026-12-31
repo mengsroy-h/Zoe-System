@@ -244,7 +244,7 @@ function learnedKeyboardView(view: { top: number; height: number }): { top: numb
     const s = keyboardSession;
     if (!s || s.settled || Math.round(window.innerWidth) !== s.w || Math.round(window.innerHeight) !== s.h) return view;
     const learned = loadKeyboardMemory()[s.w + 'x' + s.h + '|' + keyboardKind(document.activeElement)];
-    if (!(learned >= KEYBOARD_MIN_INSET_PX) || learned >= s.h) return view;
+    if (learned === undefined || !(learned >= KEYBOARD_MIN_INSET_PX) || learned >= s.h) return view;
     return { top: view.top, height: Math.max(0, Math.min(s.h - learned, s.h - view.top)) };
 }
 
@@ -272,7 +272,7 @@ function rememberKeyboardInset(screen: string, inset: number): void {
     delete memory[key];
     memory[key] = inset;
     const keys = Object.keys(memory);
-    for (let i = 0; i < keys.length - KEYBOARD_MEMORY_MAX; i++) delete memory[keys[i]];
+    for (const old of keys.slice(0, Math.max(0, keys.length - KEYBOARD_MEMORY_MAX))) delete memory[old];
     safeStoreSet(appLocalStore, KEYBOARD_INSET_KEY, JSON.stringify(memory));
 }
 
@@ -282,8 +282,8 @@ export function rememberedKeyboardInset(el: Element): number {
     const exact = memory[screen + keyboardKind(el)];
     if (exact) return exact;
     let widest = 0;
-    for (const key of Object.keys(memory)) {
-        if (key.startsWith(screen) && memory[key] > widest) widest = memory[key];
+    for (const [key, size] of Object.entries(memory)) {
+        if (key.startsWith(screen) && size > widest) widest = size;
     }
     return widest;
 }
@@ -803,9 +803,9 @@ function expectedKeyboardLine(el: HTMLElement, height: number): number {
 function translateYOf(transform: string): number {
     const m = /^matrix(3d)?\(([^)]*)\)$/.exec(transform);
     if (!m) return 0;
-    const parts = m[2].split(',').map((v) => parseFloat(v));
+    const parts = (m[2] ?? '').split(',').map((v) => parseFloat(v));
     const shift = m[1] ? parts[13] : parts[5];
-    return Number.isFinite(shift) ? shift : 0;
+    return shift !== undefined && Number.isFinite(shift) ? shift : 0;
 }
 
 function glideShiftOf(el: Element): number {
@@ -1135,7 +1135,7 @@ function noteTouchesDown(e: TouchEvent): void {
     if (e.type !== 'touchend' && e.type !== 'touchcancel') return;
     if (e.type === 'touchcancel' || touchLeftTap(e)) tapFocusTouch = null;
     lastTouchEndAt = performance.now();
-    lastTouchTarget = e.type === 'touchend' && e.changedTouches && e.changedTouches.length ? e.changedTouches[0].target : null;
+    lastTouchTarget = e.type === 'touchend' && e.changedTouches && e.changedTouches.length ? e.changedTouches[0]?.target ?? null : null;
 }
 
 function endTapFocus(e: Event): void {
@@ -1209,6 +1209,7 @@ function notePagePartTouchStart(e: TouchEvent): boolean {
     const hold = document.activeElement === field && (androidPageKeyboard() || softKeyboardShown());
     if (!hold && !(androidPageKeyboard() && modalTapField(field) === field)) return false;
     const t = e.touches[0];
+    if (!t) return false;
     pagePartTap = { id: t.identifier, x: t.clientX, y: t.clientY, at: e.timeStamp, field, hold };
     return true;
 }
@@ -1240,6 +1241,7 @@ export function noteModalTouchStart(e: TouchEvent): void {
     if (!field || !e.touches || e.touches.length !== 1) return;
     if (!ios && ((field.closest('.modal') && !isNativeAndroid()) || (document.activeElement === field && uiState.keyboardOpen))) return;
     const t = e.touches[0];
+    if (!t) return;
     modalTap = { id: t.identifier, x: t.clientX, y: t.clientY, at: e.timeStamp, field };
 }
 
@@ -1259,6 +1261,7 @@ export function noteModalButtonTouchStart(e: TouchEvent): void {
     const button = keyboardButtonOf(e.target);
     if (!button) return;
     const t = e.touches[0];
+    if (!t) return;
     modalButtonTap = { id: t.identifier, x: t.clientX, y: t.clientY, at: e.timeStamp, button };
 }
 

@@ -18,7 +18,7 @@ export const BIOMETRIC_PRF_SALT = 'zoew-biometric-pin-wrap-v1';
 export function bytesToB64(buf: ArrayBuffer | Uint8Array) {
     const bytes = new Uint8Array(buf);
     let out = '';
-    for (let i = 0; i < bytes.length; i++) out += String.fromCharCode(bytes[i]);
+    for (let i = 0; i < bytes.length; i++) out += String.fromCharCode(bytes[i] as number);
     return btoa(out);
 }
 
@@ -154,10 +154,11 @@ export async function enrollBiometricRecord(pin: string): Promise<BiometricRecor
         }
     });
     if (!credential) return null;
-    const credentialId = bytesToB64((credential as PublicKeyCredential).rawId);
+    const created = credential as PublicKeyCredential;
+    const credentialId = bytesToB64(created.rawId);
     let ext: NonNullable<PrfResults> = {};
     try {
-        ext = (credential as PublicKeyCredential).getClientExtensionResults() || {};
+        ext = created.getClientExtensionResults() || {};
     } catch (e) {
         ext = {};
     }

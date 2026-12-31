@@ -5,8 +5,6 @@
  *
  *  ១. ជម្រើសតឹងណាមួយត្រូវបានបិទវិញ (`STRICT_FLAGS`)។
  *  ២. `any` · `!` · `@ts-ignore` លាក់កំហុសជំនួសឲ្យការកែវា។ `ANY_ALLOWED` ជាចំនួន `any` ចាស់ដែលមានហេតុ ៖ រួញបាន តែរីកមិនបាន។
- *  ៣. `inspectNextStrict()` ៖ ជម្រើសដែលកំពុងដាក់ចូលបន្តិចម្តងៗ (`NEXT_FLAGS`)។ ឯកសារក្រៅ `NEXT_PENDING` ត្រូវស្អាត ➜ ឯកសារថ្មីតឹងដោយស្វ័យប្រវត្តិ;
- *     ចំនួនក្នុងបញ្ជីរួញបាន តែរីកមិនបាន ⛔ កុំបន្ថែមឈ្មោះ ឬដំឡើងចំនួន។
  *
  * រត់ ៖ `npm --prefix ZoeW run typecheck` (CI រត់វាតាម `zoew-suite`)។
  */
@@ -22,13 +20,10 @@ const APP = posix(path.resolve(HERE, '../../../../ZoeW'));
 const SRC = APP + '/src/';
 export const STRICT_DIRS = ['app', 'core', 'domain', 'features', 'platform', 'services', 'sw', 'ui'];
 const CONFIG = APP + '/tsconfig.app.json';
-export const STRICT_FLAGS = ['strict', 'strictNullChecks', 'noImplicitAny', 'useUnknownInCatchVariables', 'noFallthroughCasesInSwitch', 'noImplicitOverride', 'noUnusedLocals', 'noUnusedParameters'];
+export const STRICT_FLAGS = ['strict', 'strictNullChecks', 'noImplicitAny', 'useUnknownInCatchVariables', 'noFallthroughCasesInSwitch', 'noImplicitOverride', 'noUnusedLocals', 'noUnusedParameters',
+    'noUncheckedIndexedAccess', 'exactOptionalPropertyTypes'];
 /** ជម្រើសដែល `strict` បើកជំនួស ៖ បិទតែពេលសរសេរ `false` ត្រង់ៗ។ */
 const STRICT_FAMILY = ['strictNullChecks', 'noImplicitAny', 'useUnknownInCatchVariables'];
-export const NEXT_FLAGS = ['noUncheckedIndexedAccess', 'exactOptionalPropertyTypes'];
-
-/** ឯកសារ ➜ ចំនួនកំហុសក្រោម `NEXT_FLAGS`។ ⛔ រួញបាន តែរីកមិនបាន។ @type {Record<string, number>} */
-export const NEXT_PENDING = JSON.parse(fs.readFileSync(path.join(HERE, 'strict-next-pending.json'), 'utf8'));
 
 export const ANY_ALLOWED = {
     'domain/registry-purge-proof': { count: 1, why: 'registryPurgeReceiptValid() ពិនិត្យរូបរាងទិន្នន័យឆៅដោយខ្លួនឯង' },
@@ -126,36 +121,11 @@ export function inspectDomainStrict({ overlay = {}, anyAllowed = ANY_ALLOWED, op
     return { chosen, problems };
 }
 
-/** ជម្រើសដែលកំពុងដាក់ចូល ៖ `clean` = ឯកសារស្អាត · `counts` = កំហុសដែលនៅសល់តាមឯកសារ។ */
-export function inspectNextStrict({ overlay = {}, pending = NEXT_PENDING, parsed } = {}) {
-    const options = { ...strictOptions(), ...Object.fromEntries(NEXT_FLAGS.map((flag) => [flag, true])) };
-    const { files, chosen, program: build } = compileApp({ overlay, options, parsed });
-    const program = build();
-    const problems = optionProblems(program);
-    const counts = {};
-    let clean = 0;
-    for (const name of chosen) {
-        const file = files.get(name);
-        const source = program.getSourceFile(SRC + file);
-        if (!source) { problems.push(`អាន src/${file} មិនបាន`); continue; }
-        const found = fileProblems(program, source, file);
-        const allowed = pending[name] || 0;
-        if (found.length) counts[name] = found.length; else clean++;
-        if (found.length > allowed) problems.push(`src/${file} ៖ ${NEXT_FLAGS.join(' · ')} មាន ${found.length} កំហុស (អនុញ្ញាត ${allowed})\n    ` + found.join('\n    '));
-        if (found.length < allowed) problems.push(`src/${file} នៅសល់ ${found.length} ➜ បន្ថយ strict-next-pending.json ពី ${allowed}`);
-    }
-    for (const name of Object.keys(pending)) if (!files.has(name)) problems.push(`strict-next-pending.json មាន ${name} តែឯកសារ src/${name} គ្មាន ➜ លុបចេញ`);
-    return { clean, counts, problems };
-}
-
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-    const parsed = new Map();
-    const { chosen, problems } = inspectDomainStrict({ parsed });
-    const next = problems.length ? { clean: 0, counts: {}, problems: [] } : inspectNextStrict({ parsed });
-    problems.push(...next.problems);
+    const { chosen, problems } = inspectDomainStrict();
     if (problems.length) {
         console.error(`⛔ domain-strict ៖ ${problems.length} បញ្ហា\n  ` + problems.join('\n  '));
         process.exit(1);
     }
-    console.log(`✅ domain-strict ៖ ${chosen.length} ឯកសារក្នុង src/${STRICT_DIRS.join(' · src/')} ឆ្លង type តឹង គ្មានឯកសារលើកលែង · ${NEXT_FLAGS.join(' + ')} ៖ ស្អាត ${next.clean} · នៅសល់ ${Object.keys(next.counts).length} ឯកសារ`);
+    console.log(`✅ domain-strict ៖ ${chosen.length} ឯកសារក្នុង src/${STRICT_DIRS.join(' · src/')} ឆ្លង type តឹងទាំង ${STRICT_FLAGS.length} ជម្រើស គ្មានឯកសារលើកលែង`);
 }

@@ -92,6 +92,22 @@ function walk(node, cb) {
     }
 }
 
+/** `(rows[i] as Row).id` ដែលលុប type ហើយ នៅសល់ `(rows[i]).id` ➜ ដកតែវង់ក្រចកជុំវិញឈ្មោះ ឬ `a.b` · `a[b]` ដែលជា `object` របស់ `.` ឬ `[…]` (អត្ថន័យដដែលជានិច្ច)។ */
+function withoutCastParens(text) {
+    const cuts = [];
+    walk(acorn.parse(text, { ecmaVersion: 2022, preserveParens: true }), (node) => {
+        const held = node.type === 'MemberExpression' && node.object.type === 'ParenthesizedExpression' ? node.object : null;
+        if (held && ['Identifier', 'MemberExpression'].includes(held.expression.type)) {
+            cuts.push([held.start, held.expression.start], [held.expression.end, held.end]);
+        }
+    });
+    return cuts.sort((a, b) => b[0] - a[0]).reduce((out, [start, end]) => out.slice(0, start) + out.slice(end), text);
+}
+if (withoutCastParens('function f(a) { return (a[0]).b + (a, 1).c + (a.b)(1) + (a || 0).d + ((a[1])[2]).e; }')
+    !== 'function f(a) { return a[0].b + (a, 1).c + (a.b)(1) + (a || 0).d + a[1][2].e; }') {
+    console.error('withoutCastParens ខុស'); process.exit(2);
+}
+
 const fns = {};
 for (const app of APPS) {
     const src = fs.readFileSync(path.join(root, app, 'app.js'), 'utf8');
@@ -102,7 +118,7 @@ for (const app of APPS) {
         const unused = node.params.filter((param) => param.type === 'Identifier' && /^_[a-z]/i.test(param.name)
             && !new RegExp('(?<![\\w$])' + param.name + '(?![\\w$])').test(src.slice(node.body.start, node.body.end))).map((param) => param.name);
         const signature = unused.reduce((text, name) => text.replace(new RegExp('(?<![\\w$])' + name + '(?![\\w$])'), name.slice(1)), src.slice(node.start, node.body.start));
-        const body = (signature + src.slice(node.body.start, node.end))
+        const body = withoutCastParens(signature + src.slice(node.body.start, node.end))
             .replace(/catch\s*(?:\(\w+\))?\s*\{\s*(?:quietFailure\([^;\n]*\);\s*)?\}/g, 'catch {}')
             .replace(/quietly\((["'])[\w-]+\1\)|\(\) => \{\s*\}/g, '() => {}')
             .split('\n').map((l) => l.trim()).join('\n');

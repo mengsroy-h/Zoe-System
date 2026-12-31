@@ -51,8 +51,8 @@ export const BACKDROP_KEEP_MODALS: readonly ModalId[] = ['configModal', 'lookupA
 export const ROOT_SCREEN_MODALS: readonly string[] = ['loginModal', 'activationModal'];
 
 export interface ModalMeta {
-    close?: string;
-    noDismiss?: boolean;
+    close?: string | undefined;
+    noDismiss?: boolean | undefined;
 }
 
 const meta = new Map<string, ModalMeta>();

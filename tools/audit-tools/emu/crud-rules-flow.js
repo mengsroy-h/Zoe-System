@@ -246,6 +246,7 @@ function makeSandbox(store, now) {
         renderRecentlyDeleted: () => {}, openRecentlyDeletedModal: () => {}, closeModal: () => {}, restoreInFlight: new Set(), purgeInFlight: new Set(),
         releaseBarcodesInRegistry: () => Promise.resolve(), collectPhoneSuggestions: () => [],
         clearScannedRemovalInFlight: () => {},
+        flushPendingHistoryPatches: () => {},
         document: { getElementById: () => null },
         scanHistory: [], deletedItems: [], pendingPermanentDeleteId: null, activeParentItemId: null, scanRemoveInFlight: null,
         uiState: {},

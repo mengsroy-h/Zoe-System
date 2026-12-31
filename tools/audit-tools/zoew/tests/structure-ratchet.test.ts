@@ -32,7 +32,7 @@ const SRC = APP + '/src/';
 const MAX_LINES = 200;
 const RELEASE_LINES = 150;
 const UPPER_LAYER = /^(app|features|ui)\//;
-const START = { domain: { files: 0, imports: 0, names: 0 }, services: { files: 1, imports: 3, names: 5 }, functions: 19 };
+const START = { domain: { files: 0, imports: 0, names: 0 }, services: { files: 1, imports: 3, names: 5 }, functions: 18 };
 
 type Allowed = Record<string, { names: string[]; why: string }>;
 
@@ -67,7 +67,6 @@ const LAYERS: Record<string, Record<string, Allowed>> = { domain: DOMAIN_UPWARD,
 const OLD_LONG: Record<string, string> = {
     'app/behaviors/chrome-autohide.ts › setupChromeAutoHide': 'តំបន់ហាម (`forbidden-zone-lock`)',
     'app/behaviors/pull-to-refresh.ts › setupIOSPullToRefresh': 'តំបន់ហាម (`forbidden-zone-lock`)',
-    'domain/cleanup.ts › claimAndCleanupItem': 'សម្អាតមួយកញ្ចប់ ៖ claim ➜ ធុងសំរាម ➜ លុយ',
     'domain/pickup.ts › pickupIntentTracker': 'តាមដានការបិទមួយរហូតមានភស្តុតាង',
     'features/auto-lookup.ts › attemptAutoLookup': 'តំបន់ ZTO ចាក់សោ (`zto-lock`)',
     'features/barcode-ops.ts › applyBarcodeCloseChange': 'បិទ/បើក barcode មួយ',

@@ -439,8 +439,8 @@ for (const app of ['ZoeW']) {
             const used = deletion ? bodyOf(fn).includes('finishDeletion(deletion, ')
                 && /const removed = landed && deletion\.landedTrash \|\| deletedTrashOf\(deletion\);[\s\S]*await saveDeletedTrash\(deletion, removed, /.test(bodyOf('finishDeletion'))
                 && bodyOf('deletionUpdaterOf').includes('(deletion.landedTrash = deletion.claimedWhole ? deletedTrashOf(deletion) : null)')
-                : cleanup ? bodyOf(fn).includes('const moveOf = () => cleanupMoveOf(id, reason, ') && bodyOf(fn).includes('landed && landedMove || moveOf()')
-                    && bodyOf(fn).includes('(landedMove = claimedNow() ? moveOf() : null) && landedMove.trashItem')
+                : cleanup ? bodyOf(fn).includes('await finishCleanup(run, result)') && bodyOf('finishCleanup').includes('= landed && run.landed || cleanupMoveOf(run);')
+                    && bodyOf('prepareCleanupMove').includes('(run.landed = takenOf(run) ? cleanupMoveOf(run) : null) && run.landed.trashItem')
                 : !split || bodyOf(fn).includes('finishRemoval(removal, ')
                 && /const itemToTrash = landed && removal\.removalTrash \|\| removalTrashOf\(removal\);[\s\S]*saveRemovalTrash\(removal, itemToTrash, /.test(bodyOf('finishRemoval'))
                 && bodyOf('removalUpdaterOf').includes('(removal.removalTrash = removal.claimedBarcode ? removalTrashOf(removal) : null)');

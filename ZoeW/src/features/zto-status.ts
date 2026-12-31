@@ -17,19 +17,19 @@ import { linkIsFrugal } from '../services/network';
 import { claimZtoSweepLane, ztoSweepLaneOf, ztoSweepLaneTurn } from '../services/zto-sweep-lane';
 import { documentIsHidden } from '../platform/document-io';
 import { showToast } from '../ui/toast';
-import type { ZtoDayRange, ZtoReturnedRead } from '../core/zto-types';
-import type { LookupConfig } from '../services/lookup-types';
-import { ZTO_STATUS_TTL_MS, captureZtoSession, getZtoPickupVerdict, loadZtoPickupStatusOnce, setZtoPickupVerdict, ztoPickupStatus, ztoPickupVerdictSeenAt } from '../services/zto-verdicts';
+import { captureZtoSession, getZtoPickupVerdict, loadZtoPickupStatusOnce, setZtoPickupVerdict, storedZtoVerdict, ZTO_STATUS_TTL_MS, ztoPickupVerdictSeenAt } from '../services/zto-verdicts';
 import { drawerAction } from '../ui/drawer-state';
 import { autoLookupInFlight } from './auto-lookup-state';
 import { isPinFlowPending } from './pin-flow';
 import { fetchZtoListPage, fetchZtoReturnedPages, fetchZtoScanPages, ztoListPageLimit } from './zto-list-fetch';
-import { ZTO_SIGNED_SWEEP_MAX_DAYS, collectClosedBarcodesForZtoStatus, collectOpenBarcodesForZtoStatus, ztoReturnedTrashCandidates, ztoStatusPendingList } from './zto-status-queue';
-import { ZTO_FAST_MODE_HINT, ZTO_OPEN_RECHECK_MS, refreshZtoAutoCloseUi, ztoAutoCloseEnabled, ztoFastModeIsOn, ztoStatusFeatureConfig, ztoStatusSecretIsLocked } from './zto-switches';
-import type { ZtoRows, ZtoStatusEntry } from './zto-status-queue';
-import { ZTO_SIGNED_SWEEP_ACTIVE_MS, ZTO_STATUS_SWEEP_BATCH, autoCloseBarcodeFromZto, captureZtoSignedAnswerOwners, checkZtoStatusForBarcode, closeZtoSignedBarcodes, collectTerminalTrashBarcodesForZtoStatus, ztoAbandonHoldIsActive, ztoOldestOpenStamp, ztoOpenRecheckIsDue, ztoOpenSinceDay, ztoSignedLivePollWanted, ztoSignedNetworkAllowed, ztoSignedSweepCadenceMs, ztoSignedSweepIsDue, ztoSignedSweepRange, ztoSignedSweepWaitIsNormal, ztoUserIsActive } from './zto-signed-sweep';
+import { collectClosedBarcodesForZtoStatus, collectOpenBarcodesForZtoStatus, ZTO_SIGNED_SWEEP_MAX_DAYS, ztoReturnedTrashCandidates, ztoStatusPendingList } from './zto-status-queue';
+import { refreshZtoAutoCloseUi, ZTO_FAST_MODE_HINT, ZTO_OPEN_RECHECK_MS, ztoAutoCloseEnabled, ztoFastModeIsOn, ztoStatusFeatureConfig, ztoStatusSecretIsLocked } from './zto-switches';
+import { autoCloseBarcodeFromZto, captureZtoSignedAnswerOwners, checkZtoStatusForBarcode, closeZtoSignedBarcodes, collectTerminalTrashBarcodesForZtoStatus, ZTO_SIGNED_SWEEP_ACTIVE_MS, ZTO_STATUS_SWEEP_BATCH, ztoAbandonHoldIsActive, ztoOldestOpenStamp, ztoOpenRecheckIsDue, ztoOpenSinceDay, ztoSignedLivePollWanted, ztoSignedNetworkAllowed, ztoSignedSweepCadenceMs, ztoSignedSweepIsDue, ztoSignedSweepRange, ztoSignedSweepWaitIsNormal, ztoUserIsActive } from './zto-signed-sweep';
 import { ztoBarWalk, ztoReturnedOwed, ztoReturnedTrashAskedAt, ztoSignedTimeProbeAt, ztoStatusAskedAt } from './zto-status-reset';
 import { renderZtoSyncModalList, renderZtoSyncViews, ztoSyncModalIsOpen } from './zto-sync-bar';
+import type { ZtoDayRange, ZtoReturnedRead } from '../core/zto-types';
+import type { LookupConfig } from '../services/lookup-types';
+import type { ZtoRows, ZtoStatusEntry } from './zto-status-queue';
 import type { ZtoStatusAnswer } from './zto-signed-sweep';
 
 export { ZTO_STATUS_MAX, ZTO_STATUS_TTL_MS, captureZtoSession, evictOneZtoPickupVerdict, getZtoPickupVerdict, loadZtoPickupStatusOnce, persistZtoImportVerdict, saveZtoPickupStatus, setZtoPickupVerdict, ztoPickupStatus, ztoSignedTimeMillis, ztoVerdictCandidate } from '../services/zto-verdicts';
@@ -212,8 +212,8 @@ function captureZtoStatusAnswerOwner(key: string, history: ZtoRows, trash: ZtoRo
         return identities.size === 1 ? identities.values().next().value : null;
     };
     const captured = identity();
-    const measured = ztoPickupStatus.get(key);
-    return () => captured !== null && identity() === captured && ztoPickupStatus.get(key) === measured;
+    const measured = storedZtoVerdict(key);
+    return () => captured !== null && identity() === captured && storedZtoVerdict(key) === measured;
 }
 
 export async function runZtoStatusSweep(force: boolean, dataToScan: ZtoRows = dataState.scanHistory, trashToScan: ZtoRows = dataState.deletedItems) {

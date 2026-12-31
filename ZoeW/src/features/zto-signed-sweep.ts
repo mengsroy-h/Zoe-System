@@ -9,19 +9,19 @@ import { pickupBarcodeKey } from '../domain/pickup-marks';
 import { trashRetentionMs } from '../domain/trash-reason';
 import { documentIsHidden } from '../platform/document-io';
 import { lookupApiIsPalm } from '../services/lookup-mode';
-import { ZTO_AUTO_LOOKUP_TIMEOUT_MS, addZtoIdentityHeader, buildLookupRequestHeaders } from '../services/lookup-request';
+import { addZtoIdentityHeader, buildLookupRequestHeaders, ZTO_AUTO_LOOKUP_TIMEOUT_MS } from '../services/lookup-request';
 import { fetchWithTimeout, linkIsFrugal } from '../services/network';
 import { rowOperationActive } from '../services/row-operation-lock';
 import { markZtoShopSweep, ztoShopSweepHolds } from '../services/zto-shop-sweep';
-import { captureZtoSession, getZtoPickupVerdict, saveZtoPickupStatus, setZtoPickupVerdict, ztoPickupStatus, ztoSignedTimeMillis, ztoVerdictCandidate } from '../services/zto-verdicts';
+import { captureZtoSession, getZtoPickupVerdict, saveZtoPickupStatus, setZtoPickupVerdict, storedZtoVerdict, ztoSignedTimeMillis, ztoVerdictCandidate } from '../services/zto-verdicts';
 import { showToast } from '../ui/toast';
 import { autoLookupInFlight } from './auto-lookup-state';
 import { applyBarcodeCloseChange } from './barcode-ops';
 import { trashZtoTerminalDecision } from './zto-final-marks';
-import { ZTO_LIST_CLIENT_MAX_PAGES, fetchZtoSignedCodes } from './zto-list-fetch';
+import { fetchZtoSignedCodes, ZTO_LIST_CLIENT_MAX_PAGES } from './zto-list-fetch';
 import { ztoListPositiveCount, ztoListReasonIsDefinitive } from './zto-list-model';
 import { noteZtoPalmSessionRejected } from './zto-palm-session';
-import { ZTO_SIGNED_SWEEP_MAX_DAYS, collectOpenBarcodesForZtoStatus, ztoReturnedTrashCandidates, ztoStatusPendingList } from './zto-status-queue';
+import { collectOpenBarcodesForZtoStatus, ZTO_SIGNED_SWEEP_MAX_DAYS, ztoReturnedTrashCandidates, ztoStatusPendingList } from './zto-status-queue';
 import { ztoSignedCloseFailedAt } from './zto-status-reset';
 import { ZTO_OPEN_RECHECK_MS, ztoAutoCloseEnabled, ztoStatusFeatureConfig, ztoStatusSecretIsLocked } from './zto-switches';
 import type { ZtoDayRange } from '../core/zto-types';
@@ -441,7 +441,7 @@ export function captureZtoSignedAnswerOwners(entries: ZtoStatusEntry[], history:
         return index;
     };
     const captured = identities();
-    const measured = new Map(entries.map((entry) => [entry.key, ztoPickupStatus.get(entry.key)]));
+    const measured = new Map(entries.map((entry) => [entry.key, storedZtoVerdict(entry.key)]));
     let latest = captured;
     return {
         refresh: () => { latest = identities(); },
@@ -451,7 +451,7 @@ export function captureZtoSignedAnswerOwners(entries: ZtoStatusEntry[], history:
             return !!owner && owner.open.length <= 1 && (terminalOwner || owner.open.every((entry) => entry.side === 0)) && live?.signature === owner.signature
                 && live.open.length <= owner.open.length
                 && live.open.every((entry) => entry.signature === owner.open[0]?.signature)
-                && ztoPickupStatus.get(key) === measured.get(key);
+                && storedZtoVerdict(key) === measured.get(key);
         },
         identity: (key: string) => captured.get(key)?.open[0]?.signIdentity
     };

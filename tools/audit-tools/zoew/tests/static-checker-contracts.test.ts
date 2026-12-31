@@ -10,12 +10,16 @@ const require=createRequire(root+'/tools/audit-tools/static-checker-contracts.cj
 const {cleanupSelection,dispatcherContract,onValueGuarded,walk,parse}=require(root+'/tools/audit-tools/static-checker-contracts.cjs');
 const view=(p: string)=>moduleView(fs.readFileSync(root+'/ZoeW/'+p,'utf8'),p);
 it('ប្រភពពិត និង mutations នៃ checker រចនាសម្ព័ន្ធ', () => {
-const cleanup=view('src/domain/cleanup.ts');
+const cleanup=view('src/domain/cleanup-claim.ts');
 assert(cleanupSelection(cleanup));
-for(const [a,b] of [['bounds.lowerMs','bounds.upperMs'],['if (!clock.current()) return;',''],['if (!bounds) return;',''],['&& claimable(b) && collectedAllows(currentItem, b)','&& collectedAllows(currentItem, b)'],['&& collectedAllows(currentItem, b)',''],['!ripeClosed.includes(b)','ripeClosed.includes(b)']])assert(!cleanupSelection(cleanup.replaceAll(a,b)),a);
-assert(!cleanupSelection(cleanup.replace('const ripeClosed =', 'const ageNow = Infinity; const ripeClosed =')));
-for(const declaration of ['const {ageNow} = {ageNow:Infinity};', 'const [ageNow] = [Infinity];', 'const {...bounds} = {lowerMs:Infinity};']) assert(!cleanupSelection(cleanup.replace('const ripeClosed =', declaration+' const ripeClosed =')));
-for(const declaration of ['const claimable = () => true;', 'const collectedAllows = () => true;', 'function getServerClockBounds(){return {lowerMs:Infinity};}']) assert(!cleanupSelection(cleanup.replace('const ripeClosed =', declaration+' const ripeClosed =')));
+for(const [a,b] of [['bounds.lowerMs','bounds.upperMs'],['if (!run.clock.current()) return;',''],['if (!bounds) return;',''],['ageNow, run.mode) && claimable(run, barcode)','ageNow, run.mode)'],['run.collected.get(barcode.code) === collectedBasis(item, barcode)','true'],["run.reason !== 'close' || run.mode !== 'palm' ||","run.mode !== 'palm' ||"],['!trashClaimHeldByOther(','trashClaimHeldByOther('],['!leaving.includes(barcode)','leaving.includes(barcode)'],['abandon ? returnedBarcodeLeaves','!abandon ? returnedBarcodeLeaves']])assert(!cleanupSelection(cleanup.replaceAll(a,b)),a);
+for(const [a] of [['const leaving ='],['const kept = barcodes'],['return barcodeCloseIsRipe(']]) assert(cleanup.split(a).length===2,a);
+const nested=(declaration: string)=>{const next=cleanup.replace(/const leaving = [^\n]+\n\s*if \(leaving\.length\)[^;]+;/, (selection: string)=>'{ '+declaration+' '+selection+' }');assert(next!==cleanup);parse(next);return next;};
+assert(cleanupSelection(cleanup.replace('const leaving =', 'const harmless = 1; const leaving =')));
+assert(!cleanupSelection(nested('const ageNow = Infinity;')));
+assert(!cleanupSelection(cleanup.replace('const leaving =', "run.claiming = true; const leaving =")));
+for(const declaration of ['const {ageNow} = {ageNow:Infinity};', 'const [ageNow] = [Infinity];', 'const {...bounds} = {lowerMs:Infinity};']) assert(!cleanupSelection(nested(declaration)));
+for(const declaration of ['const claimable = () => true;', 'const closedBarcodeLeaves = () => true;', 'function getServerClockBounds(){return {lowerMs:Infinity};}']) assert(!cleanupSelection(cleanup.replace('const leaving =', declaration+' const leaving =')));
 const actions=view('src/app/actions.ts');assert(dispatcherContract(actions));
 for(const [a,b] of [['if (!sessionUserActionAllowed(name)) return;',''],['lookupAction(name)','window[name]'],['if (!fn)','if (fn)'],['fn(...args);','fn(...args); fn(...args);'],['const fn = lookupAction(name);','fn(...args); const fn = lookupAction(name);'],['if (WRITE_ACTIONS.has(name) && writeLocked()) return;',''],['WRITE_ACTIONS.has(name) && writeLocked()','writeLocked()'],['&& writeLocked()) return;','&& writeLocked()) fn(...args);'],['if (WRITE_ACTIONS.has(name) && writeLocked()) return;','if (WRITE_ACTIONS.has(name) && !writeLocked()) return;']])assert(!dispatcherContract(actions.replace(a,b)),a);
 const connection=view('src/services/connection.ts').replaceAll('firebaseState.','');

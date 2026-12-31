@@ -7,7 +7,7 @@ import { pickupBarcodeKey } from '../domain/pickup-marks';
 import { trashReasonOf, trashRetentionMs } from '../domain/trash-reason';
 import { lookupApiIsPalm } from '../services/lookup-mode';
 import { rowOperationActive } from '../services/row-operation-lock';
-import { ZTO_STATUS_TTL_MS, getZtoPickupVerdict, loadZtoPickupStatusOnce, ztoPickupStatus, ztoPickupVerdictSeenAt, ztoVerdictCandidate } from '../services/zto-verdicts';
+import { getZtoPickupVerdict, hasOpenZtoVerdict, loadZtoPickupStatusOnce, ZTO_STATUS_TTL_MS, ztoPickupVerdictSeenAt, ztoVerdictCandidate } from '../services/zto-verdicts';
 import { trashRestoreBlockOf, trashZtoTerminalDecision } from './zto-final-marks';
 import { ztoAutoCloseEnabled, ztoStatusFeatureConfig } from './zto-switches';
 import type { DeletedParcelRow } from '../domain/parcel';
@@ -120,9 +120,7 @@ export function ztoReturnedTrashCandidates(trashToScan: ZtoRows = dataState.dele
 
 export function ztoStatusPendingList(dataToScan: ZtoRows = dataState.scanHistory, trashToScan: ZtoRows = dataState.deletedItems): ZtoPlacedEntry[] {
     loadZtoPickupStatusOnce();
-    let hasOpenVerdict = false;
-    ztoPickupStatus.forEach((entry) => { if (entry && entry.closed === false) hasOpenVerdict = true; });
-    if (!hasOpenVerdict) return [];
+    if (!hasOpenZtoVerdict()) return [];
     const out: ZtoPlacedEntry[] = [];
     collectClosedBarcodesForZtoStatus(dataToScan, trashToScan).forEach((entry) => {
         const verdict = getZtoPickupVerdict(entry.code, entry.candidate);

@@ -60,7 +60,8 @@ WRITE_PATHS.forEach((p) => {
 
 // `claimAndCleanupItem` យកច្បាប់ចម្លងធុងសំរាមពី `cleanupMoveOf` (partial និង whole) ទាំងផ្លូវសរសេរព្រមគ្នា និងផ្លូវពីរជំហាន
 const claimBody = sliceFn(src, 'cleanupMoveOf');
-ok(!!claimBody && /=> cleanupMoveOf\(id, reason, /.test(sliceFn(src, 'claimAndCleanupItem')), 'claimAndCleanupItem ប្រើ cleanupMoveOf ក្នុង ZoeW/src/**');
+ok(!!claimBody && /await finishCleanup\(run, result\)/.test(sliceFn(src, 'claimAndCleanupItem')) && /= landed && run\.landed \|\| cleanupMoveOf\(run\);/.test(sliceFn(src, 'finishCleanup'))
+    && /\(run\.landed = takenOf\(run\) \? cleanupMoveOf\(run\) : null\) && run\.landed\.trashItem/.test(sliceFn(src, 'prepareCleanupMove')), 'claimAndCleanupItem ប្រើ cleanupMoveOf ក្នុង ZoeW/src/**');
 // ⛔ ម្ចាស់គម្រោង ៖ «ដកមុខងារ ផុតកំណត់ចេញ ព្រោះវាជា ត្រឡប់» · «ដាក់ returned ទៅ» ➜ ច្បាប់ ៨ ថ្ងៃ និង ZTO ត្រឡប់ (`codes`) សរសេរ 'returned'
 const returnedHits = (claimBody.match(/trashReason = 'returned'/g) || []).length;
 ok(returnedHits === 2 && src.indexOf("trashReason = 'expired'") === -1,
@@ -125,7 +126,7 @@ ok(cleanupFn.indexOf('> ABANDON_AGE_MS') !== -1 && cleanupFn.indexOf('>= ABANDON
     const abandonRipeFn = sliceFn(src, 'barcodeAbandonIsRipe');
     const closeRipeFn = sliceFn(src, 'barcodeCloseIsRipe');
     const signedFn = sliceFn(src, 'barcodeZtoSigned');
-    const claimFn = sliceFn(src, 'claimAndCleanupItem');
+    const claimFn = ['claimable', 'closedBarcodeLeaves', 'takeBarcodes', 'selectCleanupRow'].map((name) => sliceFn(src, name)).join('\n');
     ok(abandonRipeFn.length > 0 && closeRipeFn.length > 0 && signedFn.length > 0 && claimFn.length > 0,
         'លក្ខខណ្ឌចាំបាច់ ៖ រកឃើញអ្នកសម្រេចព្រំដែន និងភស្តុតាង Sign ពិត');
 
@@ -133,7 +134,7 @@ ok(cleanupFn.indexOf('> ABANDON_AGE_MS') !== -1 && cleanupFn.indexOf('>= ABANDON
         '⛔ `barcodeAbandonIsRipe()` ប្រើ `>` ដូច `runAutomaticCleanupRules()` · ពេលទុកលំនាំដើម = ABANDON_AGE_MS',
         abandonRipeFn.slice(-120));
     ok(claimFn.indexOf('<= ABANDON_AGE_MS') !== -1 && !/[^<]< ABANDON_AGE_MS/.test(claimFn),
-        '⛔ `claimAndCleanupItem()` ប្រើ `<=` ជាបញ្ច្រាសពិតនៃ `>` (៧ ថ្ងៃ)',
+        '⛔ `selectCleanupRow()` ប្រើ `<=` ជាបញ្ច្រាសពិតនៃ `>` (៧ ថ្ងៃ)',
         (/.{0,80}ABANDON_AGE_MS/.exec(claimFn) || [''])[0]);
     const abandonSites = (src.match(/[^=][<>]=? ABANDON_AGE_MS/g) || []).length;
     ok(abandonSites === 2, '⛔ ព្រំដែន ៧ ថ្ងៃ រស់នៅត្រឹម ២ កន្លែងដែលចាក់សោទាំងអស់ (ពេលទុកតាមប្រភពឆ្លងកាត់ `barcodeAbandonIsRipe()`)', abandonSites);
@@ -142,7 +143,7 @@ ok(cleanupFn.indexOf('> ABANDON_AGE_MS') !== -1 && cleanupFn.indexOf('>= ABANDON
     ok(cleanupFn.includes('barcodeCloseIsRipe(b, currentTime, mode)') && !cleanupFn.includes('barcodeCloseIsRipe(item, currentTime, mode)'),
         '⛔ sweep ៖ barcode ប្រើ barcodeCloseIsRipe ជាមួយ mode ហាង · គ្មានច្បាប់តាមវាល item');
     ok(cleanupSelection(claimFn),
-        '⛔ claim/kept/whole ៖ barcode ដែលយកចេញ = barcodeCloseIsRipe ∧ claim របស់ប្រតិបត្តិការនេះ ∧ collectedAllows · barcode ដែលនៅ = បញ្ច្រាសពិតប្រាកដ · គ្មានផ្លូវធាតុគ្មាន barcode');
+        '⛔ claim/kept/whole ៖ barcode ដែលយកចេញ = barcodeCloseIsRipe ∧ claim របស់ប្រតិបត្តិការនេះ ∧ ភស្តុតាងលុយយករួច (Palm) · barcode ដែលនៅ = បញ្ច្រាសពិតប្រាកដ · គ្មានផ្លូវធាតុគ្មាន barcode');
     ok(!/[<>]=? TWO_HOURS_MS/.test(cleanupFn + claimFn),
         '⛔ sweep/claim មិនចម្លងរូបមន្តពីរម៉ោងក្រៅ helper');
 

@@ -104,9 +104,9 @@ function buildRunner(appFile) {
     // ⛔ ការដកលុយឈរ **ក្រោយ** កញ្ចប់ចូលធុងសំរាម ➜ វាមិននៅក្នុងប្លុកដែលស្រង់។ ព្រឹត្តិការណ៍ `revenue` (ចំនួនវិជ្ជមាន)
     //    មកពីប្លុកពិត ➜ `deductCleanupRevenue(id, trashItem, revenue)` ➜ tail ស្រង់ `cleanupEventAmounts()` និងសញ្ញាពី
     //    `ledgerEventDecision()` **ពីកូដពិត** មិនមែនចម្លងដោយដៃ ៖ សញ្ញា និងលំដាប់អាគុយម៉ង់គឺជាអ្វីដែលតេស្តនេះការពារ។
-    const claimSource = fnBody(src, 'claimAndCleanupItem');
+    const claimSource = fnBody(src, 'finishCleanup') + fnBody(src, 'settleCleanupMoney');
     const keyedStyle = claimSource.includes('const deduction = await deductCleanupRevenue(id, trashItem, revenue);')
-        && claimSource.includes('const { trashItem, revenue } = landed && landedMove || moveOf();') && claimSource.includes('if (!revenue) {');
+        && claimSource.includes('const { trashItem, revenue } = landed && run.landed || cleanupMoveOf(run);') && claimSource.includes('else if (revenue && !await settleCleanupMoney(run, trashItem, revenue)) return;');
     if (!keyedStyle) throw new Error('cleanup revenue event not found');
     const keyedHelpers = keyedStyle
         ? ['ledgerNumber', 'ledgerOpRingOf', 'ledgerRecordTokens', 'ledgerTokenSeen', 'ledgerPriorSeen', 'ledgerReceiptsStand', 'ledgerDedOf', 'ledgerEventToken',
@@ -163,7 +163,7 @@ function buildRunner(appFile) {
     `;
 
     const script = new vm.Script(prelude + `
-        function runClaim(claimedWhole, claimedPartial, reason, id) {
+        function runClaim(whole, partial, reason, id) {
 ${claimBlock}
 ${claimLedgerTail}
         }

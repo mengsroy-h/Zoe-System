@@ -90,7 +90,7 @@ const WANT = ['latinDigits', 'searchText', 'sanitizePhoneNumber', 'normalizePhon
     'trashDisplayReasonOf', 'trashItemMisplaced', 'barcodeMisplacedInZto', 'barcodeZtoMisplaced',
     'trashItemSentOut', 'barcodeSentOutInZto', 'barcodeZtoSentOut', 'barcodeZtoLeftKind', 'barcodeReturnedEvidence', 'barcodeReturnBasis', 'trashReturnedEvery',
     'ztoStatusTrashItemCounts', 'trashZtoTerminalDecision', 'barcodeZtoSigned', 'barcodeSignBasis', 'ztoVerdictCandidate', 'resolveZtoPickupSignTime', 'getZtoPickupVerdict', 'ztoImportLegacyValid', 'readDurableZtoImportLegacy', 'collectClosedBarcodesForZtoStatus',
-    'ztoStatusPendingList', 'ztoStatusPendingCodes', 'ztoStatusUnmeasuredCount',
+    'hasOpenZtoVerdict', 'ztoStatusPendingList', 'ztoStatusPendingCodes', 'ztoStatusUnmeasuredCount',
     'ztoStatusFeatureConfig', 'ztoSyncModalIsOpen',
     'renderZtoSyncBanner', 'renderZtoSyncModalList'];
 const missing = [];

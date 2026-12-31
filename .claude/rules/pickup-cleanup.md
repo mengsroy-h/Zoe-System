@@ -1,6 +1,6 @@
 ---
 paths:
-  - "ZoeW/src/domain/{pickup,pickup-day,pickup-reset-proof,pickup-cleanup-batch,cleanup,cleanup-types,cleanup-row,cleanup-journal,cleanup-ledger,cleanup-trash-slot,cleanup-collected,cleanup-recovery,cleanup-standing,pickup-heal,trash-purge,clear-claim,restore-claim,restore-markers,snapshot-rows,collected,registry,registry-purge-proof,trash-claim,trash-generation,ledger,barcode,origin-hold,package-count-guard,statistics,time-limits,trash-reason}.ts"
+  - "ZoeW/src/domain/{pickup,pickup-day,pickup-reset-proof,pickup-cleanup-batch,cleanup,cleanup-types,cleanup-row,cleanup-claim,cleanup-finish,cleanup-journal,cleanup-ledger,cleanup-trash-slot,cleanup-collected,cleanup-recovery,cleanup-standing,pickup-heal,trash-purge,clear-claim,restore-claim,restore-markers,snapshot-rows,collected,registry,registry-purge-proof,trash-claim,trash-generation,ledger,barcode,origin-hold,package-count-guard,statistics,time-limits,trash-reason}.ts"
   - "ZoeW/src/features/{after-history-sync,barcode-ops,restore,barcode-remove,restore-claims,restore-standing,trash-reason-text,known-origin,login-session,trash,clear-history,scan-remove,pickup-reset-flow,origin-probe,session,zto-status,zto-signed-sweep,zto-status-queue,zto-status-reset,zto-switches,stats-modals,package-count-guard,pickup-self-heal}.ts"
   - "ZoeW/src/services/{pickup-reset,zto-verdicts,registry-purge,supabase-batch-rpc,supabase-pickup-reset-rpc,supabase-write-recovery,evidence-retention,trash-generation,zto-shop-sweep,history-write}.ts"
   - "supabase/migrations/**"

@@ -27,42 +27,54 @@ function bindingNames(pattern) {
     if (pattern.type === 'ObjectPattern') return pattern.properties.flatMap(property => bindingNames(property.type === 'RestElement' ? property.argument : property.value));
     return [];
 }
+/**
+ * ការជ្រើស barcode ដែលយករួច (`domain/cleanup-claim.ts`) ៖ `selectCleanupRow` (នាឡិកា ➜ ព្រំក្រោមនៃពេល server ➜ ជ្រើសម្តង) ·
+ * `closedBarcodeLeaves` (ទុំ ∧ claim របស់ប្រតិបត្តិការនេះ ∧ ភស្តុតាងលុយយករួច) · `takeBarcodes` (នៅសល់ = បញ្ច្រាសពិតប្រាកដ)។
+ */
 function cleanupSelection(source) {
-    const ast = parse(source); let updater = null;
-    walk(ast, node => { if (node.type === 'VariableDeclarator' && node.id.name === 'cleanupUpdater') updater = node.init; });
-    if (updater?.type !== 'ArrowFunctionExpression' || updater.body.type !== 'BlockStatement') return false;
-    const body = updater.body.body;
+    const declared = parse(source).body.filter(node => node.type === 'FunctionDeclaration');
+    const only = name => { const found = declared.filter(node => node.id.name === name); return found.length === 1 ? found[0] : null; };
+    const [select, leaves, take, claim] = ['selectCleanupRow', 'closedBarcodeLeaves', 'takeBarcodes', 'claimable'].map(only);
+    if (!select || !leaves || !take || !claim) return false;
+    const body = select.body.body;
     const bounds = body.findIndex(node => same(node, statement('const bounds = getServerClockBounds();')));
-    if (bounds < 1 || !same(body[bounds - 1], statement('if (!clock.current()) return;'))
+    if (bounds < 1 || !same(body[bounds - 1], statement('if (!run.clock.current()) return;'))
         || !same(body[bounds + 1], statement('if (!bounds) return;'))
         || !same(body[bounds + 2], statement('const ageNow = bounds.lowerMs;'))) return false;
+    const bodyIs = (node, text) => same(node.params, parse('function f' + text).body[0].params) && same(node.body, parse('function f' + text).body[0].body);
+    if (!bodyIs(leaves, `(run, item, barcode, ageNow) { return barcodeCloseIsRipe(barcode, ageNow, run.mode) && claimable(run, barcode)
+        && (run.reason !== 'close' || run.mode !== 'palm' || run.collected.get(barcode.code) === collectedBasis(item, barcode)); }`)) return false;
+    if (!bodyIs(claim, '(run, barcode) { return run.claiming ? !trashClaimHeldByOther(barcode, run.token, getServerNow()) : trashClaimOwned(barcode, run.token, getServerNow()); }')) return false;
     let selected = 0, complement = 0, wrong = false;
-    const outerBindings = ['clock', 'getServerClockBounds', 'barcodeCloseIsRipe', 'claimable', 'collectedAllows'];
+    const outerBindings = ['run', 'getServerClockBounds', 'barcodeCloseIsRipe', 'claimable', 'closedBarcodeLeaves', 'returnedBarcodeLeaves', 'takeBarcodes', 'collectedBasis'];
     const protectedNames = ['ageNow', 'bounds', ...outerBindings];
-    const protectedBindings = new Map([['bounds', 0], ['ageNow', 0]]);
-    walk(updater.body, node => {
+    const once = new Map([['bounds', 0], ['ageNow', 0], ['abandon', 0], ['barcodes', 0]]);
+    const rooted = node => { let at = node; while (at?.type === 'MemberExpression') at = at.object; return at?.name; };
+    walk(select.body, node => {
         if (['FunctionDeclaration', 'ClassDeclaration'].includes(node.type) && protectedNames.includes(node.id?.name)) wrong = true;
         if (node.type === 'CatchClause' && bindingNames(node.param).some(name => protectedNames.includes(name))) wrong = true;
-        if (node.type === 'VariableDeclarator') for (const name of bindingNames(node.id)) if (protectedBindings.has(name)) protectedBindings.set(name, protectedBindings.get(name) + 1);
+        if (node.type === 'VariableDeclarator') for (const name of bindingNames(node.id)) if (once.has(name)) once.set(name, once.get(name) + 1);
         if (/Function/.test(node.type) && node.params?.some(parameter => bindingNames(parameter).some(name => protectedNames.includes(name)))) wrong = true;
         if (node.type === 'VariableDeclarator' && bindingNames(node.id).some(name => outerBindings.includes(name))) wrong = true;
-        if (node.type === 'AssignmentExpression' && (bindingNames(node.left).some(name => protectedNames.includes(name))
-            || node.left.type === 'MemberExpression' && ['bounds', 'clock'].includes(node.left.object.name))) wrong = true;
         if (node.type === 'AssignmentExpression') walk(node.left, target => {
-            if (target.type === 'MemberExpression' && ['bounds', 'clock'].includes(target.object.name)) wrong = true;
+            if (target.type === 'Identifier' && ['ageNow', 'bounds'].includes(target.name) || target.type === 'MemberExpression' && ['bounds', 'run'].includes(rooted(target))) wrong = true;
         });
-        if (node.type === 'UpdateExpression' && ['ageNow', 'bounds', 'clock'].includes(node.argument.name)) wrong = true;
-        if (node.type === 'VariableDeclarator' && node.id.name === 'ripeClosed') {
+        if (node.type === 'AssignmentExpression' && bindingNames(node.left).some(name => protectedNames.includes(name))) wrong = true;
+        if (node.type === 'UpdateExpression' && ['ageNow', 'bounds', 'run'].includes(rooted(node.argument))) wrong = true;
+        if (node.type === 'VariableDeclarator' && node.id.name === 'abandon' && !same(node.init, expression("run.reason === 'abandon'"))) wrong = true;
+        if (node.type === 'VariableDeclarator' && node.id.name === 'leaving') {
             selected++;
-            if (!same(node.init, expression('currentItem.barcodes.filter(b => barcodeCloseIsRipe(b, ageNow, cleanupMode) && claimable(b) && collectedAllows(currentItem, b))'))) wrong = true;
+            if (!same(node.init, expression('barcodes.filter((barcode) => (abandon ? returnedBarcodeLeaves(run, currentItem, barcode, bornAt, ageNow) : closedBarcodeLeaves(run, currentItem, barcode, ageNow)))'))) wrong = true;
         }
-        if (node.type === 'VariableDeclarator' && node.id.name === 'keptBarcodes') {
-            complement++;
-            if (!same(node.init, expression('currentItem.barcodes.filter(b => !ripeClosed.includes(b))'))) wrong = true;
-        }
-        if (node.type === 'CallExpression' && node.callee.name === 'barcodeCloseIsRipe' && node.arguments[0]?.name === 'currentItem') wrong = true;
+        if (node.type === 'CallExpression' && ['barcodeCloseIsRipe', 'barcodeAbandonIsRipe'].includes(node.callee.name)) wrong = true;
     });
-    return selected === 1 && complement === 1 && [...protectedBindings.values()].every(count => count === 1) && !wrong;
+    if (!body.some(node => same(node, statement('if (leaving.length) return takeBarcodes(run, currentItem, barcodes, leaving);')))) return false;
+    walk(take.body, node => {
+        if (node.type !== 'VariableDeclarator' || !bindingNames(node.id).some(name => ['kept', 'leaving', 'barcodes'].includes(name))) return;
+        complement++;
+        if (!same(node, statement('const kept = barcodes.filter((barcode) => !leaving.includes(barcode));').declarations[0])) wrong = true;
+    });
+    return selected === 1 && complement === 1 && [...once.values()].every(count => count === 1) && !wrong;
 }
 function dispatcherContract(source) {
     const ast = parse(source), fn = ast.body.find(node => node.type === 'FunctionDeclaration' && node.id.name === 'act');

@@ -335,8 +335,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
         // ⛔ ចាប់ពីកំណែ 2.37.2 ការដកលុយឈរ **ក្រោយ** ការសរសេរធុងសំរាម (journal នៃ
         //    ការសម្អាត) ➜ ខណៈការសរសេរព្យួរ ledger ត្រូវ **មិនទាន់ប្រែ**។ លើ tree
         //    ចាស់ លំដាប់ផ្ទុយ ➜ ការរំពឹងទុកដេរីវេពី **កូដពិត** មិនមែនលេខថេរ។
-        const claimAt = src.indexOf('async function claimAndCleanupItem('), trashWriteAt = src.indexOf('claimCleanupTrashSlot(trashItem, false, operation, generationOwner)', claimAt);
-        const ledgerAfterTrashWrite = claimAt !== -1 && trashWriteAt !== -1 && src.indexOf('await deductCleanupRevenue(id, trashItem, revenue)', claimAt) > trashWriteAt;
+        const finish = extractFn(src, 'finishCleanup') || '', trashWriteAt = finish.indexOf('await saveCleanupTrash(run, trashItem)');
+        const ledgerAfterTrashWrite = trashWriteAt !== -1 && /claimCleanupTrashSlot\(trashItem, false, run\.operation, run\.owner\)/.test(extractFn(src, 'saveCleanupTrash') || '')
+            && /await deductCleanupRevenue\(id, trashItem, revenue\)/.test(extractFn(src, 'settleCleanupMoney') || '') && finish.indexOf('await settleCleanupMoney(run, trashItem, revenue)') > trashWriteAt;
         ok(ledgerAfterTrashWrite
             ? '⛔ ការសរសេរធុងសំរាមព្យួរ ➜ លុយ **មិនទាន់ដក** (ការដកឈរក្រោយការសរសេរ)'
             : 'ជាន់អប្បបរមា ៖ លុយត្រូវបានដកក្នុងសតិរួច',
@@ -439,7 +440,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     // ── ៥. ច្បាប់រចនាសម្ព័ន្ធ ៖ ការសរសេរធុងសំរាមត្រូវនៅគ្មាន `dbOp()` ──────────
     console.log('\n== ៥. ការសរសេរធុងសំរាមត្រូវនៅគ្មានពិដាន (ច្បាប់បញ្ច្រាសលុយ) ==');
     {
-        const bodies = ['claimAndCleanupItem', 'saveRemovalTrash']
+        const bodies = ['saveCleanupTrash', 'saveRemovalTrash']
             .map((n) => ({ name: n, body: extractFn(src, n) || '' }));
         bodies.forEach(({ name, body }) => {
             // ⛔ ទ្វារសរសេរធុងសំរាមតែមួយ ៖ slot create-if-absent `claimCleanupTrashSlot()`

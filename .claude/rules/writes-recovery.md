@@ -1,7 +1,7 @@
 ---
 paths:
   - "ZoeW/src/services/{native-write-recovery,write-journal,tx-outcome,tx-disconnect,write-lock,write-recovery-note,supabase-rtdb,supabase-wire,supabase-write-queue,supabase-write-outcome,supabase-write-locks,supabase-journal-rpc,supabase-purge-rpc,supabase-ledger-rows,supabase-refusals,supabase-write-slot,supabase-server-clock,supabase-batch-rpc,supabase-pickup-reset-rpc,supabase-transaction,supabase-write-recovery,supabase-sdk,supabase-transport,supabase-types,manual-adjust,price-operation,scan-operation,scan-evidence,scan-pending,history-write,lookup-operation,connection-flow,network,pickup-reset,registry-purge,row-operation-lock,server-node,firebase-init}.ts"
-  - "ZoeW/src/domain/{ledger,parcel-row,unproven-write,cleanup,cleanup-types,cleanup-row,cleanup-journal,cleanup-ledger,cleanup-trash-slot,cleanup-collected,cleanup-recovery,trash-purge,clear-claim,restore-claim,restore-markers,price-marker,pickup,pickup-day,collected,trash-claim,scan-protocol,scan-transport-proof,registry}.ts"
+  - "ZoeW/src/domain/{ledger,parcel-row,unproven-write,cleanup,cleanup-types,cleanup-row,cleanup-claim,cleanup-finish,cleanup-journal,cleanup-ledger,cleanup-trash-slot,cleanup-collected,cleanup-recovery,trash-purge,clear-claim,restore-claim,restore-markers,price-marker,pickup,pickup-day,collected,trash-claim,scan-protocol,scan-transport-proof,registry}.ts"
   - "ZoeW/src/features/{pending-writes,restore,barcode-ops,barcode-remove,restore-claims,restore-standing,scan-shared,clear-history,pickup-reset-flow,scan-action,scan-queue,scan-queue-import,entry-ops,scan-remove,trash,parcel-windows,locker-assign}.ts"
   - "supabase/migrations/**"
 ---

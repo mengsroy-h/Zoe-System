@@ -129,6 +129,20 @@ export function saveZtoPickupStatus() {
     safeStoreSet(appLocalStore, ZTO_STATUS_STORE_KEY, JSON.stringify(out));
 }
 
+export function storedZtoVerdict(key: string) {
+    return ztoPickupStatus.get(key);
+}
+
+export function hasOpenZtoVerdict() {
+    let open = false;
+    ztoPickupStatus.forEach((entry) => { if (entry && entry.closed === false) open = true; });
+    return open;
+}
+
+export function forgetZtoVerdicts() {
+    ztoPickupStatus.clear();
+}
+
 export function evictOneZtoPickupVerdict(protectedKey?: string) {
     let victim: string | null = null;
     ztoPickupStatus.forEach((entry, key) => {

@@ -128,13 +128,15 @@ function ztoStatusModuleSource(appSrc) {
 
 // App React ៖ ម៉ូឌុលជា **ឯកសារ** (`audit-module-views.json` ពី build វាស់) ➜ ម៉ូឌុលគឺឯកសារដែល **និយាមន័យ**
 // `recheckZtoPickupStatus` (ដេរីវេ មិនមែនឈ្មោះឯកសាររឹង) ➜ ការកាត់តាមទីតាំងអក្សរក្នុង `ZoeW/src/**` ដែលរៀបតាមឯកសារ
-// នឹងលាយម៉ូឌុលផ្សេងចូល ➜ token លុយក្លែងក្លាយ។
+// នឹងលាយម៉ូឌុលផ្សេងចូល ➜ token លុយក្លែងក្លាយ។ ម៉ូឌុលដែលបំបែកជាឯកសារតូចៗ ➜ វាស់ **គ្រប់ផ្នែក** (`MODULE_PARTS`) · ខ្វះផ្នែកណាមួយ = ទទេ = ធ្លាក់។
 function ztoStatusModuleOf(appDir, appSrc) {
     const viewsFile = path.join(appDir, 'audit-module-views.json');
     if (!fs.existsSync(viewsFile)) return ztoStatusModuleSource(appSrc);
     const views = JSON.parse(fs.readFileSync(viewsFile, 'utf8'));
     const owners = Object.keys(views).filter((rel) => /async function recheckZtoPickupStatus\s*\(/.test(views[rel]));
-    return owners.length === 1 ? views[owners[0]] : '';
+    if (owners.length !== 1) return '';
+    const files = (require('./react-view').MODULE_PARTS[owners[0]] || []).concat(owners[0]);
+    return files.every((file) => typeof views[file] === 'string' && views[file].trim()) ? files.map((file) => views[file]).join('\n') : '';
 }
 const ZTO_MODULE = ztoStatusModuleOf(APP_DIR, APP_SRC);
 ok('លក្ខខណ្ឌចាំបាច់ ៖ ស្រង់ម៉ូឌុលស្ថានភាព ZTO ចេញពី ZoeW/src/** ពិត',

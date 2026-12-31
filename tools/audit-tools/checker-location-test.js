@@ -336,9 +336,11 @@ for (const name of SAMPLES.slice(0, 4)) {
     const [nativeRow, supabaseRow] = ['native-write-recovery.ts', 'supabase-write-recovery.ts'].map((name) => 'ZoeW/src/services/' + name)
         .map((file) => file + ':' + (sourceLines(file).findIndex((line) => /^\s*const holdRow = \(/.test(line)) + 1) + ' holdRow()');
     const nestedSlice = (param) => "(() => { const s = require('fs').readFileSync(require('path').join(__dirname, '../../ZoeW/app.js'), 'utf8'); const i = s.search(/^ *const holdRow = \\(" + param + "\\)/m); const pad = /^ */.exec(s.slice(i))[0]; return s.slice(i, i + s.slice(i).indexOf('\\n' + pad + '};') + pad.length + 3); })()";
-    const inRow = (param) => code(runFixture('fx-row-test.js', runs([nestedSlice(param)], "vm.runInContext('holdRow(null, null)', context);\n")));
+    const inRow = (param) => code(runFixture('fx-row-test.js', runs([nestedSlice(param)], "for (const [, name] of vm.runInContext('holdRow.toString()', context).matchAll(/= (\\w+)\\(row/g)) context[name] = () => 1;\nvm.runInContext('holdRow(null, null)', context);\n")));
     const [first, second] = [inRow('row'), inRow('row, error')];
-    check(first === '📍 កូដ   ៖ ' + nativeRow && second === '📍 កូដ   ៖ ' + supabaseRow, 'error ក្នុង function ដែលឈ្មោះដូចគ្នាក្នុងឯកសារ ២ ➜ ឯកសារដែលបោះពិត', [first, second]);
+    // បន្ទាត់ដែលបោះហៅ function ផ្សេងដែរ ➜ វាឈរបន្ទាប់ពីកន្លែងពិត · កន្លែងឈ្មោះដូចគ្នានៃឯកសារផ្សេងមិនបង្ហាញ
+    const onlyAt = (row, here, other) => row.split(' · ')[0] === '📍 កូដ   ៖ ' + here && !row.includes(other);
+    check(onlyAt(first, nativeRow, supabaseRow) && onlyAt(second, supabaseRow, nativeRow), 'error ក្នុង function ដែលឈ្មោះដូចគ្នាក្នុងឯកសារ ២ ➜ ឯកសារដែលបោះពិត', [first, second]);
     const either = code(runFixture('fx-row-test.js', open('ZoeW') + failing('holdRow() ខុស')));
     check(either.includes(nativeRow) && either.includes(supabaseRow), 'សារប្រាប់តែឈ្មោះដែលមាន ២ កន្លែង ➜ បង្ហាញទាំង ២', either);
     const byPeer = code(runFixture('fx-row-test.js', open('ZoeW') + failing('recoverWrites() ➜ holdRow() ខុស')));

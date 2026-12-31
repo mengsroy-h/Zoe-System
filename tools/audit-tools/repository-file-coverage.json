@@ -1603,6 +1603,9 @@
     "tools/audit-tools/zoew/scripts/split-trace.mjs": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/scripts/split-trace-cases/cleanup-claim.mjs": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/scripts/split-trace-cases/import-scan-queue.mjs": {
       "policy": "zoew-self-verification"
     },
@@ -2978,6 +2981,9 @@
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/split-equivalence.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/spy-targets.test.ts": {
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/toggle-two-phones.test.ts": {
@@ -7270,6 +7276,12 @@
     },
     "ZoeW/src/services/supabase-write-queue.ts": {
       "policy": "zoew-supabase-adapter"
+    },
+    "ZoeW/src/domain/cleanup-finish.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/domain/cleanup-claim.ts": {
+      "policy": "zoew-app"
     },
     "ZoeW/src/domain/cleanup-collected.ts": {
       "policy": "zoew-app"

@@ -77,7 +77,7 @@ function scanEvidenceRuntime(root, src) {
 // so lock and journal assertions cannot accidentally inspect a disconnected copy.
 // ⛔ module ដែលបំបែកជាឯកសារតូចៗ ៖ fixture នៅហៅឈ្មោះ module មេ ➜ ផ្នែករបស់វាចូល closure ដដែល ដូចមុនបំបែក (state ឯកជនតែមួយច្បាប់ ·
 // `expose` ស្វែងរកក្នុងផ្នែកទាំងអស់)។ fixture ដែលរាយផ្នែកដោយផ្ទាល់ ➜ មិនផ្ទុកស្ទួន។
-const CLEANUP_PARTS = ['trash-reason', 'cleanup-row', 'cleanup-journal', 'cleanup-ledger', 'cleanup-trash-slot', 'cleanup-collected', 'cleanup-recovery', 'trash-purge'];
+const CLEANUP_PARTS = ['trash-reason', 'cleanup-row', 'cleanup-journal', 'cleanup-ledger', 'cleanup-trash-slot', 'cleanup-collected', 'cleanup-recovery', 'trash-purge', 'cleanup-claim', 'cleanup-finish'];
 const MODULE_PARTS = {
     'src/services/row-operation-lock.ts': ['src/domain/price-marker.ts'],
     'src/domain/cleanup.ts': CLEANUP_PARTS.map((name) => 'src/domain/' + name + '.ts'),
@@ -87,7 +87,9 @@ const MODULE_PARTS = {
     'src/features/pin.ts': ['src/features/pin-flow.ts', 'src/features/pin-unlock.ts'],
     'src/features/app-lock.ts': ['src/features/app-lock-screen.ts'],
     'src/features/barcode-ops.ts': ['src/features/barcode-remove.ts'],
-    'src/features/zto-status.ts': ['zto-sync-bar', 'zto-status-queue', 'zto-status-reset', 'zto-signed-sweep'].map((name) => 'src/features/' + name + '.ts'),
+    'src/features/zto-status.ts': ['src/services/zto-verdicts.ts'].concat(['zto-switches', 'code128', 'zto-status-queue', 'zto-sync-bar', 'zto-status-reset', 'zto-signed-sweep'].map((name) => 'src/features/' + name + '.ts')),
+    'src/features/origin-probe.ts': ['src/features/known-origin.ts'],
+    'src/features/barcode-origin.ts': ['src/features/known-origin.ts'],
     'src/features/zto-list-sync.ts': ['zto-list-model', 'zto-list-fetch', 'zto-palm-pull', 'zto-import-text', 'zto-import-rows', 'zto-import-preview', 'zto-list-import'].map((name) => 'src/features/' + name + '.ts'),
     'src/features/scan-queue.ts': ['src/features/scan-queue-import.ts'],
     'src/features/sheet-import.ts': ['src/features/sheet-import-config.ts', 'src/features/sheet-import-write.ts'],
@@ -908,6 +910,6 @@ async function waitAuditBridge(page, name = 'initScanEngine', budgetMs = AUDIT_B
 
 module.exports = {
     auditAcorn, appCodeLabel, readAppCode, scanEvidenceRuntime, scanRecoveryRuntime, moduleRuntime, memoryStorage, wrappedTransactionCallSites, swShell, auditModuleSourceRanges, auditModuleSources, actionUsages, waitAuditBridge, AUDIT_BRIDGE_WAIT_MS,
-    REACT_HELPERS, REACT_CONSTS, sliceFunction, sliceConst, storeDefinitions, leafRuntime, LEAF_FNS, reactRuntime, dailyWindowRuntime, DAILY_WINDOW_FNS, DAILY_WINDOW_CONSTS, DAILY_WINDOW_TEST_FROM,
+    REACT_HELPERS, REACT_CONSTS, sliceFunction, sliceConst, storeDefinitions, leafRuntime, LEAF_FNS, reactRuntime, MODULE_PARTS, dailyWindowRuntime, DAILY_WINDOW_FNS, DAILY_WINDOW_CONSTS, DAILY_WINDOW_TEST_FROM,
     renderComponent, renderFromContext, renderedContainer, renderedElement, topLevelElements, elementById, jsxHandler
 };

@@ -3,7 +3,7 @@ import { appLocalStore, safeStoreRemove } from '../core/storage';
 import { ZTO_STATUS_STORE_KEY } from '../core/storage-keys';
 import { viewState } from '../core/view-state';
 import { createScanImportProofCache } from '../services/scan-import-proof';
-import { ztoPickupStatus, ztoPickupVerdictSeenAt } from '../services/zto-verdicts';
+import { forgetZtoVerdicts, ztoPickupVerdictSeenAt } from '../services/zto-verdicts';
 import { ztoListSignedEvidence, ztoListSignedProbe } from './zto-list-model';
 import { renderZtoSyncBanner } from './zto-sync-bar';
 
@@ -47,7 +47,7 @@ export function clearZtoPickupStatusStore() {
     ztoState.ztoSignedOff = false;
     ztoState.ztoSignedTruncatedNoted = false;
     ztoState.ztoAbandonHoldSince = 0;
-    ztoPickupStatus.clear();
+    forgetZtoVerdicts();
     createScanImportProofCache(appLocalStore).clear();
     ztoState.ztoStatusBannerSig = '';
     ztoState.ztoStatusModalSig = '';

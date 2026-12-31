@@ -57,7 +57,7 @@ const REQUIRED_FNS = [
     'correctRevenueLedgerToActual', 'addRevenueToDailyAndMonthlyRecord',
     'runLedgerTransaction', 'ledgerDedOf', 'ledgerDedValue', 'ledgerCarryDed', 'ledgerLatestMonths', 'ledgerMonthTrimmed', 'captureLedgerSession', 'commitDailyRevenueDelta', 'commitMonthlyRevenueDelta', 'getFormattedDate',
     'ledgerTokenSeen', 'ledgerRecordTokens', 'ledgerTotalsOf', 'ledgerOpRingOf', 'ledgerOpRing', 'ledgerOpWitness', 'ledgerTagged', 'ledgerDeltaIntent',
-    'confirmPhone', 'addOrUpdateEntry', 'removeSingleBarcode', 'finishRemoval', 'cleanupTrashCodes', 'markCleanupTrashDeducted', 'cleanupHistoryForRecovery', 'settleCleanupDeduction', 'ledgerEventToken', 'ledgerRecordTokens', 'ledgerTokenSeen', 'ledgerPriorSeen', 'ledgerReceiptsStand', 'ledgerTotalsOf', 'ledgerLatestMonths', 'ledgerMonthTrimmed', 'ledgerMirrorStep', 'ledgerEventDecision', 'commitLedgerEventStep', 'cleanupScanDateOf', 'cleanupEventAt', 'cleanupEventAmounts', 'cleanupLedgerUnanchored', 'anchorCleanupLedger', 'cleanupLedgerPrior', 'readRestoreServerNode', 'txRestUrl', 'txReadServerValue', 'deductCleanupLedgerKeyed', 'deductCleanupRevenue', 'patchCleanupJournalEntry', 'noteCleanupLedgerTry', 'cleanupLedgerResult', 'cleanupMoveLanding', 'cleanupTrashStanding', 'cleanupWhereabouts', 'cleanupNowhereHeld', 'rekeyCleanupEntry', 'cleanupRestoreMovedOn', 'cleanupClaimJournaled', 'claimAndCleanupItem', 'submitManualAdjustment'
+    'confirmPhone', 'addOrUpdateEntry', 'removeSingleBarcode', 'finishRemoval', 'finishCleanup', 'settleCleanupMoney', 'cleanupTrashCodes', 'markCleanupTrashDeducted', 'cleanupHistoryForRecovery', 'settleCleanupDeduction', 'ledgerEventToken', 'ledgerRecordTokens', 'ledgerTokenSeen', 'ledgerPriorSeen', 'ledgerReceiptsStand', 'ledgerTotalsOf', 'ledgerLatestMonths', 'ledgerMonthTrimmed', 'ledgerMirrorStep', 'ledgerEventDecision', 'commitLedgerEventStep', 'cleanupScanDateOf', 'cleanupEventAt', 'cleanupEventAmounts', 'cleanupLedgerUnanchored', 'anchorCleanupLedger', 'cleanupLedgerPrior', 'readRestoreServerNode', 'txRestUrl', 'txReadServerValue', 'deductCleanupLedgerKeyed', 'deductCleanupRevenue', 'patchCleanupJournalEntry', 'noteCleanupLedgerTry', 'cleanupLedgerResult', 'cleanupMoveLanding', 'cleanupTrashStanding', 'cleanupWhereabouts', 'cleanupNowhereHeld', 'rekeyCleanupEntry', 'cleanupRestoreMovedOn', 'cleanupClaimJournaled', 'claimAndCleanupItem', 'submitManualAdjustment'
 ];
 const fnSrc = {};
 const missing = [];
@@ -86,7 +86,7 @@ ok('ដក barcode ➜ keyed ledger ក្រោយ trash (ព្រឹត្ត
 // ⛔ ការដកនៃការសម្អាត ៧ ថ្ងៃ = ព្រឹត្តិការណ៍មានសោ (idempotent · journal ព្យាយាមម្តងទៀត) ➜ គ្មានផ្លូវ reconcile ពេល rules បដិសេធ ring
 //    (គ្មាន compat មុន launch)។ ការវាស់ឥរិយាបថ ៖ `cleanup-interrupt-atomicity-test` ៣ខ · `tools/audit-tools/zoew/tests/cleanup-ledger-key.test.ts`។
 ok('auto-abandon > ៧ ថ្ងៃ ➜ ការដកមានសោក្រោយ trash ជោគជ័យ · មិនទម្លាក់ទៅ reconcile',
-    /deductCleanupRevenue\s*\(/.test(fnSrc.claimAndCleanupItem)
+    /finishCleanup\s*\(/.test(fnSrc.claimAndCleanupItem) && /settleCleanupMoney\s*\(/.test(fnSrc.finishCleanup) && /deductCleanupRevenue\s*\(/.test(fnSrc.settleCleanupMoney)
         && /deductCleanupLedgerKeyed\s*\(/.test(fnSrc.deductCleanupRevenue)
         && !/correctRevenueLedgerToActual\s*\(/.test(fnSrc.deductCleanupRevenue));
 ok('manual adjustment ➜ កេះ correctRevenueLedgerToActual ដើម្បីជួសជុល partial failure',

@@ -37,7 +37,7 @@ function sliceFnOptional(source, name) {
 
 function createRuntime(existing, key, encrypt, failStorage) {
     const source = fs.readFileSync(path.join(APP_ROOT, 'ZoeW', 'app.js'), 'utf8');
-    const start = source.indexOf('    function storedZtoTrashModeHere(');
+    const start = source.indexOf('    const LOOKUP_URL_KEY_NOTE = ');
     const end = source.indexOf('    async function testLookupApiConfig(', start);
     if (start === -1 || end === -1) throw new Error('lookup config functions not found');
     // ⛔ រាល់ឈ្មោះដែល sandbox *ហៅ* ត្រូវមានក្នុង sandbox — helper ទាំងនេះ
@@ -50,7 +50,8 @@ function createRuntime(existing, key, encrypt, failStorage) {
         + sliceFn(source, 'lookupApiSendsHeader') + '\n'
         // X4 ៖ key Apps Script អ៊ិនគ្រីប (`urlKeyEnc`) ➜ helper បំបែក/ភ្ជាប់ key និងកំណត់ចំណាំប្រអប់ (ក្រៅជួរដែលកាត់)
         + ['lookupSetupSecretName', 'lookupUrlSecretParams', 'lookupUrlSplitKey', 'lookupUrlWithKey', 'lookupKeyedUrl', 'lookupSecretLocked'].map((name) => sliceFnOptional(source, name)).join('\n') + '\n'
-        + ((source.match(/\n\s*const LOOKUP_URL_KEY_NOTE = [^\n]+;/) || [''])[0]) + '\n'
+        // កន្លែងរក្សាទុកតែមួយនៃការកំណត់ Lookup (`features/lookup-store.ts`)
+        + ['storedZtoTrashModeHere', 'storeLookupApiConfig'].map((name) => sliceFn(source, name)).join('\n') + '\n'
         + source.slice(start, end);
     const storage = new Map();
     storage.set('zoew_lookup_api_config', JSON.stringify(existing));

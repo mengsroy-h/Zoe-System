@@ -137,7 +137,13 @@ function extractFn(src, name) {
     const m = re.exec(src);
     if (!m) return null;
     const head = src.indexOf('function ' + name, m.index);
-    const brace = src.indexOf('{', src.indexOf('(', head));
+    // ⛔ ប៉ារ៉ាម៉ែត្រអាចជា `{ … }` ➜ តួ function ចាប់ផ្តើមក្រោយវង់ក្រចកបិទ
+    let close = src.indexOf('(', head);
+    for (let depth = 0; close < src.length; close++) {
+        if (src[close] === '(') depth++;
+        else if (src[close] === ')' && --depth === 0) break;
+    }
+    const brace = src.indexOf('{', close);
     const body = sliceBalanced(src, brace);
     if (!body) return null;
     return (m[2] ? 'async ' : '') + src.slice(head, brace) + body;
@@ -1447,8 +1453,12 @@ function firstBody(requests) {
     // បេះបិទ ៖ `claimBarcodeInRegistry()` (សាលក្រម server តែមួយដែលទប់ការ
     // បូកលុយស្ទួន) ➜ `addOrUpdateEntry()` (merge តាម `phone`+`scanDate`)។
     // ⛔ ផ្លូវសរសេរទី ២ នឹងរំលងជាន់ការពារ ៥ របស់ barcode ស្ទួន។
-    const importFn = extractFn(APP_SRC, 'importZtoListRows') || '';
-    ok('ជាន់អប្បបរមា ៖ ស្រង់ `importZtoListRows` បាន', importFn.length > 400, importFn.length);
+    // ផ្លូវបញ្ចូលរស់ក្នុង `zto-list-import.ts` (ច្រកទ្វារ) និង `zto-import-rows.ts` (ការសរសេរ) ➜ វាស់ផ្លូវទាំងមូល
+    const IMPORT_FLOW = ['ztoImportResult', 'loadZtoImportArchive', 'ztoImportViewsReady', 'commitZtoRowsInBatches', 'prepareZtoImportChunk', 'commitZtoImportChunk',
+        'settleZtoImportEntry', 'dropUnsentEntries', 'importZtoRowsInLanes', 'importZtoRow', 'refuseZtoRow', 'claimZtoRow', 'saveZtoRow', 'closeZtoListedRows'];
+    const importFn = ['importZtoListRows'].concat(IMPORT_FLOW).map((name) => extractFn(APP_SRC, name) || '').join('\n');
+    const missingFlow = ['importZtoListRows'].concat(IMPORT_FLOW).filter((name) => !extractFn(APP_SRC, name));
+    ok('ជាន់អប្បបរមា ៖ ស្រង់ `importZtoListRows` និងជំហានទាំងអស់បាន', importFn.length > 400 && !missingFlow.length, missingFlow);
     ok('⛔ ឆ្លងកាត់ `claimBarcodeInRegistry()` (សាលក្រម server)',
         importFn.indexOf('claimBarcodeInRegistry(') !== -1, true);
     ok('⛔ ឆ្លងកាត់ `addOrUpdateEntry()` (ទ្វារសរសេរតែមួយ)',
@@ -1466,16 +1476,16 @@ function firstBody(requests) {
     ok('⛔ សោ in-flight ដោះក្នុង `finally`',
         /finally\s*\{[^}]*ztoListSyncInFlight = false/.test(importFn), true);
     ok('⛔ ច្រកទ្វារ «វាស់បាន» ៖ ទិដ្ឋភាពមិនស្រស់ ➜ **មិនបញ្ចូល**',
-        importFn.indexOf('ZTO_SYNC_VIEW_KEYS') !== -1
-        && importFn.indexOf('DB_LISTENER_KEY_DAILY_PICKUP') !== -1
-        && importFn.indexOf('anyDbListenerViewIsStale') !== -1, importFn.slice(0, 300));
+        /const ztoImportViewsStale = \(\) => anyDbListenerViewIsStale\(\[\.\.\.ZTO_SYNC_VIEW_KEYS, DB_LISTENER_KEY_DAILY_PICKUP\]\);/.test(APP_SRC)
+        && /const stale = ztoImportViewsStale\(\);\s*if \(!stale && dailyScopeLoaded\(''\)\)/.test(importFn)
+        && /if \(!ztoImportViewsReady\(\)\)\s*return;/.test(importFn), importFn.slice(0, 300));
     ok('⛔ ក្រៅបណ្ដាញ ➜ មិនបញ្ចូល', /navigator\.onLine === false/.test(importFn), true);
     // ⛔ ខ្សែស្របគ្នា **មានពិដាន** (សំណើម្ចាស់គម្រោង ៖ «ចុច បញ្ចូលក៏យឺត») ៖ `Promise.all` លើ worker ≤ `ZTO_LIST_IMPORT_CONCURRENCY`
     //    ប៉ុណ្ណោះ (មិនមែនលើ `queue` ទាំងមូល ➜ ១០០ ការសរសេរក្នុងពេលតែមួយ) · ខ្សែចែកតាម «អតិថិជន + ថ្ងៃស្កេន» (`addOrUpdateEntry()`
     //    បញ្ចូលគ្នាតាម phone + scanDate លើទិដ្ឋភាព local ➜ អតិថិជនដដែលមិនអាចរត់ស្របគ្នា)។
-    ok('⛔ ការបញ្ចូលស្របគ្នា **មានពិដាន** ៖ `Promise.all(workers)` · worker ≤ `ZTO_LIST_IMPORT_CONCURRENCY` · ខ្សែតាមអតិថិជន + ថ្ងៃ',
-        importFn.indexOf('Promise.all(workers)') !== -1
-        && /w < ZTO_LIST_IMPORT_CONCURRENCY && w < lanes\.length/.test(importFn)
+    ok('⛔ ការបញ្ចូលស្របគ្នា **មានពិដាន** ៖ worker ≤ `ZTO_LIST_IMPORT_CONCURRENCY` · ខ្សែតាមអតិថិជន + ថ្ងៃ',
+        importFn.split('Promise.all(').length === 2 && importFn.indexOf('Promise.all(lanes.slice(0, laneLimit).map(worker))') !== -1
+        && /importZtoRowsInLanes\(run, rows, serializedBackend \? 1 : ZTO_LIST_IMPORT_CONCURRENCY\)/.test(importFn)
         && /row\.phone \+ '\|' \+ getZoneDateKey\(/.test(importFn), true);
     ok('⛔ ទិសផ្ទុយ ៖ គ្មាន fan-out លើ `queue` ទាំងមូល (`Promise.all(queue` · `queue.map(`)',
         importFn.indexOf('Promise.all(queue') === -1 && importFn.indexOf('queue.map(') === -1, true);
@@ -1496,13 +1506,16 @@ function firstBody(requests) {
         'resolveZtoListSignedVerdicts', 'markZtoListRowPickedUp', 'ztoListImportProof', 'ztoListCloseStamp',
         'ztoListCloseTargets', 'ztoSignedTimeMillis', 'autoCloseBarcodeFromZto', 'collectOpenBarcodesForZtoStatus', 'barcodeSignBasis', 'barcodeSignIdentity', 'itemHasRestoreMarkers',
         'lookupApiIsPalm', 'lookupApiIsZto', 'ztoStatusFeatureConfig', 'ztoVerdictCandidate');
+    IMPORT_NAMES.push(...IMPORT_FLOW, 'ztoImportQuestion', 'ztoImportSummary', 'storedZtoVerdict');
     const importParts = IMPORT_NAMES.map((name) => fnOrStub(APP_SRC, name));
     const CLOCK_CONSTS = CLOCK_CONST_NAMES.map((name) => constOrStub(APP_SRC, name))
         .concat([shippedDecl(extractConst(APP_SRC, 'ZTO_LIST_SKIP_TEXT'), 'ZTO_LIST_SKIP_TEXT', 'const ZTO_LIST_SKIP_TEXT = {};'),
             shippedDecl(extractConst(APP_SRC, 'ztoListSignedProbe'), 'ztoListSignedProbe', 'const ztoListSignedProbe = new Map();'),
             shippedDecl(extractConst(APP_SRC, 'ztoListSignedEvidence'), 'ztoListSignedEvidence', 'const ztoListSignedEvidence = new Set();'),
             constOrStub(APP_SRC, 'ZTO_LIST_PROBE_CONCURRENCY'),
-            constOrStub(APP_SRC, 'ZTO_LIST_IMPORT_CONCURRENCY')]);
+            constOrStub(APP_SRC, 'ZTO_LIST_IMPORT_CONCURRENCY'), 'let ztoListArchiveWaiting = false;'])
+        .concat(['ZTO_IMPORT_COMMIT_SIZE', 'ztoImportViewsStale', 'ztoOriginOf', 'noteProgress']
+            .map((name) => shippedDecl(extractConst(APP_SRC, name), name, 'const ' + name + ' = undefined;')));
     const importOptional = ['armLateWrite', 'releaseLateBarcodeClaim']
         .map((name) => extractFn(APP_SRC, name) || '').filter(Boolean);
     const importMissing = IMPORT_NAMES.filter((name) => !extractFn(APP_SRC, name)).length;

@@ -5,7 +5,7 @@
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const { invariant, invariantBroken, r2, devicesSettled, collectedMirror, collectedFixtureAgeOps } = require('./money-multidevice-core.js');
+const { invariant, invariantBroken, r2, devicesSettled, collectedMirror, collectedFixtureAgeOps, agedPickupRow } = require('./money-multidevice-core.js');
 const fx = require('./idtoken-fixture.js');
 const { installMoneyTransportTrace } = require('./money-operation-trace.js');
 const { localRestorePolicy } = require('./fixtures/trusted-restore-policy.cjs');
@@ -736,9 +736,7 @@ async function restoreFlows({ devices, read, write, dateKey, monthKey, knownCode
                     const t = await read();
                     await captureClock();
                     revenue.verify(t, knownCodes, flow + '/' + mode + '/before-fixture-age', clockSeen.max);
-                    const old = structuredClone(t.zoew_scan_history_cod_dod[id]);
-                    old.closedAt = Date.now() - 3600000;
-                    Object.values(old.barcodes).forEach((b) => { b.closedAt = old.closedAt; });
+                    const old = agedPickupRow(t.zoew_scan_history_cod_dod[id], Date.now() - 3600000);
                     await write([{ k: 'set', p: ['zoew_scan_history_cod_dod', id], v: old },
                         ...collectedFixtureAgeOps(t, t.zoew_scan_history_cod_dod[id], old, clockSeen.max)]);
                     revenue.expectParcel(code, { closedAt: [old.closedAt, old.closedAt] });
@@ -798,9 +796,7 @@ async function restoreFlows({ devices, read, write, dateKey, monthKey, knownCode
                     if (authMode !== 'palm') {
                         await captureClock();
                         revenue.verify(beforeStage, knownCodes, flow + '/' + mode + '/before-fixture-age', clockSeen.max);
-                        const old = structuredClone(beforeStage.zoew_scan_history_cod_dod[id]);
-                        old.closedAt = Date.now() - 3 * 3600000;
-                        Object.values(old.barcodes).forEach((b) => { b.closedAt = old.closedAt; });
+                        const old = agedPickupRow(beforeStage.zoew_scan_history_cod_dod[id], Date.now() - 3 * 3600000);
                         await write([{ k: 'set', p: ['zoew_scan_history_cod_dod', id], v: old },
                             ...collectedFixtureAgeOps(beforeStage, beforeStage.zoew_scan_history_cod_dod[id], old, clockSeen.max)]);
                         revenue.expectParcel(code, { closedAt: [old.closedAt, old.closedAt] });

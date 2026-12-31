@@ -172,7 +172,8 @@ Allowlists (`ACCEPTED` / `EXPECTED_DIVERGENT` / `IGNORE`) need a written reason 
 - ⛔ Depth parameters default to at least the depth measured as necessary.
 - ⛔ Ceiling assertions use the real ceiling (`cap + N`).
 - ⛔ Fuzz floors derive from `RUNS` with a reserved share per state (never a fixed number).
-- ⛔ Seeded dates come from `shopDayKey()` (`browser-clock-fixture.cjs`), never the host calendar: a UTC machine sits one shop day behind every night. Money invariants
+- ⛔ Seeded dates come from `shopDayKey()` (`browser-clock-fixture.cjs`), never the host calendar: a UTC machine sits one shop day behind every night. A fixture that moves a pickup back in time goes through `agedPickupRow()`
+  (`money-multidevice-core.js`): a pickup day before its scan day cannot exist in the app, and turns the money matrices red only between midnight and 03:00 shop time. Money invariants
   cover every day that holds parcels or a ledger, and each month ledger equals the sum of its days (simulated devices write both); a rotating fuzz state counts as visited only once its write landed.
   Fuzzed scans and price edits type a non-zero DOD that differs from COD, and the stored row must equal what was typed (an invariant derived from rows misses a value lost in both row and ledger) ➜ `money-checker-truthfulness-test`.
 - ⛔ Sign-queue tests wait through `zoew/tests/helpers/sign-outbox-idle.ts`: neither an awaited `runPalmSignOutbox()` (it may return the previous run)

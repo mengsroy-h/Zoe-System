@@ -877,6 +877,47 @@ it.each(['open-price', 'deleted', 'closed'])('fixture age បដិសេធប�
     expect(() => collectedFixtureAgeOps(tree, row, changed, MIRROR_NOW)).toThrow();
 });
 
+describe('ម៉ោងយកក្នុង fixture មិនដែលនៅមុនថ្ងៃស្កេន (រត់ម៉ោង ០–៣ យប់នៅភ្នំពេញ)', () => {
+    const NIGHT = Date.parse('2026-11-07T00:28:00+07:00'), RIPE = NIGHT - 3 * 3600000, BIRTH = NIGHT - 60000;
+    const core = () => require('../../money-multidevice-core.js');
+    const scannedTonight = (extra: any = {}) => {
+        const tree = mirrorFixture(), row = tree.zoew_scan_history_cod_dod.row;
+        row.createdAt = BIRTH; row.isClosed = true; row.closedAt = NIGHT;
+        Object.assign(row.barcodes[0], { createdAt: BIRTH, closedAt: NIGHT }, extra);
+        return { tree, row };
+    };
+    it('អ្នកយាមបដិសេធថ្ងៃយកមុនថ្ងៃស្កេន ៖ App ពិតមិនអាចបង្កើតបាន', () => {
+        const { tree, row } = scannedTonight(), aged = structuredClone(row);
+        aged.closedAt = RIPE; aged.barcodes[0].closedAt = RIPE;
+        expect(() => core().collectedFixtureAgeOps(tree, row, aged, NIGHT)).toThrow('មុនថ្ងៃស្កេន');
+    });
+    it('helper ថយម៉ោងស្កេនតាម ហើយទុក source ដដែល', () => {
+        const { tree, row } = scannedTonight(), before = structuredClone(row);
+        const aged = core().agedPickupRow(row, RIPE);
+        expect(row).toEqual(before);
+        expect(aged).toMatchObject({ createdAt: RIPE, closedAt: RIPE, barcodes: [{ createdAt: RIPE, closedAt: RIPE }] });
+        expect(core().collectedFixtureAgeOps(tree, row, aged, NIGHT)).toHaveLength(2);
+    });
+    it('ក្នុងថ្ងៃដដែល ម៉ោងស្កេននៅដដែល · barcode បើកក៏មិនប៉ះ', () => {
+        const noon = Date.parse('2026-11-07T12:00:00+07:00'), row = { createdAt: noon - 1000, isClosed: false,
+            barcodes: [{ code: 'A', createdAt: noon - 1000, isClosed: true, closedAt: noon }, { code: 'B', createdAt: noon - 500, isClosed: false }] };
+        const ripe = noon - 3 * 3600000;
+        expect(core().agedPickupRow(row, ripe)).toEqual({ ...row, barcodes: [{ ...row.barcodes[0], closedAt: ripe }, row.barcodes[1]] });
+    });
+    it('ម៉ោងស្កេនដែលភ្ជាប់នឹងវិក្កយបត្រ (scanIntent) មិនកែ ៖ ឆ្លើយ null', () => {
+        const { row } = scannedTonight({ scanIntent: 'scan_x' });
+        expect(core().agedPickupRow(row, RIPE)).toBeNull();
+        expect(core().agedPickupRow(row, NIGHT - 1000)).toMatchObject({ createdAt: BIRTH, barcodes: [{ createdAt: BIRTH, closedAt: NIGHT - 1000 }] });
+    });
+    it('matrix ទាំង ៣ ថយម៉ោងយកតាម helper តែមួយ', () => {
+        for (const [file, count] of [['emu/money-multidevice-emu-test.js', 1], ['supabase-money-multishop-test.js', 1], ['money-cookie-blob.js', 2]] as const) {
+            const source = readFileSync(require.resolve('../../' + file), 'utf8');
+            expect(source.match(/agedPickupRow\(/g) || [], file).toHaveLength(count);
+            expect(source, file).not.toMatch(/closedAt = (?:Date\.now\(\) -|ripe\b)/);
+        }
+    });
+});
+
 describe('parcel intent ឯករាជ្យ មិនឱ្យ source និង mirror ខុសជាមួយគ្នា', () => {
     const closedAt = Date.parse('2026-11-07T00:30:00+07:00');
     const expectedFor = (tree: any) => {

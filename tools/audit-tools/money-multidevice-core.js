@@ -76,6 +76,31 @@ function collectedMirror(dump, now) {
 
 // Fixture aging តែប៉ុណ្ណោះ៖ validate មុនផ្លាស់ថ្ងៃ និងចម្លងតែ leaf ដែលបានផ្ទៀង។
 // Caller ត្រូវសរសេរ ops នេះជាមួយ timestamp edit ក្នុង atomic fixture write ដដែល។
+const SHOP_DAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Phnom_Penh', year: 'numeric', month: '2-digit', day: '2-digit' });
+
+/**
+ * ជួរថតចម្លងដែល barcode បិទរបស់វាត្រូវបានយកនៅ `closedAt`។ App ពិតមិនដែលទទួលម៉ោងយកមុនម៉ោងស្កេន (`pinnedCloseTime()`) ហើយរាប់ស្លឹក
+ * ចំណូលមុនថ្ងៃស្កេនជារបស់ការស្កេនមុន (`collectedDayOfThisScan()`) ➜ បើ `closedAt` ធ្លាក់ទៅថ្ងៃមុនថ្ងៃស្កេន (រត់ម៉ោង ០–៣ យប់នៅភ្នំពេញ) ម៉ោងស្កេនថយតាម។
+ * `scanIntent` ភ្ជាប់ម៉ោងស្កេននឹងវិក្កយបត្រ ➜ កែមិនបាន ➜ null (ជួរនេះប្រើមិនបាន)។
+ */
+function agedPickupRow(row, closedAt) {
+    const aged = structuredClone(row);
+    const beforeScanDay = (stamp) => Number(stamp) > 0 && SHOP_DAY.format(closedAt) < SHOP_DAY.format(stamp);
+    let moved = false;
+    for (const barcode of barcodesOf(aged) || []) {
+        if (barcode.isClosed !== true) continue;
+        if (beforeScanDay(barcode.createdAt ?? aged.createdAt)) {
+            if (barcode.scanIntent !== undefined) return null;
+            barcode.createdAt = closedAt;
+            moved = true;
+        }
+        barcode.closedAt = closedAt;
+    }
+    if (moved && beforeScanDay(aged.createdAt)) aged.createdAt = closedAt;
+    if (aged.isClosed) aged.closedAt = closedAt;
+    return aged;
+}
+
 function collectedFixtureAgeOps(dump, before, after, now) {
     const canonical = value => JSON.stringify(value, function (key, entry) {
         return entry && typeof entry === 'object' && !Array.isArray(entry)
@@ -93,7 +118,8 @@ function collectedFixtureAgeOps(dump, before, after, now) {
         if (!barcode.isClosed || barcode.isDeducted === true) continue;
         const next = (barcodesOf(after) || []).find(row => row.code === barcode.code);
         if (!next || !next.isClosed || next.cod !== barcode.cod || next.dod !== barcode.dod || next.isDeducted !== barcode.isDeducted) throw new Error('collected fixture age ប្ដូរ identity/value');
-        const oldDay = dayOf(barcode.closedAt), newDay = dayOf(next.closedAt), key = keyOf(barcode.code);
+        const oldDay = dayOf(barcode.closedAt), newDay = dayOf(next.closedAt), key = keyOf(barcode.code), birth = Number(next.createdAt ?? after.createdAt);
+        if (birth > 0 && newDay < dayOf(birth)) throw new Error('collected fixture age ដាក់ថ្ងៃយកមុនថ្ងៃស្កេន ៖ ' + key + ' (ប្រើ agedPickupRow)');
         if (oldDay === newDay) continue;
         const value = dump.zoew_daily_collected_cod_dod?.[oldDay]?.[key];
         if (!value || newDay < checked.cutoff || newDay > checked.today) throw new Error('collected fixture age គ្មាន leaf ដែលផ្លាស់បាន');
@@ -423,4 +449,4 @@ async function recoveryEvidence(devices) {
     })));
 }
 
-module.exports = { collectedMirror, collectedFixtureAgeOps, r2, rng, LICENSE_STUB, invariant, invariantBroken, openBarcodeTargets, PAGE_OPS, recoveryEvidence, devicesSettled };
+module.exports = { collectedMirror, collectedFixtureAgeOps, agedPickupRow, r2, rng, LICENSE_STUB, invariant, invariantBroken, openBarcodeTargets, PAGE_OPS, recoveryEvidence, devicesSettled };

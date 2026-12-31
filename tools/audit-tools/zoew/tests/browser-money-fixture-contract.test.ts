@@ -190,11 +190,11 @@ it('slow claim oracle ៖ v2 owner ត្រូវ receipt និង lifecycle �
 });
 
 const multiSource = fs.readFileSync(path.join(auditRoot, 'emu/money-multidevice-emu-test.js'), 'utf8');
-const { invariant, invariantBroken } = createRequire(import.meta.url)('../../money-multidevice-core.js');
-function agePatch(item, registry) {
-    const context: any = vm.createContext({});
+const { invariant, invariantBroken, agedPickupRow } = createRequire(import.meta.url)('../../money-multidevice-core.js');
+function agePatch(item, registry, now = NOW) {
+    const context: any = vm.createContext({ agedPickupRow });
     vm.runInContext(multiSource.slice(multiSource.indexOf('function sweepAgePatch('), multiSource.indexOf('(async () => {')) + ';globalThis.age = sweepAgePatch;', context);
-    return context.age(item, registry, NOW);
+    return context.age(item, registry, now);
 }
 it('multidevice aging ៖ birth v2 មិនត្រូវកែ ទោះ registry ឬ scanIntent ខ្វះមួយក៏ដោយ', () => {
     const parcel = { createdAt: NOW - 1000, barcodes: [{ code: 'V2AGE', createdAt: NOW - 1000, scanIntent: 'scan_x', isClosed: false }] };
@@ -208,6 +208,13 @@ it('multidevice aging ៖ birth v2 មិនត្រូវកែ ទោះ regi
 it('multidevice pickup aging ៖ closedAt ប្រែបាន តែ immutable birth នៅដដែល', () => {
     const parcel = { createdAt: NOW - 1000, isClosed: true, barcodes: [{ code: 'V2AGE', createdAt: NOW - 1000, scanIntent: 'scan_x', isClosed: true }] };
     expect(agePatch(parcel, {})).toEqual({ closedAt: NOW - 3 * 3600000, 'barcodes/0/closedAt': NOW - 3 * 3600000 });
+});
+it('multidevice pickup aging ពេលយប់ ៖ ថ្ងៃយកមុនថ្ងៃស្កេន ➜ birth v2 មិនយក · birth ធម្មតាថយតាម', () => {
+    const night = Date.parse('2026-10-31T00:28:00+07:00'), ripe = night - 3 * 3600000;
+    const parcel = { createdAt: night - 1000, isClosed: true, barcodes: [{ code: 'V2AGE', createdAt: night - 1000, scanIntent: 'scan_x', isClosed: true }] };
+    expect(agePatch(parcel, {}, night)).toBeNull();
+    delete (parcel.barcodes[0] as any).scanIntent;
+    expect(agePatch(parcel, {}, night)).toEqual({ closedAt: ripe, createdAt: ripe, 'barcodes/0/closedAt': ripe, 'barcodes/0/createdAt': ripe });
 });
 
 it('historical v2 admission → abandon → Restore ៖ birth/receipt/registry ថេរ និង strict oracle ចាប់ wrong-birth', async () => {

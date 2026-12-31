@@ -310,6 +310,8 @@ describe('ZoeKeyGen ៖ Key សុវត្ថិភាពតាមស្ថា�
         gate = async (_command, answer) => { await slow.promise; return answer(); };
         clock.now += 60000;
         await vi.advanceTimersByTimeAsync(60000);
+        // ហត្ថលេខា WebCrypto រត់តាមម៉ោងពិត មិនតាមនាឡិកាសាក ➜ រង់ចាំការអានចេញដំណើរ រួចទើបរាប់
+        await vi.waitFor(() => expect(live).toBe(1));
         expect([badge(keyId('LIVE')), inspected(), live]).toEqual(['Revoked', reads + 1, 1]);
         slow.done();
         await vi.waitFor(async () => { await vi.advanceTimersByTimeAsync(300); expect(live).toBe(0); });

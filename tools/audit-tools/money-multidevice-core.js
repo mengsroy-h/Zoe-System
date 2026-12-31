@@ -74,8 +74,6 @@ function collectedMirror(dump, now) {
     return { errors, expected: expected.size, actual: actual.size, cutoff, today };
 }
 
-// Fixture aging តែប៉ុណ្ណោះ៖ validate មុនផ្លាស់ថ្ងៃ និងចម្លងតែ leaf ដែលបានផ្ទៀង។
-// Caller ត្រូវសរសេរ ops នេះជាមួយ timestamp edit ក្នុង atomic fixture write ដដែល។
 const SHOP_DAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Phnom_Penh', year: 'numeric', month: '2-digit', day: '2-digit' });
 
 /**
@@ -101,6 +99,8 @@ function agedPickupRow(row, closedAt) {
     return aged;
 }
 
+// Fixture aging តែប៉ុណ្ណោះ៖ validate មុនផ្លាស់ថ្ងៃ និងចម្លងតែ leaf ដែលបានផ្ទៀង។
+// Caller ត្រូវសរសេរ ops នេះជាមួយ timestamp edit ក្នុង atomic fixture write ដដែល។
 function collectedFixtureAgeOps(dump, before, after, now) {
     const canonical = value => JSON.stringify(value, function (key, entry) {
         return entry && typeof entry === 'object' && !Array.isArray(entry)

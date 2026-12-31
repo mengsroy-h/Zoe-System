@@ -3313,6 +3313,9 @@
     "tools/audit-tools/zoew/tests/helpers/old-server-pair.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/helpers/zto-final-mark-timer.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/helpers/zto-world.ts": {
       "policy": "zoew-self-verification"
     },
@@ -4544,6 +4547,9 @@
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/zto-final-mark-session.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/zto-final-mark-timer.test.ts": {
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/zto-final-marks.test.tsx": {

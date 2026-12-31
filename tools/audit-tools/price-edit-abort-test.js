@@ -90,7 +90,7 @@ const NEEDED = [
     'saveEditedBarcodePrice', 'ztoLookupConnected', 'ztoTrashModeOf', 'lookupApiIsZto', 'lookupApiIsPalm', 'itemHasRestoreMarkers', 'readRestoreServerNode', 'monthlyRootMutation',
     'statsMoney', 'statsPositive', 'barcodeRegistryKey', 'pickupBarcodeKey', 'collectedSetFromRecord',
     'collectedMarkValueOf', 'collectedDayHoldingKey', 'syncCollectedValueForBarcode',
-    'reconcileCollectedHistory', 'reconcileCollectedPriceState', 'collectedMarksFor', 'collectedDayOfStamp',
+    'reconcileCollectedHistory', 'reconcileCollectedPriceState', 'collectedMarksFor', 'collectedDayOfStamp', 'collectedDayOfThisScan',
     'markCollectedRevenue', 'commitCollectedMarks', 'collectedRetentionCutoffKey', 'armLateWrite'
 ];
 const missing = NEEDED.filter((n) => !sliceFn(n));

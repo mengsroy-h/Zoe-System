@@ -10,6 +10,8 @@ import { pickupIntentsLive, pickupResetRecord, patchPickupJournalEntry, pickupIn
 import { activeRestoreClaims } from '../../../../ZoeW/src/domain/restore-claim';
 
 const NOW = Date.UTC(2026, 9, 30, 9), DAY = '2026-10-30';
+/** កញ្ចប់ស្កេនមុន ៨ ថ្ងៃ ➜ ការយកចាស់របស់វាអាចនៅថ្ងៃណាមួយក្នុង ៧ ថ្ងៃ (A1077)។ */
+const SCANNED_LAST_WEEK = NOW - 8 * 86400000;
 const HISTORY = 'zoew_scan_history_cod_dod', PICKUP = 'zoew_daily_pickup_cod_dod';
 const clone = (value: any) => value === undefined ? undefined : JSON.parse(JSON.stringify(value));
 let tree: Record<string, any>, writes: string[], gate: null | (() => Promise<void>);
@@ -305,6 +307,7 @@ it('whole mixed row ត្រូវផ្ទៀងផ្ទាត់ already-clo
 });
 
 it.each(['local', 'server'])('restoreClaimId/token កំពុងស្តារពិត (%s) រារាំង history/pickup replay និងរក្សាលុយ', async owner => {
+    tree[HISTORY].target.barcodes[0].createdAt = SCANNED_LAST_WEEK; load();
     await offlineClose();
     const item = tree[HISTORY].target; item.restoreClaimId = 'source'; item.restoreClaimToken = 'token';
     if (owner === 'local') activeRestoreClaims.set('source', 'token' as any);
@@ -750,7 +753,7 @@ it.each(['scan', 'price', 'malformed-scan', 'malformed-price', 'settled'])('fore
 });
 
 it.each(['price', 'malformed-price', 'settled'])('A952 ៖ foreign group merge ៖ sibling ក្រៅ loser keys មាន %s ➜ សម្រេចតែ barcode ក្នុង plan · mirror ម្តងគត់', async kind => {
-    seed(['ONE', 'TWO']); await offlineClose('barcode');
+    seed(['ONE', 'TWO']); tree[HISTORY].target.barcodes[0].createdAt = SCANNED_LAST_WEEK; load(); await offlineClose('barcode');
     firebaseState.auth.currentUser = { uid: 'foreign-user' } as any; firebaseState.authGeneration++; load();
     expect(await toggleCloseStatus('target')).toBe(true);
     firebaseState.auth.currentUser = { uid: 'proof-user' } as any; firebaseState.authGeneration++;

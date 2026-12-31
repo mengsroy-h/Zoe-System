@@ -95,7 +95,7 @@ function readKeyList(name) {
 }
 
 // ⛔ ឈ្មោះដែលរកមិនឃើញ ➜ **stub** មិនមែនការឈប់ (ច្បាប់វិន័យឧបករណ៍)។
-const WANT = ['collectedSetFromRecord', 'collectedMarkValueOf', 'collectedDayOfStamp',
+const WANT = ['collectedSetFromRecord', 'collectedMarkValueOf', 'collectedDayOfStamp', 'collectedDayOfThisScan',
     'collectedDayHoldingKey', 'collectedMarksFor',
     'commitCollectedMarks', 'markCollectedRevenue', 'syncCollectedValueForBarcode', 'reconcileCollectedHistory',
     'collectedTotalsOfDay', 'collectedRetentionCutoffKey', 'staleCollectedDays',

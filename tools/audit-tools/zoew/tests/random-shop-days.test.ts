@@ -28,8 +28,13 @@ const plans: [string, Omit<DayPlan, 'backend'>][] = [
     ['ថ្ងៃធម្មតា + កែលុយ ចំនួន និងថ្ងៃ', { edits: true }],
     ['នាឡិកាខុស · ទំហំពេញ · ឆ្លងថ្ងៃ ខែ ឆ្នាំ · ចុចជាប់គ្នា', { clocks: true, full: true, edge: true, taps: true }],
     ['ប្តូរហាងទៅមក · ចុចជាប់គ្នា', { visits: true, taps: true }],
+    ['លេខដដែលលើទូរស័ព្ទពីរ · ស្កេនឡើងវិញក្រោយដក លុប ឬលុបអចិន្ត្រៃយ៍', { again: true }],
+    ['លុបប្រវត្តិទាំងអស់ · Reset អ្នកយក · ស្កេនឡើងវិញ', { wipes: true, again: true }],
     ['ZTO Palm', { mode: 'palm' }],
-    ['ZTO Cookie', { mode: 'cookie' }]
+    ['ZTO Cookie', { mode: 'cookie' }],
+    ['ជួរ «📥» · បញ្ជី Sheet · ស្កេនដក · Locker · ទូរស័ព្ទភ្ញៀវ លើ ២ ផ្ទាំង', { more: true, tabs: true, taps: true }],
+    ['ZTO Palm · បញ្ជី ZTO · ជួរ «📥» · ស្កេនដក · លេខដដែល', { mode: 'palm', more: true, again: true }],
+    ['ZTO Cookie · បញ្ជី ZTO · ជួរ «📥» · ប្តូរហាងទៅមក', { mode: 'cookie', more: true, visits: true }]
 ];
 
 describe.each(['firebase', 'supabase'] as const)('%s', (backend) => {
@@ -50,6 +55,13 @@ describe('ឧបករណ៍វាស់ចាប់កំហុសបាន', (
         const broken = await randomDay(3, { backend, steps: 4 }, script, (shop, daily) => { for (const [day, book] of Object.entries(shop.raw(daily) || {}) as [string, { codDollar: number }][]) shop.seed(`${daily}/${day}`, { ...book, codDollar: book.codDollar + 1 }); });
         expect(clean.wrong).toEqual([]);
         expect(broken.wrong.some((text) => text.startsWith('លុយថ្ងៃ')) && broken.wrong.some((text) => text.includes('ខែ'))).toBe(true);
+    }, 120_000);
+    it.each(['firebase', 'supabase'] as const)('%s ៖ App ដែលភ្លេចលេខក្នុងជួរ «📥» ពេលបញ្ចូល ➜ ក្រហម', async (backend) => {
+const seam = 'e.state === "saving" || !isBarcodeAlreadyUsed(e.code)';
+        const forgets = randomDayScript((code) => { const parts = code.split(seam); if (parts.length !== 2) throw new Error('Queue seam moved'); return parts.join('false'); });
+        const plan = { backend, steps: 14, more: true }, wrong = [];
+        for (const seed of [1, 2, 3]) wrong.push(...(await randomDay(seed, plan, forgets)).wrong);
+        expect(wrong.some((text) => text.includes('បាត់ពីជួរ «📥»'))).toBe(true);
     }, 120_000);
     // ទូរស័ព្ទបិទ App ភ្លាមក្រោយយកជួរក្នុងធុងសំរាម មុនសរសេរប្រវត្តិ ➜ សញ្ញានៅតែក្នុងធុងសំរាម ➜ «បុគ្គលិក» ត្រូវចុច «⏳🔄» លើវាដែរ
     it.each(['firebase', 'supabase'] as const)('%s ៖ ការស្តារដែលទុកចោលមុនដល់ប្រវត្តិ ➜ បុគ្គលិកបញ្ចប់វា មុនវាស់', async (backend) => {

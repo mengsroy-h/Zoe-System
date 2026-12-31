@@ -14,6 +14,8 @@ const DAY_NOTE_MANUAL = 'man_';
 
 const DAY_NOTE_GONE = 'gone_';
 
+const DAY_NOTE_PAID = 'paid_';
+
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 const isOpen = (b) => b.isClosed !== true;
@@ -345,6 +347,20 @@ function notedCount(record, inTrash) {
         }, 0);
     }
 
+function replacedPickupCount(day, record, pickup, rows, inTrash) {
+        let purged = 0, purgedOnScanDay = 0;
+        Object.keys(record?.ded || {}).forEach((id) => {
+            const note = id.startsWith(DAY_NOTE_PAID) && !inTrash.has(id.slice(DAY_NOTE_PAID.length)) ? ledgerDedOf(record, id) : null;
+            if (!note) return;
+            purged += note.count;
+            if (getZoneDateKey(note.at, 0) === day) purgedOnScanDay += note.count;
+        });
+        if (!purgedOnScanDay) return 0;
+        const held = new Set(rows.flatMap((item) => item && item.scanDate === day ? barcodeEntriesOf(item.barcodes).map(({ barcode }) => barcodeRegistryKey(barcode?.code)) : []));
+        const missing = purged - Object.keys(pickup?.pickedUpBarcodes || {}).filter((key) => !held.has(key)).length;
+        return Math.max(0, Math.min(purgedOnScanDay, missing));
+    }
+
 function findPackageCountGaps(input) {
         const dailyRevenue = input.dailyRevenue || {};
         const open = new Map();
@@ -366,7 +382,8 @@ function findPackageCountGaps(input) {
             if (pickup && Number.isSafeInteger(pickup.pickupResetEpoch) && pickup.pickupResetEpoch > 0) return;
             const pickedRaw = pickup ? parseParcelNumber(pickup.packagesPickedUp) : 0;
             const picked = Number.isFinite(pickedRaw) ? pickedRaw : 0;
-            const gap = scanned - picked - (open.get(day) || 0) - (kept.get(day) || 0);
+            const raw = scanned - picked - (open.get(day) || 0) - (kept.get(day) || 0);
+            const gap = raw > 0 ? Math.max(0, raw - replacedPickupCount(day, dailyRevenue[day], pickup || undefined, [...(input.history || []), ...(input.trash || [])], inTrash)) : raw;
             if (gap !== 0) gaps.push({ day, scanned, picked, open: open.get(day) || 0, kept: kept.get(day) || 0, gap });
         });
         return gaps;

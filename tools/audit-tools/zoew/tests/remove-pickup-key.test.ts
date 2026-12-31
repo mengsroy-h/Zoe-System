@@ -110,14 +110,14 @@ function makeFb() {
     };
 }
 
-function seedItem(id: string, codes: string[], closed: string[]) {
+function seedItem(id: string, codes: string[], closed: string[], born = NOW - 3 * H) {
     const barcodes = codes.map((code, i) => {
-        const b: any = { code, isClosed: closed.includes(code), cod: 4 + i, dod: 1, isDeducted: false, isFromDeletion: false, createdAt: NOW - 3 * H, time: '13:30:00', locker: 'N/A' };
+        const b: any = { code, isClosed: closed.includes(code), cod: 4 + i, dod: 1, isDeducted: false, isFromDeletion: false, createdAt: born, time: '13:30:00', locker: 'N/A' };
         if (b.isClosed) b.closedAt = NOW - 2 * H;
         return b;
     });
     const cod = barcodes.reduce((s: number, b: any) => s + b.cod, 0);
-    const item: any = { id, phone: PHONE, scanDate: DAY, isClosed: barcodes.every((b: any) => b.isClosed), createdAt: NOW - 3 * H,
+    const item: any = { id, phone: PHONE, scanDate: DAY, isClosed: barcodes.every((b: any) => b.isClosed), createdAt: born,
         cod, dod: codes.length, price: cod + codes.length, count: codes.length, barcode: codes[0], time: '13:30:00 (' + DAY + ')', barcodes };
     if (item.isClosed) item.closedAt = NOW - 2 * H;
     setAt(HISTORY + '/' + id, item);
@@ -1309,8 +1309,8 @@ it('A992 restore restart ៖ the server refuses to take that money away ➜ the 
 // holds the parcel until its money agrees with the truth ⛔ and never counts it: whether «យករួច» has the parcel is not this restore's to decide.
 let barrenDay = false;
 afterEach(() => { barrenDay = false; });
-async function keptRestoreDiesAt(point: 'claim' | 'final' | 'money', reason: 'delete' | 'pickup' = 'delete') {
-    seedItem('rc', [RC, 'M5RC002'], [RC]);
+async function keptRestoreDiesAt(point: 'claim' | 'final' | 'money', reason: 'delete' | 'pickup' = 'delete', born?: number) {
+    seedItem('rc', [RC, 'M5RC002'], [RC], born);
     if (barrenDay) setAt(PICKUP + '/' + DAY, { packagesPickedUp: 0, pickupRevision: 4, pickupResetEpoch: 1 });
     loadViewsFromServer();
     expect(await deleteSingleItem('rc', { confirmed: true })).toBe('deleted');
@@ -1403,11 +1403,11 @@ it.each([false, true])('A993 restore from the bin ៖ the page died at the claim
     expect([getAt(PICKUP), getAt(MIRROR), getAt(DAILY), getAt(MONTHLY)]).toEqual(before);
     expect(getAt(TRASH + '/rc'), 'កញ្ចប់នៅធុងសំរាម អាចស្តារម្តងទៀត').toBeTruthy();
 });
-const YESTERDAY = getZoneDateKey(NOW - 24 * H, 0);
+const YESTERDAY = getZoneDateKey(NOW - 24 * H, 0), SCANNED_BEFORE = NOW - 27 * H;
 const pickedUpYesterday = () => setAt(MIRROR, { [YESTERDAY]: { [key(RC)]: { c: 4, d: 1 } } });
 it.each([false, true])('A993 restore from the bin ៖ the page died at the last write (a Reset after the pick-up: %s) ➜ it can still arrive, so the money waits · it arrives ➜ the money moves to the day of the restore, nothing waits', async (reset) => {
     barrenDay = reset;
-    const { land } = await keptRestoreDiesAt('final');
+    const { land } = await keptRestoreDiesAt('final', 'delete', SCANNED_BEFORE);
     pickedUpYesterday();
     crashAndReload();
     const day = getAt(PICKUP);
@@ -1422,7 +1422,7 @@ it.each([false, true])('A993 restore from the bin ៖ the page died at the last 
 });
 it('A993 restore from the bin ៖ the last write never arrives, two days pass ➜ nothing waits, nothing is written', async () => {
     barrenDay = true;
-    await keptRestoreDiesAt('final');
+    await keptRestoreDiesAt('final', 'delete', SCANNED_BEFORE);
     pickedUpYesterday();
     crashAndReload();
     const day = getAt(PICKUP);
@@ -1433,7 +1433,7 @@ it('A993 restore from the bin ៖ the last write never arrives, two days pass �
     } finally { vi.setSystemTime(new Date(NOW)); }
 });
 it('A993 restore from the bin ៖ the page died at the last write, restored again by hand ➜ one parcel, its money once on the day of the restore, nothing waits', async () => {
-    await keptRestoreDiesAt('final');
+    await keptRestoreDiesAt('final', 'delete', SCANNED_BEFORE);
     pickedUpYesterday();
     crashAndReload();
     await resumeDoors();

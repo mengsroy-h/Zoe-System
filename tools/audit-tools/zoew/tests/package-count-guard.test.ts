@@ -70,6 +70,21 @@ describe('findPackageCountGaps (pure)', () => {
         expect(gaps).toEqual([]);
     });
 
+    it('A1078 ៖ លុបអចិន្ត្រៃយ៍កញ្ចប់យករួច ➜ អភ័យឲ្យតែលេខដែលអាចស្កេនម្តងទៀតក្នុងថ្ងៃស្កេនដដែល · សោ «យក» បាត់ដោយហេតុផ្សេង ➜ នៅតែព្រមាន', () => {
+        const DAY = '2026-12-05', at = (day: string) => Date.parse(day + 'T05:00:00Z');
+        const paid = (days: string[]) => Object.fromEntries(days.map((day, i) => ['paid_t' + i, { at: at(day), cod: 1, dod: 0, count: 1 }]));
+        const look = (totalCount: number, purgedOn: string[], picked: string[], open: string[]) => findPackageCountGaps({
+            dailyRevenue: { [DAY]: { totalCount, ded: paid(purgedOn) } },
+            dailyPickup: { [DAY]: { packagesPickedUp: picked.length, pickedUpBarcodes: Object.fromEntries(picked.map((code) => [code, '0960001111'])) } } as any,
+            history: open.length ? [row('h1', DAY, open.map((code) => b(code)))] : [], trash: [], sinceDay: '2026-11-13'
+        }).map((gap) => gap.gap);
+        expect(look(2, [DAY], [], ['A']), 'លុប ហើយស្កេនលេខដដែលថ្ងៃដដែល').toEqual([]);
+        expect(look(3, [DAY, '2026-12-07'], ['B'], ['A']), 'បូកកញ្ចប់មួយទៀតដែលលុបថ្ងៃក្រោយ').toEqual([]);
+        expect(look(2, ['2026-12-06', '2026-12-06'], ['A', 'B'], []), 'លុបថ្ងៃក្រោយ សោនៅគ្រប់').toEqual([]);
+        expect(look(2, ['2026-12-06', '2026-12-06'], ['A'], []), 'លុបថ្ងៃក្រោយ តែសោមួយបាត់').toEqual([1]);
+        expect(look(4, [DAY, '2026-12-06'], [], ['A', 'C']), 'អភ័យមួយ មិនអភ័យសោដែលបាត់').toEqual([1]);
+    });
+
     it('A641 ៖ ថ្ងៃដែល «Reset ចំនួនយករួច» (pickupResetEpoch > 0) ➜ មិនវាស់ (barcode បិទមុន Reset មិនរាប់ក្នុងចំនួនយក តាមការសម្រេច)', () => {
         const gaps = findPackageCountGaps({
             dailyRevenue: { '2026-12-04': { totalCount: 3 }, '2026-12-06': { totalCount: 1 } },

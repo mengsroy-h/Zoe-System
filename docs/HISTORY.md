@@ -2847,7 +2847,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/biometric-android-prf.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/biometric-no-device-mode.test.tsx` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/boot-periodic-tasks.test.ts` | ផ្នែក ១ | — |
-| `tools/audit-tools/zoew/tests/born-closed-public-baseline.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/born-closed-public-baseline.test.ts` | ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/breadcrumb-redaction-copy.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/browser-clock-fixture-contract.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/build-checker-freshness.test.ts` | ផ្នែក ១ | ផ្នែក ៩ |
@@ -3208,7 +3208,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/scan-engine-recovery.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/scan-evidence-live-lock.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/scan-evidence-owner-exit-budget.test.tsx` | — | ផ្នែក ៨ |
-| `tools/audit-tools/zoew/tests/scan-evidence-owner-exit-provable.test.ts` | — | ផ្នែក ៨ |
+| `tools/audit-tools/zoew/tests/scan-evidence-owner-exit-provable.test.ts` | ផ្នែក ២ | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/scan-evidence-owner-exit.test.tsx` | ផ្នែក ២ | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/scan-evidence.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/scan-finalize-month-ring.test.ts` | — | ផ្នែក ៨ |
@@ -3407,6 +3407,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/zto-empty-view-refresh.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/zto-final-mark-return-basis.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/zto-final-mark-session.test.ts` | — | ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/zto-final-mark-timer.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/zto-final-marks.test.tsx` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/zto-function-artifact.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/zto-import-lanes.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
@@ -3466,7 +3467,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/zto-restore-protocol.pg.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/zto-restore-verification.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/zto-return-basis-boundary.test.ts` | — | ផ្នែក ៩ |
-| `tools/audit-tools/zoew/tests/zto-returned-cleanup.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/zto-returned-cleanup.test.ts` | ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/zto-returned-evidence-age.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/zto-returned.test.tsx` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/zto-session-race.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |

@@ -238,7 +238,7 @@ function moneyWriteAllowed(hit) {
     if (!MODULE_ASTS.some(module => module.modulePath === 'src/services/row-operation-lock.ts' && module.ast === priced.ast)) throw new Error('pricedRow provenance mismatch');
     const copy = priced.ast.body.flatMap(node => node.type === 'VariableDeclaration' ? node.declarations : []).find(node => node.id?.name === 'copy');
     if (!copy) throw new Error('Missing actual price copy binding');
-    const setup = MONEY_SOURCE + '\nconst ' + priced.source.slice(copy.start, copy.end) + ';\n' + named('barcodeEntriesOf').text + '\n';
+    const setup = MONEY_SOURCE + '\nconst ' + priced.source.slice(copy.start, copy.end) + ';\n' + named('barcodeEntriesOf').text + '\n' + named('must').text + '\n';
     const inspect = (code) => {
         const ctx = { Math, parseFloat, Number, Array, Object, JSON };
         vm.createContext(ctx); vm.runInContext(setup + code, ctx);

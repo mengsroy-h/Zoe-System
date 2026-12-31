@@ -94,6 +94,24 @@
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
 
+### ZoeW [2.50.336] — 2026-12-31 · 💵 ទឹកប្រាក់ពី Sheet អានជាដុល្លារតែពេលច្បាស់ · អត្រាប្រាក់ជាចំនួនគត់ · Export បង្គត់សេន (A1089–A1094)
+
+**ZoeW** (`zoew-v599` ➜ `zoew-v600`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ គ្មាន SQL · rules Firebase · Function · env · package ថ្មី · ឯកសារជាប់សោមិនប៉ះ។ Apps Script `Code.gs` មិនប្រែ (Deploy ថ្មីមិនចាំបាច់)។
+
+- **ទឹកប្រាក់ពី Lookup ដែលអានមិនច្បាស់** (A1089) ៖ `src/domain/parcel-number.ts` (`lookupMoneyOf`) · `src/features/scan-queue.ts` · `src/features/customer-table.ts`។
+- **អត្រាប្រាក់** (A1090) ៖ `src/core/exchange-rate.ts` (`usableExchangeRate()`) · `src/features/exchange-rate.ts` · `src/services/db-listeners.ts` · `src/core/state.ts` · រៀលសរុប ៖ `src/features/zto-palm-sign.ts` · `src/features/barcode-ops.ts` · `src/app/components/history/rowModel.ts`។
+- **«កែទឹកប្រាក់» លើស ២ ខ្ទង់** (A1091) ៖ `src/features/stats-modals.ts`។
+- **Export បង្គត់សេន** (A1092) ៖ `src/features/export.ts`។
+
+#### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
+
+- Sheet ឬ Lookup API ឆ្លើយ COD/DOD ជារៀល (`៛` · `KHR` · `រៀល`) ឬអក្សរលាយ (`1,250` · `12abc`) ៖ ជួរ «📥» បង្ហាញ «⚠️» ហើយមិនរក្សាទុក · `$4.50` និង `4.50 USD` នៅអានជាដុល្លារ។
+- អត្រាប្រាក់ ៖ រក្សាទុកតែចំនួនគត់ 4000–4200 ៛ · តម្លៃក្រៅចន្លោះពី server ឬទូរស័ព្ទ ➜ App រក្សាអត្រាមុន។ រៀលសរុបគិតពីដុល្លារសរុប។
+- «កែទឹកប្រាក់» ៖ COD ឬ DOD លើស ២ ខ្ទង់ក្រោយចុច ➜ បដិសេធ គ្មានអ្វីសរសេរ។
+- Export បង្គត់ Barcode នីមួយៗដល់សេនមុនសរុប ➜ Excel · CSV · PDF ដូចគ្នា។
+- អ្នកយាម ៖ `scan-queue` · `exchange-rate-listener-race` · `shop-function-qa` · `export-request-snapshot` · `price-increment-cents` (ផ្នែក ២)។
+- សកម្មភាពដោយដៃ ៖ update ទូរស័ព្ទទាំងអស់របស់ហាងជាមួយគ្នា។
+
 ### ZoeW [2.50.335] — 2026-12-31 · 🔎 Audit ទាំងមូល ៖ ហាងបិទយូរ · ប្រភពកញ្ចប់ · ត្រារបស់អ្នកលក់ (A1083–A1088)
 
 **ZoeW** (`zoew-v598` ➜ `zoew-v599`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ Supabase ៖ migration ថ្មី ១ (`20261231090000_zoe_admin_events.sql` · A1084)។ គ្មាន rules Firebase · Function · env · package ថ្មី · ឯកសារជាប់សោមិនប៉ះ។
@@ -1301,6 +1319,19 @@ iPhone ៖ ផ្ទាំង Sign លេចមកដោយរលាយ (មិ�
 App បិទ ឬបណ្តាញដាច់ពេលការសម្អាតស្វ័យប្រវត្តិទើបចាប់ផ្តើមលើថ្ងៃ ឬខែដែលគ្មាន ring ➜ បើកវិញ ការស្កេន និងការរក្សាទុកដំណើរការធម្មតា (មុននេះ ៖ ហាង Firebase ពេលឧបករណ៍ផ្សេងស្កេនថ្ងៃនោះមុនបើកវិញ ឬឧបករណ៍គ្មាន Web Locks ➜ រាល់ការសរសេរ «រង់ចាំផ្ទៀងផ្ទាត់» រហូតម្ចាស់ចុច ☰ ឧបករណ៍ ➜ «លុបការសរសេររង់ចាំ» · ហាង Supabase ៖ ការផ្ញើម្តងទៀតត្រូវបដិសេធ ឬបើកវិញក្រោយ ២៤ ម៉ោងហើយថ្ងៃនោះប្រែ ➜ ដូចគ្នា)។ អ្នកយាម ៖ `tools/audit-tools/zoew/tests/cleanup-anchor-recovery.test.ts` (ថ្មី ១៣ ករណី · `cleanupLedgerPrior()` · `commitDailyRevenueDelta()` ពិត · Firebase `withTransactionOutcomeResolution` + native write recovery · Supabase adapter ពិត) ៖ `main` `d91ae18` FAIL ៦ · វិធី `txAdvisory` (`ad6b0cb`) FAIL ៧ លើ ១១ ករណីដំបូង · ក្រោយកែ 13/13។ សកម្មភាពដោយដៃ ៖ គ្មាន។ ជួរ anchor ដែល 2.50.264 កត់រួចលើឧបករណ៍សាកល្បង មានរាងដូចគ្នា ➜ បើក 2.50.265 ម្តង ➜ recovery ដោះស្រាយដោយខ្លួនឯង។ ករណីដែលនៅសល់ (ការសរសេរ ledger ផ្សេងគណនាលើ anchor ហើយ anchor មិនដែលចុះ ហើយឧបករណ៍ផ្សេងប្តូរថ្ងៃនោះមុនបើកវិញ) នៅ HOLD ដូចមុន ➜ «លុបការសរសេររង់ចាំ»។
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
+
+### 2026-12-31 · Audit ផ្នែកលុយ ៖ ការគណនា រៀល ការបង្គត់ និងសិទ្ធិ Supabase (ZoeW 2.50.336 · A1089–A1094)
+
+សំណើម្ចាស់គម្រោង ៖ «ធ្វើការ Audit ផ្នែកលុយ» ហើយ «កែទាំង ៨ ចំណុច» · «ការកែទាំងអស់មិនត្រូវអោយប៉ះពាល់ល្បឿន app យឺតជាងមុនឡើយ»។ អានកូដ main `c823303` និង Supabase ពិតតែប៉ុណ្ណោះ (RLS · policy · grant · trigger · migration · advisor)។
+
+- **A1089 · Sheet អានរៀលជាដុល្លារ (Medium · Sheet Lookup)** ៖ `toMoney` ដកស្លាក `KHR`/`៛` ចេញ ហើយឆ្លើយលេខជាដុល្លារ ➜ `៛20000` = COD $20,000 (ក្រោម `SCAN_MONEY_MAX`) ➜ «📥 បញ្ចូល» រក្សាទុកបាន។ `moneyOf` របស់ជួរប្រើ `parseFloat` ➜ `20000៛` = 20000 · `1,250` = 1 · `12abc` = 12។ **កែ** ៖ `lookupMoneyOf` ទទួលតែលេខ ឬ `$`/`USD` ជាមួយលេខច្បាស់ · តារាងអតិថិជនក្នុងទូរស័ព្ទ (`rememberCustomerTableRow`) ប្រើអ្នកអានដដែល ហើយមិនទុកជួរដែលប្រាក់អានមិនបាន ➜ «🔄» សួរ Lookup ម្តងទៀត (មុននេះ `20000៛` ត្រឡប់ជា $20,000 ហើយ `៛20000` ត្រឡប់ជា $0)។ ផ្ទាំងស្កេនប្រើ `auto-lookup.ts` (ជាប់សោ) ➜ មិនប៉ះ។ `Code.gs` មិនកែ ៖ ម្ចាស់បញ្ជាក់ថា Sheet មានតែដុល្លារ ហើយ App ប្តូរជារៀលខ្លួនឯង ➜ ការកែ Script គ្មានប្រយោជន៍ តែបង្ខំឲ្យ Deploy ថ្មី។
+- **A1090 · អត្រាប្រាក់មានទសភាគ ឬក្រៅចន្លោះ (Low)** ៖ ការរក្សាទុកទទួល 4050.5 · ការអានពី server ឬទូរស័ព្ទមិនពិនិត្យចន្លោះ (41000 ➜ រៀល ១០ ដង) · Palm Sign · បញ្ជី Barcode និងជួរប្រវត្តិ បូករៀល COD និង DOD ដាច់ពីគ្នា (4123.45 ៖ 248 ៛ ទល់ 247 ៛)។ **កែ** ៖ `usableExchangeRate()` មួយសម្រាប់រក្សាទុក អានពី server អានពីទូរស័ព្ទ និងអានបញ្ជាក់ · រៀលសរុបគិតពីដុល្លារសរុប។ ច្បាប់ Firebase មិនតឹង ៖ តេស្តប្រើផ្លូវនេះសរសេរ 4300/4400 ជាការសរសេរធម្មតា ហើយការអានបដិសេធរួច។
+- **A1091 · «កែទឹកប្រាក់» បង្គត់ពាក់កណ្តាលសេនខុសតាមសញ្ញា (Low)** ៖ `+0.125` ➜ 0.13 តែ `-0.125` ➜ -0.12 ➜ កែ ហើយដកវិញ នៅសល់ $0.01។ **កែ** ៖ បដិសេធលើស ២ ខ្ទង់។
+- **A1092 · សរុបមិនស៊ីគ្នាបន្តិច (Low)** ៖ Export ៖ Excel សរសេរ float ដើម CSV បង្គត់ជួរ PDF បង្គត់សរុប ➜ **កែ** ៖ បង្គត់ Barcode មុនសរុប។ បញ្ជីថ្ងៃនេះអានសរុបជួរដែលរក្សាទុក (ប្រវត្តិ និង Export គិតពី Barcode) ➜ **មិនកែ** ៖ ការបូក Barcode គ្រប់ជួរយឺតជាង ~៣០ ដង (300 ជួរ × 8 ៖ 0.01 ➜ 0.4 ms ក្នុងម៉ាស៊ីន) ហើយម្ចាស់ស្នើកុំឲ្យ App យឺត · សរុបជួរស្មើផលបូក Barcode រួចហើយ (rules · trigger · `item-money-integrity-test`)។
+- **A1093 · ការចាក់សោលុយ ZTO/Sheet និងកូនសោថ្ងៃ/ខែ (Medium/Low · ទទួលយក · ការសម្រេចម្ចាស់)** ៖ ការសរសេរផ្ទាល់ដែលប្តូរ `code` របស់ Barcode ឬលុប ហើយបង្កើតវាឡើងវិញ រំលងទាំងច្បាប់ `barcodes/$idx` និង trigger `zoe_docs_barcode_source_guard` (ផ្គូផ្គងតាម `code`) · server ទទួល `scanDate` អនាគត និងកូនសោខែណាក៏បាន (`9999-99` រុញខែពិតចេញពីបង្អួច ៣ ខែ)។ App ធម្មតាប្រើម៉ោង server ហើយមិនប្តូរ `code` ទេ។ គ្រប់អ្នកដែលចូលគណនីមានសិទ្ធិដូចគ្នា ➜ ការបិទពេញលេញត្រូវការ server ដែលទុកចិត្ត ➜ ម្ចាស់ជ្រើស «ទទួលយកតាមការរចនា» ➜ កត់ក្នុង CLAUDE «Accepted by design» និង `money.md` (មិនបន្ថែមអ្នកយាម)។
+- **A1094 · ចន្លោះតេស្ត (Low)** ៖ `priceIncrement`/`incrementSafe` គ្មានតេស្តផ្ទាល់ ➜ `price-increment-cents` ៖ ដកដល់សូន្យពិត · ២០ ០០០ ការបូក float មិនរំកិលចេញពីសេន។ `inc` របស់ server (float8) នៅដដែល ៖ ផ្លូវស្កេនពិនិត្យសេន ការកែតម្លៃដកដល់សូន្យពិត ការដក ledger ប្រើ compare-and-set។
+- **ពិនិត្យហើយល្អ** ៖ ledger បង្គត់សេន និងត្រឡប់ចំនួនដែល server អនុវត្ត · Remove · Restore · cleanup · ការកែតម្លៃជាសេនគត់ · Supabase ពិត ៖ RLS លើតារាង ២២ · `zoe_docs` · `zoe_tenant_state` · `zoe_business_audit` · daily deltas អានតាមហាង (`current_tenant_id()`) · `authenticated` គ្មាន insert/update/delete · `anon` គ្មានសិទ្ធិ · definer ១៩ ក្នុង `public` មាន `search_path` ទទេ ហើយ anon/authenticated ហៅមិនបាន · trigger source lock បើក · migration ដូច repo។
+- **ល្បឿន** ៖ មិនបន្ថែមការហៅ server ទេ · ការពិនិត្យលុយពី Lookup ជា regex មួយ · JS ពេលបើក App (gzip) 415.63 ➜ 415.84 kB (+0.05%) · Export បង្គត់ពេលចុចប៉ុណ្ណោះ។
 
 ### 2026-12-31 · Audit ទាំងមូល ៖ ផ្នែកដែលភស្តុតាងស្តើង និងហាងដែលទូរស័ព្ទមិនដូចគ្នា (ZoeW 2.50.335 · A1083–A1088)
 

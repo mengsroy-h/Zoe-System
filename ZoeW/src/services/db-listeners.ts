@@ -6,6 +6,7 @@ import { appLocalStore } from '../core/storage';
 import { DB_LISTENER_KEYS, DB_LISTENER_KEY_DAILY_COLLECTED, DB_LISTENER_KEY_DAILY_REVENUE, DB_LISTENER_KEY_DELETED, DB_LISTENER_KEY_HISTORY, DB_LISTENER_KEY_MONTHLY_REVENUE, dbListenerFailedPaths, dbListenerPendingPaths } from '../core/text';
 import { generateUniqueId, normalizeBarcodesOf, parseTimestampFromId } from '../domain/barcode';
 import { parseParcelNumber } from '../domain/parcel-number';
+import { EXCHANGE_RATE_DEFAULT, usableExchangeRate } from '../core/exchange-rate';
 import { flushPendingRegistryReleases } from '../domain/registry';
 import { DB_LISTENER_PROGRESS_GRACE_MS, DB_LISTENER_RETRY_MIN_GAP_MS, LISTENER_RECOVERY_STEPS_MS, clearInfoListenerRecovery, clearReconnectWatchdog, renderConnectionStatus } from './connection';
 import { debouncedRenderAfterHistorySync } from './network';
@@ -302,15 +303,16 @@ export function initDatabaseListeners() {
         firebaseState.fb.onValue(firebaseState.dbRefExchangeRate, (snapshot) => {
             if (listenerGeneration !== firebaseState.dbListenerGeneration) return;
             const val = snapshot.val();
-            if (val && !isNaN(val)) {
+            const rate = usableExchangeRate(val);
+            if (rate !== null) {
                 dataState.exchangeRateObservedVersion++;
-                dataState.exchangeRateRiel = parseParcelNumber(val);
+                dataState.exchangeRateRiel = rate;
                 try { must(appLocalStore, 'appLocalStore').setItem('zoew_exchange_rate', String(dataState.exchangeRateRiel)); } catch (e) { quietFailure('db-listeners', e); }
                 noteDbListenerAlive('exchangeRate');
                 debouncedRenderAfterHistorySync();
             } else if (val === null || val === undefined) {
                 dataState.exchangeRateObservedVersion++;
-                dataState.exchangeRateRiel = 4100;
+                dataState.exchangeRateRiel = EXCHANGE_RATE_DEFAULT;
                 try { must(appLocalStore, 'appLocalStore').removeItem('zoew_exchange_rate'); } catch (e) { quietFailure('db-listeners', e); }
                 noteDbListenerAlive('exchangeRate');
                 debouncedRenderAfterHistorySync();

@@ -61,6 +61,10 @@ export async function submitManualAdjustment(oldMonthAgreed = '') {
         alert("សូមបញ្ចូលទឹកប្រាក់ជាលេខត្រឹមត្រូវ និងចំនួនកញ្ចប់ជាចំនួនគត់ដែលអាចគណនាបាន។");
         return;
     }
+    if ([codChange, dodChange].some((value) => Math.abs(value * 100 - Math.round(value * 100)) > 1e-6)) {
+        alert("ទឹកប្រាក់ COD និង DOD មានបានត្រឹម ២ ខ្ទង់ក្រោយចុច (ឧ. 1.25)។ មិនបានរក្សាទុកទេ។");
+        return;
+    }
     codChange = Math.round(codChange * 100) / 100;
     dodChange = Math.round(dodChange * 100) / 100;
 

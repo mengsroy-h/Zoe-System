@@ -1,7 +1,6 @@
 import { fieldHasBadInput, fieldValue, focusField, setFieldValue } from '../app/refs';
 import { dataState, firebaseState } from '../core/state';
 import { appLocalStore, safeStoreSet } from '../core/storage';
-import { parseParcelNumber } from '../domain/parcel-number';
 import { armLateWrite, dbOp, dbOpStalled } from '../services/network';
 import { refreshCurrentHistoryView } from '../ui/history-refresh';
 import { closeModal, openModalHelper } from '../ui/modal';
@@ -11,10 +10,9 @@ import { loginBackendScope } from '../core/backend-scope';
 import type { BackendReference, BackendSdk } from '../services/backend-types';
 import type { CaughtFailure } from '../services/backend-types';
 import { must } from '../core/check';
+import { EXCHANGE_RATE_DEFAULT, EXCHANGE_RATE_MAX, EXCHANGE_RATE_MIN, usableExchangeRate } from '../core/exchange-rate';
 
-export const EXCHANGE_RATE_MIN = 4000;
-
-export const EXCHANGE_RATE_MAX = 4200;
+export { EXCHANGE_RATE_MIN, EXCHANGE_RATE_MAX } from '../core/exchange-rate';
 
 export function openExchangeRateModal() {
     setFieldValue('exchangeRateInput', String(dataState.exchangeRateRiel));
@@ -35,9 +33,9 @@ export function captureAuthDatabaseGuard() {
 export async function saveExchangeRate() {
     if (dataState.exchangeRateSaveInFlight) return 'pending';
     const sessionIsCurrent = captureAuthDatabaseGuard();
-    const val = fieldHasBadInput('exchangeRateInput') ? NaN : Number(fieldValue('exchangeRateInput').trim() || NaN);
-    if (!(val >= EXCHANGE_RATE_MIN && val <= EXCHANGE_RATE_MAX)) {
-        showToast(`⚠️ អត្រាប្រាក់ត្រូវនៅចន្លោះ ${EXCHANGE_RATE_MIN.toLocaleString()} និង ${EXCHANGE_RATE_MAX.toLocaleString()} ៛ (ឧ. 4100)។ មិនបានរក្សាទុកទេ ៖ សូមកែ ហើយចុចរក្សាទុកម្ដងទៀត។`);
+    const val = fieldHasBadInput('exchangeRateInput') ? null : usableExchangeRate(fieldValue('exchangeRateInput').trim());
+    if (val === null) {
+        showToast(`⚠️ អត្រាប្រាក់ត្រូវជាចំនួនគត់ចន្លោះ ${EXCHANGE_RATE_MIN.toLocaleString()} និង ${EXCHANGE_RATE_MAX.toLocaleString()} ៛ (ឧ. 4100)។ មិនបានរក្សាទុកទេ ៖ សូមកែ ហើយចុចរក្សាទុកម្ដងទៀត។`);
         focusField('exchangeRateInput');
         return 'invalid';
     }
@@ -116,7 +114,7 @@ export async function saveExchangeRate() {
 
 export async function reportUnsavedRate(rate: unknown) {
     const sessionIsCurrent = captureAuthDatabaseGuard();
-    const saved = await dbOp((firebaseState.fb as BackendSdk).get(firebaseState.dbRefExchangeRate as BackendReference<number>)).then((snapshot) => parseParcelNumber(snapshot.val()) || 4100, () => dataState.exchangeRateRiel);
+    const saved = await dbOp((firebaseState.fb as BackendSdk).get(firebaseState.dbRefExchangeRate as BackendReference<number>)).then((snapshot) => usableExchangeRate(snapshot.val()) ?? EXCHANGE_RATE_DEFAULT, () => dataState.exchangeRateRiel);
     if (!sessionIsCurrent() || saved === rate) return;
     showToast(`⚠️ អត្រាប្រាក់ 1$ = ${must(rate, 'rate').toLocaleString()} ៛ ដែលបានកែលើកមុន មិនបានរក្សាទុកទេ — អត្រាបច្ចុប្បន្ន 1$ = ${saved.toLocaleString()} ៛។ សូមកែម្ដងទៀតបើនៅត្រូវការ។`);
 }

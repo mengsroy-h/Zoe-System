@@ -15,6 +15,7 @@ import { captureLookupOperation } from '../services/lookup-operation';
 import { decryptLookupSecret } from '../services/crypto';
 import { fetchFailureText, fetchWithTimeout, preconnectToLookupHost, retryAsync, retryTransientLookupResponse } from '../services/network';
 import { getLookupApiConfig } from '../services/lookup-mode';
+import { lookupMoneyOf } from '../domain/parcel-number';
 import { phoneHasDigits, phoneQueryDigits, PHONE_QUERY_PATTERN } from '../domain/phone-match';
 import type { LookupConfig } from '../services/lookup-types';
 import { sheetImportCellToText, sheetImportToMoney } from './sheet-cells';
@@ -316,10 +317,13 @@ export function rememberCustomerTableRow(barcode: unknown, phone: unknown, cod: 
     const hasCod = cod !== null && cod !== undefined && !isNaN(parseFloat(cod));
     const hasDod = dod !== null && dod !== undefined && !isNaN(parseFloat(dod));
     if (!hasPhone && !hasCod && !hasDod) return;
+    const readCod = lookupMoneyOf(cod);
+    const readDod = lookupMoneyOf(dod);
+    if (Number.isNaN(readCod) || Number.isNaN(readDod)) return;
     const row = {
         barcode: String(barcode),
-        dod: hasDod ? parseFloat(dod) : 0,
-        cod: hasCod ? parseFloat(cod) : 0,
+        dod: readDod,
+        cod: readCod,
         phone: hasPhone ? String(phone) : ''
     };
     for (let i = 0; i < lookupState.customerDataTableRows.length; i++) {

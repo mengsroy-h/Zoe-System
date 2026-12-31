@@ -74,7 +74,7 @@ const FNS = [
     'lookupApiIsZto', 'lookupApiIsPalm', 'addPalmSessionHeader', 'lookupApiIsAppsScript', 'lookupApiSendsHeader', 'lookupApiSupportsList', 'setLookupStatus',
     'sheetImportCellToText', 'sheetImportToMoney', 'sheetImportMoneyError', 'sheetImportHeaderRowNumber',
     'normalizeImportedCustomerRows', 'seedCustomerTableFromImport',
-    'rememberCustomerTableRow', 'customerTableIsTrusted', 'findCustomerDataTableRow',
+    'rememberCustomerTableRow', 'lookupMoneyOf', 'customerTableIsTrusted', 'findCustomerDataTableRow',
     'buildCustomerListApiUrl', 'customerTableNeedsRefresh',
     'clearCustomerTableSoonRefresh', 'scheduleCustomerTableSoonRefresh',
     'runCustomerTableSoonRefresh', 'clearCustomerTableRetry',

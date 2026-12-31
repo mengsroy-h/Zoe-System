@@ -139,8 +139,8 @@ export function buildExportRows() {
         if (barcodes === null) throw new Error('ភស្តុតាងស្កេនមិនទាន់អាចផ្ទៀងបាន — មិនអាច Export ជាទិន្នន័យរួចរាល់ទេ');
         barcodes.forEach(b => {
             rowNum++;
-            const cod = parseFloat(b.cod) || 0;
-            const dod = parseFloat(b.dod) || 0;
+            const cod = Math.round((parseFloat(b.cod) || 0) * 100) / 100;
+            const dod = Math.round((parseFloat(b.dod) || 0) * 100) / 100;
             rows.push({
                 no: rowNum,
                 phone: item.phone === "គ្មានលេខ" ? "" : String(item.phone || ''),

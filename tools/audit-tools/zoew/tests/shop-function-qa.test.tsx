@@ -125,6 +125,20 @@ describe('A815 · កែស្ថិតិដោយដៃ ៖ ថ្ងៃដែ
         }
     });
 
+    it.each([['0.125', ''], ['-0.125', ''], ['', '1.005']])('⛔ COD «%s» DOD «%s» លើស ២ ខ្ទង់ក្រោយចុច ➜ បដិសេធ · គ្មានការសរសេរ', (cod, dod) => {
+        step(() => openManualAdjustModal());
+        input('manualDateInput').value = '2026-12-23';
+        input('manualCodChangeInput').value = cod;
+        input('manualDodChangeInput').value = dod;
+        const run = vi.spyOn(memory.sdk, 'runTransaction');
+        step(() => submitManualAdjustment());
+        expect(alerts.length).toBe(1);
+        expect(alerts[0]).toContain('២ ខ្ទង់');
+        expect(run).not.toHaveBeenCalled();
+        expect(dataState.dailyRevenueData).toEqual({});
+        expect(modalIsOpen('manualAdjustModal')).toBe(true);
+    });
+
     it('ថ្ងៃអនាគតដែលមានលេខច្រឡំរួច ➜ នៅកែត្រឡប់បាន', () => {
         dataState.dailyRevenueData = { '2062-12-31': { codDollar: 5, dodDollar: 0, totalCount: 0 } };
         submit('2062-12-31');
@@ -140,7 +154,7 @@ describe('A816 · អត្រាប្រាក់', () => {
         return saveExchangeRate();
     };
 
-    it.each(['', '   ', 'abc', '0', '-4100', '4.1', '4.100', '1000', '3999', '4201', '10000', '41000', 'Infinity'])('⛔ «%s» ➜ បដិសេធ · អត្រាចាស់នៅ · ផ្ទាំងនៅបើក', async (value) => {
+    it.each(['', '   ', 'abc', '0', '-4100', '4.1', '4.100', '1000', '3999', '4201', '10000', '41000', 'Infinity', '4050.5', '4100.01', '1e3'])('⛔ «%s» ➜ បដិសេធ · អត្រាចាស់នៅ · ផ្ទាំងនៅបើក', async (value) => {
         const set = vi.spyOn(memory.sdk, 'set');
         expect(await save(value)).toBe('invalid');
         expect(set).not.toHaveBeenCalled();
@@ -162,10 +176,10 @@ describe('A816 · អត្រាប្រាក់', () => {
         expect([EXCHANGE_RATE_MIN, EXCHANGE_RATE_MAX]).toEqual([4000, 4200]);
     });
 
-    it.each([String(EXCHANGE_RATE_MIN), '4100', '4050.5', String(EXCHANGE_RATE_MAX)])('«%s» ➜ រក្សាទុក', async (value) => {
+    it.each([String(EXCHANGE_RATE_MIN), '4100', '4050', '4123', String(EXCHANGE_RATE_MAX)])('«%s» ➜ រក្សាទុក', async (value) => {
         expect(await save(value)).toBe('done');
-        expect(memory.get('zoew_settings/exchange_rate')).toBe(Number(value));
-        expect(dataState.exchangeRateRiel).toBe(Number(value));
+        expect(memory.get('zoew_settings/exchange_rate')).toBe(Number(value.trim()));
+        expect(dataState.exchangeRateRiel).toBe(Number(value.trim()));
         expect(modalIsOpen('exchangeRateModal')).toBe(false);
     });
 });

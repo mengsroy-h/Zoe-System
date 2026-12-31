@@ -7,6 +7,7 @@ import { detachDatabaseListeners, initDatabaseListeners } from '../../../../ZoeW
 import { DB_OP_TIMEOUT_MS } from '../../../../ZoeW/src/services/network';
 import { acceptFixtureSession } from './helpers/accepted-session';
 import { monthlyReportRiel } from '../../../../ZoeW/src/ui/money-text';
+import { usableExchangeRate } from '../../../../ZoeW/src/core/exchange-rate';
 
 const PATH = 'zoew_settings/exchange_rate';
 let listener: (snapshot: { val: () => unknown }) => void;
@@ -126,5 +127,27 @@ describe('អត្រាប្រាក់៖ ចម្លើយសរសេរ
         expect(await saving).toBe('failed');
         expect(dataState.exchangeRateRiel).toBe(4200);
         expect(appLocalStore.getItem('zoew_exchange_rate')).toBe('4200');
+    });
+});
+
+describe('អត្រាប្រាក់ពី server ឬទូរស័ព្ទ ក្រៅចន្លោះ 4,000–4,200 ៛ ឬមានទសភាគ ➜ មិនយកមកគណនារៀល', () => {
+    it.each([41000, 410, 4123.45, 3999, 4201, -4100, '41000', '4100.5'])('snapshot %s ➜ អត្រាមុន 4100 នៅដដែល · storage មិនប្តូរ', (bad) => {
+        expect(dataState.exchangeRateRiel).toBe(4100);
+        listener({ val: () => bad });
+        expect(dataState.exchangeRateRiel).toBe(4100);
+        expect(monthlyReportRiel(2)).toBe(8200);
+        expect(appLocalStore.getItem('zoew_exchange_rate')).toBe('4100');
+    });
+
+    it('snapshot ត្រឹមត្រូវ (លេខ ឬអក្សរលេខគត់) ➜ យក', () => {
+        listener({ val: () => 4150 });
+        expect(dataState.exchangeRateRiel).toBe(4150);
+        listener({ val: () => '4120' });
+        expect(dataState.exchangeRateRiel).toBe(4120);
+    });
+
+    it('usableExchangeRate ៖ ចំនួនគត់ក្នុងចន្លោះប៉ុណ្ណោះ', () => {
+        for (const ok of [4000, 4100, 4200, '4100', ' 4100 ']) expect(usableExchangeRate(ok)).toBe(Number(String(ok).trim()));
+        for (const bad of [null, undefined, '', 'abc', NaN, Infinity, 4100.5, '4100.5', '4,100', '1e3', 3999, 4201, {}, [], true]) expect(usableExchangeRate(bad)).toBeNull();
     });
 });

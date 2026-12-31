@@ -324,6 +324,11 @@ function buildContext(backend = 'supabase') {
         dailyPickupData: {},
         exchangeRateRiel: 4100,
         exchangeRateObservedVersion: 0,
+        EXCHANGE_RATE_DEFAULT: 4100,
+        usableExchangeRate: (value) => {
+            const rate = typeof value === 'number' ? value : typeof value === 'string' && /^\s*[0-9]+\s*$/.test(value) ? Number(value) : NaN;
+            return Number.isInteger(rate) && rate >= 4000 && rate <= 4200 ? rate : null;
+        },
         localStorage: require('./react-view').memoryStorage(),
         sessionStorage: require('./react-view').memoryStorage(),
         generateUniqueId: () => 'id_1',

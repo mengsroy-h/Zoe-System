@@ -80,7 +80,7 @@ export function palmSignScannedMoney() {
     }
     const rate = Number(dataState.exchangeRateRiel) || 0;
     const usd = Math.round((cod + dod) * 100) / 100;
-    const riel = Math.round(Math.round(cod * 100) / 100 * rate) + Math.round(Math.round(dod * 100) / 100 * rate);
+    const riel = Math.round(usd * rate);
     return { count, usd, riel };
 }
 

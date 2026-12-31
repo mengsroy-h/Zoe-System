@@ -150,7 +150,7 @@ are evidence about that session; resolve today's authorization from the active c
 - Green `run-all.sh` proves only the scenarios run. Guards: `gesture-test.js` · `panel-motion-test.js` ·
   `ios-panel-glide-test.js` · `panel-snap-ownership-test.js` · `phone-search-swipe-test.js`.
 - ⛔ Locked text: `tools/audit-tools/zoew/tests/forbidden-zone-lock.test.ts` pins the sha256 (LF-normalised) of `src/app/behaviors/pull-to-refresh.ts` ·
-  `panel-motion.ts` · `panels.ts` · `chrome-autohide.ts` · `phone-search.ts` · `src/ui/chrome-autohide.ts` · `src/ui/page-nav.ts` ·
+  `panel-motion.ts` · `panels.ts` · `chrome-autohide.ts` · `phone-search.ts` · `src/ui/chrome-autohide.ts` · `src/ui/page-nav.ts` · `src/ui/drawer-state.ts` ·
   `src/styles/app.css` ➜ any byte changed = red. After a change allowed above (behavior guards green, both real devices), put the new
   sha256 in `LOCK` and record the request in `docs/HISTORY.md` ⛔ never weaken, skip or delete the lock.
 - Change only on a **real user report** (video or precise description). If you must: read the 5-point table in `.claude/rules/gestures-keyboard.md`,
@@ -161,7 +161,7 @@ are evidence about that session; resolve today's authorization from the active c
 - Locked at the owner's request after two verification rounds (races · gaps · duplicates): `ZoeW/netlify/functions/zto-order-detail.mjs` · `ZoeW/netlify/functions/_shared/zto-order-detail-core.cjs` ·
   `src/features/zto-list-sync.ts` · `src/features/zto-status.ts` · `src/services/zto-shop-sweep.ts` · `src/services/zto-sweep-lane.ts` · `src/features/auto-lookup.ts` · `src/features/lookup-api.ts` ·
   `src/app/components/zto/model.ts` · `zto/ZtoListSyncBody.tsx` · `modals/ZtoListSyncModal.tsx` · `src/features/zto-palm-login.ts` ·
-  `ZoeW/netlify/functions/_shared/zto-palm.js` (the `LOCK` keys are the list). `tools/audit-tools/zoew/tests/zto-lock.test.ts` pins each file's sha256 (LF-normalised) ➜ any byte changed = red.
+  `ZoeW/netlify/functions/_shared/zto-palm.js` and the modules split out of them (the `LOCK` keys are the list). `tools/audit-tools/zoew/tests/zto-lock.test.ts` pins each file's sha256 (LF-normalised) ➜ any byte changed = red.
 - ⛔ Change only on an **explicit owner request** or a real owner report — never on suspicion, code reading, refactors, renames or "cleanup"
   (a shared-helper change that would touch these files needs the same request). Then: a guard that fails on the pre-change tree ➜ fix ➜
   every ZTO guard green ➜ put the new sha256 in `LOCK` and record the request and reason in `docs/HISTORY.md`.

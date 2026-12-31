@@ -269,11 +269,10 @@ async function runZtoPalmTask(run: ZtoPalmRun, task: ZtoPalmPageTask | string[])
 }
 
 async function ztoPalmWorker(run: ZtoPalmRun) {
-    while (!run.stop && !run.ended && run.session.current()) {
+    while (run.untracked.length || moreZtoPalmPages(run)) {
+        if (run.stop || run.ended || !run.session.current()) return;
         const task = run.pageQueue.shift() || nextZtoPalmBatch(run);
-        if (task) await runZtoPalmTask(run, task);
-        else if (moreZtoPalmPages(run)) await new Promise((resolve) => run.waiters.push(resolve));
-        else return;
+        await (task ? runZtoPalmTask(run, task) : new Promise((resolve) => run.waiters.push(resolve)));
     }
 }
 

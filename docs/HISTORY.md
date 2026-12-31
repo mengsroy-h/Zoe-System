@@ -93,7 +93,7 @@
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
 
-### ZoeW [2.50.338] — 2026-12-31 · 🔎 ស្វែងរកលេខទូរស័ព្ទច្បាស់ · ការបង្គត់សេនតែមួយច្បាប់ · TypeScript តឹងគ្រប់ឯកសារ (A1096–A1100)
+### ZoeW [2.50.338] — 2026-12-31 · 🔎 ស្វែងរកលេខទូរស័ព្ទច្បាស់ · ការបង្គត់សេនតែមួយច្បាប់ · TypeScript តឹងគ្រប់ឯកសារ (A1096–A1101)
 
 **ZoeW** (`zoew-v601` ➜ `zoew-v602`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ គ្មាន SQL · rules Firebase · Function · env · package ថ្មី។ **ឯកសារជាប់សោប្រែ** តាមសំណើម្ចាស់ (ផ្នែក ២) ៖ បញ្ជី ZTO និងកាយវិការ។
 
@@ -105,7 +105,7 @@
 
 #### អ្នកយាម
 
-- `phone-search-boxes.test.ts` · `money-rounding-policy.test.ts` · `zto-list-money-cents.test.ts` · `domain-strict-check.test.ts` · `quiet-failure.test.ts` · `money-check-causes.test.ts` · `package-count-notes.test.ts` · `stale-claim-sweeps.test.ts` · `row-shape-boundaries.test.ts` · `trash-claim-recovery.test.ts` · `cleanup-slot-standing.test.ts`។
+- `phone-search-boxes.test.ts` · `money-rounding-policy.test.ts` · `zto-list-money-cents.test.ts` · `domain-strict-check.test.ts` · `quiet-failure.test.ts` · `money-check-causes.test.ts` · `package-count-notes.test.ts` · `stale-claim-sweeps.test.ts` · `row-shape-boundaries.test.ts` · `trash-claim-recovery.test.ts` · `cleanup-slot-standing.test.ts` · `split-equivalence.test.ts` · `split-trace.test.ts` · `spy-targets.test.ts`។
 
 #### សកម្មភាពដែលត្រូវធ្វើដោយដៃ
 
@@ -1357,15 +1357,16 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
 
-### 2026-12-31 · លើកគុណភាព ZoeW ទាំងមូល ៖ TypeScript · ការបង្គត់ · ស្វែងរកលេខ · ឯកសារធំ (ZoeW 2.50.338 · A1096–A1100)
+### 2026-12-31 · លើកគុណភាព ZoeW ទាំងមូល ៖ TypeScript · ការបង្គត់ · ស្វែងរកលេខ · ឯកសារធំ (ZoeW 2.50.338 · A1096–A1101)
 
 សំណើម្ចាស់គម្រោង ៖ audit ទាំងមូល ហើយកែក្នុង branch និង PR តែមួយ ៖ បើក TypeScript strict «throughout the project» · «centralized money utility» · កែ «7809» · ឯកសារធំរួម `zto-list-sync.ts` និង `zto-status.ts`។ សំណើនេះជាមូលដ្ឋាននៃការប៉ះឯកសារជាប់សោ។
 
 - **A1096 · លេខទូរស័ព្ទ ២ ក្នុងជួរតែមួយ ផ្គូផ្គងឆ្លងគ្នា (Low)** ៖ ការស្វែងរកលុបសញ្ញា `/` មុនប្រៀបធៀប ➜ `012345678/098765432` ក្លាយជា `012345678098765432` ហើយ «7809» ត្រូវ។ **កែ** ៖ `phoneNumbersOf()` បំបែកតាម `/ , ; |` បន្ទាត់ថ្មី និងដកឃ្លារវាងលេខពេញ ២ ហើយផ្ទៀងម្តងមួយ។ តេស្ត ៖ ២៧ ករណីធ្លាក់លើកូដមុន។
 - **A1097 · ការបង្គត់កន្លះសេនមាន ៣ ចម្លើយ (Low)** ៖ `Math.round(x * 100) / 100` ឲ្យ 1.005 ➜ 1 តែ PostgreSQL `round()` ឲ្យ 1.01 · កូដ ២៨ ឯកសារមានរូបមន្តផ្ទាល់ខ្លួន។ **កែ** ៖ `src/core/money.ts` តែមួយ ប្រើអត្ថបទទសភាគ។ តេស្ត ៖ ២៦ ករណីធ្លាក់លើរូបមន្តមុន។ ឯកសារជាប់សោ `zto-list-sync.ts` (`ztoListMoneyOf`) និង `auto-lookup.ts` (`lookupMoneyText`) ប្រើវាដែរ ➜ `LOCK` ប្តូរ។
 - **A1098 · TypeScript តឹងគ្រប់ឯកសារ `src/`** ៖ `strict` · `strictNullChecks` · `noImplicitAny` · `useUnknownInCatchVariables` · `noFallthroughCasesInSwitch` · `noUnusedParameters` · `noUncheckedIndexedAccess` · `exactOptionalPropertyTypes` បើកក្នុង `tsconfig.app.json` គ្មានការលើកលែង (សំណើម្ចាស់ «កែទាំងអស់ទៅ» ៖ ៧០២ កំហុសនៃជម្រើស ២ ចុងក្រោយ ➜ ០)។ JavaScript ដែលចេញត្រូវបានធៀបមុន/ក្រោយគ្រប់ឯកសារ ៖ ការប្រែជា `for…of` · destructuring · ការពិនិត្យតម្លៃខ្វះ។ ឥរិយាបថប្រែតែមួយ ៖ ចម្លើយស្កេនមួយបាច់ដែលខ្វះជួរ (`scanVerdictAt()`) ➜ «មិនទាន់ដឹង» ហើយសោនៅជាប់ ជំនួសកំហុស `TypeError`។ ឯកសារជាប់សោដែលប្រែក្នុងការងារនេះ ៖ ZTO (`zto-list-sync.ts` · `zto-status.ts` · `auto-lookup.ts` · `lookup-api.ts` · `zto-palm-login.ts` · `zto/model.ts`) និងកាយវិការ (`panel-motion.ts` · `phone-search.ts` · `pull-to-refresh.ts` · `chrome-autohide.ts`) ៖ ការអានធាតុ និង type ប៉ុណ្ណោះ គ្មានចលនា ល្បឿន ឬលក្ខខណ្ឌ ZTO ប្រែ (លើកលែងការបង្គត់ A1097)។
-- **A1099 · ឯកសារធំ** ៖ `pickup.ts` 1760 ➜ 1080 បន្ទាត់ · `restore.ts` · `sheet-import.ts` · `palm-sign-outbox.ts` · `modal-keyboard.ts` បំបែកជា ៩ ម៉ូឌុល (តារាងក្នុង `docs/zoew/ARCHITECTURE.md`)។ ការបំបែក `barcode-ops.ts` ត្រូវដកវិញ ៖ វដ្ត import ធំបំផុតកើន ៤២ ➜ ៤៤។
+- **A1099 · ឯកសារធំ** ៖ ឯកសារវែងបំផុតក្នុង `src/` 1822 ➜ 848 បន្ទាត់ · ឯកសារលើស ១០០០ បន្ទាត់ ៦ ➜ ០ · វដ្ត import ធំបំផុត ៤២ ➜ ៥ ឯកសារ។ ឯកសារដើម export ឈ្មោះចាស់បន្ត (តារាងក្នុង `docs/zoew/ARCHITECTURE.md`)។ ប្រកាសដែលផ្លាស់កន្លែងត្រូវបានធៀបគ្រប់ token (`split-equivalence.mjs`) ៖ ២៣៥៧ ប្រកាសដដែល · ១៤ កែដោយចេតនា។
 - **A1100 · ការបរាជ័យដែលគ្មានស្នាមក្នុងផ្លូវលុយ (Low)** ៖ ៨ កន្លែងក្នុងការកែតម្លៃ ការកែថ្ងៃដោយដៃ ការជួសជុល «យករួច» អ្នកយាមចំនួនកញ្ចប់ Reset និងការស្តារ លេបកំហុស (`catch(() => null)`)។ លទ្ធផលត្រឹមត្រូវ (សាកម្តងទៀតពេលក្រោយ) តែគ្មានអ្វីប្រាប់មូលហេតុ។ **កែ** ៖ `quietlyAs()` ទុក breadcrumb ដោយគ្មានទិន្នន័យអតិថិជន។ ឥរិយាបថដដែល។
+- **A1101 · function វែង និង mock ដែលខុសគោលដៅ** ៖ សំណើម្ចាស់ «បើមានអីវែងពេកត្រូវបំបែកសូមបំបែកចុះ … ត្រូវតែសាងតេស្តធៀប» ➜ function លើស ២០០ បន្ទាត់ក្នុងបញ្ជីចាស់ ២១ ➜ ១៣។ បំបែក ៖ `claimAndCleanupItem` · `importScanQueue` · `importZtoListRows` · `applyBarcodeCloseChange` និង `toggleCloseStatus` (លំហូររួម `close-flow.ts`) · `attemptAutoLookup` · `fetchZtoPalmListAllPages` · `runZtoStatusSweep`។ មុនបំបែកនីមួយៗ `split-trace.mjs` កត់ដានគ្រប់ការហៅ ការរង់ចាំ និង state លើសេណារីយ៉ូចៃដន្យ ➜ ១០ ០០០–២០ ០០០ ករណីនីមួយៗ ខុស ០; ការបំប្លែងកូដម្តងមួយកន្លែងចាប់បាន ៨២–៩៥% (អ្វីដែលនៅសល់ភាគច្រើនជាការពិនិត្យស្ទួន)។ ឯកសារ ZTO ចាក់សោប្រែតាមសំណើនេះ ➜ `LOCK` ថ្មី ហើយម៉ូឌុលដែលបំបែកចេញចូលក្នុង `LOCK` ដែរ។ **រកឃើញតាមផ្លូវ** ៖ `vi.mock` ១០៣ កន្លែងក្នុង ៤៥ ឯកសារតេស្តចង្អុលទៅឯកសារដែលគ្រាន់តែ export បន្ត ➜ តេស្តហៅកូដពិតដោយស្ងាត់; `spy-targets.test.ts` ចាប់រូបនេះហើយ។ `toast-backend.test.tsx` រាប់តារាងពាក្យ `CloseWords`។ `cleanup-journal-claim-race.test.ts` រង់ចាំ microtask ច្រើនជាងមុន (ជំហាន `await` បន្ថែម)។ ការលើកលែងចម្លងកូដនៃការបិទ (`code-duplication`) និង `localMarkedKeys` ដែលគ្មានអ្នកប្រើ ត្រូវដកចេញ។ ទុកដដែល ៖ កាយវិការតំបន់ហាម (ត្រូវការទូរស័ព្ទពិត) និងរោងចក្រ closure នៃ transaction និងការសង្គ្រោះ។
 - **ល្បឿន** (`scale-bench.mjs` · Node 24 · ms មធ្យម មុន ➜ ក្រោយ លើកញ្ចប់ក្លែង 50,000) ៖ លេខស្នើ 12.6–19.3 ➜ 13.8–19.4 · បញ្ជីថ្ងៃនេះ 21.0–27.3 ➜ 22.0–24.5 · ធុងសំរាម 58.9 ➜ 52.7–55.5 · `moneyBooks` 28.3–29.6 ➜ 22.6–30.5។ កំណែដំបូងនៃ A1096 យឺត ~៣ ដង (42–69 ms) ➜ ច្រានជួរដែលមិនអាចត្រូវចោលមុន មុនបំបែកលេខ។
 - **ពិនិត្យហើយល្អ** ៖ `npm audit` ០ ចំណុចខ្សោយ · គ្មាន `innerHTML`/`eval` · គ្មានសម្ងាត់ក្នុង repo ក្រៅពី fixture តេស្ត · CSP គ្មាន `unsafe-inline` សម្រាប់ script · timer វដ្តតែមួយនៅ `lifecycle-scope.ts` ដែលមានការបិទ។
 
@@ -2856,7 +2857,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/cleanup-deduct-order.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/cleanup-foreign-slot.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/cleanup-journal-cap.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
-| `tools/audit-tools/zoew/tests/cleanup-journal-claim-race.test.ts` | — | ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/cleanup-journal-claim-race.test.ts` | ផ្នែក ២ | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/cleanup-journal-ends-clear-firebase.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/cleanup-journal-ends-clear-supabase.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/cleanup-journal-ends-remove-firebase.test.ts` | ផ្នែក ១ | — |
@@ -3261,6 +3262,9 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/shop-function-qa.test.tsx` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/shop-pending-cleanup.test.tsx` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/shop-refusal-report.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
+| `tools/audit-tools/zoew/tests/split-equivalence.test.ts` | ផ្នែក ១ | — |
+| `tools/audit-tools/zoew/tests/split-trace.test.ts` | ផ្នែក ១ | — |
+| `tools/audit-tools/zoew/tests/spy-targets.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/staff-error-language.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/stale-claim-sweeps.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/static-checker-contracts.test.ts` | ផ្នែក ២ | ផ្នែក ៩ |
@@ -3352,7 +3356,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/tenant-app-session.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/terms-gate.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/three-device-recovery.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
-| `tools/audit-tools/zoew/tests/toast-backend.test.tsx` | — | ផ្នែក ៧ · ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/toast-backend.test.tsx` | ផ្នែក ២ | ផ្នែក ៧ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/toast-live-expiry.test.tsx` | — | ផ្នែក ៧ |
 | `tools/audit-tools/zoew/tests/toast-parity.test.tsx` | — | ផ្នែក ៦ |
 | `tools/audit-tools/zoew/tests/toast-visibility.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ |

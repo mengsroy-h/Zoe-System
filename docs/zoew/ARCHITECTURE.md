@@ -66,14 +66,22 @@ ZoeW ប្រើ React + TypeScript ក្នុង `src/**` សម្រាប
 
 | ឯកសារដើម | ម៉ូឌុល | ទំនួលខុសត្រូវ |
 |---|---|---|
-| `domain/pickup.ts` | `pickup-marks.ts` · `pickup-plan.ts` · `pickup-journal.ts` | សញ្ញា «យករួច» · ផែនការបិទ/បើក · កំណត់ត្រាដែលរក្សាទុក |
-| `features/restore.ts` | `restore-merge.ts` · `restore-ledger.ts` | ការបញ្ចូលជួរដែលស្តារ · លុយដែលត្រូវបូកវិញ |
-| `features/palm-sign-outbox.ts` | `palm-sign-rules.ts` | ការសម្រេច និងសារនៃជួរ Sign |
-| `features/sheet-import.ts` | `sheet-import-config.ts` · `sheet-import-write.ts` | ការកំណត់ និង API · ការសរសេរទៅ Sheet |
-| `app/behaviors/modal-keyboard.ts` | `glide-curve.ts` | ខ្សែកោងចលនា |
+| `domain/pickup.ts` | `pickup-marks` · `pickup-plan` · `pickup-day` · `pickup-journal` | សញ្ញា «យករួច» · ផែនការបិទ/បើក · ថ្ងៃរាប់ · កំណត់ត្រាដែលរក្សាទុក |
+| `domain/cleanup.ts` | `cleanup-claim` · `cleanup-finish` (បូក `cleanup-row` · `cleanup-journal` · `cleanup-ledger` · `cleanup-trash-slot`) | ការទាមទារជួរមួយ · ការបញ្ចប់លុយ និងធុង |
+| `features/barcode-ops.ts` · `features/entry-ops.ts` | `close-flow` · `barcode-remove` | លំហូររួមនៃការបិទ/បើក (barcode មួយ និងជួរទាំងមូល) · ការដក |
+| `features/restore.ts` | `restore-standing` · `restore-merge` · `restore-ledger` · `restore-claims` | សិទ្ធិស្តារ · ការបញ្ចូលជួរ · លុយដែលត្រូវបូកវិញ · registry |
+| `features/scan-queue.ts` | `scan-queue-import` · `scan-shared` | ការបញ្ចូលជួរស្កេន · អ្វីដែលអេក្រង់ស្កេនប្រើរួម |
+| `features/sheet-import.ts` | `sheet-import-config` · `sheet-import-write` · `customer-table-rows` · `customer-table-timing` | ការកំណត់ និង API · ការសរសេរទៅ Sheet · តារាងអតិថិជន |
+| `features/auto-lookup.ts` | `auto-lookup-state` · `lookup-store` · `lookup-answer-text` · `services/lookup-request` | ការស្វែងរកដែលកំពុងរត់ · ចម្លើយក្នុងឧបករណ៍ · អក្សរនៃចម្លើយ · សំណើ |
+| `features/zto-list-sync.ts` | `zto-list-model` · `zto-list-fetch` · `zto-palm-pull` · `zto-import-rows` · `zto-import-preview` · `zto-import-text` · `zto-list-import` | រូបរាងបញ្ជី · ការអាន · ការទាញ Palm · ជួរ · ការមើលមុន · អក្សរ · ការនាំចូល |
+| `features/zto-status.ts` | `zto-status-queue` · `zto-status-work` · `zto-signed-sweep` · `zto-returned-standing` · `zto-status-reset` · `zto-sync-bar` · `zto-switches` · `services/zto-verdicts` | អ្នកដែលត្រូវសួរ · ការជ្រើសមួយជុំ · បញ្ជីចុះហត្ថលេខា · បញ្ជីត្រឡប់ · ការសម្អាត · របា · កុងតាក់ · សាលក្រម |
+| `features/palm-sign-outbox.ts` | `palm-sign-rules` · `palm-sign-context` · `palm-sign-steps` · `palm-sign-queue-view` · `palm-sign-runner` | ការសម្រេច · បរិបទ · ជំហានផ្ញើ · ទិដ្ឋភាពជួរ · អ្នករត់ជួរ |
+| `features/pin.ts` · `features/app-lock.ts` | `pin-flow` · `pin-unlock` · `app-lock-screen` · `biometric-state` | ការសួរ PIN · ការដោះសោ · អេក្រង់សោ · ក្រយៅដៃ |
+| `app/behaviors/modal-keyboard.ts` | `glide-curve` · `modal-glide` · `keyboard-view` · `keyboard-memory` · `page-field-raise` | ចលនាប្រអប់ · ទំហំពេល keyboard ឡើង · ការចងចាំកម្ពស់ · ប្រអប់អក្សរក្នុងទំព័រ |
 
-ឯកសារធំដែលនៅដដែល មានហេតុផល ៖ `barcode-ops.ts` (ការបំបែកធ្វើឲ្យវដ្ត import ធំជាងមុន) · `scan-queue.ts` (state រួមក្នុងម៉ូឌុល) · `core/state.ts` (ប្រភេទនៅជាប់តម្លៃដើម) ·
-`zto-list-sync.ts` និង `zto-status.ts` (តំបន់ចាក់សោ ZTO)។
+ការបំបែកពិនិត្យដោយឧបករណ៍ពីរ ៖ `split-equivalence.mjs` (ប្រកាសដែលផ្លាស់កន្លែងត្រូវដដែលគ្រប់ token) និង `split-trace.mjs` (function ដែលបំបែកខាងក្នុងត្រូវហៅ រង់ចាំ
+និងរក្សាទុកដូចមុន លើសេណារីយ៉ូចៃដន្យដដែល)។ function ថ្មីមិនលើស ២០០ បន្ទាត់ ហើយ function ចាស់ដែលវែងជាងនេះមានហេតុផលម្តងមួយក្នុង `OLD_LONG` (`structure-ratchet.test.ts`) ៖
+កាយវិការនៅតំបន់ហាម ត្រូវសាកលើទូរស័ព្ទពិត · រោងចក្រ closure នៃ transaction និងការសង្គ្រោះកាន់ state ឯកជនរួមគ្នា ហើយការទាញវាចេញនឹងបើក state នោះឲ្យកូដផ្សេងប៉ះ។
 
 ### ការបង្គត់ប្រាក់
 

@@ -3013,6 +3013,9 @@
     "tools/audit-tools/zoew/tests/split-equivalence.test.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/split-trace.test.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/spy-targets.test.ts": {
       "policy": "zoew-self-verification"
     },

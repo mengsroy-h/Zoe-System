@@ -1522,7 +1522,8 @@ scenario('adb របស់ emulator ជាប់ ➜ android-launch-check.sh ឈ
             'if { : >&3; } 2> /dev/null; then echo "$*" >> "$ZOE_ADB_LOG.fd3"; fi',
             'if [ -n "$ZOE_ADB_HANG" ] && [[ "$*" == $ZOE_ADB_HANG ]]; then',
             '    n=$(cat "$ZOE_ADB_LOG.hang" 2> /dev/null || echo 0); echo $((n + 1)) > "$ZOE_ADB_LOG.hang"',
-            '    [ "$n" -ge "$ZOE_ADB_HANGS" ] || exec "$ZOE_REAL_SLEEP" 25',
+            // `adb shell` បញ្ជូនលេខរបស់ពាក្យក្នុងទូរស័ព្ទមកវិញ ៖ 137 = ដំណើរការនោះត្រូវ kill មិនមែន adb ជាប់
+            '    if [ "$n" -lt "$ZOE_ADB_HANGS" ]; then [ -z "$ZOE_ADB_CODE" ] || exit "$ZOE_ADB_CODE"; exec "$ZOE_REAL_SLEEP" 25; fi',
             'fi',
             'case "$*" in',
             '    "shell getprop sys.boot_completed") echo 1;;',
@@ -1532,7 +1533,9 @@ scenario('adb របស់ emulator ជាប់ ➜ android-launch-check.sh ឈ
             '    "shell pidof "*) echo 4242;;',
             '    "shell dumpsys window") echo "type=statusBars frame=[0,0][1080,63] visible=true"; echo "type=navigationBars frame=[0,1794][1080,1920] visible=true";;',
             '    "shell dumpsys activity activities") echo "mResumedActivity: com.zoesystem.zoew/.MainActivity";;',
-            '    "exec-out cat "*) for y in 100 200 300; do echo "<node text=\\"កញ្ចប់\\" class=\\"android.widget.TextView\\" package=\\"com.zoesystem.zoew\\" bounds=\\"[10,$y][500,$((y + 50))]\\">"; done;;',
+            '    "shell rm -f /sdcard/zoe-ui.xml") rm -f "$ZOE_ADB_LOG.ui";;',
+            '    "shell uiautomator dump "*) : > "$ZOE_ADB_LOG.ui";;',
+            '    "exec-out cat "*) [ -e "$ZOE_ADB_LOG.ui" ] || exit 1; for y in 100 200 300; do echo "<node text=\\"កញ្ចប់\\" class=\\"android.widget.TextView\\" package=\\"com.zoesystem.zoew\\" bounds=\\"[10,$y][500,$((y + 50))]\\">"; done;;',
             'esac'
         ].join('\n'));
         fs.writeFileSync(path.join(temp, 'app.apk'), 'synthetic');
@@ -1541,13 +1544,14 @@ scenario('adb របស់ emulator ជាប់ ➜ android-launch-check.sh ឈ
         // ករណីជាច្រើនរត់ស្របគ្នា (៤) ➜ ការជាប់ ១ វិនាទីក្នុងមួយករណីមិនបូកគ្នា
         const launchAll = (cases) => {
             const base = path.join(temp, 'round-' + (++runs));
-            cases.forEach(([hang, hangs], i) => {
+            cases.forEach(([hang, hangs, code = ''], i) => {
                 fs.mkdirSync(base + '/' + i, { recursive: true });
                 fs.writeFileSync(base + '/' + i + '/hang', hang);
                 fs.writeFileSync(base + '/' + i + '/hangs', String(hangs));
+                fs.writeFileSync(base + '/' + i + '/code', String(code));
                 fs.writeFileSync(base + '/' + i + '/adb.log', '');
             });
-            const driver = 'cd "$1/$2"; export ZOE_ADB_LOG="$PWD/adb.log" ZOE_ADB_HANG="$(cat hang)" ZOE_ADB_HANGS="$(cat hangs)"; began=$EPOCHREALTIME; code=0\n'
+            const driver = 'cd "$1/$2"; export ZOE_ADB_LOG="$PWD/adb.log" ZOE_ADB_HANG="$(cat hang)" ZOE_ADB_HANGS="$(cat hangs)" ZOE_ADB_CODE="$(cat code)"; began=$EPOCHREALTIME; code=0\n'
                 + 'timeout -k 1 15 bash "$ZOE_LAUNCH_SCRIPT" "$ZOE_LAUNCH_APK" "$PWD/shots" > out.txt 2>&1 < /dev/null || code=$?\n'
                 + 'echo "$code $(( (${EPOCHREALTIME/./} - ${began/./}) / 1000 ))" > result';
             cp.spawnSync('xargs', ['-P', '4', '-n', '1', 'bash', '-c', driver, 'case', base], {
@@ -1570,6 +1574,15 @@ scenario('adb របស់ emulator ជាប់ ➜ android-launch-check.sh ឈ
         check('launch ៖ adb ជាប់រហូតពេល boot ➜ ឈប់តាមកំណត់ពេលសរុប', boot.status === 1 && boot.seconds < 12
             && boot.text.includes('emulator boot មិនចប់') && boot.text.includes('synthetic emulator log'), boot.status + ' ' + boot.text.slice(-600));
         check('launch ៖ គ្មាន adb ណាកាន់ stdout របស់ job', healthy.calls.includes('emu kill') && healthy.leaked === '', healthy.leaked);
+        const dump = 'shell uiautomator dump /sdcard/zoe-ui.xml';
+        const [killed, stopped, always] = launchAll([[dump, 1, 137], [dump, 1, 124], [dump, 99, 137]]);
+        for (const [name, run, code] of [['137 (ត្រូវ kill)', killed, 137], ['124', stopped, 124]]) {
+            check('launch ៖ uiautomator ក្នុងទូរស័ព្ទចប់ភ្លាមដោយលេខ ' + name + ' ➜ មិនមែន adb ជាប់ ➜ អានអេក្រង់ម្តងទៀត ហើយឆ្លង', run.status === 0
+                && run.text.includes('uiautomator ចប់ដោយលេខ ' + code) && !run.text.includes('adb មិនឆ្លើយក្នុង')
+                && run.calls.filter((c) => c === dump).length === 2, run.status + ' ' + run.text.slice(-600));
+        }
+        check('launch ៖ uiautomator ត្រូវ kill រាល់ដង ➜ ក្រហម ព្រោះអានអត្ថបទ App មិនបាន', always.status === 1
+            && always.text.includes('::error::អត្ថបទ App មិនលេច') && always.calls.filter((c) => c === dump).length >= 8, always.status + ' ' + always.text.slice(-600));
         const steps = [...new Set(healthy.calls.map((c) => c.replace(/^install -r .*/, 'install -r ')))].filter((c) => c !== 'shell getprop sys.boot_completed' && c !== 'emu kill' && c !== 'wait-for-device');
         check('launch ៖ រកឃើញពាក្យបញ្ជា adb គ្រប់ជំហាន', steps.length >= 18, steps.join(' | '));
         launchAll(steps.map((step) => [step + (step === 'install -r ' ? '*' : ''), 99])).forEach((stuck, i) => {

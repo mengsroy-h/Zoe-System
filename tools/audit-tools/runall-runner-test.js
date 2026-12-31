@@ -1302,10 +1302,10 @@ async function sectionSix() {
             return /createPgHarness/.test(source) ? 'postgres' : /chromium\.launch\(/.test(source) ? 'browser' : '';
         };
         const misplaced = planned.filter((job) => { const want = evidenceOf(job); return want && job.id !== 'zoew-suite-test' && coverage[0].groupOf.get(job.label) !== want; }).map((job) => job.label);
-        const suiteGroups = allJobs.filter((l) => /^zoew-suite \d\/9/.test(l)).map((l) => coverage[0].groupOf.get(l));
-        ok('⛔ ក្រុមត្រូវតាមប្រភព ៖ Postgres ពិត ➜ postgres · Chromium ➜ browser · suite ២/៨ ➜ browser · ៩ ➜ postgres',
+        const suiteGroups = allJobs.filter((l) => /^zoew-suite \d+\/11 /.test(l)).map((l) => coverage[0].groupOf.get(l));
+        ok('⛔ ក្រុមត្រូវតាមប្រភព ៖ Postgres ពិត ➜ postgres · Chromium ➜ browser · suite ២/១០ ➜ browser · ១១ ➜ postgres',
             misplaced.length === 0 && planned.filter((job) => evidenceOf(job) === 'postgres').length >= 5 && planned.filter((job) => evidenceOf(job) === 'browser').length >= 25
-            && suiteGroups.join() === 'code,browser,code,code,code,code,code,browser,postgres', { misplaced, suiteGroups });
+            && suiteGroups.join() === 'code,browser,code,code,code,code,code,code,code,browser,postgres', { misplaced, suiteGroups });
         // ⛔ ការនាំចូល `--provider=native` មិនបើក Postgres ហើយ fsync ក្នុង ៣ វិនាទី ➜ មិនរត់ក្បែរ Postgres ពិត; បើបើកទាំងពីរ backend ត្រូវចូល postgres។
         const pairedGroup = (...args) => String(shardProbe('runall_group node tools/audit-tools/emu/import-paired-ci-runner.js ' + args.join(' ')).stdout || '').trim();
         const nativeImports = allJobs.filter((l) => /^emu\/import-native-/.test(l));

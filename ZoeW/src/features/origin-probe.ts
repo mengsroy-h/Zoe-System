@@ -29,11 +29,15 @@ export const ORIGIN_ARRIVAL_GRACE_MS = 2 * 60 * 1000;
 export const ORIGIN_RESAVE_MS = 60 * 1000;
 
 type ProbeTry = { n: number; at: number };
+type OriginKnown = { from: string; at: number };
 type OriginSeen = { at: number; late: boolean; ripeSince: number };
 
 const originProbeState = {
     db: null as BackendDatabase | null,
-    known: new Map<string, string>(),
+    known: new Map<string, OriginKnown>(),
+    earlySweep: 0,
+    earlyAt: 0,
+    earlyDue: false,
     settled: new Set<string>(),
     tries: new Map<string, ProbeTry>(),
     seen: new Map<string, OriginSeen>(),
@@ -48,6 +52,9 @@ const originProbeState = {
 export function resetOriginProbe() {
     originProbeState.db = firebaseState.db;
     originProbeState.known.clear();
+    originProbeState.earlySweep = 0;
+    originProbeState.earlyAt = 0;
+    originProbeState.earlyDue = false;
     originProbeState.settled.clear();
     originProbeState.tries.clear();
     originProbeState.seen.clear();
@@ -78,7 +85,7 @@ export function noteKnownOrigins(entries: unknown) {
         const key = canonicalBarcodeRegistryKey(list[i] && list[i].code);
         if (!text || !key) continue;
         state.known.delete(key);
-        state.known.set(key, text);
+        state.known.set(key, { from: text, at: Date.now() });
     }
     trimOldest(state.known);
 }
@@ -87,7 +94,8 @@ export function barcodeOrigin(item: OriginView, code: unknown) {
     const stored = itemStoredOrigin(item, code);
     if (stored) return stored;
     const key = canonicalBarcodeRegistryKey(code);
-    return key ? originProbeScoped().known.get(key) || '' : '';
+    const known = key ? originProbeScoped().known.get(key) : undefined;
+    return known ? known.from : '';
 }
 
 export function barcodeHoldMs(item: OriginView, barcode: { code?: unknown } | null | undefined) {
@@ -107,15 +115,16 @@ export function originProbeHolds(item: ParcelRow | null | undefined, parentCreat
         const b = item.barcodes[i];
         if (!b || b.isClosed) continue;
         const ripeAt = barcodeAbandonBasis(b, parentCreatedAt) + ABANDON_AGE_MS;
-        if (ripeAt >= now + ORIGIN_PROBE_LEAD_MS || itemStoredOrigin(item, b.code)) continue;
+        const early = ripeAt >= now + ORIGIN_PROBE_LEAD_MS;
+        if (early && !earlyResaveSweep(state, now) || itemStoredOrigin(item, b.code)) continue;
         const key = canonicalBarcodeRegistryKey(b.code);
         if (!key) continue;
         const learned = state.known.get(key);
         if (learned) {
-            resaveOrigin(state, key, String(b.code), learned);
+            if (!early || elapsedSince(learned.at) >= ORIGIN_RESAVE_MS) resaveOrigin(state, key, String(b.code), learned.from);
             continue;
         }
-        if (state.settled.has(key)) continue;
+        if (early || state.settled.has(key)) continue;
         const ripe = now > ripeAt;
         if (!available) {
             if (originSettling(state, key, ripe, ripeAt)) held.add(b.code);
@@ -127,6 +136,15 @@ export function originProbeHolds(item: ParcelRow | null | undefined, parentCreat
         if (!tried || elapsedSince(tried.at) >= ORIGIN_PROBE_RETRY_MS) enqueueProbe(key, String(b.code));
     }
     return held;
+}
+
+function earlyResaveSweep(state: typeof originProbeState, now: number) {
+    if (state.earlySweep !== now) {
+        state.earlySweep = now;
+        state.earlyDue = state.known.size > 0 && elapsedSince(state.earlyAt) >= ORIGIN_RESAVE_MS;
+        if (state.earlyDue) state.earlyAt = Date.now();
+    }
+    return state.earlyDue;
 }
 
 function originSettling(state: typeof originProbeState, key: string, ripe: boolean, ripeAt: number) {

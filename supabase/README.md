@@ -341,6 +341,17 @@ update public.zoe_tenant_state set quota_bytes = 2147483648 where tenant_id = '<
 select pg_size_pretty(pg_total_relation_size('public.zoe_business_audit')) as audit, pg_size_pretty(pg_database_size(current_database())) as project;
 ```
 
+### កំណត់ហេតុអ្នកលក់ (`private.zoe_admin_events`)
+
+រាល់ការប្តូរហាង សមាជិក កូដអញ្ជើញ កូដប្តូរពាក្យសម្ងាត់ និងបញ្ជីអ្នកលក់ (`tenants` · `tenant_members` · `tenant_invites` · `member_reset_codes` · `platform_admins`) កត់ដោយ trigger
+ក្នុង transaction ដដែល ៖ អ្នកធ្វើ (`actor_uid` · `actor_role`) · តារាង · សកម្មភាព · តម្លៃមុន និងក្រោយ · ម៉ោង Server។ ⛔ គ្មានកូដ ឬ hash ក្នុងនោះ · App និង RPC អានមិនបាន។
+ការងារប្រចាំថ្ងៃរបស់ហាងមិនប៉ះតារាងទាំងនេះ ➜ គ្មានការសរសេរថែមលើការស្កេន។ អានក្នុង SQL Editor ៖
+
+```sql
+select committed_at, tenant_id, actor_uid, actor_role, subject, action, before_value, after_value
+from private.zoe_admin_events order by id desc limit 50;
+```
+
 ### គណនីកំព្រា
 
 ករណីកម្រ (បណ្តាញដាច់ចំពេលចុះឈ្មោះ) អាចបន្សល់គណនី auth គ្មានហាង — វា **មើលអ្វីមិនឃើញ** (RLS) តែ username នោះជាប់។ រាយវា ៖

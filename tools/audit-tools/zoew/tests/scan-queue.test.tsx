@@ -28,6 +28,7 @@ import { barcodeRegistryKey } from '../../../../ZoeW/src/domain/registry';
 import { autoLookupFailureAt, autoLookupInFlight, lookupFastCache } from '../../../../ZoeW/src/features/auto-lookup';
 import { resetBatchScan, startBatchScan } from '../../../../ZoeW/src/features/batch-scan';
 import { clearCustomerDataTableCache } from '../../../../ZoeW/src/features/customer-table';
+import { ORIGIN_RESAVE_MS, originProbeHolds } from '../../../../ZoeW/src/features/origin-probe';
 import { addOrUpdateEntry, confirmPhone, triggerScanAction } from '../../../../ZoeW/src/features/scan-action';
 import {
     SCAN_QUEUE_BUSY_RETRY_MS, SCAN_QUEUE_MAX, SCAN_QUEUE_OFFLINE_RECHECK_MS, SCAN_QUEUE_RETRY_STEPS_MS, enqueueScannedBarcode, enqueueScannedBarcodes, fillScanQueueRow, importScanQueue, returnCancelledScan, SCAN_QUEUE_ROW_TIMEOUT_MS,
@@ -476,6 +477,13 @@ describe('ជួរ «📥» ៖ Lookup បើក ➜ ស្កេនចូល�
         await until(() => expect(heldEvidence()).toEqual([]));
         expect(historyOwning(A1)?.barcodes.map((b: any) => [b.code, b.cod])).toEqual([[A1, 2.5]]);
         expect(scanQueueState.rows.map((r) => r.code), 'កញ្ចប់ដែលចុះហើយ មិនត្រឡប់មកជួរ').toEqual([A2]);
+        memory.sdk.runTransaction = commit;
+        const later = Date.now() + ORIGIN_RESAVE_MS + 1000;
+        vi.spyOn(Date, 'now').mockImplementation(() => later);
+        const saved = historyOwning(A1);
+        originProbeHolds(saved, saved.createdAt, later, false);
+        await until(() => expect(historyOwning(A1).origins, 'A1085 ៖ កញ្ចប់ចុះយឺត ➜ ប្រភព ZTO ចូល DB ក្នុងការសម្អាតជុំបន្ទាប់').toEqual({ [barcodeRegistryKey(A1)]: 'Shenzhen' }));
+        vi.mocked(Date.now).mockRestore();
     });
 
     it.each(['សំណើប្រវត្តិអស់ពេល ហើយក្រោយមក server ថាមិនបានចុះ', 'បណ្តាញដាច់មុនសរសេរប្រវត្តិ ➜ ការស្តារបញ្ជាក់ថាមិនបានចុះ'] as const)(

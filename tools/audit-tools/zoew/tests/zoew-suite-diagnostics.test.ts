@@ -223,12 +223,12 @@ it('zoew-suite៖ timeout រក្សា stdout និង stderr ដាច់�
     expect(logs.join('\n')).toContain('stderr៖');
     expect(logs.join('\n')).toContain('WARNING');
 });
-it.each([[1, 'code', '1/6'], [3, 'code', '2/6'], [4, 'code', '3/6'], [5, 'code', '4/6'], [6, 'code', '5/6'], [7, 'code', '6/6'], [8, 'browser', ''], [9, 'postgres', '']])('zoew-suite៖ ផ្នែក %s ត្រូវរត់ Vitest ក្រុម %s shard «%s» របស់ខ្លួន ដោយរក្សាពិដាន', async (part, kind, shard) => {
+it.each([[3, 'code', '1/7'], [4, 'code', '2/7'], [5, 'code', '3/7'], [6, 'code', '4/7'], [7, 'code', '5/7'], [8, 'code', '6/7'], [9, 'code', '7/7'], [10, 'browser', ''], [11, 'postgres', '']])('zoew-suite៖ ផ្នែក %s ត្រូវរត់ Vitest ក្រុម %s shard «%s» របស់ខ្លួន ដោយរក្សាពិដាន', async (part, kind, shard) => {
     const source = readFileSync(new URL('../../zoew-suite-test.js', import.meta.url), 'utf8');
     const pkg = readFileSync(new URL('../../../../ZoeW/package.json', import.meta.url), 'utf8');
     const runall = readFileSync(new URL('../../run-all.sh', import.meta.url), 'utf8');
     const calls: { args: string[]; timeout: number; kind: string }[] = [];
-    const processFake = fakeProcess({ env: {}, argv: ['node', 'zoew-suite-test.js', '--part=' + part + '/9'], exitCode: 1 });
+    const processFake = fakeProcess({ env: {}, argv: ['node', 'zoew-suite-test.js', '--part=' + part + '/11'], exitCode: 1 });
     await vm.runInNewContext(source, { ...runtime, __dirname: '/fixture/audit-tools', process: processFake, console: { log() {} },
         require: (name: string) => name === 'fs' ? { existsSync: () => true, mkdtempSync: () => '/fixture/report', rmSync() {},
             readFileSync: (file: string) => file.endsWith('run-all.sh') ? runall : file.endsWith('vitest.json') ? JSON.stringify({
@@ -336,7 +336,7 @@ ${mode === 'success' ? `const report = process.argv.find(arg => arg.startsWith('
 `;
     fs.writeFileSync(path.join(bin, 'npm'), '#!' + process.execPath + '\n' + fixture, { mode: 0o755 });
     const sentinel = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });
-    const suite = spawn(process.execPath, [process.env.ZOE_SUITE_REGRESSION_SOURCE || fileURLToPath(new URL('../../zoew-suite-test.js', import.meta.url)), ...(mode === 'SIGTERM' ? [] : [process.env.ZOE_SUITE_REGRESSION_SOURCE ? '--part=3/3' : '--part=3/9'])], {
+    const suite = spawn(process.execPath, [process.env.ZOE_SUITE_REGRESSION_SOURCE || fileURLToPath(new URL('../../zoew-suite-test.js', import.meta.url)), ...(mode === 'SIGTERM' ? [] : [process.env.ZOE_SUITE_REGRESSION_SOURCE ? '--part=3/3' : '--part=3/11'])], {
         env: { ...process.env, PATH: bin + path.delimiter + process.env.PATH, ZOEWSUITE_APP_DIR: root, ZOEWSUITE_STEP_TIMEOUT_MS: '1500' }, stdio: ['ignore', 'pipe', 'pipe']
     });
     let output = '', ownedPid = 0, ownedParent = 0;

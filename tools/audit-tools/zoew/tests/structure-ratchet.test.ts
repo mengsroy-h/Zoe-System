@@ -32,7 +32,7 @@ const SRC = APP + '/src/';
 const MAX_LINES = 200;
 const RELEASE_LINES = 150;
 const UPPER_LAYER = /^(app|features|ui)\//;
-const START = { domain: { files: 0, imports: 0, names: 0 }, services: { files: 1, imports: 3, names: 5 }, functions: 15 };
+const START = { domain: { files: 0, imports: 0, names: 0 }, services: { files: 1, imports: 3, names: 5 }, functions: 13 };
 
 type Allowed = Record<string, { names: string[]; why: string }>;
 
@@ -60,7 +60,7 @@ const CORE_TYPES: Record<string, string[]> = {
 };
 const LOOPS = [5, 4, 4, 4, 3, 2, 2, 2, 2, 2];
 
-const CASTS: Record<string, number> = { app: 64, core: 19, domain: 52, features: 230, platform: 13, services: 214, sw: 3, ui: 3 };
+const CASTS: Record<string, number> = { app: 64, core: 19, domain: 52, features: 227, platform: 13, services: 214, sw: 3, ui: 3 };
 
 const LAYERS: Record<string, Record<string, Allowed>> = { domain: DOMAIN_UPWARD, services: SERVICES_UPWARD };
 
@@ -68,8 +68,6 @@ const OLD_LONG: Record<string, string> = {
     'app/behaviors/chrome-autohide.ts › setupChromeAutoHide': 'តំបន់ហាម (`forbidden-zone-lock`)',
     'app/behaviors/pull-to-refresh.ts › setupIOSPullToRefresh': 'តំបន់ហាម (`forbidden-zone-lock`)',
     'domain/pickup.ts › pickupIntentTracker': 'តាមដានការបិទមួយរហូតមានភស្តុតាង',
-    'features/zto-palm-pull.ts › fetchZtoPalmListAllPages': 'តំបន់ ZTO ចាក់សោ (`zto-lock`)',
-    'features/zto-status.ts › runZtoStatusSweep': 'តំបន់ ZTO ចាក់សោ (`zto-lock`)',
     'services/native-write-recovery.ts › createNativeWriteRecovery': 'closure នៃ journal សង្គ្រោះ Firebase',
     'services/supabase-transaction.ts › runTransaction': 'transaction របស់ Supabase',
     'services/supabase-transaction.ts › runTransaction › run': 'ខាងក្នុង ៖ តួរបស់ transaction',

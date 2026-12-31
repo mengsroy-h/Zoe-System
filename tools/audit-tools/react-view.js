@@ -87,7 +87,7 @@ const MODULE_PARTS = {
     'src/features/pin.ts': ['src/features/pin-flow.ts', 'src/features/pin-unlock.ts'],
     'src/features/app-lock.ts': ['src/features/app-lock-screen.ts'],
     'src/features/barcode-ops.ts': ['src/features/barcode-remove.ts'],
-    'src/features/zto-status.ts': ['src/services/zto-verdicts.ts'].concat(['zto-switches', 'code128', 'zto-status-queue', 'zto-sync-bar', 'zto-status-reset', 'zto-signed-sweep'].map((name) => 'src/features/' + name + '.ts')),
+    'src/features/zto-status.ts': ['src/services/zto-verdicts.ts'].concat(['zto-switches', 'code128', 'zto-status-queue', 'zto-sync-bar', 'zto-status-reset', 'zto-signed-sweep', 'zto-status-work', 'zto-returned-standing'].map((name) => 'src/features/' + name + '.ts')),
     'src/features/origin-probe.ts': ['src/features/known-origin.ts'],
     'src/features/barcode-origin.ts': ['src/features/known-origin.ts'],
     'src/features/zto-list-sync.ts': ['zto-list-model', 'zto-list-fetch', 'zto-palm-pull', 'zto-import-text', 'zto-import-rows', 'zto-import-preview', 'zto-list-import'].map((name) => 'src/features/' + name + '.ts'),

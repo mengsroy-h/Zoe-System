@@ -1615,6 +1615,12 @@
     "tools/audit-tools/zoew/scripts/split-trace-cases/auto-lookup.mjs": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/scripts/split-trace-cases/palm-list-pages.mjs": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/scripts/split-trace-cases/zto-status-sweep.mjs": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/scripts/split-trace-worlds/close.mjs": {
       "policy": "zoew-self-verification"
     },
@@ -2489,6 +2495,12 @@
       "policy": "zoew-app"
     },
     "ZoeW/src/features/zto-status-queue.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/features/zto-returned-standing.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/features/zto-status-work.ts": {
       "policy": "zoew-app"
     },
     "ZoeW/src/features/zto-status-reset.ts": {

@@ -114,232 +114,260 @@ export function ztoPalmTrackBatchSize(count: number, idle: number) {
     return Math.min(ZTO_PALM_TRACK_BATCH, Math.max(1, Math.ceil(count / Math.max(1, idle))));
 }
 
-export async function fetchZtoPalmListAllPages(cfg: LookupConfig, from: string, to: string): Promise<ZtoPalmPull> {
-    const session = captureZtoSession();
-    const startedAt = Date.now();
-    const out: ZtoPalmPull = { rows: [], signed: [], signedRows: [], pages: 0, total: 0, pageLimit: ZTO_PALM_LIST_MAX_PAGES, site: '', siteName: '', otherScans: 0,
-        signedMismatch: 0, signedMismatchTexts: [], signedDescExpected: [], signedState: 'ok', unverified: [], failedPages: [], palm: true,
-        candidates: 0, elapsedMs: 0, returned: [], returnedState: 'ok' };
-    const tabPages: Record<string, number> = {};
-    const candidates = new Map<string, ZtoPalmCandidate>();
-    const evidence = new Map<string, ZtoPalmEvidence>();
-    const queue: string[] = [];
-    const progress = (text: string) => {
-        if (session.current()) setZtoListSyncNote('⏳ កំពុងទាញបញ្ជីពី ZTO ៖ ' + text + '...');
+type ZtoPalmRun = {
+    readonly cfg: LookupConfig;
+    readonly from: string;
+    readonly to: string;
+    readonly session: ZtoSession;
+    readonly out: ZtoPalmPull;
+    readonly tabPages: Record<string, number>;
+    readonly candidates: Map<string, ZtoPalmCandidate>;
+    readonly evidence: Map<string, ZtoPalmEvidence>;
+    readonly untracked: string[];
+    readonly requested: Map<number, string[]>;
+    readonly pageQueue: ZtoPalmPageTask[];
+    readonly pageFailures: ZtoPalmPageTask[];
+    headers: Record<string, string> | null;
+    known: boolean;
+    ended: boolean;
+    stop: unknown;
+    pagesInFlight: number;
+    busy: number;
+    tracked: number;
+    waiters: ((value?: unknown) => void)[];
+};
+
+function newZtoPalmRun(cfg: LookupConfig, from: string, to: string): ZtoPalmRun {
+    return {
+        cfg, from, to, session: captureZtoSession(),
+        out: { rows: [], signed: [], signedRows: [], pages: 0, total: 0, pageLimit: ZTO_PALM_LIST_MAX_PAGES, site: '', siteName: '', otherScans: 0,
+            signedMismatch: 0, signedMismatchTexts: [], signedDescExpected: [], signedState: 'ok', unverified: [], failedPages: [], palm: true,
+            candidates: 0, elapsedMs: 0, returned: [], returnedState: 'ok' },
+        tabPages: {}, candidates: new Map(), evidence: new Map(), untracked: [], requested: new Map(), pageQueue: [], pageFailures: [],
+        headers: null, known: false, ended: false, stop: null, pagesInFlight: 0, busy: 0, tracked: 0, waiters: []
     };
-    const absorbCandidates = (body: ZtoListBody, tabs: string[]) => {
-        if (!out.site && body.site) out.site = String(body.site);
-        if (!out.siteName && body.siteName) out.siteName = String(body.siteName);
-        out.otherScans += ztoListPositiveCount(body.otherScans);
-        const reported = body.tabPages && typeof body.tabPages === 'object' ? body.tabPages : null;
-        for (const tab of tabs) {
-            const pages = Number(reported ? reported[tab] : body.pages);
-            if (isFinite(pages) && pages >= 0) tabPages[tab] = Math.max(Number(tabPages[tab]) || 0, Math.floor(pages));
-        }
-        const list = Array.isArray(body.candidates) ? body.candidates : [];
-        for (let i = 0; i < list.length; i++) {
-            const raw = list[i];
-            const code = ztoPalmCode(raw && raw.barcode);
-            if (!code || candidates.has(code.toUpperCase())) continue;
-            candidates.set(code.toUpperCase(), Object.assign({}, raw, { barcode: code }));
-            queue.push(code);
-        }
-    };
-    const lastPage = () => {
-        let pages = 0;
-        for (const tab of ZTO_PALM_LIST_TABS) pages = Math.max(pages, Number(tabPages[tab]) || 0);
-        return Math.min(pages, ZTO_PALM_LIST_MAX_PAGES);
-    };
-    let preparedHeaders: Record<string, string> | null = null;
-    const trackBatch = async (batch: string[]) => {
-        let body: ZtoListBody | null = null;
-        try {
-            body = await fetchZtoPalmPage(cfg, from, to, 1, { tracks: batch }, session, preparedHeaders);
-        } catch (caught) {
-            const e = caught as ZtoListFailure | null;
-            if (!ztoPalmPageRetryable(e)) throw e;
-        }
-        if (!out.siteName && body && typeof body.siteName === 'string' && body.siteName) out.siteName = body.siteName;
-        const list = body && Array.isArray(body.evidence) ? body.evidence : [];
-        for (let i = 0; i < list.length; i++) {
-            const code = ztoPalmCode(list[i] && list[i].barcode);
-            if (code && batch.indexOf(code) !== -1) evidence.set(code.toUpperCase(), list[i]);
-        }
-    };
-    const requested = new Map<number, string[]>();
-    const pageQueue: ZtoPalmPageTask[] = [];
-    const pageFailures: ZtoPalmPageTask[] = [];
-    const plan = (counts: Record<string, number>) => {
-        let last = 0;
-        for (const tab of ZTO_PALM_LIST_TABS) last = Math.max(last, Number(counts[tab]) || 0);
-        last = Math.min(last, ZTO_PALM_LIST_MAX_PAGES);
-        for (let page = 2; page <= last; page++) {
-            const have = requested.get(page) || [];
-            const tabs = ZTO_PALM_LIST_TABS.filter((tab) => (Number(counts[tab]) || 0) >= page && have.indexOf(tab) === -1);
-            if (!tabs.length) continue;
-            requested.set(page, have.concat(tabs));
-            pageQueue.push({ page: page, tabs: tabs });
-        }
-    };
-    const trimPageHints = () => {
-        for (let i = pageQueue.length - 1; i >= 0; i--) {
-            const pageTask = pageQueue[i];
-            if (!pageTask) continue;
-            const keep = pageTask.tabs.filter((tab) => (!known && !Object.prototype.hasOwnProperty.call(tabPages, tab)) || (Number(tabPages[tab]) || 0) >= pageTask.page);
-            if (keep.length === pageTask.tabs.length) continue;
-            const dropped = pageTask.tabs.filter((tab) => !keep.includes(tab));
-            const have = (requested.get(pageTask.page) || []).filter((tab) => !dropped.includes(tab));
-            if (have.length) requested.set(pageTask.page, have);
-            else requested.delete(pageTask.page);
-            if (keep.length) pageTask.tabs = keep;
-            else pageQueue.splice(i, 1);
-        }
-    };
-    let known = false;
-    let pagesInFlight = 0;
-    let busy = 0;
-    let tracked = 0;
-    let stop: unknown = null;
-    let ended = false;
-    let waiters: ((value?: unknown) => void)[] = [];
-    const wake = () => {
-        const list = waiters;
-        waiters = [];
-        for (const resume of list) resume();
-    };
-    const morePages = () => !known || pagesInFlight > 0 || pageQueue.length > 0;
-    const pipelineNote = () => {
-        progress((morePages() ? 'អានបញ្ជីកញ្ចប់ ' + candidates.size + ' · ' : '') + 'ផ្ទៀង track ' + tracked + '/' + candidates.size + ' កញ្ចប់');
-    };
-    const loadPage = async (entry: ZtoPalmPageTask) => {
-        let body: ZtoListBody | null = null;
-        try {
-            body = await fetchZtoPalmPage(cfg, from, to, entry.page, entry.first ? { candidates: true } : { candidates: true, tabs: entry.tabs }, session, preparedHeaders);
-        } catch (caught) {
-            const e = caught as ZtoListFailure | null;
-            if (entry.first || !ztoPalmPageRetryable(e)) throw e;
-            pageFailures.push(entry);
-            return;
-        }
-        if (!body) {
-            if (entry.first) ended = true;
-            return;
-        }
-        absorbCandidates(body, entry.tabs);
-        if (entry.first) known = true;
-        trimPageHints();
-        if (known) plan(tabPages);
-    };
-    const pipelineWorker = async () => {
-        while (!stop && !ended && session.current()) {
-            if (pageQueue.length) {
-                const entry = pageQueue.shift() as ZtoPalmPageTask;
-                pagesInFlight++;
-                busy++;
-                try {
-                    await loadPage(entry);
-                } catch (e) {
-                    stop = stop || e;
-                } finally {
-                    pagesInFlight--;
-                    busy--;
-                    wake();
-                }
-                pipelineNote();
-                continue;
-            }
-            const pending = morePages();
-            if (queue.length >= ZTO_PALM_TRACK_BATCH || (queue.length && !pageQueue.length)) {
-                const batch = queue.splice(0, pending ? ZTO_PALM_TRACK_BATCH : ztoPalmTrackBatchSize(queue.length, ZTO_PALM_LIST_CONCURRENCY - busy));
-                busy++;
-                try {
-                    await trackBatch(batch);
-                } catch (e) {
-                    stop = stop || e;
-                } finally {
-                    busy--;
-                    wake();
-                }
-                tracked += batch.length;
-                pipelineNote();
-                continue;
-            }
-            if (!pending) return;
-            await new Promise((resolve) => waiters.push(resolve));
-        }
-    };
-    progress('អានបញ្ជីកញ្ចប់');
-    const probeUrl = buildZtoListApiUrl(cfg, from, to, 1, undefined, { candidates: true });
-    if (!probeUrl) return out;
-    if (!ztoIdentityTargetTrusted(probeUrl)) {
-        const untrusted: ZtoListFailure = new Error('ZTO_LIST_NOT_CONFIGURED');
-        untrusted.listReason = 'host:untrusted';
-        untrusted.notConfigured = true;
-        throw untrusted;
+}
+
+function noteZtoPalmProgress(run: ZtoPalmRun, text: string) {
+    if (run.session.current()) setZtoListSyncNote('⏳ កំពុងទាញបញ្ជីពី ZTO ៖ ' + text + '...');
+}
+
+function absorbZtoPalmCandidates(run: ZtoPalmRun, body: ZtoListBody, tabs: string[]) {
+    const { out, tabPages, candidates } = run;
+    if (!out.site && body.site) out.site = String(body.site);
+    if (!out.siteName && body.siteName) out.siteName = String(body.siteName);
+    out.otherScans += ztoListPositiveCount(body.otherScans);
+    const reported = body.tabPages && typeof body.tabPages === 'object' ? body.tabPages : null;
+    for (const tab of tabs) {
+        const pages = Number(reported ? reported[tab] : body.pages);
+        if (isFinite(pages) && pages >= 0) tabPages[tab] = Math.max(Number(tabPages[tab]) || 0, Math.floor(pages));
     }
-    const [baseHeaders, idToken] = await Promise.all([buildLookupRequestHeaders(cfg), ztoIdToken()]);
-    if (!session.current()) return out;
-    if (!idToken) {
-        const missing: ZtoListFailure = new Error('ZTO_LIST_NOT_CONFIGURED');
-        missing.listReason = 'idtoken:missing';
-        missing.notConfigured = true;
-        throw missing;
+    for (const raw of Array.isArray(body.candidates) ? body.candidates : []) {
+        const code = ztoPalmCode(raw && raw.barcode);
+        if (!code || candidates.has(code.toUpperCase())) continue;
+        candidates.set(code.toUpperCase(), Object.assign({}, raw, { barcode: code }));
+        run.untracked.push(code);
     }
-    preparedHeaders = Object.assign({}, baseHeaders, { 'X-Zoe-Id-Token': idToken });
-    pageQueue.push({ page: 1, tabs: ZTO_PALM_LIST_TABS, first: true });
-    plan(ztoPalmPageHint(cfg));
-    const workers = [];
-    for (let w = 0; w < ZTO_PALM_LIST_CONCURRENCY; w++) workers.push(pipelineWorker());
-    await Promise.all(workers);
-    if (stop) throw stop;
-    if (ended || !session.current()) return out;
-    out.pages = lastPage();
-    out.candidates = candidates.size;
-    for (const entry of pageFailures) {
-        const missing = entry.tabs.some((tab) => (Number(tabPages[tab]) || 0) >= entry.page);
-        if (missing && out.failedPages.indexOf(entry.page) === -1) out.failedPages.push(entry.page);
+}
+
+async function trackZtoPalmBatch(run: ZtoPalmRun, batch: string[]) {
+    let body: ZtoListBody | null = null;
+    try {
+        body = await fetchZtoPalmPage(run.cfg, run.from, run.to, 1, { tracks: batch }, run.session, run.headers);
+    } catch (caught) {
+        const e = caught as ZtoListFailure | null;
+        if (!ztoPalmPageRetryable(e)) throw e;
     }
-    let pending = Array.from(candidates.values()).map((c) => c.barcode).filter((code) => !evidence.has(code.toUpperCase()));
+    if (!run.out.siteName && body && typeof body.siteName === 'string' && body.siteName) run.out.siteName = body.siteName;
+    for (const found of body && Array.isArray(body.evidence) ? body.evidence : []) {
+        const code = ztoPalmCode(found && found.barcode);
+        if (code && batch.indexOf(code) !== -1) run.evidence.set(code.toUpperCase(), found);
+    }
+}
+
+function lastZtoPalmPage(counts: Record<string, number>) {
+    let last = 0;
+    for (const tab of ZTO_PALM_LIST_TABS) last = Math.max(last, Number(counts[tab]) || 0);
+    return Math.min(last, ZTO_PALM_LIST_MAX_PAGES);
+}
+
+function planZtoPalmPages(run: ZtoPalmRun, counts: Record<string, number>) {
+    const last = lastZtoPalmPage(counts);
+    for (let page = 2; page <= last; page++) {
+        const have = run.requested.get(page) || [];
+        const tabs = ZTO_PALM_LIST_TABS.filter((tab) => (Number(counts[tab]) || 0) >= page && have.indexOf(tab) === -1);
+        if (!tabs.length) continue;
+        run.requested.set(page, have.concat(tabs));
+        run.pageQueue.push({ page: page, tabs: tabs });
+    }
+}
+
+function trimZtoPalmPageHints(run: ZtoPalmRun) {
+    const { known, pageQueue, requested, tabPages } = run;
+    for (let i = pageQueue.length - 1; i >= 0; i--) {
+        const pageTask = pageQueue[i];
+        if (!pageTask) continue;
+        const keep = pageTask.tabs.filter((tab) => (!known && !Object.prototype.hasOwnProperty.call(tabPages, tab)) || (Number(tabPages[tab]) || 0) >= pageTask.page);
+        if (keep.length === pageTask.tabs.length) continue;
+        const dropped = pageTask.tabs.filter((tab) => !keep.includes(tab));
+        const have = (requested.get(pageTask.page) || []).filter((tab) => !dropped.includes(tab));
+        if (have.length) requested.set(pageTask.page, have);
+        else requested.delete(pageTask.page);
+        if (keep.length) pageTask.tabs = keep;
+        else pageQueue.splice(i, 1);
+    }
+}
+
+async function loadZtoPalmPage(run: ZtoPalmRun, entry: ZtoPalmPageTask) {
+    let body: ZtoListBody | null = null;
+    try {
+        body = await fetchZtoPalmPage(run.cfg, run.from, run.to, entry.page, entry.first ? { candidates: true } : { candidates: true, tabs: entry.tabs }, run.session, run.headers);
+    } catch (caught) {
+        const e = caught as ZtoListFailure | null;
+        if (entry.first || !ztoPalmPageRetryable(e)) throw e;
+        run.pageFailures.push(entry);
+        return;
+    }
+    if (!body) {
+        if (entry.first) run.ended = true;
+        return;
+    }
+    absorbZtoPalmCandidates(run, body, entry.tabs);
+    if (entry.first) run.known = true;
+    trimZtoPalmPageHints(run);
+    if (run.known) planZtoPalmPages(run, run.tabPages);
+}
+
+function moreZtoPalmPages(run: ZtoPalmRun) {
+    return !run.known || run.pagesInFlight > 0 || run.pageQueue.length > 0;
+}
+
+function nextZtoPalmBatch(run: ZtoPalmRun) {
+    const { untracked } = run;
+    if (untracked.length < ZTO_PALM_TRACK_BATCH && (!untracked.length || run.pageQueue.length)) return null;
+    return untracked.splice(0, moreZtoPalmPages(run) ? ZTO_PALM_TRACK_BATCH : ztoPalmTrackBatchSize(untracked.length, ZTO_PALM_LIST_CONCURRENCY - run.busy));
+}
+
+async function runZtoPalmTask(run: ZtoPalmRun, task: ZtoPalmPageTask | string[]) {
+    const tracks = Array.isArray(task) ? task.length : 0;
+    const pages = Array.isArray(task) ? 0 : 1;
+    run.pagesInFlight += pages;
+    run.busy++;
+    try {
+        await (Array.isArray(task) ? trackZtoPalmBatch(run, task) : loadZtoPalmPage(run, task));
+    } catch (e) {
+        run.stop = run.stop || e;
+    } finally {
+        run.pagesInFlight -= pages;
+        run.busy--;
+        const waiting = run.waiters;
+        run.waiters = [];
+        for (const resume of waiting) resume();
+    }
+    run.tracked += tracks;
+    noteZtoPalmProgress(run, (moreZtoPalmPages(run) ? 'អានបញ្ជីកញ្ចប់ ' + run.candidates.size + ' · ' : '') + 'ផ្ទៀង track ' + run.tracked + '/' + run.candidates.size + ' កញ្ចប់');
+}
+
+async function ztoPalmWorker(run: ZtoPalmRun) {
+    while (!run.stop && !run.ended && run.session.current()) {
+        const task = run.pageQueue.shift() || nextZtoPalmBatch(run);
+        if (task) await runZtoPalmTask(run, task);
+        else if (moreZtoPalmPages(run)) await new Promise((resolve) => run.waiters.push(resolve));
+        else return;
+    }
+}
+
+function ztoPalmNotConfigured(reason: string) {
+    const failure: ZtoListFailure = new Error('ZTO_LIST_NOT_CONFIGURED');
+    failure.listReason = reason;
+    failure.notConfigured = true;
+    return failure;
+}
+
+async function ztoPalmHeaders(run: ZtoPalmRun) {
+    const probeUrl = buildZtoListApiUrl(run.cfg, run.from, run.to, 1, undefined, { candidates: true });
+    if (!probeUrl) return null;
+    if (!ztoIdentityTargetTrusted(probeUrl)) throw ztoPalmNotConfigured('host:untrusted');
+    const [baseHeaders, idToken] = await Promise.all([buildLookupRequestHeaders(run.cfg), ztoIdToken()]);
+    if (!run.session.current()) return null;
+    if (!idToken) throw ztoPalmNotConfigured('idtoken:missing');
+    return Object.assign({}, baseHeaders, { 'X-Zoe-Id-Token': idToken });
+}
+
+function missingZtoPalmPages(run: ZtoPalmRun) {
+    const missing = new Set<number>();
+    for (const entry of run.pageFailures) {
+        if (entry.tabs.some((tab) => (Number(run.tabPages[tab]) || 0) >= entry.page)) missing.add(entry.page);
+    }
+    return [...missing];
+}
+
+async function retryZtoPalmEvidence(run: ZtoPalmRun) {
+    const unproven = (codes: string[]) => codes.filter((code) => !run.evidence.has(code.toUpperCase()));
+    let pending = unproven(Array.from(run.candidates.values()).map((c) => c.barcode));
     for (let pass = 1; pending.length && pass < ZTO_PALM_TRACK_PASSES_MAX; pass++) {
         await ztoPalmWait(ZTO_PALM_LIST_RETRY_MS);
-        if (!session.current()) return out;
+        if (!run.session.current()) return null;
         const size = ztoPalmTrackBatchSize(pending.length, ZTO_PALM_LIST_CONCURRENCY);
-        const batches = [];
+        const batches: string[][] = [];
         for (let i = 0; i < pending.length; i += size) batches.push(pending.slice(i, i + size));
         const total = pending.length;
         let done = 0;
-        progress('ផ្ទៀង track ម្តងទៀត 0/' + total + ' កញ្ចប់');
+        noteZtoPalmProgress(run, 'ផ្ទៀង track ម្តងទៀត 0/' + total + ' កញ្ចប់');
         await ztoPalmEach(batches, ZTO_PALM_LIST_CONCURRENCY, async (batch) => {
-            if (!session.current()) return;
-            await trackBatch(batch);
+            if (!run.session.current()) return;
+            await trackZtoPalmBatch(run, batch);
             done += batch.length;
-            progress('ផ្ទៀង track ម្តងទៀត ' + done + '/' + total + ' កញ្ចប់');
+            noteZtoPalmProgress(run, 'ផ្ទៀង track ម្តងទៀត ' + done + '/' + total + ' កញ្ចប់');
         });
-        if (!session.current()) return out;
-        pending = pending.filter((code) => !evidence.has(code.toUpperCase()));
+        if (!run.session.current()) return null;
+        pending = unproven(pending);
     }
-    candidates.forEach((candidate, key) => {
-        const found = evidence.get(key);
-        if (!found) return;
-        const from = typeof candidate.from === 'string' && candidate.from ? candidate.from : (typeof found.from === 'string' ? found.from : '');
-        const base = { barcode: candidate.barcode, phone: candidate.phone, cod: candidate.cod, dod: candidate.dod };
-        const arrivals = Array.isArray(found.arrivals) ? found.arrivals.filter((at) => typeof at === 'string' && at) : [];
-        const closed = found.ztoClosed === true ? true : (found.ztoClosed === false ? false : null);
-        for (let i = 0; i < arrivals.length; i++) out.rows.push(Object.assign({}, base, { at: arrivals[i], ztoClosed: closed, skip: '', from: from }));
-        if (!arrivals.length) out.otherScans++;
-        if (typeof found.signedAt === 'string' && found.signedAt) {
-            out.signed.push(candidate.barcode);
-            out.signedRows.push(Object.assign({}, base, { at: found.signedAt, from: from }));
-        }
-        if (typeof found.returnedAt === 'string' && found.returnedAt) {
-            const sentOut = found.sentOutAt === found.returnedAt;
-            out.returned.push({ barcode: candidate.barcode, at: found.returnedAt, misplaced: !sentOut && found.misplacedAt === found.returnedAt, sentOut });
-        }
+    return pending;
+}
+
+function collectZtoPalmRows(out: ZtoPalmPull, candidate: ZtoPalmCandidate, found: ZtoPalmEvidence) {
+    const from = typeof candidate.from === 'string' && candidate.from ? candidate.from : (typeof found.from === 'string' ? found.from : '');
+    const base = { barcode: candidate.barcode, phone: candidate.phone, cod: candidate.cod, dod: candidate.dod };
+    const arrivals = Array.isArray(found.arrivals) ? found.arrivals.filter((at) => typeof at === 'string' && at) : [];
+    const closed = typeof found.ztoClosed === 'boolean' ? found.ztoClosed : null;
+    for (const at of arrivals) out.rows.push(Object.assign({}, base, { at, ztoClosed: closed, skip: '', from: from }));
+    if (!arrivals.length) out.otherScans++;
+    if (typeof found.signedAt === 'string' && found.signedAt) {
+        out.signed.push(candidate.barcode);
+        out.signedRows.push(Object.assign({}, base, { at: found.signedAt, from: from }));
+    }
+    if (typeof found.returnedAt === 'string' && found.returnedAt) {
+        const sentOut = found.sentOutAt === found.returnedAt;
+        out.returned.push({ barcode: candidate.barcode, at: found.returnedAt, misplaced: !sentOut && found.misplacedAt === found.returnedAt, sentOut });
+    }
+}
+
+export async function fetchZtoPalmListAllPages(cfg: LookupConfig, from: string, to: string): Promise<ZtoPalmPull> {
+    const run = newZtoPalmRun(cfg, from, to);
+    const startedAt = Date.now();
+    const { out, session } = run;
+    noteZtoPalmProgress(run, 'អានបញ្ជីកញ្ចប់');
+    run.headers = await ztoPalmHeaders(run);
+    if (!run.headers) return out;
+    run.pageQueue.push({ page: 1, tabs: ZTO_PALM_LIST_TABS, first: true });
+    planZtoPalmPages(run, ztoPalmPageHint(cfg));
+    await Promise.all(Array.from({ length: ZTO_PALM_LIST_CONCURRENCY }, () => ztoPalmWorker(run)));
+    if (run.stop) throw run.stop;
+    if (run.ended || !session.current()) return out;
+    out.pages = lastZtoPalmPage(run.tabPages);
+    out.candidates = run.candidates.size;
+    out.failedPages = missingZtoPalmPages(run);
+    const unverified = await retryZtoPalmEvidence(run);
+    if (!unverified) return out;
+    run.candidates.forEach((candidate, key) => {
+        const found = run.evidence.get(key);
+        if (found) collectZtoPalmRows(out, candidate, found);
     });
     out.total = out.rows.length;
-    out.unverified = pending;
+    out.unverified = unverified;
     out.failedPages.sort((a, b) => a - b);
-    if (!out.failedPages.length) rememberZtoPalmPages(cfg, tabPages);
+    if (!out.failedPages.length) rememberZtoPalmPages(cfg, run.tabPages);
     out.elapsedMs = elapsedSince(startedAt);
     return out;
 }

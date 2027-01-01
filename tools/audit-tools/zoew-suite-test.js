@@ -214,8 +214,10 @@ function vitestReport(file, started) {
 
 // ⛔ shard ស្មើគ្នាតែពេលឯកសារយឺតមានក្នុង `zoew/slow-seconds.json` ៖ ឯកសារដែលភ្លេចរាប់ជា ១ វិនាទី ➜ shard របស់វាលើសពិដានម្តងៗ។
 //    ច្បាប់ដាក់ចាប់ពី ១០ វិនាទី · ធ្លាក់តែពី ៦០ វិនាទី ➜ ម៉ាស៊ីនយឺតមិនធ្វើឲ្យក្រហមក្លែង។
+//    វិនិច្ឆ័យតែក្រុមដែលចែក shard (កូដ) ៖ browser · Postgres និងការរត់ពេញ គ្មានអ្វីត្រូវធ្វើឲ្យស្មើ។
 const UNLISTED_MAX_SECONDS = 60;
 function unlistedSlowFiles(report) {
+    if (PART.n === 1 || !TEST_SELECTION[PART.k][1]) return [];
     const listed = JSON.parse(fs.readFileSync(path.join(__dirname, 'zoew', 'slow-seconds.json'), 'utf8'));
     return report.testResults.map((suite) => ({ name: path.basename(String(suite.name || '')), seconds: Math.round((suite.endTime - suite.startTime) / 1000) }))
         .filter((one) => one.seconds >= UNLISTED_MAX_SECONDS && !listed[one.name]);

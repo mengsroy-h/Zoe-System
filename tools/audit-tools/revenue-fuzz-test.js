@@ -578,6 +578,21 @@ const BOOT = function (seed) {
             .filter((x) => x.days.some((n, i) => n !== x.got[i]));
         return main;
     };
+    // ⛔ App សរសេរ ledger ខែ រួច ledger ថ្ងៃ រួចជួរ ម្តងមួយៗ ➜ កណ្តាលប្រតិបត្តិការ លេខមិនស្មើគ្នាជាធម្មតា ហើយ `pending` ធ្លាក់ដល់ ០ រវាងជំហាន។
+    //    «ស្ងប់» = គ្មានការសរសេររង់ចាំ **និង** គ្មានសោប្រតិបត្តិការ។ អាន `pending` តែម្យ៉ាង ➜ ក្រហមក្លែងលើម៉ាស៊ីនយឺត (A1111)។
+    window.__busy = () => ({ pending: nativeWriteRecoveryState(db).pending, cleanup: cleanupInFlight.size, restore: restoreInFlight.size });
+    window.__atRest = () => Object.values(window.__busy()).every((n) => n === 0);
+    const moneyOff = (v) => v.expectCod !== v.gotCod || v.expectDod !== v.gotDod || v.expectCount !== v.gotCount || v.strayDays.length > 0 || v.strayMonths.length > 0;
+    // អ្នកឃ្លាំមើល ៖ រាល់ខណៈស្ងប់ លុយត្រូវត្រឹមត្រូវ មិនមែនតែខណៈដែល harness អាន
+    window.__watch = { midway: 0, restBroken: null };
+    window.__watchRest = function (dateKey) {
+        const look = () => {
+            const inv = window.__invariantEveryDay(dateKey);
+            if (moneyOff(inv)) { if (window.__atRest()) window.__watch.restBroken = window.__watch.restBroken || inv; else window.__watch.midway++; }
+            setTimeout(look, 4);
+        };
+        look();
+    };
 };
 
 function seedData() {
@@ -640,7 +655,7 @@ const CAPTURE = process.env.FUZZ_CAPTURE ? [] : null;
         let scanSavedRuns = 0, scanAsked = 0, scanOpened = 0;
         let editLandedRuns = 0;
         let scanDodSaved = 0, editDodLanded = 0;
-        let sweepRuns = 0;
+        let sweepRuns = 0, midwaySeen = 0;
         const RUN0 = parseInt(process.env.FUZZ_RUN0 || '0', 10);
         for (let run = RUN0; run < RUN0 + RUNS; run++) {
             const ctx = await browser.newContext({ viewport: { width: 412, height: 780 } });
@@ -658,6 +673,8 @@ const CAPTURE = process.env.FUZZ_CAPTURE ? [] : null;
             await page.addInitScript('(' + BOOT.toString() + ')(' + JSON.stringify(seed) + ');');
             await page.goto('http://127.0.0.1:' + port + '/', { waitUntil: 'domcontentloaded', timeout: 20000 });
             await page.waitForTimeout(1800);
+
+            await page.evaluate((k) => window.__watchRest(k), seed._dateKey);
 
             const r = rng(1000 + run * 7);
             const trail = [];
@@ -832,23 +849,22 @@ const CAPTURE = process.env.FUZZ_CAPTURE ? [] : null;
                     if (fired) { trail.push('ledgerBlip:' + fired); await page.waitForTimeout(300); } else carriedBlip = blip;
                 }
                 await page.waitForTimeout(170);
-                // ការសរសេរដែលមិនស្ងប់ ➜ FAIL មាន trail (មិនមែនសម្លាប់ process ដោយបាត់លំដាប់ដែលបង្កវា)
-                const unsettled = await page.evaluate(async () => {
+                // រង់ចាំឲ្យស្ងប់ ហើយអានអថេរក្នុង tick តែមួយ · មិនស្ងប់ ➜ FAIL មាន trail (មិនមែនសម្លាប់ process ដោយបាត់លំដាប់ដែលបង្កវា)
+                const { unsettled, inv, restBroken } = await page.evaluate(async (k) => {
                     const started = performance.now();
-                    while (typeof nativeWriteRecoveryState === 'function' && nativeWriteRecoveryState(db).pending > 0) {
-                        if (performance.now() - started >= 1500) return nativeWriteRecoveryState(db).pending;
-                        await new Promise(resolve => setTimeout(resolve, 25));
+                    while (!window.__atRest()) {
+                        if (performance.now() - started >= 5000) return { unsettled: JSON.stringify(window.__busy()) };
+                        await new Promise(resolve => setTimeout(resolve, 10));
                     }
-                    return 0;
-                });
+                    return { inv: window.__invariantEveryDay(k), restBroken: window.__watch.restBroken };
+                }, seed._dateKey);
                 if (autoBefore >= 0 && (done === 'sweep' || done === 'sweepPickup') && await autoTrash() > autoBefore) sweptRun = true;
                 const dbg = process.env.FUZZ_DEBUG === '1';
                 if (done) trail.push(done);
                 if (dod > 0) { if (done === 'scan:saved') scanDodSaved++; if (done === 'editPrice:landed') editDodLanded++; }
                 if (wanted === 'scan') { scanAsked++; if (done !== 'scan:closed') scanOpened++; }
-                if (unsettled) { broke = 'ការសរសេរ ' + unsettled + ' មិនស្ងប់មុនការពិនិត្យអថេរ ក្រោយ [' + trail.join(' > ') + ']'; break; }
+                if (unsettled) { broke = 'ប្រតិបត្តិការមិនស្ងប់មុនការពិនិត្យអថេរ ' + unsettled + ' ក្រោយ [' + trail.join(' > ') + ']'; break; }
                 if (done && String(done).indexOf('threw:') === 0) { broke = 'op ' + done + '\n        ក្រោយ [' + trail.join(' > ') + ']'; break; }
-                const inv = await page.evaluate((k) => window.__invariantEveryDay(k), seed._dateKey);
                 if (dbg && done) console.log('    #' + i + ' ' + done + ' -> ' + JSON.stringify(inv));
                 if (inv.unmeasurable.length || inv.expectCod !== inv.gotCod || inv.expectDod !== inv.gotDod || inv.expectCount !== inv.gotCount) {
                     broke = 'invariant broke after [' + trail.join(' > ') + ']\n        ' + JSON.stringify(inv);
@@ -869,6 +885,7 @@ const CAPTURE = process.env.FUZZ_CAPTURE ? [] : null;
                 }
                 if (inv.strayDays.length) { broke = '⛔ អថេរលុយ/យកកញ្ចប់ខុសនៅថ្ងៃផ្សេងពីថ្ងៃ seed ក្រោយ [' + trail.join(' > ') + ']\n        ' + JSON.stringify(inv.strayDays.slice(0, 3)); break; }
                 if (inv.strayMonths.length) { broke = '⛔ ledger ខែមិនស្មើផលបូក ledger ថ្ងៃ ក្រោយ [' + trail.join(' > ') + ']\n        ' + JSON.stringify(inv.strayMonths.slice(0, 3)); break; }
+                if (restBroken) { broke = '⛔ លុយខុសនៅខណៈដែលគ្មានប្រតិបត្តិការរត់ ក្រោយ [' + trail.join(' > ') + ']\n        ' + JSON.stringify(restBroken); break; }
                 if (inv.zeroRefPhones.length) { broke = 'pickedUpPhones មាន refCount សូន្យ/អវិជ្ជមាន ក្រោយ [' + trail.join(' > ') + ']\n        ' + JSON.stringify(inv); break; }
                 if (inv.pkg < 0) { broke = 'packagesPickedUp អវិជ្ជមាន ក្រោយ [' + trail.join(' > ') + ']'; break; }
                 if (inv.phoneSum !== inv.pkg) { broke = '⛔ អថេរ sum(pickedUpPhones) !== packagesPickedUp ក្រោយ [' + trail.join(' > ') + ']\n        ' + JSON.stringify(inv); break; }
@@ -944,6 +961,7 @@ const CAPTURE = process.env.FUZZ_CAPTURE ? [] : null;
             if (trail.indexOf('ledgerBlip:applied') !== -1) blipRuns.applied++;
             if (trail.indexOf('ledgerBlip:lost') !== -1) blipRuns.lost++;
             if (sweptRun) sweepRuns++;
+            midwaySeen += await page.evaluate(() => window.__watch.midway);
             if (trail.indexOf('heldCancel:released') !== -1) heldRuns++;
             if (trail.indexOf('scan:saved') !== -1) scanSavedRuns++;
             if (trail.indexOf('editPrice:landed') !== -1) editLandedRuns++;
@@ -962,6 +980,8 @@ const CAPTURE = process.env.FUZZ_CAPTURE ? [] : null;
         //    បើ `cleanupClockIsTrustworthy()` មិនពិតក្នុង harness (ម៉ោង Server/ការតភ្ជាប់ក្លែងខូច) op ទាំងនោះទទេ ➜ ផ្លូវលុយនៃការសម្អាតមិនបានវាស់
         check(sweepRuns > 0, app + ': ច្បាប់សម្អាតស្វ័យប្រវត្តិ (op sweep) ផ្លាស់កញ្ចប់ទៅធុងសំរាមពិត (' + sweepRuns + ' លំដាប់)',
             'op `sweep`/`sweepPickup` មិនដែលបង្កើតធុងសំរាម `pickup`/`returned` ➜ `runAutomaticCleanupRules()` មិនបានរត់ក្នុង harness');
+        // ⛔ ជាន់អប្បបរមា ៖ អ្នកឃ្លាំមើលត្រូវឃើញកណ្តាលប្រតិបត្តិការពិត ➜ បើមិនឃើញសោះ «ស្ងប់ហើយត្រឹមត្រូវ» មិនបានវាស់អ្វីទេ
+        check(midwaySeen > 0, app + ': អ្នកឃ្លាំមើលលុយឃើញកណ្តាលប្រតិបត្តិការពិត (' + midwaySeen + ' ខណៈ)', 'អ្នកឃ្លាំមើលមិនបានរត់ ឬ `__atRest()` ពិតជានិច្ច');
         // ⛔ ជាន់អប្បបរមា ៖ ការលុបចោលស្វ័យប្រវត្តិត្រូវដោះការស្តារដែលជាប់ពិត (provenance ➜ ដក copy · ដោះ claim) ➜ អថេរចំណូលនៅពិតក្រោយវា
         check(heldRuns > 0, app + ': ការលុបចោលការស្តារដែលជាប់ (resumeBlockedRestoreCancellations) ដោះពិត (' + heldRuns + ' លំដាប់)',
             'op `heldCancel` មិនដែលដោះការស្តារដែលជាប់ ➜ ផ្លូវសរសេរ cancelBlockedRestore មិនបានវាស់');

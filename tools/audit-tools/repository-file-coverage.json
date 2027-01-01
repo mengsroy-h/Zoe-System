@@ -7418,6 +7418,9 @@
     "tools/audit-tools/zoew/tests/lazy-screens.test.tsx": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/lint-strict.test.ts": {
+      "policy": "zoew-self-verification"
+    },
     "ZoeW/src/core/quiet.ts": {
       "policy": "zoew-app"
     },

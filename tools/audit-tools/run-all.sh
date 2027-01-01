@@ -329,7 +329,7 @@ runall_group() {
     s="$(runall_script_of "$@")"
     if [ "$s" = tools/audit-tools/zoew-suite-test.js ]; then
         for a in "$@"; do case "$a" in --part=*) part="${a#--part=}" ;; esac; done
-        case "$part" in 2/11|10/11) printf browser ;; 11/11) printf postgres ;; *) printf code ;; esac
+        case "$part" in 2/13|12/13) printf browser ;; 13/13) printf postgres ;; *) printf code ;; esac
         return
     fi
     # runner នេះបើក `import-paired-sdk-test.js` ក្នុង process កូន ➜ ប្រភពវាផ្ទាល់មិនបង្ហាញ harness ទេ។ `--provider=native` គឺ
@@ -621,17 +621,19 @@ declare -A RUNALL_LABEL_HINTS=(
     ["money-guardian 5/7"]=242
     ["money-guardian 6/7"]=242
     ["money-guardian 7/7"]=242
-    ["zoew-suite 1/11 (ZoeW React ៖ tsc · lint · slot · doc · android)"]=70
-    ["zoew-suite 2/11 (ZoeW React ៖ build · sw · smoke · native · rules)"]=224
-    ["zoew-suite 3/11 (ZoeW React ៖ vitest កូដ 1/7)"]=165
-    ["zoew-suite 4/11 (ZoeW React ៖ vitest កូដ 2/7)"]=165
-    ["zoew-suite 5/11 (ZoeW React ៖ vitest កូដ 3/7)"]=165
-    ["zoew-suite 6/11 (ZoeW React ៖ vitest កូដ 4/7)"]=165
-    ["zoew-suite 7/11 (ZoeW React ៖ vitest កូដ 5/7)"]=165
-    ["zoew-suite 8/11 (ZoeW React ៖ vitest កូដ 6/7)"]=165
-    ["zoew-suite 9/11 (ZoeW React ៖ vitest កូដ 7/7)"]=165
-    ["zoew-suite 10/11 (ZoeW React ៖ vitest browser)"]=98
-    ["zoew-suite 11/11 (ZoeW React ៖ vitest Postgres)"]=70
+    ["zoew-suite 1/13 (ZoeW React ៖ tsc · lint · slot · doc · android)"]=70
+    ["zoew-suite 2/13 (ZoeW React ៖ build · sw · smoke · native · rules)"]=224
+    ["zoew-suite 3/13 (ZoeW React ៖ vitest កូដ 1/9)"]=130
+    ["zoew-suite 4/13 (ZoeW React ៖ vitest កូដ 2/9)"]=130
+    ["zoew-suite 5/13 (ZoeW React ៖ vitest កូដ 3/9)"]=130
+    ["zoew-suite 6/13 (ZoeW React ៖ vitest កូដ 4/9)"]=130
+    ["zoew-suite 7/13 (ZoeW React ៖ vitest កូដ 5/9)"]=130
+    ["zoew-suite 8/13 (ZoeW React ៖ vitest កូដ 6/9)"]=130
+    ["zoew-suite 9/13 (ZoeW React ៖ vitest កូដ 7/9)"]=130
+    ["zoew-suite 10/13 (ZoeW React ៖ vitest កូដ 8/9)"]=130
+    ["zoew-suite 11/13 (ZoeW React ៖ vitest កូដ 9/9)"]=130
+    ["zoew-suite 12/13 (ZoeW React ៖ vitest browser)"]=98
+    ["zoew-suite 13/13 (ZoeW React ៖ vitest Postgres)"]=70
 )
 # ── RUNALL_SHARD=k/n ៖ បែងចែក checker តាមពេលវាស់ មិនមែនតាមចំនួន ───────────────────────
 # ⛔ បញ្ជី + hints ថេរ (script និងស្លាក sub-suite) ជា input តែមួយ ៖ មិនប្រើ state · nproc · RUNALL_JOBS។
@@ -1280,17 +1282,19 @@ run "write-stall-guard" node tools/audit-tools/write-stall-guard-test.js
 run "stall-lock-release" node tools/audit-tools/stall-lock-release-test.js
 run "locker-claim-guard" node tools/audit-tools/locker-claim-guard-test.js
 run "stale-clear-claim" node tools/audit-tools/stale-clear-claim-test.js
-run "zoew-suite 1/11 (ZoeW React ៖ tsc · lint · slot · doc · android)" node tools/audit-tools/zoew-suite-test.js --part=1/11
-run "zoew-suite 2/11 (ZoeW React ៖ build · sw · smoke · native · rules)" node tools/audit-tools/zoew-suite-test.js --part=2/11
-run "zoew-suite 3/11 (ZoeW React ៖ vitest កូដ 1/7)" node tools/audit-tools/zoew-suite-test.js --part=3/11
-run "zoew-suite 4/11 (ZoeW React ៖ vitest កូដ 2/7)" node tools/audit-tools/zoew-suite-test.js --part=4/11
-run "zoew-suite 5/11 (ZoeW React ៖ vitest កូដ 3/7)" node tools/audit-tools/zoew-suite-test.js --part=5/11
-run "zoew-suite 6/11 (ZoeW React ៖ vitest កូដ 4/7)" node tools/audit-tools/zoew-suite-test.js --part=6/11
-run "zoew-suite 7/11 (ZoeW React ៖ vitest កូដ 5/7)" node tools/audit-tools/zoew-suite-test.js --part=7/11
-run "zoew-suite 8/11 (ZoeW React ៖ vitest កូដ 6/7)" node tools/audit-tools/zoew-suite-test.js --part=8/11
-run "zoew-suite 9/11 (ZoeW React ៖ vitest កូដ 7/7)" node tools/audit-tools/zoew-suite-test.js --part=9/11
-run "zoew-suite 10/11 (ZoeW React ៖ vitest browser)" node tools/audit-tools/zoew-suite-test.js --part=10/11
-run "zoew-suite 11/11 (ZoeW React ៖ vitest Postgres)" node tools/audit-tools/zoew-suite-test.js --part=11/11
+run "zoew-suite 1/13 (ZoeW React ៖ tsc · lint · slot · doc · android)" node tools/audit-tools/zoew-suite-test.js --part=1/13
+run "zoew-suite 2/13 (ZoeW React ៖ build · sw · smoke · native · rules)" node tools/audit-tools/zoew-suite-test.js --part=2/13
+run "zoew-suite 3/13 (ZoeW React ៖ vitest កូដ 1/9)" node tools/audit-tools/zoew-suite-test.js --part=3/13
+run "zoew-suite 4/13 (ZoeW React ៖ vitest កូដ 2/9)" node tools/audit-tools/zoew-suite-test.js --part=4/13
+run "zoew-suite 5/13 (ZoeW React ៖ vitest កូដ 3/9)" node tools/audit-tools/zoew-suite-test.js --part=5/13
+run "zoew-suite 6/13 (ZoeW React ៖ vitest កូដ 4/9)" node tools/audit-tools/zoew-suite-test.js --part=6/13
+run "zoew-suite 7/13 (ZoeW React ៖ vitest កូដ 5/9)" node tools/audit-tools/zoew-suite-test.js --part=7/13
+run "zoew-suite 8/13 (ZoeW React ៖ vitest កូដ 6/9)" node tools/audit-tools/zoew-suite-test.js --part=8/13
+run "zoew-suite 9/13 (ZoeW React ៖ vitest កូដ 7/9)" node tools/audit-tools/zoew-suite-test.js --part=9/13
+run "zoew-suite 10/13 (ZoeW React ៖ vitest កូដ 8/9)" node tools/audit-tools/zoew-suite-test.js --part=10/13
+run "zoew-suite 11/13 (ZoeW React ៖ vitest កូដ 9/9)" node tools/audit-tools/zoew-suite-test.js --part=11/13
+run "zoew-suite 12/13 (ZoeW React ៖ vitest browser)" node tools/audit-tools/zoew-suite-test.js --part=12/13
+run "zoew-suite 13/13 (ZoeW React ៖ vitest Postgres)" node tools/audit-tools/zoew-suite-test.js --part=13/13
 run "ZTO/native evidence" node tools/audit-tools/zoew/scripts/zto-ci-evidence.mjs
 
 section "== ខ្សែសង្វាក់នាំចូល (zto-import) =="

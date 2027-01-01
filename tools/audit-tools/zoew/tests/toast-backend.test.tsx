@@ -58,20 +58,23 @@ function sourceFiles(dir: string, out: string[] = []) {
 function toastLiterals(source: string, backend = /Firebase/) {
     const out: string[] = [];
     const file = ts.createSourceFile('inventory.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+    const collect = (part: ts.Node) => {
+        if (ts.isTemplateExpression(part)) {
+            const text = part.head.text + part.templateSpans.map(span => '${…}' + span.literal.text).join('');
+            if (backend.test(text)) out.push(text);
+            else for (const span of part.templateSpans) collect(span.expression);
+            return;
+        }
+        if (ts.isStringLiteralLike(part) && backend.test(part.text)) out.push(part.text);
+        ts.forEachChild(part, collect);
+    };
     const visit = (node: ts.Node) => {
         if (ts.isCallExpression(node) && ts.isIdentifier(node.expression)
-            && ['showToast', 'reannounceOrShowToast'].includes(node.expression.text) && node.arguments[0]) {
-            const collect = (part: ts.Node) => {
-                if (ts.isTemplateExpression(part)) {
-                    const text = part.head.text + part.templateSpans.map(span => '${…}' + span.literal.text).join('');
-                    if (backend.test(text)) out.push(text);
-                    else for (const span of part.templateSpans) collect(span.expression);
-                    return;
-                }
-                if (ts.isStringLiteralLike(part) && backend.test(part.text)) out.push(part.text);
-                ts.forEachChild(part, collect);
-            };
-            collect(node.arguments[0]);
+            && ['showToast', 'reannounceOrShowToast'].includes(node.expression.text) && node.arguments[0]) collect(node.arguments[0]);
+        // តារាងពាក្យនៃការបិទ/បើក (`CloseWords`) ៖ `features/close-flow.ts` បង្ហាញវាតាម `showToast(words.…)`
+        if (ts.isFunctionDeclaration(node) && node.type?.getText(file) === 'CloseWords' && node.body) {
+            collect(node.body);
+            return;
         }
         ts.forEachChild(node, visit);
     };
@@ -98,6 +101,7 @@ const literals = Object.values(inventory).flat();
 // ជាន់អប្បបរមារាប់តែសាររបស់ helper ដែលមានអ្នកហៅ (helper ដែលដកចេញ ៖ បញ្ជី `retired` ខាងក្រោម)។
 // កំណត់តាមឯកសារ ដើម្បីកុំឱ្យសារបន្ថែមនៅទីផ្សេងបាំងការបាត់សារដែលនៅប្រើ។
 const minimumByFile: Record<string, number> = {
+    'features/barcode-ops.ts': 3,
     'features/clear-history.ts': 1,
     'features/config.ts': 1,
     'features/entry-ops.ts': 8,
@@ -127,6 +131,12 @@ describe('toast ៖ ឈ្មោះ backend តាម Config សកម្ម', (
             other('Firebase not a toast');
         `)).toEqual(['Firebase saved', 'Firebase failed', 'Firebase direct']);
     });
+    it('inventory covers the word table of a close or reopen, not other tables', () => {
+        expect(toastLiterals([
+            'function words(code: string): CloseWords { return { moved: "x", lateFailed: `Firebase failed ${code}`, saved: (late) => (late ? "Firebase late" : "Firebase saved") }; }',
+            'function other(): Table { return { note: "Firebase unrelated" }; }',
+        ].join('\n'))).toEqual(['Firebase failed ${…}', 'Firebase late', 'Firebase saved']);
+    });
     it('inventory includes interpolated backend messages once without joining words across expressions', () => {
         expect(toastLiterals([
             '// showToast(`Firebase comment ${value}`);',
@@ -146,7 +156,7 @@ describe('toast ៖ ឈ្មោះ backend តាម Config សកម្ម', (
         ]);
     });
     it('ជាន់អប្បបរមាតាមឯកសារ ៖ សារ Firebase ពិតមិនថយក្រោមផលបូកនៃបញ្ជី', () => {
-        expect(minimumTotal).toBe(22);
+        expect(minimumTotal).toBe(25);
         expect(inventoryDeficits(inventory)).toEqual([]);
         expect(literals.length).toBeGreaterThanOrEqual(minimumTotal);
     });

@@ -2,7 +2,7 @@ import { Fragment, useEffect, useRef } from 'react';
 import { uiState } from '../../../core/state';
 import { useStoreFields } from '../../hooks/useStore';
 import { act, onAct } from '../../actions';
-import type { TrashRowModel, TrashTerminalBadge, TrashView } from '../../../features/trash-rows';
+import type { TrashRowModel, TrashTerminalBadge } from '../../../features/trash-rows';
 
 const TRASH_VIEW_FIELDS = ['trashView'] as const;
 
@@ -11,7 +11,7 @@ function TerminalBadges({ badges = [] }: { badges?: TrashTerminalBadge[] }) {
         style={{ padding: '1px 6px', borderRadius: 4, fontSize: 'calc(9 * var(--fs-unit))', fontWeight: 700, whiteSpace: 'nowrap' }}>{badge.label}</span>);
 }
 
-function RowActions({ id, restoreBlock, restoreExplain, restoreHalf, busy }: { id: string; restoreBlock: string; restoreExplain?: string; restoreHalf: boolean; busy: boolean }) {
+function RowActions({ id, restoreBlock, restoreExplain, restoreHalf, busy }: { id: string; restoreBlock: string; restoreExplain?: string | undefined; restoreHalf: boolean; busy: boolean }) {
     return (
         <div className="trash-row-actions">
             {busy ? <button className="btn-sm trash-restore-btn" title="កំពុងដំណើរការ" disabled>⏳</button> : restoreBlock
@@ -56,7 +56,7 @@ function GroupRow({ row }: { row: TrashRowModel }) {
 }
 
 export function TrashTableBody() {
-    const view = useStoreFields(uiState, TRASH_VIEW_FIELDS).trashView as TrashView | null;
+    const view = useStoreFields(uiState, TRASH_VIEW_FIELDS).trashView;
     if (!view) return null;
 
     if (view.empty !== null) {

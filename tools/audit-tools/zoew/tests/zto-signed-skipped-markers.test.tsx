@@ -20,8 +20,6 @@ import { clearZtoPickupStatusStore, runZtoStatusSweep, ztoAbandonCleanupIsHeld }
 
 const h = vi.hoisted(() => ({ calls: [] as any[] }));
 vi.mock('../../../../ZoeW/src/features/barcode-ops', () => ({
-    openViewListModal: () => {},
-    removeSingleBarcode: async () => 'failed',
     toggleIndividualBarcodeClose: async () => false,
     openEditBarcodePriceModal: () => {},
     closeEditBarcodeModal: () => {},
@@ -34,6 +32,7 @@ vi.mock('../../../../ZoeW/src/features/barcode-ops', () => ({
         return true;
     }
 }));
+vi.mock('../../../../ZoeW/src/features/barcode-remove', async (original) => ({ ...(await original<any>()), openViewListModal: () => {}, removeSingleBarcode: async () => 'failed' }));
 
 const NOW = Date.UTC(2026, 9, 6, 3, 0, 0);
 const DAY = 24 * 60 * 60 * 1000;

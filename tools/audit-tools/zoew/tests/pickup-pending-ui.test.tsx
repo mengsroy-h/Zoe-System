@@ -10,8 +10,8 @@ import { setupConnectionRecovery } from '../../../../ZoeW/src/services/connectio
 import { mount, step, unmount } from './native/react-harness';
 
 const lab = vi.hoisted(() => ({ summary: { total: 0, held: 0, reasons: [] as string[] }, reads: 0, realSummary: false }));
-vi.mock('../../../../ZoeW/src/domain/pickup', async (importOriginal) => {
-    const actual = await importOriginal<typeof import('../../../../ZoeW/src/domain/pickup')>();
+vi.mock('../../../../ZoeW/src/domain/pickup-journal', async (importOriginal) => {
+    const actual = await importOriginal<typeof import('../../../../ZoeW/src/domain/pickup-journal')>();
     return { ...actual, pickupPendingSummary: () => {
         lab.reads++;
         return lab.realSummary ? actual.pickupPendingSummary() : lab.summary;

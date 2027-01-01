@@ -16,7 +16,7 @@ import { ledgerMonthTrimmed } from './ledger';
 import type { LedgerDeductionRecord, PickupContext } from './statistics';
 import { transactionOutcomeUnknown } from '../services/tx-outcome';
 import { getManualZtoTrashMode } from '../services/lookup-mode';
-import { pickupContextIsCurrent } from './pickup';
+import { pickupContextIsCurrent } from './pickup-day';
 import { trashSlotSharesClaim, cleanupTrashLifecycleMatches, cleanupPartialTrashId, cleanupTrashCodes, cleanupScanDateOf, cleanupDropsMirror } from './cleanup-row';
 
 export async function restoreClaimedItemToScanHistory(id: string, claimedWhole: DeletedParcelRow | null, claimedPartial: DeletedParcelRow | null) {
@@ -138,9 +138,10 @@ export async function cleanupCollectedRestoreProven(trashItem: CleanupTrash | nu
         if (!expected.length || generation === 0 && expected.some(barcode => !Number.isSafeInteger(barcode.createdAt) || (barcode.createdAt ?? 0) <= 0) || !expected.every(barcode => {
             const matches = actual.filter(candidate => candidate?.code === barcode?.code);
             const holders = Object.values(history as Record<string, CleanupRow>).flatMap((item) => barcodeEntriesOf(item?.barcodes).map(({ barcode }) => barcode)).filter(candidate => candidate?.code === barcode?.code);
-            return holders.length === 1 && matches.length === 1 && (matches[0].createdAt ?? 0) === (barcode.createdAt ?? 0)
-                && (matches[0].scanIntent ?? null) === (barcode.scanIntent ?? null)
-                && matches[0].isDeducted !== true && !['trashClaim', 'trashClaimAt'].some(key => Object.prototype.hasOwnProperty.call(matches[0], key));
+            const [match] = matches;
+            return holders.length === 1 && matches.length === 1 && !!match && (match.createdAt ?? 0) === (barcode.createdAt ?? 0)
+                && (match.scanIntent ?? null) === (barcode.scanIntent ?? null)
+                && match.isDeducted !== true && !['trashClaim', 'trashClaimAt'].some(key => Object.prototype.hasOwnProperty.call(match, key));
         })) return false;
         if (entry && (entry.stage === CLEANUP_STAGE_FLIP || entry.stage === CLEANUP_STAGE_LEDGER || generation === 0 && entry.revenue)) {
             const day = trashItem.scanDate, month = typeof day === 'string' ? day.substring(0, 7) : '';
@@ -191,7 +192,7 @@ export async function prepareCleanupTrashGeneration(trashItem: CleanupTrash, ope
     } catch (error) { return false; }
 }
 
-export async function claimCleanupTrashSlot(trashItem: CleanupTrash, moved?: boolean, operation?: CleanupOperation | null, owner: CleanupOwner = captureTrashGenerationOwner()) {
+export async function claimCleanupTrashSlot(trashItem: CleanupTrash, _moved?: boolean, _operation?: CleanupOperation | null, owner: CleanupOwner = captureTrashGenerationOwner()) {
     const admission = owner ? await cleanupTrashSlotAdmission(trashItem, owner) : 'held';
     if (admission === 'unreadable') throw Object.assign(new Error('TRASH_SLOT_UNREADABLE'), { trashNotSent: true });
     if (!owner || admission !== 'ok') throw Object.assign(new Error('TRASH_GENERATION_HOLD'), { noRetry: true, trashNotSent: true });

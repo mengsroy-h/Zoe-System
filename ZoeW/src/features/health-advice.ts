@@ -1,4 +1,6 @@
-import type { HealthRow } from './health-rows';export interface HealthAdvice { level: string; title: string; steps: string[]; healed: string[] }
+import type { HealthRow } from './health-rows';
+
+export interface HealthAdvice { level: 'ok' | 'warn' | 'bad' | 'info'; title: string; steps: string[]; healed: string[] }
 
 export const HEALTH_ADVICE_MAX_STEPS = 3;
 
@@ -108,10 +110,10 @@ export function buildHealthAdvice(rows: HealthRow[]): HealthAdvice {
     const kinds = list.map(rowKind);
     const healed: string[] = [];
     const suppressed = new Set();
-    const networkDown = kinds.indexOf('network') !== -1 && list[kinds.indexOf('network')].state === 'bad';
-    const databaseDown = kinds.indexOf('database') !== -1 && list[kinds.indexOf('database')].state === 'bad';
+    const networkDown = list[kinds.indexOf('network')]?.state === 'bad';
+    const databaseDown = list[kinds.indexOf('database')]?.state === 'bad';
     list.forEach((row, i) => {
-        const kind = kinds[i];
+        const kind = kinds[i] ?? '';
         if (networkDown && healedByNetwork(row, kind)) suppressed.add(i);
         else if (databaseDown && kind !== 'database' && HEALED_BY_DATABASE.indexOf(kind) !== -1) suppressed.add(i);
         if (suppressed.has(i)) healed.push(row.label);
@@ -120,8 +122,9 @@ export function buildHealthAdvice(rows: HealthRow[]): HealthAdvice {
         .filter((entry) => !suppressed.has(entry.i))
         .sort((a, b) => a.weight - b.weight || a.i - b.i);
     const steps = [];
-    for (let k = 0; k < ranked.length && steps.length < HEALTH_ADVICE_MAX_STEPS; k++) {
-        const text = stepFor(ranked[k].row);
+    for (const { row } of ranked) {
+        if (steps.length >= HEALTH_ADVICE_MAX_STEPS) break;
+        const text = stepFor(row);
         if (text && steps.indexOf(text) === -1) steps.push(text);
     }
     const bad = ranked.filter((entry) => entry.row.state === 'bad').length;
@@ -129,7 +132,7 @@ export function buildHealthAdvice(rows: HealthRow[]): HealthAdvice {
     const title = level === 'ok'
         ? 'ផ្នែកដែលបានវាស់ដំណើរការធម្មតា — សូមមើលព័ត៌មានបន្ថែមក្នុងជួរនីមួយៗ'
         : level === 'bad'
-            ? 'មូលហេតុចម្បង ៖ ' + String(ranked[0].row.label) + (ranked.length > 1 ? ' · ធ្វើតាមលំដាប់ខាងក្រោម' : '')
+            ? 'មូលហេតុចម្បង ៖ ' + String(ranked[0]?.row.label) + (ranked.length > 1 ? ' · ធ្វើតាមលំដាប់ខាងក្រោម' : '')
             : 'មាន ' + ranked.length + ' ចំណុចគួរពិនិត្យ — ធ្វើតាមលំដាប់ខាងក្រោម';
     return { level, title, steps, healed };
 }

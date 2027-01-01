@@ -1,6 +1,8 @@
 import { rowOperationActive } from '../services/row-operation-lock';
 import { PALM_KEY_REFUSED_TEXT, endpoint, failureMessage, headersFor, palmKeyRefused, palmSignConfigKey, recordPalmSignResult, requestPalmSignWithConfirmation } from '../services/palm-sign-transport';
-import { canQueuePalmSign, palmSignOutboxState, persistPalmSignJob } from './palm-sign-outbox';
+import { canQueuePalmSign } from './palm-sign-context';
+import { palmSignOutboxState } from './palm-sign-queue-view';
+import { persistPalmSignJob } from './palm-sign-runner';
 import { capturePalmSignPhoto } from '../services/palm-sign-camera';
 import { dataState, firebaseState, securityState } from '../core/state';
 import { palmSignState, type PalmSignResult, type PalmSignConfirmation } from '../core/palm-sign-state';
@@ -10,9 +12,9 @@ import { appLocalStore, safeStoreGet } from '../core/storage';
 import { barcodeSignIdentity, itemHasRestoreMarkers } from '../domain/barcode';
 import { itemHasLiveTrashClaim } from '../domain/trash-claim';
 import { getServerNow } from '../core/clock';
-import { isPinFlowPending } from './config';
-import { requestPinBeforeConfig, resumeInSameSession } from './pin';
-import { noteZtoPalmSessionRejected, refreshZtoPalmSession } from './zto-palm-login';
+import { isPinFlowPending, resumeInSameSession } from './pin-flow';
+import { requestPinBeforeConfig } from './pin';
+import { noteZtoPalmSessionRejected, refreshZtoPalmSession } from './zto-palm-session';
 import { barcodeSignedInZto } from './zto-final-marks';
 import { fetchWithTimeout } from '../services/network';
 import { playBeep, primeBeep } from '../services/history-write';
@@ -24,6 +26,7 @@ import { lookupApiIsPalm, getLookupApiConfig } from '../services/lookup-mode';
 import type { ParcelBarcode, ParcelRow } from '../domain/parcel';
 import type { LookupConfig, MaybeLookupConfig } from '../services/lookup-types';
 import { must, fieldsOf, failureOf } from '../core/check';
+import { roundMoney } from '../core/money';
 
 const pendingPalmSignPhotos = new Map<string, { current: () => boolean }>();
 
@@ -49,7 +52,7 @@ async function runPool<T>(items: T[], limit: number, work: (item: T) => Promise<
     const lane = async () => {
         while (!stopped && next < items.length) {
             const item = items[next++];
-            if (await work(item) === false) stopped = true;
+            if (item !== undefined && await work(item) === false) stopped = true;
         }
     };
     await Promise.all(Array.from({ length: Math.min(limit, items.length) }, lane));
@@ -79,7 +82,7 @@ export function palmSignScannedMoney() {
         dod += Number(barcode?.dod) || 0;
     }
     const rate = Number(dataState.exchangeRateRiel) || 0;
-    const usd = Math.round((cod + dod) * 100) / 100;
+    const usd = roundMoney(cod + dod);
     const riel = Math.round(usd * rate);
     return { count, usd, riel };
 }
@@ -308,7 +311,7 @@ function operation() {
     const pin = signPin();
     const generation = palmSignState.generation;
     const itemOf = { ...palmSignState.itemOf };
-    const itemFor = (code: string) => Object.prototype.hasOwnProperty.call(itemOf, code) ? itemOf[code] : '';
+    const itemFor = (code: string) => (Object.prototype.hasOwnProperty.call(itemOf, code) ? itemOf[code] : undefined) ?? '';
     const signature = palmSignConfigKey(cfg);
     const current = () => generation === palmSignState.generation && shopScope() === shop && auth === firebaseState.authGeneration
         && firebaseState.db === signDatabase && signPin() === pin && modalIsOpen('ztoPalmSignModal')
@@ -511,7 +514,7 @@ async function sendPalmSign(codes: string[], approval?: PalmSignConfirmation, wa
     palmSignState.busy = true;
     palmSignState.message = 'កំពុងរក្សារូប និងការងារ Sign…';
     try {
-        const jobs = chosen.map((code) => ({ current: currentSignParcel(op, code), input: { code, itemId: op.itemFor(code), photo: palmSignState.photos[code], signMan,
+        const jobs = chosen.map((code) => ({ current: currentSignParcel(op, code), input: { code, itemId: op.itemFor(code), photo: palmSignState.photos[code] ?? '', signMan,
             requestId: palmSignState.requestId, dispatchProof: palmSignProof(code),
             confirmationToken: approval?.code === code ? approval.token : undefined, autoConfirm: true } }));
         await runPool(jobs, PALM_SIGN_SEND_CONCURRENCY, async ({ input: job, current }) => {

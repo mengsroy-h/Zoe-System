@@ -53,7 +53,7 @@ export function addPreconnectHint(origin: string): void {
 
 export interface ScriptSpec {
     url: string;
-    integrity?: string;
+    integrity?: string | undefined;
     onLoad: () => void;
     onError: () => void;
 }

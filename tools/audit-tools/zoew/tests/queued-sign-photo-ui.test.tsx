@@ -3,12 +3,16 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, expect, it, vi } from 'vitest';
 import { PalmSignQueueButton, PalmSignQueueModal } from '../../../../ZoeW/src/app/components/modals/PalmSignQueueModal';
-import { palmSignOutboxState, refreshPalmSignQueue, runPalmSignOutbox, actOnQueuedSign } from '../../../../ZoeW/src/features/palm-sign-outbox';
+import { actOnQueuedSign } from '../../../../ZoeW/src/features/palm-sign-outbox';
+import { palmSignOutboxState, refreshPalmSignQueue } from '../../../../ZoeW/src/features/palm-sign-queue-view';
+import { runPalmSignOutbox } from '../../../../ZoeW/src/features/palm-sign-runner';
 import { exportQueuedSignPhoto } from '../../../../ZoeW/src/features/queued-sign-photo';
 import { securityState, uiState } from '../../../../ZoeW/src/core/state';
-vi.mock('../../../../ZoeW/src/features/palm-sign-outbox', async () => {
+vi.mock('../../../../ZoeW/src/features/palm-sign-outbox', () => ({ actOnQueuedSign: vi.fn() }));
+vi.mock('../../../../ZoeW/src/features/palm-sign-runner', () => ({ runPalmSignOutbox: vi.fn() }));
+vi.mock('../../../../ZoeW/src/features/palm-sign-queue-view', async () => {
     const { createStore } = await import('../../../../ZoeW/src/core/store');
-    return { palmSignOutboxState: createStore('queue-test', { rows: [], recoveryRows: [], message: '' }), refreshPalmSignQueue: vi.fn(), runPalmSignOutbox: vi.fn(), actOnQueuedSign: vi.fn() };
+    return { palmSignOutboxState: createStore('queue-test', { rows: [], recoveryRows: [], message: '' }), refreshPalmSignQueue: vi.fn() };
 });
 vi.mock('../../../../ZoeW/src/features/queued-sign-photo', () => ({ exportQueuedSignPhoto: vi.fn() }));
 vi.mock('../../../../ZoeW/src/ui/modal', () => ({ openModalHelper: vi.fn(), closeModal: vi.fn() }));

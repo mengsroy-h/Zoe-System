@@ -5,6 +5,7 @@ import { formatScanStamp } from '../../../core/timezone';
 import { itemOriginSummary } from '../../../features/barcode-origin';
 import { itemReopenLockedByZto } from '../../../features/zto-final-marks';
 import { fieldsOf } from '../../../core/check';
+import { roundMoney } from '../../../core/money';
 
 export interface HistoryRowModel {
     operationBusy: boolean;
@@ -40,9 +41,10 @@ export function buildHistoryRowModel(item: ParcelRow, rowNum: number, isOld: boo
 
     const barcodes = Array.isArray(item.barcodes) ? item.barcodes : [];
     const uniqueLockers = [...new Set(barcodes.map((b) => b.locker || 'N/A').filter((l) => l && l !== 'N/A'))];
+    const [onlyLocker] = uniqueLockers;
     let lockerLoc: string;
     if (uniqueLockers.length > 1) lockerLoc = `${uniqueLockers.join(', ')} (${uniqueLockers.length} កន្លែង)`;
-    else if (uniqueLockers.length === 1) lockerLoc = uniqueLockers[0];
+    else if (onlyLocker !== undefined) lockerLoc = onlyLocker;
     else lockerLoc = item.locker || 'N/A';
 
     const hasPhone = item.phone !== 'គ្មានលេខ';
@@ -55,14 +57,14 @@ export function buildHistoryRowModel(item: ParcelRow, rowNum: number, isOld: boo
 
 
     const openBarcodes = barcodes.filter((b) => !b.isClosed);
-    const activeCod = Math.round(openBarcodes.reduce((sum: number, b) => sum + (parseFloat(b.cod) || 0), 0) * 100) / 100;
-    const activeDod = Math.round(openBarcodes.reduce((sum: number, b) => sum + (parseFloat(b.dod) || 0), 0) * 100) / 100;
+    const activeCod = roundMoney(openBarcodes.reduce((sum: number, b) => sum + (parseFloat(b.cod) || 0), 0));
+    const activeDod = roundMoney(openBarcodes.reduce((sum: number, b) => sum + (parseFloat(b.dod) || 0), 0));
     const activeCount = openBarcodes.length;
 
     const origin = itemOriginSummary(item);
     const codRiel = Math.round(activeCod * dataState.exchangeRateRiel);
     const dodRiel = Math.round(activeDod * dataState.exchangeRateRiel);
-    const sum = Math.round((activeCod + activeDod) * 100) / 100;
+    const sum = roundMoney(activeCod + activeDod);
 
     return {
         id: item.id as string,

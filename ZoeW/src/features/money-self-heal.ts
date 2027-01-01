@@ -18,7 +18,7 @@ import type { TrashConsumption } from '../domain/trash-generation';
 import type { LiveBackend } from '../services/backend-types';
 import { dailyScopeLoaded } from '../services/daily-window';
 import { forgetRestoredNotes, goneNotesOf } from '../services/day-count-note';
-import { anyDbListenerViewIsStale } from '../services/db-listeners';
+import { anyDbListenerViewIsStale } from '../services/listener-health';
 import { dbOp } from '../services/network';
 import { readRestoreServerNode } from '../services/server-node';
 import { txSameValue } from '../services/tx-outcome';
@@ -103,8 +103,10 @@ function dueGaps(gaps: ReadonlyMap<string, LedgerDelta>, scope: string, now: num
     });
 }
 
+const liveBackend = () => firebaseState as typeof firebaseState & LiveBackend;
+
 async function commitTotals(path: string, expected: LedgerBucketView | null, recordOf: (value: unknown) => LedgerBucketView | null, place: (value: unknown, record: LedgerBucketView) => unknown, totals: LedgerDelta, note: boolean): Promise<boolean> {
-    const { fb: sdk, db } = firebaseState as typeof firebaseState & LiveBackend;
+    const { fb: sdk, db } = liveBackend();
     const token = 'op_f' + crypto.randomUUID().replace(/-/g, ''), healedAt = getServerNow();
     const updater = Object.assign((value: unknown) => {
         const record = recordOf(value);
@@ -121,7 +123,7 @@ async function commitTotals(path: string, expected: LedgerBucketView | null, rec
 const listOf = <T extends object>(rows: Record<string, T> | null | undefined): T[] => Object.entries(rows || {}).map(([id, row]) => ({ ...row, id }));
 
 async function scansOf(book: MoneyBook | undefined, keys: Record<string, unknown> | null, current: () => boolean): Promise<MoneyScan[]> {
-    const { fb: sdk, db } = firebaseState as typeof firebaseState & LiveBackend;
+    const { fb: sdk, db } = liveBackend();
     const claimed = (book?.parcels || []).flatMap((parcel) => {
         const { intent } = fieldsOf(keys?.[barcodeRegistryKey(parcel.code)]);
         return typeof intent === 'string' && !parcel.landed ? [{ parcel, intent }] : [];
@@ -135,7 +137,7 @@ async function scansOf(book: MoneyBook | undefined, keys: Record<string, unknown
 }
 
 async function proveDay(day: string, current: () => boolean) {
-    const { fb: sdk, db } = firebaseState as typeof firebaseState & LiveBackend;
+    const { fb: sdk, db } = liveBackend();
     if (goneNotesOf(day).length && !await forgetRestoredNotes(day)) return null;
     const before = await readRestoreServerNode<LedgerBucketView>(sdk, db, `${DAILY}/${day}`);
     const history = listOf(await readRestoreServerNode<Record<string, ParcelRow>>(sdk, db, HISTORY)), trash = listOf(await readRestoreServerNode<Record<string, DeletedParcelRow>>(sdk, db, TRASH));
@@ -193,7 +195,7 @@ async function healDay(day: string, seen: LedgerDelta, scope: string, current: (
 }
 
 async function healMonth(month: string, seen: LedgerDelta | null, current: () => boolean): Promise<Verdict> {
-    const { fb: sdk, db } = firebaseState as typeof firebaseState & LiveBackend;
+    const { fb: sdk, db } = liveBackend();
     const months = await readRestoreServerNode<LedgerMap>(sdk, db, MONTHLY);
     const days = await readRestoreServerNode<MoneyDays>(sdk, db, DAILY);
     const record = months?.[month];

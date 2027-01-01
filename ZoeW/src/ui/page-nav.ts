@@ -9,11 +9,12 @@ import { warmZtoLookupProxyNow } from '../features/lookup-api';
 import { hidePhoneSuggestions } from '../features/phone-suggest';
 import { setEntryScanMode } from '../features/scan-remove';
 import { markNotifyFeedSeen, markNotifyRemovedSeen } from '../features/notifications';
-import { refreshZtoListSyncUi } from '../features/zto-list-sync';
-import { refreshZtoAutoCloseUi } from '../features/zto-status';
 import { showAppChrome } from './chrome-autohide';
+import { refreshZtoAutoCloseUi, refreshZtoListSyncUi } from '../features/zto-switches';
 
-export function switchAppPage(page?) {
+export { closeSideDrawer, drawerAction, isSideDrawerOpen } from './drawer-state';
+
+export function switchAppPage(page?: string) {
     const target = page === 'entry' ? 'entry' : 'data';
     uiState.currentAppPage = target;
 
@@ -45,22 +46,4 @@ export function openSideDrawer() {
     }
     uiState.notifyDrawerOpen = false;
     uiState.drawerOpen = true;
-}
-
-export function closeSideDrawer() {
-    if (uiState.notifyDrawerOpen) {
-        markNotifyFeedSeen();
-        markNotifyRemovedSeen();
-    }
-    uiState.drawerOpen = false;
-    uiState.notifyDrawerOpen = false;
-}
-
-export function isSideDrawerOpen() {
-    return uiState.drawerOpen || uiState.notifyDrawerOpen;
-}
-
-export function drawerAction(fn) {
-    closeSideDrawer();
-    if (typeof fn === 'function') fn();
 }

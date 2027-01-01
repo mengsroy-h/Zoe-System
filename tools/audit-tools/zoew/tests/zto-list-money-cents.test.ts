@@ -42,6 +42,13 @@ describe('A557 ៖ COD/DOD ពីបញ្ជី ZTO បង្គត់ជាស
         }
     });
 
+    it('គោលការណ៍បង្គត់តែមួយ (A1097) ៖ ពាក់កណ្តាលសេនឡើង ដូច `round(numeric, 2)` របស់ PostgreSQL', () => {
+        for (const [input, cents] of [[1.005, 1.01], [1.015, 1.02], [2.675, 2.68], [10.075, 10.08], ['1.005', 1.01]] as const) {
+            const row = ztoListRowOf(raw('ZTM0000004', input, input), pickupBarcodeKey('ZTM0000004'));
+            expect([row.cod, row.dod], String(input)).toEqual([cents, cents]);
+        }
+    });
+
     it('ទិសផ្ទុយ ៖ តម្លៃជាសេនរួច មិនប្រែ (គ្មានការបង្គត់ទ្វេ · គ្មានកំហុសអណ្តែត)', () => {
         for (const value of [0, 0.01, 0.1, 0.29, 1.01, 1.25, 2.68, 19.99, 100000, 0.3]) {
             const row = ztoListRowOf(raw('ZTM0000002', value, value), pickupBarcodeKey('ZTM0000002'));

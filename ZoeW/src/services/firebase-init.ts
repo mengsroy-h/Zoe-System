@@ -167,7 +167,7 @@ export async function initFirebase() {
         firebaseState.fb = nextFb;
         if (typeof nextFb.setConnectionFlowReporter === 'function') nextFb.setConnectionFlowReporter(noteWriteRecovery);
 
-        const firebaseApp = firebaseState.fb.getApps().length ? firebaseState.fb.getApps()[0] : firebaseState.fb.initializeApp(firebaseState.firebaseConfig as BackendConfig);
+        const firebaseApp = firebaseState.fb.getApps()[0] ?? firebaseState.fb.initializeApp(firebaseState.firebaseConfig as BackendConfig);
         firebaseState.auth = firebaseState.fb.getAuth(firebaseApp);
         firebaseState.db = firebaseState.fb.getDatabase(firebaseApp);
 

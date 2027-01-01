@@ -1,16 +1,19 @@
 import { firebaseState, ztoState } from '../core/state';
 import { captureClockOperation, getServerClockBounds, getServerNow } from '../core/clock';
 import { elapsedSince } from '../core/elapsed';
+import type { CaughtFailure } from './backend-types';
 
 export const ZTO_SHOP_SWEEP_PATH = 'zoew_settings/zto_signed_sweep';
 export const ZTO_SHOP_SWEEP_MARK_GAP_MS = 5 * 60 * 1000;
 export const ZTO_SHOP_SWEEP_ACTIVE_MS = 60 * 60 * 1000;
 
-function ztoShopSweepStamp(v) {
+type SweepMarkWire = { activeAt?: unknown; completeAt?: unknown } | null | undefined;
+
+function ztoShopSweepStamp(v: unknown): number {
     return typeof v === 'number' && isFinite(v) && v > 0 ? v : 0;
 }
 
-function ztoShopSweepSaneStamp(v) {
+function ztoShopSweepSaneStamp(v: unknown): number {
     const at = ztoShopSweepStamp(v);
     const bounds = getServerClockBounds();
     return at && (!bounds || at <= bounds.upperMs + ZTO_SHOP_SWEEP_MARK_GAP_MS) ? at : 0;
@@ -24,7 +27,7 @@ export function resetZtoShopSweep() {
     ztoState.ztoShopSweepWrote = { activeAt: 0, completeAt: 0 };
 }
 
-export function noteZtoShopSweep(val) {
+export function noteZtoShopSweep(val: SweepMarkWire) {
     const prev = ztoState.ztoShopSweep;
     const completeAt = ztoShopSweepSaneStamp(val && val.completeAt);
     ztoState.ztoShopSweep = {
@@ -36,12 +39,12 @@ export function noteZtoShopSweep(val) {
     };
 }
 
-export function noteZtoShopSweepError(err) {
+export function noteZtoShopSweepError(err: CaughtFailure) {
     const denied = /permission[_ ]denied/i.test(String((err && (err.code || err.message)) || err));
     ztoState.ztoShopSweep = { state: denied ? 'denied' : 'failed', activeAt: 0, completeAt: 0, advancedAt: 0, failedAt: Date.now() };
 }
 
-export function attachZtoShopSweepListener(listenerGeneration, keepState?) {
+export function attachZtoShopSweepListener(listenerGeneration: number, keepState?: boolean) {
     const sdk = firebaseState.fb;
     const markRef = firebaseState.dbRefZtoSignedSweep;
     if (!sdk || !markRef || typeof sdk.onValue !== 'function') return false;
@@ -68,7 +71,7 @@ export function retryZtoShopSweepListener() {
     return attachZtoShopSweepListener(firebaseState.dbListenerGeneration, true);
 }
 
-export function ztoShopSweepHolds(ripeAt) {
+export function ztoShopSweepHolds(ripeAt: unknown): boolean {
     const shop = ztoState.ztoShopSweep;
     if (shop.state === 'pending' || shop.state === 'failed') return true;
     if (shop.state !== 'ok' || !shop.activeAt) return false;
@@ -77,7 +80,7 @@ export function ztoShopSweepHolds(ripeAt) {
     return typeof ripeAt === 'number' && isFinite(ripeAt);
 }
 
-export function markZtoShopSweep(completeAt) {
+export function markZtoShopSweep(completeAt: number) {
     const sdk = firebaseState.fb;
     const markRef = firebaseState.dbRefZtoSignedSweep;
     if (!sdk || !markRef || typeof sdk.update !== 'function') return false;
@@ -94,7 +97,7 @@ export function markZtoShopSweep(completeAt) {
     const wrote = ztoState.ztoShopSweepWrote;
     const lastActive = Math.max(ztoState.ztoShopSweep.activeAt, wrote.activeAt);
     const lastComplete = Math.max(ztoState.ztoShopSweep.completeAt, wrote.completeAt);
-    const patch: any = {};
+    const patch: { activeAt?: number; completeAt?: number } = {};
     if (ztoShopSweepStamp(completeAt) && completeAt - lastComplete >= ZTO_SHOP_SWEEP_MARK_GAP_MS) patch.completeAt = completeAt;
     if (patch.completeAt || !lastActive || now - lastActive >= ZTO_SHOP_SWEEP_MARK_GAP_MS) patch.activeAt = now;
     if (!patch.activeAt) return false;

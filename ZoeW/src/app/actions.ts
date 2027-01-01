@@ -4,7 +4,7 @@ import { sessionUserActionAllowed } from '../core/session-verification';
 import { WRITE_ACTIONS, writeLocked } from '../services/write-lock';
 
 export interface ActOptions {
-    args?: unknown[];
+    args?: unknown[] | undefined;
     evt?: boolean;
     self?: boolean;
 }

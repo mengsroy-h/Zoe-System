@@ -10,7 +10,7 @@ const ID = 'id_journal_race';
 const HISTORY = 'zoew_scan_history_cod_dod/' + ID;
 const TRASH = 'zoew_recently_deleted_cod_dod/';
 const clone = <T>(value: T): T => value === undefined ? value : JSON.parse(JSON.stringify(value));
-const flush = async () => { for (let i = 0; i < 80; i++) await Promise.resolve(); };
+const flush = async () => { for (let i = 0; i < 160; i++) await Promise.resolve(); };
 const rows = new Map<string, any>();
 const snapshot = (value: any) => ({ val: () => clone(value), exists: () => value !== null });
 let hook: ((path: string, result: any) => Promise<any> | undefined) | null;

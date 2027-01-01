@@ -30,7 +30,7 @@ variable named in those `process.env.X || '/opt/pw-browsers…'` defaults to an 
 tree · `@embedded-postgres/linux-x64` has no Windows build ➜ real-Postgres Supabase guards SKIP there.
 Ordinary owned RTDB scopes require Linux/WSL with readable `/proc` process/listener metadata; use WSL for this path,
 not a prestarted native-Windows server. A system proxy that swallows `127.0.0.1` makes every browser checker time out on `page.goto` ➜ launch Chrome with `--no-proxy-server` (a `NODE_OPTIONS=--require` preload that adds it to `chromium.launch`; nothing in the repo changes) ⛔ a local SKIP is never evidence; the CI jobs are (code 4 · browser 3 · postgres 1 on GitHub public, 2 · 2 · 1 on 2-CPU runners).
-- Real-browser and real-Postgres tests run in their own CI jobs. The group comes from the source, never a hand list: `runall_group()` for checkers (`createPgHarness` ➜ postgres · `chromium.launch(` ➜ browser · else code; the import runner by its `--provider`: `native` ➜ code, since its receipts must reach the disk within 3 s and real Postgres on the same disk starves them), `zoew/test-kinds.mjs` for Vitest files ⛔ a new test of either kind needs no registration; the three groups together must equal the full list (`runall-runner-test.js` · `test-kinds.test.ts`) · Vitest shards are filled by measured seconds, slowest file first (`zoew/shard-sequencer.mjs`): a new test file slower than 10 s adds its seconds there, or splits; a shard over 240 s is red.
+- Real-browser and real-Postgres tests run in their own CI jobs. The group comes from the source, never a hand list: `runall_group()` for checkers (`createPgHarness` ➜ postgres · `chromium.launch(` ➜ browser · else code; the import runner by its `--provider`: `native` ➜ code, since its receipts must reach the disk within 3 s and real Postgres on the same disk starves them), `zoew/test-kinds.mjs` for Vitest files ⛔ a new test of either kind needs no registration; the three groups together must equal the full list (`runall-runner-test.js` · `test-kinds.test.ts`) · Vitest shards are filled by measured seconds, slowest file first (`zoew/shard-sequencer.mjs`): a new test file slower than 10 s adds its seconds to `zoew/slow-seconds.json`, or splits; `zoew-suite-test.js` is red for an unlisted code file over 60 s (the browser and Postgres groups have no shards) and for a part over 240 s ⛔ never raise that ceiling.
 
 - `zoew-suite` owns its worker/browser budget and runs in the exclusive scheduler lane. Keep its per-step and outer deadlines; child processes must not compete with sibling checkers. Derive automatic test-worker limits explicitly from available CPU affinity and readable cgroup quota rather than silently delegating that policy to Vitest; invalid limits must fail before spawning. Run it on a POSIX host (Linux/WSL for CI), not native Windows/Git Bash: each npm step owns a process group, and cleanup must finish before another checker starts. Linux cleanup requires readable `/proc` process metadata; an unverified cleanup must fail closed.
   A failed Vitest run names each failed test from the JSON report with its own diff; stderr printed by passing tests never enters a FAIL message.
@@ -172,7 +172,8 @@ Allowlists (`ACCEPTED` / `EXPECTED_DIVERGENT` / `IGNORE`) need a written reason 
 - ⛔ Depth parameters default to at least the depth measured as necessary.
 - ⛔ Ceiling assertions use the real ceiling (`cap + N`).
 - ⛔ Fuzz floors derive from `RUNS` with a reserved share per state (never a fixed number).
-- ⛔ Seeded dates come from `shopDayKey()` (`browser-clock-fixture.cjs`), never the host calendar: a UTC machine sits one shop day behind every night. Money invariants
+- ⛔ Seeded dates come from `shopDayKey()` (`browser-clock-fixture.cjs`), never the host calendar: a UTC machine sits one shop day behind every night. A fixture that moves a pickup back in time goes through `agedPickupRow()`
+  (`money-multidevice-core.js`): a pickup day before its scan day cannot exist in the app, and turns the money matrices red only between midnight and 03:00 shop time. Money invariants
   cover every day that holds parcels or a ledger, and each month ledger equals the sum of its days (simulated devices write both); a rotating fuzz state counts as visited only once its write landed.
   Fuzzed scans and price edits type a non-zero DOD that differs from COD, and the stored row must equal what was typed (an invariant derived from rows misses a value lost in both row and ledger) ➜ `money-checker-truthfulness-test`.
 - ⛔ Sign-queue tests wait through `zoew/tests/helpers/sign-outbox-idle.ts`: neither an awaited `runPalmSignOutbox()` (it may return the previous run)
@@ -211,7 +212,7 @@ Allowlists (`ACCEPTED` / `EXPECTED_DIVERGENT` / `IGNORE`) need a written reason 
 - Clear `tr.dataset.sig` before measuring `renderHistory` performance.
 - Cleanup fuzz ages stamps per barcode.
 - ⛔ **A sandbox that lacks a real app name stops the measured code halfway while the checker stays green** (the app swallows the
-  `ReferenceError`). `missing-name-guard.cjs` turns every such name into a FAIL in `run-all`; give the sandbox the real declaration
+  `ReferenceError`). `missing-name-guard.cjs` turns every such name into a FAIL in `run-all` (⛔ its watcher thread never exits by itself after `session.disconnect()`: Node then aborts with exit 134 now and then); give the sandbox the real declaration
   (`completeSandbox()` in `app-sandbox.cjs`) and the real browser object (`location` · response `headers` · `crypto.randomUUID`), never an empty
   stub that only silences it.
 - **Random working days** (`zoew/tests/helpers/random-days.ts`): several phones · both backends · cut network · killed app. The judge re-adds money,
@@ -230,8 +231,8 @@ Allowlists (`ACCEPTED` / `EXPECTED_DIVERGENT` / `IGNORE`) need a written reason 
   timer tick, not a painted frame ➜ frame-by-frame motion is measured per real frame (`document.timeline.currentTime`, the clock
   that drives Web Animations: samples of one frame merge · steps only between frames ≤ 20ms apart) ⛔ never on the rAF timestamp
   (under load two ticks land in one frame ➜ a 0 step, then a double step).
-- A frozen runner can swallow a whole glide between two frames: a step taken across a gap of half the glide or more cannot tell a slide
-  from a jump ➜ record that dialog again (≤ 3 tries, then judge) ⛔ never pass on it; a real jump lands inside one short gap and is
+- A frozen runner can swallow a whole glide between two frames: a step taken across a gap of half the **visible** glide or more
+  (the time the card is over 1px from both ends: shorter for a short path) cannot tell a slide from a jump ➜ record that dialog again (≤ 3 tries, then judge) ⛔ never pass on it; a real jump lands inside one short gap and is
   judged at once ➜ `modal-keyboard-device-test`.
 - React commits a dialog in a microtask ➜ a fuzz op or checker that reads the dialog right after opening it finds nothing and becomes a silent no-op ➜ wait for the commit (`commitNow()` + a bounded poll) and floor on real effects (saved · landed), never on «the op was picked» · a list or dialog the previous op leaves open makes the App ignore the next scan ➜ close it as staff would, then require opened = picked.
 - A test proxy that cuts a server reply records the request ids (`r`) it targets and cuts only their reply ⛔ never the first

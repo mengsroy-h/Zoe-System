@@ -1,8 +1,9 @@
-import { originLabel } from '../../../features/barcode-origin';
-import { ZTO_LIST_PREVIEW_ROWS, ztoListSkipText, ztoListTrashLabel } from '../../../features/zto-list-sync';
+import { originLabel } from '../../../features/known-origin';
+import { ZTO_LIST_PREVIEW_ROWS, ztoListSkipText, ztoListTrashLabel } from '../../../features/zto-list-model';
+import type { ZtoListRow } from '../../../features/zto-list-model';
 import type { ZtoListGroup } from './ZtoListSyncBody';
 
-export function ztoListGroupModel(title: string, rows: any[], tone: string): ZtoListGroup {
+export function ztoListGroupModel(title: string, rows: ZtoListRow[], tone: string): ZtoListGroup {
     const shown = rows.slice(0, ZTO_LIST_PREVIEW_ROWS);
     return {
         title: title + ' (' + rows.length + ')',
@@ -28,7 +29,7 @@ export function ztoListGroupModel(title: string, rows: any[], tone: string): Zto
                     row.removeInZoew === true ? '🗑️ បើកក្នុង ZoeW ➜ ធុងសំរាម «' + ztoListTrashLabel(row) + '» (ដកលុយ និងចំនួនកញ្ចប់)' : '',
                     row.removeHeld === 'switch' ? '📌 បើកក្នុង ZoeW · «បិទតាម ZTO ស្វ័យប្រវត្តិ» បិទ ➜ មិនដក' : '',
                     row.removeHeld === 'signed' ? '📌 បើកក្នុង ZoeW · អានបញ្ជីចុះហត្ថលេខាមិនគ្រប់ ➜ មិនទាន់ដក (ទាញម្តងទៀត)' : '',
-                    ztoListSkipText(row.skip)].filter(Boolean)
+                    ztoListSkipText(row.skip) || ''].filter(Boolean)
             };
         })
     };

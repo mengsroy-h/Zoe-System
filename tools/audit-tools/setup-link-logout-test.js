@@ -140,7 +140,7 @@ for (const app of ['ZoeW']) {
             const decl = (src.match(new RegExp('^ *let ' + n + ' = .*$', 'm')) || [])[0];
             if (decl) vm.runInContext(decl, ctx);
         });
-        ['setSheetImportMsg', 'showSheetImportPart', 'clearSheetImportSession'].forEach((n) => {
+        ['setSheetImportMsg', 'showSheetImportPart', 'forgetSheetImportWriterVersion', 'clearSheetImportSession'].forEach((n) => {
             const fn = sliceFn(src, n);
             if (fn) vm.runInContext(fn, ctx);
         });

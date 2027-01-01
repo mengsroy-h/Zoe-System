@@ -1,4 +1,5 @@
 import type { PriceOperationMarker } from './parcel';
+import { roundMoney } from '../core/money';
 
 export type RawPriceMarker = { [Field in keyof PriceOperationMarker]?: unknown } | null | undefined;
 
@@ -8,7 +9,7 @@ export const textBound = (value: unknown, max: number): value is string => typeo
 
 const birthValid = (value: unknown): value is number => Number.isSafeInteger(value) && value >= 0 && value <= 9007199254740990;
 
-const priceValid = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 90071992547409 && Math.round(value * 100) / 100 === value;
+const priceValid = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 90071992547409 && roundMoney(value) === value;
 
 export function priceOperationMarkerValid(marker: RawPriceMarker): marker is PriceOperationMarker {
     if (!marker || typeof marker !== 'object' || Array.isArray(marker)) return false;

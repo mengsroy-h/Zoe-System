@@ -2,7 +2,7 @@
 paths:
   - "ZoeW/src/app/behaviors/**"
   - "ZoeW/src/app/lifecycle/**"
-  - "ZoeW/src/ui/{chrome-autohide,page-nav,perf,modal,modal-stack,history-render}.ts"
+  - "ZoeW/src/ui/{chrome-autohide,page-nav,drawer-state,perf,modal,modal-stack,history-render}.ts"
   - "ZoeW/src/features/more-menu.ts"
   - "ZoeW/src/styles/**"
   - "ZoeW/src/app/components/{AppPages,PageTabBar,PageData,PageEntry,PhoneSuggestBox,GlobalMoreMenu}.tsx"

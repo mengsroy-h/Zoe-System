@@ -5,7 +5,8 @@ import { firebaseState, scanState, uiState } from '../core/state';
 import { sessionUserActionAllowed } from '../core/session-verification';
 import { viewState } from '../core/view-state';
 import { isBarcodeAlreadyUsed } from '../domain/registry';
-import { enqueueScannedBarcode, enqueueScannedBarcodes, scanQueueActive } from './scan-queue';
+import { enqueueScannedBarcode, enqueueScannedBarcodes } from './scan-queue';
+import { scanQueueActive } from './scan-shared';
 import { writeLocked } from '../services/write-lock';
 import { closeModal, openModalHelper } from '../ui/modal';
 import { showToast } from '../ui/toast';
@@ -143,6 +144,7 @@ function pumpBatchScan() {
     while (run.index < run.queue.length) {
         const code = run.queue[run.index];
         run.index++;
+        if (code === undefined) continue;
         if (!run.scanner && isBarcodeAlreadyUsed(code)) { run.existing++; continue; }
         run.current = code;
         renderBatchScanStatus();

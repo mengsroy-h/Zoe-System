@@ -1,75 +1,48 @@
 import { modalIsOpen } from '../../core/modals';
-import { securityState, uiState, type ModalKeyboardFit } from '../../core/state';
-import { appLocalStore, safeStoreGet, safeStoreSet } from '../../core/storage';
-import { KEYBOARD_INSET_KEY } from '../../core/storage-keys';
+import { securityState, uiState } from '../../core/state';
 import { scrollWindowToTop } from '../../platform/document-io';
 import { isAndroidDevice, isNativeAndroid } from '../../platform/native';
 import { modalElement } from '../components/modals/Modal';
 import { commitNow } from '../flush';
 import { topmostModal } from '../lifecycle/layers';
 import type { LifecycleScope } from '../../platform/lifecycle-scope';
-import { animateElement, blurActiveElement, elementOf, focusElementWithoutScroll, pressElement, refreshFieldCaret, resetVisualViewportPan, setElementScrollTop, visualViewportKeyboardInset, type RefName } from '../refs';
+import { blurActiveElement, elementOf, focusElementWithoutScroll, pressElement, resetVisualViewportPan, visualViewportKeyboardInset } from '../refs';
 import { KEYBOARD_MIN_INSET_PX, noteKeyboardViewport } from './chrome-autohide';
 import { ENTRY_SEARCH_FIELDS, entrySearchMovesField } from './entry-search';
 import { catchIOSSearchSyntheticTap, tapEndedInPlace } from './ios-viewport';
-import { PANEL_GLIDE_HOLD_MAX_MS, PANEL_SEARCH_GLIDE, PANEL_SEARCH_GLIDE_MS, beginPanelGlideSnapPause, panelGlideFrom, stopPanelGlide, type PanelGlide } from './panel-motion';
-import { activePanelSections, panelIsCollapsed, usesIOSPanelHandoff } from './panels';
-import { quietFailure, quietly } from '../../core/quiet';
-import { fieldsOf, must } from '../../core/check';
+import { stopPanelGlide } from './panel-motion';
+import { activePanelSections, usesIOSPanelHandoff } from './panels';
 import { elementTarget, htmlTarget, nodeTarget } from '../../ui/dom-target';
+import { forgetKeyboardMemory, keyboardKind, keyboardScreenKey, loadKeyboardMemory, rememberKeyboardInset, rememberedKeyboardInset } from './keyboard-memory';
+import { MODAL_KEYBOARD_GAP_PX, MODAL_TAP_TYPES, PAGE_TAP_FIELDS, fieldCardOf, inputViewField, iosTapFieldOf, keyboardVisibleViewport, modalContentOf, modalKeyboardFitFor, modalKeyboardHoldFitFor, modalKeyboardViewport, naturalBoxOf, revealFocusedModalField, sameNode, setModalKeyboardFit, softKeyboardShown, textEntryField, viewForInset, visibleViewportHeight } from './keyboard-view';
+import { endModalGlides, glideKeyboardLayer, glideModalCard, modalCardShownTop, resetModalGlides, topmostModalCard } from './modal-glide';
+import { IOS_KEYBOARD_SETTLE_MS, NATIVE_TAP_FOCUS_MS, PAGE_TAP_PHONE_MAX_WIDTH, SEARCH_PULL_UP_MAX_WIDTH, androidPageKeyboard, caretHide, clearPageRaiseTimer, endPageRaise, handOverRaiseToPicker, hideCaretWhileGliding, lowerPageField, notePageFieldInput, notePageKeyboardResize, pageFieldBox, pageFieldRaiseFor, pageFieldStaysAboveKeyboard, pageKeyboardManaged, pageRaise, pageRaiseNeeded, pageTapField, raisePageField, resetPageRaise, settlePageRaise, showCaret } from './page-field-raise';
+import type { ModalNaturalBox } from './keyboard-view';
 
-export const MODAL_FIELD_MARGIN_PX = 12;
-export const MODAL_KEYBOARD_GAP_PX = 8;
+export { glideCurveAt, glideCurveFrom } from './glide-curve';
+export type { GlideCurve } from './glide-curve';
+export { MODAL_FIELD_MARGIN_PX, MODAL_KEYBOARD_GAP_PX, iosTapFieldOf, keyboardVisibleViewport, modalKeyboardFitFor, modalKeyboardHoldFitFor, modalKeyboardViewport, revealFocusedModalField, revealUpTo, softKeyboardShown } from './keyboard-view';
+export type { ModalNaturalBox } from './keyboard-view';
+export { KEYBOARD_MEMORY_MAX, rememberedKeyboardInset } from './keyboard-memory';
+export { IOS_KEYBOARD_SETTLE_MS, NATIVE_TAP_FOCUS_MS, PAGE_CARET_HIDE_MAX_MS, PAGE_KEYBOARD_GAP_PX, PAGE_RAISE_HOLD_MAX_MS, PAGE_RAISE_SNAP_CLEAR_RATIO, PAGE_RAISE_TOP_MARGIN_PX, PAGE_TAP_KEYBOARD_RATIO, PAGE_TAP_PHONE_KEYBOARD_RATIO, PAGE_TAP_PHONE_MAX_WIDTH, pageFieldRaiseFor, pageFieldStaysAboveKeyboard } from './page-field-raise';
+export { MODAL_GLIDE_ANDROID_CURVE, MODAL_GLIDE_ANDROID_MS, MODAL_GLIDE_CURVE, MODAL_GLIDE_MS } from './modal-glide';
+
 export const MODAL_TAP_SLOP_PX = 10;
 export const MODAL_TAP_MAX_MS = 500;
 export const CAUGHT_CLICK_MS = 800;
-export const PAGE_TAP_KEYBOARD_RATIO = 0.5;
-export const PAGE_TAP_PHONE_KEYBOARD_RATIO = 0.45;
-export const PAGE_TAP_PHONE_MAX_WIDTH = 600;
-export const KEYBOARD_MEMORY_MAX = 24;
+
 export const KEYBOARD_SETTLE_MS = 400;
 export const KEYBOARD_TRUST_MS = 1000;
-export type GlideCurve = readonly [number, number, number, number];
-export const MODAL_GLIDE_MS = 250;
-export const MODAL_GLIDE_CURVE: GlideCurve = [0.33, 1, 0.68, 1];
-export const MODAL_GLIDE_ANDROID_MS = 285;
-export const MODAL_GLIDE_ANDROID_CURVE: GlideCurve = [0.2, 0, 0, 1];
-export const NATIVE_TAP_FOCUS_MS = 1000;
+
 export const FILE_PICKER_SETTLE_MS = 2500;
 export const FILE_PICKER_SCROLL_QUIET_MS = 200;
 export const TAP_FOCUS_MOVE_MAX_PX = 45;
-export const IOS_KEYBOARD_SETTLE_MS = 400;
+
 export const IOS_KEYBOARD_FORECAST_MS = 1200;
-export const PAGE_RAISE_TOP_MARGIN_PX = 12;
-export const PAGE_KEYBOARD_GAP_PX = 24;
-export const PAGE_RAISE_SNAP_CLEAR_RATIO = 0.35;
-export const PAGE_RAISE_HOLD_MAX_MS = 300000;
+
 export const PAGE_PAN_GUARD_MS = 1500;
-export const PAGE_CARET_HIDE_MAX_MS = PANEL_SEARCH_GLIDE_MS + PANEL_GLIDE_HOLD_MAX_MS + 200;
-const SEARCH_PULL_UP_MAX_WIDTH = 992;
 
-const PAGE_TAP_FIELDS: readonly RefName[] = ['hwScannerInput'];
 const PAGE_PART_CONTROLS = 'a, button, input, select, textarea, label, [role="button"], [tabindex]';
-
-const MODAL_TAP_TYPES = new Set(['text', 'tel', 'number', 'password', 'email', 'search', 'url', 'textarea']);
-const PICKER_INPUT_TYPES = new Set(['date', 'time', 'datetime-local', 'month', 'week']);
-
-export interface ModalNaturalBox {
-    top: number;
-    height: number;
-    pad: number;
-    cap: number;
-    safe?: number;
-}
-
-interface ModalGlide {
-    el: HTMLElement;
-    to: number;
-    from: number;
-    duration: number;
-    curve: GlideCurve;
-    anim: Animation;
-}
 
 let modalWasOpen = false;
 let modalStackSeen: string[] = [];
@@ -87,15 +60,10 @@ let pressedModalButton: { button: HTMLButtonElement; until: number } | null = nu
 let composingField: EventTarget | null = null;
 let modalFocusRefused = false;
 let modalTapFocused: HTMLElement | null = null;
-let keyboardMemory: Record<string, number> | null = null;
+
 let keyboardSession: { w: number; h: number; seen: string; settled: boolean } | null = null;
 let keyboardSettleTimer: ReturnType<typeof setTimeout> | null = null;
-let modalRest: { card: HTMLElement; top: number; width: number } | null = null;
-let modalGlide: ModalGlide | null = null;
-let keyboardLayer: { modal: HTMLElement; height: number } | null = null;
-let layerGlide: ModalGlide | null = null;
-let modalWatched: HTMLElement | null = null;
-let modalResizeObserver: ResizeObserver | null = null;
+
 let touchesDown = 0;
 let caughtClick: SyntheticClickHold | null = null;
 let lastTouchEndAt = -Infinity;
@@ -106,40 +74,13 @@ let iosForecast = 0;
 let iosForecastMissed = false;
 let iosClosing = false;
 let iosKeyboardTimer: ReturnType<typeof setTimeout> | null = null;
-let pageRaise: { field: HTMLElement; by: number; page: string; release: () => void } | null = null;
-let pageRaiseTimer: ReturnType<typeof setTimeout> | null = null;
+
 let pageFocusAt = -Infinity;
-let pageGlides: PanelGlide[] = [];
-let caretHide: { field: HTMLElement; anim: Animation } | null = null;
+
 let pageRefocus: { field: HTMLElement; until: number } | null = null;
 let filePickerMenu = false;
 let filePickerAt = -Infinity;
 let filePickerScrollTimer: ReturnType<typeof setTimeout> | null = null;
-
-export function keyboardVisibleViewport(): { top: number; height: number } | null {
-    const vv = window.visualViewport;
-    if (!vv || uiState.keyboardOpen) return null;
-    const layout = window.innerHeight;
-    const height = Math.round(vv.height);
-    if (!Number.isFinite(layout) || !Number.isFinite(height) || height <= 0) return null;
-    if (visualViewportKeyboardInset() < KEYBOARD_MIN_INSET_PX) return null;
-    const offset = Math.round(vv.offsetTop);
-    const top = Number.isFinite(offset) ? Math.min(Math.max(0, offset), layout - height) : 0;
-    return { top, height };
-}
-
-export function softKeyboardShown(): boolean {
-    return uiState.keyboardOpen || keyboardVisibleViewport() !== null;
-}
-
-export function modalKeyboardViewport(): { top: number; height: number } | null {
-    if (!uiState.isModalOpen) return null;
-    const view = keyboardVisibleViewport();
-    if (view || !isNativeAndroid() || !uiState.keyboardOpen) return view;
-    const top = Math.round(window.visualViewport?.offsetTop ?? 0);
-    const height = Math.round(window.innerHeight);
-    return Number.isFinite(top) && top > 0 && Number.isFinite(height) && height > 0 ? { top, height } : null;
-}
 
 export function measureKeyboardCover(): void {
     const view = keyboardVisibleViewport();
@@ -147,27 +88,6 @@ export function measureKeyboardCover(): void {
     if (view && !android) rememberKeyboardInset(keyboardScreenKey(), visualViewportKeyboardInset());
     const cover = view ? Math.max(0, Math.round(window.innerHeight) - view.top - view.height) : 0;
     if (uiState.keyboardCover !== cover) uiState.keyboardCover = cover;
-}
-
-function keyboardKind(el: Element | null): string {
-    const field = el as HTMLInputElement | null;
-    if (!field || (field.tagName !== 'INPUT' && field.tagName !== 'TEXTAREA')) return '';
-    const mode = String(field.getAttribute('inputmode') || '').toLowerCase();
-    if (mode) return mode;
-    const type = String(field.type || '').toLowerCase();
-    return type === 'tel' || type === 'number' || type === 'email' || type === 'url' ? type : 'text';
-}
-
-function keyboardScreenKey(): string {
-    return Math.round(window.innerWidth) + 'x' + Math.round(window.innerHeight) + '|';
-}
-
-function visibleViewportHeight(): number {
-    const vv = window.visualViewport;
-    const layout = Math.round(window.innerHeight);
-    if (!vv) return layout;
-    const height = Math.round(vv.height * (vv.scale > 1 ? vv.scale : 1));
-    return Number.isFinite(height) && height > 0 ? Math.min(height, layout) : layout;
 }
 
 function clearKeyboardSettle(): void {
@@ -240,143 +160,8 @@ function learnedKeyboardView(view: { top: number; height: number }): { top: numb
     const s = keyboardSession;
     if (!s || s.settled || Math.round(window.innerWidth) !== s.w || Math.round(window.innerHeight) !== s.h) return view;
     const learned = loadKeyboardMemory()[s.w + 'x' + s.h + '|' + keyboardKind(document.activeElement)];
-    if (!(learned >= KEYBOARD_MIN_INSET_PX) || learned >= s.h) return view;
+    if (learned === undefined || !(learned >= KEYBOARD_MIN_INSET_PX) || learned >= s.h) return view;
     return { top: view.top, height: Math.max(0, Math.min(s.h - learned, s.h - view.top)) };
-}
-
-function loadKeyboardMemory(): Record<string, number> {
-    if (keyboardMemory) return keyboardMemory;
-    let parsed: unknown;
-    try { parsed = JSON.parse(safeStoreGet(appLocalStore, KEYBOARD_INSET_KEY) || 'null'); } catch { parsed = null; }
-    const memory: Record<string, number> = {};
-    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-        for (const key of Object.keys(parsed as Record<string, unknown>).slice(-KEYBOARD_MEMORY_MAX)) {
-            const inset = Number(fieldsOf(parsed)[key]);
-            if (key.length <= 48 && Number.isFinite(inset) && inset >= KEYBOARD_MIN_INSET_PX && inset <= 4000) memory[key] = Math.round(inset);
-        }
-    }
-    keyboardMemory = memory;
-    return memory;
-}
-
-function rememberKeyboardInset(screen: string, inset: number): void {
-    const kind = keyboardKind(document.activeElement);
-    if (!kind) return;
-    const memory = loadKeyboardMemory();
-    const key = screen + kind;
-    if (memory[key] === inset) return;
-    delete memory[key];
-    memory[key] = inset;
-    const keys = Object.keys(memory);
-    for (let i = 0; i < keys.length - KEYBOARD_MEMORY_MAX; i++) delete memory[keys[i]];
-    safeStoreSet(appLocalStore, KEYBOARD_INSET_KEY, JSON.stringify(memory));
-}
-
-export function rememberedKeyboardInset(el: Element): number {
-    const memory = loadKeyboardMemory();
-    const screen = keyboardScreenKey();
-    const exact = memory[screen + keyboardKind(el)];
-    if (exact) return exact;
-    let widest = 0;
-    for (const key of Object.keys(memory)) {
-        if (key.startsWith(screen) && memory[key] > widest) widest = memory[key];
-    }
-    return widest;
-}
-
-export function modalKeyboardFitFor(box: ModalNaturalBox, view: { top: number; height: number }): Omit<ModalKeyboardFit, 'id'> | null {
-    const pan = view.top;
-    const line = pan + view.height - MODAL_KEYBOARD_GAP_PX;
-    let top = box.top + pan;
-    if (pan === 0 && top + box.height <= line) return null;
-    const ceil = pan + Math.max(box.pad, (box.safe || 0) + MODAL_KEYBOARD_GAP_PX);
-    if (top + box.height > line) top = Math.max(ceil, line - box.height);
-    top = Math.round(top);
-    const max = Math.max(0, Math.floor(Math.min(box.cap, line - top)));
-    return { top, max, shift: Math.round(top - box.pad) };
-}
-
-export function modalKeyboardHoldFitFor(box: ModalNaturalBox, view: { top: number; height: number }, layout: number): Omit<ModalKeyboardFit, 'id'> {
-    const pad = Number.isFinite(box.pad) ? Math.max(0, box.pad) : 0;
-    const scale = layout > 0 && Number.isFinite(layout) ? Math.min(1, view.height / layout) : 1;
-    const room = Math.max(0, view.height - 2 * pad);
-    const cap = Math.min(Number.isFinite(box.cap) && box.cap > 0 ? box.cap * scale : Infinity, room);
-    const height = Number.isFinite(box.height) ? Math.min(Math.max(0, box.height), cap) : cap;
-    const top = Math.round(view.top + pad + (room - height) / 2);
-    return { top, max: Math.max(0, Math.floor(cap)), shift: Math.round(top - pad), hold: true };
-}
-
-function scrollsY(node: Element): boolean {
-    if (!(node.scrollHeight - node.clientHeight > 1)) return false;
-    const overflowY = window.getComputedStyle(node).overflowY;
-    return overflowY === 'auto' || overflowY === 'scroll';
-}
-
-function focusedModalField(): HTMLElement | null {
-    const el = htmlTarget(document.activeElement);
-    if (!el || el === document.body || typeof el.closest !== 'function') return null;
-    return el.closest('.modal') ? el : null;
-}
-
-function stickyFootTop(node: Element, field: Element, box: DOMRect): number {
-    let edge = box.bottom;
-    for (const child of Array.from(node.children)) {
-        if (child.contains(field) || window.getComputedStyle(child).position !== 'sticky') continue;
-        const r = child.getBoundingClientRect();
-        if (r.height > 0 && r.top > box.top && r.bottom >= box.bottom - 1) edge = Math.min(edge, r.top);
-    }
-    return edge;
-}
-
-export function revealFocusedModalField(): void {
-    const field = focusedModalField();
-    if (field) revealUpTo(field, field.closest('.modal'));
-}
-
-export function revealUpTo(field: HTMLElement, end: Element | null): void {
-    for (let node = field.parentElement; node && node !== end; node = node.parentElement) {
-        if (!scrollsY(node)) continue;
-        const box = node.getBoundingClientRect();
-        const rect = field.getBoundingClientRect();
-        const end = stickyFootTop(node, field, box);
-        const margin = Math.min(MODAL_FIELD_MARGIN_PX, Math.max(0, (end - box.top - rect.height) / 2));
-        const top = box.top + margin;
-        const bottom = end - margin;
-        let delta = rect.bottom > bottom ? rect.bottom - bottom : 0;
-        if (rect.top - delta < top) delta = rect.top - top;
-        if (delta) setElementScrollTop(node, node.scrollTop + delta);
-    }
-}
-
-function modalContentOf(modal: HTMLElement): HTMLElement | null {
-    for (const child of Array.from(modal.children)) {
-        if (child.matches('.modal-content')) return child as HTMLElement;
-    }
-    return null;
-}
-
-function naturalBoxOf(modal: HTMLElement, content: HTMLElement): ModalNaturalBox {
-    const box = modal.getBoundingClientRect();
-    const cap = parseFloat(window.getComputedStyle(content).maxHeight);
-    const style = window.getComputedStyle(modal);
-    const pad = parseFloat(style.paddingTop);
-    const safe = parseFloat(style.getPropertyValue('--modal-safe-top'));
-    const top = content.offsetParent === modal ? box.top + content.offsetTop : content.getBoundingClientRect().top;
-    return {
-        top,
-        height: content.offsetHeight,
-        pad: Number.isFinite(pad) ? pad : 0,
-        cap: Number.isFinite(cap) && cap > 0 ? cap : Infinity,
-        safe: Number.isFinite(safe) && safe > 0 ? safe : 0
-    };
-}
-
-function setModalKeyboardFit(next: ModalKeyboardFit | null): boolean {
-    const now = uiState.modalKeyboardFit;
-    if (!now && !next) return false;
-    if (now && next && now.id === next.id && now.top === next.top && now.max === next.max && now.shift === next.shift && !!now.hold === !!next.hold) return false;
-    uiState.modalKeyboardFit = next;
-    return true;
 }
 
 function fitModalToKeyboard(view: { top: number; height: number }): boolean {
@@ -417,193 +202,6 @@ function androidHeldFitView(): { top: number; height: number } | null {
     if (!(uiState.keyboardOpen || keyboardLayoutShrank()) || !now || !naturalBox || now.id !== naturalBox.id || now.id !== topmostModal() || !isAndroidDevice()) return null;
     const height = Math.round(window.innerHeight);
     return Number.isFinite(height) && height > 0 ? { top: 0, height } : null;
-}
-
-function topmostModalCard(): { id: string; card: HTMLElement } | null {
-    const id = topmostModal();
-    const modal = id ? modalElement(id) : null;
-    const card = modal ? modalContentOf(modal) : null;
-    return id && card ? { id, card } : null;
-}
-
-function cardLayoutTop(card: HTMLElement): number {
-    const modal = card.parentElement;
-    return modal && card.offsetParent === modal && card.offsetHeight > 0 ? modal.getBoundingClientRect().top + card.offsetTop : NaN;
-}
-
-function bezierPoint(p1: number, p2: number, s: number): number {
-    const r = 1 - s;
-    return 3 * p1 * s * r * r + 3 * p2 * s * s * r + s * s * s;
-}
-
-function bezierSlope(p1: number, p2: number, s: number): number {
-    const r = 1 - s;
-    return 3 * p1 * r * r + 6 * (p2 - p1) * s * r + 3 * (1 - p2) * s * s;
-}
-
-function bezierParam(x1: number, x2: number, x: number): number {
-    let lo = 0;
-    let hi = 1;
-    let s = x;
-    for (let i = 0; i < 24; i++) {
-        const err = bezierPoint(x1, x2, s) - x;
-        if (Math.abs(err) < 1e-5) return s;
-        if (err > 0) hi = s;
-        else lo = s;
-        const slope = bezierSlope(x1, x2, s);
-        const next = slope > 1e-6 ? s - err / slope : NaN;
-        s = next > lo && next < hi ? next : (lo + hi) / 2;
-    }
-    return s;
-}
-
-export function glideCurveAt(curve: GlideCurve, t: number): { progress: number; slope: number } {
-    const x = Math.min(1, Math.max(0, Number.isFinite(t) ? t : 0));
-    const s = bezierParam(curve[0], curve[2], x);
-    const dx = bezierSlope(curve[0], curve[2], s);
-    return { progress: bezierPoint(curve[1], curve[3], s), slope: dx > 1e-6 ? bezierSlope(curve[1], curve[3], s) / dx : 0 };
-}
-
-export function glideCurveFrom(base: GlideCurve, from: number, velocity: number | null, duration: number): GlideCurve {
-    if (velocity === null) return base;
-    const slope = -velocity * duration / from;
-    const lift = Number.isFinite(slope) ? Math.min(1, Math.max(0, slope * base[0])) : base[1];
-    return [base[0], lift, base[2], base[3]];
-}
-
-function glideMotion(glide: ModalGlide): { offset: number; velocity: number } {
-    const time = Number(glide.anim.currentTime);
-    const t = Number.isFinite(time) ? Math.max(0, time) : 0;
-    if (t >= glide.duration) return { offset: 0, velocity: 0 };
-    const at = glideCurveAt(glide.curve, t / glide.duration);
-    return { offset: glide.from * (1 - at.progress), velocity: -glide.from * at.slope / glide.duration };
-}
-
-function glideTiming(from: number, velocity: number | null): { duration: number; curve: GlideCurve } {
-    const android = isAndroidDevice();
-    const duration = android ? MODAL_GLIDE_ANDROID_MS : MODAL_GLIDE_MS;
-    return { duration, curve: glideCurveFrom(android ? MODAL_GLIDE_ANDROID_CURVE : MODAL_GLIDE_CURVE, from, velocity, duration) };
-}
-
-function cardHasOtherAnimation(card: HTMLElement): boolean {
-    if (typeof card.getAnimations !== 'function') return false;
-    try {
-        return card.getAnimations().some((a) => a.playState === 'running');
-    } catch (e) {
-        return false;
-    }
-}
-
-function startGlide(el: HTMLElement, to: number, from: number, timing: { duration: number; curve: GlideCurve }, layer: boolean): ModalGlide | null {
-    const options: KeyframeAnimationOptions = { duration: timing.duration, easing: 'cubic-bezier(' + timing.curve.map((n) => Math.round(n * 10000) / 10000).join(', ') + ')' };
-    if (layer) options.pseudoElement = '::after';
-    else if (cardHasOtherAnimation(el)) options.composite = 'add';
-    let anim: Animation | null;
-    try {
-        anim = animateElement(el, [{ transform: 'translate3d(0,' + from + 'px,0)' }, { transform: 'translate3d(0,0,0)' }], options);
-    } catch (e) {
-        anim = null;
-    }
-    return anim ? { el, to, from, duration: timing.duration, curve: timing.curve, anim } : null;
-}
-
-function modalCardShownTop(card: HTMLElement): number {
-    if (!modalRest || modalRest.card !== card) return NaN;
-    return modalRest.top + (modalGlide && modalGlide.el === card ? glideMotion(modalGlide).offset : 0);
-}
-
-function modalMotionAllowed(): boolean {
-    try {
-        return typeof window.matchMedia !== 'function' || !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    } catch (e) {
-        return true;
-    }
-}
-
-function stopModalGlide(): void {
-    const glide = modalGlide;
-    modalGlide = null;
-    if (!glide) return;
-    try { glide.anim.cancel(); } catch (e) { quietFailure('modal-keyboard', e); }
-}
-
-function stopLayerGlide(): void {
-    const glide = layerGlide;
-    layerGlide = null;
-    if (!glide) return;
-    try { glide.anim.cancel(); } catch (e) { quietFailure('modal-keyboard', e); }
-}
-
-function layerGlideSupported(): boolean {
-    try {
-        return typeof KeyframeEffect === 'function' && 'pseudoElement' in KeyframeEffect.prototype;
-    } catch (e) {
-        return false;
-    }
-}
-
-function glideKeyboardLayer(card: ModalGlide | null): void {
-    const id = topmostModal();
-    const modal = id ? modalElement(id) : null;
-    const height = modal ? uiState.modalViewportHeight : 0;
-    const seen = keyboardLayer;
-    keyboardLayer = modal ? { modal, height } : null;
-    if (layerGlide && (!modal || !height || layerGlide.el !== modal)) stopLayerGlide();
-    if (!modal || !height || !seen || seen.modal !== modal || Math.abs(seen.height - height) < 1) return;
-    const running = layerGlide;
-    const motion = running ? glideMotion(running) : null;
-    stopLayerGlide();
-    const from = Math.round(seen.height > 0 ? seen.height + (motion ? motion.offset : 0) - height : window.innerHeight - height);
-    if (!(Math.abs(from) >= 2) || !modalMotionAllowed() || !layerGlideSupported()) return;
-    const glide = startGlide(modal, height, from, card ? { duration: card.duration, curve: card.curve } : glideTiming(from, motion ? motion.velocity : null), true);
-    layerGlide = glide;
-    if (glide) glide.anim.onfinish = () => {
-        if (layerGlide === glide) layerGlide = null;
-    };
-}
-
-function watchModalCard(card: HTMLElement | null): void {
-    if (card === modalWatched) return;
-    modalWatched = card;
-    if (!modalResizeObserver) return;
-    modalResizeObserver.disconnect();
-    if (!card) return;
-    modalResizeObserver.observe(card);
-    if (card.parentElement) modalResizeObserver.observe(card.parentElement);
-}
-
-function glideModalCard(shown: number, animate: boolean): ModalGlide | null {
-    const now = topmostModalCard();
-    watchModalCard(now ? now.card : null);
-    if (modalGlide && (!now || modalGlide.el !== now.card)) stopModalGlide();
-    const to = now ? cardLayoutTop(now.card) - uiState.modalViewportTop : NaN;
-    if (!now || !Number.isFinite(to)) {
-        stopModalGlide();
-        modalRest = null;
-        return null;
-    }
-    const was = modalRest;
-    modalRest = { card: now.card, top: to, width: window.innerWidth };
-    if (modalGlide && Math.abs(modalGlide.to - to) < 1) return null;
-    const running = modalGlide;
-    const velocity = running ? glideMotion(running).velocity : null;
-    stopModalGlide();
-    if (!(animate || running) || !was || was.card !== now.card || was.width !== modalRest.width) return null;
-    const from = Math.round(shown - to);
-    if (!Number.isFinite(from) || Math.abs(from) < 2 || !modalMotionAllowed()) return null;
-    const glide = startGlide(now.card, to, from, glideTiming(from, velocity), false);
-    modalGlide = glide;
-    if (glide) glide.anim.onfinish = () => {
-        if (modalGlide === glide) modalGlide = null;
-    };
-    return glide;
-}
-
-function noteModalResized(entries: ResizeObserverEntry[]): void {
-    const now = topmostModalCard();
-    if (!now || now.card !== modalWatched) return;
-    const viewport = isAndroidDevice() && entries.some((entry) => entry.target === now.card.parentElement);
-    glideModalCard(modalCardShownTop(now.card), viewport);
 }
 
 export function measureModalKeyboard(): void {
@@ -659,12 +257,6 @@ function trackIOSKeyboard(): void {
     iosKeyboard.inset = inset;
     iosKeyboard.settled = false;
     waitIOSKeyboard(IOS_KEYBOARD_SETTLE_MS);
-}
-
-function viewForInset(inset: number, top: number): { top: number; height: number } {
-    const layout = Math.round(window.innerHeight);
-    const height = Math.max(0, layout - Math.round(inset));
-    return { top: Math.min(Math.max(0, top), Math.max(0, layout - height)), height };
 }
 
 function iosModalKeyboardViewport(): { top: number; height: number } | null {
@@ -767,22 +359,6 @@ function revealAfterResize(): void {
     if (uiState.isModalOpen && uiState.modalViewportHeight === 0) revealFocusedModalField();
 }
 
-export function iosTapFieldOf(target: EventTarget | null): HTMLElement | null {
-    const node = elementTarget(target);
-    if (!node || typeof node.closest !== 'function' || !usesIOSPanelHandoff()) return null;
-    const label = node.closest('label');
-    for (const name of PAGE_TAP_FIELDS) {
-        const field = elementOf(name);
-        if (!field || node === field) continue;
-        if (label && label.htmlFor && label.htmlFor === field.id) return field;
-        const icon = node.closest('.icon');
-        if (icon && field.parentElement && icon.parentElement === field.parentElement) return field;
-    }
-    const modal = label && label.htmlFor ? label.closest('.modal') : null;
-    const control = modal ? must(label, 'label').control : null;
-    return control && control !== node && must(modal, 'modal').contains(control) ? control : null;
-}
-
 function modalTapField(target: EventTarget | null): HTMLElement | null {
     const el = (iosTapFieldOf(target) || target) as HTMLInputElement | null;
     if (!el || typeof el.closest !== 'function' || (el.tagName !== 'INPUT' && el.tagName !== 'TEXTAREA')) return null;
@@ -792,28 +368,6 @@ function modalTapField(target: EventTarget | null): HTMLElement | null {
     if (modal) return modal.id && modalIsOpen(modal.id) ? el : null;
     if (el.closest('.app-lock')) return securityState.appIsLocked && usesIOSPanelHandoff() && pageFieldStaysAboveKeyboard(el) ? el : null;
     return !uiState.isModalOpen && pageTapField(el) && (pageFieldStaysAboveKeyboard(el) || pageFieldRaiseFor(el) > 0) ? el : null;
-}
-
-function pageTapField(el: Element | null): boolean {
-    if (!el) return false;
-    if (PAGE_TAP_FIELDS.some((name) => elementOf(name) === el)) return true;
-    if (window.innerWidth >= SEARCH_PULL_UP_MAX_WIDTH || uiState.currentAppPage !== 'entry') return false;
-    return ENTRY_SEARCH_FIELDS.some((name) => elementOf(name) === el) && !entrySearchMovesField();
-}
-
-function androidPageKeyboard(): boolean {
-    return !usesIOSPanelHandoff() && isAndroidDevice();
-}
-
-function pageKeyboardManaged(): boolean {
-    return usesIOSPanelHandoff() || isAndroidDevice();
-}
-
-function fieldCardOf(field: HTMLInputElement): Element | null {
-    const label = field.labels && field.labels.length ? field.labels[0] : null;
-    let card: Element | null = label ? field.parentElement : null;
-    while (card && label && !card.contains(label)) card = card.parentElement;
-    return card;
 }
 
 export function pageFieldPartOf(target: EventTarget | null): HTMLElement | null {
@@ -830,156 +384,6 @@ export function pageFieldPartOf(target: EventTarget | null): HTMLElement | null 
     return null;
 }
 
-function expectedKeyboardLine(el: HTMLElement, height: number): number {
-    const seen = rememberedKeyboardInset(el);
-    const phone = window.innerWidth < PAGE_TAP_PHONE_MAX_WIDTH && height > window.innerWidth;
-    return height - (seen > 0 ? seen : Math.round(height * (phone ? PAGE_TAP_PHONE_KEYBOARD_RATIO : PAGE_TAP_KEYBOARD_RATIO)));
-}
-
-function translateYOf(transform: string): number {
-    const m = /^matrix(3d)?\(([^)]*)\)$/.exec(transform);
-    if (!m) return 0;
-    const parts = m[2].split(',').map((v) => parseFloat(v));
-    const shift = m[1] ? parts[13] : parts[5];
-    return Number.isFinite(shift) ? shift : 0;
-}
-
-function glideShiftOf(el: Element): number {
-    const { side, main } = activePanelSections();
-    const section = [side, main].find((s) => !!s && s.contains(el));
-    return section ? translateYOf(String(getComputedStyle(section).transform || '')) : 0;
-}
-
-function pageFieldBox(el: Element): { top: number; bottom: number; height: number } {
-    const box = el.getBoundingClientRect();
-    const shift = glideShiftOf(el);
-    return { top: box.top - shift, bottom: box.bottom - shift, height: box.height };
-}
-
-export function pageFieldStaysAboveKeyboard(el: HTMLElement): boolean {
-    const height = window.innerHeight;
-    if (!Number.isFinite(height) || height <= 0) return false;
-    const box = pageFieldBox(el);
-    return Number.isFinite(box.bottom) && box.height > 0 && box.top >= 0 && box.bottom + MODAL_KEYBOARD_GAP_PX <= expectedKeyboardLine(el, height);
-}
-
-function pageRaiseNeeded(el: HTMLElement, line: number): number {
-    return pageRaiseWithGap(el, line, PAGE_KEYBOARD_GAP_PX) || pageRaiseWithGap(el, line, MODAL_KEYBOARD_GAP_PX);
-}
-
-function pageRaiseWithGap(el: HTMLElement, line: number, gap: number): number {
-    if (!pageKeyboardManaged() || window.innerWidth >= SEARCH_PULL_UP_MAX_WIDTH || uiState.isModalOpen) return 0;
-    const pages = elementOf('appPages');
-    const { side, main } = activePanelSections();
-    if (!pages || !side || !main) return 0;
-    const inSide = side.contains(el);
-    if (!inSide && !main.contains(el)) return 0;
-    const box = pageFieldBox(el);
-    const need = Math.ceil(box.bottom + gap - line);
-    if (!Number.isFinite(need) || need <= 0 || !(box.height > 0)) return 0;
-    const top = pages.getBoundingClientRect().top;
-    const pad = parseFloat(getComputedStyle(pages).paddingTop);
-    const scrolled = pages.scrollTop;
-    const snapAt = pageFieldBox(main).top - top + scrolled;
-    if (box.top - need < top + (pad > 0 ? pad : 0) + PAGE_RAISE_TOP_MARGIN_PX || need > pages.scrollHeight - pages.clientHeight - scrolled) return 0;
-    if (!inSide) return scrolled + need <= snapAt ? need : 0;
-    return snapAt - (scrolled + need) > pages.clientHeight * PAGE_RAISE_SNAP_CLEAR_RATIO ? need : 0;
-}
-
-export function pageFieldRaiseFor(el: HTMLElement): number {
-    const height = window.innerHeight;
-    return Number.isFinite(height) && height > 0 ? pageRaiseNeeded(el, expectedKeyboardLine(el, height)) : 0;
-}
-
-function glidePageScroll(to: number): number {
-    const pages = elementOf('appPages');
-    if (!pages) return 0;
-    const { side, main } = activePanelSections();
-    const from = pages.scrollTop;
-    const parts = [side, main].filter((el): el is HTMLElement => !!el).map((el) => ({ el, top: el.getBoundingClientRect().top }));
-    setElementScrollTop(pages, to);
-    const moved = pages.scrollTop - from;
-    if (moved) pageGlides = parts.map((p) => panelGlideFrom(p.el, p.top, PANEL_SEARCH_GLIDE)).filter((g): g is PanelGlide => !!g);
-    return moved;
-}
-
-function showCaret(refresh: boolean): void {
-    const hide = caretHide;
-    caretHide = null;
-    if (!hide) return;
-    try { hide.anim.cancel(); } catch (e) { quietFailure('modal-keyboard', e); }
-    if (refresh && document.activeElement === hide.field) refreshFieldCaret(hide.field);
-}
-
-function hideCaretWhileGliding(field: HTMLElement): void {
-    if (!usesIOSPanelHandoff() || document.activeElement !== field || !textEntryField(field)) return;
-    const { side, main } = activePanelSections();
-    const running = pageGlides.filter((g) => g.running());
-    if (!running.length || !((side && side.contains(field)) || (main && main.contains(field)))) return;
-    showCaret(false);
-    const anim = animateElement(field, [{ caretColor: 'transparent' }, { caretColor: 'transparent' }], { duration: PAGE_CARET_HIDE_MAX_MS });
-    if (!anim) return;
-    if (anim.finished && typeof anim.finished.then === 'function') anim.finished.then(() => {}, quietly('modal-keyboard'));
-    const hide = { field, anim };
-    caretHide = hide;
-    const settle = () => {
-        if (caretHide === hide) showCaret(true);
-    };
-    Promise.all(running.map((g) => g.settled())).then(settle, settle);
-}
-
-function holdPageSnap(): () => void {
-    return beginPanelGlideSnapPause(PAGE_RAISE_HOLD_MAX_MS);
-}
-
-function extendPageSnapHold(): void {
-    holdPageSnap()();
-}
-
-function raisePageField(field: HTMLElement, by: number): void {
-    const pages = elementOf('appPages');
-    if (!pages || !(by > 0)) return;
-    const current = pageRaise && (pageRaise.field === field || !sameNode(document.activeElement, pageRaise.field)) ? pageRaise : null;
-    const release = current ? current.release : holdPageSnap();
-    const moved = glidePageScroll(pages.scrollTop + by);
-    if (moved > 0) extendPageSnapHold();
-    if (moved <= 0 && !current) {
-        release();
-        return;
-    }
-    pageRaise = { field, by: (current ? current.by : 0) + Math.max(0, moved), page: uiState.currentAppPage, release };
-    hideCaretWhileGliding(field);
-}
-
-function clearPageRaiseTimer(): void {
-    if (pageRaiseTimer !== null) clearTimeout(pageRaiseTimer);
-    pageRaiseTimer = null;
-}
-
-function dropPageRaise(): void {
-    const raise = pageRaise;
-    pageRaise = null;
-    clearPageRaiseTimer();
-    if (raise) raise.release();
-}
-
-function lowerPageField(): void {
-    const raise = pageRaise;
-    pageRaise = null;
-    clearPageRaiseTimer();
-    if (!raise) return;
-    const pages = elementOf('appPages');
-    const sections = activePanelSections();
-    if (pages && raise.page === uiState.currentAppPage && sections.side && !panelIsCollapsed(sections.panel)) {
-        glidePageScroll(Math.max(0, pages.scrollTop - raise.by));
-    }
-    raise.release();
-}
-
-function sameNode(a: EventTarget | null, b: Node): boolean {
-    return a === b || (!!a && typeof (a as Node).isSameNode === 'function' && (a as Node).isSameNode(b));
-}
-
 function pagePickerOf(target: EventTarget | null): HTMLElement | null {
     const node = elementTarget(target);
     const picker = node && typeof node.closest === 'function' ? inputViewField(node.closest('select, input')) : null;
@@ -992,13 +396,6 @@ function pickerTakingFocus(e: FocusEvent): HTMLElement | null {
     const recentTap = performance.now() - lastTouchEndAt < NATIVE_TAP_FOCUS_MS ? lastTouchTarget : null;
     const picker = pagePickerOf(e.relatedTarget) || pagePickerOf(recentTap);
     return picker && !sameNode(e.target, picker) ? picker : null;
-}
-
-function handOverRaiseToPicker(picker: HTMLElement): void {
-    if (!pageRaise) return;
-    pageRaise.field = picker;
-    clearPageRaiseTimer();
-    pageRaiseTimer = setTimeout(lowerUnlessRaiseFieldFocused, NATIVE_TAP_FOCUS_MS);
 }
 
 function pageTapTarget(target: EventTarget | null): HTMLElement | null {
@@ -1068,55 +465,6 @@ function notePageFieldBlur(e: FocusEvent): void {
     handOverRaiseToPicker(picker);
 }
 
-function lowerUnlessRaiseFieldFocused(): void {
-    pageRaiseTimer = null;
-    if (pageRaise && !sameNode(document.activeElement, pageRaise.field)) lowerPageField();
-}
-
-function pageKeyboardLine(): number | null {
-    if (uiState.keyboardOpen) {
-        const height = Math.round(window.innerHeight);
-        return Number.isFinite(height) && height > 0 ? height : null;
-    }
-    const view = keyboardVisibleViewport();
-    return view ? view.height : null;
-}
-
-function settleAndroidPageRaise(field: HTMLElement): void {
-    const line = pageKeyboardLine();
-    if (line === null) return;
-    const box = pageFieldBox(field);
-    const need = pageRaiseNeeded(field, line);
-    if (need <= 0 && !(box.height > 0 && box.bottom + MODAL_KEYBOARD_GAP_PX <= line)) return;
-    resetVisualViewportPan();
-    raisePageField(field, need);
-}
-
-function settlePageRaise(): void {
-    pageRaiseTimer = null;
-    const field = htmlTarget(document.activeElement);
-    if (!field || !pageTapField(field) || uiState.isModalOpen) return;
-    if (androidPageKeyboard()) {
-        settleAndroidPageRaise(field);
-        return;
-    }
-    const view = keyboardVisibleViewport();
-    if (view) raisePageField(field, pageRaiseNeeded(field, view.top + view.height));
-    else if (usesIOSPanelHandoff() && pageRaise && sameNode(field, pageRaise.field)) lowerPageField();
-}
-
-function notePageKeyboardResize(): void {
-    if (!pageKeyboardManaged() || !pageTapField(document.activeElement)) return;
-    clearPageRaiseTimer();
-    pageRaiseTimer = setTimeout(settlePageRaise, IOS_KEYBOARD_SETTLE_MS);
-}
-
-function notePageFieldInput(e: Event): void {
-    if (!pageKeyboardManaged() || e.target !== document.activeElement || !pageTapField(elementTarget(e.target))) return;
-    clearPageRaiseTimer();
-    settlePageRaise();
-}
-
 function notePageFieldFocus(e: FocusEvent): void {
     if (pageTapField(elementTarget(e.target))) pageFocusAt = performance.now();
     const caretField = htmlTarget(e.target);
@@ -1171,7 +519,7 @@ function noteTouchesDown(e: TouchEvent): void {
     if (e.type !== 'touchend' && e.type !== 'touchcancel') return;
     if (e.type === 'touchcancel' || touchLeftTap(e)) tapFocusTouch = null;
     lastTouchEndAt = performance.now();
-    lastTouchTarget = e.type === 'touchend' && e.changedTouches && e.changedTouches.length ? e.changedTouches[0].target : null;
+    lastTouchTarget = e.type === 'touchend' && e.changedTouches && e.changedTouches.length ? e.changedTouches[0]?.target ?? null : null;
 }
 
 function endTapFocus(e: Event): void {
@@ -1192,21 +540,6 @@ function touchLeftTap(e: TouchEvent): boolean {
         if (t && t.identifier === start.id) return Math.abs(t.clientX - start.x) > TAP_FOCUS_MOVE_MAX_PX || Math.abs(t.clientY - start.y) > TAP_FOCUS_MOVE_MAX_PX;
     }
     return false;
-}
-
-function textEntryField(target: EventTarget | null): HTMLElement | null {
-    const el = target as HTMLInputElement | null;
-    if (!el || typeof el.closest !== 'function' || (el.tagName !== 'INPUT' && el.tagName !== 'TEXTAREA')) return null;
-    return MODAL_TAP_TYPES.has(String(el.type || '').toLowerCase()) && !el.disabled && !el.readOnly ? el : null;
-}
-
-function inputViewField(target: EventTarget | null): HTMLElement | null {
-    const text = textEntryField(target);
-    if (text) return text;
-    const el = target as HTMLInputElement | HTMLSelectElement | null;
-    if (!el || typeof el.closest !== 'function') return null;
-    if (el.tagName === 'SELECT') return el;
-    return el.tagName === 'INPUT' && PICKER_INPUT_TYPES.has(String(el.type || '').toLowerCase()) && !(el as HTMLInputElement).readOnly ? el : null;
 }
 
 function keyboardFocusStaysInView(field: HTMLElement, view: { top: number; height: number }): boolean {
@@ -1245,6 +578,7 @@ function notePagePartTouchStart(e: TouchEvent): boolean {
     const hold = document.activeElement === field && (androidPageKeyboard() || softKeyboardShown());
     if (!hold && !(androidPageKeyboard() && modalTapField(field) === field)) return false;
     const t = e.touches[0];
+    if (!t) return false;
     pagePartTap = { id: t.identifier, x: t.clientX, y: t.clientY, at: e.timeStamp, field, hold };
     return true;
 }
@@ -1276,6 +610,7 @@ export function noteModalTouchStart(e: TouchEvent): void {
     if (!field || !e.touches || e.touches.length !== 1) return;
     if (!ios && ((field.closest('.modal') && !isNativeAndroid()) || (document.activeElement === field && uiState.keyboardOpen))) return;
     const t = e.touches[0];
+    if (!t) return;
     modalTap = { id: t.identifier, x: t.clientX, y: t.clientY, at: e.timeStamp, field };
 }
 
@@ -1295,6 +630,7 @@ export function noteModalButtonTouchStart(e: TouchEvent): void {
     const button = keyboardButtonOf(e.target);
     if (!button) return;
     const t = e.touches[0];
+    if (!t) return;
     modalButtonTap = { id: t.identifier, x: t.clientX, y: t.clientY, at: e.timeStamp, button };
 }
 
@@ -1427,18 +763,12 @@ export function listenModalKeyboard(scope: LifecycleScope): void {
     composingField = null;
     modalFocusRefused = false;
     modalTapFocused = null;
-    keyboardMemory = null;
+    forgetKeyboardMemory();
     endKeyboardSession();
-    stopModalGlide();
-    stopLayerGlide();
-    modalRest = null;
-    keyboardLayer = null;
-    modalWatched = null;
+    resetModalGlides();
     touchesDown = 0;
     caughtClick = null;
-    dropPageRaise();
-    showCaret(false);
-    pageGlides = [];
+    resetPageRaise();
     pageRefocus = null;
     filePickerMenu = false;
     filePickerAt = -Infinity;
@@ -1449,8 +779,6 @@ export function listenModalKeyboard(scope: LifecycleScope): void {
     lastTouchTarget = null;
     iosForecastMissed = false;
     resetIOSKeyboard();
-    if (modalResizeObserver) modalResizeObserver.disconnect();
-    modalResizeObserver = typeof ResizeObserver === 'function' ? new ResizeObserver(noteModalResized) : null;
     if (uiState.modalViewportTop !== 0) uiState.modalViewportTop = 0;
     if (uiState.modalViewportHeight !== 0) uiState.modalViewportHeight = 0;
     if (uiState.modalKeyboardFit) uiState.modalKeyboardFit = null;
@@ -1483,16 +811,9 @@ export function listenModalKeyboard(scope: LifecycleScope): void {
         endKeyboardSession();
         clearFilePickerScrollTimer();
         resetIOSKeyboard();
-        stopModalGlide();
-        stopLayerGlide();
-        if (modalResizeObserver) modalResizeObserver.disconnect();
-        modalResizeObserver = null;
-        modalRest = null;
-        keyboardLayer = null;
-        modalWatched = null;
+        endModalGlides();
         caughtClick = null;
-        dropPageRaise();
-        showCaret(false);
+        endPageRaise();
         naturalBox = null;
         modalTap = null;
         modalTapFocused = null;

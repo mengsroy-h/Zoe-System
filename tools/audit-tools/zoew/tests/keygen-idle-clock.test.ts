@@ -14,7 +14,7 @@ for (const node of ast.body) {
 }
 function fixture() {
   const clock = { wall: 1794139200000, mono: 1000 };
-  class FakeDate extends Date { static now() { return clock.wall; } }
+  class FakeDate extends Date { static override now() { return clock.wall; } }
   const calls = [], toasts: string[] = [];
   const c = vm.createContext({ Date: FakeDate, performance: { now: () => clock.mono },
     invalidateSensitiveSession() {}, updateSigningKeyBadge() {}, requestSessionSigningKeyRestoreIfEligible() {}, isPinFlowPending: () => false,

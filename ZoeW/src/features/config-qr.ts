@@ -3,7 +3,8 @@ import { createScratchCanvas, loadScratchImage } from '../platform/document-io';
 import { scanState, securityState } from '../core/state';
 import { connectSetupPayload, parseSetupLinkText } from './config';
 import { modalIsOpen } from '../core/modals';
-import { CONFIG_QR_FORMAT_NAMES, CONFIG_QR_SCAN_WIDTH, buildReaderOptions, decodeBarcodeFromCanvasManual, scanEngineReady, scheduleScanFrame } from '../services/scan-engine';
+import { CONFIG_QR_FORMAT_NAMES, CONFIG_QR_SCAN_WIDTH, decodeBarcodeFromCanvasManual, scanEngineReady, scheduleScanFrame } from '../services/scan-engine';
+import { buildReaderOptions } from '../services/scan-formats';
 import { closeModal, openModalHelper } from '../ui/modal';
 import { reannounceOrShowToast, showToast } from '../ui/toast';
 import { endAppLockExcuse, noteAppLockExcuse } from '../services/app-lock-state';
@@ -129,9 +130,8 @@ export function handleConfigQrResult(text: string) {
 export const CONFIG_QR_IMAGE_MAX_DIM = 1600;
 
 export function decodeConfigQrImage(e?: { target?: { files?: ArrayLike<File> | null } | null } | null) {
-    const files = e && e.target && e.target.files;
-    if (!files || files.length === 0) return;
-    const file = files[0];
+    const file = e?.target?.files?.[0];
+    if (!file) return;
     setFieldValue('configQrImageInput', '');
     if (!modalIsOpen('configModal')) return;
     if (!scanEngineReady()) {

@@ -4,12 +4,13 @@ import { viewState } from '../core/view-state';
 import { dataState, firebaseState, scanState, uiState } from '../core/state';
 import { appLocalStore, appSessionStore, safeStoreGet, safeStoreSet } from '../core/storage';
 import { AUTH_STUCK_RECOVERY_FLAG } from '../core/storage-keys';
-import { clearPendingInvite } from './account';
-import { clearAppUnlockedForSession, hideAppLockScreen } from './app-lock';
+import { clearPendingInvite } from './pending-invite';
+import { clearAppUnlockedForSession, hideAppLockScreen } from './app-lock-screen';
 import { resetClearHistoryOperationState } from './clear-history';
 import { forgetRememberedLogin, rememberLogin } from './login-memory';
 import { forgetLoginPassword, rememberLoginPassword, rememberPasswordPrefIsOff, setRememberPasswordPref } from './password-memory';
-import { armSessionExpiryCheck, clearRememberedSession, clearSensitiveModalFields, closeOpenSession, showLoginModalWithPrefill } from './session';
+import { armSessionExpiryCheck, closeOpenSession, showLoginModalWithPrefill } from './session';
+import { clearRememberedSession, clearSensitiveModalFields } from './login-session';
 import { noteShopDevice } from './shop-device';
 import { detachDatabaseListeners, resetDbListenerHealthState, updateRecentPhonesList } from '../services/db-listeners';
 import { showLiveToast, showToast } from '../ui/toast';
@@ -163,7 +164,7 @@ export function setupAuthListener() {
     const unsubscribe = listenerFb.onAuthStateChanged(listenerAuth, (user) => {
         if (!isCurrent() || user !== listenerAuth.currentUser) return;
         clearHiddenRecovery();
-        clearTimeout(firebaseState.authRecoveryTimeout as ReturnType<typeof setTimeout>);
+        clearTimeout(firebaseState.authRecoveryTimeout);
         firebaseState.authRecoveryTimeout = null;
         if (user && firebaseState.authLoginOperation) return;
         const initialCapture = initialAuthLogoutIntents.get(listenerAuth) === initialIntent

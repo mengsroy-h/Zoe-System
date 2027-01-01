@@ -138,7 +138,7 @@ it('panel seed និង clock ប្រើថ្ងៃថេរដែលនៅ�
     const declaration = ast.body.find((node: any) => node.declarations?.some((d: any) => d.id.name === 'FIXTURE_NOW'));
     expect(declaration).toBeDefined();
     for (const wall of [Date.UTC(2026, 10, 9, 16, 59, 59), Date.UTC(2026, 10, 9, 17, 0, 1)]) {
-        class RunnerDate extends nativeDate { static now() { return wall; } }
+        class RunnerDate extends nativeDate { static override now() { return wall; } }
         const anchor = vm.runInNewContext(source.slice(declaration.start, declaration.end) + '\nFIXTURE_NOW', { Date: RunnerDate });
         const day = getFormattedDate(new nativeDate(anchor));
         expect(getFormattedDate(new nativeDate(anchor - 80 * 1000))).toBe(day);

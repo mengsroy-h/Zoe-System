@@ -126,7 +126,7 @@ describe('ZTO Sign ៖ រក្សាម៉ោង Sign ពិត សម្រ�
     it.each([undefined, null, NaN, Infinity, {}, [], '', '2026-02-31 08:00:00', '2026-10-20 08:00:00', '2026-10-19 08:00:00garbage'])('ម៉ោងខូច/អនាគត %j ➜ មិនបង្កើតព្រំ Sign នៅអតីតកាល', (stamp) => {
         vi.useFakeTimers({ toFake: ['Date'] });
         vi.setSystemTime(new Date('2026-10-19T08:00:00Z'));
-        setZtoPickupVerdict('ZTSIGNINVALID', true, stamp);
+        setZtoPickupVerdict('ZTSIGNINVALID', true, stamp as string);
         expect(ztoPickupStatus.get('ZTSIGNINVALID').signedAt).toBe(getServerNow());
     });
 });

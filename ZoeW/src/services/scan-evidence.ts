@@ -167,7 +167,7 @@ export function createScanEvidenceJournal(storage: Storage | null | undefined, v
         },
         list(scope: string): ScanEvidenceRecord[] {
             const prefix = scopePrefix(scope);
-            const ids = new Set(keys().filter((key) => key.startsWith(prefix)).map((key) => key.slice(prefix.length).split(':')[0]));
+            const ids = new Set(keys().filter((key) => key.startsWith(prefix)).map((key) => key.slice(prefix.length).split(':')[0] ?? ''));
             const rows: ScanEvidenceRecord[] = [];
             for (const id of ids) {
                 const handle = { id, scope };

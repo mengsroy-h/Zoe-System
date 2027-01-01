@@ -3,28 +3,23 @@ import { buildTrashRowModel, buildTrashSummaryModel, TRASH_FILTER_META, trashGro
 import { fieldValue, setFieldValue } from '../app/refs';
 import { dataState, uiState } from '../core/state';
 import { DB_LISTENER_KEY_DELETED, latinDigits, searchText } from '../core/text';
-import { trashReasonOf } from '../domain/trash-reason';
-export { trashReasonOf } from '../domain/trash-reason';
 import { DELETED_LIST_MAX_ROWS, expandedTrashGroups } from './locker';
 import { closeModal, openModalHelper } from '../ui/modal';
-import { explainZtoRestoreBlock, trashItemMisplaced, trashItemSentOut, trashRestoreBlockOf } from './zto-final-marks';
+import { explainZtoRestoreBlock, trashRestoreBlockOf } from './zto-final-marks';
 import { phoneHasDigits, phoneQueryDigits, PHONE_QUERY_PATTERN } from '../domain/phone-match';
 import type { DeletedParcelRow, ParcelRow } from '../domain/parcel';
-import type { TrashReason } from '../domain/trash-reason';
 import type { TrashFilter, TrashGroup } from './trash-rows';
 import { emptyViewMessage } from '../services/listener-health';
+import { roundMoney } from '../core/money';
+import { trashDisplayReasonOf } from './trash-reason-text';
+
+export { trashReasonOf } from '../domain/trash-reason';
+export { trashDisplayReasonOf } from './trash-reason-text';
 
 export const TRASH_PAGE_ROWS = 20;
 
 export function trashFilterOf(value: unknown): TrashFilter {
     return value === 'deducted' || value === 'kept' ? value : '';
-}
-
-export function trashDisplayReasonOf(item: DeletedParcelRow): TrashReason {
-    const reason = trashReasonOf(item);
-    if (reason !== 'returned') return reason;
-    if (trashItemMisplaced(item)) return 'misplaced';
-    return trashItemSentOut(item) ? 'sent' : reason;
 }
 
 export function trashGroupKeyOf(item: ParcelRow, reason: string) {
@@ -59,18 +54,22 @@ export function buildTrashGroups(items: unknown) {
         if (deletedAt > group.deletedAt) group.deletedAt = deletedAt;
     });
     groups.forEach((group) => {
-        group.cod = Math.round(group.cod * 100) / 100;
-        group.dod = Math.round(group.dod * 100) / 100;
-        group.total = Math.round((group.cod + group.dod) * 100) / 100;
+        group.cod = roundMoney(group.cod);
+        group.dod = roundMoney(group.dod);
+        group.total = roundMoney(group.cod + group.dod);
         group.items.sort((a, b) => (parseFloat(b.deletedAt) || 0) - (parseFloat(a.deletedAt) || 0));
     });
     return groups.sort((a, b) => b.deletedAt - a.deletedAt);
 }
 
-export function trashGroupMatchesQuery(group: TrashGroup, query: string) {
+function trashPhoneDigits(query: string) {
+    return PHONE_QUERY_PATTERN.test(latinDigits(query)) ? phoneQueryDigits(query) : [];
+}
+
+export function trashGroupMatchesQuery(group: TrashGroup, query: string, phoneDigits = trashPhoneDigits(query)) {
     if (!query) return true;
     if (String(group.phone).toLowerCase().indexOf(query) !== -1) return true;
-    if (PHONE_QUERY_PATTERN.test(latinDigits(query)) && phoneHasDigits(group.phone, phoneQueryDigits(query))) return true;
+    if (phoneHasDigits(group.phone, phoneDigits)) return true;
     return group.codes.some((code) => trashCodeMatchesQuery(code, query));
 }
 
@@ -137,7 +136,8 @@ export function renderRecentlyDeleted() {
     const query = searchText(uiState.deletedSearchQuery || '');
     const filter = trashFilterOf(uiState.trashReasonFilter);
     const allGroups = buildTrashGroups(dataState.deletedItems);
-    const found = query ? allGroups.filter((group) => trashGroupMatchesQuery(group, query)) : allGroups;
+    const phoneDigits = trashPhoneDigits(query);
+    const found = query ? allGroups.filter((group) => trashGroupMatchesQuery(group, query, phoneDigits)) : allGroups;
     const groups = filter ? found.filter((group) => trashGroupInFilter(group, filter)) : found;
     renderTrashSummary(found, query, filter);
 

@@ -13,7 +13,7 @@ import { LoginModal } from '../../../../ZoeW/src/app/components/modals/LoginModa
 import { DocumentEffects } from '../../../../ZoeW/src/app/components/shell/DocumentEffects';
 import { dismissModal } from '../../../../ZoeW/src/ui/modal-stack';
 import { modalBackdropTarget } from '../../../../ZoeW/src/app/lifecycle/layers';
-import { clearRememberedSession } from '../../../../ZoeW/src/features/session';
+import { clearRememberedSession } from '../../../../ZoeW/src/features/login-session';
 import { APP_LOCK_SESSION_KEY } from '../../../../ZoeW/src/core/storage-keys';
 import { acceptFixtureSession, configureFixtureBackend } from './helpers/accepted-session';
 
@@ -23,9 +23,9 @@ vi.mock('../../../../ZoeW/src/services/crypto', async original => ({ ...await or
     forgetStoredLookupSecretKey: vi.fn(async () => true), verifyStoredPin: vi.fn(async (pin, hash) => hash === 'pin:' + pin)
 }));
 const loginCalls = vi.hoisted(() => ({ count: 0 }));
-vi.mock('../../../../ZoeW/src/features/session', async original => ({ ...await original<any>(),
-    clearRememberedSession: vi.fn(), showLoginModalWithPrefill: () => { loginCalls.count++; setModalDisplay('loginModal', 'flex'); }
+vi.mock('../../../../ZoeW/src/features/session', async original => ({ ...await original<any>(), showLoginModalWithPrefill: () => { loginCalls.count++; setModalDisplay('loginModal', 'flex'); }
 }));
+vi.mock('../../../../ZoeW/src/features/login-session', async (original) => ({ ...(await original<any>()), clearRememberedSession: vi.fn() }));
 import { APP_LOCK_SIGN_OUT_MS, askForgetAppLockPin, completeAppUnlock, forgetAppLockPin, hideAppLockScreen, noteAppLockAway, relockAppAfterAway, showAppLockScreen, verifyAppLockPin } from '../../../../ZoeW/src/features/app-lock';
 import { noteAppLockExcuse } from '../../../../ZoeW/src/services/app-lock-state';
 

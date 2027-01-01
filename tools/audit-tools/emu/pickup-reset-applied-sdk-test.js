@@ -40,6 +40,7 @@ const PLAN = [
 PLAN.push(['independent-context-fixed-cas', ["independent-source-globals", "captured-store-canaries", "source-listener-lease-canaries", "distinct-sdk-owner-registration", "same-ready-original-basis", "crossed-reference-zero-dispatch", "two-distinct-pre-admission", "one-original-applied", "loser-fixed-false-or-unknown", "one-epoch-no-tail", "closed-owner-zero-dispatch", "sibling-listener-survives", "money-history-unchanged"]],
     ['independent-context-unknown-restart', ["independent-source-globals", "same-ready-original-basis", "durable-original-before-effects", "actual-commit-unknown", "original-held-no-tail", "independent-later-pickup", "sdk-source-recreated", "same-original-status-only", "later-view-clock-kept", "no-execute-replay-or-tail", "money-history-unchanged"]]);
 const SOURCES = ['firebase-database.rules.json', 'ZoeW/src/domain/pickup-reset-proof.ts', 'ZoeW/src/domain/pickup.ts',
+    'ZoeW/src/domain/pickup-marks.ts', 'ZoeW/src/domain/pickup-plan.ts', 'ZoeW/src/domain/pickup-journal.ts',
     'ZoeW/src/services/pickup-reset.ts', 'ZoeW/src/services/tx-outcome.ts', 'ZoeW/src/services/connection-flow.ts',
     'ZoeW/src/core/state.ts', 'ZoeW/src/core/storage.ts', 'ZoeW/src/core/text.ts',
     'ZoeW/src/domain/collected.ts', 'ZoeW/src/features/export.ts', 'ZoeW/src/services/db-listeners.ts',

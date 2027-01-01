@@ -151,12 +151,12 @@ console.log('\n=== ៥. helper បម្លែងតម្លៃ (រត់ក�
     const ctx = vm.createContext({ console });
     // ⛔ ថេរត្រូវ **អានចេញពី `ZoeW/src/**` ពិត** មិនមែនចាក់ជា literal ៖ បើពិដាន
     // ត្រូវដកចេញពីកូដ ការស្រង់នេះក៏ធ្លាក់ដែរ ➜ sandbox មិនលាក់ការថយក្រោយ។
-    ['SHEET_IMPORT_COLUMN_LETTER_MAX'].forEach((n) => {
+    ['SHEET_IMPORT_COLUMN_LETTER_MAX', 'CENTS_PER_DOLLAR', 'HALF_CENT_NEARNESS', 'FAST_CENTS_LIMIT'].forEach((n) => {
         const m = new RegExp('^\\s*const ' + n + '\\s*=\\s*[^;]+;', 'm').exec(appJs);
         if (m) vm.runInContext(m[0].trim(), ctx);
         else bad('រកឃើញថេរ ' + n + ' ក្នុង ZoeW/src/**');
     });
-    ['sheetImportCellToText', 'sheetImportToMoney', 'sheetImportColumnLetter'].forEach((n) => {
+    ['decimalCents', 'moneyCents', 'roundMoney', 'sheetImportCellToText', 'sheetImportToMoney', 'sheetImportColumnLetter'].forEach((n) => {
         const body = sliceFn(appJs, n);
         if (body) vm.runInContext(body, ctx);
         else { vm.runInContext('function ' + n + '() { return undefined; }', ctx); bad('រកឃើញ ' + n + '() ក្នុង ZoeW/src/**'); }

@@ -26,7 +26,7 @@ import { shopScope } from '../../../../ZoeW/src/core/shop-scope';
 import { SHEET_IMPORT_STORE_KEY } from '../../../../ZoeW/src/core/storage-keys';
 import * as lookupCrypto from '../../../../ZoeW/src/services/crypto';
 import { saveLookupApiConfig, testLookupApiConfig } from '../../../../ZoeW/src/features/lookup-config';
-import * as customerTable from '../../../../ZoeW/src/features/customer-table';
+import * as customerTable from '../../../../ZoeW/src/features/customer-table-rows';
 import { viewState } from '../../../../ZoeW/src/core/view-state';
 import * as network from '../../../../ZoeW/src/services/network';
 import { readSheetImportStoredConfig, saveSheetImportConfig, refreshSheetImportStatus, runSheetImportClear } from '../../../../ZoeW/src/features/sheet-import';

@@ -27,7 +27,7 @@ import { buildTrashGroups, trashDisplayReasonOf } from '../../../../ZoeW/src/fea
 import { removedParcelsView } from '../../../../ZoeW/src/features/notifications';
 import { executeRestoreItem, restoreLedgerKeyFor } from '../../../../ZoeW/src/features/restore';
 import { ZTO_RETURN_RETRY_MS, removeReturnedZtoBarcodes } from '../../../../ZoeW/src/features/zto-returned';
-import { collectZtoFinalTargets, syncZtoFinalMarks, trashRestoreBlockOf, ztoReturnedEvidence, ztoFinalFailedAt } from '../../../../ZoeW/src/features/zto-final-marks';
+import { collectZtoFinalTargets, resetZtoFinalMarks, syncZtoFinalMarks, trashRestoreBlockOf, ztoReturnedEvidence, ztoFinalFailedAt } from '../../../../ZoeW/src/features/zto-final-marks';
 import { verifyZtoRestoreStatus } from '../../../../ZoeW/src/features/zto-restore-status';
 import { runZtoListSyncPreview } from '../../../../ZoeW/src/features/zto-list-sync';
 import { clearZtoPickupStatusStore, runZtoStatusSweep } from '../../../../ZoeW/src/features/zto-status';
@@ -202,8 +202,7 @@ beforeEach(() => {
     cleanupJournalLive.clear();
     activeRestoreClaims.clear();
     clearZtoPickupStatusStore();
-    ztoReturnedEvidence.clear();
-    ztoFinalFailedAt.clear();
+    resetZtoFinalMarks();
     ztoState.ztoReturnedSweepAt = 0;
     ztoState.ztoStatusInFlight = false;
     ztoState.ztoListSyncInFlight = false;
@@ -216,6 +215,7 @@ beforeEach(() => {
 
 afterEach(() => {
     vi.unstubAllGlobals();
+    resetZtoFinalMarks();
     delete (window as any).ZoeErrors;
 });
 
@@ -296,9 +296,11 @@ describe('↩️ `removeReturnedZtoBarcodes()` ៖ ស្គាល់ថាត�
             expect(trashItems().map((t: any) => [t.trashReason, t.barcodes.map((b: any) => b.code)])).toEqual([['returned', ['A']]]);
             expect(ledger().codDollar).toBe(90);
             dataState.scanHistory = Object.values(getAt(HISTORY)) as any;
-            const writes = lab.tx.length;
+            const settled = clone(lab.store), writes = () => lab.tx.filter((tx) => tx.proposed !== undefined).length, before = writes(), asked = lab.tx.length;
             await pass(3600000);
-            expect(lab.tx.length, 'ចប់ហើយ ➜ លែងសរសេរ').toBe(writes);
+            expect(writes(), 'ចប់ហើយ ➜ លែងសរសេរ').toBe(before);
+            expect(lab.tx.length - asked, 'ពិនិត្យត្រា «ត្រឡប់» យ៉ាងច្រើនម្តង មិនសាកដកម្តងទៀត').toBeLessThanOrEqual(1);
+            expect(lab.store).toEqual(settled);
             expect(ledger().codDollar).toBe(90);
         });
 

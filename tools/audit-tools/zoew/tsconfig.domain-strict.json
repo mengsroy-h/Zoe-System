@@ -1,9 +1,6 @@
 {
   "extends": "../../../ZoeW/tsconfig.app.json",
   "compilerOptions": {
-    "strictNullChecks": true,
-    "noImplicitAny": true,
-    "useUnknownInCatchVariables": true,
     "tsBuildInfoFile": "../../../ZoeW/node_modules/.cache/zoew-domain-strict.tsbuildinfo"
   },
   "include": [

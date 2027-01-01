@@ -1,6 +1,7 @@
 import { createScratchCanvas, loadScratchImage } from '../platform/document-io';
 import { scanState } from '../core/state';
-import { pickScanCode, readCanvasSymbols, scanQrReader } from '../services/scan-engine';
+import { pickScanCode, scanQrReader } from '../services/scan-formats';
+import { readCanvasSymbols } from '../services/scan-engine';
 import { showToast } from '../ui/toast';
 import { triggerScanAction } from '../core/app-calls';
 import { quietFailure } from '../core/quiet';

@@ -11,6 +11,7 @@ export const APP_ICON_SEAM = { d: 'M256 269 L256 392', stroke: '#e31837', width:
 export function AppIconMark({ idPrefix }: { idPrefix: string }) {
     const bgId = idPrefix + 'Bg';
     const leftId = idPrefix + 'Left';
+    const [, leftFace] = APP_ICON_FACES;
     return (
         <svg className="app-icon-mark" viewBox="0 0 512 512" aria-hidden="true" focusable="false">
             <defs>
@@ -19,8 +20,8 @@ export function AppIconMark({ idPrefix }: { idPrefix: string }) {
                     <stop offset="1" stopColor={APP_ICON_PLATE.to} />
                 </linearGradient>
                 <linearGradient id={leftId} x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0" stopColor={APP_ICON_FACES[1].from} />
-                    <stop offset="1" stopColor={APP_ICON_FACES[1].to} />
+                    <stop offset="0" stopColor={leftFace?.from} />
+                    <stop offset="1" stopColor={leftFace?.to} />
                 </linearGradient>
             </defs>
             <rect width="512" height="512" rx={APP_ICON_PLATE.rx} fill={'url(#' + bgId + ')'} />

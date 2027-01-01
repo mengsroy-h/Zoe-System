@@ -338,13 +338,39 @@ function indexFunctions(ast) {
         .map(node => [node.id.name, node]));
 }
 
-/** ឈ្មោះដែលផ្លូវចាកចេញកំណត់ថ្មី ៖ `x = …` · `x++` · `x.clear()` · `x.length = 0` */
-function collectResetAndCalled(body, reset, called) {
+/** តម្លៃដើមនៃ object កម្រិតម៉ូឌុលដែលមានតែ literal ៖ `const x = { from: '', n: 0 }` ➜ { from: '""', n: '0' } */
+function literalFields(node) {
+    if (!node || node.type !== 'ObjectExpression' || !node.properties.length) return null;
+    const fields = new Map();
+    for (const p of node.properties) {
+        if (p.type !== 'Property' || p.computed || p.key.type !== 'Identifier' || p.value.type !== 'Literal') return null;
+        fields.set(p.key.name, JSON.stringify(p.value.value));
+    }
+    return fields;
+}
+
+/**
+ * ឈ្មោះដែលផ្លូវចាកចេញកំណត់ថ្មី ៖ `x = …` · `x++` · `x.clear()` · `x.length = 0` · object ដែល **គ្រប់** field ត្រឡប់ទៅតម្លៃដើម
+ * (`x.f = 0` ឬ `Object.assign(x, { … })` ក្នុង function តែមួយ) ⛔ ខ្វះ field ណាមួយ ឬតម្លៃខុសពីដើម ➜ មិនរាប់
+ */
+function collectResetAndCalled(body, reset, called, initial) {
+    const restored = new Map();
+    const restore = (name, field, value) => {
+        if (!initial.has(name) || !value || value.type !== 'Literal' || initial.get(name).get(field) !== JSON.stringify(value.value)) return;
+        const fields = restored.get(name) || new Set();
+        restored.set(name, fields.add(field));
+        if (fields.size === initial.get(name).size) reset.add(name);
+    };
     walkAll(body, (node) => {
         if (node.type === 'AssignmentExpression' && node.left.type === 'Identifier') reset.add(node.left.name);
         if (node.type === 'AssignmentExpression' && node.left.type === 'MemberExpression' && node.left.object.type === 'Identifier' && node.left.property.name === 'length') reset.add(node.left.object.name);
+        if (node.type === 'AssignmentExpression' && node.operator === '=' && node.left.type === 'MemberExpression' && !node.left.computed && node.left.object.type === 'Identifier') restore(node.left.object.name, node.left.property.name, node.right);
         if (node.type === 'UpdateExpression' && node.argument.type === 'Identifier') reset.add(node.argument.name);
         if (node.type !== 'CallExpression') return;
+        if (node.callee.type === 'MemberExpression' && node.callee.object.name === 'Object' && node.callee.property.name === 'assign' && node.arguments.length === 2
+            && node.arguments[0].type === 'Identifier' && node.arguments[1].type === 'ObjectExpression') {
+            for (const p of node.arguments[1].properties) if (p.type === 'Property' && !p.computed) restore(node.arguments[0].name, p.key.name, p.value);
+        }
         if (node.callee.type === 'Identifier') called.add(node.callee.name);
         if (node.callee.type === 'MemberExpression' && node.callee.object.type === 'Identifier' && node.callee.property.name === 'clear') reset.add(node.callee.object.name);
     });
@@ -362,6 +388,11 @@ for (const [appName, cfg] of Object.entries(APPS)) {
         fns.set(name, node);
     }
 
+    const initial = new Map();
+    for (const ast of programs) for (const node of ast.body) if (node.type === 'VariableDeclaration') for (const d of node.declarations) {
+        const fields = d.id.type === 'Identifier' && containers.has(d.id.name) ? literalFields(d.init) : null;
+        if (fields) initial.set(d.id.name, fields);
+    }
     const reset = new Set();
     const seen = new Set(cfg.opens);
     const queue = [...cfg.reset];
@@ -370,7 +401,7 @@ for (const [appName, cfg] of Object.entries(APPS)) {
         if (seen.has(name) || !fns.has(name)) continue;
         seen.add(name);
         const called = new Set();
-        collectResetAndCalled(fns.get(name).body, reset, called);
+        collectResetAndCalled(fns.get(name).body, reset, called, initial);
         called.forEach((c) => { if (fns.has(c)) queue.push(c); });
     }
 

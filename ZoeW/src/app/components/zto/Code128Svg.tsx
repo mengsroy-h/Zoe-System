@@ -1,4 +1,5 @@
-import { code128Bars, CODE128_HEIGHT } from '../../../features/zto-status';
+import { CODE128_HEIGHT } from '../../../features/zto-status';
+import { code128Bars } from '../../../features/code128';
 
 export function Code128Svg({ code }: { code: string }) {
     const drawing = code128Bars(code);

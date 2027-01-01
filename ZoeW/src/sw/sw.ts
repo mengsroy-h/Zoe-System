@@ -263,7 +263,7 @@ function timedFetch(request: RequestInfo, options?: RequestInit): Promise<Respon
             settled = true;
             if (controller) { try { controller.abort(); } catch (e) { quiet(e); } }
             stop();
-            const err: any = new Error('Aborted');
+            const err = new Error('Aborted');
             err.name = 'AbortError';
             reject(err);
         };
@@ -280,7 +280,7 @@ function timedFetch(request: RequestInfo, options?: RequestInit): Promise<Respon
             settled = true;
             if (controller) { try { controller.abort(); } catch (e) { quiet(e); } }
             stop();
-            const err: any = new Error('Network timed out');
+            const err = new Error('Network timed out');
             err.name = 'AbortError';
             reject(err);
         }, NETWORK_TIMEOUT_MS);

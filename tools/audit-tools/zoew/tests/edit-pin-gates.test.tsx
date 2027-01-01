@@ -5,11 +5,9 @@ vi.mock('../../../../ZoeW/src/services/crypto', async (original) => ({
     ...(await original<any>()), verifyStoredPin: async (pin) => pin === '482915', hashPin: async () => 'test-pin-hash',
     deriveLookupSecretKey: async () => ({ type: 'secret' }), rememberLookupSecretKey: async () => true
 }));
-vi.mock('../../../../ZoeW/src/features/biometric', async (original) => ({ ...(await original<any>()),
-    isBiometricEnabled: () => false, refreshBiometricUi: vi.fn(), clearBiometricRecord: vi.fn()
-}));
+vi.mock('../../../../ZoeW/src/features/biometric-state', async (original) => ({ ...(await original<any>()), isBiometricEnabled: () => false, refreshBiometricUi: vi.fn(), clearBiometricRecord: vi.fn() }));
 vi.mock('../../../../ZoeW/src/features/zto-status', async (original) => ({ ...(await original<any>()), scheduleZtoStatusSweep: vi.fn() }));
-vi.mock('../../../../ZoeW/src/features/zto-palm-login', async (original) => ({ ...(await original<any>()), refreshZtoPalmSession: vi.fn() }));
+vi.mock('../../../../ZoeW/src/features/zto-palm-session', async (original) => ({ ...(await original<any>()), refreshZtoPalmSession: vi.fn() }));
 import { refTo, setFieldValue, fieldValue } from '../../../../ZoeW/src/app/refs';
 import { lookupAction } from '../../../../ZoeW/src/app/action-registry';
 import { modalIsOpen, registerModalMeta, setModalDisplay, unregisterModalMeta } from '../../../../ZoeW/src/core/modals';

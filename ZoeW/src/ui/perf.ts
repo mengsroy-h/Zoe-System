@@ -41,7 +41,7 @@ export function clampDisplayHz(hz: number) {
 
 function medianGap(gaps: number[]) {
     const sorted = gaps.slice().sort((a, b) => a - b);
-    return sorted[sorted.length >> 1];
+    return sorted[sorted.length >> 1] ?? NaN;
 }
 
 export function sampleFramePace(done: (longFrameRatio: number) => void) {

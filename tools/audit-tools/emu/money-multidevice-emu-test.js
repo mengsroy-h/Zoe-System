@@ -24,7 +24,7 @@ const fs = require('fs');
 const http = require('http');
 const path = require('path');
 const { emuNamespace } = require('./ns.js');
-const { r2, rng, LICENSE_STUB, invariant, invariantBroken, collectedFixtureAgeOps, openBarcodeTargets, PAGE_OPS, recoveryEvidence, devicesSettled } = require('../money-multidevice-core.js');
+const { r2, rng, LICENSE_STUB, invariant, invariantBroken, collectedFixtureAgeOps, agedPickupRow, openBarcodeTargets, PAGE_OPS, recoveryEvidence, devicesSettled } = require('../money-multidevice-core.js');
 const { cookieFixture, networkGate, restoreFlows } = require('../money-cookie-blob.js');
 const { localRestorePolicy } = require('../fixtures/trusted-restore-policy.cjs');
 const fx = require('../idtoken-fixture.js');
@@ -65,9 +65,14 @@ function sweepAgePatch(item, registry, now) {
     const entries = Object.entries(item.barcodes || {}).filter(([, b]) => b);
     const patch = {};
     if (item.isClosed || entries.some(([, b]) => b.isClosed)) {
-        const ripe = now - 3 * 3600 * 1000;
-        if (item.isClosed) patch.closedAt = ripe;
-        entries.forEach(([key, b]) => { if (b.isClosed) patch['barcodes/' + key + '/closedAt'] = ripe; });
+        const aged = agedPickupRow(item, now - 3 * 3600 * 1000);
+        if (!aged) return null;
+        if (item.isClosed) patch.closedAt = aged.closedAt;
+        if (aged.createdAt !== item.createdAt) patch.createdAt = aged.createdAt;
+        entries.forEach(([key, b]) => {
+            if (b.isClosed) patch['barcodes/' + key + '/closedAt'] = aged.barcodes[key].closedAt;
+            if (aged.barcodes[key].createdAt !== b.createdAt) patch['barcodes/' + key + '/createdAt'] = aged.barcodes[key].createdAt;
+        });
     } else {
         const regKey = code => String(code || '').trim().toUpperCase().replace(/[%.#$\[\]\/\x00-\x1F\x7F]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0'));
         if (!entries.length || item.scanPending || entries.some(([, b]) => !b.code || b.scanIntent !== undefined || registry[regKey(b.code)] !== true)) return null;
@@ -306,7 +311,7 @@ async function waitForHistoricalSettlement(devices, read, accepts, limitMs = 450
                         if (item) {
                             const patch = sweepAgePatch(item, ageRegistry, Date.now());
                             if (!patch) throw new Error('Age fixture eligibility changed');
-                            trail.push((patch.createdAt ? 'age:abandon:' : 'age:pickup:') + id);
+                            trail.push((Object.keys(patch).some((key) => key.endsWith('closedAt')) ? 'age:pickup:' : 'age:abandon:') + id);
                             const aged = JSON.parse(JSON.stringify(item));
                             for (const [path, value] of Object.entries(patch)) {
                                 const parts = path.split('/'); let target = aged;

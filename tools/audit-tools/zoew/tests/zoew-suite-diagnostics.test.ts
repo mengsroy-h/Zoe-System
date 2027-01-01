@@ -31,7 +31,7 @@ const runtime = { Buffer, clearTimeout, setTimeout: (callback: () => void, delay
 function fakeProcess<T extends object>(value: T) { return Object.assign(new EventEmitter(), { platform: 'darwin' }, value); }
 
 async function runDiagnostic(mode: 'failed' | 'passed' | 'timeout' | 'malformed' | 'missing', denyWrite = false, budget?: { workers?: string; cpus: number; quota: string; v1?: boolean },
-    real?: (root: string) => { stdout: string; stderr: string; testResults: any[] }) {
+    real?: (root: string) => { stdout: string; stderr: string; testResults: any[] }, part = '') {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'zoew-diagnostics-test-'));
     const app = path.join(root, 'ZoeW');
     for (const dir of ['src', 'node_modules/vite', 'node_modules/typescript']) fs.mkdirSync(path.join(app, dir), { recursive: true });
@@ -44,7 +44,7 @@ async function runDiagnostic(mode: 'failed' | 'passed' | 'timeout' | 'malformed'
         + 'context immediately after the assertion\n' + Array(100).fill('        [Function: wrapper] { listener: [Function (anonymous)] },').join('\n')
         + '\nerror: synthetic database connection rejected\n  code: \'SYNTHETIC\'\n' + Array(100).fill('object field').join('\n');
     const stderr = actual ? actual.stderr : 'raw stderr before tail\n' + Array.from({ length: 20 }, (_, i) => 'trace-' + i).join('\n') + '\n';
-    const processFake = fakeProcess({ env: { ZOEWSUITE_APP_DIR: root, ...(budget?.workers ? { ZOEWSUITE_TEST_WORKERS: budget.workers } : {}) }, ...(budget ? { platform: 'linux' } : {}), argv: ['node', 'zoew-suite-test.js'], exitCode: 0 });
+    const processFake = fakeProcess({ env: { ZOEWSUITE_APP_DIR: root, ...(budget?.workers ? { ZOEWSUITE_TEST_WORKERS: budget.workers } : {}) }, ...(budget ? { platform: 'linux' } : {}), argv: ['node', 'zoew-suite-test.js', ...(part ? ['--part=' + part] : [])], exitCode: 0 });
     await vm.runInNewContext(readFileSync(new URL('../../zoew-suite-test.js', import.meta.url), 'utf8'), {
         ...runtime, __dirname: fileURLToPath(new URL('../..', import.meta.url)), process: processFake,
         console: { log: (text: unknown) => logs.push(String(text)) },
@@ -132,6 +132,24 @@ it('zoew-suite៖ តេស្តធ្លាក់ម្នាក់ៗមា�
         expect(found[1].message).toContain('checker កូន'); expect(at(found[1].code)).toEqual([]); expect(at(found[1].test)).toContain(tests + 'pickup-close-plan.test.ts:52');
         expect(found[2].message).toContain('broken-import.test.ts'); expect(found[2].message).toContain('Cannot find module');
         expect(run.logs).toContain('TypeError: late callback'); expect(at(found[3].code)).toEqual(['ZoeW/src/services/network.ts:300']);
+    } finally { run.cleanup(); }
+});
+
+it.each([
+    ['ឯកសារថ្មីយឺតក្នុង shard កូដ', '3/11', 'brand-new-slow.test.ts', 60, 1],
+    ['ឯកសារថ្មី ៥៩ វិនាទី', '9/11', 'brand-new-slow.test.ts', 59, 0],
+    ['ឯកសារយឺតដែលមានក្នុងបញ្ជី', '9/11', Object.keys(requireReal('../slow-seconds.json'))[0], 300, 0],
+    ['report គ្មានម៉ោង', '3/11', 'brand-new-slow.test.ts', NaN, 0],
+    ['ក្រុម browser មិនចែក shard', '10/11', 'history-reading-place-browser.test.ts', 105, 0],
+    ['ក្រុម postgres មិនចែក shard', '11/11', 'brand-new.pg.test.ts', 105, 0],
+    ['រត់ពេញគ្មាន --part', '', 'history-reading-place-browser.test.ts', 105, 0]
+])('zoew-suite៖ %s (%s) ➜ %s %d វិនាទី ៖ exit %d', async (_name, part, file, seconds, code) => {
+    const run = await runDiagnostic('passed', false, undefined, (root) => ({ stdout: '', stderr: '',
+        testResults: [{ name: root + '/tools/audit-tools/zoew/tests/' + file, startTime: 1000, endTime: 1000 + seconds * 1000, assertionResults: [{ status: 'passed', failureMessages: [] }] }] }), part);
+    try {
+        expect(run.logs.includes('slow-seconds.json')).toBe(code === 1);
+        if (code) expect(run.logs).toContain(file + ' ៖ ' + seconds + ' វិនាទី');
+        expect(run.code).toBe(code);
     } finally { run.cleanup(); }
 });
 

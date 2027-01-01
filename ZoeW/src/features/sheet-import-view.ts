@@ -1,10 +1,12 @@
+export type SheetTone = 'ok' | 'warn' | 'bad';
+
 export type SheetImportView = {
-    msgs: Record<string, { text: string; kind: string } | null>;
+    msgs: Record<string, { text: string; kind: SheetTone } | null>;
     summary: { url: string } | null;
     sheetNames: string[];
     sheetValue: string;
     mapping: Record<string, { options: { value: string; label: string }[]; value: string }>;
-    chips: { text: string; kind: string }[];
+    chips: { text: string; kind: SheetTone | '' }[];
     previewRows: string[][];
 };
 

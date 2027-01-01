@@ -73,16 +73,16 @@ export function endPanelGlideSnapPause() {
     uiState.panelGliding = false;
 }
 
-export function stopPanelGlide(el) {
+export function stopPanelGlide(el: Element | null) {
     const previous = el ? panelGlideAnimations.get(el) : null;
     if (!previous) return;
-    panelGlideAnimations.delete(el);
+    panelGlideAnimations.delete(el as Element);
     try {
         if (typeof previous.cancel === 'function') previous.cancel();
     } catch (e) {}
 }
 
-export function playPanelGlideWhenFramesFlow(play) {
+export function playPanelGlideWhenFramesFlow(play: () => void) {
     if (typeof requestAnimationFrame !== 'function') {
         play();
         return;
@@ -96,7 +96,7 @@ export function playPanelGlideWhenFramesFlow(play) {
         play();
     };
     const ceiling = setTimeout(fire, PANEL_GLIDE_HOLD_MAX_MS);
-    const tick = (now) => {
+    const tick = (now: number) => {
         if (done) return;
         if (last >= 0 && now - last <= PANEL_GLIDE_FLOW_FRAME_MS) {
             fire();
@@ -108,7 +108,7 @@ export function playPanelGlideWhenFramesFlow(play) {
     requestAnimationFrame(tick);
 }
 
-export function panelGlideFrom(el, beforeTop, motion?: PanelGlideMotion): PanelGlide | null {
+export function panelGlideFrom(el: HTMLElement | null, beforeTop: number, motion?: PanelGlideMotion): PanelGlide | null {
     if (!el || typeof el.animate !== 'function' || !isFinite(beforeTop)) return null;
     if (!panelMotionAllowed()) return null;
     stopPanelGlide(el);
@@ -170,15 +170,15 @@ export function phoneSearchIsActive() {
     return !!(isFieldFocused('searchPhoneInput') && fieldValue('searchPhoneInput').trim());
 }
 
-export const iosTouchArbiter = { id: null, phase: 'idle', blockPanel: false };
+export const iosTouchArbiter: { id: number | null; phase: string; blockPanel: boolean } = { id: null, phase: 'idle', blockPanel: false };
 
-export function beginIOSTouch(touch) {
+export function beginIOSTouch(touch: Touch) {
     iosTouchArbiter.id = touch.identifier;
     iosTouchArbiter.phase = 'possible';
     iosTouchArbiter.blockPanel = false;
 }
 
-export function blockPanelForIOSTouch(phase) {
+export function blockPanelForIOSTouch(phase: string) {
     iosTouchArbiter.phase = phase;
     iosTouchArbiter.blockPanel = true;
 }
@@ -189,27 +189,36 @@ export function resetIOSTouchArbiter() {
     iosTouchArbiter.blockPanel = false;
 }
 
-export function panelBlockedForTouch(identifier) {
+export function panelBlockedForTouch(identifier: number | null) {
     if (iosTouchArbiter.phase === 'refreshing') return true;
     return iosTouchArbiter.id === identifier && iosTouchArbiter.blockPanel;
 }
 
-export function panelMayYieldToPTR(identifier) {
+export function panelMayYieldToPTR(identifier: number | null) {
     return iosTouchArbiter.id === identifier &&
         (iosTouchArbiter.phase === 'tracking' || iosTouchArbiter.phase === 'held' || iosTouchArbiter.phase === 'ptr');
 }
 
-export function touchByIdentifier(list, identifier) {
+export function touchByIdentifier(list: TouchList | null, identifier: number | null) {
     if (!list || identifier === null) return null;
     for (let i = 0; i < list.length; i++) {
-        if (list[i].identifier === identifier) return list[i];
+        const touch = list[i];
+        if (touch && touch.identifier === identifier) return touch;
     }
     return null;
 }
 
-export function bindPanelSwipe(config) {
+interface PanelSwipeConfig {
+    panel: PanelKey;
+    sideId: RefName;
+    mainId: RefName;
+    scroller(): HTMLElement | null;
+    blockCollapse(): boolean;
+}
+
+export function bindPanelSwipe(config: PanelSwipeConfig) {
     const sidebar = elementOf(config.sideId);
-    const mainSection = elementOf(config.mainId);
+    const mainSection = elementOf(config.mainId) as HTMLElement;
     if (!sidebar || !mainSection) return;
     const iosPanelHandoff = usesIOSPanelHandoff();
 
@@ -217,11 +226,11 @@ export function bindPanelSwipe(config) {
     let startX = 0;
     let isDragging = false;
     let pendingAction = '';
-    let mainTouchId = null;
+    let mainTouchId: number | null = null;
     let scrollerStartY = 0;
     let scrollerStartX = 0;
     let scrollerPendingExpand = false;
-    let scrollerTouchId = null;
+    let scrollerTouchId: number | null = null;
     let scrollerLastDiffY = 0;
     let scrollerLastDiffX = 0;
 
@@ -234,7 +243,7 @@ export function bindPanelSwipe(config) {
         return scrollTopOf() <= (iosPanelHandoff ? 1 : 0);
     }
 
-    function applyPanelAction(action) {
+    function applyPanelAction(action: string) {
         if (!action) return;
         commitNow();
         const beforeTop = mainSection.getBoundingClientRect().top;
@@ -245,7 +254,7 @@ export function bindPanelSwipe(config) {
         panelGlideFrom(mainSection, beforeTop);
     }
 
-    function actionForMainDiff(diffY, diffX) {
+    function actionForMainDiff(diffY: number, diffX: number) {
         if (Math.abs(diffY) < Math.abs(diffX) * 1.6) return '';
         if (diffY < -30 && !panelIsCollapsed(config.panel) && !config.blockCollapse()) return 'collapse';
         if (diffY > 30 && scrollerAtTop() && panelIsCollapsed(config.panel)) return 'expand';
@@ -253,7 +262,7 @@ export function bindPanelSwipe(config) {
         return '';
     }
 
-    function finishMainSwipe(e, apply) {
+    function finishMainSwipe(e: TouchEvent, apply: boolean) {
         const endedTouchId = mainTouchId;
         const endedTouch = endedTouchId !== null && e.touches.length === 0 ?
             touchByIdentifier(e.changedTouches, endedTouchId) : null;
@@ -268,17 +277,18 @@ export function bindPanelSwipe(config) {
         if (apply && endedTouch && !panelBlockedForTouch(endedTouchId)) applyPanelAction(action);
     }
 
-    const scrollerTouchStart = (e) => {
+    const scrollerTouchStart = (e: TouchEvent) => {
         scrollerPendingExpand = false;
         scrollerTouchId = null;
         scrollerLastDiffY = 0;
         scrollerLastDiffX = 0;
-        if (e.touches.length !== 1) return;
-        scrollerTouchId = e.touches[0].identifier;
-        scrollerStartY = e.touches[0].clientY;
-        scrollerStartX = e.touches[0].clientX;
+        const touch = e.touches[0];
+        if (e.touches.length !== 1 || !touch) return;
+        scrollerTouchId = touch.identifier;
+        scrollerStartY = touch.clientY;
+        scrollerStartX = touch.clientX;
     };
-    const scrollerTouchMove = (e) => {
+    const scrollerTouchMove = (e: TouchEvent) => {
         if (e.touches.length !== 1 || window.innerWidth >= 992) {
             scrollerPendingExpand = false;
             scrollerTouchId = null;
@@ -313,7 +323,7 @@ export function bindPanelSwipe(config) {
         if (scrollerTouchId !== null && downward && scrollerAtTop() &&
             panelIsCollapsed(config.panel)) scrollerPendingExpand = true;
     };
-    const finishScrollerSwipe = (e, apply) => {
+    const finishScrollerSwipe = (e: TouchEvent, apply: boolean) => {
         const endedTouchId = scrollerTouchId;
         const endedTouch = endedTouchId !== null && e.touches.length === 0 ?
             touchByIdentifier(e.changedTouches, endedTouchId) : null;
@@ -343,10 +353,11 @@ export function bindPanelSwipe(config) {
     mainSection.addEventListener('touchstart', (e) => {
         pendingAction = '';
         mainTouchId = null;
-        if (window.innerWidth >= 992 || e.touches.length !== 1) { isDragging = false; return; }
-        mainTouchId = e.touches[0].identifier;
-        startY = e.touches[0].clientY;
-        startX = e.touches[0].clientX;
+        const touch = e.touches[0];
+        if (window.innerWidth >= 992 || e.touches.length !== 1 || !touch) { isDragging = false; return; }
+        mainTouchId = touch.identifier;
+        startY = touch.clientY;
+        startX = touch.clientX;
         isDragging = true;
     }, { passive: true });
 

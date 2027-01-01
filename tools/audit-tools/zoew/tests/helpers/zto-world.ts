@@ -68,7 +68,7 @@ export class ZtoWorld {
     /** Function ពិត ជាមួយ `Date` និង `fetch` របស់ហាងសាកល្បង (គ្មានការផ្លាស់ប្តូរកូដ)។ */
     private load(env: Record<string, string>) {
         const lab = this.lab, made = new Map<string, Json>();
-        const LabDate = class extends Date { constructor(...args: Json[]) { super(...(args.length ? args : [LAB_NOW + lab.now]) as []); } static now() { return LAB_NOW + lab.now; } };
+        const LabDate = class extends Date { constructor(...args: Json[]) { super(...(args.length ? args : [LAB_NOW + lab.now]) as []); } static override now() { return LAB_NOW + lab.now; } };
         const proc = new Proxy(process, { get: (target, name) => name === 'env' ? env : (target as Json)[name] });
         // ការសម្រាក 250 ms មុនសួរ ZTO ម្តងទៀត ជានាឡិកាពិត ➜ 1 ms (លំដាប់ដដែល) · ពេលកំណត់ (≥ 3 វិនាទី) ដដែល
         const soon = (run: () => void, ms: number) => setTimeout(run, ms === 250 ? 1 : ms);

@@ -4,15 +4,10 @@ import { firebaseState, securityState, uiState } from '../../core/state';
 import { isDesktopUaTouchDevice } from '../../core/timezone';
 import { viewState } from '../../core/view-state';
 import { isNativeAndroid } from '../../platform/native';
-import { isSideDrawerOpen } from '../../ui/page-nav';
+import { isSideDrawerOpen } from '../../ui/drawer-state';
 import { closeTopmostLayer, topmostModal } from './layers';
 import type { LifecycleScope } from '../../platform/lifecycle-scope';
 import { quietFailure } from '../../core/quiet';
-
-interface BackWatcher {
-    onclose: (() => void) | null;
-    destroy(): void;
-}
 
 export const WEB_BACK_ESCAPE_GAP_MS = 100;
 
@@ -25,7 +20,7 @@ export function backLayerOpen(): boolean {
 }
 
 export function setupWebBack(scope: LifecycleScope): void {
-    const Watcher = (window as { CloseWatcher?: new () => BackWatcher }).CloseWatcher;
+    const Watcher = window.CloseWatcher;
     if (isNativeAndroid() || typeof Watcher !== 'function' || !(/Android/i.test(navigator.userAgent) || isDesktopUaTouchDevice())) return;
     let watcher: BackWatcher | null = null;
     let escapeAt = -Infinity;

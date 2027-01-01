@@ -7,6 +7,7 @@ import { getServerNow } from '../core/clock';
 import { getFormattedDate } from '../core/timezone';
 import { dbOpStalled } from '../services/network';
 import { fieldsOf } from '../core/check';
+import { roundMoney } from '../core/money';
 
 export function trashSlotSharesClaim(occupant: CleanupRow, trashItem: CleanupRow) {
     const codesOf = (item: CleanupRow) => cleanupTrashCodes(item);
@@ -68,8 +69,8 @@ export function cleanupEventAt(trashItem: Pick<DeletedParcelRow, 'deletedAt'> | 
 
 export function cleanupEventAmounts(rev: Partial<CleanupRevenue> | null | undefined) {
     return {
-        cod: Math.round((parseFloat(rev && rev.cod) || 0) * 100) / 100,
-        dod: Math.round((parseFloat(rev && rev.dod) || 0) * 100) / 100,
+        cod: roundMoney(parseFloat(rev && rev.cod) || 0),
+        dod: roundMoney(parseFloat(rev && rev.dod) || 0),
         count: parseFloat(rev && rev.count) || 0
     };
 }

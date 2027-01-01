@@ -89,7 +89,10 @@ export function HistoryTableBody() {
         queueMicrotask(() => {
             const fresh = virtualizer.getVirtualItems().filter((row) => !virtualizer.itemSizeCache.has(row.key));
             const heights = fresh.map((row) => virtualizer.elementsCache.get(row.key)?.offsetHeight ?? 0);
-            fresh.forEach((row, at) => { if (heights[at] > 0) virtualizer.resizeItem(row.index, heights[at]); });
+            fresh.forEach((row, at) => {
+                const height = heights[at] ?? 0;
+                if (height > 0) virtualizer.resizeItem(row.index, height);
+            });
         });
     }, [windowed, keySource, virtualizer]);
     useLayoutEffect(() => {
@@ -112,12 +115,14 @@ export function HistoryTableBody() {
     const rows = [];
     const stop = Math.max(0, view.length - historyRenderCap());
     const virtualRows = windowed ? virtualizer.getVirtualItems() : [];
-    const first = windowed ? virtualRows[0]?.index ?? 0 : 0;
-    const end = windowed ? (virtualRows[virtualRows.length - 1]?.index ?? -1) + 1 : shown;
-    if (windowed && virtualRows.length) rows.push(<HistorySpacer key="history-before" height={virtualRows[0].start - headerHeight} />);
+    const firstRow = virtualRows[0], lastRow = virtualRows[virtualRows.length - 1];
+    const first = windowed ? firstRow?.index ?? 0 : 0;
+    const end = windowed ? (lastRow?.index ?? -1) + 1 : shown;
+    if (windowed && firstRow) rows.push(<HistorySpacer key="history-before" height={firstRow.start - headerHeight} />);
     for (let index = first; index < end; index++) {
         const i = view.length - index - 1;
         const item = view[i];
+        if (!item) continue;
         const itemAgeTime = item.createdAt || parseTimestampFromId(item.id) || now;
         const isOld = (now - itemAgeTime) > TWENTY_FOUR_HOURS_MS;
         const needsRecall = (item.callMark === 'no-answer' || item.callMark === 'no-connect') &&
@@ -129,7 +134,7 @@ export function HistoryTableBody() {
             </tr>
         );
     }
-    if (windowed && virtualRows.length) rows.push(<HistorySpacer key="history-after" height={virtualizer.getTotalSize() - (virtualRows[virtualRows.length - 1].end - headerHeight)} />);
+    if (windowed && lastRow) rows.push(<HistorySpacer key="history-after" height={virtualizer.getTotalSize() - (lastRow.end - headerHeight)} />);
     if (stop > 0) rows.push(<HistoryMoreRow key="history-more" more={stop} shown={view.length - stop} />);
     return <>{rows}{!windowed && !browserKeepsReadingPlace && <ReadingPlace />}</>;
 }

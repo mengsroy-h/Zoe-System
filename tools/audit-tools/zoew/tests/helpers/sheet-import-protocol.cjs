@@ -54,13 +54,20 @@ test('oversized persisted record fails closed before Properties mutation',()=>{c
 return cases;
 }
 
+/** កូដរបស់ client ៖ App បែងចែកជា ៣ ឯកសារ (`sheet-import*.ts`) · វេប ជា `Index.html` តែមួយ។ */
+function clientSource(base, kind) {
+const files=kind==='app'?['-config','-write',''].map(part=>'ZoeW/src/features/sheet-import'+part+'.ts'):['tools/zto-import/Index.html'];
+const texts=files.map(file=>fs.readFileSync(base+file,'utf8'));
+return kind==='app'?texts.map(text=>text.replace(/^(?:import|export) [^\n]* from '[^']+';$/gm,'').replace(/^export (?=(?:async )?function )/gm,'')).join('\n'):texts[0];
+}
+
 function clientCases(repoRoot) {
 const base=repoRoot.replace(/[\\/]$/, '')+'/';
 const appRequire=createRequire(path.join(base,'ZoeW/package.json'));
 const ts=appRequire('typescript'),acorn=appRequire('acorn');
 const serverSource=fs.readFileSync(path.join(base,'tools/zto-import/Code.gs'),'utf8');
 const {cases,test}=definitions();
-function extract(which){const source=fs.readFileSync(base+(which==='app'?'ZoeW/src/features/sheet-import.ts':'tools/zto-import/Index.html'),'utf8');let out=[];
+function extract(which){const source=clientSource(base,which);let out=[];
  if(which==='app'){const plain=scriptView(source,'sheet-import.ts');for(const n of acorn.parse(plain,{ecmaVersion:'latest',sourceType:'module'}).body)if(n.type==='FunctionDeclaration'&&['preparedSheetWrite_','forgetCompletedSheetWrites_'].includes(n.id.name))out.push(plain.slice(n.start,n.end));const emitted=ts.transpileModule(source,{reportDiagnostics:true,compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}});assert.equal((emitted.diagnostics||[]).filter(d=>d.category===ts.DiagnosticCategory.Error).length,0);}
  else for(const m of source.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)){const ast=acorn.parse(m[1],{ecmaVersion:'latest'});for(const n of ast.body)if(n.type==='FunctionDeclaration'&&['preparedSheetWrite_','forgetCompletedSheetWrites_'].includes(n.id.name))out.push(m[1].slice(n.start,n.end));}
  assert.equal(out.length,2);return out.join('\n');}
@@ -120,7 +127,7 @@ const base=repoRoot.replace(/[\\/]$/, '')+'/';
 const appRequire=createRequire(path.join(base,'ZoeW/package.json'));
 const ts=appRequire('typescript'),acorn=appRequire('acorn');
 const {cases,test}=definitions();
-function declarations(kind,names){let s=fs.readFileSync(base+(kind==='app'?'ZoeW/src/features/sheet-import.ts':'tools/zto-import/Index.html'),'utf8'),out=[];if(kind==='app'){const ast=ts.createSourceFile('sheet.ts',s,ts.ScriptTarget.Latest,true);for(const n of ast.statements)if(ts.isFunctionDeclaration(n)&&names.includes(n.name?.text))out.push(s.slice(n.getStart(ast),n.end).replace(/^export /,''));return ts.transpileModule(out.join('\n'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.None}}).outputText;}for(const m of s.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)){const ast=acorn.parse(m[1],{ecmaVersion:'latest'});for(const n of ast.body)if(n.type==='FunctionDeclaration'&&names.includes(n.id.name))out.push(m[1].slice(n.start,n.end));}return out.join('\n');}
+function declarations(kind,names){let s=clientSource(base,kind),out=[];if(kind==='app'){const ast=ts.createSourceFile('sheet.ts',s,ts.ScriptTarget.Latest,true);for(const n of ast.statements)if(ts.isFunctionDeclaration(n)&&names.includes(n.name?.text))out.push(s.slice(n.getStart(ast),n.end).replace(/^export /,''));return ts.transpileModule(out.join('\n'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.None}}).outputText;}for(const m of s.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)){const ast=acorn.parse(m[1],{ecmaVersion:'latest'});for(const n of ast.body)if(n.type==='FunctionDeclaration'&&names.includes(n.id.name))out.push(m[1].slice(n.start,n.end));}return out.join('\n');}
 for(const kind of ['app','web'])test(kind+' rejected hash after file/session switch cannot touch newer UI',async()=>{
  let reject;const pending=new Promise((_,no)=>{reject=no;});const logs=[],state={fileGeneration:0,generation:0,password:'synthetic-old',writeScope:'writer-old'};let scope='old-scope';const button={disabled:true};const context=vm.createContext({TextEncoder,Uint8Array,crypto:{subtle:{digest:()=>pending}},appLocalStore:{},window:{crypto:{subtle:{digest:()=>pending}},localStorage:{}},state,sheetFileGeneration:0,sheetPendingScope_:()=>scope,setSheetImportMsg:(...a)=>logs.push(a),setMsg:(...a)=>logs.push(a),$:()=>button});
  vm.runInContext(declarations(kind,['forgetCompletedSheetWrites_',kind==='app'?'handleSheetImportFile':'handleFile']),context);const running=kind==='app'?context.handleSheetImportFile({name:'synthetic-old'}):context.handleFile({name:'synthetic-old'});context.sheetFileGeneration++;scope='new-scope';state.fileGeneration++;state.password='new-password';state.writeScope='new-writer';reject(Error('synthetic stale hash failure'));await running;assert.equal(logs.length,0);

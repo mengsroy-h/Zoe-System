@@ -116,11 +116,12 @@ export function getAt(node: SbNodeLike, segs: readonly string[]): SbNode {
 }
 
 export function setAt(node: SbNodeLike, segs: readonly string[], value: SbNode): SbNode {
-    if (!segs.length) return value;
+    const [head, ...rest] = segs;
+    if (head === undefined) return value;
     const base = node !== null && typeof node === 'object' ? Object.assign(Object.create(null), node) : Object.create(null);
-    const child = setAt(base[segs[0]] === undefined ? null : base[segs[0]], segs.slice(1), value);
-    if (child === null) delete base[segs[0]];
-    else base[segs[0]] = child;
+    const child = setAt(base[head] === undefined ? null : base[head], rest, value);
+    if (child === null) delete base[head];
+    else base[head] = child;
     return Object.keys(base).length ? base : null;
 }
 
@@ -297,7 +298,7 @@ export class SbRef {
     constructor(db: SupabaseDatabase, path: string[]) {
         this._db = db;
         this._path = path;
-        this.key = path.length ? path[path.length - 1] : null;
+        this.key = path[path.length - 1] ?? null;
     }
     get parent(): SbRef | null {
         return this._path.length ? new SbRef(this._db, this._path.slice(0, -1)) : null;
@@ -322,8 +323,9 @@ export function docKey(root: string, key: string) {
 }
 
 export function opDocKeys(op: Pick<SbOp, 'p'>) {
-    if (op.p.length === 1) return ['#' + op.p[0]];
-    return [docKey(op.p[0], op.p[1])];
+    const [root = '', key = ''] = op.p;
+    if (op.p.length === 1) return ['#' + root];
+    return [docKey(root, key)];
 }
 
 export function keysOverlap(a: readonly string[], b: readonly string[]) {
@@ -345,19 +347,17 @@ export function applyOpsToDocs(getDoc: (root: string, key: string | null) => SbN
         return touched.has(k) ? touched.get(k) as SbNode : getDoc(root, key);
     };
     for (const op of ops) {
-        const root = op.p[0];
+        const [root = '', key = '', ...sub] = op.p;
         if (op.p.length === 1) {
             for (const key of Object.keys(getDoc(root, null) || {})) touched.set(docKey(root, key), null);
             for (const k of Array.from(touched.keys())) {
                 if (k.startsWith(root + '/')) touched.set(k, null);
             }
             if (op.v && typeof op.v === 'object') {
-                for (const key of Object.keys(op.v)) touched.set(docKey(root, key), op.v[key]);
+                for (const [name, value] of Object.entries(op.v)) touched.set(docKey(root, name), value);
             }
             continue;
         }
-        const key = op.p[1];
-        const sub = op.p.slice(2);
         const doc = docOf(root, key);
         if (op.k === 'inc') {
             const cur = getAt(doc, sub);

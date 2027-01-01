@@ -10,11 +10,11 @@ import { APP_VERSION } from '../core/version';
 import { elapsedSince } from '../core/elapsed';
 import { barcodeAbandonIsRipe, barcodeEntriesOf, barcodeZtoSigned, itemHasRestoreMarkers, parseTimestampFromId } from '../domain/barcode';
 import { checkApkRelease } from './apk-update';
-import { barcodeHoldMs, barcodeOrigin } from './origin-probe';
+import { barcodeHoldMs, barcodeOrigin } from './known-origin';
 import { originCountry } from '../domain/origin-hold';
 import type { DeletedParcelRow, ParcelBarcode, ParcelRow } from '../domain/parcel';
 import { markShopExpirySeen, refreshShopExpiryView, type ShopExpiryNotice } from './shop-expiry';
-import { trashDisplayReasonOf } from './trash';
+import { trashDisplayReasonOf } from './trash-reason-text';
 import { trashReasonOf } from '../domain/trash-reason';
 import { isNativeApp, nativeWebOrigin } from '../platform/native';
 import { fetchWithTimeout, linkIsFrugal, withTimeout } from '../services/network';
@@ -149,20 +149,23 @@ function keepEarliestExpiry(times: number[], at: number) {
         times.push(at);
         while (index > 0) {
             const parent = Math.floor((index - 1) / 2);
-            if (times[parent] >= at) break;
-            times[index] = times[parent];
+            const above = times[parent] ?? -Infinity;
+            if (above >= at) break;
+            times[index] = above;
             index = parent;
         }
         times[index] = at;
         return;
     }
-    if (at >= times[0]) return;
+    if (at >= (times[0] ?? Infinity)) return;
     index = 0;
     while (index * 2 + 1 < times.length) {
         let child = index * 2 + 1;
-        if (child + 1 < times.length && times[child + 1] > times[child]) child++;
-        if (times[child] <= at) break;
-        times[index] = times[child];
+        let latest = times[child] ?? -Infinity;
+        const right = times[child + 1] ?? -Infinity;
+        if (right > latest) { child++; latest = right; }
+        if (latest <= at) break;
+        times[index] = latest;
         index = child;
     }
     times[index] = at;
@@ -257,8 +260,8 @@ export function removedParcelsView(deleted: DeletedParcelRow[], now: number, sta
         const entries = barcodeEntriesOf(item.barcodes);
         const count = entries.length;
         let locker = '';
-        for (let j = 0; j < entries.length && !locker; j++) {
-            const b = entries[j].barcode;
+        for (const { barcode: b } of entries) {
+            if (locker) break;
             if (b && b.locker && b.locker !== 'N/A') locker = String(b.locker);
         }
         if (!locker && item.locker && item.locker !== 'N/A') locker = String(item.locker);
@@ -290,7 +293,7 @@ export function refreshNotifyRemovedView() {
 
 export function parseVersion(v: unknown) {
     const m = /^(\d{1,4})\.(\d{1,5})\.(\d{1,6})$/.exec(String(v || '').trim());
-    return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
+    return m ? m.slice(1).map(Number) : null;
 }
 
 export function compareVersions(a: unknown, b: unknown) {
@@ -298,7 +301,8 @@ export function compareVersions(a: unknown, b: unknown) {
     const y = parseVersion(b);
     if (!x || !y) return 0;
     for (let i = 0; i < 3; i++) {
-        if (x[i] !== y[i]) return x[i] < y[i] ? -1 : 1;
+        const left = x[i] ?? 0, right = y[i] ?? 0;
+        if (left !== right) return left < right ? -1 : 1;
     }
     return 0;
 }
@@ -333,9 +337,8 @@ export function sanitizeSellerNotices(raw: unknown): NotifyFeedItem[] | null {
     if (raw === null) return [];
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
     const out: NotifyFeedItem[] = [];
-    const keys = Object.keys(raw).sort().reverse();
-    for (let i = 0; i < keys.length && out.length < NOTIFY_SELLER_MAX_ITEMS; i++) {
-        const key = keys[i];
+    for (const key of Object.keys(raw).sort().reverse()) {
+        if (out.length >= NOTIFY_SELLER_MAX_ITEMS) break;
         const it = (raw as Record<string, RawNotice>)[key];
         if (!it || typeof it !== 'object') continue;
         const id = cleanText(key).slice(0, 80);

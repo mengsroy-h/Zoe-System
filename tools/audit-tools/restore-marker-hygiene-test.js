@@ -327,8 +327,8 @@ async function scenarioTrashNeverCarriesMarkers() {
         "ផ្លូវ 'removeSingleBarcode' ➜ finishRemoval សរសេរតែជួរដែល removalTrashOf សាង");
     check(/const removed = landed && deletion\.landedTrash \|\| deletedTrashOf\(deletion\);[\s\S]*await saveDeletedTrash\(deletion, removed, /.test(extractFn(src, 'finishDeletion')) && extractFn(src, 'deletionUpdaterOf').includes('(deletion.landedTrash = deletion.claimedWhole ? deletedTrashOf(deletion) : null)') && extractFn(src, 'deleteSingleItem').includes('finishDeletion(deletion, '),
         "ផ្លូវ 'deleteSingleItem' ➜ finishDeletion សរសេរតែជួរដែល deletedTrashOf សាង");
-    const cleanup = extractFn(src, 'claimAndCleanupItem');
-    check(cleanup.includes('const moveOf = () => cleanupMoveOf(id, reason, ') && cleanup.includes('(landedMove = claimedNow() ? moveOf() : null) && landedMove.trashItem') && cleanup.includes('landed && landedMove || moveOf()'),
+    const [cleanup, finish, prepare] = ['claimAndCleanupItem', 'finishCleanup', 'prepareCleanupMove'].map((fn) => extractFn(src, fn));
+    check(cleanup.includes('await finishCleanup(run, result)') && prepare.includes('(run.landed = takenOf(run) ? cleanupMoveOf(run) : null) && run.landed.trashItem') && finish.includes('= landed && run.landed || cleanupMoveOf(run);'),
         "ផ្លូវ 'claimAndCleanupItem' ➜ សរសេរតែជួរដែល cleanupMoveOf សាង (ទាំងការសរសេរព្រមគ្នា និងពីរជំហាន)");
 }
 

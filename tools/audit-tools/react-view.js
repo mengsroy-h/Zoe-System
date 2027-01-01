@@ -77,10 +77,22 @@ function scanEvidenceRuntime(root, src) {
 // so lock and journal assertions cannot accidentally inspect a disconnected copy.
 // ⛔ module ដែលបំបែកជាឯកសារតូចៗ ៖ fixture នៅហៅឈ្មោះ module មេ ➜ ផ្នែករបស់វាចូល closure ដដែល ដូចមុនបំបែក (state ឯកជនតែមួយច្បាប់ ·
 // `expose` ស្វែងរកក្នុងផ្នែកទាំងអស់)។ fixture ដែលរាយផ្នែកដោយផ្ទាល់ ➜ មិនផ្ទុកស្ទួន។
-const CLEANUP_PARTS = ['trash-reason', 'cleanup-row', 'cleanup-journal', 'cleanup-ledger', 'cleanup-trash-slot', 'cleanup-collected', 'cleanup-recovery', 'trash-purge'];
+const CLEANUP_PARTS = ['trash-reason', 'cleanup-row', 'cleanup-journal', 'cleanup-ledger', 'cleanup-trash-slot', 'cleanup-collected', 'cleanup-recovery', 'trash-purge', 'cleanup-claim', 'cleanup-finish'];
 const MODULE_PARTS = {
     'src/services/row-operation-lock.ts': ['src/domain/price-marker.ts'],
     'src/domain/cleanup.ts': CLEANUP_PARTS.map((name) => 'src/domain/' + name + '.ts'),
+    'src/domain/pickup.ts': ['pickup-marks', 'pickup-plan', 'pickup-day', 'pickup-journal'].map((name) => 'src/domain/' + name + '.ts'),
+    'src/features/palm-sign-outbox.ts': ['rules', 'context', 'steps', 'queue-view', 'runner'].map((name) => 'src/features/palm-sign-' + name + '.ts'),
+    'src/features/restore.ts': ['restore-standing', 'restore-merge', 'restore-ledger', 'restore-claims'].map((name) => 'src/features/' + name + '.ts'),
+    'src/features/pin.ts': ['src/features/pin-flow.ts', 'src/features/pin-unlock.ts'],
+    'src/features/app-lock.ts': ['src/features/app-lock-screen.ts'],
+    'src/features/barcode-ops.ts': ['src/features/barcode-remove.ts'],
+    'src/features/zto-status.ts': ['src/services/zto-verdicts.ts'].concat(['zto-switches', 'code128', 'zto-status-queue', 'zto-sync-bar', 'zto-status-reset', 'zto-signed-sweep', 'zto-status-work', 'zto-returned-standing'].map((name) => 'src/features/' + name + '.ts')),
+    'src/features/origin-probe.ts': ['src/features/known-origin.ts'],
+    'src/features/barcode-origin.ts': ['src/features/known-origin.ts'],
+    'src/features/zto-list-sync.ts': ['zto-list-model', 'zto-list-fetch', 'zto-palm-pull', 'zto-import-text', 'zto-import-rows', 'zto-import-preview', 'zto-list-import'].map((name) => 'src/features/' + name + '.ts'),
+    'src/features/scan-queue.ts': ['src/features/scan-queue-import.ts'],
+    'src/features/sheet-import.ts': ['src/features/sheet-import-config.ts', 'src/features/sheet-import-write.ts'],
     'src/domain/registry.ts': ['src/domain/barcode-key.ts'],
     'src/services/db-listeners.ts': ['src/services/listener-health.ts'],
     'src/services/connection.ts': ['src/services/listener-health.ts']
@@ -309,7 +321,7 @@ const REACT_HELPERS = [
     'nativeFunctionRequest', 'moveQueryToHeader',
     // ការសម្អាតផ្ទៃ (`blankElementById()`) ៖ ជំនួស `el.value = ''` / `el.innerHTML = ''` របស់ App ដើម ➜ សរសេរ
     // ឃ្លាំងដែល JSX គូរ (តារាង · ប្រអប់ · សារ) — `clearSensitiveModalFields()` ឆ្លងកាត់វា
-    'blankElementById', 'resetReactOwned', 'blankScanRemoveText',
+    'isRefName', 'blankElementById', 'resetReactOwned', 'blankScanRemoveText',
     'safeStoreGet', 'safeStoreSet', 'safeStoreRemove', 'emptySheetImportView', 'sheetPatch', 'sheetMsgClear', 'sheetMapClear', 'patchSheetImportView', 'sheetImportViewNow',
     'observationIsCurrent', 'stopObservation', 'scheduleObservation', 'watchFirebaseWebsocket', 'firebaseWebsocketIsBlocked', 'isSupabaseConfig', 'ztoListPageLimit'
 ];
@@ -476,10 +488,11 @@ const storeDefinitions = memoBySource((src) => {
 // ⛔ `core/quiet.ts` · `core/check.ts` ៖ កន្លែងចាប់កំហុស និងកន្លែងពិនិត្យតម្លៃ ហៅវាស្ទើរគ្រប់ឯកសារ ➜ sandbox នីមួយៗត្រូវការវា។ ដាក់លើ
 // `globalThis` ពី IIFE (មិនជាន់ឈ្មោះដែល checker ស្រង់ខ្លួនឯង) · sandbox គ្មាន `console.debug` ➜ កត់ចោល។ ប្រភពហៅវា តែរកវាមិនឃើញ ➜ បោះកំហុស (មិន stub)។
 const LEAF_MODULES = [
-    { file: 'src/core/quiet.ts', consts: ['QUIET_KINDS_MAX', 'QUIET_DETAIL_MAX_CHARS', 'quietFailuresSeen'], fns: ['quietFailureKind', 'quietFailure', 'quietly'], give: ['quietFailure', 'quietly'] },
+    { file: 'src/core/quiet.ts', consts: ['QUIET_KINDS_MAX', 'QUIET_DETAIL_MAX_CHARS', 'quietFailuresSeen'], fns: ['quietFailureKind', 'quietFailure', 'quietly', 'quietlyAs'], give: ['quietFailure', 'quietly', 'quietlyAs'] },
     { file: 'src/core/check.ts', consts: ['NO_FIELDS'], fns: ['isRecord', 'hasFields', 'fieldsOf', 'failureOf', 'failureText', 'must'], give: ['isRecord', 'fieldsOf', 'failureOf', 'failureText', 'must'] },
     { file: 'src/core/retry-pace.ts', consts: ['RETRY_REST_MAX_MS', 'RETRY_REST_STEPS'], fns: ['createRetryPace'], give: ['createRetryPace'],
         needs: 'const elapsedSince = (at) => typeof globalThis.elapsedSince === "function" ? globalThis.elapsedSince(at) : Math.abs(Date.now() - at);' },
+    { file: 'src/core/money.ts', consts: ['CENTS_PER_DOLLAR', 'HALF_CENT_NEARNESS', 'FAST_CENTS_LIMIT'], fns: ['decimalCents', 'moneyCents', 'roundMoney'], give: ['moneyCents', 'roundMoney'] },
     { file: 'src/core/deferred.ts', consts: [], fns: ['deferred'], give: ['deferred'] },
     { file: 'src/features/money-messages.ts', consts: ['STORAGE_FULL_TEXT', 'SCAN_EVIDENCE_EXIT_HINT', 'CLOSE_REVERTED_TEXT', 'CLOSE_UNPROVEN_TEXT', 'PLAIN_TEXTS', 'FIXED_WHY', 'HELD_WHY'], fns: ['changesOf', 'adjustmentText', 'moneyOutcomeText', 'tellMoneyOutcome'], give: ['tellMoneyOutcome', 'CLOSE_REVERTED_TEXT'] },
     { file: 'src/domain/parcel-row.ts', consts: ['isParcelRow'], fns: ['parcelRowOf'], give: ['parcelRowOf'] },
@@ -897,6 +910,6 @@ async function waitAuditBridge(page, name = 'initScanEngine', budgetMs = AUDIT_B
 
 module.exports = {
     auditAcorn, appCodeLabel, readAppCode, scanEvidenceRuntime, scanRecoveryRuntime, moduleRuntime, memoryStorage, wrappedTransactionCallSites, swShell, auditModuleSourceRanges, auditModuleSources, actionUsages, waitAuditBridge, AUDIT_BRIDGE_WAIT_MS,
-    REACT_HELPERS, REACT_CONSTS, sliceFunction, sliceConst, storeDefinitions, leafRuntime, LEAF_FNS, reactRuntime, dailyWindowRuntime, DAILY_WINDOW_FNS, DAILY_WINDOW_CONSTS, DAILY_WINDOW_TEST_FROM,
+    REACT_HELPERS, REACT_CONSTS, sliceFunction, sliceConst, storeDefinitions, leafRuntime, LEAF_FNS, reactRuntime, MODULE_PARTS, dailyWindowRuntime, DAILY_WINDOW_FNS, DAILY_WINDOW_CONSTS, DAILY_WINDOW_TEST_FROM,
     renderComponent, renderFromContext, renderedContainer, renderedElement, topLevelElements, elementById, jsxHandler
 };

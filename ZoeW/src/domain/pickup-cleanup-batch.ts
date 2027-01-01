@@ -7,7 +7,7 @@ import { shopScopePending } from '../core/shop-scope';
 import { barcodeCloseIsRipe, itemHasRestoreMarkers, normalizeBarcodesOf } from './barcode';
 import { collectedDayOfStamp, collectedMarkValueOf, collectedRetentionCutoffKey, collectedSettleHeld } from './collected';
 import type { ParcelBarcode, ParcelRow } from './parcel';
-import { pickupBarcodeKey } from './pickup';
+import { pickupBarcodeKey } from './pickup-marks';
 import type { CollectedDayView } from './statistics';
 import { trashClaimHeldByOther } from './trash-claim';
 import { claimAndCleanupItem } from './cleanup';
@@ -120,7 +120,7 @@ async function settleServerPickupCleanup(call: Promise<BackendPickupCleanupResul
         return true;
     }
     if (!current()) return true;
-    const fallback = plans.filter((plan, index) => out === null || !DONE_STATUSES.includes(out.results[index]?.status));
+    const fallback = plans.filter((_plan, index) => out === null || !DONE_STATUSES.includes(out.results[index]?.status ?? ''));
     fallback.forEach((plan) => {
         if (out !== null) pickupCleanupBatch.retryAt.set(plan.itemId, Date.now());
         claimAndCleanupItem(plan.itemId, 'close');

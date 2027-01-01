@@ -2,7 +2,7 @@ import { fieldValue, setFieldValue } from '../app/refs';
 import { viewState } from '../core/view-state';
 import { dataState, uiState } from '../core/state';
 import { DB_LISTENER_KEY_DAILY_PICKUP, DB_LISTENER_KEY_DAILY_REVENUE, DB_LISTENER_KEY_HISTORY } from '../core/text';
-import { countPickedUpCustomers, getPickupPhoneKey } from '../domain/pickup';
+import { countPickedUpCustomers, getPickupPhoneKey } from '../domain/pickup-marks';
 import { scanConfirmedBarcodes } from '../domain/scan-protocol';
 import { parseParcelNumber } from '../domain/parcel-number';
 import { priceValueUnproven } from '../services/row-operation-lock';
@@ -15,6 +15,7 @@ import type { LedgerBucketView, PickupDayView } from '../domain/statistics';
 import { MONTHLY_REPORT_UNKNOWN } from '../ui/money-text';
 import { triggerScanAction } from '../core/app-calls';
 import { viewIsMeasurable } from '../services/listener-health';
+import { roundMoney } from '../core/money';
 export { stopCurrentStream, showCameraClosedBox } from '../services/camera-stream';
 
 export function updateDailyScheduleStats(filteredList: ParcelRow[], isSearchScoped = false) {
@@ -85,10 +86,10 @@ export function updateDailyScheduleStats(filteredList: ParcelRow[], isSearchScop
         return sum + (!item.isClosed ? (parseFloat(item.dod) || 0) : 0);
     }, 0);
 
-    codTotal = Math.round(codTotal * 100) / 100;
-    dodTotal = Math.round(dodTotal * 100) / 100;
+    codTotal = roundMoney(codTotal);
+    dodTotal = roundMoney(dodTotal);
 
-    let combinedTotalDollar = Math.round((codTotal + dodTotal) * 100) / 100;
+    let combinedTotalDollar = roundMoney(codTotal + dodTotal);
     let codRiel = Math.round(codTotal * dataState.exchangeRateRiel);
     let dodRiel = Math.round(dodTotal * dataState.exchangeRateRiel);
     let totalRiel = Math.round(combinedTotalDollar * dataState.exchangeRateRiel);

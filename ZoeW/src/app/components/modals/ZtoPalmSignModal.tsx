@@ -1,5 +1,5 @@
 import { palmSignLocation, palmSignPhotoFromFile, startPalmSignCamera, startPalmSignLocation, subscribePalmSignLocation } from '../../../services/palm-sign-camera';
-import { Fragment, useEffect, useState, type CSSProperties } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { palmSignState, type PalmSignResult } from '../../../core/palm-sign-state';
 import { dataState, securityState, uiState } from '../../../core/state';
 import { acceptPalmSignBarcode, cancelPalmSignConfirmation, confirmPalmSignWarning, checkZtoPalmSignStages, palmSignBlocked, palmSignCodeOf, palmSignProvenInZto, palmSignReady, palmSignScannedMoney, palmSignWantsFrame, recheckZtoPalmSign, removePalmSignScan, resumeSignAfterLock, setPalmSignName, submitZtoPalmSign } from '../../../features/zto-palm-sign';
@@ -111,7 +111,7 @@ function SignForm() {
         || v.results.some((row) => row.state === 'unknown' || row.state === 'signed' && !row.saved);
     const signLabel = allReceived ? '✅ Sign រួច' : needsName && ready.length ? '👤 សូមវាយឈ្មោះអ្នកទទួល' : '✍️ Sign' + (ready.length ? ' (' + ready.length + ')' : '');
     return (
-        <div className="modal-content palm-sign-content" style={viewport ? { '--palm-sign-vh': viewport.h + 'px' } as CSSProperties : undefined}>
+        <div className="modal-content palm-sign-content" style={viewport ? { '--palm-sign-vh': viewport.h + 'px' } : undefined}>
             <h3>✍️ Sign · ZTO</h3>
             <p className="palm-sign-hint">ស្កេន Barcode ឬ QR លើបុង ➜ វាយឈ្មោះអ្នកទទួល ➜ ចុច «✍️ Sign»។</p>
             {multiDay ? <p className="palm-sign-hint">📅 លេខនេះមានកញ្ចប់បើកពីថ្ងៃផ្សេងផង។ ស្កេនតែកញ្ចប់ដែលប្រគល់ឲ្យអតិថិជន ➜ Sign ជាមួយគ្នា។</p> : null}
@@ -150,7 +150,8 @@ function SignForm() {
                     const photo = v.photos[code];
                     const rowId = v.itemOf[code];
                     const groupSize = v.codes.filter((value) => v.itemOf[value] === rowId).length;
-                    const day = multiDay && (index === 0 || v.itemOf[v.codes[index - 1]] !== rowId)
+                    const above = v.codes[index - 1];
+                    const day = multiDay && (above === undefined || v.itemOf[above] !== rowId)
                         ? <div className="palm-sign-day"><span>📅 {v.dayOf[code] || '—'}{rowId === v.itemId ? ' · ជួរដែលបានចុច' : ''}</span><span>{groupSize} កញ្ចប់</span></div> : null;
                     return <Fragment key={code}>{day}<div className={'palm-sign-code' + (photo ? ' is-selected' : '')}>
                         {photo ? <img className="palm-sign-thumbnail" src={'data:image/jpeg;base64,' + photo} alt={'រូបកញ្ចប់ ' + code} />

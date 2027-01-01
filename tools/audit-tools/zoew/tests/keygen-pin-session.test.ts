@@ -78,7 +78,7 @@ describe('Security PIN', () => {
 
     it('PIN ខុស ៥ ដង ➜ ចាក់សោ ១ នាទី ៖ PIN ត្រូវក៏មិនបើក · ផុតនាទី ➜ បើកវិញ ហើយរាប់ពីសូន្យ', async () => {
         const now = vi.fn(() => 1_800_000_000_000);
-        class Clock extends Date { static now() { return now(); } }
+        class Clock extends Date { static override now() { return now(); } }
         mount({ Date: Clock });
         await setPin();
         run("closeModal('configModal'); openConfigFlow();");
@@ -97,7 +97,7 @@ describe('Security PIN', () => {
     it('PIN ខុស ៥ ដងពេលម៉ោងលឿន ៦ ម៉ោង ➜ ម៉ោងត្រូវវិញ ➜ ចាក់សោត្រឹម ១ នាទី', async () => {
         const REAL = 1_800_000_000_000;
         const now = vi.fn(() => REAL + 6 * 3_600_000);
-        class Clock extends Date { static now() { return now(); } }
+        class Clock extends Date { static override now() { return now(); } }
         mount({ Date: Clock });
         await setPin();
         run("closeModal('configModal'); openConfigFlow();");

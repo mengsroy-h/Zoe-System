@@ -5,28 +5,28 @@ import { lookupState } from '../core/state';
 import { elapsedSince } from '../core/elapsed';
 import { latinDigits, normalizeStoredPhone } from '../core/text';
 import { getFormattedClockTime } from '../core/timezone';
-import { autoLookupFailureAt, autoLookupInFlight, clearAutoLookupQueueRetries, lookupFastCache } from './auto-lookup';
-import { CUSTOMER_TABLE_CACHE_MS, CUSTOMER_TABLE_FAIL_COOLDOWN_MS, CUSTOMER_TABLE_TICK_SLACK_MS, CUSTOMER_TABLE_TRUST_MS, clearCustomerTableRetry, clearCustomerTableSoonRefresh, customerTablePrefetchAllowed, scheduleCustomerTableRetry, scheduleCustomerTableSoonRefresh, warmZtoLookupProxyIfConfigured } from './customer-table-prefetch';
-import { buildCustomerListApiUrl, clearZtoWarmSoon, lookupApiSendsHeader, lookupApiSupportsList, scheduleZtoWarmSoon } from './lookup-api';
-import { isPinFlowPending } from './config';
-import { lookupKeyedUrl, lookupSecretLocked } from './lookup-config';
-import { requestPinBeforeConfig, resumeInSameSession } from './pin';
+import { scheduleCustomerTableRetry, scheduleCustomerTableSoonRefresh } from './customer-table-prefetch';
+import { requestPinBeforeConfig } from './pin';
 import { captureLookupOperation } from '../services/lookup-operation';
 import { decryptLookupSecret } from '../services/crypto';
 import { fetchFailureText, fetchWithTimeout, preconnectToLookupHost, retryAsync, retryTransientLookupResponse } from '../services/network';
 import { getLookupApiConfig } from '../services/lookup-mode';
-import { lookupMoneyOf } from '../domain/parcel-number';
 import { phoneHasDigits, phoneQueryDigits, PHONE_QUERY_PATTERN } from '../domain/phone-match';
 import type { LookupConfig } from '../services/lookup-types';
 import { sheetImportCellToText, sheetImportToMoney } from './sheet-cells';
-import { failureOf, fieldsOf } from '../core/check';
-export type LookupScalar = string | number | null | undefined;
+import { failureOf } from '../core/check';
+import { buildCustomerListApiUrl, lookupApiSendsHeader, lookupApiSupportsList, lookupKeyedUrl, lookupSecretLocked } from '../services/lookup-request';
+import { autoLookupFailureAt, autoLookupInFlight, lookupFastCache } from './auto-lookup-state';
+import { lookupsSupersededByImport } from './customer-table-rows';
+import { CUSTOMER_TABLE_CACHE_MS, CUSTOMER_TABLE_FAIL_COOLDOWN_MS, CUSTOMER_TABLE_TICK_SLACK_MS, clearCustomerTableRetry, clearCustomerTableSoonRefresh, clearZtoWarmSoon, customerTablePrefetchAllowed, scheduleZtoWarmSoon, warmZtoLookupProxyIfConfigured } from './customer-table-timing';
+import { isPinFlowPending, resumeInSameSession } from './pin-flow';
+import type { CustomerRow } from './customer-table-rows';
 
-export type CustomerRow = { barcode?: unknown; phone?: unknown; cod?: unknown; dod?: unknown };
+export { clearCustomerDataTableCache, customerTableIsTrusted, findCustomerDataTableRow, getNestedField, lookupsSupersededByImport, rememberCustomerTableRow } from './customer-table-rows';
+export type { CustomerRow, LookupScalar } from './customer-table-rows';
+
 type ImportedCustomer = { barcode: string; dod: number; cod: number; phone: string };
 type ImportProof = { added?: number | null; keep?: { dod: boolean; cod: boolean; phone: boolean } | null } | null;
-
-export const lookupsSupersededByImport = new Map<string, unknown>();
 
 const SCRIPT_REFUSAL_TEXT = {
     'unauthorized': 'API_KEY មិនត្រឹមត្រូវ — សូមវាយវាម្តងទៀតក្នុង «🔌 API ស្វែងរកអតិថិជន»',
@@ -174,44 +174,6 @@ export function filterCustomerDataTable() {
     lookupState.touch();
 }
 
-export function clearCustomerDataTableCache() {
-    lookupState.sheetScriptVersionSeen = null;
-    clearCustomerTableRetry();
-    clearCustomerTableSoonRefresh();
-    clearZtoWarmSoon();
-    lookupState.customerTableIsPartial = false;
-    lookupState.customerDataTableSessionGeneration++;
-    lookupState.customerDataTableFetchGeneration++;
-    lookupState.customerDataTableRows = null;
-    lookupState.customerDataTableFetchedAt = 0;
-    lookupState.customerDataTableFetchPromise = null;
-    lookupState.customerDataTableLastFailedAt = 0;
-    autoLookupFailureAt.clear();
-    autoLookupInFlight.clear();
-    lookupsSupersededByImport.clear();
-    clearAutoLookupQueueRetries();
-    lookupFastCache.clear();
-    lookupState.customerTableView = null;
-    viewState.customerTableStatus = '';
-}
-
-export function customerTableIsTrusted() {
-    if (!lookupState.customerDataTableRows) return false;
-    if (navigator.onLine === false) return true;
-    return elapsedSince(lookupState.customerDataTableFetchedAt) < CUSTOMER_TABLE_TRUST_MS;
-}
-
-export function findCustomerDataTableRow(barcode: unknown): CustomerRow | null {
-    if (!lookupState.customerDataTableRows || !barcode) return null;
-    if (!customerTableIsTrusted()) return null;
-    const target = String(barcode).trim().toUpperCase();
-    for (let i = 0; i < lookupState.customerDataTableRows.length; i++) {
-        const r = lookupState.customerDataTableRows[i];
-        if (String(r.barcode || '').trim().toUpperCase() === target) return r;
-    }
-    return null;
-}
-
 export function normalizeImportedCustomerRows(rows: unknown) {
     const out: ImportedCustomer[] = [];
     const seen = Object.create(null);
@@ -253,8 +215,7 @@ export function seedCustomerTableFromImport(rows: unknown, mode: string, rowsAft
     const baseComplete = hadTable && !lookupState.customerTableIsPartial;
     const merged: CustomerRow[] = [];
     const index = Object.create(null);
-    for (let i = 0; i < base.length; i++) {
-        const row = base[i];
+    for (const row of base) {
         const key = String((row && row.barcode) || '').trim().toUpperCase();
         if (!key || index[key] !== undefined) continue;
         index[key] = merged.length;
@@ -262,12 +223,11 @@ export function seedCustomerTableFromImport(rows: unknown, mode: string, rowsAft
     }
     const added = Object.create(null);
     let addedCount = 0;
-    for (let j = 0; j < records.length; j++) {
-        const record = records[j];
+    for (const record of records) {
         const key = record.barcode.toUpperCase();
-        if (index[key] !== undefined) {
+        const current: CustomerRow | undefined = merged[index[key]];
+        if (current) {
             if (mode === 'newOnly') continue;
-            const current: CustomerRow = merged[index[key]];
             merged[index[key]] = keep ? {
                 barcode: current.barcode,
                 dod: keep.dod ? current.dod : record.dod,
@@ -299,43 +259,6 @@ export function seedCustomerTableFromImport(rows: unknown, mode: string, rowsAft
     renderCustomerDataTableStatus(table);
     filterCustomerDataTable();
     return true;
-}
-
-export function rememberCustomerTableRow(barcode: unknown, phone: unknown, cod: LookupScalar, dod: LookupScalar) {
-    const key = String(barcode || '').trim().toUpperCase();
-    const supersededRun = lookupsSupersededByImport.get(key);
-    if (supersededRun !== undefined) {
-        lookupsSupersededByImport.delete(key);
-        if (autoLookupInFlight.get(key) === supersededRun) {
-            lookupFastCache.delete(key);
-            return;
-        }
-    }
-    if (!Array.isArray(lookupState.customerDataTableRows)) return;
-    if (!key) return;
-    const hasPhone = phone !== null && phone !== undefined && String(phone) !== '';
-    const hasCod = cod !== null && cod !== undefined && !isNaN(parseFloat(cod));
-    const hasDod = dod !== null && dod !== undefined && !isNaN(parseFloat(dod));
-    if (!hasPhone && !hasCod && !hasDod) return;
-    const readCod = lookupMoneyOf(cod);
-    const readDod = lookupMoneyOf(dod);
-    if (Number.isNaN(readCod) || Number.isNaN(readDod)) return;
-    const row = {
-        barcode: String(barcode),
-        dod: readDod,
-        cod: readCod,
-        phone: hasPhone ? String(phone) : ''
-    };
-    for (let i = 0; i < lookupState.customerDataTableRows.length; i++) {
-        const current = lookupState.customerDataTableRows[i];
-        if (String((current && current.barcode) || '').trim().toUpperCase() === key) {
-            lookupState.customerDataTableFetchGeneration++;
-            lookupState.customerDataTableRows[i] = row;
-            return;
-        }
-    }
-    lookupState.customerDataTableFetchGeneration++;
-    lookupState.customerDataTableRows.push(row);
 }
 
 export function askPinForCustomerTable() {
@@ -373,9 +296,4 @@ export function prefetchCustomerDataTableRowsIfConfigured() {
         return;
     }
     fetchCustomerDataTableRows(false);
-}
-
-export function getNestedField(obj: unknown, path: string | null | undefined): LookupScalar {
-    if (!obj || !path) return null;
-    return path.split('.').reduce((acc: unknown, key) => (acc !== null && acc !== undefined && fieldsOf(acc)[key] !== undefined) ? fieldsOf(acc)[key] : null, obj) as LookupScalar;
 }

@@ -11,7 +11,7 @@ vi.mock('../../../../ZoeW/src/services/crypto', async (original) => ({ ...(await
     verifyStoredPin: async (pin) => pin === '482915', deriveLookupSecretKey: async () => ({ type: 'secret' }), rememberLookupSecretKey: async () => true
 }));
 vi.mock('../../../../ZoeW/src/features/zto-status', async (original) => ({ ...(await original<any>()), scheduleZtoStatusSweep: vi.fn() }));
-vi.mock('../../../../ZoeW/src/features/zto-palm-login', async (original) => ({ ...(await original<any>()), refreshZtoPalmSession: vi.fn() }));
+vi.mock('../../../../ZoeW/src/features/zto-palm-session', async (original) => ({ ...(await original<any>()), refreshZtoPalmSession: vi.fn() }));
 
 import { AppLockScreen } from '../../../../ZoeW/src/app/components/AppLockScreen';
 import { ConfigModal } from '../../../../ZoeW/src/app/components/modals/ConfigModal';

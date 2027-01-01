@@ -7,7 +7,9 @@ import { elapsedSince } from '../core/elapsed';
 import { scanConfirmedBarcodes, scanPendingSlot } from './scan-protocol';
 import { barcodeEntriesOf } from './barcode';
 import { statsMoney } from './ledger';
-import { admitPickupKeysClosedAgain, applyPickupMarksInMemory, capturePickupContext, commitPickupMarks, markPickupBarcodes, notePickupIntentOwes, pickupAddClockNow, pickupBarcodeKey, pickupCopyMarks, pickupKeyAddedSince, pickupKeysReleased, pickupTruthMarks, readPickupTruthViews } from './pickup';
+import { admitPickupKeysClosedAgain, notePickupIntentOwes } from './pickup-journal';
+import { pickupBarcodeKey, pickupCopyMarks } from './pickup-marks';
+import { applyPickupMarksInMemory, capturePickupContext, commitPickupMarks, markPickupBarcodes, pickupAddClockNow, pickupKeyAddedSince, pickupKeysReleased, pickupTruthMarks, readPickupTruthViews } from './pickup-day';
 import { armLateWrite, dbOp, dbOpStalled } from '../services/network';
 import { txReadServerValue, txRestUrl } from '../services/tx-outcome';
 import { tellMoneyOutcome } from '../core/app-calls';
@@ -15,8 +17,9 @@ import type { ParcelBarcode, ParcelRow } from './parcel';
 import type { CollectedAmount, CollectedAmountView, CollectedMark, CollectedMarkBatch, PickupApplied, PickupContext, PickupMark } from './statistics';
 import type { BackendSnapshot } from '../services/backend-types';
 import { dbListenerViewIsStale } from '../services/listener-health';
-import { quietFailure } from '../core/quiet';
+import { quietFailure, quietlyAs } from '../core/quiet';
 import { failureOf } from '../core/check';
+import { roundMoney } from '../core/money';
 
 type Stamp = number | string | null | undefined;
 type MoneyView = Pick<ParcelBarcode, 'cod' | 'dod'>;
@@ -54,9 +57,9 @@ export function collectedDayOfThisScan(day: string, createdAt: Stamp) {
 export function collectedDayHoldingKey(key: string, createdAt?: Stamp) {
     if (!key || !dataState.dailyCollectedData || typeof dataState.dailyCollectedData !== 'object') return '';
     const days = Object.keys(dataState.dailyCollectedData).sort().reverse();
-    for (let i = 0; i < days.length; i++) {
-        const record = dataState.dailyCollectedData[days[i]];
-        if (record && typeof record === 'object' && Object.prototype.hasOwnProperty.call(record, key)) return collectedDayOfThisScan(days[i], createdAt) ? days[i] : '';
+    for (const day of days) {
+        const record = dataState.dailyCollectedData[day];
+        if (record && typeof record === 'object' && Object.prototype.hasOwnProperty.call(record, key)) return collectedDayOfThisScan(day, createdAt) ? day : '';
     }
     return '';
 }
@@ -165,7 +168,7 @@ export async function reconcileCollectedHistory(itemId: string | undefined, keys
         const state = history && history.val() ? readState(history)
             : readState(await dbOp(collectedSdk.get(collectedSdk.ref(collectedDatabase, `zoew_recently_deleted_cod_dod/${itemId}`))));
         if (!isCurrent()) return [];
-        const missing = new Set(targetKeys.filter((key, index) => !state[index]));
+        const missing = new Set(targetKeys.filter((_key, index) => !state[index]));
         if (!missing.size) return state;
         const copies = (dataState.deletedItems || []).filter((entry) => entry && typeof entry.id === 'string' && entry.id !== itemId && /^[a-zA-Z0-9_-]+$/.test(entry.id)
             && barcodesOf(entry).some((barcode) => barcode && missing.has(pickupBarcodeKey(barcode.code))));
@@ -180,7 +183,7 @@ export async function reconcileCollectedHistory(itemId: string | undefined, keys
         if (preserveCollectedDay || state.every(Boolean)) return state;
         const truth = await readPickupTruthViews();
         if (!isCurrent()) return [];
-        const place = (item: ParcelRow & { trashReason?: string }, inTrash: boolean) => {
+        const place = (item: ParcelRow & { trashReason?: string | undefined }, inTrash: boolean) => {
             if (inTrash && !item?.trashReason) return;
             const held = pickupCopyMarks(item, inTrash).filter((mark) => missing.has(mark.key));
             if (!held.length) return;
@@ -302,10 +305,10 @@ export function collectedTotalsOfDay(record: unknown) {
     const keys = Object.keys(set);
     let cod = 0;
     let dod = 0;
-    keys.forEach((key) => { cod += set[key].c; dod += set[key].d; });
-    cod = Math.round(cod * 100) / 100;
-    dod = Math.round(dod * 100) / 100;
-    return { cod: cod, dod: dod, total: Math.round((cod + dod) * 100) / 100, count: keys.length };
+    Object.values(set).forEach((entry) => { cod += entry.c; dod += entry.d; });
+    cod = roundMoney(cod);
+    dod = roundMoney(dod);
+    return { cod: cod, dod: dod, total: roundMoney(cod + dod), count: keys.length };
 }
 
 export const COLLECTED_CLOSER_ZTO = 'zto';
@@ -336,19 +339,19 @@ export function collectedClosersOfDay(day: string, record: unknown, rows: readon
         });
     });
     const sums = new Map<string, { count: number; c: number; d: number }>();
-    keys.forEach((key) => {
+    Object.entries(set).forEach(([key, entry]) => {
         const closer = collectedCloserOf(found.get(key) || []);
         let sum = sums.get(closer);
         if (!sum) sums.set(closer, sum = { count: 0, c: 0, d: 0 });
         sum.count += 1;
-        sum.c += set[key].c;
-        sum.d += set[key].d;
+        sum.c += entry.c;
+        sum.d += entry.d;
     });
     const rank = (closer: string) => closer === COLLECTED_CLOSER_UNKNOWN ? 2 : closer === COLLECTED_CLOSER_ZTO ? 1 : 0;
     return [...sums.entries()].map(([closer, sum]): CollectedCloserTally => {
-        const cod = Math.round(sum.c * 100) / 100;
-        const dod = Math.round(sum.d * 100) / 100;
-        return { closer: closer, count: sum.count, cod: cod, dod: dod, total: Math.round((cod + dod) * 100) / 100 };
+        const cod = roundMoney(sum.c);
+        const dod = roundMoney(sum.d);
+        return { closer: closer, count: sum.count, cod: cod, dod: dod, total: roundMoney(cod + dod) };
     }).sort((a, b) => rank(a.closer) - rank(b.closer) || b.count - a.count || (a.closer < b.closer ? -1 : a.closer > b.closer ? 1 : 0));
 }
 
@@ -462,7 +465,7 @@ export function healPickupKeysLeftRow(itemId: string | undefined, applied: Picku
             if (await commitPickupMarks(healDay, repair, existingOnly, true, keep, fence, true, existingOnly) === true) return settled;
         }
         return null;
-    }).catch(() => null);
+    }).catch(quietlyAs('pickup-heal', null));
     return { ...applied, commit, pickupCommit: written.some((m) => m.closed) ? applied.commit : commit };
 }
 
@@ -488,9 +491,9 @@ export function revertPickupMarks(applied: PickupApplied | null | undefined): Pi
         const ended = await pickupKeysReleased(changedHere, fence);
         if (rollbackDb !== firebaseState.db || rollbackGeneration !== firebaseState.authGeneration) return null;
         const undone = changedHere.filter((key) => !ended.includes(key));
-        marks.push(...undone.map((key) => ({ key, phoneKey: owner.present[key], closed: true })));
+        marks.push(...undone.map((key) => ({ key, phoneKey: owner.present[key] ?? null, closed: true })));
         applyPickupMarksInMemory(scanDate, [...marks, ...nowhere.filter((key) => !undone.includes(key))
-            .map((key) => ({ key, phoneKey: counted(fence, key) ? fence.present[key] : null, closed: counted(fence, key) }))], existingOnly);
+            .map((key) => ({ key, phoneKey: counted(fence, key) ? fence.present[key] ?? null : null, closed: counted(fence, key) }))], existingOnly);
         const saved = marks.length ? await commitPickupMarks(scanDate, marks, existingOnly, false, undefined, fence, true) : true;
         return undone.length === atStake.length ? saved : null;
     }).catch(() => null);

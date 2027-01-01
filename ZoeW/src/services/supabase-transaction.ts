@@ -108,7 +108,7 @@ export function runTransaction(view: TransactionView, tools: TransactionTools, r
                 gate.opId = newOpId();
                 early = Promise.resolve(holdWrite(gate.opId));
                 early.catch(quietly('supabase-transaction'));
-                queueDelta(txScope, txTopic, gate.opId, paths.map((p, i) => ({ k: 'cas', p, x: held[i], v: toCanonical(planned[i], describe(p)) })), intent);
+                queueDelta(txScope, txTopic, gate.opId, paths.map((p, i) => ({ k: 'cas', p, x: held[i] ?? null, v: toCanonical(planned[i], describe(p)) })), intent);
             }
             await waitDeps(gate);
             await waitForWriteRecovery();
@@ -170,7 +170,7 @@ export function runTransaction(view: TransactionView, tools: TransactionTools, r
                             } catch (e) { hooks.onListenerError(e); }
                         }
                         if (view.authed) throw lost ? giveUp() : firebaseLikeError('permission_denied', path);
-                        await delay(retrySteps[Math.min(lostAttempts, retrySteps.length - 1)]);
+                        await delay(retrySteps[Math.min(lostAttempts, retrySteps.length - 1)] ?? 0);
                         continue;
                     }
                     sendEpoch = view.sessionEpoch;
@@ -226,7 +226,7 @@ export function runTransaction(view: TransactionView, tools: TransactionTools, r
                             if (outer) txDisconnectResolving.set(outer, lost);
                         }
                         if (!view.closed) {
-                            await delay(retrySteps[Math.min(lostAttempts++, retrySteps.length - 1)]);
+                            await delay(retrySteps[Math.min(lostAttempts++, retrySteps.length - 1)] ?? 0);
                             await waitForLink();
                         }
                         if (view.closed) throw lost ? giveUp() : firebaseLikeError('disconnect', path);

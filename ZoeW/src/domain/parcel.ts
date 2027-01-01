@@ -23,7 +23,7 @@ export interface ScanPendingMarker {
     code: string;
     birth: number;
     slot: string;
-    payloadHash: string;
+    payloadHash: string | undefined;
 }
 
 export interface PickupTransition {
@@ -43,15 +43,15 @@ export interface PickupTransition {
 
 export interface ParcelBarcode {
     code?: string;
-    cod?: number;
-    dod?: number;
+    cod?: number | undefined;
+    dod?: number | undefined;
     locker?: string;
-    isClosed?: boolean;
+    isClosed?: boolean | undefined;
     isDeducted?: boolean;
-    isFromDeletion?: boolean;
+    isFromDeletion?: boolean | undefined;
     time?: string;
     createdAt?: number;
-    closedAt?: number;
+    closedAt?: number | undefined;
     closedBy?: string;
     lockerUpdatedAt?: number;
     lockerUpdatedBy?: string;
@@ -70,33 +70,33 @@ export interface ParcelBarcode {
 }
 
 export interface ParcelRow {
-    id?: string;
-    cod?: number;
-    dod?: number;
-    price?: number;
-    count?: number;
+    id?: string | undefined;
+    cod?: number | undefined;
+    dod?: number | undefined;
+    price?: number | undefined;
+    count?: number | undefined;
     phone?: string;
-    barcode?: string;
+    barcode?: string | undefined;
     locker?: string;
-    isClosed?: boolean;
+    isClosed?: boolean | undefined;
     isCalled?: boolean;
     callMark?: string;
     callMarkTime?: number;
     createdAt?: number;
-    closedAt?: number;
-    scanDate?: string;
-    time?: string;
+    closedAt?: number | undefined;
+    scanDate?: string | undefined;
+    time?: string | undefined;
     lockerUpdatedAt?: number;
     lockerUpdatedBy?: string;
     lockerRevision?: number;
-    barcodes?: ParcelBarcode[];
+    barcodes?: ParcelBarcode[] | undefined;
     restoreClaimId?: string;
     restoreClaimToken?: string;
     restoreAddedCodes?: string;
     clearClaim?: { token: string; claimedAt: number; trashGeneration?: number; deletedAt?: number };
     origins?: Record<string, string>;
     scanPending?: Partial<ScanPendingMarker> & Record<string, unknown>;
-    pricePending?: Partial<Omit<PriceOperationMarker, 'phase' | 'outcome'>> & { phase?: string; outcome?: string };
+    pricePending?: Partial<Omit<PriceOperationMarker, 'phase' | 'outcome'>> & { phase?: string; outcome?: string } | undefined;
     restoredAt?: number;
 }
 
@@ -110,13 +110,13 @@ export type LegacyRestoreClaimString = string & { token?: never; claimedAt?: nev
 export type ParcelRestoreClaimView = Partial<ParcelRestoreClaim> | LegacyRestoreClaimString;
 
 export interface DeletedParcelRow extends ParcelRow {
-    deletedAt?: number;
-    isFromDeletion?: boolean;
-    trashReason?: string;
+    deletedAt?: number | undefined;
+    isFromDeletion?: boolean | undefined;
+    trashReason?: string | undefined;
     restoreClaim?: ParcelRestoreClaimView;
     trashMode?: string;
     restoreBlocked?: boolean;
-    trashGeneration?: number;
+    trashGeneration?: number | undefined;
     restoreAttestationId?: string;
     restorePublication?: number;
     ztoTerminalDecision?: 'signed' | 'returned';

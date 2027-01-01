@@ -6,11 +6,11 @@ import { animateElement, elementOf, fieldValue, isFieldFocused, scrollChildIntoV
 import { PANEL_SEARCH_GLIDE, panelGlideFrom, panelMotionAllowed, type PanelGlide } from './panel-motion';
 import { syncHistoryExpandedLock } from './panels';
 
-export function scrollPhoneSuggestRowIntoView(index) {
+export function scrollPhoneSuggestRowIntoView(index: number) {
     scrollChildIntoView('phoneSuggestBox', index);
 }
 
-export function cssPx(value) {
+export function cssPx(value: number) {
     return (Math.round(value * 1000) / 1000) + 'px';
 }
 
@@ -62,7 +62,7 @@ export function positionPhoneSuggestBox() {
     commitNow();
 }
 
-export function setPhoneSearchPulledUp(on) {
+export function setPhoneSearchPulledUp(on: boolean) {
     const sidebar = elementOf('dataSideSection');
     if (!sidebar) return;
     if (on && window.innerWidth >= 992) return;
@@ -77,7 +77,7 @@ export function setPhoneSearchPulledUp(on) {
     setTimeout(positionPhoneSuggestBox, 340);
 }
 
-export function glidePhoneSearchPulledUp(on) {
+export function glidePhoneSearchPulledUp(on: boolean) {
     if (uiState.dataPanelSearchFocus === !!on) return;
     commitNow();
     const card = elementOf('dataSearchCard');
@@ -117,9 +117,10 @@ export function phoneSearchKeyDown(e: { key: string; preventDefault(): void }) {
         return;
     }
     if (e.key === 'Enter') {
-        if (uiState.phoneSuggestActiveIndex >= 0 && uiState.phoneSuggestItems[uiState.phoneSuggestActiveIndex]) {
+        const picked = uiState.phoneSuggestItems[uiState.phoneSuggestActiveIndex];
+        if (uiState.phoneSuggestActiveIndex >= 0 && picked) {
             e.preventDefault();
-            applyPhoneSuggestion(uiState.phoneSuggestItems[uiState.phoneSuggestActiveIndex].phone);
+            applyPhoneSuggestion(picked.phone);
         } else {
             hidePhoneSuggestions();
             searchByPhone();
@@ -142,7 +143,7 @@ export function pickPhoneSuggestion(index: number) {
 }
 
 export function setupPhoneSuggestions() {
-    let positionFrame = null;
+    let positionFrame: number | null = null;
     const schedulePositionPhoneSuggestBox = () => {
         if (!uiState.phoneSuggestOpen) return;
         if (positionFrame !== null) return;

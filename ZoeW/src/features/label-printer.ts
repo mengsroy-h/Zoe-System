@@ -5,7 +5,8 @@ import { LABEL_AUTO_PRINT_KEY, LABEL_FAST_SEND_KEY } from '../core/storage-keys'
 import { viewState } from '../core/view-state';
 import { createScratchCanvas } from '../platform/document-io';
 import { createNiimbotClient, labelPrinterSupport, niimbotFastLink, type LabelPrinterSupport } from '../platform/niimbot-transport';
-import { phoneViewMoneyText, type PhoneViewEntry } from './phone-view';
+import { type PhoneViewEntry } from './phone-view';
+import { phoneViewMoneyText } from './phone-view-text';
 import { quietFailure, quietly } from '../core/quiet';
 import { failureOf } from '../core/check';
 
@@ -25,8 +26,10 @@ export const LABEL_PAGE_PROOF_TASKS: readonly string[] = ['D110', 'B21_L2B'];
 
 export type LabelPrinterStatus = 'off' | 'connecting' | 'ready' | 'printing' | 'error';
 
-export const labelPrinterState = createStore('labelPrinter', {
-    status: 'off' as LabelPrinterStatus,
+interface LabelPrinterView { status: LabelPrinterStatus; model: string; deviceName: string; note: string; paper: string; fastAvailable: boolean; autoPrint: boolean; fastSend: boolean }
+
+export const labelPrinterState = createStore<LabelPrinterView>('labelPrinter', {
+    status: 'off',
     model: '',
     deviceName: '',
     note: '',
@@ -44,13 +47,22 @@ interface LabelJob {
     prepared: { key: string; image: EncodedImage } | null;
 }
 
-const printerRuntime = {
-    client: null as NiimbotAbstractClient | null,
-    jobs: [] as LabelJob[],
+interface PrinterRuntime {
+    client: NiimbotAbstractClient | null;
+    jobs: LabelJob[];
+    running: boolean;
+    session: number;
+    printed: Set<string>;
+    packFailed: NiimbotAbstractClient | null;
+}
+
+const printerRuntime: PrinterRuntime = {
+    client: null,
+    jobs: [],
     running: false,
     session: 0,
-    printed: new Set<string>(),
-    packFailed: null as NiimbotAbstractClient | null
+    printed: new Set(),
+    packFailed: null
 };
 
 const AUTO_PRINTED_MAX = 1000;
@@ -404,7 +416,7 @@ interface PrintProgress {
 
 async function printBatch(client: NiimbotAbstractClient, jobs: LabelJob[], progress: PrintProgress): Promise<boolean> {
     const lib = await niimbotLib();
-    if (jobs[0].session !== printerRuntime.session) return false;
+    if (jobs[0]?.session !== printerRuntime.session) return false;
     if (printerRuntime.client !== client || !client.isConnected()) throw new Error('ម៉ាស៊ីនព្រីនបានផ្តាច់');
     const images = jobs.map((job) => preparedImage(lib, job));
     const meta = client.getModelMetadata();
@@ -418,8 +430,8 @@ async function printBatch(client: NiimbotAbstractClient, jobs: LabelJob[], progr
     progress.sent = true;
     try {
         await task.printInit();
-        for (let i = 0; i < images.length; i++) {
-            await task.printPage(images[i], 1);
+        for (const [i, image] of images.entries()) {
+            await task.printPage(image, 1);
             if (i < images.length - 1) {
                 await task.waitForPageFinished();
                 const proven = await waitPageFed(lib, client, taskType, i + 1);
@@ -446,8 +458,8 @@ function nowMs(): number {
 function takeBatch(): LabelJob[] {
     const batch: LabelJob[] = [];
     while (printerRuntime.jobs.length && batch.length < LABEL_BATCH_MAX) {
-        const job = printerRuntime.jobs[0];
-        if (batch.length && (job.client !== batch[0].client || job.session !== batch[0].session)) break;
+        const [job] = printerRuntime.jobs, [lead] = batch;
+        if (!job || lead && (job.client !== lead.client || job.session !== lead.session)) break;
         printerRuntime.jobs.shift();
         if (job.session !== printerRuntime.session) continue;
         batch.push(job);
@@ -462,7 +474,7 @@ interface MissingLabels {
 }
 
 function printedLabelsText(jobs: LabelJob[]): string {
-    const last = jobs[jobs.length - 1].text.phone;
+    const last = jobs[jobs.length - 1]?.text.phone ?? '';
     return '✅ ព្រីនរួច ' + (jobs.length > 1 ? jobs.length + ' ស្លាក (ចុងក្រោយ ' + last + ')' : last);
 }
 
@@ -472,8 +484,9 @@ function labelKey(job: LabelJob): string {
 
 function missingLabelsText(missing: MissingLabels): string {
     const labels = [...missing.labels.values()];
+    const first = labels[0]?.phone ?? '';
     const unsure = labels.filter((label) => label.unsure).length;
-    return '⚠️ ព្រីនមិនចេញ ' + (labels.length > 1 ? labels.length + ' ស្លាក (ចាប់ពី ' + labels[0].phone + ')' : labels[0].phone)
+    return '⚠️ ព្រីនមិនចេញ ' + (labels.length > 1 ? labels.length + ' ស្លាក (ចាប់ពី ' + first + ')' : first)
         + (unsure ? ' · ក្នុងនោះ ' + unsure + ' ប្រហែលចេញហើយ ៖ សូមមើលស្លាកមុនស្កេនម្តងទៀត' : '') + ' — ' + missing.fault;
 }
 
@@ -483,10 +496,9 @@ async function runQueue(): Promise<void> {
     let missing: MissingLabels = { session: printerRuntime.session, labels: new Map(), fault: '' };
     try {
         while (printerRuntime.jobs.length) {
-            const batch = takeBatch();
-            if (!batch.length) continue;
-            const client = batch[0].client;
-            const session = batch[0].session;
+            const batch = takeBatch(), [lead] = batch;
+            if (!lead) continue;
+            const { client, session } = lead;
             if (missing.session !== session) missing = { session, labels: new Map(), fault: '' };
             const link = niimbotFastLink(client);
             const packed = !!link && link.rowPacking();

@@ -66,8 +66,8 @@ export function createNativeWriteRecovery(sdk: BackendSdk, auth: BackendAuth, db
             let namespace: string | undefined;
             const queryAt = raw.indexOf('?');
             if (queryAt >= 0) for (const segment of raw.slice(queryAt + 1).split('&')) {
-                const pair = segment.split('=');
-                if (pair.length === 2 && decodeURIComponent(pair[0]) === 'ns') namespace = decodeURIComponent(pair[1]);
+                const pair = segment.split('='), [name = '', value = ''] = pair;
+                if (pair.length === 2 && decodeURIComponent(name) === 'ns') namespace = decodeURIComponent(value);
             }
             if (namespace !== undefined || endpoint.origin !== new URL(endpointScope).origin) {
                 endpointScope += '|database:' + endpoint.origin + (namespace !== undefined ? '?ns=' + encodeURIComponent(namespace) : '');
@@ -425,7 +425,7 @@ export function createNativeWriteRecovery(sdk: BackendSdk, auth: BackendAuth, db
         const startedAt = performance.now();
         pendingStarts.push(startedAt);
         state.pending++;
-        state.pendingSince = pendingStarts[0];
+        state.pendingSince = pendingStarts[0] ?? startedAt;
         const running = operationLock(opId, false, async () => {
             await verified();
             if (!current() || state.blocked) throw Object.assign(new Error('Write outcome needs verification'), { code: 'write_recovery_pending', noRetry: true, txOutcome: 'not-applied' });

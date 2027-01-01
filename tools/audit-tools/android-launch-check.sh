@@ -53,11 +53,15 @@ ADB="$SDK/platform-tools/adb"
 # ⛔ emulator គាំង ➜ adb រង់ចាំរហូតអស់ម៉ោង job ដោយគ្មានមូលហេតុ ➜ រាល់ការហៅមានកំណត់ពេល ហើយឈប់ភ្លាមពីកន្លែងណាក៏ដោយ
 # ($$ = shell ដើម ទោះហៅក្នុង $(…) ឬ pipe ឬមាន `|| true`)
 adb() {
-    local limit=${ADB_LIMIT:-60} code=0
+    local limit=${ADB_LIMIT:-60} code=0 began=$EPOCHREALTIME
     [ "$1" != install ] || limit=${ADB_INSTALL_LIMIT:-180}
     timeout -k 5 "$limit" "$ADB" "$@" 3>&- || code=$?
+    # ⛔ `adb shell` បញ្ជូនលេខរបស់ពាក្យក្នុងទូរស័ព្ទមកវិញ ៖ 137 = ដំណើរការនោះត្រូវ kill ភ្លាម មិនមែន adb ជាប់ ➜ ផ្ទៀងពេលពិតផង (A1106)
     case $code in
-        124 | 137) echo "adb មិនឆ្លើយក្នុង ${limit} វិនាទី ៖ adb $*" > "$WORK/stuck.txt"; kill -USR1 $$ ;;
+        124 | 137)
+            if [ $(((${EPOCHREALTIME/./} - ${began/./}) / 1000000)) -ge "$limit" ]; then
+                echo "adb មិនឆ្លើយក្នុង ${limit} វិនាទី ៖ adb $*" > "$WORK/stuck.txt"; kill -USR1 $$
+            fi ;;
     esac
     return "$code"
 }
@@ -104,7 +108,7 @@ collect() {
 }
 dump_ui() {
     adb shell rm -f /sdcard/zoe-ui.xml 2> /dev/null || true
-    adb shell uiautomator dump /sdcard/zoe-ui.xml > "$SHOTS/$1.txt" 2>&1 || true
+    adb shell uiautomator dump /sdcard/zoe-ui.xml > "$SHOTS/$1.txt" 2>&1 || echo "uiautomator ចប់ដោយលេខ $? ➜ អានអេក្រង់មិនបានលើកនេះ"
     adb exec-out cat /sdcard/zoe-ui.xml > "$SHOTS/$1.xml" 2> /dev/null || true
 }
 app_text() { grep -oE '<node [^>]*>' "$SHOTS/$1.xml" | grep "package=\"$APP\"" | grep -v 'class="android.webkit.WebView"' | grep -P ' text="[^"]*[\x{1780}-\x{17FF}]' > /dev/null; }

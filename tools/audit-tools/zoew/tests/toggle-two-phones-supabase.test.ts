@@ -2,4 +2,4 @@
 import { describe } from 'vitest';
 import { toggles } from './helpers/shop-toggles';
 
-describe.each(['firebase', 'supabase'] as const)('%s', (backend) => toggles(backend));
+describe('supabase', () => toggles('supabase'));

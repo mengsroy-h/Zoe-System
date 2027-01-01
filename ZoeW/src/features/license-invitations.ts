@@ -183,7 +183,7 @@ export async function requestLicenseInvitation(resumeOnly = false) {
         if (!ZoeLicense?.getTrustedServerNow?.()) await ZoeLicense?.syncServerTime?.({ priority: true });
         if (!op.current()) return;
         trustedNow();
-        const keyId = inviteId.split('.')[0];
+        const [keyId = ''] = inviteId.split('.');
         if (!pending) {
             const opened = await post({ action: 'open', inviteId }, op.abort.signal);
             if (!op.current()) return;

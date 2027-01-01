@@ -305,8 +305,8 @@ console.log('\n-- ៤ខ. វគ្គដែលបានបញ្ចប់ ➜ t
     const reannounce = sliceFn(js, 'reannounceOrShowToast') || '';
     // App React ៖ toast ជាធាតុក្នុង `uiState.toasts` (`.show = true` ជំនួស `classList.add('show')`)
     ok('ZoeW ៖ បើ toast នោះនៅលើអេក្រង់ ➜ រស់វិញពេញ ៣ វិ. ជំនួសការបន្ថែមថ្មី',
-        (/classList\.add\('show'\)/.test(reannounce) || /list\[i\]\.show = true/.test(reannounce)) &&
-        /armToastDismiss\((?:items\[i\]|list\[i\]\.id), TOAST_LIFETIME_MS\)/.test(reannounce) &&
+        (/classList\.add\('show'\)/.test(reannounce) || /toast\.show = true/.test(reannounce)) &&
+        /armToastDismiss\((?:items\[i\]|toast\.id), TOAST_LIFETIME_MS\)/.test(reannounce) &&
         /return showToast\(msg\);/.test(reannounce));
     ok('ZoeW ៖ ប្រអប់ login បើក ➜ អានសេចក្តីពិតឡើងវិញ',
         /refreshLiveToasts\(\)/.test(prefill));

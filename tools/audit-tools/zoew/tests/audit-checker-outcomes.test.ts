@@ -355,7 +355,7 @@ it.each(['trash-modal-test.js', 'empty-state-truth-test.js', 'restore-race-test.
         const { sliceFunction } = require('../../react-view.js');
         const { moduleView, aliasStateFields } = await import(pathToFileURL(path.resolve('../tools/audit-tools/zoew/scripts/checker-view.mjs')).href);
         const groups = JSON.parse(readFileSync('../tools/audit-tools/zoew/runtime/generated-state.json', 'utf8'));
-        const source = ['src/domain/barcode-key.ts', 'src/domain/registry.ts', 'src/domain/pickup.ts', 'src/domain/barcode.ts', 'src/features/zto-final-marks.ts']
+        const source = ['src/domain/barcode-key.ts', 'src/domain/registry.ts', 'src/domain/pickup-marks.ts', 'src/domain/pickup.ts', 'src/domain/barcode.ts', 'src/features/zto-final-marks.ts']
             .map(name => aliasStateFields(moduleView(readFileSync(name, 'utf8'), name), groups).text).join('\n');
         const checkerSource = readFileSync(path.resolve('../tools/audit-tools', checker), 'utf8');
         let names: string[] = [];

@@ -25,8 +25,6 @@ import {
 
 const h = vi.hoisted(() => ({ calls: [] as any[] }));
 vi.mock('../../../../ZoeW/src/features/barcode-ops', () => ({
-    openViewListModal: () => {},
-    removeSingleBarcode: async () => 'failed',
     toggleIndividualBarcodeClose: async () => false,
     openEditBarcodePriceModal: () => {},
     closeEditBarcodeModal: () => {},
@@ -44,6 +42,7 @@ vi.mock('../../../../ZoeW/src/features/barcode-ops', () => ({
         return true;
     }
 }));
+vi.mock('../../../../ZoeW/src/features/barcode-remove', async (original) => ({ ...(await original<any>()), openViewListModal: () => {}, removeSingleBarcode: async () => 'failed' }));
 
 const NOW = Date.UTC(2026, 9, 6, 3, 0, 0);
 const HOUR = 60 * 60 * 1000;
@@ -336,7 +335,7 @@ describe('ZTO-E6 ៖ របា «ZTO មិនទាន់បិទ» រលត�
         setZtoPickupVerdict('ZTE6K00002', false);
         const log = server(['ZTE6K00002']);
         const cfg = JSON.parse(appLocalStore.getItem('zoew_lookup_api_config')!);
-        const out = await closeZtoSignedBarcodes(cfg, null, null, false, [{ key: 'ZTE6K00002', code: 'ZTE6K00002' }]);
+        const out = await closeZtoSignedBarcodes(cfg, null, null, false, [{ key: 'ZTE6K00002', code: 'ZTE6K00002', since: 0 }]);
         expect(log.signed).toHaveLength(1);
         expect(out.flipped).toBe(1);
         expect(verdictOf('ZTE6K00002')).toBe(true);

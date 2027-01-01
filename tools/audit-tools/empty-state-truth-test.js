@@ -68,13 +68,13 @@ function readNumConst(name, fallback) {
 }
 
 // ⛔ រកឈ្មោះមិនឃើញ ➜ **stub** មិនមែន exit (បើអត់ ការអះអាងខាងក្រោមត្រូវបិទបាំង)។
-const WANT = ['latinDigits', 'searchText', 'sanitizePhoneNumber', 'normalizePhoneDigits', 'phoneQueryDigits', 'phoneHasDigits', 'sanitizeInput', 'ledgerNumber', 'statsMonthOf', 'statsPositive', 'statsMoney',
+const WANT = ['latinDigits', 'searchText', 'sanitizePhoneNumber', 'normalizePhoneDigits', 'phoneNumbersOf', 'phoneQueryDigits', 'everyPartIn', 'phoneHasDigits', 'sanitizeInput', 'ledgerNumber', 'statsMonthOf', 'statsPositive', 'statsMoney',
     'statsCount', 'countPickedUpCustomers', 'uncollectedBarcodeValue', 'uncollectedItemValue',
     'uncollectedValueByDate', 'collectedValueOf', 'collectedMoneyText',
     'collectedRielText', 'monthlyReportRiel', 'buildStatCardItem', 'buildMonthlyReport', 'buildMonthlyReportView',
     'openDailyStatsModal', 'renderDailyStatsView', 'openCollectedStatsModal', 'renderCollectedStatsView', 'renderMonthlyReport',
     'monthlyReportMismatchNote', 'renderHistory', 'renderRecentlyDeleted',
-    'buildTrashGroups', 'trashGroupMatchesQuery', 'trashCodeMatchesQuery', 'trashCodesFoundFirst', 'trashFilterOf', 'trashGroupInFilter', 'renderTrashSummary', 'trashGroupRowHtml',
+    'buildTrashGroups', 'trashPhoneDigits', 'trashGroupMatchesQuery', 'trashCodeMatchesQuery', 'trashCodesFoundFirst', 'trashFilterOf', 'trashGroupInFilter', 'renderTrashSummary', 'trashGroupRowHtml',
     'trashSummaryCardHtml', 'trashReasonOf', 'trashItemTotals', 'parseTimestampFromId',
     'trashGroupKeyOf', 'trashGroupSignature', 'trashItemCodes', 'trashItemPhone',
     'barcodeEntriesOf', 'formatScanStamp', 'buildHistoryRowContent', 'escapeAttr',
@@ -90,7 +90,7 @@ const WANT = ['latinDigits', 'searchText', 'sanitizePhoneNumber', 'normalizePhon
     'trashDisplayReasonOf', 'trashItemMisplaced', 'barcodeMisplacedInZto', 'barcodeZtoMisplaced',
     'trashItemSentOut', 'barcodeSentOutInZto', 'barcodeZtoSentOut', 'barcodeZtoLeftKind', 'barcodeReturnedEvidence', 'barcodeReturnBasis', 'trashReturnedEvery',
     'ztoStatusTrashItemCounts', 'trashZtoTerminalDecision', 'barcodeZtoSigned', 'barcodeSignBasis', 'ztoVerdictCandidate', 'resolveZtoPickupSignTime', 'getZtoPickupVerdict', 'ztoImportLegacyValid', 'readDurableZtoImportLegacy', 'collectClosedBarcodesForZtoStatus',
-    'ztoStatusPendingList', 'ztoStatusPendingCodes', 'ztoStatusUnmeasuredCount',
+    'hasOpenZtoVerdict', 'ztoStatusPendingList', 'ztoStatusPendingCodes', 'ztoStatusUnmeasuredCount',
     'ztoStatusFeatureConfig', 'ztoSyncModalIsOpen',
     'renderZtoSyncBanner', 'renderZtoSyncModalList'];
 const missing = [];
@@ -115,7 +115,7 @@ function sliceConstObject(name) {
     return SRC.slice(at, i) + ';';
 }
 const CONSTS = ['TRASH_REASON_META', 'TRASH_FILTER_META'].map(sliceConstObject)
-    .concat((/^ *const PHONE_QUERY_PATTERN = .*$/m.exec(SRC) || [''])[0]).join('\n');
+    .concat(['PHONE_QUERY_PATTERN', 'PHONE_NUMBER_SEPARATORS', 'SPACED_PHONE_MIN_DIGITS'].map((name) => (new RegExp('^ *const ' + name + ' = .*$', 'm').exec(SRC) || [''])[0])).join('\n');
 
 function textOf(html) {
     return String(html === undefined || html === null ? '' : html)

@@ -17,15 +17,16 @@ import { importZtoListRows } from '../../../../ZoeW/src/features/zto-list-sync';
 import { clearZtoPickupStatusStore } from '../../../../ZoeW/src/features/zto-status';
 
 const h = vi.hoisted(() => ({ saves: [] as any[], commits: 0 }));
-vi.mock('../../../../ZoeW/src/features/barcode-ops', () => ({
-    openViewListModal: () => {}, removeSingleBarcode: async () => 'failed', toggleIndividualBarcodeClose: async () => false,
+vi.mock('../../../../ZoeW/src/features/barcode-ops', () => ({ toggleIndividualBarcodeClose: async () => false,
     openEditBarcodePriceModal: () => {}, closeEditBarcodeModal: () => {}, saveEditedBarcodePrice: () => {},
     applyBarcodeCloseChange: async () => true
 }));
+vi.mock('../../../../ZoeW/src/features/barcode-remove', async (original) => ({ ...(await original<any>()), openViewListModal: () => {}, removeSingleBarcode: async () => 'failed' }));
 vi.mock('../../../../ZoeW/src/features/scan-action', () => ({
-    triggerScanAction: () => {}, confirmPhone: async () => {}, dropOptimisticBarcode: () => {},
+    triggerScanAction: () => {}, confirmPhone: async () => {},
     addOrUpdateEntry: async (barcode: string) => { h.saves.push({ barcode }); return true; }
 }));
+vi.mock('../../../../ZoeW/src/features/scan-shared', async (original) => ({ ...(await original<any>()), dropOptimisticBarcode: () => {} }));
 vi.mock('../../../../ZoeW/src/services/scan-pending', async (orig) => ({
     ...(await orig() as any),
     preparePendingScan: (barcode: string, cod: number, dod: number, stampMs: number) => ({ barcode,

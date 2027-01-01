@@ -33,7 +33,7 @@ export const NIIMBOT_LINK_IDLE_MS = 20_000;
 
 export function niimbotRowFrame(data: Uint8Array): boolean {
     const n = data ? data.length : 0;
-    return n >= 7 && data[0] === 0x55 && data[1] === 0x55 && data[n - 2] === 0xaa && data[n - 1] === 0xaa && NIIMBOT_ROW_COMMANDS.includes(data[2]);
+    return n >= 7 && data[0] === 0x55 && data[1] === 0x55 && data[n - 2] === 0xaa && data[n - 1] === 0xaa && NIIMBOT_ROW_COMMANDS.includes(data[2] ?? -1);
 }
 
 export function niimbotPackLimit(mtu: number): number {
@@ -157,7 +157,7 @@ async function nativeClient(): Promise<NiimbotAbstractClient> {
             this.charUuid = found.characteristic;
             await this.negotiateAndGetPrinterInfo(() => { this.disconnect(); });
             const result: ConnectionInfo = {
-                deviceName: device.name,
+                ...(device.name === undefined ? {} : { deviceName: device.name }),
                 result: this.printerInfo.connectResult ?? lib.ConnectResult.FirmwareErrors
             };
             this.emit('connect', new lib.ConnectEvent(result));

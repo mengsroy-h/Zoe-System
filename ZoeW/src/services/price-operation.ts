@@ -9,13 +9,16 @@ import { ledgerMonthTrimmed } from '../domain/ledger';
 import { dbOp, dbOpStalled } from './network';
 import { monthlyRootMutation } from './scan-operation';
 import { txReadServerValue, txRestUrl } from './tx-outcome';
-import { movePriceOperation, priceOperationFromRow, priceOperationOwned, priceOperationProtocol, pricedRow, type PriceOperationHandle, type PriceOperationMarker } from './row-operation-lock';
+import { movePriceOperation, priceOperationFromRow, priceOperationOwned, priceOperationProtocol, pricedRow, type PriceOperationHandle } from './row-operation-lock';
+import { type PriceOperationMarker } from '../domain/parcel';
 import { tellMoneyOutcome } from '../core/app-calls';
 import type { CaughtFailure } from './backend-types';
 import type { ParcelRow } from '../domain/parcel';
 import { priceOperationMarkerValid } from '../domain/price-marker';
 import { dbListenerViewIsStale } from './listener-health';
 import { failureOf, must } from '../core/check';
+import { moneyCents } from '../core/money';
+import { quietlyAs } from '../core/quiet';
 
 type PriceOwner = ReturnType<typeof priceOwner>;
 type OwnPriceOperation = ReturnType<typeof ownPriceOperations>[number];
@@ -48,18 +51,18 @@ async function readPriceNode<T = ParcelRow>(handle: PriceSource, current: () => 
 }
 
 function priceCents(value: StoredAmount) {
-    return Math.round((parseFloat(value) || 0) * 100);
+    return moneyCents(parseFloat(value) || 0);
 }
 
 function incrementSafe(value: StoredAmount, delta: number) {
     const stored = parseFloat(value) || 0;
-    const wanted = priceCents(stored) + Math.round(delta * 100);
-    return Number.isFinite(stored) && wanted >= 0 && Math.round((stored + delta) * 100) === wanted;
+    const wanted = priceCents(stored) + moneyCents(delta);
+    return Number.isFinite(stored) && wanted >= 0 && moneyCents(stored + delta) === wanted;
 }
 
 function priceIncrement(value: StoredAmount, delta: number) {
     const stored = parseFloat(value) || 0;
-    return priceCents(stored) + Math.round(delta * 100) === 0 ? -stored : delta;
+    return priceCents(stored) + moneyCents(delta) === 0 ? -stored : delta;
 }
 
 export async function commitPriceOperation(handle: PriceOperationHandle, current: () => boolean): Promise<PriceCommitVerdict> {
@@ -216,7 +219,7 @@ export async function resumePriceOperations() {
                 const handle = priceOperationFromRow(operation.itemId, row);
                 if (!handle || handle.marker.token !== operation.marker.token || priceOperationProtocol(handle.marker) !== 'v2') return null;
                 return finishPriceOperation(handle, current);
-            }, true).catch(() => null);
+            }, true).catch(quietlyAs('price', null));
             priceResumePace.tried(turnOf(operation));
             if (!current()) return;
             if (verdict === 'committed') tellMoneyOutcome({ kind: 'price-resumed', code: operation.marker.code });
@@ -258,7 +261,7 @@ export async function settleStuckPriceOperations() {
                 wantCod: operation.marker.wantCod, wantDod: operation.marker.wantDod
             });
             return done;
-        }, true).catch(() => null);
+        }, true).catch(quietlyAs('price', null));
         if (verdict) result.settled++; else result.kept++;
     }
     if (current()) notePriceOperationsStuck(ownPriceOperations());

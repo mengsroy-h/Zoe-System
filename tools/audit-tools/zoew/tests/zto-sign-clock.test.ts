@@ -7,7 +7,7 @@ import { ZTO_STATUS_STORE_KEY } from '../../../../ZoeW/src/core/storage-keys';
 import { barcodeCloseIsRipe } from '../../../../ZoeW/src/domain/barcode';
 import { autoCloseBarcodeFromZto, checkZtoStatusForBarcode, closeZtoSignedBarcodes, getZtoPickupVerdict, loadZtoPickupStatusOnce, saveZtoPickupStatus, setZtoPickupVerdict, ztoPickupStatus } from '../../../../ZoeW/src/features/zto-status';
 import { collectZtoFinalTargets, noteZtoReturnedEvidence, resetZtoFinalMarks, syncZtoFinalMarks, ztoReturnedEvidence, pruneZtoReturnedEvidence, ZTO_FINAL_RETURNED_MAX, ZTO_FINAL_RETURNED_TTL_MS } from '../../../../ZoeW/src/features/zto-final-marks';
-import * as listSync from '../../../../ZoeW/src/features/zto-list-sync';
+import * as listSync from '../../../../ZoeW/src/features/zto-list-fetch';
 import * as barcodeOps from '../../../../ZoeW/src/features/barcode-ops';
 
 const START = Date.UTC(2026, 10, 8), HOUR = 3600000, PATH = 'zoew_scan_history_cod_dod/row';
@@ -138,7 +138,7 @@ it.each([START + 3 * HOUR, '2026-11-08 10:00:00'])('បញ្ជី Sign %s រ�
         suspend();
         return { measured: true, codes: ['row'], signedRows: [{ barcode: 'row', at: raw }], partial: false, truncated: false } as any;
     });
-    const out = await closeZtoSignedBarcodes({}, [], dataState.scanHistory, false, [{ key: 'ROW', code: 'row', since: START - HOUR }]);
+    const out = await closeZtoSignedBarcodes({ url: '' }, [], dataState.scanHistory, false, [{ key: 'ROW', code: 'row', since: START - HOUR }]);
     expect(out.flipped).toBe(1);
     expect(ztoPickupStatus.get('ROW').signedAtPending).toBe(raw);
     expect(await syncZtoFinalMarks()).toBe(0);

@@ -218,12 +218,26 @@ ok('ការកំណត់ Locker៖ ពិនិត្យលទ្ធផល l
     /safeStoreSet[\s\S]*safeStoreSet[\s\S]*if\s*\([^)]*(?:saved|Saved)/.test(lockerSettingsFn));
 ok('Locker lookup៖ មិនអះអាង not-found/already-there ពេល listener stale',
     /dbListenerViewIsStale\(DB_LISTENER_KEY_HISTORY\)/.test(lockerScanFn));
-ok('បិទ/បើក Barcode៖ success នៅក្នុង settle ក្រោយ committed ពិត',
-    /const settleBarcodeClose[\s\S]*committed[\s\S]*showToast/.test(closeCoreFn) &&
-    successOutsideSettle(closeCoreFn).toasts >= 1 && successOutsideSettle(closeCoreFn).outside.length === 0, successOutsideSettle(closeCoreFn));
-ok('បិទ/បើកបញ្ជី៖ success នៅក្នុង settle ក្រោយ committed ពិត',
-    /const settleClose[\s\S]*committed[\s\S]*showToast/.test(allCloseFn) &&
-    successOutsideSettle(allCloseFn).toasts >= 1 && successOutsideSettle(allCloseFn).outside.length === 0, successOutsideSettle(allCloseFn));
+// អត្ថបទ ✅ នៃការបិទ/បើកស្ថិតតែក្នុង `saved` របស់បញ្ជីពាក្យ ហើយអ្នកបញ្ចប់រួម (`settleClose`) បង្ហាញវាតែក្រោយ committed ពិត
+const settleCloseFn = sliceFn(APP, 'settleClose');
+const successKeys = (fnSource) => {
+    const keys = [];
+    if (!fnSource) return keys;
+    (function walk(node, key) {
+        if (node.type === 'TemplateElement' && node.value.raw.startsWith('✅') || node.type === 'Literal' && typeof node.value === 'string' && node.value.startsWith('✅')) keys.push(key);
+        childNodes(node).forEach((child) => walk(child, node.type === 'Property' && node.key.type === 'Identifier' ? node.key.name : key));
+    })(acorn.parse(fnSource, { ecmaVersion: 'latest' }), '');
+    return keys;
+};
+ok('បិទ/បើក៖ អ្នកបញ្ចប់រួមបង្ហាញ success តែក្រោយ committed ពិត និងការទទួលស្គាល់របស់ server',
+    /if \(!run\.serverApplied \|\| !\(closeResult && closeResult\.committed\) \|\| acknowledged === null\) \{[\s\S]*?return false;\s*\}[\s\S]*if \(!steps\.silent && collectedSaved && pickupSaved\) showToast\(steps\.words\.saved\(late\)\)/.test(settleCloseFn)
+    && (APP.match(/\bwords\.saved\(/g) || []).length === 1 && successKeys(settleCloseFn).length === 0, settleCloseFn.slice(0, 200));
+for (const [label, action, words] of [['បិទ/បើក Barcode', closeCoreFn, 'barcodeCloseWords'], ['បិទ/បើកបញ្ជី', allCloseFn, 'rowCloseWords']]) {
+    const keys = successKeys(sliceFn(APP, words));
+    ok(label + '៖ success ស្ថិតតែក្នុងពាក្យ `saved` ហើយ action បញ្ជូនវាទៅអ្នកបញ្ចប់រួម',
+        keys.length === 2 && keys.every((key) => key === 'saved') && successOutsideSettle(action).toasts === 0
+        && new RegExp('return sendClose\\(run, \\{\\s*words: ' + words + '\\(').test(action), { keys, toasts: successOutsideSettle(action) });
+}
 ok('សម្គាល់ការខល៖ success ពិនិត្យ saved outcome មិនប្រកាសភ្លាម',
     /patchHistoryItemFields[\s\S]*\.then\([\s\S]*if\s*\(saved/.test(markFn));
 ok('កែលេខទូរស័ព្ទ៖ success ស្ថិតក្នុង saved branch (ផ្ទាល់ក្នុង `.then` ឬក្នុង settle ដែល `.then` ហៅ ពេលមិន `pending`)',

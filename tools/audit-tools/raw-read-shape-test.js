@@ -1,4 +1,3 @@
-const { modulePrograms } = require('./audit-module-ast');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
@@ -104,33 +103,22 @@ async function makeCtx(src, options, closePlan) {
     };
     vm.runInContext('function normalizeTrashItem(item) ' + extractTrashNormalizer(src)
         .replace('runAutomaticDeletedCleanup();', '').replace('refreshNotifyRemovedView();', ''), ctx);
-    // ⛔ យុថ្កាដែលរកមិនឃើញ ➜ `indexOf` ត្រឡប់ -1 ➜ `sliceBalanced` កាត់កូដ
-    // **ខុសកន្លែងទាំងស្រុង** ➜ ការធ្លាក់គ្មានឈ្មោះដែលចំណាយពេលដេញតាមយូរ
-    // (មេរៀន «ការធ្លាក់ក្លែងក្លាយ» — សំណួរទី ១១)។ ត្រូវធ្លាក់ដោយមានឈ្មោះជំនួស។
-    const anchorWhole = 'closeTx = fb.runTransaction(fb.ref(db, `zoew_scan_history_cod_dod/${id}`), (currentItem) => {';
-    const anchorOne = 'closeTx = fb.runTransaction(fb.ref(db, `zoew_scan_history_cod_dod/${itemId}`), (currentItem) => {';
-    if (src.indexOf(anchorWhole) === -1 || src.indexOf(anchorOne) === -1) {
-        throw new Error('raw-read-shape: រកយុថ្កា transaction មិនឃើញក្នុង ZoeW/src/** ➜ '
-            + 'ការស្រង់នឹងកាត់កូដខុសកន្លែង។ ត្រូវធ្វើបច្ចុប្បន្នភាពយុថ្កាក្នុងឯកសារនេះ។');
-    }
-    const bodyAt = (anchor) => src.indexOf(anchor) + anchor.length - 1;
-    const declarationsByModule = modulePrograms(src, path.join(ROOT, 'ZoeW', 'app.js'), { ecmaVersion: 'latest' }).flatMap(program => program.body);
-    for (const [name, sourceName, anchor] of [
-        ['toggleWholeTx', 'toggleCloseStatus', anchorWhole],
-        ['toggleOneTx', 'applyBarcodeCloseChange', anchorOne]
-    ]) {
-        const matches = declarationsByModule.filter(node => node.type === 'FunctionDeclaration' && node.id.name === sourceName);
-        if (matches.length !== 1) throw new Error('raw-read-shape: ambiguous or missing actual function ' + sourceName);
-        const fn = matches[0];
-        const captures = ['closeAuthGeneration', 'closeDatabase', 'closeIsCurrent', ...(sourceName === 'applyBarcodeCloseChange' ? ['opts'] : ['closer', 'closeChangeOf', 'applyWholeClose', 'localMarkedKeys', 'wholeCloseMarks'])];
-        const declarations = captures.map(name => fn && fn.body.body.find(node => node.type === 'VariableDeclaration'
-            && node.declarations.some(declaration => declaration.id.name === name)));
-        if (declarations.some(node => !node)) throw new Error('raw-read-shape: missing actual close session capture in ' + sourceName);
-        // ស្រង់ closure ពិតមុនហៅ callback; ការប្តូរ auth/db ត្រូវវាស់ guard ពិត។
-        vm.runInContext('globalThis.' + name + ' = (() => {\n' +
-            [...new Set(declarations)].map(node => src.slice(node.start, node.end)).join('\n') +
-            '\nreturn function (currentItem) ' + sliceBalanced(src, bodyAt(anchor), '{', '}') + ';\n})();', ctx);
-    }
+    // callback transaction ពិត ៖ `sendClose()` ពិតបញ្ជូន updater ទៅ `fb.runTransaction()` ➜ ចាប់ updater នោះ (guard session · ផែនការ · normalize រត់ពិត)
+    ctx.holdCollectedSettle = () => () => {};
+    require('./app-sandbox.cjs').completeSandbox(ctx, ROOT);
+    const updaterOf = (whole, updateOf) => {
+        const run = { id: 'i1', desiredClosed: true, whole, current: ctx.closeSession(), journal: ctx.pickupJournal, context: ctx.pickupContext, scanDate: null, applied: null,
+            serverMarks: null, serverApplied: false, signedRefused: false, restoreHeld: false, claimHeld: false, basisHeld: false, rowBusy: false };
+        const { runTransaction } = ctx.fb;
+        let sent = null;
+        ctx.fb.runTransaction = (target, updater) => { sent = { path: target.path, updater }; return new Promise(() => {}); };
+        void ctx.sendClose(run, { words: {}, keys: [], revertRow() {} }, updateOf(run));
+        ctx.fb.runTransaction = runTransaction;
+        if (!sent || sent.path !== 'zoew_scan_history_cod_dod/i1') throw new Error('raw-read-shape: sendClose() មិនបញ្ជូន transaction លើជួរ i1');
+        return sent.updater;
+    };
+    ctx.toggleWholeTx = updaterOf(true, (run) => (currentItem) => ctx.closeRowOnServer(run, currentItem, ''));
+    ctx.toggleOneTx = updaterOf(false, (run) => (currentItem) => ctx.closeBarcodeOnServer(run, { code: 'BBB', opts: options || {} }, currentItem));
     return ctx;
 }
 
@@ -183,7 +171,6 @@ for (const app of ['ZoeW']) {
         const item = { id: 'i1', scanDate: ctx.getFormattedDate(), isClosed: false, barcodes: make() };
         let threw = null;
         try {
-            vm.runInContext('var desiredClosed = true;', ctx);
             ctx.__pickupAdds.length = 0;
             ctx.toggleWholeTx(item);
         } catch (e) { threw = e; }
@@ -201,7 +188,6 @@ for (const app of ['ZoeW']) {
         const item = { id: 'i1', scanDate: ctx.getFormattedDate(), barcode: 'AAA', isClosed: false, barcodes: make() };
         let threw = null;
         try {
-            vm.runInContext('var desiredClosed = true; var barcodeCode = "BBB";', ctx);
             ctx.__pickupAdds.length = 0;
             ctx.toggleOneTx(item);
         } catch (e) { threw = e; }
@@ -222,8 +208,6 @@ for (const app of ['ZoeW']) {
             const item = { id: 'i1', scanDate: '2026-10-19', createdAt: 1000, isClosed: false, barcodes: make() };
             const barcode = Object.values(item.barcodes).find(b => b && b.code === 'BBB');
             const pending = await makeCtx(src, { expectedSignIdentity: ctx.barcodeSignIdentity(item, barcode) });
-            pending.desiredClosed = true;
-            pending.barcodeCode = 'BBB';
             if (restored) barcode.restoredAt = 2000;
             const before = JSON.stringify({ ...item, barcodes: Object.values(item.barcodes).filter(Boolean) });
             let result, threw = null;
@@ -242,8 +226,6 @@ for (const app of ['ZoeW']) {
                 const stale = await makeCtx(src);
                 const item = { id: 'i1', barcode: 'AAA', isClosed: false, barcodes: make() };
                 const before = JSON.stringify(item);
-                stale.desiredClosed = true;
-                stale.barcodeCode = 'BBB';
                 if (changed === 'authGeneration') stale.authGeneration++;
                 else stale.db = {};
                 let result, threw = null;
@@ -261,8 +243,6 @@ for (const app of ['ZoeW']) {
             const label = (whole ? 'បញ្ជីទាំងមូល' : 'barcode តែមួយ') + ' / ' + shape;
             const original = { id: 'i1', scanDate: '2026-10-19', barcode: 'AAA', isClosed: false, barcodes: make() };
             const planned = await makeCtx(src, undefined, { item: original, whole });
-            planned.desiredClosed = true;
-            planned.barcodeCode = 'BBB';
             const invoke = whole ? planned.toggleWholeTx : planned.toggleOneTx;
             const item = JSON.parse(JSON.stringify(original));
             let result, threw = null;

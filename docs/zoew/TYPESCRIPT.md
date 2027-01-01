@@ -2,40 +2,30 @@
 
 ## ១. ស្ថានភាពបច្ចុប្បន្ន
 
-`tsconfig.app.json` បើក `strict: true` ជាមួយ **ការលើកលែង ៣** ៖
+`ZoeW/tsconfig.app.json` បើកជម្រើសតឹងសម្រាប់ **គ្រប់ឯកសារ** ក្នុង `src/` គ្មានឯកសារលើកលែង ៖
 
-| ជម្រើស | តម្លៃ | ហេតុអ្វី |
-|---|---|---|
-| `strictNullChecks` | `false` | កូដមួយចំនួនពឹងលើតម្លៃមានស្រាប់; compiler មិនបង្ខំការពិនិត្យ `null`។ ការបន្ថែម branch ថ្មីត្រូវវាស់ **ឥរិយាបថ** ផង |
-| `noImplicitAny` | `false` | Parameter ដែលគ្មាន annotation អាចជា implicit `any`; ការដាក់ `any` ដោយដៃមិនធ្វើឱ្យ type តឹងឡើងទេ |
-| `useUnknownInCatchVariables` | `false` | តម្លៃក្នុង `catch` មិនត្រូវបង្ខំជា `unknown`; អ្នកហៅត្រូវផ្ទៀងរូបរាងមុនប្រើ |
-
-**អ្វីដែលនៅតែពិនិត្យ** — ហើយវាចាប់កំហុសពិត ៖
-
-- ឈ្មោះដែលមិនមាន · import ខុស · export ដែលបាត់
-- **ចំនួនអាគុយម៉ង់** និងការហៅតាម `bind`/`call`/`apply` (`strictBindCallApply`)
-- Property ដែលមិនមានលើ type ដែលស្គាល់
-- `strictFunctionTypes` · `noImplicitThis` · `alwaysStrict`
+| ជម្រើស | ការពារអ្វី |
+|---|---|
+| `strict` (រួម `strictNullChecks` · `noImplicitAny` · `useUnknownInCatchVariables`) | តម្លៃទទេត្រូវពិនិត្យមុនប្រើ · parameter ត្រូវមាន type · កំហុសក្នុង `catch` ជា `unknown` |
+| `noFallthroughCasesInSwitch` | `case` មិនធ្លាក់ចូល `case` បន្ទាប់ដោយភ្លេច |
+| `noUncheckedIndexedAccess` | `rows[i]` និង `map[key]` អាចគ្មានតម្លៃ ➜ ត្រូវពិនិត្យមុនប្រើ |
+| `exactOptionalPropertyTypes` | field ដែល «អាចខ្វះ» មិនដូច field ដែលមានតម្លៃ `undefined` (RTDB បដិសេធ `undefined`) |
+| `noImplicitOverride` | method ដែលជំនួសថ្នាក់មេ ត្រូវសរសេរ `override` |
+| `noUnusedLocals` · `noUnusedParameters` | អថេរ និង parameter ដែលមិនប្រើ; parameter ដែលត្រូវទុក ដាក់ឈ្មោះដើមដោយ `_` |
 
 ការពិនិត្យទាំងនេះមិនជំនួសតេស្តឥរិយាបថ ឬការផ្ទៀងទិន្នន័យពីបណ្ដាញទេ។
 
-`npm --prefix ZoeW run typecheck` ពិនិត្យ project ដាច់ដោយឡែក
-`tools/audit-tools/zoew/tsconfig.domain-strict.json` ផងដែរ។ វាបើក `strictNullChecks`,
-`noImplicitAny` និង `useUnknownInCatchVariables` សម្រាប់ `src/domain/parcel.ts`,
-`parcel-number.ts`, `barcode-key.ts`, `statistics.ts`, `pickup-reset-proof.ts`, `trash-generation.ts`,
-`registry-purge-proof.ts`, `scan-protocol.ts`, `scan-transport-proof.ts` និង `src/services/backend-types.ts` ព្រមទាំងកិច្ចសន្យា type របស់វា។ វិសាលភាពនេះមិនបើក
-ការពិនិត្យ `null` សកលសម្រាប់ App ឬការចូលប្រើ DOM ទេ។
+`npm --prefix ZoeW run typecheck` រត់ ៣ យ៉ាង ៖
 
-ពាក្យបញ្ជាដដែលរត់ `tools/audit-tools/zoew/scripts/domain-strict-check.mjs` ផង។ វាអានជម្រើសតឹងពី tsconfig ខាងលើ
-ហើយរាប់កំហុសក្នុង `src/app` · `src/core` · `src/domain` · `src/features` · `src/platform` · `src/services` · `src/ui` (រួមថតរង និង `.tsx`) លើកលែងតែឯកសារក្នុង `PENDING` ៖
+១. `tsc -b` លើ App និងតេស្ត។ តេស្តប្រើ fixture មិនពេញលេញដោយចេតនា ➜ `tools/audit-tools/zoew/tsconfig.json` បិទជម្រើស null និង `any` សម្រាប់តេស្តតែប៉ុណ្ណោះ
+២. កិច្ចសន្យា type ក្នុង `tools/audit-tools/zoew/tsconfig.domain-strict.json`
+៣. `tools/audit-tools/zoew/scripts/domain-strict-check.mjs` ៖
 
-- **គ្រប់ឯកសារ** ក្នុងថតទាំង ៧ ត្រូវតឹង ➜ ឯកសារថ្មីត្រូវតឹងដោយស្វ័យប្រវត្តិ។
-- បញ្ជីលើកលែង `PENDING` មានតែឯកសារជាប់សោ ១២ ៖
-  - ZTO ៧ ៖ `zto-list-sync` · `zto-status` · `zto-palm-login` · `auto-lookup` · `lookup-api` · `zto-shop-sweep` · `zto-sweep-lane`
-  - កាយវិការ និងរមូរ ៥ ៖ `pull-to-refresh` · `panel-motion` · `chrome-autohide` (`src/app/behaviors`) · `phone-search` · `page-nav`
+- ជម្រើសក្នុងតារាងខាងលើត្រូវបើកជានិច្ច (`STRICT_FLAGS`) ហើយគ្រប់ឯកសារក្នុង `src/` ត្រូវគ្មានកំហុស។
+- `any` ថ្មី · សញ្ញា `!` · `@ts-ignore` ➜ ក្រហម។ `ANY_ALLOWED` កត់ `any` ដែលមានហេតុ ហើយចំនួនវារីកមិនបាន។
 
-  ការដាក់ type ប្តូរ sha256 របស់វា ➜ ត្រូវការសំណើម្ចាស់គម្រោង ([CLAUDE](../../CLAUDE.md) «Locked zone — ZTO» · «Forbidden zone»)។ បញ្ជីនេះរួញបាន ⛔ ហាមបន្ថែមឈ្មោះ។
-- `any` ថ្មី · សញ្ញា `!` · `@ts-ignore` ក្នុងឯកសារដែលពិនិត្យ ➜ ក្រហម។ `ANY_ALLOWED` កត់ `any` ដែលមានហេតុ ហើយចំនួនវាក៏រីកមិនបានដែរ។
+ឯកសារជាប់សោ (ZTO · កាយវិការ) ក៏ឆ្លងជម្រើសដដែល ៖ ការកែវានៅតែត្រូវការសំណើម្ចាស់គម្រោង និង sha256 ថ្មីក្នុង `LOCK`
+([CLAUDE](../../CLAUDE.md) «Locked zone — ZTO» · «Forbidden zone»)។
 
 `ParcelRow`, `DeletedParcelRow` និង `ParcelBarcode` ក្នុង `src/domain/parcel.ts` ជា interface
 របស់ `scanHistory` និង `deletedItems` ក្នុង `src/core/state.ts`។ Field ដែលទិន្នន័យចាស់អាចខ្វះ
@@ -59,8 +49,8 @@ Ports ទាំងនេះមិនបញ្ជាក់ថា reference រប
 
 `src/ui/view-types.ts` ភ្ជាប់ `UiState` ទៅ interfaces របស់ consumers ដើម សម្រាប់ history,
 locker, trash, reports, labels និង dialogs។ Raw setup payload នៅជា `unknown` មុន validation។
-ឯកសារជាប់សោទាំង ១២ នៅក្រៅការពិនិត្យតឹង ➜ អនុគមន៍ដែលវានាំចេញអាចទទួល ឬត្រឡប់ `any`
-ដូច្នេះអ្នកហៅត្រូវដាក់ type លើលទ្ធផលរបស់វា។
+`src/core/zto-types.ts` ពិពណ៌នាទិន្នន័យបញ្ជី ZTO ៖ field ពីបណ្ដាញ (`ZtoWireRow`) ជា `unknown` រហូតដល់ឆ្លងការពិនិត្យ;
+សាលក្រម (`ZtoVerdict`) និងចន្លោះថ្ងៃ (`ZtoDayRange`) មាន type ច្បាស់។
 
 ### ការបម្លែង type ដោយ `as`
 
@@ -82,26 +72,26 @@ locker, trash, reports, labels និង dialogs។ Raw setup payload នៅជ�
 
 ---
 
-## ២. ផ្លូវតឹងបន្តិចម្តងៗ
+## ២. ការអានតម្លៃដែលអាចគ្មាន
 
-⛔ **កុំបើក `strictNullChecks` សកលក្នុងជំហានតែមួយ** — វានឹងបញ្ចេញកំហុស
-រាប់រយ ហើយការ «ជួសជុល» ពួកវាទាំងអស់ក្នុងពេលតែមួយ គឺជាការកែឥរិយាបថ
-ដោយគ្មានអ្នកវាស់។
+`rows[i]` · `map[key]` · `text.split(':')[1]` មាន type `T | undefined`។ ជ្រើសវិធីតាមអត្ថន័យ ៖
 
-វិធីដែលសុវត្ថិភាព ៖ ធ្វើ **តាម module** ។
+| ស្ថានភាព | សរសេរ |
+|---|---|
+| ដើរគ្រប់ធាតុ | `for (const row of rows)` ឬ `for (const [i, row] of rows.entries())` |
+| ធាតុទីមួយដែលអាចគ្មាន | `const [first] = rows; if (!first) return null;` |
+| មានតែមួយទើបប្រើ | `const [match] = found; if (found.length !== 1 \|\| !match) return false;` |
+| កូន object | `Object.entries(map)` · `Object.values(map)` ជំនួស `Object.keys(map)` រួច `map[key]` |
+| អក្សរបង្ហាញ | `labels[key] ?? ''` |
+| តម្លៃដែលខ្វះជាកំហុសកូដ | `must(rows[i], 'ឈ្មោះ')` |
+| ចម្លើយនៃការសរសេរមួយបាច់ | `scanVerdictAt(answer, i)` ៖ ខ្វះចម្លើយ ➜ «មិនទាន់ដឹង» ហើយសោនៅជាប់ |
 
-TypeScript គ្មាន pragma `@ts-strict-check-null` សម្រាប់បើកការត្រួតពិនិត្យនេះតាមឯកសារទេ។
-ប្រើ tsconfig ដាច់ដោយឡែកសម្រាប់ពិនិត្យវិសាលភាពដែលជ្រើស ហើយពិនិត្យ dependency របស់វាផង។
+⛔ **`?? null` ឬ `?? 0` មុនការសរសេរទិន្នន័យ** ៖ តម្លៃ `undefined` ដែលធ្លាប់បញ្ឈប់ការងារ (`toCanonical(undefined)` បោះកំហុស) អាចក្លាយជាការសរសេរ `null`
+លើថ្ងៃចំណូល។ ក្នុងផ្លូវលុយ សោ និងធុងសំរាម ត្រូវឈប់ ឬប្រើ `must()` មិនមែនដាក់តម្លៃជំនួស។
 
-១. អ្វីដែលនៅសល់ ៖ ឯកសារជាប់សោក្នុង `PENDING` (ត្រូវការសំណើម្ចាស់គម្រោង) និង `src/sw` ដែលនៅក្រៅ `STRICT_DIRS`
-២. ការចូលប្រើ DOM មាន type រួចហើយ ៖ `elementOf<T>()` ក្នុង `src/app/refs.ts` ត្រឡប់ `T | null` ➜ កូដដែលប្រើវា
-   ត្រូវពិនិត្យ `null` ពេលប្រើ (មើលផ្នែក ៣); `strictNullChecks: false` មិនធានាថាអ្នកហៅទាំងអស់បានពិនិត្យរួចទេ
-៣. ប្រើ models និង public SDK/view contracts ដែលមានស្រាប់សម្រាប់ implementation ខាងក្នុង។
-   ផ្ទៀងរូបរាងជាមួយ Firebase rules (`firebase-database.rules.json`); ការដាក់ type លើ state
-   មិនធ្វើឱ្យ parameter ដែលនៅជា `any` ក្នុង producers តឹងដោយស្វ័យប្រវត្តិទេ។
-   តំបន់ LOCK ត្រូវគោរពលក្ខខណ្ឌវាស់ និងឧបករណ៍ពិតតាម [CLAUDE](../../CLAUDE.md)
-៤. រត់ typecheck · lint និងតេស្តតាមសេណារីយ៉ូដែលកែក្នុង session ហើយរង់ចាំ suite ពេញក្នុង CI តាម [Runbook](../../CLAUDE.md#-runbook); បៃតងមិនធានាថាឥរិយាបថទាំងអស់ដូចដើមទេ
-៥. ពេល module ទាំងអស់រឹងរួច ➜ បើក `strictNullChecks` សកល រួចលុបផ្នែកនេះចោល
+field ដែលអាចទទួល `undefined` ដោយចេតនា សរសេរ `name?: T | undefined`; field ដែលចូល database មិនទទួល `undefined`។
+
+ការចូលប្រើ DOM មាន type រួចហើយ ៖ `elementOf<T>()` ក្នុង `src/app/refs.ts` ត្រឡប់ `T | null` (ផ្នែក ៣)។
 
 ---
 

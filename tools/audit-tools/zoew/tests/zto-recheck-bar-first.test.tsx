@@ -18,11 +18,11 @@ import {
 } from '../../../../ZoeW/src/features/zto-status';
 
 const ops = vi.hoisted(() => ({ close: true }));
-vi.mock('../../../../ZoeW/src/features/barcode-ops', () => ({
-    openViewListModal: () => {}, removeSingleBarcode: async () => 'failed', toggleIndividualBarcodeClose: async () => false,
+vi.mock('../../../../ZoeW/src/features/barcode-ops', () => ({ toggleIndividualBarcodeClose: async () => false,
     openEditBarcodePriceModal: () => {}, closeEditBarcodeModal: () => {}, saveEditedBarcodePrice: () => {},
     applyBarcodeCloseChange: async () => ops.close
 }));
+vi.mock('../../../../ZoeW/src/features/barcode-remove', async (original) => ({ ...(await original<any>()), openViewListModal: () => {}, removeSingleBarcode: async () => 'failed' }));
 
 const NOW = Date.UTC(2026, 9, 28, 3, 0, 0);
 const HOUR = 3600000;

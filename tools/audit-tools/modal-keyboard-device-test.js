@@ -991,7 +991,10 @@ const SAFE_TOP = function (px) {
         // runner គាំងកណ្តាលចលនា (CI ៖ ១ ចន្លោះស៊ុម 467ms = ចលនាទាំងមូល) ➜ កំណត់ត្រាគ្មានស៊ុមកណ្តាល ៖ មិនប្រាប់ថារអិល ឬលោត ➜ វាស់ផ្ទាំងដដែលម្តងទៀត
         //    ⛔ លោតពិត = ផ្លាស់ទីក្នុងស៊ុមខ្លី ➜ វិនិច្ឆ័យភ្លាម · គាំងគ្រប់ GLIDE_TRIES ដង (រួមទាំង App គាំងខ្លួនឯង) ➜ ធ្លាក់
         const GLIDE_TRIES = 3;
-        const frozen = (g) => g.gap >= GLIDE_MS / 2;
+        //    ពិដានចន្លោះស៊ុម = ពាក់កណ្តាលពេលដែលភ្នែកឃើញការផ្លាស់ទី (ចាកឆ្ងាយពីទីតាំងចាប់ផ្តើម និងចុងក្រោយលើស 1px) ៖ ផ្លូវកាន់តែខ្លី ពេលនោះកាន់តែខ្លី
+        //    (27px ➜ 164ms) ➜ ស៊ុមរាល់ 100ms ថតបានកណ្តាលផ្លូវតែ 1 ទោះ App រអិលត្រឹមត្រូវ (A1112)
+        const visibleMs = (dist) => { const px = Math.max(8, dist); return GLIDE_MS * (Math.cbrt((px - 1) / px) - Math.cbrt(1 / px)); };
+        const frozen = (g) => g.gap >= visibleMs(g.dist) / 2;
         // ចាប់ Animation ពិតក្នុង RECORD ដោយមិន pause/seek។ វាស់ geometry នៅពេលកំណត់តែក្រោយ live record ចប់;
         // លទ្ធផលនេះមិនអាចជំនួសស៊ុម live ដែលខ្វះបានទេ។ មិនបង្កើត Animation ឬចម្លង keyframes ថ្មី។
         const PROBE_CREATED_GLIDE = ({ id }) => {

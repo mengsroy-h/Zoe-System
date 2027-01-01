@@ -1,7 +1,7 @@
 import { uiState } from '../../../core/state';
 import { useStore } from '../../hooks/useStore';
 import { onAct } from '../../actions';
-import type { TrashBucket, TrashSummaryModel } from '../../../features/trash-rows';
+import type { TrashBucket } from '../../../features/trash-rows';
 
 function SummaryCard({ cls, bucketKey, active, head, note, bucket }: { cls: string; bucketKey: string; active: boolean; head: string; note: string; bucket: TrashBucket }) {
     return (
@@ -19,7 +19,7 @@ function SummaryCard({ cls, bucketKey, active, head, note, bucket }: { cls: stri
 
 export function TrashSummaryBox() {
     useStore(uiState);
-    const s = uiState.trashSummary as TrashSummaryModel | null;
+    const s = uiState.trashSummary;
     if (!s) return null;
     return (
         <>

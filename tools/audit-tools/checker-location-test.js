@@ -307,7 +307,7 @@ for (const name of SAMPLES.slice(0, 4)) {
         ["const res = send({});\ncheck(process.env.FX_M, res.status === 413);\n", 'HTTP ៖ body ធំ ➜ 413', '📍 កូដដែល checker វាស់ ៖ ' + CORE],
         // helper ដែលប៉ះតែអថេរ App មិនជំនួសឯកសារដែល checker បើក · តារាងធំមិនមែនការហៅ · mock ដែលមានឈ្មោះដូច function មិនបិទឈ្មោះក្នុងការអះអាង
         ["function reset() { D.scanHistory = []; }\nreset();\ncheck(process.env.FX_M, false);\n", 'ទិន្នន័យសល់', '📍 កូដដែល checker វាស់ ៖ supabase/package.json'],
-        ["const KNOWN = [\n['ធាតុលើកលែងដែលលែងត្រូវការ', 'reconcilePickupDeltaWithServer'], ['ផ្សេង', 'toggleCloseStatus']];\nconst hits = KNOWN.length;\nfor (const [name] of KNOWN) check(name, hits < 0);\n", 'x', '📍 កូដដែល checker វាស់ ៖ ZoeW/src/features/entry-ops.ts · supabase/package.json'],
+        ["const KNOWN = [\n['ធាតុលើកលែងដែលលែងត្រូវការ', 'askedRowHolds'], ['ផ្សេង', 'toggleCloseStatus']];\nconst hits = KNOWN.length;\nfor (const [name] of KNOWN) check(name, hits < 0);\n", 'x', '📍 កូដដែល checker វាស់ ៖ ZoeW/src/features/entry-ops.ts · supabase/package.json'],
         ["const context = { normalizeInviteCode: (x) => x };\ncheck(process.env.FX_M, /x/.test(String(context.y) + 'normalizeInviteCode('));\n", 'កូដអញ្ជើញ', '📍 កូដ   ៖ ' + lineOf('supabase/functions/_shared/invite-code.ts', 'function normalizeInviteCode(') + ' normalizeInviteCode()'],
         ["check(process.env.FX_M, pkg.length === 0);\n", 'កំណែ SDK ស្មើ package.json', '📍 ឯកសារ ៖ supabase/package.json'],
         ["check(process.env.FX_M, false, \"error: 'x'\\n stack: |-\\n  prepareActivation (file://\" + path.join(ROOT, 'supabase/scripts/registration-onboarding.mjs') + ':58:15)');\n", 'preflight ខុស', '📍 កូដ   ៖ supabase/scripts/registration-onboarding.mjs:58']
@@ -333,17 +333,19 @@ for (const name of SAMPLES.slice(0, 4)) {
     ].map(([name, body, message, wantedPlace]) => [openedBy(name, body, message), wantedPlace]);
     check(bareNames.every(([got, wantedPlace]) => got === wantedPlace), 'ឈ្មោះឯកសារទទេ និង tool ដែល checker សាក ➜ ឯកសារត្រឹមត្រូវ', JSON.stringify(bareNames, null, 1));
     // ឈ្មោះដូចគ្នាក្នុងឯកសារ ZoeW ច្រើន ➜ frame ដែលបោះ · ឈ្មោះតែមួយគត់ក្នុងសារ · ឯកសារដែល checker បើក សម្រេច មិនមែនឯកសារដំបូងតាមអក្ខរក្រម
-    const [queueRow, listRow] = ['scan-queue.ts', 'zto-list-sync.ts'].map((name) => 'ZoeW/src/features/' + name)
-        .map((file) => file + ':' + (sourceLines(file).findIndex((line) => /^\s*const runRow = async \(/.test(line)) + 1) + ' runRow()');
-    const nestedSlice = (param) => "(() => { const s = require('fs').readFileSync(require('path').join(__dirname, '../../ZoeW/app.js'), 'utf8'); const i = s.search(/^ *const runRow = async \\(" + param + "\\)/m); const pad = /^ */.exec(s.slice(i))[0]; return s.slice(i, i + s.slice(i).indexOf('\\n' + pad + '};') + pad.length + 3); })()";
-    const inRow = (param) => code(runFixture('fx-row-test.js', runs([nestedSlice(param)], "vm.runInContext('runRow(null, null, null)', context);\n")));
-    const [first, second] = [inRow('queuedRow'), inRow('row')];
-    check(first === '📍 កូដ   ៖ ' + queueRow && second === '📍 កូដ   ៖ ' + listRow, 'error ក្នុង function ដែលឈ្មោះដូចគ្នាក្នុងឯកសារ ២ ➜ ឯកសារដែលបោះពិត', [first, second]);
-    const either = code(runFixture('fx-row-test.js', open('ZoeW') + failing('runRow() ខុស')));
-    check(either.includes(queueRow) && either.includes(listRow), 'សារប្រាប់តែឈ្មោះដែលមាន ២ កន្លែង ➜ បង្ហាញទាំង ២', either);
-    const byPeer = code(runFixture('fx-row-test.js', open('ZoeW') + failing('importZtoListRows() ➜ runRow() ខុស')));
-    const byFile = code(runFixture('fx-row-test.js', open('ZoeW') + "const file = 'src/features/zto-list-sync.ts';\n" + failing('runRow() ខុស')));
-    check([byPeer, byFile].every((row) => row.includes(listRow) && !row.includes(queueRow)), 'ឈ្មោះជិតខាងក្នុងសារ ឬឯកសារដែល checker បើក ➜ ជ្រើសតែកន្លែងត្រូវ', [byPeer, byFile]);
+    const [nativeRow, supabaseRow] = ['native-write-recovery.ts', 'supabase-write-recovery.ts'].map((name) => 'ZoeW/src/services/' + name)
+        .map((file) => file + ':' + (sourceLines(file).findIndex((line) => /^\s*const holdRow = \(/.test(line)) + 1) + ' holdRow()');
+    const nestedSlice = (param) => "(() => { const s = require('fs').readFileSync(require('path').join(__dirname, '../../ZoeW/app.js'), 'utf8'); const i = s.search(/^ *const holdRow = \\(" + param + "\\)/m); const pad = /^ */.exec(s.slice(i))[0]; return s.slice(i, i + s.slice(i).indexOf('\\n' + pad + '};') + pad.length + 3); })()";
+    const inRow = (param) => code(runFixture('fx-row-test.js', runs([nestedSlice(param)], "for (const [, name] of vm.runInContext('holdRow.toString()', context).matchAll(/= (\\w+)\\(row/g)) context[name] = () => 1;\nvm.runInContext('holdRow(null, null)', context);\n")));
+    const [first, second] = [inRow('row'), inRow('row, error')];
+    // បន្ទាត់ដែលបោះហៅ function ផ្សេងដែរ ➜ វាឈរបន្ទាប់ពីកន្លែងពិត · កន្លែងឈ្មោះដូចគ្នានៃឯកសារផ្សេងមិនបង្ហាញ
+    const onlyAt = (row, here, other) => row.split(' · ')[0] === '📍 កូដ   ៖ ' + here && !row.includes(other);
+    check(onlyAt(first, nativeRow, supabaseRow) && onlyAt(second, supabaseRow, nativeRow), 'error ក្នុង function ដែលឈ្មោះដូចគ្នាក្នុងឯកសារ ២ ➜ ឯកសារដែលបោះពិត', [first, second]);
+    const either = code(runFixture('fx-row-test.js', open('ZoeW') + failing('holdRow() ខុស')));
+    check(either.includes(nativeRow) && either.includes(supabaseRow), 'សារប្រាប់តែឈ្មោះដែលមាន ២ កន្លែង ➜ បង្ហាញទាំង ២', either);
+    const byPeer = code(runFixture('fx-row-test.js', open('ZoeW') + failing('recoverWrites() ➜ holdRow() ខុស')));
+    const byFile = code(runFixture('fx-row-test.js', open('ZoeW') + "const file = 'src/services/supabase-write-recovery.ts';\n" + failing('holdRow() ខុស')));
+    check([byPeer, byFile].every((row) => row.includes(supabaseRow) && !row.includes(nativeRow)), 'ឈ្មោះជិតខាងក្នុងសារ ឬឯកសារដែល checker បើក ➜ ជ្រើសតែកន្លែងត្រូវ', [byPeer, byFile]);
     const many = code(runFixture('fx-row-test.js', open('ZoeW') + failing('isCurrent() ខុស')));
     check(!many.startsWith('📍 កូដ   ៖'), 'ឈ្មោះដែលមានកន្លែងច្រើនពេក ➜ មិនចោទកន្លែងណាមួយជា «កូដ» ប្រាកដ', many);
     const lib = code(runFixture('fx-lib-test.js', "const target = '../../ZoeW/netlify/lib/push-core.mjs';\n" + failing('settleWithin() ខុស')));
@@ -359,7 +361,7 @@ for (const name of SAMPLES.slice(0, 4)) {
     const shell = code(runFixture('fx-shell-test.js', "const swOf = (app) => require('path').join(__dirname, '../..', app, 'sw.js');\n" + failing('ZoeW ៖ ក្រៅបណ្តាញនៅជា HTML')));
     check(shell === '📍 កូដដែល checker វាស់ ៖ ZoeW/src/sw/sw.ts', 'checker របស់ Service Worker ដែលសារមិនប្រាប់ឈ្មោះ ➜ `ZoeW/src/sw/sw.ts`', shell);
     // error ក្នុង browser ៖ checker ទទួលតែ `e.message` ➜ កន្លែងមកពី stack របស់ Playwright (bundle ➜ `ZoeW/src` · ZoeKeyGen ➜ `app.js` ផ្ទាល់)
-    const literal = 'toggleCloseStatus late transaction failed';
+    const literal = 'deleteSingleItem late transaction failed';
     const bundled = fs.existsSync(path.join(VIEWS, 'assets')) ? fs.readdirSync(path.join(VIEWS, 'assets')).filter((name) => /^index-.*\.js$/.test(name)).map((name) => [name, read(path.join(VIEWS, 'assets', name))]).find(([, text]) => text.includes(literal)) : null;
     const before = bundled ? bundled[1].slice(0, bundled[1].indexOf(literal)).split('\n') : [''];
     const inSource = 'ZoeW/src/features/entry-ops.ts:' + (sourceLines('ZoeW/src/features/entry-ops.ts').findIndex((line) => line.includes(literal)) + 1);

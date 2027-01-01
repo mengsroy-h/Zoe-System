@@ -401,7 +401,7 @@ async function runDrop(opts) {
     // ទោះ `ZoeW/src/**` សរសេរកូនសោខុសក៏ដោយ (នោះជាបញ្ហាដែលឯកសារនេះដេញតាម)។
     vm.runInContext('const DB_LISTENER_KEY_DELETED = ' + JSON.stringify(DELETED_KEY_IN_CODE) + ';', ctx);
     const dependencyNames = ['itemHasRestoreMarkers', 'dbListenerViewIsStale', 'clearStaleRestoreMarkers',
-        'isActiveRestoreClaim', 'dbOp', 'dbOpStalled', 'withTimeout', 'dropStaleRestoreMarkers'];
+        'isActiveRestoreClaim', 'dbOp', 'dbOpStalled', 'withTimeout', 'dropStaleRestoreMarkers', 'readRestoreServerNode', 'txRestUrl', 'cleanupReadFailureTransient'];
     const dependencies = dependencyNames.map((name) => {
         const source = sliceFn(name);
         if (!source) throw new Error('Function ពិតបាត់៖ ' + name);

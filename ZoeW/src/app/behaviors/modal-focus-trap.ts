@@ -3,7 +3,7 @@ import { sessionVerificationRequired } from '../../core/session-verification';
 import { modalElement } from '../components/modals/Modal';
 import { topmostModal } from '../lifecycle/layers';
 import type { LifecycleScope } from '../../platform/lifecycle-scope';
-import { revealUpTo } from './modal-keyboard';
+import { revealUpTo } from './keyboard-view';
 import { scannerEndsBurst } from './scanner-input';
 import { blurActiveElement, elementOf, focusElementWithoutScroll } from '../refs';
 import { htmlTarget } from '../../ui/dom-target';

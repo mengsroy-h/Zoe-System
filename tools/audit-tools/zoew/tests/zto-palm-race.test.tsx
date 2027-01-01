@@ -19,14 +19,13 @@ import {
 import { getLookupApiConfig } from '../../../../ZoeW/src/services/lookup-mode';
 
 vi.mock('../../../../ZoeW/src/features/barcode-ops', () => ({
-    openViewListModal: () => {},
-    removeSingleBarcode: async () => 'failed',
     toggleIndividualBarcodeClose: async () => false,
     openEditBarcodePriceModal: () => {},
     closeEditBarcodeModal: () => {},
     saveEditedBarcodePrice: () => {},
     applyBarcodeCloseChange: vi.fn(async () => true)
 }));
+vi.mock('../../../../ZoeW/src/features/barcode-remove', async (original) => ({ ...(await original<any>()), openViewListModal: () => {}, removeSingleBarcode: async () => 'failed' }));
 
 const BACKENDS: Backend[] = ['firebase', 'supabase'];
 const OTHER: Record<Backend, Backend> = { firebase: 'supabase', supabase: 'firebase' };
@@ -170,7 +169,7 @@ describe.each(BACKENDS)('ZTO Palm race លើ backend %s', (backend) => {
             barcodes: [{ code: 'KH7000000001', isClosed: false, cod: 3.5, dod: 0 }] }] as any;
         const hold = holdFirst('list', (key) => key.startsWith('list:5:'));
         const cfg = getLookupApiConfig();
-        const sweep = closeZtoSignedBarcodes(cfg, [{ itemId: 'row-1', code: 'KH7000000001', key: 'KH7000000001' }], dataState.scanHistory);
+        const sweep = closeZtoSignedBarcodes(cfg, [{ itemId: 'row-1', code: 'KH7000000001', key: 'KH7000000001', since: 0 }], dataState.scanHistory);
         await hold.reached;
         clearSensitiveModalFields();
         hold.release();

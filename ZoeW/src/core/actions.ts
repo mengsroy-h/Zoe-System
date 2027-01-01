@@ -20,8 +20,8 @@ export const DRAWER_GROUP_TOGGLES: Record<string, ReadonlyArray<'ztoAutoCloseVis
 export function drawerGroupIsEmpty(group: string) {
     const keys = DRAWER_GROUP_TOGGLES[group];
     if (!keys) return false;
-    for (let i = 0; i < keys.length; i++) {
-        if (viewState[keys[i]]) return false;
+    for (const key of keys) {
+        if (viewState[key]) return false;
     }
     return true;
 }

@@ -17,7 +17,8 @@ function jwtRole(key: unknown): string {
     const parts = String(key).split('.');
     if (parts.length !== 3) return '';
     try {
-        const b64 = parts[1].replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((parts[1].length + 3) % 4);
+        const [, payload = ''] = parts;
+        const b64 = payload.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((payload.length + 3) % 4);
         const claims = JSON.parse(atob(b64));
         return claims && typeof claims.role === 'string' ? claims.role : '';
     } catch (e) {

@@ -4,8 +4,9 @@ import { liveShopScope, shopScopePending } from '../core/shop-scope';
 import { dataState, firebaseState } from '../core/state';
 import { DB_LISTENER_KEY_DAILY_COLLECTED, DB_LISTENER_KEY_DAILY_PICKUP, DB_LISTENER_KEY_DELETED, DB_LISTENER_KEY_HISTORY } from '../core/text';
 import { type PickupMismatch, findPickupMismatches, settlePickupCopies } from '../domain/pickup-heal';
-import { pickupIntentsLive, readPickupJournal } from '../domain/pickup';
-import { anyDbListenerViewIsStale } from '../services/db-listeners';
+import { pickupIntentsLive, readPickupJournal } from '../domain/pickup-journal';
+import { anyDbListenerViewIsStale } from '../services/listener-health';
+import { quietlyAs } from '../core/quiet';
 
 export const PICKUP_HEAL_CONFIRM_MS = 5 * 60 * 1000;
 export const PICKUP_HEAL_RETRY_MAX_MS = 60 * 60 * 1000;
@@ -55,7 +56,7 @@ export async function healPickupMismatches(now = getServerNow()): Promise<void> 
         for (const [day, copies] of days) {
             const current = () => firebaseState.db === db && firebaseState.authGeneration === authGeneration;
             if (!current() || !pickupHealReady()) return;
-            if (await settlePickupCopies(day, copies, current).catch(() => false)) continue;
+            if (await settlePickupCopies(day, copies, current).catch(quietlyAs('pickup-heal', false))) continue;
             copies.forEach((mismatch) => {
                 const sighting = pickupSightings.get(sightingName(session, mismatch));
                 if (!sighting) return;

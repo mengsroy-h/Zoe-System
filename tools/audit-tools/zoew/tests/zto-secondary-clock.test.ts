@@ -5,7 +5,7 @@ import { appLocalStore } from '../../../../ZoeW/src/core/storage';
 import { ZTO_AUTOCLOSE_KEY } from '../../../../ZoeW/src/core/storage-keys';
 import { ztoScanStampMillis } from '../../../../ZoeW/src/core/timezone';
 import { classifyZtoListRows, importZtoListRows } from '../../../../ZoeW/src/features/zto-list-sync';
-import * as lists from '../../../../ZoeW/src/features/zto-list-sync';
+import * as lists from '../../../../ZoeW/src/features/zto-list-fetch';
 import { closeZtoSignedBarcodes, ztoAbandonCleanupIsHeld, ZTO_ABANDON_HOLD_MAX_MS } from '../../../../ZoeW/src/features/zto-status';
 import { markZtoShopSweep, noteZtoShopSweep, ztoShopSweepHolds, ZTO_SHOP_SWEEP_ACTIVE_MS, ZTO_SHOP_SWEEP_MARK_GAP_MS } from '../../../../ZoeW/src/services/zto-shop-sweep';
 
@@ -74,7 +74,7 @@ it.each(['stable', 'replacement', 'expired'])('ត្រាអាន Sign តា
         if (mode === 'expired') resetServerClock();
         return { measured: true, codes: [], partial: false, truncated: false } as any;
     });
-    await closeZtoSignedBarcodes({}, [{ key: 'A', code: 'A', itemId: 'a' }], [], false, [], 0,
+    await closeZtoSignedBarcodes({ url: '' }, [{ key: 'A', code: 'A', itemId: 'a', since: 0 }], [], false, [], 0,
         { refresh() {}, current: () => true, identity: () => null });
     expect(ztoState.ztoSignedCompleteServerAt).toBe(mode === 'stable' ? lower : 0);
     await Promise.resolve();

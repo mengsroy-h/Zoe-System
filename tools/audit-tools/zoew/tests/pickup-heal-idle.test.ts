@@ -8,7 +8,8 @@ vi.mock('../../../../ZoeW/src/domain/pickup-heal', () => ({
     findPickupMismatches: () => { look.walks++; return look.found; },
     settlePickupCopies: async (day: string) => { look.settled.push(day); return true; }
 }));
-vi.mock('../../../../ZoeW/src/services/db-listeners', () => ({ anyDbListenerViewIsStale: () => false }));
+vi.mock('../../../../ZoeW/src/services/db-listeners', () => ({}));
+vi.mock('../../../../ZoeW/src/services/listener-health', async (original) => ({ ...(await original<any>()), anyDbListenerViewIsStale: () => false }));
 vi.mock('../../../../ZoeW/src/core/clock', async (load) => ({ ...(await load<any>()), cleanupClockIsTrustworthy: () => true }));
 vi.mock('../../../../ZoeW/src/core/session-verification', async (load) => ({ ...(await load<any>()), sessionVerificationRequired: () => false }));
 vi.mock('../../../../ZoeW/src/core/shop-scope', async (load) => ({ ...(await load<any>()), shopScopePending: () => false, liveShopScope: () => 'shop-a' }));

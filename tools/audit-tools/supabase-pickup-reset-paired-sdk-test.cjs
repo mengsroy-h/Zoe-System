@@ -292,7 +292,7 @@ function readMigrationManifest() {
 function loadNativeContract() {
     const file = path.join(ROOT, 'tools/audit-tools/emu/pickup-reset-applied-sdk-test.js'), source = fs.readFileSync(file, 'utf8');
     const sourceHash = crypto.createHash('sha256').update(source).digest('hex');
-    if (sourceHash !== 'd503cf96114437790394e857a9ef2fe6713afec5085f1602d257143b422772e5') throw new Error('native counterpart changed; independently review matched contract before accepting it');
+    if (sourceHash !== '4a28b085fa150f4f37c7db0817ba295c4da93678e04efdb514001db127aa4e19') throw new Error('native counterpart changed; independently review matched contract before accepting it');
     const nodes = [], env = {}, parse = require(path.join(DEPS, 'acorn')).parse;
     function walk(node) { if (!node || typeof node !== 'object') return; if (node.type) nodes.push(node);
         for (const value of Object.values(node)) { if (Array.isArray(value)) value.forEach(walk); else if (value?.type) walk(value); } }

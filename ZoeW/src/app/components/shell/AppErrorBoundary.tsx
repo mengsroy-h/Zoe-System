@@ -4,13 +4,13 @@ interface Props { children: ReactNode }
 interface State { failed: boolean }
 
 export class AppErrorBoundary extends Component<Props, State> {
-    state: State = { failed: false };
+    override state: State = { failed: false };
 
     static getDerivedStateFromError(): State {
         return { failed: true };
     }
 
-    render(): ReactNode {
+    override render(): ReactNode {
         if (!this.state.failed) return this.props.children;
         return (
             <div className="app-crash" id="appCrashFallback" role="alert">

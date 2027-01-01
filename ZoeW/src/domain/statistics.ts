@@ -34,11 +34,11 @@ export interface LedgerBucketView extends Partial<LedgerTotals> {
 }
 
 export interface PickupDayView {
-    packagesPickedUp?: number;
+    packagesPickedUp?: number | undefined;
     pickedUpPhones?: Record<string, number> | null;
     pickedUpBarcodes?: Record<string, string> | null;
     pickupRevision?: number;
-    pickupResetEpoch?: number;
+    pickupResetEpoch?: number | undefined;
     pickupResetApplied?: unknown;
     restoreGuard?: unknown;
 }
@@ -74,14 +74,14 @@ export interface PickupContext extends PickupFence {
 }
 
 export interface PickupApplied {
-    scanDate?: string | null;
-    marks?: PickupMark[];
+    scanDate?: string | null | undefined;
+    marks?: PickupMark[] | undefined;
     previous?: PickupPreviousMark[];
     changed?: boolean;
     commit?: Promise<unknown> | null;
-    pickupCommit?: Promise<unknown> | null;
-    earlier?: Promise<unknown> | null;
-    context?: PickupContext | Promise<PickupContext> | null;
+    pickupCommit?: Promise<unknown> | null | undefined;
+    earlier?: Promise<unknown> | null | undefined;
+    context?: PickupContext | Promise<PickupContext> | null | undefined;
     existingOnly?: boolean;
     reverted?: boolean;
     excludedReverted?: boolean;

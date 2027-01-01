@@ -4,6 +4,7 @@ import { refreshCurrentHistoryView, tellMoneyOutcome } from '../core/app-calls';
 import type { BackendReference, BackendTransactionResult } from '../services/backend-types';
 import type { LedgerBucketView, LedgerDeduction, LedgerDeductionInput, LedgerDeductionRecord, LedgerDelta, LedgerTotals } from './statistics';
 import { must, fieldsOf } from '../core/check';
+import { roundMoney } from '../core/money';
 
 type LedgerValue = number | string | null | undefined;
 type LedgerRecord = LedgerBucketView | null | undefined;
@@ -23,7 +24,7 @@ type LedgerServerReply = LedgerServerDelta | null | undefined;
 export interface LedgerRevenueApplied {
     isCurrent?: () => boolean;
     scanDate?: string;
-    manualAt?: number;
+    manualAt?: number | undefined;
     daily?: LedgerDelta;
     monthly?: LedgerDelta;
     dailyServer?: Promise<LedgerServerReply>;
@@ -78,20 +79,20 @@ export function statsPositive(value: unknown) {
 }
 
 export function statsMoney(value: unknown) {
-    return Math.round(statsPositive(value) * 100) / 100;
+    return roundMoney(statsPositive(value));
 }
 
 export function ledgerAppliedDelta(before: LedgerBucketView, after: LedgerBucketView): LedgerDelta {
     return {
-        cod: Math.round((ledgerNumber(after.codDollar) - ledgerNumber(before.codDollar)) * 100) / 100,
-        dod: Math.round((ledgerNumber(after.dodDollar) - ledgerNumber(before.dodDollar)) * 100) / 100,
+        cod: roundMoney(ledgerNumber(after.codDollar) - ledgerNumber(before.codDollar)),
+        dod: roundMoney(ledgerNumber(after.dodDollar) - ledgerNumber(before.dodDollar)),
         count: ledgerNumber(after.totalCount) - ledgerNumber(before.totalCount)
     };
 }
 
 export function ledgerDeltaWithClamp(before: LedgerTotals, codToAdd: LedgerValue, dodToAdd: LedgerValue, countToAdd: LedgerValue, label: string, context: string): LedgerTotals {
-    let codDollar = Math.round((before.codDollar + (parseFloat(codToAdd) || 0)) * 100) / 100;
-    let dodDollar = Math.round((before.dodDollar + (parseFloat(dodToAdd) || 0)) * 100) / 100;
+    let codDollar = roundMoney(before.codDollar + (parseFloat(codToAdd) || 0));
+    let dodDollar = roundMoney(before.dodDollar + (parseFloat(dodToAdd) || 0));
     let totalCount = before.totalCount + (parseFloat(countToAdd) || 0);
     if (codDollar < 0 || dodDollar < 0 || totalCount < 0) {
         if (window.ZoeErrors) window.ZoeErrors.capture(new Error(label + ' revenue underflow clamped to 0'), { zone: 'money', context: context, codDollar, dodDollar, totalCount });
@@ -103,8 +104,8 @@ export function ledgerDeltaWithClamp(before: LedgerTotals, codToAdd: LedgerValue
 }
 
 export function revertLedgerRecordInMemory(recordRef: LedgerBucketView, applied: LedgerDelta) {
-    recordRef.codDollar = Math.round((ledgerNumber(recordRef.codDollar) - applied.cod) * 100) / 100;
-    recordRef.dodDollar = Math.round((ledgerNumber(recordRef.dodDollar) - applied.dod) * 100) / 100;
+    recordRef.codDollar = roundMoney(ledgerNumber(recordRef.codDollar) - applied.cod);
+    recordRef.dodDollar = roundMoney(ledgerNumber(recordRef.dodDollar) - applied.dod);
     recordRef.totalCount = ledgerNumber(recordRef.totalCount) - applied.count;
     if (recordRef.codDollar < 0) recordRef.codDollar = 0;
     if (recordRef.dodDollar < 0) recordRef.dodDollar = 0;
@@ -116,8 +117,8 @@ export function applyLedgerBucketDelta(bucketMap: LedgerMap, key: string, codToA
     const bucket = bucketMap[key];
     const before = { ...bucket };
 
-    bucket.codDollar = Math.round(((parseFloat(bucket.codDollar) || 0) + (parseFloat(codToAdd) || 0)) * 100) / 100;
-    bucket.dodDollar = Math.round(((parseFloat(bucket.dodDollar) || 0) + (parseFloat(dodToAdd) || 0)) * 100) / 100;
+    bucket.codDollar = roundMoney((parseFloat(bucket.codDollar) || 0) + (parseFloat(codToAdd) || 0));
+    bucket.dodDollar = roundMoney((parseFloat(bucket.dodDollar) || 0) + (parseFloat(dodToAdd) || 0));
     bucket.totalCount = (parseFloat(bucket.totalCount) || 0) + (parseFloat(countToAdd) || 0);
 
     if (bucket.codDollar < 0) bucket.codDollar = 0;
@@ -179,10 +180,10 @@ export function ledgerOpRingOf(record: LedgerOpsView): LedgerRing {
 export function ledgerOpRing(record: LedgerOpsView, op: string): LedgerRing {
     const ring = ledgerOpRingOf(record);
     const keys = Object.keys(ring);
-    let top = keys.reduce((max, key) => Math.max(max, ring[key]), 0);
+    let top = Object.values(ring).reduce((max, at) => Math.max(max, at), 0);
     if (!keys.length && record && typeof record === 'object') top = 1;
     ring[op] = top + 1;
-    Object.keys(ring).sort((a, b) => ring[b] - ring[a]).slice(LEDGER_OP_RING_MAX).forEach((key) => { delete ring[key]; });
+    Object.entries(ring).sort(([, a], [, b]) => b - a).slice(LEDGER_OP_RING_MAX).forEach(([key]) => { delete ring[key]; });
     return ring;
 }
 
@@ -275,9 +276,9 @@ export function ledgerJournalWitness(value: unknown, prior: unknown, intent: Led
 }
 
 export function ledgerJournalSuperseded(value: unknown, sent: unknown, intent: LedgerJournalIntent) {
-    const mine = ledgerOpRing(ledgerJournalRecord(sent, intent), intent.token)[intent.token];
+    const mine = ledgerOpRing(ledgerJournalRecord(sent, intent), intent.token)[intent.token] ?? Infinity;
     const ring = ledgerOpRingOf(ledgerJournalRecord(value, intent));
-    return Object.keys(ring).filter((key) => ring[key] > mine).length >= LEDGER_OP_RING_MAX;
+    return Object.values(ring).filter((at) => at > mine).length >= LEDGER_OP_RING_MAX;
 }
 
 export function ledgerMonthSide(intent: LedgerJournalIntent): LedgerJournalIntent {
@@ -459,7 +460,7 @@ export function commitLedgerEventStep(bucket: string, scanDateStr: string, trash
     const operationAuth = firebaseState.authGeneration;
     const current = () => operationDb === firebaseState.db && operationAuth === firebaseState.authGeneration;
     let verdict: LedgerStepVerdict | null = null;
-    const update = (value: LedgerNode | null, op: string, ring: LedgerRing, keyed: boolean): LedgerNode | undefined => {
+    const update = (value: LedgerNode | null, _op: string, ring: LedgerRing, keyed: boolean): LedgerNode | undefined => {
         verdict = null;
         const months: LedgerMap = !daily && value && typeof value === 'object' ? value as LedgerMap : {};
         const record = daily ? value : (months[ymKey] || null);
@@ -527,7 +528,6 @@ export function correctRevenueLedgerToActual(scanDateStr: string, applied: Ledge
     const operationAuth = firebaseState.authGeneration;
     const current = () => operationDb === firebaseState.db && operationAuth === firebaseState.authGeneration
         && !(applied && typeof applied.isCurrent === 'function' && !applied.isCurrent());
-    const r2 = (n: number) => Math.round(n * 100) / 100;
     const desired = { cod: ledgerNumber(actualCod), dod: ledgerNumber(actualDod), count: ledgerNumber(actualCount) };
     return Promise.all([
         ledgerServerVerdict(applied && applied.dailyServer),
@@ -538,13 +538,13 @@ export function correctRevenueLedgerToActual(scanDateStr: string, applied: Ledge
         const monthly = initial[1];
         if (daily.unknown || monthly.unknown) return { ok: false, stale: false, pending: true, daily, monthly };
         const dailyNeed = {
-            cod: r2(desired.cod - daily.cod),
-            dod: r2(desired.dod - daily.dod),
+            cod: roundMoney(desired.cod - daily.cod),
+            dod: roundMoney(desired.dod - daily.dod),
             count: desired.count - daily.count
         };
         const monthlyNeed = {
-            cod: r2(desired.cod - monthly.cod),
-            dod: r2(desired.dod - monthly.dod),
+            cod: roundMoney(desired.cod - monthly.cod),
+            dod: roundMoney(desired.dod - monthly.dod),
             count: desired.count - monthly.count
         };
         const dailyNeeded = !!(dailyNeed.cod || dailyNeed.dod || dailyNeed.count);
@@ -567,13 +567,13 @@ export function correctRevenueLedgerToActual(scanDateStr: string, applied: Ledge
             if (!current()) return { ok: false, stale: true, daily: daily, monthly: monthly };
             const unknownOutcome = !!(daily.unknown || monthly.unknown || fixed[0].delta.unknown || fixed[1].delta.unknown);
             const dailyTotal = ledgerMarkUnknown({
-                cod: r2(daily.cod + fixed[0].delta.cod),
-                dod: r2(daily.dod + fixed[0].delta.dod),
+                cod: roundMoney(daily.cod + fixed[0].delta.cod),
+                dod: roundMoney(daily.dod + fixed[0].delta.dod),
                 count: daily.count + fixed[0].delta.count
             }, daily.unknown || fixed[0].delta.unknown);
             const monthlyTotal = ledgerMarkUnknown({
-                cod: r2(monthly.cod + fixed[1].delta.cod),
-                dod: r2(monthly.dod + fixed[1].delta.dod),
+                cod: roundMoney(monthly.cod + fixed[1].delta.cod),
+                dod: roundMoney(monthly.dod + fixed[1].delta.dod),
                 count: monthly.count + fixed[1].delta.count
             }, monthly.unknown || fixed[1].delta.unknown);
             if (unknownOutcome) return { ok: false, stale: false, pending: true, daily: dailyTotal, monthly: monthlyTotal };
@@ -603,16 +603,15 @@ export function correctDailyLedgerToActual(scanDateStr: string, actualCod: Ledge
     const operationDb = firebaseState.db;
     const operationAuth = firebaseState.authGeneration;
     const current = () => operationDb === firebaseState.db && operationAuth === firebaseState.authGeneration;
-    const r2 = (n: number) => Math.round(n * 100) / 100;
     const desired = { cod: ledgerNumber(actualCod), dod: ledgerNumber(actualDod), count: ledgerNumber(actualCount) };
     return ledgerServerVerdict(commitRevenueBucketDelta(scanDateStr, 'daily', desired.cod, desired.dod, desired.count, manualAt).server).then((first) => {
         if (!current()) return { ok: false, stale: true, daily: first };
         if (first.unknown) return { ok: false, stale: false, pending: true, daily: first };
-        const need = { cod: r2(desired.cod - first.cod), dod: r2(desired.dod - first.dod), count: desired.count - first.count };
+        const need = { cod: roundMoney(desired.cod - first.cod), dod: roundMoney(desired.dod - first.dod), count: desired.count - first.count };
         if (!need.cod && !need.dod && !need.count) return { ok: true, stale: false, daily: first };
         return ledgerServerVerdict(commitRevenueBucketDelta(scanDateStr, 'daily', need.cod, need.dod, need.count, manualAt).server).then((fix) => {
             if (!current()) return { ok: false, stale: true, daily: first };
-            const total = ledgerMarkUnknown({ cod: r2(first.cod + fix.cod), dod: r2(first.dod + fix.dod), count: first.count + fix.count }, fix.unknown);
+            const total = ledgerMarkUnknown({ cod: roundMoney(first.cod + fix.cod), dod: roundMoney(first.dod + fix.dod), count: first.count + fix.count }, fix.unknown);
             return {
                 ok: !total.unknown && total.cod === desired.cod && total.dod === desired.dod && total.count === desired.count,
                 stale: false, pending: !!total.unknown, daily: total
@@ -630,13 +629,13 @@ export function alignMonthlyLedgerToDaily(ymKey: string, dailyServer: Promise<Le
         const monthlyApplied = verdicts[1];
         if (operationDb !== firebaseState.db || operationAuth !== firebaseState.authGeneration || operationCurrent && !operationCurrent()) return monthlyApplied;
         if (dailyApplied.unknown || monthlyApplied.unknown) return ledgerMarkUnknown(monthlyApplied, true);
-        const cod = Math.round((dailyApplied.cod - monthlyApplied.cod) * 100) / 100;
-        const dod = Math.round((dailyApplied.dod - monthlyApplied.dod) * 100) / 100;
+        const cod = roundMoney(dailyApplied.cod - monthlyApplied.cod);
+        const dod = roundMoney(dailyApplied.dod - monthlyApplied.dod);
         const count = dailyApplied.count - monthlyApplied.count;
         if (!cod && !dod && !count) return monthlyApplied;
         return ledgerServerVerdict(commitMonthlyRevenueDelta(ymKey, cod, dod, count, null, true)).then((fix) => ledgerMarkUnknown({
-            cod: Math.round((monthlyApplied.cod + fix.cod) * 100) / 100,
-            dod: Math.round((monthlyApplied.dod + fix.dod) * 100) / 100,
+            cod: roundMoney(monthlyApplied.cod + fix.cod),
+            dod: roundMoney(monthlyApplied.dod + fix.dod),
             count: monthlyApplied.count + fix.count
         }, monthlyApplied.unknown || fix.unknown || !!operationCurrent && !operationCurrent()), () => monthlyApplied);
     }).catch(() => monthlyVerdict);

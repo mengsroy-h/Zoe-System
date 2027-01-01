@@ -38,11 +38,24 @@ interface ShopExpirySaved {
     toast: string;
 }
 
-export const shopExpiryRuntime = {
-    license: null as null | { owner: string; expiresAt: number; at: number },
+interface ShopExpiryRuntime {
+    license: { owner: string; expiresAt: number; at: number } | null;
+    licenseWanted: boolean;
+    licenseAskedAt: number;
+    account: { owner: string; tenant: string; active: boolean; expiresAt: number; at: number } | null;
+    checkOwner: string;
+    checkedAt: number;
+    checking: boolean;
+    checkFailed: boolean;
+    seen: string;
+    toasted: string;
+}
+
+export const shopExpiryRuntime: ShopExpiryRuntime = {
+    license: null,
     licenseWanted: false,
     licenseAskedAt: 0,
-    account: null as null | { owner: string; tenant: string; active: boolean; expiresAt: number; at: number },
+    account: null,
     checkOwner: '',
     checkedAt: 0,
     checking: false,

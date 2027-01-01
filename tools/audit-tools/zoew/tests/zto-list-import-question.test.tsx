@@ -28,11 +28,11 @@ import '../../../../ZoeW/src/app/flush';
 import { byId, mount, step, unmount } from './native/react-harness';
 
 const h = vi.hoisted(() => ({ closed: [] as any[] }));
-vi.mock('../../../../ZoeW/src/features/barcode-ops', () => ({
-    openViewListModal: () => {}, removeSingleBarcode: async () => 'failed', toggleIndividualBarcodeClose: async () => false,
+vi.mock('../../../../ZoeW/src/features/barcode-ops', () => ({ toggleIndividualBarcodeClose: async () => false,
     openEditBarcodePriceModal: () => {}, closeEditBarcodeModal: () => {}, saveEditedBarcodePrice: () => {},
     applyBarcodeCloseChange: async (id: string, code: string) => { h.closed.push([id, code]); return true; }
 }));
+vi.mock('../../../../ZoeW/src/features/barcode-remove', async (original) => ({ ...(await original<any>()), openViewListModal: () => {}, removeSingleBarcode: async () => 'failed' }));
 vi.mock('../../../../ZoeW/src/services/scan-pending', async (orig) => ({
     ...(await orig() as any),
     preparePendingScan: (barcode: string, cod: number, dod: number, stampMs: number) => ({ barcode,

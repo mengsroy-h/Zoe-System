@@ -6,17 +6,18 @@ import { DAY_NOTE_GONE, DAY_NOTE_MANUAL, DAY_NOTE_PAID, ledgerDedOf, ledgerNumbe
 import type { DeletedParcelRow, ParcelRow } from './parcel';
 import type { LedgerBucketView, LedgerDelta } from './statistics';
 import { trashReasonDeducted } from './trash-reason';
+import { roundMoney } from '../core/money';
 
 export type MoneyDays = Partial<Record<string, LedgerBucketView>>;
 export type MoneyViews = { days: MoneyDays; history: readonly ParcelRow[]; trash: readonly DeletedParcelRow[] };
-export type MoneyParcel = { code: string; cod: number; dod: number; src?: unknown; trashId?: string; flagged: boolean; landed: boolean };
+export type MoneyParcel = { code: string; cod: number; dod: number; src?: unknown; trashId?: string | undefined; flagged: boolean; landed: boolean };
 export type MoneyScan = { parcel: MoneyParcel; scan: { cod?: unknown; dod?: unknown } | null };
 export type MoneyCause = 'added-twice' | 'never-added' | 'not-deducted' | 'deducted-twice' | 'price' | 'unknown';
 export type MoneyBook = { sum: LedgerDelta; held: boolean; parcels: MoneyParcel[] };
 
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 const FIELDS = ['cod', 'dod', 'count'] as const;
-const cents = (value: unknown) => Math.round(ledgerNumber(value) * 100) / 100;
+const cents = (value: unknown) => roundMoney(ledgerNumber(value));
 
 export const moneyOf = (record: LedgerBucketView | null | undefined): LedgerDelta => ({ cod: cents(record?.codDollar), dod: cents(record?.dodDollar), count: ledgerNumber(record?.totalCount) });
 export const moneyLess = (left: LedgerDelta, right: LedgerDelta): LedgerDelta => ({ cod: cents(left.cod - right.cod), dod: cents(left.dod - right.dod), count: cents(left.count - right.count) });

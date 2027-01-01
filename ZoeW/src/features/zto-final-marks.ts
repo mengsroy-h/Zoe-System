@@ -5,10 +5,10 @@ import { elapsedSince } from '../core/elapsed';
 import { shopScopePending } from '../core/shop-scope';
 import { ZTO_SIGNED_REOPEN_TEXT } from '../core/text';
 import { barcodeEntriesOf, barcodeReturnBasis, barcodeSignBasis, barcodeZtoMisplaced, barcodeZtoReturned, barcodeZtoSentOut, barcodeZtoSigned, itemHasRestoreMarkers, normalizeBarcodesOf, stampTrashPolicy, trashZtoFinalBlock } from '../domain/barcode';
-import { pickupBarcodeKey } from '../domain/pickup';
+import { pickupBarcodeKey } from '../domain/pickup-marks';
 import { dbOp, dbOpStalled } from '../services/network';
 import { showToast } from '../ui/toast';
-import { captureZtoSession, loadZtoPickupStatusOnce, getZtoPickupVerdict, ztoVerdictCandidate } from './zto-status';
+import { captureZtoSession, loadZtoPickupStatusOnce, getZtoPickupVerdict, ztoVerdictCandidate } from '../services/zto-verdicts';
 import type { DeletedParcelRow, ParcelBarcode, ParcelRow } from '../domain/parcel';
 import { trashRetentionMs } from '../domain/trash-reason';
 import { failureOf } from '../core/check';
@@ -92,7 +92,7 @@ export function trashZtoStatusEnrichment(item: MarkedRow) {
     return Number.isSafeInteger(deletedAt) && deletedAt > 0 && deletedAt <= now && now - deletedAt <= trashRetentionMs(item);
 }
 
-export function trashRestoreBlockOf(item: MarkedRow, evidenceOnly?: boolean) {
+export function trashRestoreBlockOf(item: MarkedRow, _evidenceOnly?: boolean) {
     const stamped = trashZtoFinalBlock(item);
     if (stamped && (stamped !== 'returned' || item?.restoreBlocked === true)) return stamped;
     const barcodes = barcodeEntriesOf(item?.barcodes).map(({ barcode }) => barcode).filter(Boolean);
@@ -355,7 +355,7 @@ export function scheduleZtoFinalMarks() {
 export function resetZtoFinalMarks() {
     ztoFinalRun = null;
     ztoState.ztoFinalInFlight = false;
-    clearTimeout(ztoState.ztoFinalTimer as ReturnType<typeof setTimeout>);
+    clearTimeout(ztoState.ztoFinalTimer);
     ztoState.ztoFinalTimer = null;
     ztoState.ztoFinalRefusedDb = null;
     ztoState.ztoFinalRefusedAt = 0;

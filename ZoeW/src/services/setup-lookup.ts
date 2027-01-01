@@ -95,7 +95,7 @@ export function lookupUrlSecretParams(url: unknown) {
     if (queryAt === -1) return [];
     const hashAt = raw.indexOf('#', queryAt);
     return raw.slice(queryAt + 1, hashAt === -1 ? raw.length : hashAt).split('&').map((pair) => {
-        const name = pair.split('=')[0];
+        const [name = ''] = pair.split('=');
         try { return decodeURIComponent(name.replace(/\+/g, ' ')); } catch (e) { return name; }
     }).filter((name) => name && lookupSetupSecretName(name));
 }
@@ -104,7 +104,7 @@ export function lookupUrlSplitKey(url: unknown) {
     const raw = String(url || '');
     const found = /([?&])key=([^&#]*)/.exec(raw);
     if (!found) return { url: raw, secret: '' };
-    let secret = found[2];
+    let secret = found[2] ?? '';
     try { secret = decodeURIComponent(secret.replace(/\+/g, ' ')); } catch (e) { quietFailure('setup-lookup', e); }
     const after = raw.slice(found.index + found[0].length);
     const rest = found[1] === '?' && after.startsWith('&') ? '?' + after.slice(1) : after;

@@ -16,7 +16,7 @@ interface DrawerToggleProps {
     action: string;
     on: boolean;
     visible?: boolean;
-    extraClass?: string;
+    extraClass?: string | undefined;
     stateText: string;
 }
 

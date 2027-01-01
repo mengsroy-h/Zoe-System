@@ -19,7 +19,8 @@ import { deriveLookupSecretKey, decryptLookupSecret } from '../../../../ZoeW/src
 vi.setConfig({ testTimeout: 20000 });
 
 vi.mock('../../../../ZoeW/src/services/firebase-init', () => ({ initFirebase: vi.fn() }));
-vi.mock('../../../../ZoeW/src/features/customer-table', async (original) => ({ ...await original() as any, clearCustomerDataTableCache: vi.fn(), prefetchCustomerDataTableRowsIfConfigured: vi.fn() }));
+vi.mock('../../../../ZoeW/src/features/customer-table', async (original) => ({ ...await original() as any, prefetchCustomerDataTableRowsIfConfigured: vi.fn() }));
+vi.mock('../../../../ZoeW/src/features/customer-table-rows', async (original) => ({ ...(await original<any>()), clearCustomerDataTableCache: vi.fn() }));
 const source = readFileSync(resolve(__dirname, '../../../../ZoeKeyGen/app.js'), 'utf8');
 const require = createRequire(import.meta.url);
 const { keygenLogoutRuntime } = require('../../keygen-logout-runtime.cjs');

@@ -171,7 +171,7 @@ function buildRuntime(opts) {
     authRuntime.install(ctx, declaredConfig);
     const body = CONSTS.concat(NEEDED.concat(OPTIONAL).map((n) => src[n]).filter(Boolean)).join('\n');
     vm.runInContext(body, ctx);
-    return ctx;
+    return require('./app-sandbox.cjs').completeSandbox(ctx, ROOT);
 }
 
 const scenarios = [];

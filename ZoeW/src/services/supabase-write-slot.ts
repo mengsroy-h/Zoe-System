@@ -30,12 +30,12 @@ export function createWriteSlot(sessionOpen: (epoch: number) => boolean, closedE
     const writeSlotQueue: Array<{ priority: number; seq: number; queuedAt: number; grant: () => void; cancel: () => void }> = [];
 
     const grantNextWriteSlot = () => {
-        if (writeSlotBusy || !writeSlotQueue.length) return;
+        const [head] = writeSlotQueue;
+        if (writeSlotBusy || !head) return;
         let bestIdx = 0;
-        let best = writeSlotQueue[0];
+        let best = head;
         let bestPrio = elapsedSince(best.queuedAt) >= SB_WRITE_SLOT_AGING_MS ? 99 : best.priority;
-        for (let i = 1; i < writeSlotQueue.length; i++) {
-            const cand = writeSlotQueue[i];
+        for (const [i, cand] of writeSlotQueue.entries()) {
             const prio = elapsedSince(cand.queuedAt) >= SB_WRITE_SLOT_AGING_MS ? 99 : cand.priority;
             if (prio > bestPrio || prio === bestPrio && cand.seq < best.seq) {
                 bestIdx = i;

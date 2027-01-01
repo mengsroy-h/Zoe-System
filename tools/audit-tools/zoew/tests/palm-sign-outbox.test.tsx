@@ -58,10 +58,10 @@ vi.mock('../../../../ZoeW/src/services/palm-sign-outbox-store', async (original)
 }));
 vi.mock('../../../../ZoeW/src/services/palm-sign-camera', () => ({ capturePalmSignPhoto: vi.fn(async () => ''), palmSignLocation: { status: 'ready' },
     palmSignPhotoFromFile: vi.fn(), startPalmSignCamera: () => () => {}, startPalmSignLocation: () => () => {}, subscribePalmSignLocation: () => () => {} }));
-vi.mock('../../../../ZoeW/src/features/barcode-ops', () => ({
-    openViewListModal: () => {}, removeSingleBarcode: async () => 'failed', toggleIndividualBarcodeClose: async () => false,
+vi.mock('../../../../ZoeW/src/features/barcode-ops', () => ({ toggleIndividualBarcodeClose: async () => false,
     openEditBarcodePriceModal: () => {}, closeEditBarcodeModal: () => {}, saveEditedBarcodePrice: () => {}, applyBarcodeCloseChange: vi.fn(async () => true)
 }));
+vi.mock('../../../../ZoeW/src/features/barcode-remove', async (original) => ({ ...(await original<any>()), openViewListModal: () => {}, removeSingleBarcode: async () => 'failed' }));
 const codes = ['77130500000012', '77130500000013', '77130500000014'];
 const photos = codes.map((_, n) => Buffer.from([255,216,255,192,0,11,8,0,1,0,1,1,1,17,0,255,218,0,8,1,1,0,0,63,0,n + 1,255,217]).toString('base64'));
 const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
@@ -989,7 +989,15 @@ it.each<[number, boolean, boolean, boolean]>([[2, false, false, false], [3, fals
             expect(before.job.phase).toBe('checking');
             // A clock rollback makes an active lease appear farther away than its maximum duration.
             disk.rows.get(before.row.id).leaseUntil = Date.now() + 3600000;
-            const otherTab = await vi.importActual<typeof import('../../../../ZoeW/src/features/palm-sign-outbox')>('../../../../ZoeW/src/features/palm-sign-outbox?rollback-takeover');
+            // ផ្ទាំងទីពីរ ៖ ស្ថានភាពរបស់ផ្ទាំងស្ថិតក្នុងម៉ូឌុល ៤ ➜ ម៉ូឌុលទាំង ៤ ត្រូវដំណើរការថ្មី (ស្ថានភាពរួមក្រៅពីនេះនៅដដែល)។
+            const secondTab = (name: string) => vi.importActual('../../../../ZoeW/src/features/' + name + '?rollback-takeover');
+            vi.doMock('../../../../ZoeW/src/features/palm-sign-queue-view', () => secondTab('palm-sign-queue-view'));
+            vi.doMock('../../../../ZoeW/src/features/palm-sign-context', () => secondTab('palm-sign-context'));
+            vi.doMock('../../../../ZoeW/src/features/palm-sign-steps', () => secondTab('palm-sign-steps'));
+            const otherTab = await secondTab('palm-sign-runner') as typeof import('../../../../ZoeW/src/features/palm-sign-runner');
+            const otherView = await import('../../../../ZoeW/src/features/palm-sign-queue-view');
+            for (const name of ['palm-sign-queue-view', 'palm-sign-context', 'palm-sign-steps']) vi.doUnmock('../../../../ZoeW/src/features/' + name);
+            expect(otherView.palmSignOutboxState).not.toBe(palmSignOutboxState);
             expect(otherTab.runPalmSignOutbox).not.toBe(runPalmSignOutbox);
             await otherTab.runPalmSignOutbox();
             await vi.waitFor(() => expect(bodies('receipt-status')).toHaveLength(count + 1));

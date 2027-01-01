@@ -12,6 +12,8 @@ import { scrollerOf } from './chrome-autohide';
 import { activePanelSections, panelHasSearchFocus, panelIsCollapsed } from './panels';
 import { beginIOSTouch, blockPanelForIOSTouch, iosTouchArbiter, resetIOSTouchArbiter, touchByIdentifier } from './panel-motion';
 
+type PullTarget = (EventTarget & Partial<Pick<Element, 'closest'>>) | null;
+
 export const PTR_START_ZONE_RATIO = 0.4;
 
 export function ptrStartZoneBottom(): number {
@@ -23,7 +25,7 @@ export function ptrBlockedByOverlay(): boolean {
         uiState.moreMenuOpen || isSideDrawerOpen();
 }
 
-export function ptrIndicatorElement(): any {
+export function ptrIndicatorElement(): HTMLElement | null {
     return elementOf('ptrIndicator');
 }
 
@@ -31,7 +33,7 @@ export function setupIOSPullToRefresh() {
     if (!pullToRefreshSupported()) return;
     const claimRowActionsBeforeSlop = isNativeAndroid();
 
-    const pages = elementOf('appPages');
+    const pages = elementOf('appPages') as HTMLElement;
     if (!pages) return;
 
     if (!ptrIndicatorElement()) return;
@@ -48,20 +50,20 @@ export function setupIOSPullToRefresh() {
 
     let startY = 0;
     let startX = 0;
-    let touchId = null;
+    let touchId: number | null = null;
     let tracking = false;
     let engaged = false;
     let travel = 0;
     let refreshing = false;
-    let startScroller = null;
-    let startActiveScroller = null;
-    let restoreTimers = [];
-    let restoreFrames = [];
+    let startScroller: Element | null = null;
+    let startActiveScroller: HTMLElement | null = null;
+    let restoreTimers: ReturnType<typeof setTimeout>[] = [];
+    let restoreFrames: number[] = [];
     let settlingScroll = false;
-    let reloadWatchdog = null;
+    let reloadWatchdog: ReturnType<typeof setTimeout> | null = null;
     let pullMoveListening = false;
-    let scrollerMemoTarget = null;
-    let scrollerMemoValue = null;
+    let scrollerMemoTarget: EventTarget | null = null;
+    let scrollerMemoValue: Element | null = null;
     let readyTicked = false;
     let overlayAtPointerDown = false;
     let view: PtrView = { transform: '', opacity: '', ready: false, snapping: false, spinning: false };
@@ -72,7 +74,7 @@ export function setupIOSPullToRefresh() {
         renderNow(ptrState);
     }
 
-    function scrollerForPull(target) {
+    function scrollerForPull(target: EventTarget | null) {
         if (target === scrollerMemoTarget) return scrollerMemoValue;
         scrollerMemoTarget = target;
         scrollerMemoValue = scrollerOf(target);
@@ -84,11 +86,11 @@ export function setupIOSPullToRefresh() {
         scrollerMemoValue = null;
     }
 
-    function dampen(raw) {
+    function dampen(raw: number) {
         return MAX_TRAVEL * (1 - Math.exp(-raw / 135));
     }
 
-    function paint(distance) {
+    function paint(distance: number) {
         const progress = Math.min(1, distance / TRIGGER_AT);
         const visible = Math.max(0, Math.min(1, (distance - INDICATOR_AT) / (TRIGGER_AT - INDICATOR_AT)));
         showIndicator({
@@ -104,7 +106,7 @@ export function setupIOSPullToRefresh() {
         }
     }
 
-    function park(resetArbiter?) {
+    function park(resetArbiter?: boolean) {
         resetScrollerMemo();
         touchId = null;
         tracking = false;
@@ -117,15 +119,15 @@ export function setupIOSPullToRefresh() {
         if (resetArbiter !== false) resetIOSTouchArbiter();
     }
 
-    function atStartTop(value) {
+    function atStartTop(value: number) {
         return Number.isFinite(value) && value <= 1;
     }
 
-    function atPullTop(value) {
+    function atPullTop(value: number) {
         return Number.isFinite(value) && value <= 1;
     }
 
-    function pullTargetBlocked(target) {
+    function pullTargetBlocked(target: PullTarget) {
         if (refreshing || ptrBlockedByOverlay()) return true;
         if (!target || !target.closest) return false;
         if (target.closest('input, textarea, select, [contenteditable="true"], .app-navbar, .page-tabbar')) return true;
@@ -140,7 +142,7 @@ export function setupIOSPullToRefresh() {
             (panelIsCollapsed(sections.panel) || panelHasSearchFocus(sections.panel)));
     }
 
-    function capturePullContext(target) {
+    function capturePullContext(target: PullTarget) {
         if (uiState.isModalOpen || refreshing || pullRefreshDisabledByPanelState() || pullTargetBlocked(target)) return null;
         const root = document.scrollingElement || document.documentElement;
         if (!atStartTop(root ? root.scrollTop : 0) || !atStartTop(window.scrollY || 0)) return null;
@@ -152,7 +154,7 @@ export function setupIOSPullToRefresh() {
         return { scroller: scroller, activeScroller: activeScroller };
     }
 
-    function pullContextStillValid(target) {
+    function pullContextStillValid(target: PullTarget) {
         if (uiState.isModalOpen || refreshing || pullRefreshDisabledByPanelState() || pullTargetBlocked(target)) return false;
         if (scrollerForPull(target) !== startScroller) return false;
         if (activePanelSections().scroller !== startActiveScroller) return false;
@@ -164,7 +166,7 @@ export function setupIOSPullToRefresh() {
         return true;
     }
 
-    function claimsBeforeSlop(target) {
+    function claimsBeforeSlop(target: PullTarget) {
         if (claimRowActionsBeforeSlop) return true;
         return !(target && target.closest && target.closest('button, a'));
     }
@@ -187,39 +189,39 @@ export function setupIOSPullToRefresh() {
     }
 
     function markReload() {
-        try { appSessionStore.setItem(RELOAD_KEY, '1'); } catch (e) {}
+        try { (appSessionStore as Storage).setItem(RELOAD_KEY, '1'); } catch (e) {}
     }
 
     function hasReloadMarker() {
         try {
-            return appSessionStore.getItem(RELOAD_KEY) === '1';
+            return (appSessionStore as Storage).getItem(RELOAD_KEY) === '1';
         } catch (e) {
             return false;
         }
     }
 
     function clearReloadMarker() {
-        try { appSessionStore.removeItem(RELOAD_KEY); } catch (e) {}
+        try { (appSessionStore as Storage).removeItem(RELOAD_KEY); } catch (e) {}
     }
 
     function rememberScrollRestoration() {
         if (!('scrollRestoration' in history)) return;
         try {
-            if (appSessionStore.getItem(RESTORATION_KEY) === null) {
-                appSessionStore.setItem(RESTORATION_KEY, history.scrollRestoration);
+            if ((appSessionStore as Storage).getItem(RESTORATION_KEY) === null) {
+                (appSessionStore as Storage).setItem(RESTORATION_KEY, history.scrollRestoration);
             }
         } catch (e) {}
         history.scrollRestoration = 'manual';
     }
 
     function restoreScrollRestoration() {
-        let mode = 'auto';
+        let mode: ScrollRestoration = 'auto';
         try {
-            const saved = appSessionStore.getItem(RESTORATION_KEY);
+            const saved = (appSessionStore as Storage).getItem(RESTORATION_KEY);
             if (saved === 'manual') mode = 'manual';
-            appSessionStore.removeItem(RESTORATION_KEY);
+            (appSessionStore as Storage).removeItem(RESTORATION_KEY);
         } catch (e) {}
-        if ('scrollRestoration' in history) history.scrollRestoration = mode as ScrollRestoration;
+        if ('scrollRestoration' in history) history.scrollRestoration = mode;
     }
 
     function resetScrollPosition() {
@@ -256,7 +258,7 @@ export function setupIOSPullToRefresh() {
         });
     }
 
-    function cancelScrollSettling(clearMarker?) {
+    function cancelScrollSettling(clearMarker?: boolean) {
         restoreTimers.forEach(clearTimeout);
         restoreFrames.forEach(cancelAnimationFrame);
         restoreTimers = [];
@@ -297,6 +299,7 @@ export function setupIOSPullToRefresh() {
             return;
         }
         const touch = e.touches[0];
+        if (!touch) return;
         beginIOSTouch(touch);
         touchId = touch.identifier;
         startY = touch.clientY;
@@ -313,7 +316,7 @@ export function setupIOSPullToRefresh() {
         showIndicator({ snapping: false });
     }, { passive: true });
 
-    function onPullTouchMove(e) {
+    function onPullTouchMove(e: TouchEvent) {
         if (refreshing) return;
         if (e.touches.length !== 1) {
             if (iosTouchArbiter.id !== null) blockPanelForIOSTouch('cancelled');

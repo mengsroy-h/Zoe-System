@@ -116,7 +116,7 @@ export interface SupabaseHooks {
     onSynced: () => void;
     onForbidden: (error?: unknown) => void;
     onTxOutcomeUnknown: (path: string[], topic: string | null) => void;
-    onWriteRecovery?: (note?: BackendRecoveryNote) => void;
+    onWriteRecovery?: ((note?: BackendRecoveryNote) => void) | undefined;
     onClockSkew: (offsetMs: number) => void;
 }
 
@@ -143,7 +143,7 @@ export interface SupabaseEnv extends SupabaseRules, Pick<DocsCacheOptions, 'docs
     onSessionEnded?: (message: string) => void;
     onClockSkew?: (message: string) => void;
     onTxOutcomeUnknown?: (path: string[], scope: string) => void;
-    onWriteRecovery?: (note?: BackendRecoveryNote) => void;
+    onWriteRecovery?: ((note?: BackendRecoveryNote) => void) | undefined;
     dbOptions?: SupabaseDatabaseOptions;
 }
 

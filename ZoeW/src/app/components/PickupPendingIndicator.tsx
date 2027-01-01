@@ -1,5 +1,5 @@
 import { dataState, firebaseState, securityState } from '../../core/state';
-import { pickupPendingSummary } from '../../domain/pickup';
+import { pickupPendingSummary } from '../../domain/pickup-journal';
 import { useStoreFields, useStoreValue } from '../hooks/useStore';
 
 const REASON_TEXT: Record<string, string> = {

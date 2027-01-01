@@ -1,6 +1,6 @@
 import { dataState, firebaseState, uiState } from '../core/state';
 import { liveShopScope } from '../core/shop-scope';
-import { countPickedUpCustomers } from '../domain/pickup';
+import { countPickedUpCustomers } from '../domain/pickup-marks';
 import { getCurrentFilterLabel, getPickupResetTargetDates, pickupStatsAreMeasurable, pickupStatsScope } from './export';
 import { requestPinBeforeConfig } from './pin';
 import { requestDailyArchive } from '../services/db-listeners';

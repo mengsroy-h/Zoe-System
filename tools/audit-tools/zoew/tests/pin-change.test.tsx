@@ -6,7 +6,7 @@
  *    ជោគជ័យ ➜ hash ថ្មី · លុបរាប់ PIN ខុស · ដកក្រយៅដៃ/មុខ (ត្រូវបើកឡើងវិញ) · គោលដៅ `openChangePinModal` មិនមែនឈ្មោះដែលប៊ូតុងហៅបាន ·
  *    tab ផ្សេងឃើញ hash ប្រែ ➜ បោះកូនសោក្នុងអង្គចងចាំចោល (មិនបន្តអ៊ិនគ្រីបដោយកូនសោចាស់)។
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 const keyLog = vi.hoisted(() => [] as { step: string; key?: unknown }[]);
 vi.mock('../../../../ZoeW/src/services/crypto', async (original) => ({
@@ -69,13 +69,19 @@ const stored = (key: string) => appLocalStore.getItem(key);
 let oldKey: CryptoKey;
 let oldSheetKey: CryptoKey;
 let foreignKey: CryptoKey;
+let oldHash: string;
 let snapshot: Record<string, string | null>;
 
-async function seedDevice() {
+/** កូនសោ PIN ចាស់ថេរ ➜ គណនាម្តង (PBKDF2 ពិត 150,000 ជុំ) ៖ គណនាឡើងវិញរាល់ករណី ធ្វើឲ្យតេស្តផុតពិដានលើម៉ាស៊ីនយឺត (A1105) */
+beforeAll(async () => {
     oldKey = (await deriveLookupSecretKey(OLD)) as CryptoKey;
     oldSheetKey = (await deriveSheetImportKey(OLD)) as CryptoKey;
     foreignKey = (await deriveLookupSecretKey('999999')) as CryptoKey;
-    appLocalStore.setItem('zoew_security_pin_hash', await hashPin(OLD));
+    oldHash = await hashPin(OLD);
+});
+
+async function seedDevice() {
+    appLocalStore.setItem('zoew_security_pin_hash', oldHash);
     appLocalStore.setItem(LOOKUP, JSON.stringify({
         enabled: true, url: 'https://zoew.example/.netlify/functions/zto-order-detail', shop: 'https://shop-a.firebaseio.com', headerName: 'X-Zoe-Proxy-Key',
         headerValueEnc: await seal(oldKey, 'proxy-secret'), palmTokenEnc: await seal(oldKey, 'palm-token'),
@@ -299,6 +305,7 @@ describe('🔑 ប្តូរ PIN', () => {
 
     it('session ចប់ពេលកំពុងប្តូរ (ចាកចេញ · ប្តូរ Backend · tab ផ្សេងប្តូរ PIN) ➜ កូនសោ PIN ចាស់មិនត្រឡប់មកវិញ ទាំងក្នុងអង្គចងចាំ និង IndexedDB', async () => {
         const scope = createLifecycleScope();
+        onTestFinished(() => scope.dispose());
         listenPinHashChanges(scope);
         const ends: Record<string, () => void> = {
             logout: () => { securityState.lookupSecretKey = null; resetChangePin(); closeModal('changePinModal'); },
@@ -329,8 +336,7 @@ describe('🔑 ប្តូរ PIN', () => {
                 expect(modalIsOpen('changePinModal'), label).toBe(false);
             }
         }
-        scope.dispose();
-    });
+    }, 20000);
 
     it('Back · Escape · ចុចផ្ទៃខាងក្រៅ ពេលកំពុងប្តូរ ➜ មិនកាត់ពាក់កណ្តាល · ការប្តូរបញ្ចប់', async () => {
         let openDuringSave: boolean | undefined;

@@ -394,6 +394,15 @@ const completeNames = guardedChecker("ctx.getServerNow = () => 5;" + swallowed('
 ok('ទិសផ្ទុយ ៖ sandbox មានឈ្មោះគ្រប់ ➜ PASS', completeNames.rc === 0 && !/missing-name-guard/.test(completeNames.out), completeNames);
 const blindNames = guardedChecker("require('inspector').url; " + swallowed('getServerNow') + " process.exit(0);");
 ok('⛔ checker ចេញដោយ `process.exit(0)` ➜ ឈ្មោះដែលខ្វះនៅតែ FAIL', blindNames.rc === 1 && /`getServerNow`/.test(blindNames.out), blindNames);
+// ⛔ A1109 ៖ thread អ្នកមើលដែលចេញភ្លាមក្រោយ `session.disconnect()` បំផ្លាញផ្នែករបស់វា ខណៈ thread មេកំពុងឆ្លើយទៅវា ➜ Node abort (exit 134)
+//    ម្តងៗ ទោះ checker ចប់ត្រឹមត្រូវ។ thread ត្រូវនៅរស់រហូតដល់ process មេបិទ ៖ រាប់ thread ពិតរបស់ process ក្រោយ handler របស់អ្នកយាម។
+if (process.platform === 'linux') {
+    const watcherAlive = guardedChecker("const tasks = () => require('fs').readdirSync('/proc/self/task').length; const before = tasks();\n"
+        + "process.on('exit', () => { const until = Date.now() + 500; while (Date.now() < until); console.log('  ok    threads ' + before + ' ' + tasks()); });");
+    const threads = /threads (\d+) (\d+)/.exec(watcherAlive.out) || [];
+    ok('⛔ thread របស់ missing-name-guard នៅរស់រហូតដល់ checker បិទ (ចេញមុន ➜ Node abort ម្តងៗ)',
+        watcherAlive.rc === 0 && Number(threads[1]) > 1 && threads[1] === threads[2], watcherAlive);
+}
 const shellJob = runHarness(unguarded, 'run "fx-shell" bash -c \'printf "  ok    shell\\n"\'');
 ok('ទិសផ្ទុយ ៖ job ដែលមិនមែន node (bash) មិនត្រូវការឯកសារកិច្ចសន្យា', shellJob.rc === 0 && /fx-shell[^\n]*PASS/.test(shellJob.out), shellJob.out);
 const stablePlan = newCase([['tools/audit-tools/fx-plan.js', {}]]);
@@ -564,7 +573,8 @@ const exclAlone = exclIv.length === 3 && exclIv.every((x) => laneIntervals.every
     || o.end <= x.start || o.start >= x.end));
 ok('⛔ checker meta និង F03 ដែលវាស់ deadline រត់ម្នាក់ឯង — គ្មានអ្វីជាន់', exclAlone, exclIv);
 const purgeOwners = fs.existsSync(path.join(c2, 'fx.log.owners')) ? fs.readFileSync(path.join(c2, 'fx.log.owners'), 'utf8').trim().split('\n').map(JSON.parse) : [];
-ok('F03 រក្សា owned emulator scope ពេលរត់ម្នាក់ឯង', lane.rc === 0 && purgeOwners.length === 1 && /^\d+$/.test(purgeOwners[0].owner), purgeOwners);
+ok('F03 រក្សា owned emulator scope ពេលរត់ម្នាក់ឯង', lane.rc === 0 && purgeOwners.length === 1 && /^\d+$/.test(purgeOwners[0].owner),
+    { rc: lane.rc, owners: purgeOwners, out: lane.out });
 ok('ពិដានរួម ≤ RUNALL_JOBS (៤) ហើយនៅតែស្របគ្នា (≥ ៣)', maxOverlap(lane.events) <= 4 && maxOverlap(lane.events) >= 3,
     maxOverlap(lane.events));
 
@@ -662,6 +672,13 @@ ok('⛔ checker ព្យួរ ➜ «*** FAIL *** (ព្យួរ …)» ក�
     { ms: hang.ms, out: hang.out.slice(0, 400) });
 ok('checker ដទៃចប់ជា PASS ខណៈ fx-hang ព្យួរ', /fx-ok1[^\n]*PASS/.test(hang.out) && /fx-ok2[^\n]*PASS/.test(hang.out)
     && hang.rc === 1, hang.out.slice(0, 400));
+
+// ⛔ A1109 ៖ process ដែលដាច់ដោយសញ្ញា (Node abort = 134) មិនមែនជា assertion ធ្លាក់ ➜ បន្ទាត់សាលក្រមត្រូវប្រាប់លេខ ទើបរកមូលហេតុបាន
+const crashed = newCase([['tools/audit-tools/fx-crash.js', {}], ['tools/audit-tools/fx-red.js', { code: 1 }]]);
+fs.writeFileSync(path.join(crashed, 'tools/audit-tools', 'fx-crash.js'), "console.log('  ok    មុនដាច់');\nprocess.kill(process.pid, 'SIGABRT');\nsetInterval(() => {}, 1000);\n");
+const crash = runHarness(crashed, 'run "fx-crash" node tools/audit-tools/fx-crash.js\nrun "fx-red" node tools/audit-tools/fx-red.js');
+ok('⛔ checker ដាច់ដោយសញ្ញា ➜ «*** FAIL *** (ដាច់ដោយសញ្ញា 6 · exit 134)»', crash.rc === 2 && /fx-crash[^\n]*\*\*\* FAIL \*\*\* \(ដាច់ដោយសញ្ញា 6 · exit 134\)/.test(crash.out), crash.out);
+ok('ទិសផ្ទុយ ៖ checker ធ្លាក់ធម្មតា (exit 1) ➜ «*** FAIL ***» ដដែល', /fx-red[^\n]*\*\*\* FAIL \*\*\*\s*$/m.test(crash.out), crash.out);
 
 // Run the complete script so its default/override initialization is measured too.
 // The timeout shim records real arguments, then delegates to GNU timeout unchanged.

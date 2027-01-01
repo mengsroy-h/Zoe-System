@@ -60,6 +60,34 @@ ZoeW ប្រើ React + TypeScript ក្នុង `src/**` សម្រាប
 - លើកលែងតែមួយ ៖ `src/services/palm-sign-transport.ts` import ៥ ឯកសារពី `src/features` ព្រោះ Sign ប្រើច្បាប់បិទ barcode និងឯកសារ ZTO ជាប់សោដោយផ្ទាល់។
   បញ្ជី និងហេតុផលម្តងមួយ ៖ `SERVICES_UPWARD` ក្នុង `structure-ratchet.test.ts` (រួញបាន តែរីកមិនបាន)។
 
+### ឯកសារធំដែលបំបែកតាមទំនួលខុសត្រូវ
+
+អ្នកហៅនៅ import ពីឯកសារដើមដដែល (ឯកសារដើម export បន្ត) ៖ ម៉ូឌុលខាងស្តាំកាន់ផ្នែកសុទ្ធ ឬទំនួលខុសត្រូវតែមួយ។
+
+| ឯកសារដើម | ម៉ូឌុល | ទំនួលខុសត្រូវ |
+|---|---|---|
+| `domain/pickup.ts` | `pickup-marks` · `pickup-plan` · `pickup-day` · `pickup-journal` | សញ្ញា «យករួច» · ផែនការបិទ/បើក · ថ្ងៃរាប់ · កំណត់ត្រាដែលរក្សាទុក |
+| `domain/cleanup.ts` | `cleanup-claim` · `cleanup-finish` (បូក `cleanup-row` · `cleanup-journal` · `cleanup-ledger` · `cleanup-trash-slot`) | ការទាមទារជួរមួយ · ការបញ្ចប់លុយ និងធុង |
+| `features/barcode-ops.ts` · `features/entry-ops.ts` | `close-flow` · `barcode-remove` | លំហូររួមនៃការបិទ/បើក (barcode មួយ និងជួរទាំងមូល) · ការដក |
+| `features/restore.ts` | `restore-standing` · `restore-merge` · `restore-ledger` · `restore-claims` | សិទ្ធិស្តារ · ការបញ្ចូលជួរ · លុយដែលត្រូវបូកវិញ · registry |
+| `features/scan-queue.ts` | `scan-queue-import` · `scan-shared` | ការបញ្ចូលជួរស្កេន · អ្វីដែលអេក្រង់ស្កេនប្រើរួម |
+| `features/sheet-import.ts` | `sheet-import-config` · `sheet-import-write` · `customer-table-rows` · `customer-table-timing` | ការកំណត់ និង API · ការសរសេរទៅ Sheet · តារាងអតិថិជន |
+| `features/auto-lookup.ts` | `auto-lookup-state` · `lookup-store` · `lookup-answer-text` · `services/lookup-request` | ការស្វែងរកដែលកំពុងរត់ · ចម្លើយក្នុងឧបករណ៍ · អក្សរនៃចម្លើយ · សំណើ |
+| `features/zto-list-sync.ts` | `zto-list-model` · `zto-list-fetch` · `zto-palm-pull` · `zto-import-rows` · `zto-import-preview` · `zto-import-text` · `zto-list-import` | រូបរាងបញ្ជី · ការអាន · ការទាញ Palm · ជួរ · ការមើលមុន · អក្សរ · ការនាំចូល |
+| `features/zto-status.ts` | `zto-status-queue` · `zto-status-work` · `zto-signed-sweep` · `zto-returned-standing` · `zto-status-reset` · `zto-sync-bar` · `zto-switches` · `services/zto-verdicts` | អ្នកដែលត្រូវសួរ · ការជ្រើសមួយជុំ · បញ្ជីចុះហត្ថលេខា · បញ្ជីត្រឡប់ · ការសម្អាត · របា · កុងតាក់ · សាលក្រម |
+| `features/palm-sign-outbox.ts` | `palm-sign-rules` · `palm-sign-context` · `palm-sign-steps` · `palm-sign-queue-view` · `palm-sign-runner` | ការសម្រេច · បរិបទ · ជំហានផ្ញើ · ទិដ្ឋភាពជួរ · អ្នករត់ជួរ |
+| `features/pin.ts` · `features/app-lock.ts` | `pin-flow` · `pin-unlock` · `app-lock-screen` · `biometric-state` | ការសួរ PIN · ការដោះសោ · អេក្រង់សោ · ក្រយៅដៃ |
+| `app/behaviors/modal-keyboard.ts` | `glide-curve` · `modal-glide` · `keyboard-view` · `keyboard-memory` · `page-field-raise` | ចលនាប្រអប់ · ទំហំពេល keyboard ឡើង · ការចងចាំកម្ពស់ · ប្រអប់អក្សរក្នុងទំព័រ |
+
+ការបំបែកពិនិត្យដោយឧបករណ៍ពីរ ៖ `split-equivalence.mjs` (ប្រកាសដែលផ្លាស់កន្លែងត្រូវដដែលគ្រប់ token) និង `split-trace.mjs` (function ដែលបំបែកខាងក្នុងត្រូវហៅ រង់ចាំ
+និងរក្សាទុកដូចមុន លើសេណារីយ៉ូចៃដន្យដដែល)។ function ថ្មីមិនលើស ២០០ បន្ទាត់ ហើយ function ចាស់ដែលវែងជាងនេះមានហេតុផលម្តងមួយក្នុង `OLD_LONG` (`structure-ratchet.test.ts`) ៖
+កាយវិការនៅតំបន់ហាម ត្រូវសាកលើទូរស័ព្ទពិត · រោងចក្រ closure នៃ transaction និងការសង្គ្រោះកាន់ state ឯកជនរួមគ្នា ហើយការទាញវាចេញនឹងបើក state នោះឲ្យកូដផ្សេងប៉ះ។
+
+### ការបង្គត់ប្រាក់
+
+`src/core/money.ts` ជាកន្លែងតែមួយដែលបង្គត់ជាសេន ៖ `roundMoney()` (ដុល្លារ) · `moneyCents()` (សេនគត់)។ កន្លះសេនបង្គត់ចេញពីសូន្យ តាមអត្ថបទទសភាគ ដូច `round(numeric, 2)` របស់ PostgreSQL ៖
+`1.005` ➜ `1.01` · `2.675` ➜ `2.68` · `-1.005` ➜ `-1.01`។ តម្លៃដែលមិនមែនជាលេខ (`NaN` · `Infinity`) មិនក្លាយជា 0 នៅទីនេះទេ ៖ អ្នកហៅបដិសេធវាមុនរក្សាទុក។
+
 ⛔ **វដ្ត import ក្នុងស្រទាប់ `src/features` ត្រូវបានទទួលយក តែរីកមិនបាន** ៖ function នៃដែនមុខងារផ្សេងៗហៅគ្នាទៅវិញទៅមក។ ESM ដោះស្រាយវដ្តនៃ *function declaration* បានត្រឹមត្រូវ
 (hoisting) ហើយ bundler រៀបលំដាប់ឲ្យ។ ការបំបែកវដ្តដោយបង្កើតស្រទាប់សិប្បនិម្មិត
 នឹងផ្លាស់ទីកូដដោយគ្មានហេតុផលអាជីវកម្ម ➜ ហានិភ័យដោយគ្មានផលចំណេញ។ ទំហំវដ្តនីមួយៗចាក់សោក្នុង `structure-ratchet.test.ts` (`LOOPS`) ៖ វដ្តថ្មី ឬវដ្តដែលធំជាង ➜ ក្រហម; រួញបាន ➜ បន្ថយលេខ។ ឯកសារជាប់សោ (ZTO · កាយវិការ) កាន់វដ្តធំបំផុតភាគច្រើន។

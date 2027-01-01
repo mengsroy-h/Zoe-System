@@ -17,7 +17,7 @@ import { securityState, uiState } from '../../../../ZoeW/src/core/state';
 import * as modalKeyboard from '../../../../ZoeW/src/app/behaviors/modal-keyboard';
 import * as iosViewport from '../../../../ZoeW/src/app/behaviors/ios-viewport';
 import { refTo } from '../../../../ZoeW/src/app/refs';
-import * as appLock from '../../../../ZoeW/src/features/app-lock';
+import * as appLock from '../../../../ZoeW/src/features/app-lock-screen';
 import * as flush from '../../../../ZoeW/src/app/flush';
 
 const listeners: Array<[EventTarget, string, any, any]> = [];
@@ -421,10 +421,10 @@ describe('⛔ App Lock ៖ PIN focus ពេលត្រឡប់ចូល App �
         expect(lastPinFocus()).toBeUndefined();
     });
 
-    it('⛔ ខ្សែភ្ជាប់ ៖ boot ចង appLockPinFocusOptions ទៅ App Lock · ⛔ app-lock.ts មិន import modal-keyboard (រង្វង់ import ៖ panel-motion ➜ … ➜ app-lock)', () => {
+    it('⛔ ខ្សែភ្ជាប់ ៖ boot ចង appLockPinFocusOptions ទៅ App Lock · ⛔ app-lock-screen.ts មិន import modal-keyboard (រង្វង់ import ៖ panel-motion ➜ … ➜ app-lock)', () => {
         const boot = readFileSync(path.join(__dirname, '../../../../ZoeW', 'src', 'app', 'lifecycle', 'boot.ts'), 'utf8');
         expect(boot).toMatch(/setAppLockPinFocusOptions\(appLockPinFocusOptions\)/);
-        const src = readFileSync(path.join(__dirname, '../../../../ZoeW', 'src', 'features', 'app-lock.ts'), 'utf8');
+        const src = readFileSync(path.join(__dirname, '../../../../ZoeW', 'src', 'features', 'app-lock-screen.ts'), 'utf8');
         expect(src).not.toMatch(/modal-keyboard/);
         const body = src.slice(src.indexOf('export function showAppLockScreen'), src.indexOf('export function hideAppLockScreen'));
         expect(body).toMatch(/focusField\('appLockPinInput', appLockPinFocus\(\)\)/);

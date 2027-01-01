@@ -1,5 +1,6 @@
 import { viewState } from '../../../core/view-state';
-import { phoneViewMoneyText, phoneViewParts, type PhoneViewEntry, type PhoneViewState } from '../../../features/phone-view';
+import { type PhoneViewEntry, type PhoneViewState } from '../../../features/phone-view';
+import { phoneViewMoneyText, phoneViewParts } from '../../../features/phone-view-text';
 import { useStoreFields } from '../../hooks/useStore';
 import { labelPrintable } from '../../../features/label-printer';
 import { LabelPrinterBar } from './LabelPrinterBar';

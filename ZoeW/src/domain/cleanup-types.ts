@@ -58,7 +58,7 @@ export interface CleanupOperation {
     journal: Map<string, CleanupJournalOwner>;
     scope: string;
     journalId: string;
-    claim?: string;
+    claim?: string | undefined;
     deletedAt: number;
     trashGeneration: number | null;
     trashTargetId: string | null;
@@ -71,9 +71,9 @@ export type CleanupSlotPlan = Pick<CleanupOperation, 'deletedAt' | 'trashGenerat
 
 export interface CleanupRevenue {
     scanDate: string;
-    cod?: number;
-    dod?: number;
-    count?: number;
+    cod?: number | undefined;
+    dod?: number | undefined;
+    count?: number | undefined;
 }
 
 export interface CleanupJournalRecord {
@@ -84,7 +84,7 @@ export interface CleanupJournalRecord {
     actorUid?: string;
     journalId?: string;
     journalAt?: number;
-    claim?: string;
+    claim?: string | undefined;
     fenced?: boolean;
     nowhere?: { since: number; seen: number };
     stage?: string;

@@ -5,6 +5,12 @@
  */
 
 declare global {
+    /** `parseFloat` បំប្លែង argument តាម `ToString` ៖ តម្លៃពី server (លេខ · អត្ថបទ · ទទេ) ចូលបានត្រង់ៗ។ */
+    function parseFloat(value: string | number | null | undefined): number;
+
+    /** `clearTimeout(null)` មិនធ្វើអ្វីទេ ➜ timer ដែល «មិនទាន់មាន» បញ្ជូនបានត្រង់ៗ។ */
+    function clearTimeout(timer: ReturnType<typeof setTimeout> | null | undefined): void;
+
     interface ZoeErrorsApi {
         init(appName: string, release: string): Promise<unknown>;
         capture(error: unknown, context?: Record<string, unknown>): void;
@@ -84,6 +90,12 @@ declare global {
         getTrustedServerNow(): number | null;
     }
 
+    /** `CloseWatcher` របស់ Chrome Android ៖ ការចុច Back បិទតែស្រទាប់មួយ។ */
+    interface BackWatcher {
+        onclose: (() => void) | null;
+        destroy(): void;
+    }
+
     interface Window {
         ZoeErrors?: ZoeErrorsApi;
         ZoeLicense?: ZoeLicenseApi;
@@ -96,6 +108,7 @@ declare global {
         BarcodeDetector?: any;
         visualViewport?: VisualViewport | null;
         standalone?: boolean;
+        CloseWatcher?: new () => BackWatcher;
         webkitAudioContext?: typeof AudioContext;
     }
 
@@ -104,6 +117,7 @@ declare global {
         mozConnection?: any;
         webkitConnection?: any;
         standalone?: boolean;
+        CloseWatcher?: new () => BackWatcher;
     }
 
     /** ចំនួនប្រាក់ និងត្រាពេលពី Server អាចជាលេខ អត្ថបទ ឬគ្មាន ➜ JavaScript បំប្លែងវាជាអត្ថបទដោយខ្លួនឯង (គ្មាន = NaN)។ */
@@ -133,6 +147,13 @@ declare global {
     const __CACHE_VERSION__: string;
     const __FCM_CONFIGURED__: boolean;
     const __ZTO_PALM_EDGE_ORIGIN__: string;
+}
+
+declare module 'react' {
+    /** អថេរ CSS (`--ឈ្មោះ`) ក្នុង `style` របស់ React។ */
+    interface CSSProperties {
+        [name: `--${string}`]: string | number | undefined;
+    }
 }
 
 export {};

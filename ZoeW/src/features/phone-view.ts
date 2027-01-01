@@ -5,17 +5,20 @@ import { viewState } from '../core/view-state';
 import { hapticScan } from '../platform/haptics';
 import { playBeep } from '../services/history-write';
 import { attemptAutoLookup, type LookupSink } from './auto-lookup';
-import { isPinFlowPending } from './config';
 import { autoPrintPhoneLabel, resetLabelPrinterSession } from './label-printer';
 import { requestPinBeforeConfig } from './pin';
-import { scanQueueActive, scanQueueState } from './scan-queue';
 import type { DeletedParcelRow, ParcelBarcode, ParcelRow } from '../domain/parcel';
 import { dbListenerViewIsStale } from '../services/listener-health';
 import { quietFailure, quietly } from '../core/quiet';
 import { must } from '../core/check';
+import { roundMoney } from '../core/money';
+import { isPinFlowPending } from './pin-flow';
+import { scanQueueActive, scanQueueState } from './scan-shared';
+
+export { PHONE_VIEW_TAIL_DIGITS, phoneViewMoneyText, phoneViewParts } from './phone-view-text';
 
 export const PHONE_VIEW_RECENT_MAX = 3;
-export const PHONE_VIEW_TAIL_DIGITS = 4;
+
 export const PHONE_VIEW_NOT_SAVED_TEXT = 'មិនទាន់បញ្ចូលប្រវត្តិ';
 
 export type PhoneViewState = 'ok' | 'wait' | 'warn';
@@ -45,20 +48,6 @@ interface PhoneViewHit {
 let phoneViewSeq = 0;
 let phoneViewPinPending: { seq: number; code: string; sessionIsCurrent: () => boolean } | null = null;
 
-export function phoneViewParts(phone: string): { head: string; tail: string } {
-    const text = String(phone || '');
-    const tail = text.slice(-PHONE_VIEW_TAIL_DIGITS);
-    if (text.length <= PHONE_VIEW_TAIL_DIGITS || !/^[0-9]+$/.test(tail)) return { head: text, tail: '' };
-    return { head: text.slice(0, -PHONE_VIEW_TAIL_DIGITS), tail };
-}
-
-export function phoneViewMoneyText(entry: { cod: number; dod: number }): string {
-    const parts = [];
-    if (entry.cod > 0) parts.push('COD $' + entry.cod.toFixed(2));
-    if (entry.dod > 0) parts.push('DOD $' + entry.dod.toFixed(2));
-    return parts.join(' · ');
-}
-
 function phoneViewEntries(): PhoneViewEntry[] {
     return Array.isArray(viewState.phoneViewRecent) ? viewState.phoneViewRecent : [];
 }
@@ -71,7 +60,7 @@ function putPhoneViewEntry(entry: PhoneViewEntry) {
 }
 
 function phoneViewMoney(value: unknown): number {
-    const n = Math.round((Number(value) || 0) * 100) / 100;
+    const n = roundMoney(Number(value) || 0);
     return Number.isFinite(n) && n > 0 ? n : 0;
 }
 

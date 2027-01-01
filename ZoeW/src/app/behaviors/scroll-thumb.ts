@@ -1,6 +1,6 @@
 import { scrollThumbState, uiState, type ScrollThumbView } from '../../core/state';
 import { drawsOwnScrollThumb } from '../../platform/native';
-import { isSideDrawerOpen } from '../../ui/page-nav';
+import { isSideDrawerOpen } from '../../ui/drawer-state';
 import { renderNow } from '../flush';
 
 export const SCROLL_THUMB_WIDTH_PX = 3;

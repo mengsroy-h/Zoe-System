@@ -11,7 +11,9 @@ import { readRestoreServerNode } from '../services/server-node';
 import { barcodeEntriesOf, itemHasRestoreMarkers } from './barcode';
 import { DAILY_COLLECTED_KEEP_DAYS, collectedDayOfStamp, collectedDayOfThisScan, collectedMarkValueOf, collectedRetentionCutoffKey, collectedSetFromRecord, commitCollectedMarks, reconcileCollectedHistory } from './collected';
 import type { DeletedParcelRow, ParcelBarcode } from './parcel';
-import { capturePickupContext, commitPickupMarks, getPickupPhoneKey, pickupBarcodeKey, pickupClosedReceiptKeys, pickupContextIsCurrent, pickupMetadata, pickupSetFromRecord } from './pickup';
+import { getPickupPhoneKey, pickupBarcodeKey, pickupSetFromRecord } from './pickup-marks';
+import { pickupClosedReceiptKeys } from './pickup-plan';
+import { capturePickupContext, commitPickupMarks, pickupContextIsCurrent, pickupMetadata } from './pickup-day';
 import type { CollectedMark, PickupDayView, PickupMark } from './statistics';
 import { DAY_MS } from './time-limits';
 import { trashReasonDeducted } from './trash-reason';
@@ -131,8 +133,11 @@ export function findPickupMismatches(): PickupMismatch[] {
     look(dataState.scanHistory, false);
     look(dataState.deletedItems, true);
     const single = withoutRepeatedKeys(found.map((one) => one.owed));
-    return found.flatMap(({ copy, day }, index) => owes(single[index]) && PICKUP_DATE_KEY_PATTERN.test(day)
-        ? [{ ...copy, day, owed: JSON.stringify(single[index]), keys: [...new Set([...single[index].marks, ...single[index].dropped].map((mark) => mark.key).concat(single[index].written))] }] : []);
+    return found.flatMap(({ copy, day }, index) => {
+        const owed = single[index];
+        return owed && owes(owed) && PICKUP_DATE_KEY_PATTERN.test(day)
+            ? [{ ...copy, day, owed: JSON.stringify(owed), keys: [...new Set([...owed.marks, ...owed.dropped].map((mark) => mark.key).concat(owed.written))] }] : [];
+    });
 }
 
 export async function settlePickupCopies(day: string, copies: readonly PickupCopy[], isCurrent: () => boolean = () => true): Promise<boolean> {
@@ -144,12 +149,13 @@ export async function settlePickupCopies(day: string, copies: readonly PickupCop
     }));
     if (!current()) return false;
     const views = pickupViews();
-    const owed = withoutRepeatedKeys(rows.map((row, index) => pickupOwedOf(row, copies[index].inTrash, context, views)));
+    const owed = withoutRepeatedKeys(copies.map((copy, index) => pickupOwedOf(rows[index] ?? null, copy.inTrash, context, views)));
     const marks = owed.flatMap((one) => one.marks), dropped = owed.flatMap((one) => one.dropped);
     let settled = !marks.length || await commitPickupMarks(day, marks, false, true, undefined, context, true) === true;
     if (dropped.length && current()) settled = await dbOp(commitCollectedMarks(dropped, true)) === true && settled;
-    for (const [index, { written }] of owed.entries()) {
-        if (written.length && current()) settled = await reconcileCollectedHistory(copies[index].id, written, undefined, undefined, true, undefined, current) === true && settled;
+    for (const [index, copy] of copies.entries()) {
+        const written = owed[index]?.written ?? [];
+        if (written.length && current()) settled = await reconcileCollectedHistory(copy.id, written, undefined, undefined, true, undefined, current) === true && settled;
     }
     return settled && current();
 }
@@ -164,6 +170,7 @@ export async function settlePickupBeforeMove(item: PickupRow, isCurrent: () => b
             : await readRestoreServerNode<PickupDayView>(must(firebaseState.fb, 'sdk'), must(firebaseState.db, 'db'), 'zoew_daily_pickup_cod_dod/' + day);
         if (!isCurrent()) return false;
         const [owed] = withoutRepeatedKeys([pickupOwedOf(item, true, pickupDayView(record), pickupViews())]);
+        if (!owed) return false;
         return !owes(owed) || await settlePickupCopies(day, [{ id, inTrash: true }], isCurrent);
     } catch (error) { return false; }
 }

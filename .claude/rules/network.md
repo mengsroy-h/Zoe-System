@@ -8,7 +8,7 @@ paths:
   - "ZoeW/src/app/lifecycle/**"
   - "ZoeW/src/app/behaviors/health-live.ts"
   - "ZoeW/src/app/components/health/**"
-  - "ZoeW/src/features/{after-history-sync,auth,config,session,health-check,health-rows,health-advice,health-license-status,pending-writes}.ts"
+  - "ZoeW/src/features/{after-history-sync,auth,config,session,health-check,health-rows,config-form,login-session,health-live-rows,health-zto-text,health-advice,health-license-status,pending-writes}.ts"
   - "ZoeW/{index.html,vite.config.mts,scripts/**,public/**}"
   - "ZoeKeyGen/{sw.js,app.js}"
 ---

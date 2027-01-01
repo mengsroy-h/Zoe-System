@@ -8,7 +8,7 @@ import { clearZtoPickupStatusStore, loadZtoPickupStatusOnce, getZtoPickupVerdict
 import { addOrUpdateEntry } from '../../../../ZoeW/src/features/scan-action';
 import { trashConsumptionOf } from '../../../../ZoeW/src/domain/trash-generation';
 import { claimAndCleanupItem } from '../../../../ZoeW/src/domain/cleanup';
-import { syncZtoFinalMarks } from '../../../../ZoeW/src/features/zto-final-marks';
+import { resetZtoFinalMarks, syncZtoFinalMarks } from '../../../../ZoeW/src/features/zto-final-marks';
 import { resetZtoTrashMode } from '../../../../ZoeW/src/services/zto-trash-mode';
 import { appLocalStore } from '../../../../ZoeW/src/core/storage';
 import { pickupResetRecord, readPickupJournal } from '../../../../ZoeW/src/domain/pickup';
@@ -18,6 +18,7 @@ import { finishScanImportCollected, resumePendingScanOperations } from '../../..
 import { withTransactionOutcomeResolution } from '../../../../ZoeW/src/services/tx-outcome';
 import { resolveScanEvidence } from '../../../../ZoeW/src/features/pending-writes';
 import { acceptFixtureSession } from './helpers/accepted-session';
+import { holdZtoFinalMarkTimer } from './helpers/zto-final-mark-timer';
 
 const H = 'zoew_scan_history_cod_dod', D = 'zoew_daily_revenue_cod_dod', M = 'zoew_monthly_revenue_cod_dod';
 const P = 'zoew_daily_pickup_cod_dod', C = 'zoew_daily_collected_cod_dod';
@@ -25,7 +26,7 @@ const HOST = 'https://born-closed-baseline.firebaseio.com', DAY = '2026-10-30', 
 const copy = <T,>(value: T): T => value === undefined ? value : JSON.parse(JSON.stringify(value));
 const PHONE = '012999888';
 const originalStorageWrite = appLocalStore.setItem.bind(appLocalStore), originalStorageRemove = appLocalStore.removeItem.bind(appLocalStore);
-afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); vi.useRealTimers(); delete (window as any).ZoeErrors; });
+afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); vi.useRealTimers(); resetZtoFinalMarks(); delete (window as any).ZoeErrors; });
 
 /**
  * ផ្លូវចេញរបស់ម្ចាស់ ៖ import born-closed ពិត (cookie) ដែល importer ដើមបាត់ (handoff) បន្សល់កំណត់ត្រា collected-pending ដែល Server បញ្ជាក់ពេញ។
@@ -35,6 +36,7 @@ afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); vi.useRealTimers(
 it.each(['transient-exit', 'control-resume', 'interval-retention'])('⛔ ផ្លូវចេញម្ចាស់ ធៀបនឹងកំណត់ត្រាដែល Server បញ្ជាក់ ៖ %s', async (mode) => {
     const provider: string = 'cookie', fault: string = 'handoff';
     let blip = false, blipHit = false;
+    holdZtoFinalMarkTimer();
     vi.useFakeTimers({ toFake: fault === 'late-save' ? ['Date', 'setTimeout', 'clearTimeout'] : ['Date'] }); vi.setSystemTime(NOW); const serverNow = vi.spyOn(clock, 'getServerNow').mockReturnValue(NOW);
     vi.stubGlobal('crypto', webcrypto); vi.stubGlobal('confirm', () => true);
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);

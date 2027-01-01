@@ -1,7 +1,7 @@
 import { refTo } from '../../refs';
 import { Modal } from './Modal';
 import { onAct } from '../../actions';
-import { EXCHANGE_RATE_MAX, EXCHANGE_RATE_MIN } from '../../../features/exchange-rate';
+import { EXCHANGE_RATE_MAX, EXCHANGE_RATE_MIN } from '../../../core/exchange-rate';
 
 export function ExchangeRateModal() {
     return (

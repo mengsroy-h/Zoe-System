@@ -1,6 +1,7 @@
 import { canonicalBarcodeRegistryKey } from './barcode-key';
 import type { ParcelBarcode, ParcelRow } from './parcel';
 import { isRecord } from '../core/check';
+import { moneyCents, roundMoney } from '../core/money';
 export type { ScanPendingMarker } from './parcel';
 
 export const SCAN_OPERATIONS_ROOT = 'zoew_scan_operations';
@@ -43,20 +44,20 @@ export function scanProtocolInteger(value: unknown, minimum = 0): value is numbe
 
 export function scanProtocolMoney(value: unknown) {
     return typeof value === 'number' && Number.isFinite(value) && value >= 0
-        && Math.round(value * 100) / 100 === value && scanProtocolInteger(Math.round(value * 100));
+        && roundMoney(value) === value && scanProtocolInteger(moneyCents(value));
 }
 
 export function scanStoredMoney(value: unknown): value is number {
     if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) return false;
-    const cents = Math.round(value * 100);
+    const cents = moneyCents(value);
     return scanProtocolInteger(cents) && Math.abs(value - cents / 100) <= SCAN_STORED_MONEY_TOLERANCE;
 }
 
 export function scanLedgerIncrementSafe(value: number, delta: number) {
     if (!scanStoredMoney(value) || !scanProtocolMoney(delta) || value > SCAN_LEDGER_MAX_MONEY) return false;
     const next = value + delta;
-    const wanted = Math.round(value * 100) + Math.round(delta * 100);
-    return next <= SCAN_LEDGER_MAX_MONEY && scanStoredMoney(next) && scanProtocolInteger(wanted) && Math.round(next * 100) === wanted;
+    const wanted = moneyCents(value) + moneyCents(delta);
+    return next <= SCAN_LEDGER_MAX_MONEY && scanStoredMoney(next) && scanProtocolInteger(wanted) && moneyCents(next) === wanted;
 }
 
 export function scanOperationValid(value: any): value is ScanOperation {

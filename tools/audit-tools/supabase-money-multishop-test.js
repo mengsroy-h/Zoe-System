@@ -33,7 +33,7 @@ const assert = require('node:assert/strict');
 const { createPgHarness } = require('./supabase-pg.js');
 const { startFakeSupabase } = require('./supabase-fake-server.js');
 const { acceptAsks } = require('./answer-asks.js');
-const { r2, rng, LICENSE_STUB, invariant, invariantBroken, collectedFixtureAgeOps, openBarcodeTargets, PAGE_OPS, recoveryEvidence, devicesSettled } = require('./money-multidevice-core.js');
+const { r2, rng, LICENSE_STUB, invariant, invariantBroken, collectedFixtureAgeOps, agedPickupRow, openBarcodeTargets, PAGE_OPS, recoveryEvidence, devicesSettled } = require('./money-multidevice-core.js');
 const { cookieFixture, networkGate, restoreFlows } = require('./money-cookie-blob.js');
 const { localRestorePolicy } = require('./fixtures/trusted-restore-policy.cjs');
 const { ATTESTOR_KID, ATTESTOR_SECRET } = require('./fixtures/money-restore-issuer.cjs');
@@ -320,20 +320,18 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
                     const ids = Object.keys(hist).sort();
                     if (ids.length) {
                         const id = ids[Math.floor(r() * ids.length) % ids.length];
-                        const item = JSON.parse(JSON.stringify(hist[id]));
+                        let item = JSON.parse(JSON.stringify(hist[id]));
                         const bcs = Array.isArray(item.barcodes) ? item.barcodes : [];
                         if (item.isClosed || bcs.some((b) => b && b.isClosed)) {
-                            const ripe = Date.now() - 3 * 3600 * 1000;
-                            if (item.isClosed) item.closedAt = ripe;
-                            bcs.forEach((b) => { if (b && b.isClosed) b.closedAt = ripe; });
-                            shop.trail.push('age:pickup:' + id);
+                            item = agedPickupRow(item, Date.now() - 3 * 3600 * 1000);
+                            shop.trail.push((item ? 'age:pickup:' : 'age:pickup-skip:') + id);
                         } else {
                             const old = Date.now() - 9 * 24 * 3600 * 1000;
                             item.createdAt = old;
                             bcs.forEach((b) => { if (b) b.createdAt = old; });
                             shop.trail.push('age:abandon:' + id);
                         }
-                        await serverWrite(shop.tenant, [{ k: 'set', p: ['zoew_scan_history_cod_dod', id], v: item },
+                        if (item) await serverWrite(shop.tenant, [{ k: 'set', p: ['zoew_scan_history_cod_dod', id], v: item },
                             ...collectedFixtureAgeOps(t, hist[id], item, Date.now())]);
                         await Promise.all(shop.devices.map((d) => d.sync()));
                         await sleep(1500);

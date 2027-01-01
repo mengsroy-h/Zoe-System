@@ -32,7 +32,7 @@ const context = vm.createContext({ Intl, Date, ABANDON_AGE_MS: durationConstant(
 for (const [file, name] of [
     ['ZoeW/src/domain/barcode.ts', 'barcodeAbandonBasis'],
     ['ZoeW/src/domain/barcode.ts', 'barcodeAbandonIsRipe'],
-    ['ZoeW/src/features/zto-list-sync.ts', 'ztoListRowAgeState'],
+    ['ZoeW/src/features/zto-list-model.ts', 'ztoListRowAgeState'],
 ]) vm.runInContext(stripTypeScriptTypes(functionSource(file, name)), context);
 let dates;
 if (source.includes('function scanMonthFixtureDates(')) {

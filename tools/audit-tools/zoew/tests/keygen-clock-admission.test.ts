@@ -23,7 +23,7 @@ const decl = name => {
 };
 function env() {
   const clock={wall:T,mono:1000,real:T};
-  class FakeDate extends Date { constructor(value?: string | number){super(value === undefined ? clock.wall : value);} static now(){return clock.wall;} }
+  class FakeDate extends Date { constructor(value?: string | number){super(value === undefined ? clock.wall : value);} static override now(){return clock.wall;} }
   const store=new Map(), timers=new Map(); let tid=0;
   const c: Record<string, any>={console,Promise,Error,JSON,Object,Array,Number,String,Boolean,Math,Map,Set,RegExp,Uint8Array,TextEncoder,TextDecoder,AbortController,
     isNaN,isFinite,Date:FakeDate,performance:{now:()=>clock.mono}, navigator:{onLine:true},

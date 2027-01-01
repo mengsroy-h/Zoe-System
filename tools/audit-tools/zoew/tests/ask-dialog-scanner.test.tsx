@@ -600,13 +600,13 @@ describe('កូដ App', () => {
 
     it('⛔ `confirm()` របស់ browser នៅតែ ៖ ផ្លូវបម្រុងរបស់ `askInApp()` និងការដកដែលមិនមែនមកពីប្រអប់ស្កេន', () => {
         expect(files.length).toBeGreaterThan(200);
-        expect(calls('confirm').sort()).toEqual(['features/barcode-ops.ts', 'ui/ask.ts']);
+        expect(calls('confirm').sort()).toEqual(['features/barcode-remove.ts', 'ui/ask.ts']);
     });
     it('⛔ `prompt()` នៅតែ ៖ Barcode សាកល្បងរបស់ Lookup និងឈ្មោះទូរស័ព្ទ', () => {
         expect(calls('prompt').sort()).toEqual(['features/lookup-config.ts', 'features/stats-modals.ts']);
     });
     it('ផ្លូវតែមួយដែលដក Barcode ពីអេក្រង់ ៖ បានបញ្ជាក់ដោយការស្កេន ➜ `confirm()` ក្នុង `removeSingleBarcode()` មិនលេច', () => {
-        const callers = files.filter((f) => f !== 'features/barcode-ops.ts' && /removeSingleBarcode\(/.test(readFileSync(path.join(SRC, f), 'utf8')));
+        const callers = files.filter((f) => f !== 'features/barcode-remove.ts' && /removeSingleBarcode\(/.test(readFileSync(path.join(SRC, f), 'utf8')));
         expect(callers).toEqual(['features/scan-remove.ts']);
         expect(readFileSync(path.join(SRC, callers[0]), 'utf8')).toMatch(/removeSingleBarcode\(job\.itemId, job\.barcodeCode, 'scan-confirmed'\)/);
     });

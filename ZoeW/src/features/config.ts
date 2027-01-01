@@ -4,30 +4,36 @@ import { firebaseState, securityState } from '../core/state';
 import { viewState, type ConfigLinkSummary } from '../core/view-state';
 import { appLocalStore, safeStoreGet, safeStoreSet, safeStoreRemove } from '../core/storage';
 import { normalizeSetupLookup, decryptSetupLookup, lookupSetupCodeText } from '../services/setup-lookup';
-import { lookupApiIsAppsScript } from './lookup-api';
 import { encryptLookupSecret } from '../services/crypto';
 import { sameShop, shopScope } from '../core/shop-scope';
-import { storeLookupApiConfig, refreshShopBoundUi } from './lookup-config';
 import { noteSetupLinkConnected } from './next-step';
 import { prefetchCustomerDataTableRowsIfConfigured } from './customer-table';
-import { cancelPendingLookupUnlock } from './auto-lookup';
-import { applyPinPromptText, requestPinBeforeConfig } from './pin';
+import { requestPinBeforeConfig } from './pin';
 import { initFirebase } from '../services/firebase-init';
-import { canonicalServerUrl, isSupabaseConfig, looksLikeSupabaseConfig, normalizeSupabaseConfig, supabaseConfigErrorMessage } from '../services/supabase-config';
-import { rememberSetupInvite } from './account';
+import { canonicalServerUrl, looksLikeSupabaseConfig, normalizeSupabaseConfig, supabaseConfigErrorMessage } from '../services/supabase-config';
 import { closeModal, openModalHelper } from '../ui/modal';
 import { showLiveToast, showToast } from '../ui/toast';
 import type { BackendConfig } from '../services/backend-types';
 import type { LookupConfig } from '../services/lookup-types';
 import { quietFailure } from '../core/quiet';
 import { failureOf, must } from '../core/check';
+import { lookupApiIsAppsScript } from '../services/lookup-request';
+import { cancelPendingLookupUnlock } from './auto-lookup-state';
+import { fillConfigFields, openConfigModal, savedConfigObject } from './config-form';
+import { storeLookupApiConfig } from './lookup-store';
+import { rememberSetupInvite } from './pending-invite';
+import { applyPinPromptText, isPinFlowPending } from './pin-flow';
+import { refreshShopBoundUi } from './shop-bound-ui';
+
+export { isPinFlowPending } from './pin-flow';
+export { fillConfigFields, openConfigModal, savedConfigObject } from './config-form';
 
 type SetupLink = Omit<BackendConfig, 'supabaseUrl'> & { supabaseUrl?: string; dsn?: unknown; invite?: unknown; lookup?: ReturnType<typeof normalizeSetupLookup> };
 type SetupLinkResult = { parsed?: SetupLink; error?: 'not-link' | 'bad' };
 type ConfigFailure = { message?: unknown; missing?: string[] };
 type NormalizedConfig = { config: BackendConfig; extras: string[] };
 
-export function checkPinAndOpenConfig(isFirstTime = false) {
+export function checkPinAndOpenConfig(_isFirstTime = false) {
     if (isPinFlowPending()) return;
     securityState.pinTargetAction = null;
     applyPinPromptText('config');
@@ -39,46 +45,6 @@ export function checkPinAndOpenConfig(isFirstTime = false) {
     } else {
         requestPinBeforeConfig(null, 'config');
     }
-}
-
-export function savedConfigObject(): BackendConfig | null {
-    const savedConfig = safeStoreGet(appLocalStore, 'zoew_firebase_config');
-    if (!savedConfig) return null;
-    try {
-        const parsed = JSON.parse(savedConfig);
-        return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : null;
-    } catch (e) {
-        return null;
-    }
-}
-
-export function fillConfigFields(config: BackendConfig) {
-    if (isSupabaseConfig(config)) {
-        viewState.configBackend = 'supabase';
-        setFieldValue('sbUrlInput', String(config.supabaseUrl || ''));
-        setFieldValue('sbKeyInput', String(config.supabaseKey || ''));
-        setFieldValue('sbDomainInput', typeof config.loginDomain === 'string' ? config.loginDomain : '');
-        return;
-    }
-    viewState.configBackend = 'firebase';
-    setFieldValue('firebaseConfigInput', JSON.stringify(config, null, 2));
-}
-
-export function openConfigModal() {
-    const savedConfig = safeStoreGet(appLocalStore, 'zoew_firebase_config');
-    const saved = savedConfigObject();
-    if (saved && isSupabaseConfig(saved)) {
-        fillConfigFields(saved);
-    } else {
-        viewState.configBackend = 'firebase';
-        if (savedConfig) {
-            setFieldValue('firebaseConfigInput', savedConfig);
-        }
-    }
-    viewState.configManual = false;
-    viewState.configPendingLink = null;
-    setFieldValue('setupLinkInput', '');
-    openModalHelper('configModal');
 }
 
 export function selectConfigBackend(kind: string) {
@@ -342,8 +308,8 @@ export function setupParamFromText(text: unknown) {
     if (!value) return '';
     try {
         const link = new URL(value);
-        const fromHash = /^#setup=([^&]+)/.exec(link.hash);
-        if (fromHash) return decodeURIComponent(fromHash[1]);
+        const fromHash = /^#setup=([^&]+)/.exec(link.hash)?.[1];
+        if (fromHash) return decodeURIComponent(fromHash);
         const fromUrl = link.searchParams.get('setup');
         if (fromUrl) return fromUrl;
     } catch (e) { quietFailure('config', e); }
@@ -553,7 +519,7 @@ export function applySetupLinkFromUrl() {
     const fromHash = /^#setup=([^&]*)/.exec(window.location.hash || '');
     let setupParam = new URLSearchParams(window.location.search).get('setup');
     if (fromHash) {
-        try { setupParam = decodeURIComponent(fromHash[1]); } catch (e) { setupParam = ''; }
+        try { setupParam = decodeURIComponent(fromHash[1] ?? ''); } catch (e) { setupParam = ''; }
     }
     if (!fromHash && !setupParam) return;
 
@@ -591,7 +557,7 @@ export function setupLinkInUse() {
     return urlSetupLink && { pinWindow };
 }
 
-export function continueSetupLink(link: { pinWindow?: string }) {
+export function continueSetupLink(link: { pinWindow?: string | undefined }) {
     if (link.pinWindow) openModalHelper(link.pinWindow);
     else askPinForSetupLink();
 }
@@ -612,8 +578,4 @@ export function cancelPinEntryFlow() {
     securityState.pinTargetAction = null;
     setFieldValue('securityPinInput', '');
     closeModal('pinModal');
-}
-
-export function isPinFlowPending() {
-    return modalIsOpen('pinModal') || modalIsOpen('pinSetupModal');
 }

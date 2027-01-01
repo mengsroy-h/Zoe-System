@@ -6,7 +6,8 @@ import type { BackendDatabase, BackendSdk, BackendUpdater } from './backend-type
 import type { RawPriceMarker } from '../domain/price-marker';
 import { immutableKeys, textBound, priceOperationMarkerValid } from '../domain/price-marker';
 import { parcelRowOf } from '../domain/parcel-row';
-import { fieldsOf } from '../core/check';
+import { fieldsOf, must } from '../core/check';
+import { roundMoney } from '../core/money';
 type MaybeRow = ParcelRow | null | undefined;
 type RowMarks = { scanPending?: unknown; pricePending?: unknown } | null | undefined;
 type BarcodeSlots = ParcelBarcode[] & Record<string, ParcelBarcode>;
@@ -63,8 +64,9 @@ export function capturePriceOperation(item: ParcelRow, code: string | null | und
     if (!sdk || !operationDb || !scope || !textBound(actorUid, 2048) || !textBound(code, 2048)
         || !/^[a-zA-Z0-9_-]{1,128}$/.test(item?.id || '') || rowBlocked(item)) return null;
     const entries = barcodeEntriesOf(item.barcodes).filter(({ barcode }) => barcode?.code === code);
-    if (entries.length !== 1) return null;
-    const { barcode, index } = entries[0];
+    const [entry] = entries;
+    if (entries.length !== 1 || !entry) return null;
+    const { barcode, index } = entry;
     const bytes = new Uint8Array(8);
     try { crypto.getRandomValues(bytes); } catch (e) { return null; }
     const marker: PriceOperationMarker = {
@@ -109,12 +111,13 @@ export function priceOperationCurrent(handle: PriceOperationHandle) {
 
 function slotPricedRow(source: ParcelRow, slot: string, cod: number, dod: number) {
     const row = copy(source);
-    (row.barcodes as BarcodeSlots)[slot].cod = cod;
-    (row.barcodes as BarcodeSlots)[slot].dod = dod;
+    const priced = must((row.barcodes as BarcodeSlots)[slot], 'priced barcode');
+    priced.cod = cod;
+    priced.dod = dod;
     const entries = barcodeEntriesOf(row.barcodes);
-    row.cod = Math.round(entries.reduce((total, { barcode }) => total + (parseFloat(barcode.cod) || 0), 0) * 100) / 100;
-    row.dod = Math.round(entries.reduce((total, { barcode }) => total + (parseFloat(barcode.dod) || 0), 0) * 100) / 100;
-    row.price = Math.round((row.cod + row.dod) * 100) / 100;
+    row.cod = roundMoney(entries.reduce((total, { barcode }) => total + (parseFloat(barcode.cod) || 0), 0));
+    row.dod = roundMoney(entries.reduce((total, { barcode }) => total + (parseFloat(barcode.dod) || 0), 0));
+    row.price = roundMoney(row.cod + row.dod);
     return row;
 }
 
@@ -141,10 +144,11 @@ function priceAdmissionBasis(row: MaybeRow, handle: PriceOperationHandle) {
     if (row.createdAt !== handle.marker.rowBirth || row.scanDate !== handle.marker.scanDate
         || (['time', 'restoredAt'] as const).some((key) => (row[key] ?? null) !== (handle.expected[key] ?? null))) return false;
     const matches = barcodeEntriesOf(row.barcodes).filter(({ barcode }) => barcode?.code === handle.marker.code);
-    if (matches.length !== 1 || String(matches[0].index) !== handle.marker.slot) return false;
-    const barcode = matches[0].barcode;
+    const [match] = matches;
+    if (matches.length !== 1 || !match || String(match.index) !== handle.marker.slot) return false;
+    const barcode = match.barcode;
     const expected = (handle.expected.barcodes as BarcodeSlots)[handle.marker.slot];
-    return barcode.createdAt === handle.marker.birth && moneyOf(barcode.cod) === handle.marker.priorCod && moneyOf(barcode.dod) === handle.marker.priorDod
+    return !!expected && barcode.createdAt === handle.marker.birth && moneyOf(barcode.cod) === handle.marker.priorCod && moneyOf(barcode.dod) === handle.marker.priorDod
         && (['time', 'restoredAt', 'isClosed', 'closedAt', 'isDeducted', 'isFromDeletion'] as const)
             .every((key) => (barcode[key] ?? null) === (expected[key] ?? null));
 }

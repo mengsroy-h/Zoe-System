@@ -89,7 +89,7 @@ describe('ផ្លូវ compat ដែលនៅសល់ ៖ ដកចេញ', 
         }
         expect('heldRestore' in PIN_PROMPT_MESSAGES).toBe(false);
         expect(Array.from(ACTION_ALLOWLIST as any).includes('promptHeldRestoreRecovery')).toBe(false);
-        expect(read('ZoeW/src/features/restore.ts')).not.toMatch(/!priorAdded/);
+        for (const name of ['restore', 'restore-merge', 'restore-ledger']) expect(read('ZoeW/src/features/' + name + '.ts')).not.toMatch(/!priorAdded/);
         expect(RESTORE_IN_PROGRESS_CLOSE_TEXT).not.toContain('🛠️');
     });
 
@@ -107,7 +107,7 @@ describe('ផ្លូវ compat ដែលនៅសល់ ៖ ដកចេញ', 
             { site: 'KH1' }, { keyLabel: 'label', blobStore: () => ({ store }) }, { open: JSON.parse, seal: JSON.stringify }, run, status, vi.fn());
         expect(out.statusCode).toBe(503);
         expect(run).not.toHaveBeenCalled(); expect(status).not.toHaveBeenCalled(); expect(store.set).not.toHaveBeenCalled();
-        expect(read('ZoeW/src/features/palm-sign-outbox.ts')).not.toMatch(/RETRY_READY|legacy_journal|legacyBinding/);
+        for (const name of ['palm-sign-outbox', 'palm-sign-rules']) expect(read('ZoeW/src/features/' + name + '.ts')).not.toMatch(/RETRY_READY|legacy_journal|legacyBinding/);
         expect(read('ZoeW/src/features/zto-palm-sign.ts')).not.toMatch(/legacyPhotoBindings|'receipt-status'/);
     });
 

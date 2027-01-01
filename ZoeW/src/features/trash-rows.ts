@@ -1,10 +1,11 @@
 import type { DeletedParcelRow, ParcelBarcode, ParcelRow } from '../domain/parcel';
 import { dataState } from '../core/state';
 import { TRASH_REASON_META } from '../domain/trash-reason';
-import { trashRestoreHalf, trashRowBusy } from './restore';
+import { trashRestoreHalf, trashRowBusy } from './restore-standing';
 import { trashRestoreBlockOf, trashZtoTerminalDecision } from './zto-final-marks';
 import { barcodeEntriesOf, barcodeReturnBasis, barcodeZtoSigned } from '../domain/barcode';
 import type { TrashReason } from '../domain/trash-reason';
+import { roundMoney } from '../core/money';
 
 export interface TrashBucket { total: number; count: number; riel: number }
 
@@ -109,14 +110,14 @@ export function buildTrashSummaryModel(groups: TrashGroup[], query: string, filt
         bucket.total += group.total;
         bucket.count += group.count;
     });
-    deducted.total = Math.round(deducted.total * 100) / 100;
-    kept.total = Math.round(kept.total * 100) / 100;
+    deducted.total = roundMoney(deducted.total);
+    kept.total = roundMoney(kept.total);
     const shown = filter === 'deducted' ? deducted : (filter === 'kept' ? kept : null);
     const scope = query ? 'លទ្ធផលស្វែងរក' : 'ធុងសំរាមទាំងមូល';
     return {
         deducted: { ...deducted, riel: Math.round(deducted.total * dataState.exchangeRateRiel) },
         kept: { ...kept, riel: Math.round(kept.total * dataState.exchangeRateRiel) },
-        grandTotal: shown ? shown.total : Math.round((deducted.total + kept.total) * 100) / 100,
+        grandTotal: shown ? shown.total : roundMoney(deducted.total + kept.total),
         grandCount: shown ? shown.count : deducted.count + kept.count,
         groupCount: shown ? groups.filter((group) => trashGroupInFilter(group, filter)).length : groups.length,
         scopeNote: shown ? TRASH_FILTER_META[filter as keyof typeof TRASH_FILTER_META].note + (query ? ' · ' + scope : '') : scope,
@@ -127,6 +128,7 @@ export function buildTrashSummaryModel(groups: TrashGroup[], query: string, filt
 export function buildTrashRowModel(group: TrashGroup, expandedKeys: ReadonlySet<string>): TrashRowModel {
     const meta = TRASH_REASON_META[group.reason] || TRASH_REASON_META.delete;
     const expanded = expandedKeys.has(group.key);
+    const only = group.items.length === 1 ? group.items[0] : undefined;
     const whenText = [group.scanDate, group.time].filter(Boolean).join(' ') || 'មិនស្គាល់ពេល';
     return {
         key: group.key,
@@ -140,11 +142,11 @@ export function buildTrashRowModel(group: TrashGroup, expandedKeys: ReadonlySet<
         count: group.count,
         total: group.total,
         riel: Math.round(group.total * dataState.exchangeRateRiel),
-        singleId: group.items.length === 1 ? group.items[0].id ?? null : null,
-        singleBlock: group.items.length === 1 ? trashRestoreBlockOf(group.items[0]) : '',
-        singleExplain: group.items.length === 1 ? restoreExplanation(group.items[0]) : '',
-        singleHalf: group.items.length === 1 && trashRestoreHalf(group.items[0]),
-        singleBusy: group.items.length === 1 && trashRowBusy(group.items[0].id),
+        singleId: only?.id ?? null,
+        singleBlock: only ? trashRestoreBlockOf(only) : '',
+        singleExplain: only ? restoreExplanation(only) : '',
+        singleHalf: !!only && trashRestoreHalf(only),
+        singleBusy: !!only && trashRowBusy(only.id),
         expanded,
         groupHalf: group.items.length > 1 && group.items.some(trashRestoreHalf),
         itemCount: group.items.length,
@@ -155,7 +157,7 @@ export function buildTrashRowModel(group: TrashGroup, expandedKeys: ReadonlySet<
                     id: item.id as string,
                     codes: trashItemCodes(item),
                     count: totals.count,
-                    total: Math.round((totals.cod + totals.dod) * 100) / 100,
+                    total: roundMoney(totals.cod + totals.dod),
                     restoreBlock: trashRestoreBlockOf(item),
                     restoreExplain: restoreExplanation(item),
                     restoreHalf: trashRestoreHalf(item),
@@ -203,7 +205,7 @@ export function trashItemTotals(item: ParcelRow | null | undefined) {
         cod += parseFloat(barcode && barcode.cod) || 0;
         dod += parseFloat(barcode && barcode.dod) || 0;
     });
-    return { cod: Math.round(cod * 100) / 100, dod: Math.round(dod * 100) / 100, count: entries.length };
+    return { cod: roundMoney(cod), dod: roundMoney(dod), count: entries.length };
 }
 
 export function trashItemCodes(item: ParcelRow | null | undefined) {

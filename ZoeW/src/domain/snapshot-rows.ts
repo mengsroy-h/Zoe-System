@@ -8,7 +8,7 @@ export function rawSnapshotToItemList(data: unknown, label?: string): SnapshotRe
     const isRecord = (v: unknown): v is SnapshotRecord => !!v && typeof v === 'object' && !Array.isArray(v);
     const records = Array.isArray(data)
         ? data.filter(isRecord)
-        : Object.keys(data).filter((key) => isRecord((data as Record<string, unknown>)[key])).map((key) => { const v = (data as Record<string, SnapshotRecord>)[key]; if (!v.id) v.id = key; return v; });
+        : Object.entries(data).flatMap(([key, v]: [string, unknown]) => { if (!isRecord(v)) return []; if (!v.id) v.id = key; return [v]; });
     const total = Array.isArray(data) ? data.filter((item) => item !== null && item !== undefined).length : Object.keys(data).length;
     if (records.length !== total && window.ZoeErrors) {
         ZoeErrors.capture(new Error('Skipped non-object records in snapshot'), { zone: 'data', context: 'rawSnapshotToItemList ' + (label || ''), skipped: total - records.length });

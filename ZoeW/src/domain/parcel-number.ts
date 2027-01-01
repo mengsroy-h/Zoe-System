@@ -1,3 +1,5 @@
+import { roundMoney } from '../core/money';
+
 export function parseParcelNumber(value: unknown): number {
     return parseFloat(`${value}`);
 }
@@ -9,6 +11,6 @@ export function lookupMoneyOf(value: unknown): number {
     if (text === null || text === undefined || text === '') return 0;
     const plain = typeof text === 'string' ? /^(?:\$\s*)?([0-9]+(?:\.[0-9]+)?)(?:\s*(?:\$|USD))?$/i.exec(text) : null;
     if (typeof text === 'string' ? !plain : typeof text !== 'number') return NaN;
-    const n = Math.round(Number(plain ? plain[1] : text) * 100) / 100;
+    const n = roundMoney(Number(plain ? plain[1] : text));
     return Number.isFinite(n) && n >= 0 ? n + 0 : NaN;
 }

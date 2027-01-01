@@ -19,13 +19,14 @@ import { describe, expect, it } from 'vitest';
 const APP = path.resolve(__dirname, '../../../../ZoeW');
 
 const LOCK: Record<string, string> = {
-    'src/app/behaviors/pull-to-refresh.ts': '8151b2aca1291ba78c08ac4c59b0a0f618b19633989e50994edb084e15148e33',
-    'src/app/behaviors/panel-motion.ts': '80121c464a3da55e509f881aaae960c3e6de8dbb8d370c8875cc75a2f4210bf3',
+    'src/app/behaviors/pull-to-refresh.ts': 'fa85a2cbef30a5e553fb43853fb1a3c72854129fde9e02c37659804156d71550',
+    'src/app/behaviors/panel-motion.ts': '4cb48310dade74966d157a105671dc5afdaf81ed7000ded213dc9bd9d800767a',
     'src/app/behaviors/panels.ts': 'd63700ee43e3ce68f10ab31104b269d97d9db5676807f2a79e93fb231da56271',
-    'src/app/behaviors/chrome-autohide.ts': '2ff24c78120bfe675505d5d16cfc39944e28f3f86b3eee8eb0748e00403ae2cf',
-    'src/app/behaviors/phone-search.ts': 'ab48b1ea572cb857a244ad356c11bcd2e78c7f3d60e0ad4eaa334960c89c68ea',
+    'src/app/behaviors/chrome-autohide.ts': '57452e6c8bad35bc9b62649fc4ac3cbcc2b364051973543c947752b2cbc90372',
+    'src/app/behaviors/phone-search.ts': '6822e495d8ec58e79c35f14dba9dcae642ceb10fd8799480e540aa26fdfd80c2',
     'src/ui/chrome-autohide.ts': '54de996080789c214a5e20725cff58a491557198e04def6f8cd1c7e823960ca9',
-    'src/ui/page-nav.ts': 'cc25e1a946db5e759b2e5666b893324bd7b069e85bc6deb4ed7206072a4cd6e5',
+    'src/ui/page-nav.ts': 'f58313e2a18b3fc88b773316bdf3dcce4c3dc7858b90d63eee962a4f4b574357',
+    'src/ui/drawer-state.ts': '70267086a50d3a53122669b016feb4c007a9ef00686288ce612f0cf584a12d49',
     'src/styles/app.css': '4d51f8cf0287a379d2c48eb0ddb52684cc2c9fde25ab28e98e0a2572aa36128d'
 };
 

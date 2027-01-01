@@ -1,8 +1,8 @@
 ---
 paths:
-  - "ZoeW/src/domain/{pickup,pickup-reset-proof,pickup-cleanup-batch,cleanup,cleanup-types,cleanup-row,cleanup-journal,cleanup-ledger,cleanup-trash-slot,cleanup-collected,cleanup-recovery,cleanup-standing,pickup-heal,trash-purge,clear-claim,restore-claim,restore-markers,snapshot-rows,collected,registry,registry-purge-proof,trash-claim,trash-generation,ledger,barcode,origin-hold,package-count-guard,statistics,time-limits,trash-reason}.ts"
-  - "ZoeW/src/features/{after-history-sync,barcode-ops,restore,trash,clear-history,scan-remove,pickup-reset-flow,origin-probe,session,zto-status,stats-modals,package-count-guard,pickup-self-heal}.ts"
-  - "ZoeW/src/services/{pickup-reset,registry-purge,supabase-batch-rpc,supabase-pickup-reset-rpc,supabase-write-recovery,evidence-retention,trash-generation,zto-shop-sweep,history-write}.ts"
+  - "ZoeW/src/domain/{pickup,pickup-day,pickup-reset-proof,pickup-cleanup-batch,cleanup,cleanup-types,cleanup-row,cleanup-claim,cleanup-finish,cleanup-journal,cleanup-ledger,cleanup-trash-slot,cleanup-collected,cleanup-recovery,cleanup-standing,pickup-heal,trash-purge,clear-claim,restore-claim,restore-markers,snapshot-rows,collected,registry,registry-purge-proof,trash-claim,trash-generation,ledger,barcode,origin-hold,package-count-guard,statistics,time-limits,trash-reason}.ts"
+  - "ZoeW/src/features/{after-history-sync,barcode-ops,close-flow,restore,barcode-remove,restore-claims,restore-standing,trash-reason-text,known-origin,login-session,trash,clear-history,scan-remove,pickup-reset-flow,origin-probe,session,zto-status,zto-signed-sweep,zto-status-queue,zto-status-reset,zto-switches,stats-modals,package-count-guard,pickup-self-heal}.ts"
+  - "ZoeW/src/services/{pickup-reset,zto-verdicts,registry-purge,supabase-batch-rpc,supabase-pickup-reset-rpc,supabase-write-recovery,evidence-retention,trash-generation,zto-shop-sweep,history-write}.ts"
   - "supabase/migrations/**"
   - "firebase-database.rules.json"
   - "tools/audit-tools/{pickup,cleanup,registry,returned,partial,trash}*"
@@ -51,8 +51,9 @@ paths:
 - ⛔ Every close/open goes through `applyBarcodeCloseState(barcode, closed, at)` (never `b.isClosed = x`). `applyBarcodeCloseChange()` and
   the whole-row `toggleCloseStatus()` keep the server's `closedAt` (barcode and parcel) when the server barcode already holds the desired
   state — a stale view never re-stamps and a collected record never moves day. A whole-row reopen marks every barcode open; a whole-row
-  close marks the barcodes that change on the server plus every barcode this device's view marked (`localMarkedKeys`) ⛔ never leave a
-  local mark out of the server marks (`reapplyPickupMarks()` would undo it to the stale previous state) · a barcode both views already
+  close marks the barcodes that change on the server; a key only this device's view marked is proven from fresh history + trash, not from
+  the stale view (`reapplyPickupMarks(…, excludedFromServer)`) · both closes share one protocol, `features/close-flow.ts` (open ➜ mark here ➜ server
+  attempt ➜ settle · late answer · revert) ⛔ never a second copy of it in a caller · a barcode both views already
   hold closed is left alone (a Reset never comes back); `applyBarcodeCloseChange()` follows the same rule for one barcode (both views
   closed with a stamp ➜ no pickup mark · no new stamp in the view), while its collected-mirror reconcile still runs (a Reset never
   touches the mirror) (`tools/audit-tools/zoew/tests/close-restamp-idempotent.test.ts` · `pickup-barcode-identity-test` ៣ឃ · `daily-collected-test` ១៦).
@@ -139,7 +140,7 @@ pickedUpPhones   = count per value        ← derived mirror
   ⛔ never reintroduce delta arithmetic on pickup stats.
 - Barcode key = `barcodeRegistryKey(code)`. The server verdict beats the local view (`reapplyPickupMarks()` writes it and
   removes local marks it excludes). A failed write never rolls memory back — toast and let the next snapshot heal.
-- A rejected close and pickup-intent recovery read history/trash from the server before reconciling pickup marks; unreadable data retains the intent. The fresh server view decides every key of the operation, changed or not (`revertPickupMarks()`) ⛔ never the previous local value: another device may have closed the barcode since (two phones closing and reopening one row offline left the day at 0). Reset stays: a key this operation opened is added back only through `admitPickupKeysClosedAgain()`, live and in recovery (also after a refused reopen); a refused close adds none (`tools/audit-tools/zoew/tests/toggle-two-phones.test.ts` · `collected-mirror-durable.test.ts`).
+- A rejected close and pickup-intent recovery read history/trash from the server before reconciling pickup marks; unreadable data retains the intent. The fresh server view decides every key of the operation, changed or not (`revertPickupMarks()`) ⛔ never the previous local value: another device may have closed the barcode since (two phones closing and reopening one row offline left the day at 0). Reset stays: a key this operation opened is added back only through `admitPickupKeysClosedAgain()`, live and in recovery (also after a refused reopen); a refused close adds none (`tools/audit-tools/zoew/tests/toggle-two-phones-firebase.test.ts` · `toggle-two-phones-supabase.test.ts` · `collected-mirror-durable.test.ts`).
 - A phone cut in the middle must not leave «យករួច» wrong until it returns: every open phone compares the day with the rows and the bin once a minute
   (`findPickupMismatches()`, views only; not walked again while no view changed since a clean look) and repairs a difference that has stood `PICKUP_HEAL_CONFIRM_MS` (`healPickupMismatches()` ➜ `settlePickupCopies()`: the day is captured first, the rows are
   read on the server, the write compares `pickupRevision`, the collected mirror follows). A closed barcode whose money counts gets its key on a day never Reset; on a Reset day only its own receipt of

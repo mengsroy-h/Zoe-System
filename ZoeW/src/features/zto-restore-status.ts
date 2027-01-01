@@ -3,12 +3,12 @@ import { getServerNow } from '../core/clock';
 import { liveShopScope } from '../core/shop-scope';
 import { trashGenerationOf } from '../domain/trash-generation';
 import { barcodeEntriesOf, barcodeReturnBasis } from '../domain/barcode';
-import { pickupBarcodeKey } from '../domain/pickup';
+import { pickupBarcodeKey } from '../domain/pickup-marks';
 import { dbOp, fetchWithTimeout } from '../services/network';
 import { resolveNativeApiUrl } from '../platform/native';
 import { txReadServerValue, txRestUrl } from '../services/tx-outcome';
-import { addZtoIdentityHeader, buildLookupRequestHeaders } from './lookup-api';
-import { getZtoPickupVerdict, setZtoPickupVerdict, ztoVerdictCandidate } from './zto-status';
+import { addZtoIdentityHeader, buildLookupRequestHeaders } from '../services/lookup-request';
+import { getZtoPickupVerdict, setZtoPickupVerdict, ztoVerdictCandidate } from '../services/zto-verdicts';
 import { ztoReturnedEvidence } from './zto-final-marks';
 import { getLookupApiConfig, getZtoTrashMode } from '../services/lookup-mode';
 import type { BackendDatabase, BackendSdk } from '../services/backend-types';
@@ -29,7 +29,8 @@ function runtimeRestoreTerminal(item: DeletedParcelRow | null | undefined): bool
     return barcodeEntriesOf(item?.barcodes).some(({ barcode }) => {
         const basis = Math.max(barcodeReturnBasis(barcode, item?.createdAt), Number(item?.restoredAt) || 0);
         const verdict = getZtoPickupVerdict(barcode.code, ztoVerdictCandidate(item, barcode));
-        if (verdict?.closed === true && (!(verdict.signedAt > 0) || verdict.signedAt >= basis)) return true;
+        const signedAt = Number(verdict?.signedAt) || 0;
+        if (verdict?.closed === true && (!(signedAt > 0) || signedAt >= basis)) return true;
         const returned = ztoReturnedEvidence.get(pickupBarcodeKey(barcode.code));
         return returned?.kind === 'returned' && returned.at >= basis
             && returned.at > Math.max(Number(barcode.ztoSentOutAt) || 0, Number(barcode.ztoMisplacedAt) || 0);

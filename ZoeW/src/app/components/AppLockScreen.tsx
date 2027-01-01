@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { firebaseState, securityState } from '../../core/state';
 import { sessionVerificationRequired } from '../../core/session-verification';
 import { viewState } from '../../core/view-state';
-import { focusAppLockPin } from '../../features/app-lock';
+import { focusAppLockPin } from '../../features/app-lock-screen';
 import { onAct } from '../actions';
 import { useStoreValue } from '../hooks/useStore';
 import { refTo } from '../refs';

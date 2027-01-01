@@ -1,7 +1,8 @@
 import { commitNow, elementOf, setFieldValue, showToast, videoElement as videoRef, warmZtoLookupProxyNow } from '../core/app-calls';
 import { viewState } from '../core/view-state';
 import { scanState, uiState } from '../core/state';
-import { LIVE_SCAN_BACKOFF, LIVE_SCAN_MAX_INTERVAL_MS, LIVE_SCAN_MIN_INTERVAL_MS, confirmLiveScan, nativeScanResults, pickScanCode, processScannedCode, scheduleScanFrame, startZxingVideoScan, takeFreshVideoFrame } from './scan-engine';
+import { LIVE_SCAN_BACKOFF, LIVE_SCAN_MAX_INTERVAL_MS, LIVE_SCAN_MIN_INTERVAL_MS, confirmLiveScan, processScannedCode, scheduleScanFrame, startZxingVideoScan, takeFreshVideoFrame } from './scan-engine';
+import { nativeScanResults, pickScanCode } from './scan-formats';
 import { onScanVideoPause, showCameraClosedBox, stopCurrentStream } from './camera-stream';
 import { endAppLockExcuse, noteAppLockExcuse } from './app-lock-state';
 import type { ScanDetector, ScanVideoTrack } from '../core/state';

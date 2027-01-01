@@ -177,7 +177,7 @@ const MUTATIONS = [
     },
     {
         name: 'ការសរសេរ ledger ធ្លាក់ តែសតិមិនដកវិញ (អេក្រង់បង្ហាញលុយដែល server គ្មាន)',
-        from: 'recordRef.codDollar = Math.round((ledgerNumber(recordRef.codDollar) - applied.cod) * 100) / 100;',
+        from: 'recordRef.codDollar = roundMoney(ledgerNumber(recordRef.codDollar) - applied.cod);',
         to: 'recordRef.codDollar = ledgerNumber(recordRef.codDollar);'
     }
 ];
@@ -440,7 +440,7 @@ if (PART.k === 1) {
     if (!acorn) {
         ok(false, '⛔ ការត្រួតពិនិត្យ zone ត្រូវការ acorn — វាស់មិនបាន ≠ ត្រឹមត្រូវ', 'npm i acorn');
     } else {
-        const MONEY_FNS = new Set(['armLateCommit', 'claimAndCleanupItem', 'commitDailyRevenueDelta',
+        const MONEY_FNS = new Set(['armLateCommit', 'claimAndCleanupItem', 'noteCleanupSessionSwitch', 'returnUnsavedCleanup', 'settleCleanupMoney', 'commitDailyRevenueDelta',
             'commitMonthlyRevenueDelta', 'alignMonthlyLedgerToDaily', 'executeRestoreItem', 'showRestoreResult',
             'restoreRefusalShown', 'resyncAfterFailedRestore', 'removeSingleBarcode',
             'admitRemoval', 'noteRemoveSessionSwitch', 'returnUnsavedRemoval', 'armLateRemoval',

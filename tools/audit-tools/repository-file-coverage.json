@@ -1597,6 +1597,39 @@
     "tools/audit-tools/zoew/scripts/history-window-check.mjs": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/scripts/split-equivalence.mjs": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/scripts/split-trace.mjs": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/scripts/split-trace-cases/cleanup-claim.mjs": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/scripts/split-trace-cases/close-barcode.mjs": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/scripts/split-trace-cases/close-row.mjs": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/scripts/split-trace-cases/auto-lookup.mjs": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/scripts/split-trace-cases/palm-list-pages.mjs": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/scripts/split-trace-cases/zto-status-sweep.mjs": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/scripts/split-trace-worlds/close.mjs": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/scripts/split-trace-cases/import-scan-queue.mjs": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/scripts/split-trace-cases/import-zto-rows.mjs": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/scripts/theme-check.mjs": {
       "policy": "zoew-self-verification"
     },
@@ -1654,11 +1687,23 @@
     "ZoeW/src/app/behaviors/ios-viewport.ts": {
       "policy": "zoew-react-ui"
     },
+    "ZoeW/src/app/behaviors/keyboard-memory.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/app/behaviors/keyboard-view.ts": {
+      "policy": "zoew-app"
+    },
     "ZoeW/src/app/behaviors/modal-focus-trap.ts": {
       "policy": "zoew-react-ui"
     },
+    "ZoeW/src/app/behaviors/modal-glide.ts": {
+      "policy": "zoew-app"
+    },
     "ZoeW/src/app/behaviors/modal-keyboard.ts": {
       "policy": "zoew-react-ui"
+    },
+    "ZoeW/src/app/behaviors/page-field-raise.ts": {
+      "policy": "zoew-app"
     },
     "ZoeW/src/app/behaviors/panel-motion.ts": {
       "policy": "zoew-react-ui"
@@ -2107,6 +2152,9 @@
     "ZoeW/src/domain/phone-match.ts": {
       "policy": "zoew-app"
     },
+    "ZoeW/src/domain/pickup-day.ts": {
+      "policy": "zoew-app"
+    },
     "ZoeW/src/domain/pickup-reset-proof.ts": {
       "policy": "zoew-app"
     },
@@ -2155,10 +2203,19 @@
     "ZoeW/src/features/apk-update.ts": {
       "policy": "zoew-app"
     },
+    "ZoeW/src/features/app-lock-screen.ts": {
+      "policy": "zoew-app"
+    },
     "ZoeW/src/features/app-lock.ts": {
       "policy": "zoew-app"
     },
     "ZoeW/src/features/auth.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/features/auto-lookup-state.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/features/lookup-answer-text.ts": {
       "policy": "zoew-app"
     },
     "ZoeW/src/features/auto-lookup.ts": {
@@ -2170,13 +2227,28 @@
     "ZoeW/src/features/barcode-origin.ts": {
       "policy": "zoew-app"
     },
+    "ZoeW/src/features/barcode-remove.ts": {
+      "policy": "zoew-app"
+    },
     "ZoeW/src/features/batch-scan.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/features/biometric-state.ts": {
       "policy": "zoew-app"
     },
     "ZoeW/src/features/biometric.ts": {
       "policy": "zoew-app"
     },
     "ZoeW/src/features/clear-history.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/features/close-flow.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/features/code128.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/features/config-form.ts": {
       "policy": "zoew-app"
     },
     "ZoeW/src/features/config-qr.ts": {
@@ -2186,6 +2258,12 @@
       "policy": "zoew-app"
     },
     "ZoeW/src/features/customer-table-prefetch.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/features/customer-table-rows.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/features/customer-table-timing.ts": {
       "policy": "zoew-app"
     },
     "ZoeW/src/features/customer-table.ts": {
@@ -2215,6 +2293,15 @@
     "ZoeW/src/features/health-license-status.ts": {
       "policy": "zoew-app"
     },
+    "ZoeW/src/features/health-live-rows.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/features/health-zto-text.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/features/known-origin.ts": {
+      "policy": "zoew-app"
+    },
     "ZoeW/src/features/license.ts": {
       "policy": "zoew-app"
     },
@@ -2227,6 +2314,9 @@
     "ZoeW/src/features/login-memory.ts": {
       "policy": "zoew-app"
     },
+    "ZoeW/src/features/login-session.ts": {
+      "policy": "zoew-app"
+    },
     "ZoeW/src/features/lookup-api.ts": {
       "policy": "zoew-app"
     },
@@ -2236,6 +2326,9 @@
     "ZoeW/src/features/lookup-cooldown.ts": {
       "policy": "zoew-app"
     },
+    "ZoeW/src/features/lookup-store.ts": {
+      "policy": "zoew-app"
+    },
     "ZoeW/src/features/monthly-report.ts": {
       "policy": "zoew-app"
     },
@@ -2243,6 +2336,24 @@
       "policy": "zoew-app"
     },
     "ZoeW/src/features/notifications.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/features/palm-sign-context.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/features/palm-sign-queue-view.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/features/palm-sign-runner.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/features/palm-sign-steps.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/features/pending-invite.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/features/phone-view-text.ts": {
       "policy": "zoew-app"
     },
     "ZoeW/src/features/phone-view.ts": {
@@ -2266,6 +2377,12 @@
     "ZoeW/src/features/pickup-reset-flow.ts": {
       "policy": "zoew-app"
     },
+    "ZoeW/src/features/pin-flow.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/features/pin-unlock.ts": {
+      "policy": "zoew-app"
+    },
     "ZoeW/src/features/pin.ts": {
       "policy": "zoew-app"
     },
@@ -2273,6 +2390,12 @@
       "policy": "zoew-app"
     },
     "ZoeW/src/features/queued-sign-photo.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/features/restore-claims.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/features/restore-standing.ts": {
       "policy": "zoew-app"
     },
     "ZoeW/src/features/restore.ts": {
@@ -2287,7 +2410,13 @@
     "ZoeW/src/features/scan-queue.ts": {
       "policy": "zoew-app"
     },
+    "ZoeW/src/features/scan-queue-import.ts": {
+      "policy": "zoew-app"
+    },
     "ZoeW/src/features/scan-remove.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/features/scan-shared.ts": {
       "policy": "zoew-app"
     },
     "ZoeW/src/features/session.ts": {
@@ -2299,6 +2428,9 @@
     "ZoeW/src/features/sheet-import.ts": {
       "policy": "zoew-app"
     },
+    "ZoeW/src/features/shop-bound-ui.ts": {
+      "policy": "zoew-app"
+    },
     "ZoeW/src/features/shop-device.ts": {
       "policy": "zoew-app"
     },
@@ -2308,16 +2440,43 @@
     "ZoeW/src/features/stats-modals.ts": {
       "policy": "zoew-app"
     },
+    "ZoeW/src/features/trash-reason-text.ts": {
+      "policy": "zoew-app"
+    },
     "ZoeW/src/features/trash.ts": {
       "policy": "zoew-app"
     },
     "ZoeW/src/features/zto-final-marks.ts": {
       "policy": "zoew-app"
     },
+    "ZoeW/src/features/zto-list-fetch.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/features/zto-list-import.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/features/zto-import-preview.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/features/zto-import-rows.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/features/zto-import-text.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/features/zto-list-model.ts": {
+      "policy": "zoew-app"
+    },
     "ZoeW/src/features/zto-list-sync.ts": {
       "policy": "zoew-app"
     },
     "ZoeW/src/features/zto-palm-login.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/features/zto-palm-pull.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/features/zto-palm-session.ts": {
       "policy": "zoew-app"
     },
     "ZoeW/src/features/zto-palm-sign.ts": {
@@ -2330,6 +2489,21 @@
       "policy": "zoew-app"
     },
     "ZoeW/src/features/zto-signed-hold.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/features/zto-signed-sweep.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/features/zto-status-queue.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/features/zto-returned-standing.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/features/zto-status-work.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/features/zto-status-reset.ts": {
       "policy": "zoew-app"
     },
     "ZoeW/src/features/zto-status.ts": {
@@ -2420,6 +2594,9 @@
       "policy": "zoew-app"
     },
     "ZoeW/src/services/lookup-mode.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/services/lookup-request.ts": {
       "policy": "zoew-app"
     },
     "ZoeW/src/services/native-write-recovery.ts": {
@@ -2582,6 +2759,9 @@
       "policy": "zoew-app"
     },
     "ZoeW/src/ui/chrome-autohide.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/ui/drawer-state.ts": {
       "policy": "zoew-app"
     },
     "ZoeW/src/ui/entry-list.ts": {
@@ -2830,7 +3010,19 @@
     "tools/audit-tools/zoew/tests/restore-outcome-told.test.ts": {
       "policy": "zoew-self-verification"
     },
-    "tools/audit-tools/zoew/tests/toggle-two-phones.test.ts": {
+    "tools/audit-tools/zoew/tests/split-equivalence.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/split-trace.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/spy-targets.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/toggle-two-phones-firebase.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/toggle-two-phones-supabase.test.ts": {
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/landed-receipts.test.ts": {
@@ -3115,10 +3307,16 @@
     "tools/audit-tools/zoew/tests/helpers/cleanup-server-read.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/helpers/memory-server.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/helpers/leftover-timers.ts": {
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/helpers/old-server-pair.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/helpers/zto-final-mark-timer.ts": {
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/helpers/zto-world.ts": {
@@ -3335,6 +3533,24 @@
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/shop-answers-shown.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/random-shop-days-firebase.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/random-shop-days-supabase.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/helpers/random-day-plans.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/cleanup-journal-ends-remove-picked-firebase.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/cleanup-journal-ends-remove-picked-supabase.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/money-lives-supabase-3.test.ts": {
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/random-shop-days.test.ts": {
@@ -4352,6 +4568,9 @@
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/zto-final-mark-session.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/zto-final-mark-timer.test.ts": {
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/zto-final-marks.test.tsx": {
@@ -6746,6 +6965,9 @@
     "ZoeW/src/app/behaviors/android-web-keyboard.ts": {
       "policy": "zoew-react-ui"
     },
+    "ZoeW/src/app/behaviors/glide-curve.ts": {
+      "policy": "zoew-app"
+    },
     "tools/audit-tools/zoew/tests/android-web-keyboard.test.tsx": {
       "policy": "zoew-self-verification"
     },
@@ -6959,6 +7181,12 @@
     "supabase/migrations/20261231120000_zoe_barcode_evidence_lock.sql": {
       "policy": "supabase-db"
     },
+    "supabase/migrations/20270101073000_zoe_eval_lookup_perf.sql": {
+      "policy": "supabase-db"
+    },
+    "supabase/migrations/20270101073100_zoe_purge_check_once.sql": {
+      "policy": "supabase-db"
+    },
     "supabase/pending-production-sql/20261115020214_zoe_pickup_reset_receipt_retention.sql": {
       "policy": "supabase-db"
     },
@@ -6989,6 +7217,9 @@
     "tools/audit-tools/zoew/tests/supabase-rule-nodes.pg.test.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/supabase-purge-check-once.pg.test.ts": {
+      "policy": "zoew-self-verification"
+    },
     "ZoeW/src/core/terms.ts": {
       "policy": "zoew-app"
     },
@@ -7011,6 +7242,9 @@
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/shard-sequencer.mjs": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/slow-seconds.json": {
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/shard-sequencer.test.ts": {
@@ -7118,6 +7352,12 @@
     "ZoeW/src/services/supabase-write-queue.ts": {
       "policy": "zoew-supabase-adapter"
     },
+    "ZoeW/src/domain/cleanup-finish.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/domain/cleanup-claim.ts": {
+      "policy": "zoew-app"
+    },
     "ZoeW/src/domain/cleanup-collected.ts": {
       "policy": "zoew-app"
     },
@@ -7193,6 +7433,9 @@
     "ZoeW/src/services/supabase-wire.ts": {
       "policy": "zoew-app"
     },
+    "ZoeW/src/services/zto-verdicts.ts": {
+      "policy": "zoew-app"
+    },
     "tools/audit-tools/zoew/tests/supabase-wire.test.ts": {
       "policy": "zoew-self-verification"
     },
@@ -7208,6 +7451,12 @@
     "ZoeW/src/core/money-outcome.ts": {
       "policy": "zoew-app"
     },
+    "ZoeW/src/core/money.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/core/zto-types.ts": {
+      "policy": "zoew-app"
+    },
     "ZoeW/src/features/money-messages.ts": {
       "policy": "zoew-app"
     },
@@ -7215,6 +7464,27 @@
       "policy": "zoew-app"
     },
     "ZoeW/src/features/cleanup-resume.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/features/palm-sign-rules.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/features/restore-ledger.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/features/restore-merge.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/features/sheet-import-config.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/features/sheet-import-write.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/features/zto-switches.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/features/zto-sync-bar.ts": {
       "policy": "zoew-app"
     },
     "tools/audit-tools/zoew/tests/money-messages.test.ts": {
@@ -7226,10 +7496,64 @@
     "ZoeW/src/domain/cleanup-standing.ts": {
       "policy": "zoew-app"
     },
+    "ZoeW/src/domain/pickup-journal.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/domain/pickup-marks.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/domain/pickup-plan.ts": {
+      "policy": "zoew-app"
+    },
     "tools/audit-tools/zoew/tests/close-journal-ends.test.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/money-rounding-policy.test.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/pickup-heal-idle.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/scripts/scale-bench.mjs": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/money-check-causes.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/package-count-notes.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/row-shape-boundaries.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/cleanup-slot-standing.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/cleanup-claim-changes.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/cleanup-collected-holds.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/cleanup-resume-guards.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/ledger-correction-outcomes.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/pickup-heal-rules.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/pickup-journal-limits.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/registry-release-outcomes.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/stale-claim-sweeps.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/trash-claim-recovery.test.ts": {
       "policy": "zoew-self-verification"
     }
   }

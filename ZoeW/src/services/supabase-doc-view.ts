@@ -6,9 +6,15 @@ import type { PendingWrite, SbNode, SbOp, SbTree, SupabaseHooks, SupabaseReferen
 import type { createServerClock } from './supabase-server-clock';
 
 type SnapshotCallback = (snapshot: BackendSnapshot) => void;
-type Listener = { ref: SnapshotReference; path: string[]; range: SbRange | null; cb: SnapshotCallback; errCb?: (error: Error) => void; fired: boolean; last: SbNode; cancelled: boolean };
-type InfoListener = { ref: SnapshotReference; path: string[]; cb: SnapshotCallback; errCb?: (error: Error) => void; kind: 'connected' | 'offset'; fired: boolean; last: string | null };
+type Listener = { ref: SnapshotReference; path: string[]; range: SbRange | null; cb: SnapshotCallback; errCb?: ((error: Error) => void) | undefined; fired: boolean; last: SbNode; cancelled: boolean };
+type InfoListener = { ref: SnapshotReference; path: string[]; cb: SnapshotCallback; errCb?: ((error: Error) => void) | undefined; kind: 'connected' | 'offset'; fired: boolean; last: string | null };
 type ClockView = Pick<ReturnType<typeof createServerClock>, 'offsetKnown' | 'serverOffset' | 'serverClockSample' | 'serverClockSampleVersion'>;
+
+function docAt(getDoc: GetDoc, path: string[]): SbNode {
+    const [root = '', key = ''] = path;
+    if (path.length === 1) return getDoc(root, null);
+    return getAt(getDoc(root, key), path.slice(2));
+}
 
 export function createDocView(live: LiveState, pending: PendingWrite[], hooks: SupabaseHooks, clock: ClockView, requestSync: () => void) {
     const { offsetKnown, serverOffset, serverClockSample, serverClockSampleVersion } = clock;
@@ -27,7 +33,7 @@ export function createDocView(live: LiveState, pending: PendingWrite[], hooks: S
 
     const markAllDirty = () => { live.dirtyAll = true; dirtyRoots.clear(); };
 
-    const markOpsDirty = (ops: SbOp[]) => { for (const op of ops) markDirty(op.p[0]); };
+    const markOpsDirty = (ops: SbOp[]) => { for (const [root = ''] of ops.map((op) => op.p)) markDirty(root); };
 
     const clearServerView = () => { server.clear(); markAllDirty(); };
 
@@ -73,21 +79,17 @@ export function createDocView(live: LiveState, pending: PendingWrite[], hooks: S
         if (!path.length) {
             const out = Object.create(null);
             const roots = new Set(server.keys());
-            for (const w of pending) if (w.overlay && w.scope === live.authScope && w.topic === live.tenantTopic) for (const op of w.ops) roots.add(op.p[0]);
+            for (const w of pending) if (w.overlay && w.scope === live.authScope && w.topic === live.tenantTopic) for (const [root = ''] of w.ops.map((op) => op.p)) roots.add(root);
             roots.forEach((root) => {
                 const v = getDoc(root, null);
                 if (v !== null) out[root] = v;
             });
             return Object.keys(out).length ? out : null;
         }
-        if (path.length === 1) return getDoc(path[0], null);
-        return getAt(getDoc(path[0], path[1]), path.slice(2));
+        return docAt(getDoc, path);
     };
 
-    const serverValueAt = (path: string[]) => {
-        if (path.length === 1) return serverDoc(path[0], null);
-        return getAt(serverDoc(path[0], path[1]), path.slice(2));
-    };
+    const serverValueAt = (path: string[]) => docAt(serverDoc, path);
 
     const putDocIn = (target: Map<string, DocMap>, root: string, key: string, value: SbNode, seq: number) => {
         let docs = target.get(root);
@@ -126,7 +128,8 @@ export function createDocView(live: LiveState, pending: PendingWrite[], hooks: S
         dirtyRoots.clear();
         let getDoc: GetDoc | null = null;
         listeners.forEach((l) => {
-            if (!all && l.fired && !(l.path.length ? roots.has(l.path[0]) : roots.size > 0)) return;
+            const [root] = l.path;
+            if (!all && l.fired && !(root !== undefined ? roots.has(root) : roots.size > 0)) return;
             if (!getDoc) getDoc = effectiveDocs();
             fireListener(l, getDoc);
         });

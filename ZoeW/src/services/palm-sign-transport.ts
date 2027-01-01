@@ -1,11 +1,11 @@
 import { shopScope } from '../core/shop-scope';
 import { dataState, firebaseState, securityState } from '../core/state';
 import { barcodeSignIdentity } from '../domain/barcode';
-import { addZtoIdentityHeader, buildLookupRequestHeaders } from '../features/lookup-api';
+import { addZtoIdentityHeader, buildLookupRequestHeaders } from './lookup-request';
 import { applyBarcodeCloseChange } from '../features/barcode-ops';
 import { deviceCloserKey } from '../features/device-info';
-import { setZtoPickupVerdict, ztoSignedTimeMillis } from '../features/zto-status';
-import { ZTO_BRANCH_UNSET_TEXT, palmRefreshHeld, ztoBranchUnsetReason } from '../features/zto-palm-login';
+import { setZtoPickupVerdict, ztoSignedTimeMillis } from './zto-verdicts';
+import { ZTO_BRANCH_UNSET_TEXT, palmRefreshHeld, ztoBranchUnsetReason } from '../features/zto-palm-session';
 import { resolveNativeApiUrl, ztoIdentityTargetTrusted } from '../platform/native';
 import { decryptLookupSecret } from './crypto';
 import type { LookupConfig, LookupReply, MaybeLookupConfig } from './lookup-types';
@@ -106,7 +106,7 @@ export function endpoint(cfg: LookupConfig, action: string) {
     return target.href;
 }
 
-type PalmSignRequest = { barcode: string; stage: string; confirmationToken?: string; [key: string]: unknown };
+type PalmSignRequest = { barcode: string; stage: string; confirmationToken?: string | undefined; [key: string]: unknown };
 type PalmSignWarning = { code?: unknown; uncertain?: unknown; barcode?: unknown; stage?: unknown; message?: unknown; confirmationToken?: unknown };
 type PalmSignReply = { res: { status: number }; body?: PalmSignWarning | null };
 type PalmPhotoProof = { protocol?: unknown; verified?: unknown; barcode?: unknown; requestId?: unknown; originalSHA256?: unknown };

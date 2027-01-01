@@ -1,39 +1,40 @@
-import { createStore } from '../core/store';
 import { firebaseState } from '../core/state';
-import { captureClockOperation, getServerNow } from '../core/clock';
+import { captureClockOperation } from '../core/clock';
 import { elapsedSince } from '../core/elapsed';
 import { sessionUserActionAllowed } from '../core/session-verification';
-import { shopScope, sameShop } from '../core/shop-scope';
-import { STORAGE_FULL_TEXT, appLocalStore, safeStoreGet, safeStoreSet } from '../core/storage';
+import { sameShop, shopScope } from '../core/shop-scope';
+import { appLocalStore, safeStoreGet, safeStoreSet, STORAGE_FULL_TEXT } from '../core/storage';
 import { SCAN_QUEUE_KEY } from '../core/storage-keys';
 import { latinDigits, normalizeStoredPhone } from '../core/text';
-import { getZoneDateKey } from '../core/timezone';
-import { generateUniqueId } from '../domain/barcode';
-import { claimBarcodeInRegistry, isBarcodeAlreadyUsed, releaseLateBarcodeClaim } from '../domain/registry';
+import { isBarcodeAlreadyUsed } from '../domain/registry';
 import { attemptAutoLookup } from './auto-lookup';
-import { originText, saveBarcodeOrigins } from './barcode-origin';
-import { noteKnownOrigins } from './origin-probe';
-import { currentScanSource, sheetLookupConnected, ZTO_NOT_ANSWERED_TEXT, type DataSource } from './data-source';
-import { isPinFlowPending } from './config';
+import { originText } from '../domain/origin-hold';
+import { saveBarcodeOrigins } from './barcode-origin';
+import { currentScanSource, sheetLookupConnected, ZTO_NOT_ANSWERED_TEXT } from './data-source';
 import { requestPinBeforeConfig } from './pin';
-import { SCAN_COMMIT_NOT_STARTED, addOrUpdateEntry, triggerScanAction } from './scan-action';
+import { addOrUpdateEntry, triggerScanAction } from './scan-action';
 import { playBeep } from '../services/history-write';
-import { armLateWrite, withTimeout } from '../services/network';
-import { finishPendingScan, notePendingScan, pendingScanIsCurrent, preparePendingScan, releasePendingScan, releasePendingScanAfter, retainedPendingScans, sameScanIsLive, scanEvidenceRefusalText, warnPendingScans, type PendingScanHandle } from '../services/scan-pending';
-import { cancelScanOperation, commitScanBatchOnServer, scanCommitItem } from '../services/scan-operation';
+import { finishPendingScan, retainedPendingScans, sameScanIsLive, type PendingScanHandle } from '../services/scan-pending';
 import { writeLocked } from '../services/write-lock';
 import { refreshCurrentHistoryView } from '../ui/history-refresh';
 import { askInApp } from '../ui/ask';
 import { closeModal, openModalHelper } from '../ui/modal';
 import { showToast } from '../ui/toast';
-import { getLookupApiConfig } from '../services/lookup-mode';
-import type { BackendDatabase, BackendScanCommitItem, BackendScanCommitResult } from '../services/backend-types';
-import { SCAN_MONEY_MAX, lookupMoneyOf } from '../domain/parcel-number';
+import { lookupMoneyOf, SCAN_MONEY_MAX } from '../domain/parcel-number';
 import { quietFailure, quietly } from '../core/quiet';
-import { failureOf, must } from '../core/check';
+import { noteKnownOrigins } from './known-origin';
+import { isPinFlowPending } from './pin-flow';
+import { SCAN_COMMIT_NOT_STARTED, SCAN_QUEUE_MODE, scanQueueActive, scanQueueState, scanVerdictAt } from './scan-shared';
+import { commitQueueInBatches, importQueueInLanes, SCAN_QUEUE_IMPORT_CONCURRENCY, SCAN_QUEUE_UNSAVED_NOTE, scanQueueImportSummary, showQueueProgress, takeBackUnsavedRows } from './scan-queue-import';
+import type { BackendScanCommitResult } from '../services/backend-types';
+import type { QueueEntry, ScanQueueRun } from './scan-queue-import';
+import type { ScanQueueRow } from './scan-shared';
+
+export { SCAN_QUEUE_COMMIT_CHUNK, SCAN_QUEUE_IMPORT_CONCURRENCY, SCAN_QUEUE_ROW_TIMEOUT_MS } from './scan-queue-import';
+export { SCAN_QUEUE_MODE, scanQueueActive, scanQueueState } from './scan-shared';
+export type { ScanQueueRow, ScanQueueRowState } from './scan-shared';
 
 type SavedQueue = { shop: string; uid: string; codes: unknown[] };
-type EvidenceRefusal = { code?: unknown; reason?: unknown };
 
 export const SCAN_QUEUE_MAX = 300;
 
@@ -41,43 +42,12 @@ export const SCAN_QUEUE_IMPORT_MAX = 200;
 
 export const SCAN_QUEUE_LOOKUP_CONCURRENCY = 2;
 
-export const SCAN_QUEUE_IMPORT_CONCURRENCY = 4;
-
-export const SCAN_QUEUE_COMMIT_CHUNK = 8;
-
-export const SCAN_QUEUE_ROW_TIMEOUT_MS = 15000;
-
 export const SCAN_QUEUE_RETRY_STEPS_MS = [7000, 20000, 45000];
 
 export const SCAN_QUEUE_OFFLINE_RECHECK_MS = 3000;
 export const SCAN_QUEUE_BUSY_RETRY_MS = 1000;
 
-export const SCAN_QUEUE_MODE = 'queue-import';
-const SCAN_QUEUE_UNSAVED_NOTE = '⚠️ បញ្ចូលមិនបាន — សូមចុច «បញ្ចូល» ម្ដងទៀត';
-
 export const SCAN_QUEUE_OWNERS_MAX = 8;
-
-export type ScanQueueRowState = 'wait' | 'looking' | 'found' | 'missing' | 'retry' | 'failed' | 'locked' | 'saving';
-
-export interface ScanQueueRow {
-    code: string;
-    state: ScanQueueRowState;
-    phone: string;
-    cod: number;
-    dod: number;
-    from: string;
-    note: string;
-}
-
-interface QueueEntry extends ScanQueueRow {
-    key: string;
-    operation?: string;
-    freed?: boolean;
-    src?: DataSource;
-    tries: number;
-    retryMark: number;
-    retryGap: number;
-}
 
 interface QueueOwner {
     db: unknown;
@@ -85,13 +55,6 @@ interface QueueOwner {
     shop: string;
     uid: string;
 }
-
-export const scanQueueState = createStore('scanQueue', {
-    rows: [] as ScanQueueRow[],
-    importing: false,
-    progress: '',
-    locked: false
-});
 
 let entries: QueueEntry[] = [];
 let savedKeys = new Set<string>();
@@ -111,11 +74,6 @@ function ownerIsLive(o: QueueOwner | null) {
     if (!o) return false;
     const now = liveOwner();
     return o.db === now.db && o.auth === now.auth && o.shop === now.shop && o.uid === now.uid;
-}
-
-export function scanQueueActive() {
-    const cfg = getLookupApiConfig();
-    return !!(cfg && cfg.enabled && cfg.url);
 }
 
 function rowView(queuedRow: QueueEntry): ScanQueueRow {
@@ -308,7 +266,7 @@ function scheduleScanQueueRetry(queuedRow: QueueEntry, note: string, busy = fals
     }
     queuedRow.state = 'retry';
     queuedRow.retryMark = Date.now();
-    queuedRow.retryGap = busy ? SCAN_QUEUE_BUSY_RETRY_MS : SCAN_QUEUE_RETRY_STEPS_MS[queuedRow.tries - 1];
+    queuedRow.retryGap = busy ? SCAN_QUEUE_BUSY_RETRY_MS : SCAN_QUEUE_RETRY_STEPS_MS[queuedRow.tries - 1] ?? SCAN_QUEUE_BUSY_RETRY_MS;
 }
 
 function askPinOnce() {
@@ -355,7 +313,7 @@ export function settleLateScanAnswer(handles: PendingScanHandle[], answer: Backe
     let returned = 0;
     let taken = 0;
     handles.forEach((handle, i) => {
-        const status = answer ? answer.results[i].status : 'failed';
+        const status = answer ? scanVerdictAt(answer, i).status : 'failed';
         if (status !== 'taken' && status !== 'bad_request' && !SCAN_COMMIT_NOT_STARTED.has(status)) return;
         if (!finishPendingScan(handle, 'compensated-and-release-confirmed')) return;
         if (status === 'taken') { taken++; return; }
@@ -384,7 +342,7 @@ function runScanQueueLookup(queuedRow: QueueEntry) {
     let moneyIssue = '';
     const live = () => owner === runOwner && ownerIsLive(runOwner) && entries.indexOf(queuedRow) !== -1 && queuedRow.state === 'looking';
     const sink = {
-        status(kind: string, text: string) { if (live()) queuedRow.note = text; },
+        status(_kind: string, text: string) { if (live()) queuedRow.note = text; },
         miss(text: string) {
             if (!live()) return;
             outcome = 'miss';
@@ -541,25 +499,61 @@ function rowsToImport() {
     return entries.filter((e) => e.state === 'found').slice(0, SCAN_QUEUE_IMPORT_MAX);
 }
 
+function lookAgainAfterSourceChange() {
+    const source = currentScanSource();
+    const stale = entries.filter((e) => e.state === 'found' && e.src !== source);
+    if (!stale.length) return 0;
+    stale.forEach((e) => { e.state = 'wait'; e.note = ''; e.tries = 0; });
+    publishScanQueue();
+    pumpScanQueueLookups();
+    showToast(scanQueueActive()
+        ? `🔄 ការភ្ជាប់ Lookup បានប្តូរ — កំពុងរក ${stale.length} កញ្ចប់ម្តងទៀតពី ${source === 'zto' ? 'ZTO' : sheetLookupConnected() ? 'Sheet' : 'Lookup ថ្មី'} មុនបញ្ចូល`
+        : `⚠️ ការភ្ជាប់ Lookup បានប្តូរ — ${stale.length} កញ្ចប់មិនទាន់បញ្ចូលទេ ៖ សូមបើក «API ស្វែងរកអតិថិជន» ដើម្បីរកម្តងទៀត`);
+    return stale.length;
+}
+
+function startQueueRun(queue: QueueEntry[], existing: number): ScanQueueRun {
+    const token = {};
+    importRun = token;
+    const runOwner = owner;
+    const { db, authGeneration, fb } = firebaseState;
+    const sessionLive = () => db === firebaseState.db && authGeneration === firebaseState.authGeneration && fb === firebaseState.fb;
+    queue.forEach((e) => { e.state = 'saving'; e.note = ''; e.operation = ''; e.freed = false; });
+    scanQueueState.importing = true;
+    const run: ScanQueueRun = {
+        queue, db, sessionLive, current: () => importRun === token && owner === runOwner && sessionLive(),
+        publish: () => publishScanQueue(false), save: addOrUpdateEntry, settleLate: settleLateScanAnswer,
+        finished: 0, existing, saved: 0, taken: 0, pending: 0, failed: 0, refusal: '', stop: false,
+        done: new Set(), takenRows: new Set(), waitingRows: new Set(), origins: []
+    };
+    showQueueProgress(run);
+    run.publish();
+    return run;
+}
+
+function endQueueRun(run: ScanQueueRun, token: object | null, runOwner: QueueOwner | null) {
+    takeBackUnsavedRows(run, run.current() ? scansClosedElsewhere(Array.from(run.waitingRows, (e) => e.code)) : new Set());
+    if (importRun !== token) return;
+    importRun = null;
+    scanQueueState.importing = false;
+    scanQueueState.progress = '';
+    if (owner !== runOwner) return;
+    entries = entries.filter((e) => !run.done.has(e));
+    run.queue.forEach((e) => { if (e.state === 'saving') e.state = 'found'; });
+    publishScanQueue();
+    pumpScanQueueLookups();
+}
+
 export async function importScanQueue() {
     if (!sessionUserActionAllowed('scan')) return;
     if (importRun) { showToast('⏳ កំពុងបញ្ចូលរួចហើយ...'); return; }
     if (writeLocked()) return;
     adoptOwner();
-    let existing = dropUsedEntries();
-    const source = currentScanSource();
-    const stale = entries.filter((e) => e.state === 'found' && e.src !== source);
-    if (stale.length) {
-        stale.forEach((e) => { e.state = 'wait'; e.note = ''; e.tries = 0; });
-        publishScanQueue();
-        pumpScanQueueLookups();
-        showToast(scanQueueActive()
-            ? `🔄 ការភ្ជាប់ Lookup បានប្តូរ — កំពុងរក ${stale.length} កញ្ចប់ម្តងទៀតពី ${source === 'zto' ? 'ZTO' : sheetLookupConnected() ? 'Sheet' : 'Lookup ថ្មី'} មុនបញ្ចូល`
-            : `⚠️ ការភ្ជាប់ Lookup បានប្តូរ — ${stale.length} កញ្ចប់មិនទាន់បញ្ចូលទេ ៖ សូមបើក «API ស្វែងរកអតិថិជន» ដើម្បីរកម្តងទៀត`);
-    }
+    const existing = dropUsedEntries();
+    const stale = lookAgainAfterSourceChange();
     const queue = rowsToImport();
     if (!queue.length) {
-        if (!stale.length) showToast(existing ? 'ℹ️ មានរួច ' + existing : 'ℹ️ គ្មានកញ្ចប់ដែលរកឃើញត្រូវបញ្ចូលទេ');
+        if (!stale) showToast(existing ? 'ℹ️ មានរួច ' + existing : 'ℹ️ គ្មានកញ្ចប់ដែលរកឃើញត្រូវបញ្ចូលទេ');
         return;
     }
     if (navigator.onLine === false) {
@@ -570,251 +564,21 @@ export async function importScanQueue() {
         showToast('⏳ នាឡិកាមិនទាន់ផ្ទៀងផ្ទាត់បាន — សូមរង់ចាំបន្តិច ហើយចុច «បញ្ចូល» ម្ដងទៀត។');
         return;
     }
-    const run = {};
-    importRun = run;
-    const runOwner = owner;
-    const runDb = firebaseState.db;
-    const runAuth = firebaseState.authGeneration;
-    const runSdk = firebaseState.fb;
-    const sessionLive = () => runDb === firebaseState.db && runAuth === firebaseState.authGeneration && runSdk === firebaseState.fb;
-    const current = () => importRun === run && owner === runOwner && sessionLive();
-    queue.forEach((e) => { e.state = 'saving'; e.note = ''; e.operation = ''; e.freed = false; });
-    scanQueueState.importing = true;
-    let finished = 0;
-    const progress = () => { scanQueueState.progress = '⏳ កំពុងបញ្ចូល ' + finished + '/' + queue.length + '...'; };
-    progress();
-    publishScanQueue(false);
-    let saved = 0;
-    let taken = 0;
-    let pending = 0;
-    let failed = 0;
-    let refusal = '';
-    let stop = false;
-    const done = new Set<QueueEntry>();
-    const takenRows = new Set<QueueEntry>();
-    const waitingRows = new Set<QueueEntry>();
-    const origins: { code: string; from: string }[] = [];
-    const settle = (queuedRow: QueueEntry, kind: 'saved' | 'existing' | 'taken' | 'pending' | 'failed') => {
-        if (kind === 'failed' || kind === 'pending' && queuedRow.state === 'found') {
-            failed++;
-            queuedRow.state = 'found';
-            queuedRow.note = SCAN_QUEUE_UNSAVED_NOTE;
-            return;
-        }
-        queuedRow.state = 'saving';
-        done.add(queuedRow);
-        if (kind === 'saved') { saved++; if (queuedRow.from) origins.push({ code: queuedRow.code, from: queuedRow.from }); }
-        else if (kind === 'existing') existing++;
-        else if (kind === 'taken') { taken++; takenRows.add(queuedRow); }
-        else {
-            pending++;
-            waitingRows.add(queuedRow);
-            noteKnownOrigins([{ code: queuedRow.code, from: queuedRow.from }]);
-        }
-    };
+    const run = startQueueRun(queue, existing);
+    const token = importRun, runOwner = owner;
     try {
-        const serialized = !!runSdk && typeof runSdk === 'object' && runSdk.__supabase === true;
-        let legacy = queue;
-        if (serialized && typeof runSdk.commitScanOperations === 'function') {
-            legacy = [];
-            for (let at = 0; at < queue.length && !stop; at += SCAN_QUEUE_COMMIT_CHUNK) {
-                if (!current()) return;
-                if ((navigator.onLine as boolean) === false) { stop = true; break; }
-                const chunk = queue.slice(at, at + SCAN_QUEUE_COMMIT_CHUNK);
-                const items: { queuedRow: QueueEntry; handle: PendingScanHandle; item: BackendScanCommitItem }[] = [];
-                let broke = false;
-                const release = () => items.forEach(({ handle }) => releasePendingScan(handle));
-                for (const queuedRow of chunk) {
-                    if (!current()) break;
-                    if (isBarcodeAlreadyUsed(queuedRow.code)) { settle(queuedRow, 'existing'); finished++; continue; }
-                    let handle;
-                    try {
-                        handle = preparePendingScan(queuedRow.code, queuedRow.cod, queuedRow.dod, 0, SCAN_QUEUE_MODE, 2, undefined, undefined, captureClockOperation(), queuedRow.src);
-                        queuedRow.operation = handle.record.id;
-                        notePendingScan(handle, 'claim-pending');
-                        items.push({ queuedRow, handle, item: await scanCommitItem(handle, queuedRow.phone, 'N/A', 0, generateUniqueId()) });
-                    } catch (e) {
-                        if (handle) { finishPendingScan(handle, 'not-started'); releasePendingScan(handle); }
-                        if (!current()) break;
-                        refusal = scanEvidenceRefusalText(e as EvidenceRefusal, true);
-                        broke = true;
-                        break;
-                    }
-                }
-                if (!current()) { release(); return; }
-                if (broke) {
-                    items.forEach(({ handle }) => { finishPendingScan(handle, 'not-started'); releasePendingScan(handle); });
-                    stop = true;
-                    break;
-                }
-                if (!items.length) { progress(); continue; }
-                const commit = commitScanBatchOnServer(runDb as BackendDatabase, items.map((x) => x.item), current);
-                commit.catch(() => null).then(() => { if (!current()) release(); });
-                let out = null;
-                try {
-                    out = await withTimeout(commit, 30000, 'Save timed out');
-                } catch (e) {
-                    if (!current()) return;
-                    const late = commit.then((answer) => settleLateScanAnswer(items.map((x) => x.handle), answer));
-                    items.forEach(({ queuedRow, handle }) => {
-                        try { notePendingScan(handle, 'hold'); } catch (x) { quietFailure('scan-queue', x); }
-                        releasePendingScanAfter(handle, late);
-                        settle(queuedRow, 'pending');
-                    });
-                    finished += items.length;
-                    stop = true;
-                    break;
-                }
-                if (!current()) return;
-                if (!out) {
-                    items.forEach(({ handle }) => { finishPendingScan(handle, 'not-started'); releasePendingScan(handle); });
-                    legacy = queue.slice(at).filter((e) => !done.has(e));
-                    break;
-                }
-                const results = out.results;
-                items.forEach(({ queuedRow, handle }, i) => {
-                    const verdict = results[i];
-                    if (verdict.status === 'applied' || verdict.status === 'replayed') {
-                        finishPendingScan(handle, 'saved-and-ledger-confirmed');
-                        settle(queuedRow, 'saved');
-                    } else if (verdict.status === 'taken') {
-                        finishPendingScan(handle, 'not-started');
-                        settle(queuedRow, 'taken');
-                    } else if (verdict.status === 'bad_request') {
-                        finishPendingScan(handle, 'not-started');
-                        settle(queuedRow, 'failed');
-                    } else if (SCAN_COMMIT_NOT_STARTED.has(verdict.status) && finishPendingScan(handle, 'not-started')) {
-                        settle(queuedRow, 'failed');
-                    } else {
-                        try { notePendingScan(handle, 'hold'); } catch (x) { quietFailure('scan-queue', x); }
-                        settle(queuedRow, 'pending');
-                    }
-                    releasePendingScan(handle);
-                    finished++;
-                });
-                progress();
-            }
-            if (!current()) return;
-            warnPendingScans();
-        }
-        if (legacy.length && !stop) {
-            const lanes = new Map<string, QueueEntry[]>();
-            const today = getZoneDateKey(getServerNow(), 0);
-            legacy.forEach((queuedRow) => {
-                const key = queuedRow.phone + '|' + today;
-                if (!lanes.has(key)) lanes.set(key, []);
-                must(lanes.get(key), 'get').push(queuedRow);
-            });
-            const laneList = Array.from(lanes.values());
-            let next = 0;
-            const runRow = async (queuedRow: QueueEntry): Promise<'next' | 'stop' | 'lost'> => {
-                if (!current()) return 'lost';
-                if (isBarcodeAlreadyUsed(queuedRow.code)) { settle(queuedRow, 'existing'); return 'next'; }
-                let handle;
-                let lateWork = null;
-                try {
-                    handle = preparePendingScan(queuedRow.code, queuedRow.cod, queuedRow.dod, 0, SCAN_QUEUE_MODE, 2, undefined, undefined, captureClockOperation(), queuedRow.src);
-                    queuedRow.operation = handle.record.id;
-                    notePendingScan(handle, 'claim-pending');
-                } catch (e) {
-                    if (handle) finishPendingScan(handle, 'not-started');
-                    releasePendingScan(handle);
-                    if (!current()) return 'lost';
-                    refusal = scanEvidenceRefusalText(e as EvidenceRefusal, true);
-                    return 'stop';
-                }
-                try {
-                    const claimPromise = claimBarcodeInRegistry(queuedRow.code, handle);
-                    let claim = 'unknown';
-                    try {
-                        claim = await withTimeout(claimPromise, SCAN_QUEUE_ROW_TIMEOUT_MS, 'Barcode claim timed out');
-                    } catch (e) {
-                        if (current()) releaseLateBarcodeClaim(claimPromise, queuedRow.code, handle);
-                        claim = e && failureOf(e).message === 'Barcode claim timed out' ? 'stalled' : 'unknown';
-                        if (claim === 'stalled') lateWork = claimPromise;
-                    }
-                    if (!current()) return 'lost';
-                    if (claim === 'taken') { settle(queuedRow, 'taken'); return 'next'; }
-                    if (claim === 'stalled') { settle(queuedRow, 'failed'); return 'stop'; }
-                    if (claim !== 'claimed') { settle(queuedRow, 'failed'); return 'next'; }
-                    try { notePendingScan(handle, 'claimed'); }
-                    catch (e) {
-                        if (current() && pendingScanIsCurrent(handle)) cancelScanOperation(handle);
-                        settle(queuedRow, 'failed');
-                        return 'stop';
-                    }
-                    const rollback = () => { if (sessionLive()) cancelScanOperation(handle); };
-                    const savePromise = addOrUpdateEntry(queuedRow.code, queuedRow.phone, queuedRow.cod, queuedRow.dod, 'N/A', handle.record.createdAt, 0, handle);
-                    try {
-                        const status = await withTimeout(savePromise, SCAN_QUEUE_ROW_TIMEOUT_MS, 'Save timed out');
-                        if (!current()) return 'lost';
-                        settle(queuedRow, status === true ? 'saved' : 'pending');
-                    } catch (e) {
-                        if (!current()) return 'lost';
-                        if (e && failureOf(e).message === 'Save timed out') {
-                            lateWork = savePromise;
-                            settle(queuedRow, 'pending');
-                            armLateWrite(savePromise, () => { if (sessionLive()) refreshCurrentHistoryView(); }, rollback, 'Scan queue import save');
-                            return 'stop';
-                        }
-                        rollback();
-                        settle(queuedRow, 'failed');
-                    }
-                    return 'next';
-                } finally {
-                    releasePendingScanAfter(handle, lateWork);
-                    if (current()) warnPendingScans();
-                }
-            };
-            const worker = async () => {
-                while (!stop && next < laneList.length) {
-                    const lane = laneList[next++];
-                    for (const queuedRow of lane) {
-                        if (stop) return;
-                        if (navigator.onLine === false) { stop = true; return; }
-                        const verdict = await runRow(queuedRow);
-                        finished++;
-                        if (current()) { progress(); publishScanQueue(false); }
-                        if (verdict !== 'next') { stop = true; return; }
-                    }
-                }
-            };
-            const workers = [];
-            const limit = serialized ? 1 : SCAN_QUEUE_IMPORT_CONCURRENCY;
-            for (let w = 0; w < limit && w < laneList.length; w++) workers.push(worker());
-            await Promise.all(workers);
-        }
+        const sdk = firebaseState.fb, serialized = !!sdk && sdk.__supabase === true;
+        const rows = serialized && typeof sdk.commitScanOperations === 'function' ? await commitQueueInBatches(run) : queue;
+        if (!rows) return;
+        if (rows.length && !run.stop) await importQueueInLanes(run, rows, serialized ? 1 : SCAN_QUEUE_IMPORT_CONCURRENCY);
     } finally {
-        const closedElsewhere = current() ? scansClosedElsewhere(Array.from(waitingRows, (e) => e.code)) : new Set<string>();
-        done.forEach((e) => { if ((e.state === 'found' || waitingRows.has(e) && closedElsewhere.has(e.code)) && done.delete(e)) { pending--; settle(e, 'failed'); } });
-        takenRows.forEach((e) => { if (e.freed && done.delete(e)) { taken--; settle(e, 'failed'); } });
-        if (importRun === run) {
-            importRun = null;
-            scanQueueState.importing = false;
-            scanQueueState.progress = '';
-            if (owner === runOwner) {
-                entries = entries.filter((e) => !done.has(e));
-                queue.forEach((e) => { if (e.state === 'saving') e.state = 'found'; });
-                publishScanQueue();
-                pumpScanQueueLookups();
-            }
-        }
+        endQueueRun(run, token, runOwner);
     }
-    if (owner !== runOwner || !ownerIsLive(runOwner) || !sessionLive()) return;
+    if (owner !== runOwner || !ownerIsLive(runOwner) || !run.sessionLive()) return;
     refreshCurrentHistoryView();
-    const notTried = queue.filter((e) => !done.has(e) && e.state === 'found' && !e.note).length;
-    const mark = saved ? '✅' : failed || notTried ? '⚠️' : pending ? '⏳' : 'ℹ️';
-    const parts = [mark + ' បញ្ចូល ' + saved + ' កញ្ចប់'];
-    if (existing) parts.push('ℹ️ មានរួច ' + existing);
-    if (taken) parts.push('♻️ ស្ទួន ' + taken);
-    if (pending) parts.push('⏳ កំពុងរក្សាទុក ' + pending);
-    if (failed) parts.push('⚠️ បរាជ័យ ' + failed);
-    if (notTried) parts.push('⏸️ មិនទាន់បញ្ចូល ' + notTried + (refusal ? '' : ' (បណ្ដាញមិនឆ្លើយ ➜ ឈប់)'));
-    const missing = entries.filter((e) => e.state === 'missing' || e.state === 'failed').length;
-    if (missing) parts.push('⚠️ រកមិនឃើញ ' + missing + ' (នៅក្នុងជួរ)');
-    showToast(parts.join(' · ') + (refusal ? ' — ' + refusal : ''));
-    if (origins.length) {
-        try { await saveBarcodeOrigins(origins); } catch (e) { quietFailure('scan-queue', e); }
+    showToast(scanQueueImportSummary(run, entries.filter((e) => e.state === 'missing' || e.state === 'failed').length));
+    if (run.origins.length) {
+        try { await saveBarcodeOrigins(run.origins); } catch (e) { quietFailure('scan-queue', e); }
     }
 }
 

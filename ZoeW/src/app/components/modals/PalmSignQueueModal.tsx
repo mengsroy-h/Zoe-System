@@ -1,6 +1,7 @@
 import { useId, useState } from 'react';
 import { exportQueuedSignPhoto } from '../../../features/queued-sign-photo';
-import { palmSignOutboxState, actOnQueuedSign, refreshPalmSignQueue, requestDiscardUnreadablePalmSignJobs, type SignQueueView } from '../../../features/palm-sign-outbox';
+import { actOnQueuedSign, requestDiscardUnreadablePalmSignJobs } from '../../../features/palm-sign-outbox';
+import { palmSignOutboxState, refreshPalmSignQueue, type SignQueueView } from '../../../features/palm-sign-queue-view';
 import { securityState, uiState } from '../../../core/state';
 import { closeModal, openModalHelper } from '../../../ui/modal';
 import { useStoreFields, useStoreValue } from '../../hooks/useStore';

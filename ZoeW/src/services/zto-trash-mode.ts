@@ -119,8 +119,8 @@ function ztoTrashModeStampsOf(val: unknown) {
 
 function newestZtoTrashModeStamp(stamps: Record<string, number>, kind: string) {
     let newest = 0;
-    for (const path of Object.keys(stamps)) {
-        if (path.startsWith(kind + '/')) newest = Math.max(newest, stamps[path]);
+    for (const [path, stamp] of Object.entries(stamps)) {
+        if (path.startsWith(kind + '/')) newest = Math.max(newest, stamp);
     }
     return newest;
 }
@@ -398,8 +398,8 @@ export function pruneZtoTrashMode() {
     const bounds = getServerClockBounds();
     if (!clockOperation.current() || !bounds) return 0;
     const held = ztoTrashModeStillHeld(bounds);
-    const stale = Object.keys(shop.stamps).filter((path) => !held && bounds.lowerMs - shop.stamps[path] > ZTO_TRASH_MODE_ACTIVE_MS
-        || shop.stamps[path] - bounds.upperMs > ZTO_TRASH_MODE_FUTURE_MS).sort();
+    const stale = Object.entries(shop.stamps).filter(([, stamp]) => !held && bounds.lowerMs - stamp > ZTO_TRASH_MODE_ACTIVE_MS
+        || stamp - bounds.upperMs > ZTO_TRASH_MODE_FUTURE_MS).map(([path]) => path).sort();
     if (!stale.length) return 0;
     const start = ztoTrashModePruneTurn % stale.length;
     const batch = stale.slice(start).concat(stale.slice(0, start)).slice(0, ZTO_TRASH_MODE_PRUNE_MAX);
@@ -407,6 +407,7 @@ export function pruneZtoTrashMode() {
     ztoTrashModePrunedAt = Date.now();
     for (const path of batch) {
         const seen = shop.stamps[path];
+        if (seen === undefined) continue;
         sendZtoTrashModeWrite(path, (current) => {
             const currentBounds = getServerClockBounds();
             if (!cleanupClockIsTrustworthy() || !currentBounds

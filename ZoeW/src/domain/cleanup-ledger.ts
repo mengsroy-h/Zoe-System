@@ -114,7 +114,7 @@ export async function deductCleanupLedgerKeyed(trashItem: CleanupTrash, rev: Cle
     return (daily.state as string) === 'refused' ? 'failed' : daily.state;
 }
 
-export async function deductCleanupRevenue(itemId: string, trashItem: CleanupTrash, rev: CleanupRevenue): Promise<string> {
+export async function deductCleanupRevenue(_itemId: string, trashItem: CleanupTrash, rev: CleanupRevenue): Promise<string> {
     const priorDb = firebaseState.db;
     const priorGeneration = firebaseState.authGeneration;
     let prior;

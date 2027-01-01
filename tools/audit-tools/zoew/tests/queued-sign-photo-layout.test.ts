@@ -15,7 +15,7 @@ beforeAll(async () => {
     const built = await build({ stdin: { resolveDir: ROOT, loader: 'tsx', contents: `
         import React from 'react'; import { createRoot } from 'react-dom/client';
         import { PalmSignQueueModal } from './src/app/components/modals/PalmSignQueueModal';
-        import { palmSignOutboxState } from './src/features/palm-sign-outbox';
+        import { palmSignOutboxState } from './src/features/palm-sign-queue-view';
         window.queueEvents = []; window.queueState = palmSignOutboxState;
         palmSignOutboxState.recoveryRows = [
             { id:'one', code:'77130500000012', signMan:'សុខា', phase:'action', recovery:true, busy:false, signed:true, photoVerified:false, cleanupAt:1793088000000, message:'Sign រួចតែរូបដើមរបស់ការងារនេះមិនទាន់មានភស្តុតាង។ រូបនៅរក្សាទុក មិនផ្ញើស្ទួន។' },
@@ -23,10 +23,11 @@ beforeAll(async () => {
         ];
         createRoot(document.getElementById('root')).render(<PalmSignQueueModal />);
     ` }, bundle: true, write: false, format: 'iife', jsx: 'automatic', plugins: [{ name: 'queue-ui-fixtures', setup(b) {
-        b.onResolve({ filter: /(?:features\/(?:palm-sign-outbox|queued-sign-photo)|core\/state|ui\/modal|^\.\/state)$/ }, args => ({ path: args.path.endsWith('core/state') || args.path === './state' ? 'core/state' : args.path.endsWith('ui/modal') ? 'ui/modal' : path.basename(args.path), namespace: 'fixture' }));
+        b.onResolve({ filter: /(?:features\/(?:palm-sign-outbox|palm-sign-queue-view|queued-sign-photo)|core\/state|ui\/modal|^\.\/state)$/ }, args => ({ path: args.path.endsWith('core/state') || args.path === './state' ? 'core/state' : args.path.endsWith('ui/modal') ? 'ui/modal' : path.basename(args.path), namespace: 'fixture' }));
         b.onLoad({ filter: /.*/, namespace: 'fixture' }, args => {
             let contents: string;
-            if (args.path.endsWith('palm-sign-outbox')) contents = `import {createStore} from '${store}'; export const palmSignOutboxState=createStore('queue-layout',{rows:[],recoveryRows:[],message:''}); export const actOnQueuedSign=(id,action)=>{window.queueEvents.push([id,action]);if(action==='dismiss'||action==='show')palmSignOutboxState.recoveryRows=palmSignOutboxState.recoveryRows.map(r=>r.id===id?{...r,dismissed:action==='dismiss'}:r);}; export const refreshPalmSignQueue=()=>{}; export const requestDiscardUnreadablePalmSignJobs=()=>{};`;
+            if (args.path.endsWith('palm-sign-queue-view')) contents = `import {createStore} from '${store}'; export const palmSignOutboxState=createStore('queue-layout',{rows:[],recoveryRows:[],message:''}); export const refreshPalmSignQueue=()=>{};`;
+            else if (args.path.endsWith('palm-sign-outbox')) contents = `import {palmSignOutboxState} from './src/features/palm-sign-queue-view'; export const actOnQueuedSign=(id,action)=>{window.queueEvents.push([id,action]);if(action==='dismiss'||action==='show')palmSignOutboxState.recoveryRows=palmSignOutboxState.recoveryRows.map(r=>r.id===id?{...r,dismissed:action==='dismiss'}:r);}; export const requestDiscardUnreadablePalmSignJobs=()=>{};`;
             else if (args.path.endsWith('queued-sign-photo')) contents = `export const exportQueuedSignPhoto=(...args)=>window.queueEvents.push(['export',...args]);`;
             else if (args.path.endsWith('core/state')) contents = `import {createStore} from '${store}'; export const securityState=createStore('layout-security',{appIsLocked:false,appLockVeiled:false}); export const uiState=createStore('layout-ui',{modalDisplay:{palmSignQueueModal:'flex'},modalStack:['palmSignQueueModal'],modalKeyboardFit:null});`;
             else if (args.path.endsWith('ui/modal')) contents = `export const closeModal=()=>{}; export const openModalHelper=()=>{};`;

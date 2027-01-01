@@ -217,7 +217,7 @@ export { firebaseState, dataState, uiState, ztoState } from './ZoeW/src/core/sta
     }
     assert.equal(results.filter(result => result.scenario !== 'cold-pickup').length, 8);
     assert.equal(results.filter(result => result.scenario === 'cold-pickup').length, 2);
-    console.log(JSON.stringify({ actualSdkAndCanonicalRtdb: true, sourceBundleHash: bundleHash, delayedOriginalPickupSubmission: true, warmAndColdFinalization: true, sourceHashes: Object.fromEntries(['ZoeW/src/domain/cleanup.ts', 'ZoeW/src/features/restore.ts', 'firebase-database.rules.json'].map(file => [file, require('crypto').createHash('sha256').update(fs.readFileSync(path.join(ROOT, file))).digest('hex')])), cases: results }, null, 2));
+    console.log(JSON.stringify({ actualSdkAndCanonicalRtdb: true, sourceBundleHash: bundleHash, delayedOriginalPickupSubmission: true, warmAndColdFinalization: true, sourceHashes: Object.fromEntries(['ZoeW/src/domain/cleanup.ts', 'ZoeW/src/features/restore.ts', 'ZoeW/src/features/restore-merge.ts', 'ZoeW/src/features/restore-ledger.ts', 'firebase-database.rules.json'].map(file => [file, require('crypto').createHash('sha256').update(fs.readFileSync(path.join(ROOT, file))).digest('hex')])), cases: results }, null, 2));
     await window.happyDOM.close();
     console.log('cleanup consumed SDK: ' + results.length + ' PASS, 0 FAIL');
 })().catch(async error => { failed++; console.error(error.stack || error); for (const app of apps) await deleteApp(app).catch(() => {}); })

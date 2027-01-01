@@ -1057,9 +1057,8 @@ queue.then(() => {
         ok('ផ្លូវ Apps Script នៅដដែល (១៦ វិ.)', Number(clientApi[1]) === 16000, Number(clientApi[1]));
     }
 
-    const lookupStart = APP_SRC.indexOf('async function attemptAutoLookup(');
-    const lookupEnd = APP_SRC.indexOf('\n    function openExchangeRateModal(', lookupStart);
-    const lookupSource = lookupStart === -1 ? '' : APP_SRC.slice(lookupStart, lookupEnd);
+    const bodyOf = (head) => { const at = APP_SRC.indexOf('function ' + head + '('); return at === -1 ? '' : APP_SRC.slice(at, APP_SRC.indexOf('\n    }', at)); };
+    const lookupSource = ['sessionLostText', 'lookupCodeText', 'lookupFailureText', 'attemptAutoLookup'].map(bodyOf).join('\n');
     // ⛔ `lookupResponseError()` ជាអ្នកសាងកំហុស lookup **តែមួយ** — វាភ្ជាប់
     //    `lookupCode`/`lookupReason` ទាំងផ្លូវដែលឆ្លងកាត់ `retryAsync()` និង
     //    ផ្លូវឆ្លើយតបមិន ok។ ⚠️ ការអះអាងខាងក្រោមជា **ការវាស់ឈ្មោះ** ប៉ុណ្ណោះ;
@@ -1072,10 +1071,10 @@ queue.then(() => {
     ok('⛔ ការឆ្លើយតបមិន ok ប្រើអ្នកសាងកំហុសដដែល (អត្តសញ្ញាណមិនបាត់)',
         lookupSource.indexOf('throw lookupResponseError(out.res.status, data, false)') !== -1);
     ok('សារ ZTO_AUTH_EXPIRED ប្រាប់ថា ZTO បដិសេធ Cookie ដោយមិនអះអាងថាផុតកំណត់តាមពេល',
-        lookupSource.indexOf("e.lookupCode === 'ZTO_AUTH_EXPIRED'") !== -1
+        lookupSource.indexOf("case 'ZTO_AUTH_EXPIRED':") !== -1
         && /ZTO បដិសេធ Cookie/.test(lookupSource) && !/Cookie[^'"`\n]{0,40}ផុតកំណត់/.test(lookupSource));
-    ok('សារ ZTO_CONFIG_INVALID មាន', lookupSource.indexOf("e.lookupCode === 'ZTO_CONFIG_INVALID'") !== -1);
-    ok('សារ ZTO_RATE_LIMITED មាន', lookupSource.indexOf("e.lookupCode === 'ZTO_RATE_LIMITED'") !== -1);
+    ok('សារ ZTO_CONFIG_INVALID មាន', lookupSource.indexOf("case 'ZTO_CONFIG_INVALID':") !== -1);
+    ok('សារ ZTO_RATE_LIMITED មាន', lookupSource.indexOf("case 'ZTO_RATE_LIMITED':") !== -1);
 
     const retryStart = APP_SRC.indexOf('function retryTransientLookupResponse(');
     const retrySource = retryStart === -1 ? '' : APP_SRC.slice(retryStart, retryStart + 600);

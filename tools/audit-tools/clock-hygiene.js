@@ -101,7 +101,8 @@ const LOCAL_CLOCK_OK = {
         armLookupFocus: 'ត្រាពេលនៃការរង់ចាំ Lookup មុនលើក Keyboard — local សុទ្ធសាធ (មិនប៉ះ retention ឬលុយ) ហើយវាស់តាម elapsedSince() ដែល fail-open ➜ នាឡិកាថយក្រោយ ➜ Keyboard មកភ្លាម មិនជាប់អន្ទាក់',
         scheduleAutoLookupQueueRetry: 'ត្រាពេលចូលជួររង់ចាំ Lookup — វាស់តាម elapsedSince() ដែល fail-open ពេលនាឡិកាថយក្រោយ; local សុទ្ធសាធ គ្មានទំនាក់ទំនងនឹង retention ឬលុយ',
         warmZtoLookupProxyIfConfigured: 'ត្រាពេល warm-up ZTO ក្នុង cooldown ១០ នាទី — local សុទ្ធសាធ និងមិនប៉ះ retention/revenue',
-        attemptAutoLookup: 'cooldown ក្រោយ Lookup បរាជ័យ — local',
+        startLookup: 'ត្រាចាប់ផ្តើមការស្វែងរក សម្រាប់បង្ហាញរយៈពេល «(X វិ.)» — តម្លៃបង្ហាញ local វាស់តាម elapsedSince() (មិនសរសេរ server · មិនប៉ះ retention ឬលុយ)',
+        noteLookupFailure: 'cooldown ក្រោយ Lookup បរាជ័យ — local',
         setZtoPickupVerdict: 'ត្រាពេលនៃសាលក្រម ZTO ក្នុង cache localStorage — TTL local សុទ្ធសាធ (មិនចូល Firebase · មិនប៉ះ retention ឬលុយ) ហើយវាស់តាម elapsedSince() ➜ ⛔ វា **ត្រូវតែ** ជា Date.now(): មូលដ្ឋានលាយគ្នាធ្វើឲ្យសាលក្រម *ថ្មី* ត្រូវបោះចោល រាល់ការផ្ទុកឡើងវិញ ➜ ការហៅឥតឈប់ (`clock-basis-test.js`)',
         txReadServerValue: 'ថវិកាអាន token + fetch + body ក្នុងសំណើតែមួយ; elapsedSince() មិនមែន timestamp ទិន្នន័យ ឬច្បាប់លុយ',
         closeZtoSignedBarcodes: 'ត្រាពេលនៃការអានបញ្ជី «ចុះហត្ថលេខា» ZTO ចុងក្រោយ (ព្យាយាម · ជោគជ័យ) — ចន្លោះ `ZTO_SIGNED_SWEEP_GAP_MS`/`ZTO_SIGNED_SWEEP_IDLE_MS` និងការជ្រើសជួរថ្ងៃ local សុទ្ធសាធ (មិនប៉ះ retention ឬលុយ) ហើយវាស់តាម elapsedSince() ➜ ⛔ វា **ត្រូវតែ** ជា Date.now() មិនមែន getServerNow(): មូលដ្ឋានលាយគ្នាធ្វើឲ្យ elapsedSince() ត្រឡប់ Infinity ➜ ចន្លោះរលាយ ➜ សួរ ZTO រាល់ជុំ (`clock-basis-test.js`) · ថ្ងៃរបស់សំណួរយកពី getServerNow() ដដែល',
@@ -126,6 +127,9 @@ const LOCAL_CLOCK_OK = {
         noteZtoTrashModeRefused: 'ត្រាពេលដែល rules បដិសេធការសរសេររបៀបធុងសំរាម (`ztoTrashModeRefusal.at`) — ការផ្អាកការសរសេរតាមឧបករណ៍ `ZTO_TRASH_MODE_REFUSED_RETRY_MS` ក្នុង memory សុទ្ធសាធ វាស់តាម elapsedSince() ➜ ⛔ វា **ត្រូវតែ** ជា Date.now(); មិនសរសេរទៅ server ឡើយ',
         pruneZtoTrashMode: 'ត្រាពេលនៃជុំសម្អាតត្រារបៀបធុងសំរាមហាងដែលចាស់ជាង `ZTO_TRASH_MODE_ACTIVE_MS` (`ztoTrashModePrunedAt`) — ពិដានល្បឿន local សុទ្ធសាធ (≤ `ZTO_TRASH_MODE_PRUNE_MAX` សោ / `ZTO_TRASH_MODE_RETRY_MS`) វាស់តាម elapsedSince() · ការសម្រេចថាត្រាចាស់ប្រើ getServerNow() ដែលទុកចិត្តបាន (`cleanupClockIsTrustworthy()`) ➜ មិនប៉ះ retention ឬលុយ',
         runZtoStatusSweep: 'ត្រាពេលនៃជុំបោស ZTO ចុងក្រោយ — ពិដានល្បឿន local សុទ្ធសាធ (មិនប៉ះ retention ឬលុយ) ហើយវាស់តាម elapsedSince() ➜ ⛔ វា **ត្រូវតែ** ជា Date.now() មិនមែន getServerNow(): មូលដ្ឋានលាយគ្នាធ្វើឲ្យ elapsedSince() ត្រឡប់ Infinity ➜ ពិដានរលាយ (`clock-basis-test.js`)',
+        sweepZtoReturned: 'ត្រាពេលនៃការអានបញ្ជី «ត្រឡប់» ចុងក្រោយ (`ztoReturnedSweepAt`) — ពិដានល្បឿន local សុទ្ធសាធ វាស់តាម elapsedSince() (មិនប៉ះ retention ឬលុយ)',
+        askZtoDetails: 'ត្រាពេលសួរ ZTO ម្តងមួយកញ្ចប់ (`ztoStatusAskedAt` · `ztoReturnedTrashAskedAt`) — លំដាប់សួរ និងពិដានល្បឿន local សុទ្ធសាធ (មិនប៉ះ retention ឬលុយ)',
+        recordZtoAnswer: 'ត្រាពេលសួរម៉ោងចុះហត្ថលេខាពិត (`ztoSignedTimeProbeAt`) — ពិដានល្បឿន local សុទ្ធសាធ (មិនប៉ះ retention ឬលុយ)',
         notePickupCommitRefused: 'ត្រាពេលការសរសេរ «យករួច» ដែល rules បដិសេធដល់ពិដាន (A657 · `commitRefusedAt` ក្នុង journal លើឧបករណ៍) — គម្លាតសាកម្តងទៀត local (`PICKUP_COMMIT_REFUSED_RETRY_MS` ១០ នាទី) វាស់តាម `elapsedSince()` (ថយក្រោយ ➜ Infinity ➜ សាកម្តងទៀត) · មិនសរសេរទៅ server · មិនប៉ះ retention ឬលុយ',
         holdTrashPurge: 'ត្រាពេលនៃជួរធុងសំរាមដែល purge មិនទាន់លុបបាន (A942 · `purgeHolds`) ៖ `since` = លើកដំបូង (ប្រាប់ក្រោយ `PURGE_HOLD_NOTICE_MS`) · `at` = លើកចុងក្រោយ (គម្លាត `PURGE_DEDUCTION_RETRY_MS` កើនទ្វេ) — ពិដានល្បឿន local ក្នុង memory សុទ្ធសាធ មិនប៉ះ retention ឬលុយ ហើយវាស់តាម elapsedSince() ➜ ថយក្រោយ = Infinity = សាកភ្លាម',
         notePurgeDeductionWait: 'ត្រាពេលនៃការដកដែល purge ធ្វើជំនួស (A522 · `purgeDeductionWaits`) មិនចុះ — ពិដានល្បឿនព្យាយាមម្តងទៀត local សុទ្ធសាធ (`PURGE_DEDUCTION_RETRY_MS` កើនទ្វេ) វាស់តាម elapsedSince() ➜ ថយក្រោយ = Infinity = ព្យាយាមភ្លាម · មិនប៉ះ retention ឬប្រាក់ (rules + keyed event សម្រេច)',
@@ -444,7 +448,7 @@ for (const rel of FILES) {
 // ការសម្រេចរបស់ការសម្អាតស្វ័យប្រវត្តិ ត្រូវឈរលើនាឡិកា server ទាំងស្រុង
 const zoew = fs.existsSync(path.join(ROOT, 'ZoeW/app.js')) ? fs.readFileSync(path.join(ROOT, 'ZoeW/app.js'), 'utf8') : '';
 if (zoew) {
-    for (const fn of ['runAutomaticCleanupRules', 'claimAndCleanupItem', 'barcodeCloseIsRipe']) {
+    for (const fn of ['runAutomaticCleanupRules', 'claimAndCleanupItem', 'proveCleanupCollected', 'selectCleanupRow', 'cleanupMoveOf', 'finishCleanup', 'barcodeCloseIsRipe']) {
         const m = new RegExp('function ' + fn + '\\s*\\([^)]*\\)\\s*\\{').exec(zoew);
         if (!m) { bad('ZoeW/src/**: រក `' + fn + '()` មិនឃើញ'); continue; }
         let i = zoew.indexOf('{', m.index), depth = 0, end = i;

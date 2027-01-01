@@ -5,7 +5,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const rejected = vi.hoisted(() => ({ calls: [] as any[] }));
-vi.mock('../../../../ZoeW/src/features/zto-palm-login', async (importOriginal) => {
+vi.mock('../../../../ZoeW/src/features/zto-palm-session', async (importOriginal) => {
     const actual: any = await importOriginal();
     return { ...actual, noteZtoPalmSessionRejected: (cfg: any) => { rejected.calls.push(cfg); return true; } };
 });

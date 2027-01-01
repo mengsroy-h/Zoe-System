@@ -7,7 +7,7 @@ import { filterCustomerDataTable } from '../../../../ZoeW/src/features/customer-
 import { renderPhoneSuggestions, searchByPhone } from '../../../../ZoeW/src/features/phone-suggest';
 import { renderRecentlyDeleted, trashGroupMatchesQuery } from '../../../../ZoeW/src/features/trash';
 import { renderEntryList, renderLockerList } from '../../../../ZoeW/src/ui/entry-list';
-import { collectPhoneSuggestions } from '../../../../ZoeW/src/domain/phone-match';
+import { collectPhoneSuggestions, phoneHasDigits, phoneQueryDigits } from '../../../../ZoeW/src/domain/phone-match';
 
 const FIELDS = ['searchPhoneInput', 'entryListSearchInput', 'lockerListSearchInput', 'customerDataTableSearchInput'] as const;
 const NOW = Date.parse('2026-12-24T15:00:00+07:00');
@@ -71,6 +71,57 @@ it('អត្ថបទដែលមិនមែនលេខទូរស័ព្�
     expect(BOXES['ធុងសំរាម']('ztx1')).toEqual([OTHER]);
     expect(BOXES['បានបញ្ចូលថ្ងៃនេះ']('zz022')).toEqual([]);
     expect(BOXES['ធុងសំរាម']('zz022')).toEqual([]);
+});
+
+describe('A1096 ៖ ជួរដែលមានលេខច្រើន ➜ លេខនីមួយៗវាស់ដាច់ពីគ្នា', () => {
+    const PAIR = '012345678/098765432', COMMA = '011222333,077888999', SPACED = '010111222 089333444', ONE = '012-345 999';
+    beforeEach(() => {
+        dataState.scanHistory = [PAIR, COMMA, SPACED, ONE].map((phone, i) => ({ id: 'm' + i, phone, scanDate: '2026-12-24', time: '10:00:00', createdAt: NOW - i, cod: 0, dod: 0,
+            barcodes: [{ code: 'ZTM' + i, cod: 0, dod: 0, locker: 'B-' + i }] })) as any;
+    });
+
+    describe.each(Object.entries(BOXES))('%s', (_name, search) => {
+        it.each([
+            ['ចុងលេខទី ១ តភ្ជាប់ដើមលេខទី ២', '7809', []],
+            ['ចុងលេខទី ១ តភ្ជាប់ដើមលេខទី ២ (លេខខ្មែរ)', khmer('7809'), []],
+            ['ឆ្លងសញ្ញាក្បៀស', '333077', []],
+            ['ឆ្លងដកឃ្លារវាងលេខពេញ ២', '222089', []],
+            ['កន្ទុយ ៤ ខ្ទង់នៃលេខទី ១', '5678', [PAIR]],
+            ['កន្ទុយ ៣ ខ្ទង់នៃលេខទី ២', '432', [PAIR]],
+            ['+855 លេខទី ២', '+855 98 765 432', [PAIR]],
+            ['855 លេខទី ២ នៃជួរក្បៀស', '85577888999', [COMMA]],
+            ['លេខទី ២ នៃជួរដកឃ្លា', '089333', [SPACED]],
+            ['ដកឃ្លា និងសញ្ញាដក ក្នុងលេខតែមួយ នៅជាលេខតែមួយ', '345999', [ONE]]
+        ])('%s ៖ «%s»', (_case, query, expected) => { expect(search(query)).toEqual(expected); });
+    });
+
+    it.each([['លេខទាំង ២ ដូចក្នុងជួរ', PAIR, [PAIR]], ['លេខទាំង ២ ប្តូរលំដាប់', '098765432/012345678', [PAIR]], ['+855 ទាំង ២', '+85512345678 / +85598765432', [PAIR]],
+        ['លេខទី ១ ត្រូវ លេខទី ២ ខុស', '012345678/099999999', []]])('ប្រអប់ទំព័រដើម ៖ %s', (_case, query, expected) => { expect(BOXES['ទំព័រដើម'](query)).toEqual(expected); });
+
+    it('ផ្លូវលឿន (ច្រានលេខដែលមិនអាចត្រូវចោលមុន) ឆ្លើយដូចការប្រៀបធៀបលេខម្តងមួយៗ', () => {
+        const numbers = ['012345678', '098765432', '0967800045', '011222333', '7809', '855123456'], glue = ['/', ',', ' ', ' / ', ';', '-', '\n', ''];
+        let seed = 7, found = 0;
+        const next = (size: number) => ((seed = Math.imul(seed, 1103515245) + 12345 >>> 0) >>> 16) % size;
+        for (let round = 0; round < 4000; round++) {
+            const phone = numbers[next(6)] + glue[next(8)] + numbers[next(6)], at = next(12), from = next(2) ? phone : numbers[next(6)] + numbers[next(6)], wanted = phoneQueryDigits(next(4) ? from.replace(/[^0-9]/g, '').slice(at, at + 3 + next(6)) : from);
+            const parts = phone.split(/[/,;|\n]+/).flatMap((part) => { const words = part.trim().split(/\s+/).map((word) => word.replace(/[^0-9]/g, '')); return words.length > 1 && words.every((word) => word.length >= 8) ? words : [words.join('')]; });
+            const expected = wanted.some((query) => query.split('/').every((part) => parts.some((digits) => digits.includes(part))));
+            expect(phoneHasDigits(phone, wanted), JSON.stringify([phone, wanted])).toBe(expected);
+            if (expected) found++;
+        }
+        expect(found).toBeGreaterThan(500);
+        expect(found).toBeLessThan(3500);
+    });
+
+    it('ជ្រើសលេខស្នើដែលមានលេខ ២ ➜ បញ្ជីនៅមានជួរនោះ · កន្ទុយនៃលេខណាមួយ ឡើងមុនលេខដែលត្រូវតែកណ្តាល', () => {
+        dataState.scanHistory.push({ id: 'mid', phone: '015678000', createdAt: NOW + 9, barcodes: [{ code: 'ZTMID' }] } as any);
+        const offered = collectPhoneSuggestions('5678');
+        expect(offered.map((row) => row.phone)).toEqual([PAIR, '015678000']);
+        renderPhoneSuggestions(offered);
+        uiState.phoneSuggestOpen = true;
+        pickPhoneSuggestion(0);
+        expect(phones(uiState.historyView)).toEqual([PAIR]);
+    });
 });
 
 describe('A945 ៖ Barcode វាយជាលេខខ្មែរ (keyboard ខ្មែរលើទូរស័ព្ទ ឬកុំព្យូទ័រ)', () => {

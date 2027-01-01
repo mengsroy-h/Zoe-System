@@ -9,7 +9,7 @@ const names=['LICENSE_APP_CODE','NOTICE_KIND_LABELS','NOTICE_TITLE_MAX','NOTICE_
 const code=ast.body.filter(n=>n.type==='FunctionDeclaration'&&names.includes(n.id.name)||n.type==='VariableDeclaration'&&n.declarations.some(d=>names.includes(d.id.name))).map(n=>source.slice(n.start,n.end)).join('\n');
 const T=1794139200000,DAY=86400000;
 function fixture() {
- const clock={wall:T,mono:1000};class FakeDate extends Date{static now(){return clock.wall;}}
+ const clock={wall:T,mono:1000};class FakeDate extends Date{static override now(){return clock.wall;}}
  const effects={writes:[],alerts:[],toasts:[],reads:0,kicks:0,confirms:0};
  const els={noticeKindInput:{value:'notice'},noticeTitleInput:{value:'Synthetic'},noticeBodyInput:{value:'Body'}};
  const timers=new Map();let tid=0;

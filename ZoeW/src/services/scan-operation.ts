@@ -6,14 +6,13 @@ import { applyBarcodeCloseState, barcodeEntriesOf, barcodeSignIdentity, generate
 import { ledgerLatestMonths, ledgerOpRing, ledgerTokenSeen } from '../domain/ledger';
 import { trashSourceUnconsumed, TRASH_CONSUMPTIONS_ROOT } from '../domain/trash-generation';
 import { collectedDayOfStamp, collectedRetentionCutoffKey, reconcileCollectedHistory } from '../domain/collected';
-import { capturePickupContext, commitPickupMarks, getPickupPhoneKey, pickupBarcodeKey } from '../domain/pickup';
+import { getPickupPhoneKey, pickupBarcodeKey } from '../domain/pickup-marks';
+import { capturePickupContext, commitPickupMarks } from '../domain/pickup-day';
 import { captureClockOperation, cleanupClockIsTrustworthy, getServerClockBounds } from '../core/clock';
-import { SCAN_LEDGER_MAX_MONEY, SCAN_OPERATIONS_ROOT, SCAN_PENDING_ROOT, scanLedgerIncrementSafe, scanOperationSame, scanOperationValid, scanPendingMatches, scanStoredMoney,
-    scanRegistryOwned, scanRegistryOwner, type ScanOperation } from '../domain/scan-protocol';
+import { SCAN_LEDGER_MAX_MONEY, SCAN_OPERATIONS_ROOT, SCAN_PENDING_ROOT, scanLedgerIncrementSafe, scanOperationSame, scanOperationValid, scanPendingMatches, scanStoredMoney, scanRegistryOwned, scanRegistryOwner, type ScanOperation } from '../domain/scan-protocol';
 import { createScanEvidenceJournal, type ScanEvidencePayload, type ScanEvidenceRecord } from './scan-evidence';
-import { finishPendingScan, notePendingScan, pendingScanIsCurrent, pendingScanIsLive, pendingScanScope, releasePendingScan, retainedPendingScans,
-    SCAN_EVIDENCE_LOCK_PREFIX, warnPendingScans, withIdleScanEvidence, type PendingScanHandle } from './scan-pending';
-import { scanImportProofValid, SCAN_IMPORT_CACHE_TTL_MS } from './scan-import-proof';
+import { finishPendingScan, notePendingScan, pendingScanIsCurrent, pendingScanIsLive, pendingScanScope, releasePendingScan, retainedPendingScans, SCAN_EVIDENCE_LOCK_PREFIX, warnPendingScans, withIdleScanEvidence, type PendingScanHandle } from './scan-pending';
+import { scanImportProofValid, SCAN_IMPORT_CACHE_TTL_MS, type ScanImportBinding } from './scan-import-proof';
 import { rowOperationActive } from './row-operation-lock';
 import { releaseScanRowClaim, resolveScanRowTarget, scanRowClaimKey, SCAN_ROW_LOOKS_MAX, settledScanRow, takeScanRowClaim, type ScanRowClaim } from './scan-row-claim';
 import { dbOp, DB_OP_TIMEOUT_MS, withTimeout } from './network';
@@ -34,7 +33,7 @@ type RecoveryOwner = { db: BackendDatabase; sdk: BackendSdk; auth: number; scope
 type HeldRow = DeletedParcelRow | null | undefined;
 type HeldBarcode = ParcelBarcode | null | undefined;
 type ScanHolder = { id: string; item: DeletedParcelRow; barcode: ParcelBarcode; trash: boolean; consumed?: unknown };
-type ScanImportReport = Pick<BackendScanCommitItemResult, 'collectedSaved' | 'pickupSaved' | 'itemId' | 'scanDate'> & { barcode?: ParcelBarcode };
+export type ScanImportReport = Pick<BackendScanCommitItemResult, 'collectedSaved' | 'pickupSaved' | 'itemId' | 'scanDate'> & { barcode?: ParcelBarcode };
 type Settled = { value?: unknown; error?: unknown };
 type ScanMonthUpdater = ((current: LedgerMap | null) => LedgerMap | null | undefined) & { txOutcomeWitness?: (value: LedgerMap | null) => 'applied' | null };
 type StagedRow = ParcelRow & { barcodes: ParcelBarcode[] };
@@ -186,7 +185,7 @@ async function settleImportPickup(handle: PendingScanHandle, operation: ScanOper
 async function completeImportCollected(handle: PendingScanHandle, operation: ScanOperation, live: boolean, report?: ScanImportReport | null) {
     try {
         if (!pendingScanIsCurrent(handle) || live && (report?.collectedSaved !== true || report?.pickupSaved !== true)) return false;
-        const matches = (item: { scanDate?: string } | null | undefined, barcode: HeldBarcode) => item?.scanDate === operation.scanDate
+        const matches = (item: { scanDate?: string | undefined } | null | undefined, barcode: HeldBarcode) => item?.scanDate === operation.scanDate
             && barcode?.code === operation.code && barcode.scanIntent === operation.id && barcode.createdAt === operation.birth
             && barcode.isClosed === true && barcode.isDeducted !== true && barcode.closedAt === operation.closedAt
             && barcodeSignIdentity(item, barcode) === handle.record.importProof?.identity;
@@ -208,14 +207,16 @@ async function completeImportCollected(handle: PendingScanHandle, operation: Sca
                 && !(['clearClaim', 'restoreClaim'] as const).some(key => item[key] !== undefined && item[key] !== null)
                 && !(['trashClaim', 'trashClaimAt'] as const).some(key => barcode[key] !== undefined && barcode[key] !== null);
             const ownCodes = barcodeEntriesOf(target?.barcodes).filter(entry => entry.barcode?.code === operation.code);
-            if (ownCodes.length) return ownCodes.length === 1 && validHolder(target, ownCodes[0].barcode, operation.targetId)
-                ? { id: must(operation.targetId, 'targetId'), item: target, barcode: ownCodes[0].barcode, trash: false } : null;
+            const [own] = ownCodes;
+            if (own) return ownCodes.length === 1 && validHolder(target, own.barcode, operation.targetId)
+                ? { id: must(operation.targetId, 'targetId'), item: target, barcode: own.barcode, trash: false } : null;
             const values = await readOperationBarcodeRoots(handle, operation);
             const holders = values.flatMap((root, index) => Object.entries(root || {}).flatMap(([id, item]) =>
                 barcodeEntriesOf(item?.barcodes).filter(entry => entry.barcode?.code === operation.code)
                     .map(entry => ({ id, item, barcode: entry.barcode, trash: index === 1 }))));
-            if (holders.length !== 1) return null;
-            const holder = holders[0], { item, barcode } = holder;
+            const [holder] = holders;
+            if (holders.length !== 1 || !holder) return null;
+            const { item, barcode } = holder;
             if (!holder.trash || !validHolder(item, barcode, holder.id) || item.trashReason !== 'pickup'
                 || fieldsOf(item).isDeducted === true || !(item.trashGeneration !== undefined && item.trashGeneration > 0)) return null;
             const consumed = await readOperationNode(handle, operation, TRASH_CONSUMPTIONS_ROOT + '/' + holder.id);
@@ -280,13 +281,14 @@ async function finishCommittedScan(handle: PendingScanHandle, operation: ScanOpe
     const roots = await readOperationBarcodeRoots(handle, operation);
     const holders = roots.flatMap(root => Object.values(root || {}).flatMap((item) => barcodeEntriesOf(item?.barcodes)
         .filter(({ barcode }) => barcode?.code === operation.code).map(({ barcode }) => ({ item, barcode }))));
-    if (holders.length !== 1) return scanHeld(handle);
-    const { item, barcode } = holders[0];
+    const [holder] = holders;
+    if (holders.length !== 1 || !holder) return scanHeld(handle);
+    const { item, barcode } = holder;
     if (rowOperationActive(item) || (['clearClaim', 'restoreClaim', 'restoreClaimId', 'restoreClaimToken'] as const).some(key => item[key] !== undefined && item[key] !== null)
         || (['trashClaim', 'trashClaimAt'] as const).some(key => barcode[key] !== undefined && barcode[key] !== null)
         || barcode.isClosed !== true || barcode.scanIntent !== operation.id || barcode.createdAt !== operation.birth
         || barcodeSignIdentity(item, barcode) !== proof.identity) return scanHeld(handle);
-    const binding = { v: 1, provider: proof.provider, scope: operation.scope, actorUid: operation.actorUid,
+    const binding: ScanImportBinding = { v: 1, provider: proof.provider, scope: operation.scope, actorUid: operation.actorUid,
         intent: operation.id, code: operation.code, birth: operation.birth, identity: proof.identity };
     if (persistZtoImportVerdict(binding, proof) !== 'stored') return scanHeld(handle);
     return retainOrCompleteImport(handle, operation);

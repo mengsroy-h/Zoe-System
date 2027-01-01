@@ -1,4 +1,4 @@
-import { lookupApiIsAppsScript } from './lookup-api';
+import { lookupApiIsAppsScript } from '../services/lookup-request';
 import { getLookupApiConfig, ztoTrashModeOf } from '../services/lookup-mode';
 
 export type DataSource = 'zto' | 'sheet';

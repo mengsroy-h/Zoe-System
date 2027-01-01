@@ -137,13 +137,13 @@ export async function resumeInterruptedCleanups(): Promise<CleanupResumeResult |
     let unverified = 0;
     try {
         await resumeBlockedRestoreCancellations();
-        for (let i = 0; i < list.length; i++) {
+        for (const entry of list) {
             if (!resumeIsCurrent()) return;
-            const trashId = list[i].trashItem.id;
+            const trashId = entry.trashItem.id;
             let outcome = '';
             const owned = await withCleanupEntryOwnership(trashId, async () => {
                 if (!resumeIsCurrent()) return;
-                outcome = await resumeCleanupJournalEntry(trashId, list[i].trashItem);
+                outcome = await resumeCleanupJournalEntry(trashId, entry.trashItem);
             });
             if (!resumeIsCurrent()) return;
             if (!owned) continue;

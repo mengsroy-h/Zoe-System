@@ -50,7 +50,7 @@ export function waitForFirebaseSDK(timeoutMs = 15000): Promise<BackendSdk> {
         let timer: Timer = null;
         const onFailed = () => { firebaseState.firebaseSdkUnavailable = true; };
         const onReady = () => {
-            clearTimeout(timer as NonNullable<Timer>);
+            clearTimeout(timer);
             window.removeEventListener('firebasesdkfailed', onFailed);
             resolve(window.firebaseSDK as BackendSdk);
         };
@@ -69,7 +69,7 @@ export function waitForFirebaseSDK(timeoutMs = 15000): Promise<BackendSdk> {
 export function debounce<Args extends unknown[]>(fn: (...args: Args) => unknown, ms: number) {
     let timer: Timer = null;
     return function (this: unknown, ...args: Args) {
-        clearTimeout(timer as NonNullable<Timer>);
+        clearTimeout(timer);
         timer = setTimeout(() => fn.apply(this, args), ms);
     };
 }

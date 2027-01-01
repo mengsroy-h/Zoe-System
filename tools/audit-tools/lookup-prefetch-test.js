@@ -593,7 +593,7 @@ scenario('ការស្វែងរកស្វ័យប្រវត្តិ 
         }
         ['lookupSecretLocked', 'lookupKeyedUrl', 'lookupUrlWithKey'].forEach((n) => { const helper = sliceFn(n); if (helper) vm.runInContext(helper, ctx); });
         vm.runInContext(autoSrc, ctx);
-        return ctx;
+        return require('./app-sandbox.cjs').completeSandbox(ctx, ROOT);
     }
     buildAutoRuntime = buildAuto;
 

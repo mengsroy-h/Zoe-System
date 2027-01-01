@@ -18,18 +18,39 @@ import { describe, expect, it } from 'vitest';
 const APP = path.resolve(__dirname, '../../../../ZoeW');
 
 const LOCK: Record<string, string> = {
-    'src/features/zto-palm-login.ts': '407a725d34776dfd90890df1cd0f79d734530603982b69e44d74098b7671f6a9',
+    'src/features/zto-palm-login.ts': 'fa578d8085614cc57b31c5aca88832c245a957583ae86fb0dc0b931f15292250',
     'netlify/functions/_shared/zto-palm.js': '31cb5a069740439284e91730a85a58397fd6374f3a75eeff3ef308ac5722dc32',
     'netlify/functions/_shared/zto-order-detail-core.cjs': '66aad0900df862fa96b93e848f9bc0086b17b5d32901a8ffc2c4a6c145d49985',
     'netlify/functions/zto-order-detail.mjs': '4d04fb7f59cecf411b3c2d697e0d8f568a3f666191271ff9996b60f175a99bca',
-    'src/features/zto-list-sync.ts': '8dc2789cd0ee775d3fe8c700e2a1758f0eb05fbe08705e15f2d96b372588658c',
-    'src/features/zto-status.ts': '2f31c0f34b32168107c1ce64442eb8d59b0bee4796cabde08e774d1263c4527c',
-    'src/services/zto-shop-sweep.ts': '492a026573d2dab1540b079810d85fd467a4a229516fa554e784d2742f696a0b',
-    'src/services/zto-sweep-lane.ts': '79b926de32d0783f6018e3a9d686bd23cbaef8777db9c36548640550614867db',
-    'src/features/auto-lookup.ts': 'ff76b541a3b0ba8f7c10fd5024b35940a703e0ecf76aef549bf2db55240005ac',
-    'src/features/lookup-api.ts': '5360c4982d9e1ca245faf3a11b3169993314553e19afed12ed4f75a6766b107e',
-    'src/app/components/zto/model.ts': 'ed245dd8ce348942528f243c89df45121c794c663d29644ed7762d510425cad9',
-    'src/app/components/zto/ZtoListSyncBody.tsx': 'aedfa43f7fce10a5ecc1f30ba73abb7bd9b8c02cd8ca67af70e67bb23611fe4c',
+    'src/features/zto-list-sync.ts': '4e759e94c24c6656b147d1fd5cb65c7f5c4ad7479f943b458e100026f1f0b01b',
+    'src/features/zto-status.ts': '63decb8571fb08fc90ec9f40b7c6ccfd8639e514fd1bded9bc6d3a64ae632574',
+    'src/features/zto-palm-session.ts': 'c072d3df322fecfa31fa649b23f7f17d6bdba0e106616e7665e388c8b4ace13c',
+    'src/features/zto-list-model.ts': '816f90f48a812201b07c05a337249a26f6f8765e35895d973822475657eb537d',
+    'src/features/zto-list-fetch.ts': '0ecb702cb9ff53baa3b3e66541b0c8867736173404c4a41a2eae4c172957e330',
+    'src/features/zto-list-import.ts': '4732833d0d749e75b83dc4746013b519bd46b3086eca738d63c17d20d7e62868',
+    'src/features/zto-import-rows.ts': 'a0b71755d905d07d5d80c74f9037bc53e212bcc7f813cf915f2090cb7eef2826',
+    'src/features/zto-import-preview.ts': 'f032a3d6ff5828f279e4b7adfaf01b1a11b7127a485a1b4609a594426e9953c9',
+    'src/features/zto-import-text.ts': '588acbcb86106e7bae6d45d56ce427d494333e89fe01315b38379e627d901182',
+    'src/features/zto-palm-pull.ts': '80c9832c42cbf9684ed282cff8231e5421c3c14a80950ed1388d69494218911c',
+    'src/features/zto-status-queue.ts': '0448e46db5f6371dff4da28ad4900f156c45eaba42539e15fcb4c45df45b4570',
+    'src/features/zto-signed-sweep.ts': '07bb9cfa076bf15e7a7ed0bb467c4ae0f40e04a582e5f3ae06d53383b10505fc',
+    'src/features/zto-status-work.ts': '0c2c9b50a106be7860b40240e64a78830ea997ec236eaa00040f68234dd6db05',
+    'src/features/zto-returned-standing.ts': 'bee7cb784f6fa5c86a0b845250309f8f834a3fa0f4be169bc3b818b8f536a718',
+    'src/features/zto-status-reset.ts': '7668e4a53ba9bb732d8eb8748123cc85ed75818241ece7984aa8d83436a08371',
+    'src/features/zto-sync-bar.ts': 'e00425cbe380c4215185c3b4cc2011a04948dec0a020e26e946c019c672f26f2',
+    'src/features/zto-switches.ts': '014aeb4c37355ef0f262bdd8ef42419ac25157482e04d1ce0ca3c40a1ecf7028',
+    'src/features/code128.ts': '3f952243ecb42cd009d6022adbef1c4f59a8a9e0d84bdece70b3e9990d9259a9',
+    'src/features/auto-lookup-state.ts': '64e4bc1b325f3e25e13a9b17e82869cb3a95e4e1203548c35f05a9db042bc9d3',
+    'src/features/lookup-answer-text.ts': 'c2eca6fa9a4179b19938ac03029baf91c37cf34c5994ae8e7186f9f390d45eb2',
+    'src/features/customer-table-timing.ts': 'dbb578c7b01c63d46a9d6ad507180b0da604e64855b9a83ed8d42f57784bb42e',
+    'src/services/zto-verdicts.ts': 'd42cf84914ee83745133ef888b8d647288bf1965d0b73dc5fb0ce15983af6234',
+    'src/services/lookup-request.ts': '0188b6176c1d4bca3b71b7503917b3195369e4e5247fd714dab0876cfe816ef8',
+    'src/services/zto-shop-sweep.ts': 'de2b952aae67e1e7353eaffe9e1e91d9dc1c29d00d7e6f9d6956dd21032b3537',
+    'src/services/zto-sweep-lane.ts': 'dc0163b036a24dd2b3ec895d483f61c92f2bd7e8bec007cae133cdbca1c8c084',
+    'src/features/auto-lookup.ts': 'ef52121d300da239946a7adbbc79d7b2bc8cc71e4f043aac7e4804c4e2f8800b',
+    'src/features/lookup-api.ts': 'ca917e6872d1acb2e02ca7e66e333dae4e59906ca1f3164a91912c907385bff6',
+    'src/app/components/zto/model.ts': 'a04293e2b2f8c787dbe76460de6f7c614c4e113f9bd6261790be0c09c097b353',
+    'src/app/components/zto/ZtoListSyncBody.tsx': '536788294eb906579ae4a37b0f2956cba6f577690556c2de91e63704c847050e',
     'src/app/components/modals/ZtoListSyncModal.tsx': 'c9d3c9bc49ac2d133ffefed161039040563994d4c0190a634e7bdb44cb2eb08e'
 };
 
@@ -57,7 +78,7 @@ describe('⛔ សោ ZTO ៖ ឯកសារដែលផ្ទៀងផ្ទា
     }
 
     it('ទិសផ្ទុយ ៖ ការកែមួយតួអក្សរប្តូរស្នាមម្រាមដៃ (សោវាស់ការប្រែពិត)', () => {
-        const rel = 'src/features/zto-status.ts';
+        const rel = 'src/features/zto-signed-sweep.ts';
         const text = readFileSync(path.join(APP, rel), 'utf8').replace(/\r\n?/g, '\n');
         const mutated = createHash('sha256').update(text.replace('ZTO_STATUS_SWEEP_BATCH = 10', 'ZTO_STATUS_SWEEP_BATCH = 11')).digest('hex');
         expect(text).toContain('ZTO_STATUS_SWEEP_BATCH = 10');

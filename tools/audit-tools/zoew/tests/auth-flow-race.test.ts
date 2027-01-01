@@ -7,7 +7,8 @@ import { REMEMBERED_LOGIN_KEY, rememberLogin } from '../../../../ZoeW/src/featur
 import { performLogin, logoutApp, setupAuthListener } from '../../../../ZoeW/src/features/auth';
 import { proceedAfterLogin } from '../../../../ZoeW/src/features/license';
 import { setFieldValue } from '../../../../ZoeW/src/app/refs';
-import { showLoginModalWithPrefill, clearRememberedSession } from '../../../../ZoeW/src/features/session';
+import { showLoginModalWithPrefill } from '../../../../ZoeW/src/features/session';
+import { clearRememberedSession } from '../../../../ZoeW/src/features/login-session';
 import { createLocalLogoutIntentStore, localAuthSessionCurrent, localLogoutIntent } from '../../../../ZoeW/src/core/local-logout-intent';
 import { showLiveToast } from '../../../../ZoeW/src/ui/toast';
 import { loginBackendScope } from '../../../../ZoeW/src/core/backend-scope';
@@ -19,18 +20,21 @@ vi.mock('../../../../ZoeW/src/features/license-invitations', () => ({
 vi.mock('../../../../ZoeW/src/features/session', () => ({
   armSessionExpiryCheck: vi.fn(() => true),
   closeOpenSession: vi.fn(),
-  showLoginModalWithPrefill: vi.fn(),
-  clearRememberedSession: vi.fn(() => appLocalStore.removeItem('remembered_email'))
+  showLoginModalWithPrefill: vi.fn()
+}));
+vi.mock('../../../../ZoeW/src/features/login-session', () => ({
+  clearRememberedSession: vi.fn(() => appLocalStore.removeItem('remembered_email')),
+  clearSensitiveModalFields: vi.fn()
 }));
 vi.mock('../../../../ZoeW/src/features/password-memory', () => ({
   rememberPasswordPrefIsOff: () => true, setRememberPasswordPref: vi.fn(),
   rememberLoginPassword: vi.fn(), forgetLoginPassword: vi.fn()
 }));
-vi.mock('../../../../ZoeW/src/features/app-lock', () => ({ clearAppUnlockedForSession: vi.fn(), hideAppLockScreen: vi.fn() }));
+vi.mock('../../../../ZoeW/src/features/app-lock-screen', () => ({ clearAppUnlockedForSession: vi.fn(), hideAppLockScreen: vi.fn() }));
 vi.mock('../../../../ZoeW/src/features/config', () => ({ checkPinAndOpenConfig: vi.fn() }));
-vi.mock('../../../../ZoeW/src/features/account', () => ({ clearPendingInvite: vi.fn() }));
+vi.mock('../../../../ZoeW/src/features/pending-invite', () => ({ clearPendingInvite: vi.fn() }));
 vi.mock('../../../../ZoeW/src/features/clear-history', () => ({ resetClearHistoryOperationState: vi.fn() }));
-vi.mock('../../../../ZoeW/src/features/customer-table', () => ({ clearCustomerDataTableCache: vi.fn() }));
+vi.mock('../../../../ZoeW/src/features/customer-table-rows', () => ({ clearCustomerDataTableCache: vi.fn() }));
 vi.mock('../../../../ZoeW/src/features/monthly-report', () => ({ applyCurrentFilter: vi.fn() }));
 vi.mock('../../../../ZoeW/src/features/trash', () => ({ renderRecentlyDeleted: vi.fn() }));
 vi.mock('../../../../ZoeW/src/services/db-listeners', () => ({ detachDatabaseListeners: vi.fn(), resetDbListenerHealthState: vi.fn(), updateRecentPhonesList: vi.fn() }));

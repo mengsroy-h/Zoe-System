@@ -12,6 +12,7 @@ import { moneyHeldOn } from './money-self-heal';
 import { showToast } from '../ui/toast';
 import { cleanupInFlight, readCleanupJournal, cleanupJournalScope } from '../domain/cleanup-journal';
 import { dbListenerViewIsStale } from '../services/listener-health';
+import { quietlyAs } from '../core/quiet';
 
 export const PACKAGE_GUARD_CONFIRM_MS = 10 * 60 * 1000;
 export const PACKAGE_GUARD_BREAK_MS = 3 * 60 * 1000;
@@ -70,7 +71,7 @@ function runPackageCountGuard(now: number): PackageCountGap[] {
         if (!reported.has(key) && !notesRead.get(key) && goneNotesOf(gap.day).length) {
             if (!notesRead.has(key)) {
                 notesRead.set(key, false);
-                void forgetRestoredNotes(gap.day).catch(() => false).then((read) => { if (read) notesRead.set(key, true); else notesRead.delete(key); });
+                void forgetRestoredNotes(gap.day).catch(quietlyAs('package-count', false)).then((read) => { if (read) notesRead.set(key, true); else notesRead.delete(key); });
             }
             return;
         }

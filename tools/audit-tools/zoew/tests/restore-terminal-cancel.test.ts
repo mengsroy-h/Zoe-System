@@ -79,7 +79,7 @@ function install() {
     dataState.dailyRevenueData = clone(store[D]); dataState.monthlyRevenueData = clone(store[M]);
     dataState.dailyPickupData = {}; dataState.dailyCollectedData = {};
 }
-function signed() { upstreamTerminal = 'signed'; ztoPickupStatus.set('77130500000012', { closed: true, signedAt: getServerNow(), signedAtExact: true, checkedAt: getServerNow() }); }
+function signed() { upstreamTerminal = 'signed'; ztoPickupStatus.set('77130500000012', { closed: true, signedAt: getServerNow(), signedAtExact: true, at: getServerNow() }); }
 const money = () => ({ daily: at(D), monthly: at(M) });
 const toasts = () => (uiState.toasts || []).map((t: any) => String(t.msg || ''));
 async function restore() { uiState.pendingRestoreId = 'source'; await executeRestoreItem(); }

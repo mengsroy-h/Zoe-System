@@ -71,8 +71,9 @@ export function searchByPhone() {
 }
 
 export function decodeImageFile(e?: { target: { files?: ArrayLike<File> | null } }) {
-    if (!(e as FileEvent).target.files || (e as FileEvent).target.files.length === 0) return;
-    const f = (e as FileEvent).target.files[0];
+    const { files } = (e as FileEvent).target;
+    const f = files?.[0];
+    if (!f) return;
     setFieldValue('fileInput', '');
     readImageFileBarcode(f);
 }

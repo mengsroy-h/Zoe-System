@@ -408,8 +408,8 @@ function showRemovalRefused(removal: Removal, claim: Awaited<ReturnType<typeof c
     return 'failed';
 }
 
-export async function removeSingleBarcode(itemId: string, barcodeCode: string, _callSiteTag?: string) {
-    const confirmedByScan = arguments[2] === 'scan-confirmed' && uiState.scanRemoveInFlight &&
+export async function removeSingleBarcode(itemId: string, barcodeCode: string, callSiteTag?: string) {
+    const confirmedByScan = callSiteTag === 'scan-confirmed' && uiState.scanRemoveInFlight &&
         uiState.scanRemoveInFlight.itemId === itemId && uiState.scanRemoveInFlight.barcodeCode === barcodeCode;
     const confirmedScanToken = confirmedByScan ? must(uiState.scanRemoveInFlight, 'scanRemoveInFlight').operationToken : null;
     const { item, refused } = admitRemoval(itemId, barcodeCode, confirmedByScan);

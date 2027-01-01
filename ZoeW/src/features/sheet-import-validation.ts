@@ -6,9 +6,9 @@ export function sheetImportMoneyShape(value: unknown): MoneyShape | null {
     if (typeof value !== 'string') return null;
     let text = value.trim().replace(/[០-៩]/g, function (digit) { return String(digit.charCodeAt(0) - 0x17e0); });
     if (!text) return { text: '0', mark: '', negative: false };
-    let excelText = /^="([^"]*)"$/.exec(text);
+    const excelText = /^="([^"]*)"$/.exec(text);
     if (excelText) text = (excelText[1] ?? '').trim();
-    let currencyPrefix = /^(-?)(?:USD|\$)\s*/i.exec(text);
+    const currencyPrefix = /^(-?)(?:USD|\$)\s*/i.exec(text);
     text = currencyPrefix ? currencyPrefix[1] + text.slice(currencyPrefix[0].length) : text.replace(/\s*(?:USD|\$)$/i, '');
     text = text.trim();
     if (/[ \u00a0\u202f]/.test(text)) {
@@ -16,20 +16,20 @@ export function sheetImportMoneyShape(value: unknown): MoneyShape | null {
         text = text.replace(/[ \u00a0\u202f]/g, '');
     }
     if (!/^-?(?:[0-9]+(?:[.,][0-9]*)*|[.,][0-9]+)$/.test(text)) return null;
-    let negative = text.charAt(0) === '-';
-    let body = negative ? text.slice(1) : text;
+    const negative = text.charAt(0) === '-';
+    const body = negative ? text.slice(1) : text;
     if (!/[0-9]/.test(body)) return null;
     if (body.indexOf('-') !== -1) return null;
-    let commas = body.split(',').length - 1;
-    let dots = body.split('.').length - 1;
+    const commas = body.split(',').length - 1;
+    const dots = body.split('.').length - 1;
     let shape: MoneyShape | null = null;
     if (!commas && !dots) {
         shape = { text: body, mark: '' };
     } else if (!commas || !dots) {
-        let sep = commas ? ',' : '.';
-        let parts = body.split(sep);
+        const sep = commas ? ',' : '.';
+        const parts = body.split(sep);
         if (parts.length === 2) {
-            let [whole = '', fraction = ''] = parts;
+            const [whole = '', fraction = ''] = parts;
             if (/^[0-9]{1,3}$/.test(whole) && /^[0-9]{3}$/.test(fraction)) {
                 shape = sep === '.'
                     ? { dot: whole + '.' + fraction, comma: whole + fraction }
@@ -41,9 +41,9 @@ export function sheetImportMoneyShape(value: unknown): MoneyShape | null {
             shape = { text: parts.join(''), mark: sep === '.' ? ',' : '.' };
         }
     } else {
-        let decimal = body.lastIndexOf('.') > body.lastIndexOf(',') ? '.' : ',';
-        let groups = body.slice(0, body.lastIndexOf(decimal)).split(decimal === '.' ? ',' : '.');
-        let tail = body.slice(body.lastIndexOf(decimal) + 1);
+        const decimal = body.lastIndexOf('.') > body.lastIndexOf(',') ? '.' : ',';
+        const groups = body.slice(0, body.lastIndexOf(decimal)).split(decimal === '.' ? ',' : '.');
+        const tail = body.slice(body.lastIndexOf(decimal) + 1);
         if (/^[0-9]{1,3}$/.test(groups[0] ?? '') && groups.slice(1).every(function (part) { return /^[0-9]{3}$/.test(part); }) && /^[0-9]*$/.test(tail)) {
             shape = { text: groups.join('') + '.' + (tail || '0'), mark: decimal };
         }
@@ -59,7 +59,7 @@ function usableMoney(amount: number) {
 export function sheetImportStrictMoney(value: unknown, decimalMark: string) {
     if (value === null || value === undefined || value === '') return 0;
     if (typeof value === 'number') return usableMoney(value);
-    let shape = sheetImportMoneyShape(value);
+    const shape = sheetImportMoneyShape(value);
     if (!shape) return null;
     let text = shape.text;
     if (text === undefined) text = decimalMark === '.' ? shape.dot : decimalMark === ',' ? shape.comma : undefined;
@@ -71,8 +71,8 @@ export function sheetImportMoneyDecimalMark(values: unknown[]) {
     let seen = '';
     for (let i = 0; i < values.length; i++) {
         if (typeof values[i] !== 'string' || values[i] === '') continue;
-        let shape = sheetImportMoneyShape(values[i]);
-        let mark = shape ? shape.mark as string : '';
+        const shape = sheetImportMoneyShape(values[i]);
+        const mark = shape ? shape.mark as string : '';
         if (!mark) continue;
         if (seen && seen !== mark) return '';
         seen = mark;
@@ -80,13 +80,14 @@ export function sheetImportMoneyDecimalMark(values: unknown[]) {
     return seen;
 }
 function detectDelimitedTextSeparator(text: string) {
-    let sample = String(text).slice(0, 1024), candidates = [',', '\t', ';', '|'];
-    let counts = [0, 0, 0, 0], quoted = false;
+    const sample = String(text).slice(0, 1024), candidates = [',', '\t', ';', '|'];
+    const counts = [0, 0, 0, 0];
+    let quoted = false;
     for (let i = 0; i < sample.length; i++) {
-        let ch = sample.charAt(i);
+        const ch = sample.charAt(i);
         if (ch === '"') quoted = !quoted;
         else if (!quoted) {
-            let at = candidates.indexOf(ch);
+            const at = candidates.indexOf(ch);
             if (at >= 0) counts[at] = (counts[at] ?? 0) + 1;
         }
     }
@@ -97,13 +98,13 @@ function detectDelimitedTextSeparator(text: string) {
 
 export function validateDelimitedTextQuotes(text: string, delimiterHint: string) {
     let body = String(text).replace(/^\uFEFF/, '');
-    let hint = /^sep=([^\r\n])(\r\n|\r|\n)/i.exec(body);
+    const hint = /^sep=([^\r\n])(\r\n|\r|\n)/i.exec(body);
     let delimiter = hint ? hint[1] : delimiterHint;
     if (hint) body = body.slice(hint[0].length);
     if (!delimiter) delimiter = detectDelimitedTextSeparator(body);
     let quoted = false, fieldStart = true;
     for (let i = 0; i < body.length; i++) {
-        let ch = body.charAt(i);
+        const ch = body.charAt(i);
         if (quoted) {
             if (ch === '"' && body.charAt(i + 1) === '"') i++;
             else if (ch === '"') quoted = false;

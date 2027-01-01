@@ -24,7 +24,7 @@ import { roundMoney } from '../core/money';
 type Stamp = number | string | null | undefined;
 type MoneyView = Pick<ParcelBarcode, 'cod' | 'dod'>;
 type CollectedSource = MoneyView & { code?: unknown; closedAt?: Stamp; createdAt?: Stamp } | null | undefined;
-type CollectedState = { code?: string; cod: number; dod: number; isClosed: boolean; closedAt: number | null; createdAt: number | null };
+type CollectedState = { code?: string | undefined; cod: number; dod: number; isClosed: boolean; closedAt: number | null; createdAt: number | null };
 
 export const DAILY_COLLECTED_KEEP_DAYS = 7;
 

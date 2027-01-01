@@ -176,7 +176,7 @@ export function attachDbRecovery(db: SupabaseDatabase, live: LiveState, pending:
         const admitted = writeSessionWitness();
         const current = () => !live.closed && scope === live.authScope && topic === live.tenantTopic && epoch === live.sessionEpoch && admitted();
         if (!current()) { out.failed = 1; return out; }
-        let rows: WriteJournalRow[] = [];
+        let rows: WriteJournalRow[];
         try { rows = writeJournal.list(scope, topic); }
         catch (e) { out.failed = 1; recovery.blockAtLeast(1); return out; }
         for (const listed of rows) {

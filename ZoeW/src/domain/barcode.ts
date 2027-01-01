@@ -14,7 +14,7 @@ type TrashPolicyView = { barcodes?: unknown; trashReason?: string | undefined } 
 
 export function parseTimestampFromId(idStr: string | null | undefined) {
     if (!idStr) return null;
-    let parts = idStr.split('_');
+    const parts = idStr.split('_');
     if (parts.length >= 2 && !isNaN(Number(parts[1]))) {
         return Number(parts[1]);
     }

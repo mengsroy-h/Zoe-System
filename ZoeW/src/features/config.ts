@@ -37,7 +37,7 @@ export function checkPinAndOpenConfig(_isFirstTime = false) {
     if (isPinFlowPending()) return;
     securityState.pinTargetAction = null;
     applyPinPromptText('config');
-    let savedPin = safeStoreGet(appLocalStore, 'zoew_security_pin_hash');
+    const savedPin = safeStoreGet(appLocalStore, 'zoew_security_pin_hash');
     if (!savedPin) {
         securityState.pinFlowGeneration++;
         viewState.pinSetupError = '';
@@ -433,7 +433,7 @@ export async function connectLookupSetupPayload(parsed: SetupLink, source: strin
     const authEpoch = firebaseState.authGeneration;
     const current = () => securityState.lookupSecretKey === pinKey && firebaseState.authGeneration === authEpoch && viewState.configPendingLink === owner && modalIsOpen('configModal');
     let code = typedCode;
-    let secret = '';
+    let secret: string;
     let wrongCode = false;
     try {
         try {
@@ -494,8 +494,6 @@ export async function connectLookupSetupPayload(parsed: SetupLink, source: strin
         else if (current()) showToast('❌ រក្សាទុក API ស្វែងរកមិនបាន។ គ្មានការរក្សាទុក។');
         return false;
     } finally {
-        code = '';
-        secret = '';
         if (viewState.configPendingLink === owner) viewState.configPendingLink = previousLink;
     }
 }

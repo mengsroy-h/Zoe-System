@@ -124,7 +124,7 @@ export async function saveLookupApiConfig() {
     const current = () => generation === lookupSaveGeneration && shopScope() === shop
         && firebaseState.authGeneration === authEpoch && securityState.lookupSecretKey === key;
     let url = lookupFormUrl();
-    let enabled = fieldChecked('lookupApiEnabledCheckbox');
+    const enabled = fieldChecked('lookupApiEnabledCheckbox');
 
     if (enabled && (!url || !url.includes('{barcode}'))) {
         alert(viewState.lookupMode === 'sheet'
@@ -222,13 +222,13 @@ export async function testLookupApiConfig(_btnEl?: unknown) {
     const key = securityState.lookupSecretKey;
     const current = () => generation === lookupTestGeneration && shopScope() === shop
         && firebaseState.authGeneration === authEpoch && securityState.lookupSecretKey === key;
-    let url = lookupFormUrl();
+    const url = lookupFormUrl();
     if (!url || !url.includes('{barcode}')) {
         alert(viewState.lookupMode === 'sheet' ? "សូមបិទភ្ជាប់ URL Web App របស់ Google Apps Script ជាមុនសិន!" : "សូមបញ្ចូល URL ដែលមាន {barcode} ជាមុនសិន!");
         return;
     }
 
-    let testBarcode = prompt("បញ្ចូលលេខ Barcode សាកល្បង (សម្រាប់សាកល្បង API មុននឹងរក្សាទុក):", "");
+    const testBarcode = prompt("បញ្ចូលលេខ Barcode សាកល្បង (សម្រាប់សាកល្បង API មុននឹងរក្សាទុក):", "");
     if (!testBarcode || !testBarcode.trim()) return;
 
     const existingCfg: Partial<LookupConfig> = getLookupApiConfig() || {};

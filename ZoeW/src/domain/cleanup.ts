@@ -84,7 +84,7 @@ export function runAutomaticCleanupRules(sweepLimit?: number) {
         }
         if (cleanupInFlight.has(item.id)) continue;
         const inFlight = cleanupInFlight.size;
-        let itemTimestamp = item.createdAt || parseTimestampFromId(item.id) || currentTime;
+        const itemTimestamp = item.createdAt || parseTimestampFromId(item.id) || currentTime;
 
         const originHold = originProbeHolds(item, itemTimestamp, currentTime, probeReady);
         const aged = !item.isClosed && currentTime - itemTimestamp > ABANDON_AGE_MS;

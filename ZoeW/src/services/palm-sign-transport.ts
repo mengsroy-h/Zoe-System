@@ -74,7 +74,7 @@ export function palmSignConnectionKeyNow(cfg: MaybeLookupConfig): string | undef
     if (!slot || typeof address !== 'string') return '';
     const digest = connectionSecrets.get(slot.key)?.get(slot.enc);
     if (digest === undefined) return undefined;
-    let base = '';
+    let base: string;
     try { const url = new URL(resolveNativeApiUrl(address), window.location.href); base = url.origin + url.pathname; } catch { return ''; }
     const { siteCode } = fieldsOf(palmAccount), site = typeof siteCode === 'string' ? siteCode.trim() : '';
     return digest ? JSON.stringify(['palm-sign-connection', base, String(headerName || '').trim().toLowerCase(), digest, site]) : '';

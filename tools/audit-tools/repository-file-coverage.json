@@ -2551,6 +2551,9 @@
     "ZoeW/src/services/app-lock-state.ts": {
       "policy": "zoew-app"
     },
+    "ZoeW/src/services/camera-crop.ts": {
+      "policy": "zoew-app"
+    },
     "ZoeW/src/services/camera-stream.ts": {
       "policy": "zoew-app"
     },
@@ -4995,7 +4998,7 @@
     },
     "tools/audit-tools/emu/import-paired-sdk-test.js": {
       "policy": "import-paired-harness-integrity",
-      "sha256": "1b178536342869b98265c695a17303efcebbb62968d73c0f0d9b2c3b0560e6ad"
+      "sha256": "3d18e9b8a1ab74c4be4e8a3ce4a3666795d84ab4f166ae22c9d18b6c530259cf"
     },
     "tools/audit-tools/emu/ledger-revert-emu-test.js": {
       "policy": "guard-1"
@@ -7413,6 +7416,9 @@
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/lazy-screens.test.tsx": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/lint-strict.test.ts": {
       "policy": "zoew-self-verification"
     },
     "ZoeW/src/core/quiet.ts": {

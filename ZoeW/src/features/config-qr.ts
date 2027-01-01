@@ -160,7 +160,7 @@ export function decodeConfigQrDataUrl(dataUrl: string, seq = ++configQrImageSeq)
         const ctx = canvas.getContext('2d', { willReadFrequently: true });
         if (!ctx) { notFound(); return; }
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        let text = '';
+        let text: string;
         try {
             text = await decodeBarcodeFromCanvasManual(buildReaderOptions(true, CONFIG_QR_FORMAT_NAMES), canvas);
         } catch (err) {

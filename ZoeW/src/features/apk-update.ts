@@ -96,7 +96,7 @@ function markReleaseAbsent(version: string) {
 
 async function downloadWithStallGuard(AU: ApkPlugin, version: string, seq: number): Promise<unknown> {
     let lastProgressAt = Date.now();
-    let handle: ListenerHandle = null;
+    let handle: ListenerHandle;
     let listenerClosed = false;
     const removeListener = (value: ListenerHandle) => {
         if (value && typeof value.remove === 'function') Promise.resolve().then(() => (value as { remove: () => unknown }).remove()).catch(quietly('apk-update'));

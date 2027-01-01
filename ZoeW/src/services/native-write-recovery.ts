@@ -394,7 +394,7 @@ export function createNativeWriteRecovery(sdk: BackendSdk, auth: BackendAuth, db
     const discard = async () => {
         const out = { count: 0, paths: [] as string[] };
         if (!journaled) return out;
-        let rows: NativeRow[] = [];
+        let rows: NativeRow[];
         try { rows = journal.list(scope, topic); } catch (e) { rows = []; }
         for (const listed of rows) {
             if (!current()) return out;

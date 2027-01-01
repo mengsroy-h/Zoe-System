@@ -122,7 +122,7 @@ function settleQueueAnswer(run: ScanQueueRun, { queuedRow, handle }: QueueCommit
 async function commitQueueChunk(run: ScanQueueRun, rows: QueueCommitRow[]): Promise<RowVerdict | 'unsupported'> {
     const commit = commitScanBatchOnServer(run.db as BackendDatabase, rows.map((x) => x.item), run.current);
     commit.catch(() => null).then(() => { if (!run.current()) rows.forEach(({ handle }) => releasePendingScan(handle)); });
-    let out = null;
+    let out;
     try {
         out = await withTimeout(commit, SCAN_QUEUE_COMMIT_TIMEOUT_MS, 'Save timed out');
     } catch (e) {
@@ -165,7 +165,7 @@ export async function commitQueueInBatches(run: ScanQueueRun): Promise<QueueEntr
 
 async function claimQueueRow(run: ScanQueueRun, queuedRow: QueueEntry, handle: PendingScanHandle, late: LateWork): Promise<RowVerdict | null> {
     const claimPromise = claimBarcodeInRegistry(queuedRow.code, handle);
-    let claim = 'unknown';
+    let claim: string;
     try {
         claim = await withTimeout(claimPromise, SCAN_QUEUE_ROW_TIMEOUT_MS, 'Barcode claim timed out');
     } catch (e) {

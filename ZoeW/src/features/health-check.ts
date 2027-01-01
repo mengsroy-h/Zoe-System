@@ -56,7 +56,7 @@ export async function healthLookupRow(verifyPalm = true, signal?: AbortSignal, c
     if (!cfg || !cfg.enabled || !cfg.url) {
         return healthRow('info', 'Lookup អតិថិជន', 'មិនទាន់បើក');
     }
-    let host = '';
+    let host: string;
     try { host = new URL(String(cfg.url).trim()).hostname; } catch (e) { host = ''; }
     if (lookupApiIsAppsScript(cfg)) {
         return healthRow('info', 'Lookup អតិថិជន (Google Sheet)',
@@ -78,7 +78,7 @@ export async function healthLookupRow(verifyPalm = true, signal?: AbortSignal, c
     if (!current() || (palm && !verifyPalm)) return unverified();
     const headers: Record<string, string> = {};
     if (cfg.headerName) {
-        let value = '';
+        let value: string;
         try {
             value = cfg.headerValueEnc ? (await settleHealthProbes(
                 decryptLookupSecret(cfg.headerValueEnc), signal, HEALTH_LOOKUP_PREP_TIMEOUT_MS)) ?? '' : '';

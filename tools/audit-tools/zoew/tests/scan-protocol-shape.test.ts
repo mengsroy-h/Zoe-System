@@ -36,6 +36,12 @@ describe('scanOperationValid', () => {
         expect(scanOperationValid(Object.assign(() => {}, admitted))).toBe(false);
     });
 
+    it('id ជាបញ្ជីមួយធាតុ ➜ បដិសេធ (regex បំប្លែងបញ្ជីទៅអក្សរ ហើយ slice របស់បញ្ជីឲ្យ monthToken «op_m»)', () => {
+        expect(scanOperationValid({ ...admitted, id: [admitted.id], monthToken: 'op_m' })).toBe(false);
+        expect(scanOperationValid({ ...admitted, scanDate: [admitted.scanDate] })).toBe(false);
+        expect(scanOperationValid({ ...admitted, phase: [admitted.phase] })).toBe(false);
+    });
+
     const wrong: [string, any][] = [
         ['v', 1], ['v', '2'], ['id', 'scan_' + HEX.slice(1)], ['id', 'x' + admitted.id], ['id', admitted.id + '0'], ['actorUid', ''], ['actorUid', 'u'.repeat(2049)],
         ['scope', ''], ['scope', 's'.repeat(2049)], ['code', ''], ['registryKey', 'OTHER0001'], ['birth', 0], ['birth', 1.5], ['scanDate', '2026-12-4'],

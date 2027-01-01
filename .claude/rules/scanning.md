@@ -1,6 +1,6 @@
 ---
 paths:
-  - "ZoeW/src/services/{camera,camera-stream,scan-*,lookup-mode,lookup-request,lookup-operation,lookup-types}.ts"
+  - "ZoeW/src/services/{camera,camera-crop,camera-stream,scan-*,lookup-mode,lookup-request,lookup-operation,lookup-types}.ts"
   - "ZoeW/src/features/{scan-*,batch-scan,phone-view,phone-view-text,known-origin,code128,label-printer,customer-table*,auto-lookup,auto-lookup-state,lookup-*,sheet-list-pull,data-source,entry-ops}.ts"
   - "ZoeW/src/platform/{niimbot-transport,scan-beep}.ts"
   - "ZoeW/src/app/behaviors/{scanner-input,entry-search}.ts"

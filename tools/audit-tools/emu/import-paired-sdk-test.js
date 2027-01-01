@@ -329,17 +329,17 @@ function transportClientIdentifier(code){
 }
 function instrumentTransport(code){const client=transportClientIdentifier(code);const replacements=[
  [`${client}.auth.initialize().then(() => {\n    if (closed) return ${client}.auth.dispose();\n  }).catch`,`__observeTransportCall(() => ${client}.auth.initialize().then(() => {\n    if (closed) return ${client}.auth.dispose();\n  })).catch`],
- [`Promise.resolve(${client}.removeChannel(channel)).catch`,`__observeTransportCall(() => Promise.resolve(${client}.removeChannel(channel))).catch`],
+ ['Promise.resolve(p.client.removeChannel(channel)).catch','__observeTransportCall(() => Promise.resolve(p.client.removeChannel(channel))).catch'],
  [`${client}.removeAllChannels().catch`,`__observeTransportCall(() => ${client}.removeAllChannels()).catch`],
  [`${client}.auth.dispose().catch`,`__observeTransportCall(() => ${client}.auth.dispose()).catch`]];
  for(const [before,after] of replacements){const parts=code.split(before);assert.equal(parts.length,2,'expected exactly one transport instrumentation site');code=parts.join(after);}return code;}
-function instrumentSubscribe(code){const start='const isCurrent = () => !cancelled && !closed && !boundEnded && epoch === generation;\n      (async () => {',end='if (isCurrent()) onStatus("CHANNEL_ERROR");\n        }\n      })();\n      return () => {\n        cancelled = true;';for(const [before,after] of [[start,start.replace('(async () => {','__observeTransportCall(() => (async () => {')],[end,end.replace('if (isCurrent())','__captureTransportError(e);\n          if (isCurrent())').replace('})();','})());')]]){const parts=code.split(before);assert.equal(parts.length,2,'expected exactly one subscription IIFE site');code=parts.join(after);}return code;}
-function instrumentAuth(code){const client=transportClientIdentifier(code);const replacements=[
+function instrumentSubscribe(code){const start='const isCurrent = () => !cancelled && !p.live.closed && !p.live.boundEnded && epoch === p.live.generation;\n  (async () => {',end='if (isCurrent()) onStatus("CHANNEL_ERROR");\n    }\n  })();\n  return () => {\n    cancelled = true;';for(const [before,after] of [[start,start.replace('(async () => {','__observeTransportCall(() => (async () => {')],[end,end.replace('if (isCurrent())','__captureTransportError(e);\n          if (isCurrent())').replace('})();','})());')]]){const parts=code.split(before);assert.equal(parts.length,2,'expected exactly one subscription IIFE site');code=parts.join(after);}return code;}
+function instrumentAuth(code){transportClientIdentifier(code);const replacements=[
  ['transport.restoreSession().then((restored) => {','__observeTransportCall(() => transport.restoreSession().then((restored) => {'],
  ['if (auth.currentUser) auth._verifyAccount();\n  });\n  auth._close = () => {','if (auth.currentUser) auth._verifyAccount();\n  }));\n  auth._close = () => {'],
  ['if (!verifying) verifying = verifyAccountNow().finally(() => {\n      verifying = null;\n    });','if (!verifying) verifying = __observeTransportCall(() => verifyAccountNow().finally(() => {\n      verifying = null;\n    }));'],
  ['if (auth._ready) Promise.resolve().then(() => {\n      if (!closed && auth._listeners.has(cb)) cb(auth.currentUser);\n    });','if (auth._ready) __observeTransportCall(() => Promise.resolve().then(() => {\n      if (!closed && auth._listeners.has(cb)) cb(auth.currentUser);\n    }));'],
- [`const loaded = ${client}.auth.getSession().then((out2) => ({ out: out2 }), () => null);`,`const loaded = __observeTransportCall(() => ${client}.auth.getSession()).then((out2) => ({ out: out2 }), () => null);`]];
+ ['const loaded = p.client.auth.getSession().then((out2) => ({ out: out2 }), () => null);','const loaded = __observeTransportCall(() => p.client.auth.getSession()).then((out2) => ({ out: out2 }), () => null);']];
  for(const [before,after] of replacements){const parts=code.split(before);assert.equal(parts.length,2,'expected exactly one auth instrumentation site');code=parts.join(after);}return code;}
 function instrumentRecovery(code){
  const owners=[...code.matchAll(/^    track: \((running\d*)\) => \{\n      recoveringWrites = \1;\n    \},\n    untrack: \((running\d*)\) => \{\n      if \(recoveringWrites === \2\) recoveringWrites = null;\n    \},$/gm)];

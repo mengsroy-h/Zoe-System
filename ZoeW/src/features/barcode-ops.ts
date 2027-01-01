@@ -45,7 +45,7 @@ export async function toggleIndividualBarcodeClose(itemId?: string, barcodeCode?
     if (!item || !item.barcodes) return;
     if (rowOperationActive(item)) { showToast('⏳ កញ្ចប់នេះកំពុងផ្ទៀងប្រាក់ — សូមរង់ចាំប្រតិបត្តិការបញ្ចប់។'); return; }
 
-    let targetB = item.barcodes.find(b => b.code === barcodeCode);
+    const targetB = item.barcodes.find(b => b.code === barcodeCode);
     if (!targetB) return;
     const actionText = targetB.isClosed ? "បើក" : "បិទ";
     const desiredClosed = !targetB.isClosed;
@@ -234,13 +234,13 @@ export function openEditBarcodePriceModal(itemId?: string, code?: string) {
     if (!item) return;
     if (rowOperationActive(item)) { showToast('⏳ កញ្ចប់នេះកំពុងផ្ទៀងប្រាក់ — សូមរង់ចាំប្រតិបត្តិការបញ្ចប់។'); return; }
 
-    let barcodeList = item.barcodes || [{ code: item.barcode, cod: item.cod || 0, dod: item.dod || 0, isDeducted: false }];
-    let targetB = barcodeList.find(b => b.code === code);
+    const barcodeList = item.barcodes || [{ code: item.barcode, cod: item.cod || 0, dod: item.dod || 0, isDeducted: false }];
+    const targetB = barcodeList.find(b => b.code === code);
     const blocked = barcodeMoneyEditBlockText(item, code);
     if (blocked) { showToast(blocked); return; }
     if (itemHasRestoreMarkers(item)) { showToast('⏳ កញ្ចប់នេះកំពុងស្តារពីធុងសំរាម — សូមបញ្ចប់ការស្តារ (⏳🔄 ក្នុង 🗑️) រួចសាកកែម្តងទៀត។'); return; }
-    let currentCod = targetB ? (parseParcelNumber(targetB.cod) || 0) : 0;
-    let currentDod = targetB ? (parseParcelNumber(targetB.dod) || 0) : 0;
+    const currentCod = targetB ? (parseParcelNumber(targetB.cod) || 0) : 0;
+    const currentDod = targetB ? (parseParcelNumber(targetB.dod) || 0) : 0;
 
     viewState.editPriceBusy = null;
     uiState.editingPriceShown = currentCod + '|' + currentDod;

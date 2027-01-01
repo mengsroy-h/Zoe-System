@@ -52,10 +52,10 @@ export async function submitManualAdjustment(oldMonthAgreed = '') {
     const blocked = moneyEditBlockText();
     if (blocked) { showToast(blocked); return; }
 
-    let dateVal = sanitizeInput(fieldValue('manualDateInput').trim());
+    const dateVal = sanitizeInput(fieldValue('manualDateInput').trim());
     let codChange = Number(fieldValue('manualCodChangeInput').trim());
     let dodChange = Number(fieldValue('manualDodChangeInput').trim());
-    let countChange = Number(fieldValue('manualCountChangeInput').trim());
+    const countChange = Number(fieldValue('manualCountChangeInput').trim());
 
     if (fieldHasBadInput('manualCodChangeInput') || fieldHasBadInput('manualDodChangeInput') || fieldHasBadInput('manualCountChangeInput')
         || !Number.isSafeInteger(moneyCents(codChange)) || !Number.isSafeInteger(moneyCents(dodChange)) || !Number.isSafeInteger(countChange)) {

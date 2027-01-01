@@ -101,14 +101,14 @@
 
 - អ្នកប្រើមិនឃើញអ្វីខុសពីមុនទេ ៖ រូបរាង អក្សរ លុយ និងច្បាប់អាជីវកម្មដដែល។ កំណែនេះកែតែរចនាសម្ព័ន្ធកូដ។
 - **ESLint** ៖ `src/core` · `domain` · `features` · `services` · `ui` បើកច្បាប់ដែលធ្លាប់បិទ (`prefer-const` · `no-var` · `no-unused-vars` · `no-useless-escape` · `no-useless-assignment` · `prefer-rest-params` · `no-explicit-any` · `no-empty-object-type` · `no-unsafe-function-type` · `no-cond-assign`)។ `src/app` · `platform` · `sw` ៖ `no-explicit-any` និង `no-unused-vars` ជា error។ នៅបិទតែ `no-control-regex` (សោ RTDB បដិសេធតួអក្សរបញ្ជាដោយចេតនា) និង `preserve-caught-error` (`cause` អាចនាំទិន្នន័យអតិថិជនទៅ Sentry)។ ឯកសារជាប់សោ ZTO ៧ ទុកដដែល (`LOCKED_WITH_DEAD_STORE`)។
-- **`any` ក្នុងកូដ App = 0** ៖ `scanOperationValid()` · `registryPurgeReceiptValid()` ទទួល `unknown` · `scanConfirmedBarcodes()` ត្រឡប់ `ParcelBarcode[]`។
+- **`any` ក្នុងកូដ App = 0** (`ANY_ALLOWED` ទទេ) ៖ `scanOperationValid()` · `registryPurgeReceiptValid()` ទទួល `unknown` · `scanConfirmedBarcodes()` ត្រឡប់ `ParcelBarcode[]`។ ការប្រែតែមួយនៃលទ្ធផល ៖ កំណត់ត្រាដែល `id` ជាបញ្ជីមួយធាតុ (App មិនដែលសរសេរ) ត្រូវបដិសេធ ព្រោះ validator ពិនិត្យថា `id` ជាអក្សរមុន regex (មុននេះ regex បំប្លែងបញ្ជីទៅអក្សរ ហើយទទួល)។ `money-core.js` បង្កើតឡើងវិញ។
 - **`createSupabaseTransport()`** 299 ➜ 131 បន្ទាត់ ៖ `rpc` · `restoreSession` · `signIn` · `signOut` · `subscribe` · `onSession` · storage event · `readAccount` · `writeAccount` ជា function កម្រិតម៉ូឌុល ដែលអាន state តាម getter (`p.live`)។ តួដូចមុនគ្រប់ token ក្រោយដកបុព្វបទ `p.`។
 - **`createAuth()`** (Supabase) 215 ➜ 124 បន្ទាត់ ៖ `setUser` · `applyAccount` · `verifyAccountNow` · `_signIn` · `_signOut` ជា function កម្រិតម៉ូឌុល ដែលអាន និងសរសេរ state តាម getter/setter (`c.st`)។ តួដូចមុនគ្រប់ token ក្រោយដកបុព្វបទ `c.`។
 - **វដ្ត import** 10 ➜ 9 ៖ `getCoverCropRect()` ផ្លាស់ទៅ `src/services/camera-crop.ts` (ដដែលគ្រប់ token)។
 
 #### អ្នកយាម
 
-- `lint-strict.test.ts` · `structure-ratchet.test.ts` (`OLD_LONG` · `LOOPS`) · `import-instrumentation-identifiers.test.ts` · `clock-hygiene.js` · `network-timeout-test.js` · `split-equivalence.mjs`។
+- `lint-strict.test.ts` · `domain-strict-check.test.ts` (`any` = 0) · `scan-protocol-shape.test.ts` · `registry-purge-proof.test.ts` (`id` ជាបញ្ជី) · `structure-ratchet.test.ts` (`OLD_LONG` · `START.functions` 8 · `LOOPS`) · `import-instrumentation-identifiers.test.ts` · `clock-hygiene.js` · `network-timeout-test.js` · `split-equivalence.mjs`។
 
 #### សកម្មភាពដែលត្រូវធ្វើដោយដៃ
 

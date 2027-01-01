@@ -104,7 +104,7 @@
 
 #### អ្នកយាម
 
-- `zto-returned-cleanup.test.ts` · `zto-palm-server.test.ts` · `zto-palm-returned.test.tsx` · `zto-palm-edge-runtime.test.ts` · `storage-full-recovery.test.ts` · `random-shop-days.test.ts` · `dependency-security-test`។
+- `zto-returned-cleanup.test.ts` · `zto-palm-server.test.ts` · `zto-palm-returned.test.tsx` · `zto-palm-edge-runtime.test.ts` · `storage-full-recovery.test.ts` · `scan-operation-import.test.ts` · `random-shop-days.test.ts` · `dependency-security-test`។
 
 #### សកម្មភាពដែលត្រូវធ្វើដោយដៃ
 
@@ -1385,13 +1385,14 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 - **កែ A1087** ៖ Function ឆ្លើយម៉ោងត្រឡប់តែមួយ ទោះមានផ្ញើចេញក្រោយវា។ **កែ** ៖ `trackingVerdict()` ប្រាប់ `ztoLeftAt` · `tracks=` ប្រាប់ `leftAt` · ផ្លូវ Cookie ផ្គូបញ្ជី `-710` និង `02` ជា `sentLaterAt` ហើយឆ្លងការផ្ទៀង «មកដល់ម្តងទៀត?» ដដែល។ `ztoReturnedTargets()` យកម៉ោងត្រឡប់បើវារាប់ បើមិនរាប់ទើបយកម៉ោងផ្ញើចេញ ➜ ត្រា `ztoSentOutAt` មិនមែន `ztoReturnedAt`។ តេស្ត ៖ ៧ ករណីធ្លាក់លើកូដមុន · Supabase seed 9850012 ក្រហមលើកូដមុន បៃតងលើកូដថ្មី។ `LOCK` ប្តូរ ៦ ឯកសារ ៖ `_shared/zto-palm.js` · `zto-signed-sweep.ts` · `zto-status.ts` · `zto-palm-pull.ts` · `zto-list-fetch.ts` · `zto-returned-standing.ts`។
 - **A1113 · advisory ថ្មីកម្រិតខ្ពស់ក្នុងឧបករណ៍ CLI (ឧបករណ៍)** ៖ `js-yaml` 4.3.2 ក្នុង `tools/firebase-provision` (មិនចូលក្នុង App)។ **កែ** ៖ 4.3.3 ហើយ `dependency-security-test` កាន់កម្រិតទាបបំផុត (ក្រហមលើ lockfile មុន)។ សល់ ៖ low 3 · moderate 8 · high 0។
 - **A1114 · ហាងក្លែងធ្វើខុសពីការពិត ៥ កន្លែង (តេស្ត)** ៖ រត់ថ្ងៃដែលលាយលក្ខខណ្ឌចៃដន្យ ➜ ថ្ងៃក្រហមខាងក្រោម ហើយ trace បង្ហាញថាលុយ និងចំនួនរបស់ App ត្រូវទាំងអស់។ (១) ផ្ទាំងទី ២ លើទូរស័ព្ទដដែលមិនទទួល event `storage` ពេលផ្ទាំងទី ១ ប្តូរហាង ➜ អេក្រង់ជាប់ហាងចាស់ (Firebase seed 5108 · App ពិតតាមដោយ `followStoredFirebaseConfig()`) (២) Google Sheet មិនឆ្លើយក្នុងហាងដែលមាន ZTO (៣) ផ្ទាំងទី ២ សរសេរ Config ជាន់លើទូរស័ព្ទ (៤) Server Supabase ក្លែងបដិសេធកញ្ចប់ដែល Sign រួចមុនបញ្ចូល ➜ ផ្លូវ «📋 បញ្ជី ZTO ➜ 🔒 យករួច» លើ Supabase មិនធ្លាប់ត្រូវបានតេស្តក្នុងថ្ងៃចៃដន្យ · ឥឡូវធ្វើតាម `zoe_scan_commit_item_v1` · `zoe_scan_inspect_v1` · `zoe_scan_commit_signed_v1` (៥) Firebase seed 5231 ៖ សារ «ចំនួនកញ្ចប់មិនត្រូវគ្នា» ពេលទូរស័ព្ទបើកទាំងអស់ពេញទំហំ ជាសារ **ត្រឹមត្រូវ** (គ្មានអ្នកណាអាចកត់ «យករួច» រហូតមានទំហំវិញ) ➜ ចៅក្រមទទួលតែក្នុងលក្ខខណ្ឌនោះ។ **កែ** helper ហើយបន្ថែម ៖ ផែនការ «លាយចៃដន្យ» (`mixOf()`) ជាប់ជានិច្ចលើ backend ទាំង ២ · អ្នកយាម «ផ្ទាំងទី ២ ប្តូរហាងតាម» ដែលក្រហមពេល App មិនស្តាប់ event។
-- **A1115 · ពេញទំហំ ➜ អានបញ្ជីទាំងមូលដដែលៗ (Low · Firebase · លុយមិនខុស)** ៖ កញ្ចប់ Sign រួចដែលបញ្ចូលពីបញ្ជី ZTO ត្រូវកត់ «យករួច» ក្រោយកត់លុយ។ ទូរស័ព្ទពេញទំហំ ➜ កំណត់ហេតុសរសេរមិនបាន ➜ Transaction មិនចេញពីទូរស័ព្ទ (`write_journal_unavailable`)។ `settleImportPickup()` សាក ៨ ដងជាប់គ្នារាល់ជុំ ហើយបើផ្ទាំងផ្សេងបាន Cleanup កញ្ចប់នោះទៅធុងសំរាម ការសាកម្តងៗអានប្រវត្តិ និងធុងសំរាមទាំងមូល។ វាស់ (ទូរស័ព្ទ ១ · ១០ នាទី) ៖ 200 ➜ 60 ដង · seed 5231 ពេញមួយថ្ងៃ ៖ 1320 ➜ 414 ដង។ **កែ** ៖ សរសេរមិនចូល ហើយ `pickupRevision` នៅដដែល ➜ ឈប់ រង់ចាំជុំបន្ទាប់ (revision ផ្លាស់ ➜ សាកភ្លាមដដែល)។ មានទំហំវិញ ➜ «យករួច» កត់ម្តងគត់ដោយខ្លួនឯង។ Supabase គ្មានចន្លោះនេះទេ ៖ លុយ និង «យករួច» ចូលក្នុង transaction តែមួយ។ តេស្ត ៖ `storage-full-recovery.test.ts` ក្រហមលើកូដមុន (200)។
+- **A1115 · ពេញទំហំ ➜ អានបញ្ជីទាំងមូលដដែលៗ (Low · Firebase · លុយមិនខុស)** ៖ កញ្ចប់ Sign រួចដែលបញ្ចូលពីបញ្ជី ZTO ត្រូវកត់ «យករួច» ក្រោយកត់លុយ។ ទូរស័ព្ទពេញទំហំ ➜ កំណត់ហេតុសរសេរមិនបាន ➜ Transaction មិនចេញពីទូរស័ព្ទ (`write_journal_unavailable`)។ `settleImportPickup()` សាក ៨ ដងជាប់គ្នារាល់ជុំ ហើយបើផ្ទាំងផ្សេងបាន Cleanup កញ្ចប់នោះទៅធុងសំរាម ការសាកម្តងៗអានប្រវត្តិ និងធុងសំរាមទាំងមូល។ វាស់ (ទូរស័ព្ទ ១ · ១០ នាទី) ៖ 200 ➜ 60 ដង · seed 5231 ពេញមួយថ្ងៃ ៖ 1320 ➜ 414 ដង។ **កែ** ៖ `commitPickupMarks()` ឆ្លើយ `false` ពេលកំណត់ហេតុសរសេរមិនបាន (គ្មានអ្វីចេញពីទូរស័ព្ទ) ➜ `settleImportPickup()` ឈប់ រង់ចាំជុំបន្ទាប់ · ការប៉ះគ្នាធម្មតា ➜ សាកភ្លាមដដែល (≤ ៨ ដង)។ ⚠️ ការកែដំបូងរបស់ខ្ញុំ (ឈប់ពេល `pickupRevision` មិនប្រែ) **ខុស** ហើយ CI ចាប់បាន (`I100-cookie-signed` · RTDB emulator និង SDK ពិត) ៖ បញ្ចូល 100 កញ្ចប់ព្រមគ្នា ➜ SDK បង្ហាញតម្លៃរង់ចាំរបស់ transaction ផ្សេង ខណៈលេខនៅ server មិនទាន់ប្រែ ➜ 3 កញ្ចប់ត្រូវទុកជា «ភស្តុតាងរង់ចាំ» ដោយមិនចាំបាច់។ អ្នកយាមថ្មី ៖ `scan-operation-import.test.ts` (ក្រហមលើការកែដំបូង)។ ករណី Sign ទាំង ៦ លើ SDK ពិត ➜ ជោគជ័យ 9/9 ដង។ មានទំហំវិញ ➜ «យករួច» កត់ម្តងគត់ដោយខ្លួនឯង។ Supabase គ្មានចន្លោះនេះទេ ៖ លុយ និង «យករួច» ចូលក្នុង transaction តែមួយ។ តេស្ត ៖ `storage-full-recovery.test.ts` ក្រហមលើកូដមុន (200)។
 - **អ្វីដែលបានរត់ (ម៉ាស៊ីនក្នុង session)** ៖
   - លុយ និងការរំខាន ៖ `money-lives-*` · `late-return-*` · `lone-phone-*` 639 · លុប/ដក/ស្តារ/ស្កេន/លុបទាំងអស់កាត់កណ្តាល 336 · ទូរស័ព្ទច្រើន និង listener 465 · ថ្ងៃចៃដន្យ 37 ➜ បៃតងទាំងអស់។
   - ថ្ងៃចៃដន្យថ្មី 24 ជំហានលាយលក្ខខណ្ឌ ៖ Supabase 240 · Firebase 200 ➜ បៃតង (ក្រហមតែ 5231 ដែលកែក្នុង A1114/A1115)។ ក្នុងនោះ 100 ថ្ងៃផ្តោតលើ «📋 បញ្ជី ZTO» ➜ កញ្ចប់ Sign រួចមុនបញ្ចូល ≥ 48។
   - ZTO · Palm · Lookup 4121 · បណ្តាញ/session/SW/Palm/Cookie 1219 · ភស្តុតាងស្កេន 653។
   - Postgres ពិត ៖ RLS 710 · rules ស្កេន 582 · `*.pg.test.ts` 299 · Edge Function 270 · datastore 291 · data tools 160 · cache ឧបករណ៍ 18 · App លើបណ្តាញខូច 28 · ហាងច្រើន × ៣ ឧបករណ៍ (លុយ) 16។
   - អេក្រង់ និងចលនា ៖ ui-flow 98 · layout 404 · gesture 177 · panel-motion 122 · ios-panel-glide 56 · ក្តារចុច 74 និង 207 · app-lock 181 · health-check 250។ Service Worker 8 · ZoeKeyGen 6 · License 11 checker បៃតង។
+  - ក្រោយកែ A1115 លើកទី ២ ៖ ថ្ងៃចៃដន្យ 260 (13 របៀប × 10 ថ្ងៃ × backend ទាំងពីរ · រួម seed 5231) · តេស្ត «យករួច» និងស្កេន 2454 · RTDB emulator និង SDK ពិត (បញ្ចូល Sign 100 កញ្ចប់ 9/9 · ស្កេនព្រមគ្នា 4/4 · លុយច្រើនឧបករណ៍ 19/19) ➜ បៃតង។
 - **ដែនកំណត់** ៖ iPhone/Android ពិត · ZTO ពិត (មិនបានហៅ) · បន្ទុករាប់រយឧបករណ៍លើ Supabase ដែលបង្ហោះពិត មិនបានវាស់ក្នុងជុំនេះ (លេខចាស់ ៖ A1080)។ `money-guardian-test` និង suite ពេញទុកឲ្យ CI។
 
 ### 2026-12-31 · លើកគុណភាព ZoeW ទាំងមូល ៖ TypeScript · ការបង្គត់ · ស្វែងរកលេខ · ឯកសារធំ (ZoeW 2.50.338 · A1096–A1112)
@@ -3270,7 +3271,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/scan-month-coordination.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/scan-never-sent.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/scan-operation-fault-fuzz.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
-| `tools/audit-tools/zoew/tests/scan-operation-import.test.ts` | ផ្នែក ២ | — |
+| `tools/audit-tools/zoew/tests/scan-operation-import.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/scan-operation-parts.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/scan-operation-recovery.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/scan-operation-save.test.ts` | ផ្នែក ២ | — |

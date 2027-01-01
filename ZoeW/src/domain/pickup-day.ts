@@ -196,7 +196,7 @@ function pickupOwnMapSame(left: unknown, right: unknown) {
 }
 
 export async function commitPickupMarks(scanDateStr: string, marks: PickupMarks, existingOnly = false, quiet = false, keep?: (key: string) => boolean, context?: PickupFence | Promise<PickupFence> | null,
-    compareRevision = false, restoreMoved = false): Promise<true | null> {
+    compareRevision = false, restoreMoved = false): Promise<boolean | null> {
     notePickupKeyAdds(marks);
     const startDb = firebaseState.db;
     const startGeneration = firebaseState.authGeneration;
@@ -284,6 +284,7 @@ export async function commitPickupMarks(scanDateStr: string, marks: PickupMarks,
             else patchPickupJournalEntry(intent, { hold: 'recovery-pending' });
         }
         if (!quiet && stillCurrent) tellMoneyOutcome({ kind: 'pickup-pending' });
+        if (failure?.code === 'write_journal_unavailable') return false;
     }
     return null;
 }

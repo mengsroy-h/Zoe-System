@@ -100,7 +100,8 @@ class RandomDay {
         if (plan.edge) this.lab.now = this.pick([Date.UTC(2026, 11, 31, 14, 0), Date.UTC(2026, 11, 31, 16, 40), Date.UTC(2026, 8, 30, 16, 30), Date.UTC(2026, 8, 20, 16, 50)]) - LAB_NOW;
         this.names = plan.tabs ? ['A', 'A+', 'B'] : this.roll() < .5 ? ['A', 'B'] : ['A', 'B', 'C'];
         if (plan.clocks) for (const name of this.names) this.lab.wallSkew.set(name, this.skew());
-        if (plan.more && !this.zto) this.lab.web = (device, url) => this.serveSheet(device, url);
+        const web = this.lab.web;
+        if (plan.more) this.lab.web = (device, url, init) => this.serveSheet(device, url) || web?.(device, url, init) || null;
         const commit = (this.shop as Json).commit.bind(this.shop);
         (this.shop as Json).commit = (change: Json) => { const out = commit(change); this.watch(); return out; };
     }
@@ -154,17 +155,19 @@ class RandomDay {
     private trueGaps() {
         const gap: Record<string, number> = {}, add = (day: string, n: number) => { if (n) gap[day] = (gap[day] || 0) + n; };
         const picked = (day: string, code: string) => !!this.shop.raw(`${ROOTS.pickup}/${day}`)?.pickedUpBarcodes?.[code];
+        // ទូរស័ព្ទបើកទាំងអស់ពេញទំហំ ➜ គ្មានអ្នកណាអាចកត់ «យករួច» ➜ កញ្ចប់បិទដែល Cleanup រួច ខ្វះពិត រហូតមានទំហំវិញ
+        const open = this.names.map((name) => this.phones[name]).filter((phone) => phone && !phone.dead && !this.asleep.has(phone.name)), stuck = open.length > 0 && open.every((phone) => this.lab.fullPhones.has(phone.phone));
         for (const life of this.lives.values()) if (life.lost && !picked(life.day, life.code)) add(life.day, 1);
         for (const [id, row] of this.rows('trash')) if (LEFT_SHOP.test(row.trashReason) && !this.shop.raw(`${ROOTS.daily}/${row.scanDate}`)?.ded?.[id]) add(row.scanDate, list(row.barcodes).filter((one) => !one.isDeducted && one.isClosed && !picked(row.scanDate, one.code)).length);
         for (const where of ['history', 'trash'] as const) for (const [, row] of this.rows(where)) for (const one of list(row.barcodes)) {
-            if (where === 'history' && one.isClosed && !picked(row.scanDate, one.code)) add(row.scanDate, 1);
+            if (one.isClosed && !picked(row.scanDate, one.code) && (where === 'history' || stuck && !LEFT_SHOP.test(row.trashReason))) add(row.scanDate, 1);
             if (picked(row.scanDate, one.code) && (where === 'history' ? !one.isClosed : one.isDeducted)) add(row.scanDate, -1);
         }
         return gap;
     }
 
-    /** ហាងលាយ ៖ ទូរស័ព្ទ A ភ្ជាប់ ZTO តាមរបៀបហាង · B និង C ម្នាក់ៗប្រើ ZTO ដូចគ្នា ឬគ្មាន ZTO (Sheet)។ */
-    private modeOf(name: string): ZtoMode { return !this.plan.mixed || name === 'A' || (this.seed + name.charCodeAt(0)) % 3 === 0 ? this.mode : 'local'; }
+    /** ហាងលាយ ៖ ទូរស័ព្ទ A ភ្ជាប់ ZTO តាមរបៀបហាង (ផ្ទាំង «A+» = ទូរស័ព្ទដដែល ➜ Config តែមួយ) · B និង C ម្នាក់ៗប្រើ ZTO ដូចគ្នា ឬគ្មាន ZTO (Sheet)។ */
+    private modeOf(name: string): ZtoMode { return !this.plan.mixed || name[0] === 'A' || (this.seed + name.charCodeAt(0)) % 3 === 0 ? this.mode : 'local'; }
 
     /** ពេលទូរស័ព្ទនីមួយៗកំពុងបើក ➜ រាប់ការប្រើ App ក្រោយទូរស័ព្ទ ZTO បាត់។ */
     private look() { for (const name of this.names) if (this.phones[name] && !this.phones[name].dead && !this.asleep.has(name)) (this.looks[name] ||= []).push(this.now); }
@@ -204,7 +207,7 @@ class RandomDay {
                     return taps === 1 ? first : Promise.all([first, tap(() => app.scanState.pendingBarcode === code ? app.confirmPhone(false) : scanIn(app, code, number, cod, dod))]);
                 }
                 case 'queue': return this.queue(phone, app, number, +cod, +dod, tap);
-                case 'list': return this.zto ? this.ztoList(app, number, +cod, +dod, tap) : this.sheetList(phone, app, number, +cod, +dod, tap);
+                case 'list': return this.zto && this.modeOf(phone.name) !== 'local' ? this.ztoList(app, number, +cod, +dod, tap) : this.sheetList(phone, app, number, +cod, +dod, tap);
                 case 'scanout': return tap(() => { app.handleRemoveScan(at.code); return app.confirmScannedRemoval(); });
                 case 'locker': app.uiState.activeLocker = this.lockerOf(taps + +cod); return tap(() => { app.handleLockerScan(at.code); if (app.uiState.pendingLockerCode) app.confirmLocationChange(); return new Promise<void>((done) => phone.later(3000, done)); });
                 case 'call': app.openCallMarkModal(at.id); return tap(() => +cod % 3 ? app.setCallMark(+cod % 3 === 1 ? 'no-answer' : '') : app.handleCallAction(at.id));
@@ -245,7 +248,8 @@ class RandomDay {
         for (const [turn, code] of codes.entries()) {
             if (phone.dead) return;
             const to = number.slice(0, -1) + (turn % 3);
-            if (this.zto) this.zto.arrive(code, to, cod + turn, dod, this.now - HOUR); else this.sheet.set(code, { barcode: code, phone: to, cod: cod + turn, dod });
+            this.zto?.arrive(code, to, cod + turn, dod, this.now - HOUR);
+            this.sheet.set(code, { barcode: code, phone: to, cod: cod + turn, dod });
             app.triggerScanAction(code);
             if (!this.lab.fullPhones.has(phone.phone) && app.scanQueueState.rows.some((row: Json) => row.code === code)) this.queued.set(code, phone.phone);
             await new Promise<void>((done) => phone.later(400, done));
@@ -258,7 +262,11 @@ class RandomDay {
     }
     /** «📗 ទាញបញ្ជីពី Sheet» ➜ ជួរ «📥» ➜ បញ្ចូល។ */
     private async sheetList(phone: Device, app: Json, number: string, cod: number, dod: number, tap: (press: () => Json) => Json) {
-        for (let turn = 0; turn <= cod % 4; turn++) { const code = 'PX30000' + String(++this.scans).padStart(3, '0'); this.sheet.set(code, { barcode: code, phone: number.slice(0, -1) + (turn % 3), cod: cod + turn, dod }); }
+        for (let turn = 0; turn <= cod % 4; turn++) {
+            const code = (this.zto ? 'KH30000' : 'PX30000') + String(++this.scans).padStart(3, '0'), to = number.slice(0, -1) + (turn % 3);
+            this.zto?.arrive(code, to, cod + turn, dod, this.now - HOUR);
+            this.sheet.set(code, { barcode: code, phone: to, cod: cod + turn, dod });
+        }
         await app.pullSheetListToScanQueue();
         return this.queueReady(phone, app, tap);
     }
@@ -350,8 +358,10 @@ class RandomDay {
         if (!phone.dead) { const code = 'QB' + String(++this.visits).padStart(6, '0'); await this.lab.finish(phone.start('visitor', (app: Json) => scanIn(app, code, '0977000111', '3', '1'))); await this.lab.run(5000); }
         if (busy && !busy.done) await this.lab.finish(busy);
         if (!phone.dead) { await phone.moveTo('project', 'a'); await this.lab.run(20000); }
-        if (!phone.dead && this.zto) { await this.zto.arm(phone, this.modeOf(phone.name)); phone.app.retryScanQueueLookups(); await this.lab.run(5000); }
-        if (phone.dead) { phone.disk.set('zoew_firebase_config', phone.config('a')); phone.shopName = 'a'; await this.open(phone.name); }
+        // tab ផ្សេងលើទូរស័ព្ទដដែលប្តូរហាងតាម ➜ វាសួរ PIN ដែរ
+        const tabs = this.names.map((name) => this.phones[name]).filter((one) => one === phone || one.phone === phone.phone);
+        for (const tab of tabs) if (!tab.dead && this.zto) { await this.zto.arm(tab, this.modeOf(tab.name)); tab.app.retryScanQueueLookups(); await this.lab.run(5000); }
+        if (phone.dead) { phone.chooseShop('a'); await this.open(phone.name); }
     }
 
     /** ចុងថ្ងៃ ៖ ទូរស័ព្ទទាំងអស់បើក មានទំហំ និងបណ្តាញ ➜ ការងារកណ្តាលទីត្រូវចប់ដោយខ្លួនឯង។ */
@@ -529,14 +539,14 @@ class RandomDay {
         }
     }
     /** អ្វីដែល ZTO ដឹង ធៀបនឹងប្រវត្តិ ធុង ត្រា និងបារំលឹក។ */
-    /** ⛔ A1087 (បើក · ឯកសារជាប់សោ) ៖ ZTO ត្រឡប់ហើយផ្ញើចេញ ➜ Function ប្រាប់តែម៉ោងត្រឡប់ ➜ កញ្ចប់ដែលបញ្ចូលក្រោយម៉ោងនោះ នៅដល់ច្បាប់ 7 ថ្ងៃ។ */
+    /** A1087 ៖ ZTO ត្រឡប់មុនកញ្ចប់ចូល App ហើយផ្ញើចេញក្រោយ ➜ ការផ្ញើចេញគឺភស្តុតាង ➜ កញ្ចប់ត្រូវចេញ (មិនរង់ចាំច្បាប់ 7 ថ្ងៃ)។ */
     private judgeZto() {
         const zto = this.zto!, last = (code: string, kind: string) => Math.max(0, ...zto.parcels.get(code)!.scans.filter((scan) => scan.kind === kind && scan.at <= this.now).map((scan) => scan.at));
         const signs = (code: string) => zto.parcels.get(code)!.scans.filter((scan) => scan.kind === 'sign'), byStaff = new Set(this.done.filter((line) => / (close|toggle) /.test(line)).map((line) => line.split(' ')[2])), toggled = this.done.some((line) => line.includes(' toggle '));
         for (const where of ['history', 'trash'] as const) for (const [, row] of this.rows(where)) for (const one of list(row.barcodes)) {
             if (!zto.parcels.has(one.code)) continue;
-            const basis = Math.max(+one.restoredAt || 0, +row.restoredAt || 0), signed = zto.signedAt(one.code), home = last(one.code, 'return'), back = home && home >= last(one.code, 'arrive') ? home : Math.max(home, last(one.code, 'send')), stamp = Math.max(+one.ztoReturnedAt || 0, +one.ztoSentOutAt || 0, +one.ztoMisplacedAt || 0);
-            const seen = signed && signed >= basis, gone = !signed && back > 0 && back >= last(one.code, 'arrive') && Math.floor(back / 1000) * 1000 >= Math.max(+one.createdAt || 0, basis), say = (text: string) => this.wrong.push(`${one.code} ${where} ${row.trashReason || ''} ៖ ${text}`);
+            const basis = Math.max(+one.restoredAt || 0, +row.restoredAt || 0), signed = zto.signedAt(one.code), home = last(one.code, 'return'), entered = Math.max(+one.createdAt || 0, basis), back = home && home >= last(one.code, 'arrive') && Math.floor(home / 1000) * 1000 >= entered ? home : Math.max(home, last(one.code, 'send')), stamp = Math.max(+one.ztoReturnedAt || 0, +one.ztoSentOutAt || 0, +one.ztoMisplacedAt || 0);
+            const seen = signed && signed >= basis, gone = !signed && back > 0 && back >= last(one.code, 'arrive') && Math.floor(back / 1000) * 1000 >= entered, say = (text: string) => this.wrong.push(`${one.code} ${where} ${row.trashReason || ''} ៖ ${text}`);
             if (where === 'history' && !one.isClosed && seen) say('ZTO Sign រួច តែនៅបើក');
             if (where === 'history' && !one.isClosed && gone) say('ZTO ត្រឡប់រួច តែនៅបើក');
             if (one.ztoSignedAt && !signs(one.code).length) say('មានត្រា Sign ដែល ZTO គ្មាន');

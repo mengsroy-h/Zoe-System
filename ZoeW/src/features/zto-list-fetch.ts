@@ -143,6 +143,7 @@ export async function fetchZtoReturnedPages(cfg: LookupConfig, from: string, to:
     const backKeys = new Set(back.returned.map((row) => pickupBarcodeKey(row.barcode)));
     const backShort = back.state === 'failed' || back.state === 'partial';
     const sends = backShort ? [] : sent.returned.filter((row) => !backKeys.has(pickupBarcodeKey(row.barcode)));
+    const sentAt = new Map(backShort ? [] : sent.returned.map((row): [string, string] => [pickupBarcodeKey(row.barcode), row.at]));
     const today = getZoneDateKey(getServerNow(), 0);
     const problemTo = to > today && from <= today ? today : to;
     const problem: Awaited<ReturnType<typeof fetchZtoScanPages>> = sends.length ? await fetchZtoScanPages(cfg, ztoListRangeStart(problemFrom < from ? problemFrom : from, problemTo), problemTo, 'problem') : { returned: [], state: 'ok' };
@@ -153,7 +154,11 @@ export async function fetchZtoReturnedPages(cfg: LookupConfig, from: string, to:
         return typeof wrongPlace === 'string' && wrongPlace <= row.at ? { ...row, misplaced: true, problemAt: wrongPlace, ...unsure } : { ...row, sentOut: true, ...unsure };
     });
     const problemShort = problem.state === 'failed' || problem.state === 'partial';
-    return { returned: back.returned.concat(left), state: back.state, sentState: sent.state === 'ok' && (problemShort || backShort) ? 'partial' : sent.state };
+    const home = back.returned.map((row) => {
+        const sentLaterAt = sentAt.get(pickupBarcodeKey(row.barcode)) || '';
+        return sentLaterAt > row.at ? { ...row, sentLaterAt } : row;
+    });
+    return { returned: home.concat(left), state: back.state, sentState: sent.state === 'ok' && (problemShort || backShort) ? 'partial' : sent.state };
 }
 
 export async function fetchZtoScanPages(cfg: LookupConfig, from: string, to: string, kind: 'returned' | 'sent' | 'problem') {

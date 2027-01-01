@@ -470,6 +470,19 @@ describe('Palm login and lookup through the real Netlify handler', () => {
         expect(JSON.parse(res.body)).toMatchObject({ ztoClosed: null, ztoReturnedAt: null, ztoMisplacedAt: null, ztoSentOutAt: null });
     });
 
+    it.each([
+        ['ត្រឡប់ រួចផ្ញើចេញ', [['3', '2026-10-16 09:00:00'], ['-710', '2026-10-16 12:00:00'], ['2', '2026-10-17 08:05:00']], '2026-10-16 12:00:00', '2026-10-17 08:05:00'],
+        ['ផ្ញើចេញមុនត្រឡប់', [['3', '2026-10-16 09:00:00'], ['2', '2026-10-16 10:00:00'], ['-710', '2026-10-16 12:00:00']], '2026-10-16 12:00:00', null],
+        ['ផ្ញើចេញតែម្យ៉ាង', [['3', '2026-10-16 09:00:00'], ['2', '2026-10-16 10:00:00']], '2026-10-16 10:00:00', null],
+        ['ត្រឡប់ ផ្ញើចេញ ហើយមកដល់ម្តងទៀត', [['3', '2026-10-14 09:00:00'], ['-710', '2026-10-14 12:00:00'], ['2', '2026-10-14 13:00:00'], ['3', '2026-10-16 09:00:00']], null, null]
+    ])('↩️ A1087 status=1 ៖ %s ➜ `ztoLeftAt` = ការផ្ញើចេញក្រោយការត្រឡប់', async (_name, scans: any, returnedAt, leftAt) => {
+        const { sessionToken: session } = await login();
+        const tracks = (scans as string[][]).map(([action, time]) => ({ action, siteCode: 'KH001', mailNo: CODE, time })).reverse();
+        vi.stubGlobal('fetch', vi.fn(async () => upstream({ status: true, result: [{ mail: { mailNo: CODE, isSign: 0 }, tracks }] })));
+        const res = await call({ palm: '1', barcode: CODE, status: '1' }, session);
+        expect(JSON.parse(res.body)).toMatchObject({ ztoClosed: false, ztoReturnedAt: returnedAt, ztoLeftAt: leftAt });
+    });
+
     it('↩️ Z1 control ៖ Sign ហើយត្រឡប់ក្រោយ (វដ្តថ្មី) ➜ `ztoReturnedAt` = ការត្រឡប់', async () => {
         const { sessionToken: session } = await login();
         const scans = [['3', '2026-10-14 09:00:00'], ['5', '2026-10-14 10:00:00'], ['3', '2026-10-16 09:00:00'], ['-710', '2026-10-16 12:00:00']];
@@ -1114,7 +1127,10 @@ describe('Palm list: arrival scan03 and signed companion with track proof', () =
         expect(held).toMatchObject({ ztoClosed: null, returnedAt: '', misplacedAt: '', sentOutAt: '' });
         serve({ ['track:' + code]: reply([['3', '2026-10-14 09:00:00'], ['5', '2026-10-14 10:00:00'], ['3', '2026-10-16 09:00:00'], ['-710', '2026-10-16 12:00:00']]) });
         const back = JSON.parse((await call(tracksQuery([code]), session)).body).evidence.find((e: any) => e.barcode === code);
-        expect(back).toMatchObject({ ztoClosed: false, returnedAt: '2026-10-16 12:00:00' });
+        expect(back).toMatchObject({ ztoClosed: false, returnedAt: '2026-10-16 12:00:00', leftAt: '' });
+        serve({ ['track:' + code]: reply([['3', '2026-10-16 09:00:00'], ['-710', '2026-10-16 12:00:00'], ['2', '2026-10-17 08:05:00']]) });
+        const left = JSON.parse((await call(tracksQuery([code]), session)).body).evidence.find((e: any) => e.barcode === code);
+        expect(left, 'A1087 ៖ ផ្ញើចេញក្រោយការត្រឡប់').toMatchObject({ returnedAt: '2026-10-16 12:00:00', misplacedAt: '', sentOutAt: '', leftAt: '2026-10-17 08:05:00' });
     });
 
     it('Palm track ខ្វះឬបរាជ័យ ➜ មិនបាត់កញ្ចប់ស្ងាត់ ៖ Barcode ក្នុង unverified · ZTO 5xx សាកម្តងទៀតមួយដង', async () => {

@@ -13,7 +13,7 @@ import type { DeletedParcelRow, ParcelBarcode, ParcelRow } from '../domain/parce
 import { trashRetentionMs } from '../domain/trash-reason';
 import { failureOf } from '../core/check';
 
-export type ZtoReturnedEntry = { barcode?: unknown; at?: unknown; problemAt?: unknown; misplaced?: unknown; sentOut?: unknown; sentUnverified?: unknown } | null | undefined;
+export type ZtoReturnedEntry = { barcode?: unknown; at?: unknown; leftAt?: unknown; problemAt?: unknown; misplaced?: unknown; sentOut?: unknown; sentUnverified?: unknown } | null | undefined;
 export type ZtoReturnedMark = { at: number; noted: number; notedPending?: boolean; kind: string };
 type ZtoFinalWish = { signed?: number; signedExact?: boolean; returned?: number; misplaced?: boolean; sentOut?: number };
 type ZtoFinalWishes = Record<string, ZtoFinalWish>;

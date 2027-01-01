@@ -210,7 +210,7 @@ export class ZtoWorld {
         app.securityState.lookupSecretKey = await lab.hold(this.lookupKey!);
         if (device.disk.get('lab-lookup') === mode) { app.refreshShopBoundUi(); app.scheduleZtoStatusSweep(1500); return; }
         const base = 'https://zoew.test/.netlify/functions/zto-order-detail?', shop = app.liveShopScope(), seal = (text: string) => lab.hold(app.encryptLookupSecret(text));
-        let config: Json = { enabled: true, url: 'https://script.google.com/macros/s/LAB/exec?code={barcode}' };
+        let config: Json = { enabled: true, url: 'https://script.google.com/macros/s/LAB/exec?code={barcode}&key=k', phoneField: 'phone', codField: 'cod', dodField: 'dod', shop };
         if (mode !== 'local') config = { enabled: true, fastMode: true, url: `${base}${mode === 'palm' ? 'palm=1&' : ''}barcode={barcode}`, headerName: 'X-Zoe-Proxy-Key', headerValueEnc: await seal(KEY), phoneField: 'phone', codField: 'cod', dodField: 'dod', shop };
         if (mode === 'palm') {
             const login = await lab.hold(this.core.handler({ httpMethod: 'POST', headers: { 'x-zoe-proxy-key': KEY, 'x-zoe-id-token': this.idToken(device, device.account) }, queryStringParameters: { palm: 'login' }, blobs: 'lab',

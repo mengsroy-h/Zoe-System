@@ -178,6 +178,14 @@ describe('ស្ថិតិ «យករួច»', () => {
         bench.hooks.tx = undefined; await resumePendingScanOperations(); expect(state(id)).toEqual(DONE);
     });
 
+    // A1115 ៖ SDK ឲ្យ transaction លើផ្លូវតែមួយឃើញតម្លៃរង់ចាំរបស់គ្នា ➜ CAS ធ្លាក់ ខណៈលេខនៅ server មិនទាន់ប្រែ (បញ្ចូល 100 កញ្ចប់ព្រមគ្នា)
+    it('ការសរសេរផ្សេងរបស់ឧបករណ៍ដដែលនៅរង់ចាំ (លេខ server មិនទាន់ប្រែ) ➜ សាកបន្ត ហើយបាន', async () => {
+        const { id } = await committed(); let waits = 3; const day = PICKUP + '/' + DAY; bench.memory.put(day, { pickupRevision: 1, pickupResetEpoch: 0, packagesPickedUp: 0 });
+        bench.hooks.read = path => { if (path === day && waits) bench.memory.put(day + '/pickupRevision', 1); };
+        bench.hooks.tx = path => { if (path === day && waits) { waits--; bench.memory.put(day + '/pickupRevision', waits ? 2 : 1); } };
+        await resumePendingScanOperations(); expect([state(id), waits]).toEqual([DONE, 0]);
+    });
+
     it('ប៉ះគ្នាម្តង ➜ សាកម្តងទៀត ហើយបាន', async () => {
         const { id } = await committed(); let hit = false; bench.memory.put(PICKUP + '/' + DAY, { pickupRevision: 1, pickupResetEpoch: 0, packagesPickedUp: 0 });
         bench.hooks.tx = path => { if (path.startsWith(PICKUP) && !hit) { hit = true; bench.memory.put(PICKUP + '/' + DAY + '/pickupRevision', 2); } };

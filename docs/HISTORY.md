@@ -103,6 +103,7 @@
 - **ESLint** ៖ `src/core` · `domain` · `features` · `services` · `ui` បើកច្បាប់ដែលធ្លាប់បិទ (`prefer-const` · `no-var` · `no-unused-vars` · `no-useless-escape` · `no-useless-assignment` · `prefer-rest-params` · `no-explicit-any` · `no-empty-object-type` · `no-unsafe-function-type` · `no-cond-assign`)។ `src/app` · `platform` · `sw` ៖ `no-explicit-any` និង `no-unused-vars` ជា error។ នៅបិទតែ `no-control-regex` (សោ RTDB បដិសេធតួអក្សរបញ្ជាដោយចេតនា) និង `preserve-caught-error` (`cause` អាចនាំទិន្នន័យអតិថិជនទៅ Sentry)។ ឯកសារជាប់សោ ZTO ៧ ទុកដដែល (`LOCKED_WITH_DEAD_STORE`)។
 - **`any` ក្នុងកូដ App = 0** ៖ `scanOperationValid()` · `registryPurgeReceiptValid()` ទទួល `unknown` · `scanConfirmedBarcodes()` ត្រឡប់ `ParcelBarcode[]`។
 - **`createSupabaseTransport()`** 299 ➜ 131 បន្ទាត់ ៖ `rpc` · `restoreSession` · `signIn` · `signOut` · `subscribe` · `onSession` · storage event · `readAccount` · `writeAccount` ជា function កម្រិតម៉ូឌុល ដែលអាន state តាម getter (`p.live`)។ តួដូចមុនគ្រប់ token ក្រោយដកបុព្វបទ `p.`។
+- **`createAuth()`** (Supabase) 215 ➜ 124 បន្ទាត់ ៖ `setUser` · `applyAccount` · `verifyAccountNow` · `_signIn` · `_signOut` ជា function កម្រិតម៉ូឌុល ដែលអាន និងសរសេរ state តាម getter/setter (`c.st`)។ តួដូចមុនគ្រប់ token ក្រោយដកបុព្វបទ `c.`។
 - **វដ្ត import** 10 ➜ 9 ៖ `getCoverCropRect()` ផ្លាស់ទៅ `src/services/camera-crop.ts` (ដដែលគ្រប់ token)។
 
 #### អ្នកយាម
@@ -112,7 +113,7 @@
 #### សកម្មភាពដែលត្រូវធ្វើដោយដៃ
 
 - Deploy ZoeW ហើយ Update ទូរស័ព្ទទាំងអស់របស់ហាង។
-- សាកលើទូរស័ព្ទពិតម្តង ៖ ចូល · ចេញ · ស្កេនមួយកញ្ចប់លើហាង Supabase (transport ប្តូររចនាសម្ព័ន្ធ)។
+- សាកលើទូរស័ព្ទពិតម្តង ៖ ចូល · ចេញ · ស្កេនមួយកញ្ចប់លើហាង Supabase (transport និងការចូលគណនីប្តូររចនាសម្ព័ន្ធ)។
 
 ### ZoeW [2.50.338] — 2026-12-31 · 🔎 ស្វែងរកលេខទូរស័ព្ទច្បាស់ · ការបង្គត់សេនតែមួយច្បាប់ · TypeScript តឹងគ្រប់ឯកសារ · កញ្ចប់លែងស្ទួនពេលស្តារ · លុបជួរធំលឿនជាងមុន (A1096–A1101 · A1107 · A1108)
 

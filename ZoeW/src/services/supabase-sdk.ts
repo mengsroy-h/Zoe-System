@@ -92,6 +92,133 @@ function makeUser(auth: SupabaseAuth, session: SupabaseSession) {
     return user;
 }
 
+type AuthCore = {
+    auth: WiredAuth;
+    app: SupabaseApp;
+    env: SupabaseEnv;
+    transport: SupabaseTransport;
+    st: { readonly closed: boolean; generation: number; restoring: boolean; lostWhileRestoring: boolean };
+    ended: () => Error;
+    ownSignOut: () => Promise<void>;
+    tenantOf: (row: BackendAccount | null | undefined) => string;
+    noteTenant: (before: string) => void;
+    fire: () => void;
+    setUser: (session: SupabaseSession | null) => void;
+    accountOf: () => Promise<BackendAccount | null>;
+    blockedReason: (row: BackendAccount | null) => BlockedReason | null;
+    applyAccount: (row: BackendAccount | null, persist?: boolean) => void;
+};
+
+function sbAuthSetUser(c: AuthCore, session: SupabaseSession | null) {
+    if (c.st.closed) return;
+    if (!session) {
+        const before = c.tenantOf(c.auth._account);
+        c.auth.currentUser = null;
+        c.auth._account = null;
+        c.auth._accountUnverified = false;
+        try { c.transport.writeAccount(null); } catch (e) { quietFailure('supabase-sdk', e); }
+        if (c.app._db) c.app._db.setAuthed(false);
+        c.noteTenant(before);
+        return;
+    }
+    if (c.auth.currentUser && c.auth.currentUser.uid === session.user.id) {
+        c.auth.currentUser._session = session;
+    } else {
+        c.auth.currentUser = makeUser(c.auth, session);
+        c.auth._accountUnverified = false;
+    }
+    if (c.app._db) c.app._db.setAuthed(true, docsCacheScope(c.app, c.auth.currentUser.uid));
+}
+
+function sbAuthApplyAccount(c: AuthCore, row: BackendAccount | null, persist = true) {
+    if (c.st.closed) return;
+    const before = c.tenantOf(c.auth._account);
+    c.auth._account = row;
+    c.app._tenantTopic = row && row.tenant_id ? 'zoe:' + row.tenant_id : null;
+    if (persist && c.auth.currentUser) {
+        try { c.transport.writeAccount({ uid: c.auth.currentUser.uid, row }); } catch (e) { quietFailure('supabase-sdk', e); }
+    }
+    if (c.app._db) c.app._db.setTenantTopic(c.app._tenantTopic);
+    c.noteTenant(before);
+}
+
+async function sbAuthVerifyNow(c: AuthCore) {
+    if (c.st.closed || !c.auth.currentUser) return null;
+    const epoch = c.st.generation;
+    const uid = c.auth.currentUser.uid;
+    let row: BackendAccount | null;
+    try {
+        row = await c.accountOf();
+    } catch (e) {
+        if (!c.st.closed && epoch === c.st.generation && c.auth.currentUser && c.auth.currentUser.uid === uid) c.auth._accountUnverified = true;
+        return null;
+    }
+    if (c.st.closed || epoch !== c.st.generation || !c.auth.currentUser || c.auth.currentUser.uid !== uid) return null;
+    c.auth._accountUnverified = false;
+    const reason = c.blockedReason(row);
+    if (reason) {
+        c.env.onAccountBlocked(SB_ACCOUNT_BLOCKED_TEXT[reason]);
+        await c.auth._signOut();
+        return reason;
+    }
+    c.applyAccount(row);
+    return null;
+}
+
+async function sbAuthSignIn(c: AuthCore, email: string, password: string) {
+    if (c.st.closed) throw c.ended();
+    const epoch = ++c.st.generation;
+    c.st.restoring = false;
+    const current = () => !c.st.closed && epoch === c.st.generation;
+    let session: SupabaseSession | null;
+    try {
+        session = await c.transport.signIn(loginEmailFor(email, c.app.options.loginDomain), password);
+    } catch (e) {
+        throw new Error(authErrorMessage(e));
+    }
+    if (!current()) throw c.ended();
+    let row: BackendAccount | null;
+    try {
+        row = await c.accountOf();
+    } catch (e) {
+        if (!current()) throw c.ended();
+        await c.ownSignOut().catch(quietly('supabase-sdk'));
+        throw new Error(authErrorMessage(e));
+    }
+    if (!current()) throw c.ended();
+    const reason = c.blockedReason(row);
+    if (reason) {
+        await c.ownSignOut().catch(quietly('supabase-sdk'));
+        throw new Error(SB_ACCOUNT_BLOCKED_TEXT[reason]);
+    }
+    c.setUser(session);
+    c.applyAccount(row);
+    c.auth._ready = true;
+    c.fire();
+    return { user: c.auth.currentUser as SupabaseUser, providerId: 'supabase', operationType: 'signIn' };
+}
+
+async function sbAuthSignOut(c: AuthCore) {
+    if (c.st.closed) throw c.ended();
+    const epoch = ++c.st.generation;
+    if (c.st.restoring) c.st.lostWhileRestoring = true;
+    c.st.restoring = false;
+    const had = !!c.auth.currentUser;
+    let failed: unknown = null;
+    try {
+        await c.ownSignOut();
+    } catch (e) {
+        failed = e;
+    }
+    if (c.st.closed || epoch !== c.st.generation) return;
+    if (c.app._db) c.app._db.resetForSignOut();
+    c.setUser(null);
+    const becameReady = !c.auth._ready;
+    c.auth._ready = true;
+    if (had || becameReady) c.fire();
+    if (failed) throw failed;
+}
+
 function createAuth(app: SupabaseApp, env: SupabaseEnv): WiredAuth {
     const transport = app._transport;
     const auth = { app, currentUser: null, _transport: transport, _listeners: new Set(), _ready: false, _account: null, _accountUnverified: false } as SupabaseAuth as WiredAuth;
@@ -121,62 +248,21 @@ function createAuth(app: SupabaseApp, env: SupabaseEnv): WiredAuth {
         const current = auth.currentUser;
         auth._listeners.forEach((cb) => { try { cb(current); } catch (e) { env.onListenerError(e); } });
     };
-    const setUser = (session: SupabaseSession | null) => {
-        if (closed) return;
-        if (!session) {
-            const before = tenantOf(auth._account);
-            auth.currentUser = null;
-            auth._account = null;
-            auth._accountUnverified = false;
-            try { transport.writeAccount(null); } catch (e) { quietFailure('supabase-sdk', e); }
-            if (app._db) app._db.setAuthed(false);
-            noteTenant(before);
-            return;
-        }
-        if (auth.currentUser && auth.currentUser.uid === session.user.id) {
-            auth.currentUser._session = session;
-        } else {
-            auth.currentUser = makeUser(auth, session);
-            auth._accountUnverified = false;
-        }
-        if (app._db) app._db.setAuthed(true, docsCacheScope(app, auth.currentUser.uid));
-    };
+    const setUser = (session: SupabaseSession | null) => sbAuthSetUser(core, session);
     const accountOf = async (): Promise<BackendAccount | null> => {
         return readAccountRow(await transport.rpc('my_account', {}, 20000));
     };
     const blockedReason = (row: BackendAccount | null): BlockedReason | null => (!row ? 'none' : row.status === 'active' ? null : (row.status === 'expired' ? 'expired' : 'revoked'));
-    const applyAccount = (row: BackendAccount | null, persist = true) => {
-        if (closed) return;
-        const before = tenantOf(auth._account);
-        auth._account = row;
-        app._tenantTopic = row && row.tenant_id ? 'zoe:' + row.tenant_id : null;
-        if (persist && auth.currentUser) {
-            try { transport.writeAccount({ uid: auth.currentUser.uid, row }); } catch (e) { quietFailure('supabase-sdk', e); }
+    const applyAccount = (row: BackendAccount | null, persist = true) => sbAuthApplyAccount(core, row, persist);
+    const verifyAccountNow = () => sbAuthVerifyNow(core);
+    const core: AuthCore = {
+        auth, app, env, transport, ended, ownSignOut, tenantOf, noteTenant, fire, setUser, accountOf, blockedReason, applyAccount,
+        st: {
+            get closed() { return closed; },
+            get generation() { return generation; }, set generation(value) { generation = value; },
+            get restoring() { return restoring; }, set restoring(value) { restoring = value; },
+            get lostWhileRestoring() { return lostWhileRestoring; }, set lostWhileRestoring(value) { lostWhileRestoring = value; }
         }
-        if (app._db) app._db.setTenantTopic(app._tenantTopic);
-        noteTenant(before);
-    };
-    const verifyAccountNow = async () => {
-        if (closed || !auth.currentUser) return null;
-        const epoch = generation;
-        const uid = auth.currentUser.uid;
-        let row: BackendAccount | null;
-        try {
-            row = await accountOf();
-        } catch (e) {
-            if (!closed && epoch === generation && auth.currentUser && auth.currentUser.uid === uid) auth._accountUnverified = true;
-            return null;
-        }
-        if (closed || epoch !== generation || !auth.currentUser || auth.currentUser.uid !== uid) return null;
-        auth._accountUnverified = false;
-        const reason = blockedReason(row);
-        if (reason) {
-            env.onAccountBlocked(SB_ACCOUNT_BLOCKED_TEXT[reason]);
-            await auth._signOut();
-            return reason;
-        }
-        applyAccount(row);
-        return null;
     };
     auth._verifyAccount = () => {
         if (closed) return Promise.resolve(null);
@@ -189,58 +275,8 @@ function createAuth(app: SupabaseApp, env: SupabaseEnv): WiredAuth {
         if (auth._ready) Promise.resolve().then(() => { if (!closed && auth._listeners.has(cb)) cb(auth.currentUser); });
         return () => auth._listeners.delete(cb);
     };
-    auth._signIn = async (email, password) => {
-        if (closed) throw ended();
-        const epoch = ++generation;
-        restoring = false;
-        const current = () => !closed && epoch === generation;
-        let session: SupabaseSession | null;
-        try {
-            session = await transport.signIn(loginEmailFor(email, app.options.loginDomain), password);
-        } catch (e) {
-            throw new Error(authErrorMessage(e));
-        }
-        if (!current()) throw ended();
-        let row: BackendAccount | null;
-        try {
-            row = await accountOf();
-        } catch (e) {
-            if (!current()) throw ended();
-            await ownSignOut().catch(quietly('supabase-sdk'));
-            throw new Error(authErrorMessage(e));
-        }
-        if (!current()) throw ended();
-        const reason = blockedReason(row);
-        if (reason) {
-            await ownSignOut().catch(quietly('supabase-sdk'));
-            throw new Error(SB_ACCOUNT_BLOCKED_TEXT[reason]);
-        }
-        setUser(session);
-        applyAccount(row);
-        auth._ready = true;
-        fire();
-        return { user: auth.currentUser as SupabaseUser, providerId: 'supabase', operationType: 'signIn' };
-    };
-    auth._signOut = async () => {
-        if (closed) throw ended();
-        const epoch = ++generation;
-        if (restoring) lostWhileRestoring = true;
-        restoring = false;
-        const had = !!auth.currentUser;
-        let failed: unknown = null;
-        try {
-            await ownSignOut();
-        } catch (e) {
-            failed = e;
-        }
-        if (closed || epoch !== generation) return;
-        if (app._db) app._db.resetForSignOut();
-        setUser(null);
-        const becameReady = !auth._ready;
-        auth._ready = true;
-        if (had || becameReady) fire();
-        if (failed) throw failed;
-    };
+    auth._signIn = (email, password) => sbAuthSignIn(core, email, password);
+    auth._signOut = () => sbAuthSignOut(core);
     auth._setPersistence = async (persistence) => {
         transport.setPersistence(persistence && persistence.type === 'SESSION' ? 'session' : 'local');
     };

@@ -73,7 +73,6 @@ const OLD_LONG: Record<string, string> = {
     'services/supabase-transaction.ts › runTransaction › run': 'ខាងក្នុង ៖ តួរបស់ transaction',
     'services/supabase-write-recovery.ts › recoverWrites': 'សង្គ្រោះការសរសេររបស់ Supabase',
     'services/supabase-write-recovery.ts › recoverWrites › running': 'ខាងក្នុង ៖ ជុំសង្គ្រោះមួយ',
-    'services/supabase-sdk.ts › createAuth': 'closure នៃការចូលគណនី Supabase',
     'services/supabase-sdk.ts › createSupabaseSdk': 'closure នៃ SDK Supabase'
 };
 

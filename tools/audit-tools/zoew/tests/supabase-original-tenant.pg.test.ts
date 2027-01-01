@@ -831,7 +831,7 @@ it('C04 reviewed restore authority rejects ACL, RLS, column, index, namespace an
         'zoe_restore_policy_events_pkey', 'zoe_restore_policy_events_tenant_idx', 'zoe_sheet_scans', 'zoe_sheet_scans_pkey']);
     const engine = (await admin.query("select pg_get_functiondef('private.zoe_apply_engine_v1(uuid,text,jsonb,boolean,boolean,jsonb)'::regprocedure) as definition")).rows[0].definition;
     const fragment = "        ctx := private.zoe_restore_rules_cache_v1(ctx) || jsonb_build_object('now',private.zoe_now_ms());\n";
-    for (const changed of [engine.replace(fragment, ''), engine.replace(fragment, fragment + fragment), engine.replace('private.zoe_now_ms());\n        for loc in', '0);\n        for loc in')])
+    for (const changed of [engine.replace(fragment, ''), engine.replace(fragment, fragment + fragment), engine.replace('private.zoe_now_ms());\n        if p_purge', '0);\n        if p_purge')])
         expect(() => projectAttestationEngine(changed)).toThrow('Reviewed attestation engine cache changed');
     expect(projectAuditEngine(projectAttestationEngine(projectStartSeqEngine(engine.replace("'quota_exceeded'", "'mutated_quota_check'"))))).not.toBe(auditEngineBefore);
 });

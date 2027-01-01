@@ -7181,6 +7181,12 @@
     "supabase/migrations/20261231120000_zoe_barcode_evidence_lock.sql": {
       "policy": "supabase-db"
     },
+    "supabase/migrations/20270101073000_zoe_eval_lookup_perf.sql": {
+      "policy": "supabase-db"
+    },
+    "supabase/migrations/20270101073100_zoe_purge_check_once.sql": {
+      "policy": "supabase-db"
+    },
     "supabase/pending-production-sql/20261115020214_zoe_pickup_reset_receipt_retention.sql": {
       "policy": "supabase-db"
     },
@@ -7209,6 +7215,9 @@
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/supabase-rule-nodes.pg.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/supabase-purge-check-once.pg.test.ts": {
       "policy": "zoew-self-verification"
     },
     "ZoeW/src/core/terms.ts": {

@@ -75,7 +75,6 @@
 
 ### 🔍 Recovery និងចន្លោះការផ្ទៀង
 
-- **⏱️ Supabase ៖ លុបអចិន្ត្រៃយ៍ជួរមួយដែលមាន 500 កញ្ចប់ ជិតប៉ះពិដាន 8 វិនាទី (Low · A1107 · `main` ក៏មាន)**៖ វាស់លើ Postgres ពិតក្នុង container 4 CPU ពេលទំនេរ ៖ 62 កញ្ចប់ 1.0 វិនាទី · 125 = 1.9 · 250 = 3.9 · 500 = 7.6–8.0 (ឡើងស្មើ ~15.7 ms ក្នុងមួយកញ្ចប់) ➜ ៤ ក្នុង ៧ ដង លើសពិដាន ហើយតេស្ត `N=500` ក្រហម តែ CI ដែលលឿនជាងឆ្លង។ ពេល 65% ទៅលើ `zoe_eval_fast` (ពិនិត្យច្បាប់ 6,533 ដង)។ 500 = ពិដានរបស់ App ក្នុងការលុបម្តង។ អស់ពេល ➜ Postgres បោះបង់ទាំងមូល ហើយជួរនៅក្នុងធុងសំរាមដដែល (លុយមិនប៉ះ) តែ server យឺតលុបជួរធំបែបនេះមិនចេញ។ មិនទាន់មានហាងណារាយការណ៍ ➜ មិនប៉ះកូដពិនិត្យសិទ្ធិដោយស្មាន; បើកើតពិត ត្រូវបំបែកជាបាច់តូច ឬបន្ថយការហៅពិនិត្យច្បាប់ (SQL ថ្មី)។
 - **📵 Firebase ៖ ទូរស័ព្ទខូចជារៀងរហូតកណ្តាលការដក លុប ឬស្កេន (Low · A1072 · គ្មានហាងប្រើ Firebase)**៖ Firebase គ្មានការសរសេរមានលក្ខខណ្ឌពីរកន្លែងព្រមគ្នា ➜ App ប្រាប់លេខកញ្ចប់ដែលបាត់ ហើយមិនកែដោយស្មាន · ការស្កេនដាច់កណ្តាល ➜ ជួរនៅ «⏳ កំពុងផ្ទៀងប្រាក់» (លុយមិនទាន់រាប់) ឬលេខនោះស្កេនម្តងទៀតមិនបាន។ បើកទូរស័ព្ទនោះវិញ ➜ វាបញ្ចប់ឯង។ Supabase រួចរាល់។
 - **Reset និងភស្តុតាងចាស់**៖ SQL ក្នុង `supabase/pending-production-sql/` ចូល migrations តែក្រោយ backup/drain; Production GC receipt ២ ថ្ងៃ។ Receipt ដែលបាត់ ឬ Firebase latest-day proof ដែល Reset ថ្មីជំនួស នៅ HOLD ៥ នាទី រួចបិទ (A999); epoch ដដែលមិនបញ្ជាក់ not-applied។ R2 hosted order នៅត្រូវផ្ទៀង។
 - **ភាពស៊ីគ្នា v2**៖ generation ០ ដែលគ្មានទាំង source និង terminal receipt, pickup packet ចាស់/no-plan និង receipt ខ្វះ/ជំនាន់ខុស នៅ HOLD។ RESTORE-consumed journal ខ្វះ current lifecycle ឬ keyed money proof នៅរក្សាទុក។ មិនអនុញ្ញាត tab/ឧបករណ៍ខុសកំណែធ្វើប្រតិបត្តិការលាយ។
@@ -94,23 +93,25 @@
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
 
-### ZoeW [2.50.338] — 2026-12-31 · 🔎 ស្វែងរកលេខទូរស័ព្ទច្បាស់ · ការបង្គត់សេនតែមួយច្បាប់ · TypeScript តឹងគ្រប់ឯកសារ · កញ្ចប់លែងស្ទួនពេលស្តារ (A1096–A1101 · A1108)
+### ZoeW [2.50.338] — 2026-12-31 · 🔎 ស្វែងរកលេខទូរស័ព្ទច្បាស់ · ការបង្គត់សេនតែមួយច្បាប់ · TypeScript តឹងគ្រប់ឯកសារ · កញ្ចប់លែងស្ទួនពេលស្តារ · លុបជួរធំលឿនជាងមុន (A1096–A1101 · A1107 · A1108)
 
-**ZoeW** (`zoew-v601` ➜ `zoew-v602`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ គ្មាន SQL · rules Firebase · Function · env · package ថ្មី។ **ឯកសារជាប់សោប្រែ** តាមសំណើម្ចាស់ (ផ្នែក ២) ៖ បញ្ជី ZTO និងកាយវិការ។
+**ZoeW** (`zoew-v601` ➜ `zoew-v602`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ Supabase ៖ migration ថ្មី ២ (`20270101073000_zoe_eval_lookup_perf.sql` · `20270101073100_zoe_purge_check_once.sql`)។ គ្មាន rules Firebase · Function · env · package ថ្មី។ **ឯកសារជាប់សោប្រែ** តាមសំណើម្ចាស់ (ផ្នែក ២) ៖ បញ្ជី ZTO និងកាយវិការ។
 
 #### អ្វីដែលខុសពីមុន
 
 - **ស្វែងរកលេខទូរស័ព្ទ** (A1096) ៖ ជួរ `012345678/098765432` លែងចេញពេលវាយ «7809» (ចុងលេខទី ១ តភ្ជាប់ដើមលេខទី ២)។ ប្រអប់ទាំង ៦ ផ្ទៀងលេខម្តងមួយ ៖ ទំព័រដើម · លេខស្នើ · បានបញ្ចូលថ្ងៃនេះ · ទីតាំង · តារាងអតិថិជន · ធុងសំរាម។ កន្ទុយលេខ · `+855` · លេខខ្មែរ · លំដាប់ចម្លើយ ដដែល។
 - **កន្លះសេន** (A1097) ៖ $1.005 បង្គត់ជា $1.01 គ្រប់កន្លែង (មុននេះ App ឲ្យ 1.00 តែ database ឲ្យ 1.01)។ តម្លៃធម្មតា ២ ខ្ទង់មិនប្រែ។
 - **ស្តារកញ្ចប់ពេលទូរស័ព្ទមួយទៀតទើបភ្ជាប់អ៊ីនធឺណិតវិញ** (A1108 · តែហាង Firebase) ៖ កញ្ចប់លែងនៅទាំងក្នុងប្រវត្តិ និងធុងសំរាមព្រមគ្នា ពេល ZTO បដិសេធការស្តារ។
+- **លុបអចិន្ត្រៃយ៍ជួរធំក្នុងធុងសំរាម** (A1107 · Supabase) ៖ ជួរ 500 កញ្ចប់ចប់ក្នុង ~3 វិនាទី ជំនួស ~6–8 (Server កាត់នៅ 8 វិនាទី)។ ច្បាប់សិទ្ធិ និងសាលក្រមដដែល។
 - អ្វីផ្សេងទៀតដែលអ្នកប្រើឃើញ ៖ គ្មាន។ រូបរាង អក្សរ និងច្បាប់អាជីវកម្មដដែល។
 
 #### អ្នកយាម
 
-- `phone-search-boxes.test.ts` · `money-rounding-policy.test.ts` · `zto-list-money-cents.test.ts` · `domain-strict-check.test.ts` · `quiet-failure.test.ts` · `money-check-causes.test.ts` · `package-count-notes.test.ts` · `stale-claim-sweeps.test.ts` · `row-shape-boundaries.test.ts` · `trash-claim-recovery.test.ts` · `cleanup-slot-standing.test.ts` · `split-equivalence.test.ts` · `split-trace.test.ts` · `spy-targets.test.ts`។
+- `phone-search-boxes.test.ts` · `money-rounding-policy.test.ts` · `zto-list-money-cents.test.ts` · `domain-strict-check.test.ts` · `quiet-failure.test.ts` · `money-check-causes.test.ts` · `package-count-notes.test.ts` · `stale-claim-sweeps.test.ts` · `row-shape-boundaries.test.ts` · `trash-claim-recovery.test.ts` · `cleanup-slot-standing.test.ts` · `split-equivalence.test.ts` · `split-trace.test.ts` · `spy-targets.test.ts` · `supabase-purge-check-once.pg.test.ts` · `supabase-rule-nodes.pg.test.ts`។
 
 #### សកម្មភាពដែលត្រូវធ្វើដោយដៃ
 
+- SQL ទាំង ២ ចូល Supabase ដោយខ្លួនឯងពេល merge (ប្តូរតែ function · មិនប៉ះទិន្នន័យ) ➜ ពិនិត្យថា migration ចប់ដោយជោគជ័យ រួចលុបអចិន្ត្រៃយ៍ជួរសាកមួយ។
 - Deploy ZoeW ហើយ Update ទូរស័ព្ទទាំងអស់របស់ហាង។
 - សាកលើ iPhone និង Android ពិត ៖ បើកប្រអប់ដែលមាន keyboard · អូសផ្ទាំងប្រវត្តិ · លាក់របារពេលរមូរ (ឯកសារកាយវិការប្រែតែ type និងទីតាំងកូដ)។
 - ទាញបញ្ជី ZTO ម្តង ៖ COD និង DOD ក្នុងបញ្ជីត្រូវដូច ZTO។
@@ -1359,7 +1360,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
 
-### 2026-12-31 · លើកគុណភាព ZoeW ទាំងមូល ៖ TypeScript · ការបង្គត់ · ស្វែងរកលេខ · ឯកសារធំ (ZoeW 2.50.338 · A1096–A1106 · A1108–A1110)
+### 2026-12-31 · លើកគុណភាព ZoeW ទាំងមូល ៖ TypeScript · ការបង្គត់ · ស្វែងរកលេខ · ឯកសារធំ (ZoeW 2.50.338 · A1096–A1110)
 
 សំណើម្ចាស់គម្រោង ៖ audit ទាំងមូល ហើយកែក្នុង branch និង PR តែមួយ ៖ បើក TypeScript strict «throughout the project» · «centralized money utility» · កែ «7809» · ឯកសារធំរួម `zto-list-sync.ts` និង `zto-status.ts`។ សំណើនេះជាមូលដ្ឋាននៃការប៉ះឯកសារជាប់សោ។
 
@@ -1374,6 +1375,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 - **A1104 · តេស្តត្រា Sign ដែលពឹងលើល្បឿនម៉ាស៊ីន (តេស្ត)** ៖ CI ក្រហមម្តង «palm · ack-cleanup-session-pending» ៖ តេស្តហៅ `syncZtoFinalMarks()` ផ្ទាល់ ហើយរំពឹង «1 ត្រូវសរសេរ» តែ timer ពិត ២ វិនាទីរបស់ App (`scheduleZtoFinalMarks()`) ឬ timer ដែលនៅសល់ពីករណីមុន សរសេរត្រាមុនលើម៉ាស៊ីនយឺត។ បញ្ជាក់ ៖ ពន្យឺត 2.5 វិនាទី ➜ ១០ ករណីក្រហម។ **កែ** ៖ `helpers/zto-final-mark-timer.ts` កាន់ timer ក្នុង `born-closed-public-baseline.test.ts` និង `scan-evidence-owner-exit-provable.test.ts` · `zto-returned-cleanup.test.ts` reset មុន និងក្រោយ (ករណី A1095 មួយធ្លាប់ឆ្លងតែព្រោះ timer សល់ពីករណីមុន; វារាប់ការសរសេរពិត និងទិន្នន័យដដែល) · `zto-final-mark-timer.test.ts` ចាប់តេស្តណាដែលភ្លេច។ ក្រោយកែ ពន្យឺត 2.6 វិនាទីក៏ឆ្លងទាំង ៧៧។ កូដ App មិនប្រែ។
 - **A1105 · តេស្តប្តូរ PIN ដែលជិតពិដានពេល (តេស្ត)** ៖ រត់ suite `code` ទាំងមូលលើម៉ាស៊ីនដែលយឺតដោយចេតនា ➜ ឆ្លង 19,417 ក្នុង 19,419 ហើយក្រហម ២ ក្នុង `pin-change.test.tsx`។ ករណីមួយគណនាកូនសោ PBKDF2 ពិត 40 ដង (3.4 វិនាទីលើម៉ាស៊ីនទំនេរ · ពិដាន ៥) ហើយពេលវាត្រូវកាត់ វារត់បន្តពីក្រោយ ➜ ករណីបន្ទាប់ក្រហមតាម។ **កែ** ៖ កូនសោ PIN ចាស់គណនាម្តងក្នុងឯកសារ (3.4 ➜ 1.0 វិនាទី) · ពិដានផ្ទាល់ ២០ វិនាទី · scope បិទទោះករណីធ្លាក់។ ការអះអាងដដែល ហើយកូដ App មិនប្រែ។
 - **A1106 · CI «បើក App លើ Android 14» ក្រហមក្លែង (ឧបករណ៍)** ៖ សារប្រាប់ថា «adb មិនឆ្លើយក្នុង 60 វិនាទី» តែ log បង្ហាញថា `uiautomator dump` ចប់ក្នុង ២ វិនាទី។ `adb shell` បញ្ជូនលេខ 137 មកវិញ (ដំណើរការអានអេក្រង់ក្នុងទូរស័ព្ទត្រូវ kill) ហើយ `android-launch-check.sh` យល់ថាជា 137 របស់ `timeout` ខ្លួនវា។ កើតពីរដងក្នុង 27 ការរត់ចុងក្រោយ លើកទី 1 លើសាខាផ្សេងមុន PR នេះ។ មិនដឹងថា Android kill វាដោយសារអ្វីទេ។ **កែ** ៖ ឈប់ថា «ជាប់» តែពេលពេលពិតដល់កំណត់ · បើមិនដល់ អានអេក្រង់ម្តងទៀតក្នុង ៨ ដងដដែល ហើយបោះពុម្ពលេខ។ **អ្នកយាម** ៖ `repository-contract-test` ឲ្យទូរស័ព្ទក្លែងបញ្ជូន 137 និង 124 ➜ កូដចាស់ក្រហម ៣; ត្រូវ kill រាល់ដង ➜ នៅតែក្រហម «អត្ថបទ App មិនលេច» ហើយ adb ជាប់ពិតនៅតែឈប់ភ្លាមគ្រប់ ១៩ ជំហាន។
+- **A1107 · Supabase ៖ លុបអចិន្ត្រៃយ៍ជួរ 500 កញ្ចប់ ជិតប៉ះពិដាន 8 វិនាទី (Low · `main` ក៏មាន)** ៖ មូលហេតុ ៖ បង្កាន់ដៃលុបនៃកញ្ចប់នីមួយៗ ពិនិត្យច្បាប់ 43 KB ឡើងវិញទាំងមូល ទោះភាគច្រើននិយាយពីជួរ និងភស្តុតាងដដែល · កន្លែងតូចៗក្នុងជួរធុងសំរាម អានច្បាប់ 57 KB ម្តងមួយៗ · `zoe_eval_fast` ចម្លងឯកសារទាំងអស់មុនពិនិត្យ។ **កែ** ៖ `zoe_check_purge_v1()` ពិនិត្យបង្កាន់ដៃទី ១ ពេញ រួចរំលងតែលក្ខខណ្ឌដែល field របស់វាមិនប្រែ (`zoe_rule_fields_v1()` ៖ មិនដឹងច្បាស់ ➜ ពិនិត្យជានិច្ច) · អ្នកវាយតម្លៃអានត្រង់កន្លែង (`zoe_chain_path_v1()`)។ វាស់ម្តងមួយលើ Postgres ពិត (4 CPU) មុន ➜ ក្រោយ ៖ 62 កញ្ចប់ 0.7–0.8 ➜ 0.4 វិនាទី · 250 = 3.2–3.6 ➜ 1.5–2.4 · 500 = 6.4–8.1 ➜ 2.8–3.4 · ការសរសេរធម្មតាដដែល (4–5 ms)។ **តេស្ត** ៖ សាលក្រម និងកន្លែងបដិសេធធៀបការពិនិត្យពេញ លើបង្កាន់ដៃដែលបង្ខូច · កន្សោមរងពិតទាំងអស់ លើបរិបទចៃដន្យ 10,890 ករណី × ៤ គ្រាប់ពូជ ខុសគ្នា ០ · រូបខុសដោយចេតនា ៤ ត្រូវចាប់ · ទំហំច្បាប់ដែលអានក្នុងមួយកញ្ចប់ត្រូវតិចជាង 45 KB (មុនកែ 117–139)។
 - **A1108 · កញ្ចប់ស្ទួនពេលស្តារ ព្រោះទូរស័ព្ទទី ២ ដោះសញ្ញាស្តារតាមច្បាប់ចម្លងចាស់ (High · លុយ · Firebase · `main` ក៏មាន · គ្មានហាងប្រើ Firebase)** ៖ ជុំផ្ទៀងក្នុងម៉ាស៊ីនលើ commit ដែល CI បៃតង ➜ `emu/money-multidevice-emu-test.js` ក្រហមម្តង ៖ barcode មួយនៅបើកក្នុងប្រវត្តិ ហើយនៅធុងសំរាម (បានដក) ដែរ ➜ COD ខ្វះ $10។ **លំដាប់** ៖ ទូរស័ព្ទ A ស្តារ ➜ ដាក់ barcode និងសញ្ញាក្នុងប្រវត្តិ ➜ ZTO ឆ្លើយថា Sign រួច ➜ Server កត់ `restoreBlocked` ➜ មុន A លុប barcode ដែលបន្ថែម ទូរស័ព្ទ B ភ្ជាប់អ៊ីនធឺណិតវិញ។ B ទទួលប្រវត្តិមុនធុងសំរាម ហើយ `clearStaleRestoreMarkers()` អានធុងសំរាមដោយ `fb.get()` ដែល SDK ឆ្លើយពីច្បាប់ចម្លងក្នុងម៉ាស៊ីន (គ្មាន `restoreClaim`) ➜ B ដោះសញ្ញា ទុក barcode ➜ A រកសញ្ញាមិនឃើញ ➜ ដោះ claim ដោយមិនលុប។ បង្ខំលំដាប់នេះ ➜ ស្ទួនរាល់ដង ហើយ ៧០ វិនាទីក្រោយនៅស្ទួន (គ្មានអ្វីជួសជុល)។ ធម្មជាតិកម្រណាស់ ៖ រង្វិលជុំ ២៦២ ដងគ្មានសោះ។ Supabase អាន Server រាល់ដង ➜ មិនប៉ះ។ **កែ** ៖ អានពី Server តាម `readRestoreServerNode()` · អានមិនបាន ឬហួសពេល ➜ ទុកសញ្ញា សាកជុំក្រោយ (បណ្តាញខ្សោយ ឬប្តូរគណនី មិនផ្ញើ Sentry)។ **តេស្ត** ៖ `stale-claim-sweeps.test.ts` ៨ ករណី និងដំណាក់ `reconnect` ក្នុង `money-cookie-blob.js` (App ពិត · SDK ពិត · rules ពិត) ធ្លាក់លើកូដមុន។ `emu/restore-mutation-emu-test.js` និង `listener-pending-key-test.js` ផ្ទុក function ពិតថ្មី។ អាន `fb.get()` ដទៃទៀតក្នុងផ្លូវស្តារ និងធុងសំរាមត្រូវបានពិនិត្យ ៖ rules ឬ transaction លើ Server សម្រេច។
 - **A1109 · checker ក្រហមក្លែងម្តងៗ ព្រោះ Node ដាច់ពេលបិទ (ឧបករណ៍ · `main` ក៏មាន)** ៖ ជុំផ្ទៀងក្នុងម៉ាស៊ីន ➜ `runall-runner-test` ក្រហមម្តង រួចបៃតងវិញគ្រប់ដង។ វាមិនបង្ហាញ exit code ➜ មូលហេតុលាក់។ រត់ម៉ាស៊ីនរត់ពិតបន្តបន្ទាប់ ➜ job មួយក្នុង ~8,000 ចេញ 134 (SIGABRT) ក្រោយបោះពុម្ពលទ្ធផលរួច។ Core dump បង្ហាញ ៖ thread អ្នកមើលរបស់ `missing-name-guard.cjs` ហៅ `process.exit()` ភ្លាមក្រោយ `session.disconnect()` ➜ បំផ្លាញ inspector របស់ខ្លួន ខណៈ thread មេកំពុងឆ្លើយទៅវា។ **កែ** ៖ thread នោះនៅរស់រហូតដល់ process មេបិទ។ ពង្រីកចន្លោះពេលដោយចេតនា ៖ មុន 168 ដាច់ក្នុង 4,952 ដង · ក្រោយ 0 ក្នុង 5,016។ `run-all.sh` បង្ហាញ «ដាច់ដោយសញ្ញា N · exit N» ជំនួស «FAIL» ទទេ។ អ្នកយាម ៖ `runall-runner-test` ៣ ករណីថ្មី (២ ក្រហមលើឧបករណ៍មុន)។
 - **A1110 · ផ្នែកតេស្តកូដជិតពិដាន ២៤០ វិនាទី (ឧបករណ៍)** ៖ ផ្នែក 1/7 និង 7/7 ត្រូវកាត់ក្នុងម៉ាស៊ីននេះ · លើ CI ផ្នែកយឺតបំផុត 205 វិនាទី ហើយ `main` ធ្លាប់ដល់ 229។ ច្បាប់ឲ្យកត់ពេលរបស់ឯកសារយឺតលើស ១០ វិនាទី តែគ្មានអ្វីពិនិត្យ ➜ ខ្វះ ២២ ឯកសារ (វែងបំផុត 167 វិនាទី រាប់ជា ១)។ **កែ** ៖ វាស់ឡើងវិញទាំង ៨២៦ ឯកសារ (វែងបំផុត 285 ➜ 119 វិនាទី) ហើយដាក់ក្នុង `tools/audit-tools/zoew/slow-seconds.json` · `domain-strict-check.test.ts` ចែក compile រួមសម្រាប់ករណីដែលប៉ះឯកសារផ្សេងគ្នា (២១ ➜ ៤ compile · ២២ ករណីដដែល) · `toggle-two-phones` បំបែកតាម backend (`toggle-two-phones-firebase.test.ts` · `toggle-two-phones-supabase.test.ts`) · ឯកសារវែងដទៃក៏បំបែក ៖ `random-shop-days-firebase.test.ts` · `random-shop-days-supabase.test.ts` · `cleanup-journal-ends-remove-picked-firebase.test.ts` · `cleanup-journal-ends-remove-picked-supabase.test.ts` · `money-lives-supabase-3.test.ts`។ ករណីទាំងអស់ដដែល (ធៀបតាមឈ្មោះ)។ ពិដានមិនប្តូរ។ អ្នកយាម ៖ `zoew-suite-test` ក្រហមពេលឯកសារក្រុមកូដលើស ៦០ វិនាទីគ្មានក្នុងបញ្ជី (`zoew-suite-diagnostics.test.ts`) · កំណែដំបូងរបស់អ្នកយាម (`fd47527`) រាប់ក្រុម browser ដែលមិនចែក shard ដែរ ➜ CI ក្រហមម្តង ➜ បន្ថែម ៣ ករណី។
@@ -3337,6 +3339,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/supabase-poll-starvation.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/supabase-probe-session-cleanup.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/supabase-pull-paging.test.ts` | — | ផ្នែក ៧ |
+| `tools/audit-tools/zoew/tests/supabase-purge-check-once.pg.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/supabase-purge-relogin.test.ts` | ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/supabase-purge-source-conflict.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/supabase-purged-row-view.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |

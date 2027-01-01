@@ -83,6 +83,83 @@ it('រូប flat ដែល compiler បង្កើត (zoe_eval_fast) ឱ្�
     expect((await compare(cases.filter((one) => one.b === and.b).map((one) => ({ ...one, b: { ...one.b, t: 'or' } })))).bad).toBeGreaterThan(0);
 });
 
+// A1107 ៖ zoe_eval_fast អានខ្សែ .child(<field>).child() ក្នុងជំហានមួយ និងអានឯកសារត្រង់កន្លែង ➜ ត្រូវឱ្យតម្លៃដូចកំណែមុនគ្រប់កន្សោមរង
+it('ការអានឆ្លងឯកសារក្នុងជំហានមួយ = កំណែមុន ៖ គ្រប់កន្សោមរងពិត លើបរិបទចៃដន្យ (ឯកសារដែលប៉ះ · ក្នុង table · key មិនត្រឹមត្រូវ) · រូបខុសត្រូវរកឃើញ', async () => {
+    const before = fs.readFileSync(MIGRATIONS + '/20261122210000_zoe_eval_flat_perf.sql', 'utf8');
+    const from = before.indexOf('create or replace function private.zoe_eval_fast('), body = before.slice(from, before.indexOf('$$;\n', from) + 4);
+    let state = 20270101;
+    const next = (n: number) => { state = (Math.imul(state, 1103515245) + 12345) & 0x7fffffff; return (state >>> 8) % n; };
+    const pick = <T>(list: T[]): T => list[next(list.length)];
+    const roots = Object.entries((compileRules(RULES) as any).c).filter(([name]) => name.startsWith('zoew_')) as [string, any][];
+    const seen = new Set<string>(), exprs: { e: any; loc: string[]; vars: Record<string, string> }[] = [], words = new Set<string>(['committed', 'prepared']);
+    const inside = (e: any, loc: string[], vars: Record<string, string>) => {
+        if (!e || typeof e !== 'object') return;
+        if (['b', 'm', 'mf', 'u'].includes(e.t)) { const key = loc.length + loc[0] + JSON.stringify(e); if (!seen.has(key)) { seen.add(key); exprs.push({ e, loc, vars }); } }
+        if (e.t === 'l' && typeof e.v === 'string' && /^[a-zA-Z_0-9]{1,24}$/.test(e.v)) words.add(e.v);
+        for (const name of ['l', 'f', 'h']) for (const word of (Array.isArray(e[name]?.l) ? e[name].l : [])) if (typeof word === 'string') words.add(word);
+        for (const part of ['o', 'l', 'r', 'e']) inside(e[part], loc, vars);
+        for (const part of ['a', 'items']) if (Array.isArray(e[part])) for (const one of e[part]) inside(one, loc, vars);
+    };
+    const walk = (node: any, loc: string[], vars: Record<string, string>) => {
+        if (loc.length > 1) for (const part of ['w', 'v']) inside(node[part], loc, vars);
+        for (const key of Object.keys(node.c || {})) walk(node.c[key], [...loc, key], vars);
+        if (node.x) walk(node.x.r, [...loc, 'k1'], { ...vars, [node.x.n]: 'k1' });
+    };
+    for (const [root, node] of roots) walk(node, [root], {});
+    const names = [...words].filter((word) => !word.startsWith('zoew_')), keys = ['k1', 'k2'];
+    const leaf = () => pick<any>(['k1', 'k1', 'k2', 1, 2, true, 'committed', pick(names), pick(roots)[0], '', 'k1/k2', 'ខុស.key', null, 1.5]);
+    const value = (used: string[], deep = 0): any => (next(9) === 0 ? leaf() : Object.fromEntries([...used.filter(() => next(5) > 0), ...keys].map((name) => [name, deep < 2 && next(4) === 0 ? value(used, deep + 1) : leaf()])));
+    const list = exprs.flatMap(({ e, loc, vars }) => {
+        const text = JSON.stringify(e), used = names.filter((name) => text.includes('"' + name + '"')), others = roots.map(([name]) => name).filter((name) => text.includes('"' + name + '"'));
+        return [0, 1, 2].map(() => {
+            const pre: any = {}, post: any = {}, touched: any = {}, stored: any = {};
+            for (const root of new Set([loc[0], ...others])) for (const key of keys) {
+                const doc = root + '/' + key;
+                if (doc !== loc[0] + '/' + loc[1] && next(3) === 0) { stored[doc] = value(used); continue; }
+                touched[doc] = true; pre[doc] = next(6) ? value(used) : null; post[doc] = next(6) ? value(used) : null;
+            }
+            if (loc.length > 2) for (const side of [pre, post]) { const doc = loc[0] + '/' + loc[1]; side[doc] = loc.slice(2).reduceRight((inner: any, seg) => ({ ...value(used, 2), [seg]: inner }), value(used)); }
+            return { e, stored, ctx: { t: tenant, now: 1790000000000, touched, pre, post }, s: { vars, loc } };
+        });
+    });
+    const admin = await PG.connect('supabase_admin', db);
+    await admin.query('begin');
+    try {
+        await admin.query("set local session_replication_role = 'replica'");
+        await admin.query(body.replace('private.zoe_eval_fast(', 'private.test_eval_before('));
+        await admin.query('create table private.test_cases(n int, x jsonb)');
+        for (let i = 0; i < list.length; i += 500) await admin.query('insert into private.test_cases select $2 + n, x from jsonb_array_elements($1::jsonb) with ordinality e(x, n)', [JSON.stringify(list.slice(i, i + 500)), i]);
+        await admin.query(`create function private.test_compare(p_every int) returns table(bad int, known int, truthy int) language plpgsql as $$
+            declare one record; a jsonb; b jsonb; begin
+                bad := 0; known := 0; truthy := 0;
+                for one in select x from private.test_cases where n % p_every = 0 order by n loop
+                    delete from public.zoe_docs where tenant_id = '${tenant}';
+                    insert into public.zoe_docs(tenant_id, root, key, value, seq) select '${tenant}', split_part(d.key, '/', 1), split_part(d.key, '/', 2), d.value, 1 from jsonb_each(one.x -> 'stored') d where d.value <> 'null'::jsonb;
+                    a := private.test_eval_before(one.x -> 'e', one.x -> 'ctx', one.x -> 's');
+                    b := private.zoe_eval_fast(one.x -> 'e', one.x -> 'ctx', one.x -> 's');
+                    if a is distinct from b then bad := bad + 1; end if;
+                    if a is not null then known := known + 1; end if;
+                    if a = 'true'::jsonb then truthy := truthy + 1; end if;
+                end loop;
+                return next;
+            end $$`);
+        const compare = async (every = 1) => (await admin.query('select * from private.test_compare($1)', [every])).rows[0];
+        const same = await compare();
+        expect(list.length).toBeGreaterThan(3000);
+        expect(same.bad).toBe(0);
+        expect(same.known).toBeGreaterThan(list.length / 2);
+        expect(same.truthy).toBeGreaterThan(300);
+        for (const [name, right, wrong] of [['zoe_chain_path_v1', "= 'n' then '1' else '0'", "= 'n' then '0' else '1'"], ['zoe_local_value_v1', "then 'post' else 'pre'", "then 'pre' else 'post'"], ['zoe_eval_fast', "case when side_i = 1 then 'post' else 'pre' end, doc_key", "case when side_i = 1 then 'pre' else 'post' end, doc_key"]]) {
+            const source = (await admin.query("select pg_get_functiondef(oid) d from pg_proc where proname=$1 and pronamespace='private'::regnamespace", [name])).rows[0].d;
+            expect(source.split(right).length, name).toBe(2);
+            await admin.query('savepoint wrong');
+            await admin.query(source.replace(right, wrong));
+            expect((await compare(5)).bad, 'រូបខុស ' + name).toBeGreaterThan(5);
+            await admin.query('rollback to savepoint wrong');
+        }
+    } finally { await admin.query('rollback'); await admin.end(); }
+});
+
 it('ជំនួស zoe_rules() ➜ ការសរសេរបន្ទាប់ប្រើ rules ថ្មីភ្លាម លើ connection ដដែល · connection ផ្សេង · ក្នុង transaction ដដែល · rollback ➜ rules ដើម', async () => {
     const other = await PG.connect('postgres', db);
     try {

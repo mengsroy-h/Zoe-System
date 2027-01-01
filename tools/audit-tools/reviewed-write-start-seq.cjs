@@ -1,7 +1,8 @@
 'use strict';
 // ការកែដែលបានត្រួតលើ private.zoe_apply_engine_v1 ៖ A747 reply ប្រាប់ startSeq (head ក្រោម tenant lock) ·
 // A772 rules អានតាម root ពី private.zoe_rule_nodes (មិនផ្ទុក rules ទាំងមូលរាល់ connection) ·
-// A1072 cas ពីរកន្លែងក្នុងការសរសេរតែមួយ ហើយ conflict ប្រាប់កន្លែង (`at`)។
+// A1072 cas ពីរកន្លែងក្នុងការសរសេរតែមួយ ហើយ conflict ប្រាប់កន្លែង (`at`) ·
+// A1107 ការលុបអចិន្ត្រៃយ៍ (p_purge) ពិនិត្យច្បាប់តាម zoe_check_purge_v1 (ការសរសេរធម្មតានៅ loop ដដែល)។
 const START_SEQ_REPLY = "'seq', next_seq, 'startSeq', head, 'now', now_ms, ";
 const ORIGINAL_REPLY = "'seq', next_seq, 'now', now_ms, ";
 const RULE_NODE_CHANGES = [
@@ -20,6 +21,8 @@ const PAIRED_WRITE_CHANGES = [
     ["'value', current_value)\n                       " + PAIRED_AT + '                end if;\n            end if;\n', "'value', current_value);\n                end if;\n            end if;\n"],
     ["'value', current_value)\n                   " + PAIRED_AT + '            end if;\n', "'value', current_value);\n            end if;\n"]
 ];
+const PURGE_CHECK_CHANGES = [["        if p_purge is not null then\n            perform private.zoe_check_purge_v1(rules, locs, ctx);\n"
+    + "            locs := '{}'::jsonb[];\n        end if;\n", '']];
 function projectChanges(definition, changes, message) {
     return changes.reduce((text, [current, original]) => {
         if (text.split(current).length !== 2) throw new Error(message);
@@ -30,7 +33,8 @@ const projectRuleNodesEngine = (definition) => projectChanges(definition, RULE_N
 function projectStartSeqEngine(definition) {
     if (definition.split(START_SEQ_REPLY).length !== 2 || definition.split("'startSeq'").length !== 2)
         throw new Error('Reviewed start-seq engine reply changed');
-    return projectRuleNodesEngine(projectChanges(definition.replace(START_SEQ_REPLY, ORIGINAL_REPLY), PAIRED_WRITE_CHANGES, 'Reviewed paired-write engine changed'));
+    const unpurged = projectChanges(definition.replace(START_SEQ_REPLY, ORIGINAL_REPLY), PURGE_CHECK_CHANGES, 'Reviewed purge rule check changed');
+    return projectRuleNodesEngine(projectChanges(unpurged, PAIRED_WRITE_CHANGES, 'Reviewed paired-write engine changed'));
 }
 function projectReviewedStartSeq(catalog) {
     return { ...catalog, engine: { ...catalog.engine, core: projectStartSeqEngine(catalog.engine.core) } };

@@ -350,6 +350,76 @@ function availableWriteJournal() {
     return journal.available() ? journal : null;
 }
 
+async function sbIdTokenResult(apps: SupabaseApp[], user: SupabaseUser) {
+    const app = user && apps.find((candidate) => candidate._auth?.currentUser === user);
+    const auth = app?._auth;
+    const current = () => !!app && !!auth && apps.includes(app) && app._auth === auth && auth.currentUser === user;
+    if (!current()) throw new Error(SB_SESSION_ENDED_TEXT);
+    let token = '';
+    let claimsToken: string;
+    try {
+        token = await user.getIdToken();
+        claimsToken = token;
+    } catch (error) {
+        const unavailable = error instanceof SbNetworkError || failureOf(error).message === SB_SESSION_ENDED_TEXT
+            || /fetch|network|timeout|offline/i.test(String(failureOf(error).message || ''));
+        if (!current() || !unavailable) throw error;
+        claimsToken = user._session?.accessToken || '';
+        if (!Number.isFinite(authTimeMsOf(decodeJwtPayload(claimsToken)))) throw error;
+    }
+    if (!current()) throw new Error(SB_SESSION_ENDED_TEXT);
+    const claims = decodeJwtPayload(claimsToken);
+    const authMs = authTimeMsOf(claims);
+    const iso = (sec: unknown) => (Number.isFinite(Number(sec)) ? new Date(Number(sec) * 1000).toISOString() : '');
+    return {
+        token,
+        claims,
+        authTime: Number.isFinite(authMs) ? new Date(authMs).toISOString() : '',
+        issuedAtTime: iso(claims.iat),
+        expirationTime: iso(claims.exp),
+        signInProvider: 'password',
+        signInSecondFactor: null
+    };
+}
+
+function sbDatabaseOf(app: SupabaseApp, env: SupabaseEnv, writeSessionWitness: (app: SupabaseApp | null | undefined) => () => boolean) {
+    if (!app._db) {
+        app._db = createSupabaseDatabase(app._transport, {
+            writeSessionWitness: () => writeSessionWitness(app),
+            onListenerError: env.onListenerError,
+            onSynced: () => { if (app._auth && app._auth.currentUser && (!app._tenantTopic || app._auth._accountUnverified)) (app._auth as WiredAuth)._verifyAccount(); },
+            onForbidden: () => { if (app._auth && app._auth.currentUser) (app._auth as WiredAuth)._verifyAccount(); },
+            onTxOutcomeUnknown: (path: string[], topic: string | null) => {
+                if (typeof env.onTxOutcomeUnknown !== 'function') return;
+                const url = app.options && typeof app.options.supabaseUrl === 'string' ? app.options.supabaseUrl.replace(/\/+$/, '') : '';
+                const tenant = typeof topic === 'string' && topic.indexOf('zoe:') === 0 ? topic.slice(4) : '';
+                env.onTxOutcomeUnknown(path, url + '#' + tenant);
+            },
+            onWriteRecovery: env.onWriteRecovery,
+            onClockSkew: (offsetMs: number) => { if (env.onClockSkew) env.onClockSkew(sbClockSkewText(offsetMs)); }
+        }, Object.assign({ docsCache: env.docsCache === undefined ? createIdbDocsCache() : env.docsCache,
+            writeJournal: env.writeJournal === undefined ? availableWriteJournal() : env.writeJournal,
+            ledgerJournal: env.ledgerJournal, unprovenWrite: env.unprovenWrite, registryPurge: env.registryPurge, pickupReset: env.pickupReset }, env.dbOptions));
+        const user = app._auth && app._auth.currentUser;
+        app._db.setAuthed(!!user, user ? docsCacheScope(app, user.uid) : null);
+        if (app._tenantTopic) app._db.setTenantTopic(app._tenantTopic);
+        if (typeof window !== 'undefined' && window && typeof window.addEventListener === 'function') {
+            const onOnline = () => { if (app._db) app._db.onBrowserOnline(); };
+            const onOffline = () => { if (app._db) app._db.onBrowserOffline(); };
+            const onVisible = () => { if (app._db && !documentIsHidden()) app._db.onBrowserOnline(); };
+            window.addEventListener('online', onOnline);
+            window.addEventListener('offline', onOffline);
+            const offVisible = typeof document !== 'undefined' ? onDocumentVisibilityChange(onVisible) : null;
+            app._unlisten = () => {
+                window.removeEventListener('online', onOnline);
+                window.removeEventListener('offline', onOffline);
+                if (offVisible) offVisible();
+            };
+        }
+    }
+    return app._db;
+}
+
 export function createSupabaseSdk(makeTransport: (config: BackendConfig) => SupabaseTransport, env: SupabaseEnv): SupabaseSdk {
     const apps: SupabaseApp[] = [];
     const writeSessionWitness = (app: SupabaseApp | null | undefined) => {
@@ -428,74 +498,8 @@ export function createSupabaseSdk(makeTransport: (config: BackendConfig) => Supa
             const out = await auth._transport.rpc('set_my_shop_device_label', { p_closer: String(closer), p_label: String(label) }, 20000);
             return out === true && admitted();
         },
-        async getIdTokenResult(user: SupabaseUser) {
-            const app = user && apps.find((candidate) => candidate._auth?.currentUser === user);
-            const auth = app?._auth;
-            const current = () => !!app && !!auth && apps.includes(app) && app._auth === auth && auth.currentUser === user;
-            if (!current()) throw new Error(SB_SESSION_ENDED_TEXT);
-            let token = '';
-            let claimsToken: string;
-            try {
-                token = await user.getIdToken();
-                claimsToken = token;
-            } catch (error) {
-                const unavailable = error instanceof SbNetworkError || failureOf(error).message === SB_SESSION_ENDED_TEXT
-                    || /fetch|network|timeout|offline/i.test(String(failureOf(error).message || ''));
-                if (!current() || !unavailable) throw error;
-                claimsToken = user._session?.accessToken || '';
-                if (!Number.isFinite(authTimeMsOf(decodeJwtPayload(claimsToken)))) throw error;
-            }
-            if (!current()) throw new Error(SB_SESSION_ENDED_TEXT);
-            const claims = decodeJwtPayload(claimsToken);
-            const authMs = authTimeMsOf(claims);
-            const iso = (sec: unknown) => (Number.isFinite(Number(sec)) ? new Date(Number(sec) * 1000).toISOString() : '');
-            return {
-                token,
-                claims,
-                authTime: Number.isFinite(authMs) ? new Date(authMs).toISOString() : '',
-                issuedAtTime: iso(claims.iat),
-                expirationTime: iso(claims.exp),
-                signInProvider: 'password',
-                signInSecondFactor: null
-            };
-        },
-        getDatabase(app: SupabaseApp) {
-            if (!app._db) {
-                app._db = createSupabaseDatabase(app._transport, {
-                    writeSessionWitness: () => writeSessionWitness(app),
-                    onListenerError: env.onListenerError,
-                    onSynced: () => { if (app._auth && app._auth.currentUser && (!app._tenantTopic || app._auth._accountUnverified)) (app._auth as WiredAuth)._verifyAccount(); },
-                    onForbidden: () => { if (app._auth && app._auth.currentUser) (app._auth as WiredAuth)._verifyAccount(); },
-                    onTxOutcomeUnknown: (path: string[], topic: string | null) => {
-                        if (typeof env.onTxOutcomeUnknown !== 'function') return;
-                        const url = app.options && typeof app.options.supabaseUrl === 'string' ? app.options.supabaseUrl.replace(/\/+$/, '') : '';
-                        const tenant = typeof topic === 'string' && topic.indexOf('zoe:') === 0 ? topic.slice(4) : '';
-                        env.onTxOutcomeUnknown(path, url + '#' + tenant);
-                    },
-                    onWriteRecovery: env.onWriteRecovery,
-                    onClockSkew: (offsetMs: number) => { if (env.onClockSkew) env.onClockSkew(sbClockSkewText(offsetMs)); }
-                }, Object.assign({ docsCache: env.docsCache === undefined ? createIdbDocsCache() : env.docsCache,
-                    writeJournal: env.writeJournal === undefined ? availableWriteJournal() : env.writeJournal,
-                    ledgerJournal: env.ledgerJournal, unprovenWrite: env.unprovenWrite, registryPurge: env.registryPurge, pickupReset: env.pickupReset }, env.dbOptions));
-                const user = app._auth && app._auth.currentUser;
-                app._db.setAuthed(!!user, user ? docsCacheScope(app, user.uid) : null);
-                if (app._tenantTopic) app._db.setTenantTopic(app._tenantTopic);
-                if (typeof window !== 'undefined' && window && typeof window.addEventListener === 'function') {
-                    const onOnline = () => { if (app._db) app._db.onBrowserOnline(); };
-                    const onOffline = () => { if (app._db) app._db.onBrowserOffline(); };
-                    const onVisible = () => { if (app._db && !documentIsHidden()) app._db.onBrowserOnline(); };
-                    window.addEventListener('online', onOnline);
-                    window.addEventListener('offline', onOffline);
-                    const offVisible = typeof document !== 'undefined' ? onDocumentVisibilityChange(onVisible) : null;
-                    app._unlisten = () => {
-                        window.removeEventListener('online', onOnline);
-                        window.removeEventListener('offline', onOffline);
-                        if (offVisible) offVisible();
-                    };
-                }
-            }
-            return app._db;
-        },
+        getIdTokenResult(user: SupabaseUser) { return sbIdTokenResult(apps, user); },
+        getDatabase(app: SupabaseApp) { return sbDatabaseOf(app, env, writeSessionWitness); },
         ref<T = unknown>(db: SupabaseDatabase, path?: string) {
             return db.ref<T>(path);
         },

@@ -32,7 +32,7 @@ const SRC = APP + '/src/';
 const MAX_LINES = 200;
 const RELEASE_LINES = 150;
 const UPPER_LAYER = /^(app|features|ui)\//;
-const START = { domain: { files: 0, imports: 0, names: 0 }, services: { files: 1, imports: 3, names: 5 }, functions: 13 };
+const START = { domain: { files: 0, imports: 0, names: 0 }, services: { files: 1, imports: 3, names: 5 }, functions: 8 };
 
 type Allowed = Record<string, { names: string[]; why: string }>;
 
@@ -72,8 +72,7 @@ const OLD_LONG: Record<string, string> = {
     'services/supabase-transaction.ts › runTransaction': 'transaction របស់ Supabase',
     'services/supabase-transaction.ts › runTransaction › run': 'ខាងក្នុង ៖ តួរបស់ transaction',
     'services/supabase-write-recovery.ts › recoverWrites': 'សង្គ្រោះការសរសេររបស់ Supabase',
-    'services/supabase-write-recovery.ts › recoverWrites › running': 'ខាងក្នុង ៖ ជុំសង្គ្រោះមួយ',
-    'services/supabase-sdk.ts › createSupabaseSdk': 'closure នៃ SDK Supabase'
+    'services/supabase-write-recovery.ts › recoverWrites › running': 'ខាងក្នុង ៖ ជុំសង្គ្រោះមួយ'
 };
 
 type Tree = Map<string, string>;

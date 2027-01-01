@@ -1,5 +1,6 @@
 import { getServerNow } from '../core/clock';
 import { getZoneDateKey, ztoScanStampMillis } from '../core/timezone';
+import { barcodeReturnCounts } from '../domain/barcode';
 import { pickupBarcodeKey } from '../domain/pickup-marks';
 import { fetchZtoListPage, fetchZtoScanPages, ztoListPageLimit } from './zto-list-fetch';
 import { ztoSignedSweepRange } from './zto-signed-sweep';
@@ -39,9 +40,13 @@ async function ztoSentAfterArrival(cfg: LookupConfig, arrived: Map<string, numbe
 
 export async function ztoReturnedStanding(cfg: LookupConfig, { returned, state }: ZtoReturnedRead, dataToScan: ZtoRows) {
     const recent = getZoneDateKey(getServerNow(), -1);
-    const open = new Set((Array.isArray(dataToScan) ? dataToScan : []).flatMap((item) => (Array.isArray(item?.barcodes) ? item.barcodes : [])
-        .filter((barcode) => barcode && !barcode.isClosed).map((barcode) => pickupBarcodeKey(barcode.code))));
-    const old = new Set(returned.filter((row) => row.at.slice(0, 10) < recent && open.has(pickupBarcodeKey(row.barcode))));
+    const open = new Map((Array.isArray(dataToScan) ? dataToScan : []).flatMap((item) => (Array.isArray(item?.barcodes) ? item.barcodes : [])
+        .filter((barcode) => barcode && !barcode.isClosed).map((barcode) => [pickupBarcodeKey(barcode.code), (at: number) => barcodeReturnCounts(barcode, item.createdAt, at)] as const)));
+    const sentLater = new Set(returned.filter((row) => {
+        const counts = open.get(pickupBarcodeKey(row.barcode));
+        return !!counts && !counts(ztoScanStampMillis(row.at)) && counts(ztoScanStampMillis(row.sentLaterAt));
+    }));
+    const old = new Set(returned.filter((row) => sentLater.has(row) || row.at.slice(0, 10) < recent && open.has(pickupBarcodeKey(row.barcode))));
     if (!old.size) return { returned, checked: true };
     const arrived = new Map<string, number>();
     const from = returned.reduce((day, row) => old.has(row) && row.at.slice(0, 10) < day ? row.at.slice(0, 10) : day, recent);
@@ -58,9 +63,10 @@ export async function ztoReturnedStanding(cfg: LookupConfig, { returned, state }
     } catch (_) {
         return { returned: returned.filter((row) => !old.has(row)), checked: false };
     }
-    const back = returned.filter((row) => old.has(row) && (arrived.get(pickupBarcodeKey(row.barcode)) as number) > ztoScanStampMillis(row.at));
+    const back = returned.filter((row) => sentLater.has(row) || old.has(row) && (arrived.get(pickupBarcodeKey(row.barcode)) as number) > ztoScanStampMillis(row.at));
     const standing = returned.filter((row) => !back.includes(row));
-    const again = new Map(back.filter((row) => !row.sentOut && !row.misplaced).map((row) => [pickupBarcodeKey(row.barcode), arrived.get(pickupBarcodeKey(row.barcode)) as number]));
+    const again = new Map(back.filter((row) => !row.sentOut && !row.misplaced)
+        .map((row) => [pickupBarcodeKey(row.barcode), Math.max(arrived.get(pickupBarcodeKey(row.barcode)) || 0, ztoScanStampMillis(row.at))]));
     if (!again.size || state !== 'ok') return { returned: standing, checked: true };
     const gone = await ztoSentAfterArrival(cfg, again, from);
     return { returned: standing.concat(gone.rows), checked: gone.checked };

@@ -225,7 +225,7 @@ async function sweepZtoSigned(sweep: ZtoSweep, targets: ZtoSignedTargets) {
 
 function removeWhenZtoReturned(entry: ZtoStatusEntry, answer: ZtoStatusAnswer, history: ZtoRows) {
     if (!answer.returnedAt || answer.closed === true) return;
-    removeReturnedZtoBarcodes([{ barcode: entry.code, at: answer.returnedAt, misplaced: answer.misplaced === true, sentOut: answer.sentOut === true }], history);
+    removeReturnedZtoBarcodes([{ barcode: entry.code, at: answer.returnedAt, leftAt: answer.leftAt, misplaced: answer.misplaced === true, sentOut: answer.sentOut === true }], history);
 }
 
 async function recordZtoAnswer(sweep: ZtoSweep, entry: ZtoStatusEntry, prior: ReturnType<typeof getZtoPickupVerdict>, answer: ZtoStatusAnswer) {

@@ -47,7 +47,7 @@ describe('↩️ ZTO Palm ៖ track `-710` នៃសាខាខ្លួនក�
         expect(result, noteText()).toBeTruthy();
         expect(result.returnedState).toBe('ok');
         expect(result.returned.slice().sort((a: any, b: any) => a.barcode.localeCompare(b.barcode))).toEqual([
-            { barcode: 'KH5000000001', at: at('05', '08:00:34'), misplaced: false, sentOut: false },
+            { barcode: 'KH5000000001', at: at('05', '08:00:34'), misplaced: false, sentOut: false, leftAt: at('05', '08:05:40') },
             { barcode: 'KH5000000005', at: at('05', '13:34:40'), misplaced: true, sentOut: false },
             { barcode: 'KH5000000006', at: at('05', '11:00:00'), misplaced: false, sentOut: true }]);
         const groups = (ztoState.ztoListPreview as any).groups;

@@ -176,8 +176,8 @@ async function settleImportPickup(handle: PendingScanHandle, operation: ScanOper
         const holder = await readHolder();
         if (!holder) return false;
         if (context.presentKeys.includes(key)) return true;
-        await dbOp(commitPickupMarks(operation.scanDate, [{ key, phoneKey: getPickupPhoneKey(holder.item), closed: true }], false, true, undefined, context, true));
-        if (!operationCurrent(handle, operation)) return false;
+        const saved = await dbOp(commitPickupMarks(operation.scanDate, [{ key, phoneKey: getPickupPhoneKey(holder.item), closed: true }], false, true, undefined, context, true));
+        if (saved === false || !operationCurrent(handle, operation)) return false;
     }
     return false;
 }

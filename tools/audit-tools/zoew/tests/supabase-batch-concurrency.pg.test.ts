@@ -120,8 +120,9 @@ it('សម្អាត «យករួច» ស្របគ្នានឹងក�
     const outcomes: Record<string, number> = {};
     for (let round = 0; round < 10; round++) {
         const s = await shop(2);
-        const createdAt = s.now - 2 * 86400000;
-        const day = getZoneDateKey(createdAt, 0);
+        // ថ្ងៃត្រង់ម៉ោងខ្មែរ ➜ កញ្ចប់ទី ២ (+១ វិនាទី) នៅថ្ងៃដដែលជានិច្ច ទោះតេស្តរត់ចំពាក់កណ្តាលអធ្រាត្រ
+        const day = getZoneDateKey(s.now, -2);
+        const createdAt = Date.parse(day + 'T12:00:00+07:00');
         const phone = '012000' + String(500 + round);
         const old = { code: 'OLD' + serial, cod: 2.5, dod: 0.5, locker: 'N/A', isClosed: true, isDeducted: false, isFromDeletion: false,
             createdAt, time: '09:00:00 (' + day + ')', closedAt: s.now - 3 * HOUR };

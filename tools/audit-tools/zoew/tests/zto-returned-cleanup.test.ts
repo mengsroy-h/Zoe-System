@@ -27,7 +27,7 @@ import { buildTrashGroups, trashDisplayReasonOf } from '../../../../ZoeW/src/fea
 import { removedParcelsView } from '../../../../ZoeW/src/features/notifications';
 import { executeRestoreItem, restoreLedgerKeyFor } from '../../../../ZoeW/src/features/restore';
 import { ZTO_RETURN_RETRY_MS, removeReturnedZtoBarcodes } from '../../../../ZoeW/src/features/zto-returned';
-import { collectZtoFinalTargets, resetZtoFinalMarks, syncZtoFinalMarks, trashRestoreBlockOf, ztoReturnedEvidence, ztoFinalFailedAt } from '../../../../ZoeW/src/features/zto-final-marks';
+import { collectZtoFinalTargets, resetZtoFinalMarks, syncZtoFinalMarks, trashRestoreBlockOf, ztoReturnedEvidence, ztoReturnsOwed, ztoFinalFailedAt } from '../../../../ZoeW/src/features/zto-final-marks';
 import { verifyZtoRestoreStatus } from '../../../../ZoeW/src/features/zto-restore-status';
 import { runZtoListSyncPreview } from '../../../../ZoeW/src/features/zto-list-sync';
 import { clearZtoPickupStatusStore, runZtoStatusSweep } from '../../../../ZoeW/src/features/zto-status';
@@ -424,7 +424,7 @@ describe('↩️ `removeReturnedZtoBarcodes()` ៖ ស្គាល់ថាត�
 const dk = (back: number) => new Date(Date.now() + 7 * 3600000 - back * DAY_MS).toISOString().slice(0, 10);
 let sealedZto: any = null;
 function zto(returns: Array<{ code: string; at: string }>, detail?: (code: string) => any, signs: Array<{ code: string; at: string }> = [],
-    sends: Array<{ code: string; at: string }> = [], problems: Array<{ code: string; at: string; reason?: string }> = []) {
+    sends: Array<{ code: string; at: string }> = [], problems: Array<{ code: string; at: string; reason?: string }> = [], arrivals: Array<{ code: string; at: string }> = []) {
     process.env.ZTO_PROXY_KEY = KEY;
     process.env.ZTO_AUTHORIZATION = 'Bearer t';
     process.env.FIREBASE_PROJECT_IDS = fx.TEST_PROJECT;
@@ -458,7 +458,9 @@ function zto(returns: Array<{ code: string; at: string }>, detail?: (code: strin
                 consigneeMobile: '855977000111', scanTypeCode: '02', scanTime: r.at, scanSite: 'S', agentAmount: 0, fcAmount: 0 }))
             : (c.scanTypeCode === '30' ? problems.filter((r) => r.at >= c.scanStartTime && r.at <= c.scanEndTime).map((r) => ({ scanBillCode: r.code,
                 consigneeMobile: '855977000111', scanTypeCode: '30', scanTime: r.at, scanSite: 'S', agentAmount: 0, fcAmount: 0,
-                problemReason: r.reason || 'ទីតាំងមិនត្រឹមត្រូវ' })) : [])));
+                problemReason: r.reason || 'ទីតាំងមិនត្រឹមត្រូវ' }))
+            : arrivals.filter((r) => r.at >= c.scanStartTime && r.at <= c.scanEndTime).map((r) => ({ scanBillCode: r.code,
+                consigneeMobile: '855977000111', scanTypeCode: '03', scanTime: r.at, scanSite: 'S', agentAmount: 0, fcAmount: 0 })))));
         return new Response(JSON.stringify({ success: true, error: null,
             data: { pageNum: b.pageNum, pages: rows.length ? 1 : 0, total: rows.length, result: rows } }), { status: 200 });
     }));
@@ -653,6 +655,107 @@ describe('↩️ ទ្វារដែល App ដឹងថាកញ្ចប់�
         await flush();
         expect(historyCodes()).toEqual(['ZTKEEP000001']);
         expect(ledger().codDollar).toBe(90);
+    });
+
+    /** A1087 ៖ ZTO ត្រឡប់ **មុន** កញ្ចប់ចូល ZoeW ហើយផ្ញើចេញ **ក្រោយ** ➜ ពីមុន App ឃើញតែម៉ោងត្រឡប់ ➜ កញ្ចប់នៅបើកដល់ច្បាប់ ៧ ថ្ងៃ។ */
+    describe('A1087 ៖ ត្រឡប់មុនចូល ZoeW ហើយផ្ញើចេញក្រោយ', () => {
+        const CODE = 'ZTBACK000001', hours = (n: number) => ztoStamp(getServerNow() - n * 3600000);
+        const entered = () => {
+            const at = getServerNow() - 3 * 3600000, young = youngItem([[CODE, 10]]);
+            seed([{ ...young, createdAt: at, barcodes: young.barcodes.map((b: any) => ({ ...b, createdAt: at })) }]);
+        };
+        const gone = () => {
+            expect(historyCodes()).toEqual([]);
+            expect(trashItems().map((t: any) => [t.trashReason, t.barcodes.map((b: any) => b.code)])).toEqual([['returned', [CODE]]]);
+            expect([ledger().codDollar, ledger().totalCount]).toEqual([90, 9]);
+            expect(buildTrashGroups(trashItems()).map((g: any) => g.reason)).toEqual(['sent']);
+            expect(ztoReturnedEvidence.get(CODE)?.kind).toBe('sent');
+        };
+
+        it('Palm status=1 ៖ `ztoLeftAt` ក្រោយ `ztoReturnedAt` ➜ ធុងសំរាម · លុយដកម្តង', async () => {
+            entered();
+            zto([], () => ({ found: true, ztoClosed: false, ztoReturnedAt: hours(4), ztoLeftAt: hours(1) }));
+            ztoState.ztoReturnedSweepAt = Date.now();
+            await runZtoStatusSweep(true, dataState.scanHistory, []);
+            await flush();
+            gone();
+        });
+
+        it('Cookie ៖ បញ្ជី -710 និង 02 នៃលេខដដែល ➜ ធុងសំរាម · លុយដកម្តង', async () => {
+            entered();
+            zto([{ code: CODE, at: hours(4) }], undefined, [], [{ code: CODE, at: hours(1) }]);
+            await runZtoStatusSweep(true, dataState.scanHistory, []);
+            await flush();
+            gone();
+        });
+
+        it('Cookie ទិសផ្ទុយ ៖ ផ្ញើចេញមុនចូល ZoeW ➜ នៅបើក · មិនហៅ ZTO បន្ថែម', async () => {
+            entered();
+            const calls = zto([{ code: CODE, at: hours(4) }], undefined, [], [{ code: CODE, at: hours(3.5) }]);
+            await runZtoStatusSweep(true, dataState.scanHistory, []);
+            await flush();
+            expect(historyCodes()).toEqual([CODE]);
+            expect(ledger().codDollar).toBe(100);
+            expect(calls.filter((q) => q.sent === '1')).toHaveLength(1);
+            expect(calls.filter((q) => q.problem === '1')).toHaveLength(0);
+        });
+
+        it('Cookie ទិសផ្ទុយ ៖ មកដល់ម្តងទៀតក្រោយផ្ញើចេញ ➜ នៅបើក (កញ្ចប់នៅសាខា)', async () => {
+            entered();
+            zto([{ code: CODE, at: hours(4) }], undefined, [], [{ code: CODE, at: hours(1) }], [], [{ code: CODE, at: hours(0.5) }]);
+            await runZtoStatusSweep(true, dataState.scanHistory, []);
+            await flush();
+            expect(historyCodes()).toEqual([CODE]);
+            expect(ledger().codDollar).toBe(100);
+        });
+
+        it('Cookie ៖ បញ្ជីមកដល់អានមិនបាន ➜ រង់ចាំ (មិនដក)', async () => {
+            entered();
+            zto([{ code: CODE, at: hours(4) }], undefined, [], [{ code: CODE, at: hours(1) }]);
+            const real = globalThis.fetch as any;
+            vi.stubGlobal('fetch', vi.fn(async (u: any, init: any) => {
+                const q = new URL(String(u), window.location.origin).searchParams;
+                const plain = q.get('list') && !['signed', 'returned', 'sent', 'problem', 'withSigned'].some((name) => q.get(name));
+                return plain ? new Response(JSON.stringify({ error: 'boom', code: 'ZTO_UPSTREAM_ERROR' }), { status: 502 }) : real(u, init);
+            }));
+            await runZtoStatusSweep(true, dataState.scanHistory, []);
+            await flush();
+            expect(historyCodes()).toEqual([CODE]);
+            expect(ledger().codDollar).toBe(100);
+        });
+
+        it.each([['គ្មានការផ្ញើចេញ', undefined], ['ផ្ញើចេញក៏មុនចូល ZoeW', 3.5], ['ម៉ោងផ្ញើចេញខូច', NaN]])('ទិសផ្ទុយ ៖ %s ➜ នៅបើក (វដ្តមុន) · លុយមិនប៉ះ', async (_name, sentAgo) => {
+            entered();
+            const ztoLeftAt = sentAgo === undefined ? undefined : Number.isNaN(sentAgo) ? 'x' : hours(sentAgo as number);
+            zto([], () => ({ found: true, ztoClosed: false, ztoReturnedAt: hours(4), ztoLeftAt }));
+            ztoState.ztoReturnedSweepAt = Date.now();
+            await runZtoStatusSweep(true, dataState.scanHistory, []);
+            await flush();
+            expect(historyCodes()).toEqual([CODE]);
+            expect(trashItems()).toHaveLength(0);
+            expect(ledger().codDollar).toBe(100);
+        });
+
+        it('ត្រឡប់ **ក្រោយ** ចូល ZoeW ហើយផ្ញើចេញ ➜ «ត្រឡប់» ដដែល (មិនក្លាយជា «បញ្ជូនចេញ» · ស្តារមិនបាន)', async () => {
+            entered();
+            zto([], () => ({ found: true, ztoClosed: false, ztoReturnedAt: hours(2), ztoLeftAt: hours(1) }));
+            ztoState.ztoReturnedSweepAt = Date.now();
+            await runZtoStatusSweep(true, dataState.scanHistory, []);
+            await flush();
+            expect(buildTrashGroups(trashItems()).map((g: any) => g.reason)).toEqual(['returned']);
+            expect(trashRestoreBlockOf(trashItems()[0])).toBe('returned');
+            expect(ledger().codDollar).toBe(90);
+        });
+
+        it('ជួរកំពុងរវល់ពេលដឹង ➜ នៅជំពាក់ ហើយសាកម្តងទៀត (ម៉ោងផ្ញើចេញក៏រាប់)', async () => {
+            entered();
+            cleanupInFlight.add(ID);
+            expect(removeReturnedZtoBarcodes([{ barcode: CODE, at: hours(4), leftAt: hours(1) }])).toBe(1);
+            await flush();
+            expect(historyCodes()).toEqual([CODE]);
+            expect([...ztoReturnsOwed.keys()]).toEqual([CODE]);
+            cleanupInFlight.delete(ID);
+        });
     });
 });
 

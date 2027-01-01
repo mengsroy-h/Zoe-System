@@ -195,7 +195,7 @@ export class Shop {
 
 export const ENTRY = `import { connectAppCalls } from './src/app/lifecycle/app-calls'; connectAppCalls();
 export * from './src/core/state'; export { getServerNow } from './src/core/clock'; export { dbListenerFailedPaths } from './src/core/text'; export { liveShopScope } from './src/core/shop-scope';
-export { initFirebase } from './src/services/firebase-init'; export { performLogin } from './src/features/auth'; export { executePermanentDelete, executeRestoreItem, restoreInFlight } from './src/features/restore';
+export { initFirebase } from './src/services/firebase-init'; export { followStoredFirebaseConfig } from './src/services/firebase-sdk'; export { performLogin } from './src/features/auth'; export { executePermanentDelete, executeRestoreItem, restoreInFlight } from './src/features/restore';
 export { removeSingleBarcode, applyBarcodeCloseChange, openEditBarcodePriceModal, saveEditedBarcodePrice } from './src/features/barcode-ops'; export { deleteSingleItem, openEditModal, saveEditedPhone, toggleCloseStatus } from './src/features/entry-ops'; export { confirmScannedRemoval } from './src/features/scan-remove'; export { clearHistory } from './src/features/clear-history';
 export { confirmPhone, triggerScanAction } from './src/features/scan-action'; export { refTo } from './src/app/refs'; export { viewState } from './src/core/view-state'; export { resumePickupIntents, readPickupJournal } from './src/domain/pickup';
 export { claimAndCleanupItem, cleanupInFlight, cleanupJournalLive, readCleanupJournal, resumeInterruptedCleanups } from './src/domain/cleanup';
@@ -406,11 +406,17 @@ export class Device {
     }
     /** App បិទការភ្ជាប់ចាស់ ➜ សំណើដែលកំពុងផ្ញើបាត់ចម្លើយ (server អាចទទួលរួច)។ */
     cutOff() { for (const flight of [...this.flights]) if (!flight.alive()) { this.flights.delete(flight); flight.drop(); } }
+    /** រក្សាទុក Config របស់ហាង `name` ➜ tab ផ្សេងលើទូរស័ព្ទដដែលឮ `storage` ហើយ App តាមទៅហាងនោះដែរ (`setupConnectionRecovery()` ក្នុង App ពិត)។ */
+    chooseShop(name: string) {
+        this.shopName = name;
+        const newValue = this.config(name);
+        this.disk.set('zoew_firebase_config', newValue);
+        for (const tab of this.lab.devices) if (tab !== this && !tab.dead && tab.phone === this.phone && tab.app) tab.later(1, () => { tab.shopName = name; tab.app.followStoredFirebaseConfig({ key: 'zoew_firebase_config', newValue }); });
+    }
     async switchTo(how: 'project' | 'account', name = 'b') {
         this.lab.say(this, 'switch ' + how + ' ' + name);
         if (how === 'project') {
-            this.shopName = name;
-            this.disk.set('zoew_firebase_config', this.config(name));
+            this.chooseShop(name);
             return this.app.initFirebase();
         }
         const { fb, auth } = this.app.firebaseState;
@@ -636,17 +642,41 @@ function firebaseSdk(device: Device): Json {
     return sdk;
 }
 
-/** ស្កេនចូលមួយលើ server Supabase (តែកញ្ចប់មិនទាន់យក) ➜ `private.zoe_scan_commit_item_v1`។ */
-function commitScan(shop: Shop, actorUid: string, item: Json): Json {
-    const { opId, code, registryKey, birth, cod, dod, scanDate, phone, locker, payloadHash } = item, month = scanDate.slice(0, 7), monthToken = 'op_m' + opId.slice(5);
+const shopDay = (at: number) => new Date(at + 7 * 3600000).toISOString().slice(0, 10);
+
+/** `private.zoe_scan_inspect_v1` ៖ អ្វីដែលមានរួចលើ server សម្រាប់ស្កេនមួយ។ */
+function inspectScan(shop: Shop, op: Json, pickupEpoch: Json, now: number): Json {
+    const holders = [ROOTS.history, ROOTS.trash].flatMap((root) => Object.entries(shop.raw(root) || {} as Json).filter(([, row]: Json) => Object.values(row.barcodes || {}).some((one: Json) => one.code === op.code)).map(([id, row]: Json) => ({ root, id, row })));
+    const [holder] = holders, own = holders.length === 1 && holder!.root === ROOTS.history && holder!.id === op.targetId ? (Object.values(holder!.row.barcodes) as Json[]).filter((one) => one.code === op.code) : [];
+    const holderVerified = own.length === 1 && own[0].createdAt === op.birth && own[0].scanIntent === op.id && (op.closedAt ? own[0].isClosed === true && own[0].closedAt === op.closedAt : own[0].isClosed === false && !own[0].closedAt);
+    if (!op.closedAt) return { holderVerified, collectedSaved: true, pickupSaved: true, pickupResetCancelled: false };
+    const day = shopDay(op.closedAt), leaf = shop.raw(`${ROOTS.collected}/${day}/${op.registryKey}`), pickup = shop.raw(`${ROOTS.pickup}/${op.scanDate}`), epoch = typeof pickup?.pickupResetEpoch === 'number' ? pickup.pickupResetEpoch : 0;
+    const pickupResetCancelled = pickupEpoch !== null && pickupEpoch !== undefined && epoch !== pickupEpoch;
+    return { holderVerified, collectedSaved: day < shopDay(now - 6 * 86400000) || canonical(leaf) === canonical({ c: op.cod, d: op.dod }), pickupSaved: pickupResetCancelled || !!pickup?.pickedUpBarcodes?.[op.registryKey], pickupResetCancelled };
+}
+
+/** ស្កេនចូលមួយលើ server Supabase ➜ `private.zoe_scan_commit_signed_v1` និង `private.zoe_scan_commit_item_v1`។ */
+function commitScan(shop: Shop, actorUid: string, sent: Json, now: number): Json {
+    const { signedAt, signedExact, ...item } = sent, res = commitScanItem(shop, actorUid, item, now);
+    if (signedAt === undefined || signedAt === null) return res;
+    if (!item.closed) return { opId: item.opId, status: 'bad_request', reason: 'signedAt' };
+    if (res.status !== 'applied' || res.holderVerified !== true) return { ...res, signSaved: false };
+    const at = `${ROOTS.history}/${res.targetId}`, row = shop.raw(at), [slot, one] = Object.entries(row.barcodes as Json).find(([, one]: Json) => one.scanIntent === item.opId) as [string, Json];
+    if (signedAt > now || one.ztoSignedAt > 0 || signedAt < Math.max(one.createdAt, +one.restoredAt || 0, +row.restoredAt || 0)) return { ...res, signSaved: false };
+    try { shop.write(actorUid, [[segments(at), { ...row, barcodes: { ...row.barcodes, [slot]: { ...one, ztoSignedAt: signedAt, ...(signedExact ? { ztoSignedExact: true } : {}) } } }]]); }
+    catch (e) { if (!(e instanceof Refused)) throw e; return { ...res, signSaved: false }; }
+    return { ...res, signSaved: true };
+}
+
+function commitScanItem(shop: Shop, actorUid: string, item: Json, now: number): Json {
+    const { opId, code, registryKey, birth, cod, dod, scanDate, phone, locker, payloadHash } = item, closed = item.closed === true, closedAt = Number(item.closedAt) || 0, month = scanDate.slice(0, 7), monthToken = 'op_m' + opId.slice(5);
     const at = (...segs: string[]) => dig(shop.tree, segs), said = (status: string, more: Json = {}) => ({ opId, status, ...more });
-    if (item.closed || item.closedAt) throw new Error('Lab scan commit only knows open barcodes');
+    if (closed !== closedAt > 0) return said('bad_request', { reason: 'closedAt' });
     const base = { v: 2, id: opId, actorUid, scope: item.scope, code, registryKey, birth, scanDate, month, cod, dod, count: 1, monthToken, phase: 'admitted' };
     const owner = { v: 2, intent: opId, actorUid, birth }, known = at('zoew_scan_operations', opId), claimed = at('zoew_barcode_registry', registryKey);
-    const report = { holderVerified: true, ledgerSaved: true, collectedSaved: true, pickupSaved: true, pickupResetCancelled: false };
     if (known) {
         if (Object.entries(base).some(([key, value]) => key !== 'phase' && canonical(known[key]) !== canonical(value))) return said('conflict', { reason: 'base' });
-        if (known.phase === 'committed') return known.payloadHash === payloadHash ? said('replayed', { replayed: true, code, registryKey, targetId: known.targetId, itemId: known.targetId, scanDate, ...report }) : said('conflict', { reason: 'payload' });
+        if (known.phase === 'committed') return known.payloadHash === payloadHash ? said('replayed', { replayed: true, code, registryKey, targetId: known.targetId, itemId: known.targetId, scanDate, ...inspectScan(shop, known, item.pickupEpoch, now) }) : said('conflict', { reason: 'payload' });
         if (known.phase === 'cancelled') return said('cancelled');
         if (known.phase !== 'admitted' || at('zoew_scan_pending', opId) !== actorUid || claimed && canonical(claimed) !== canonical(owner)) return said('in_progress');
     } else if (claimed) return said('taken', { reason: 'registry' });
@@ -654,18 +684,18 @@ function commitScan(shop: Shop, actorUid: string, item: Json): Json {
     const months = [...new Set([...Object.keys(at(ROOTS.monthly) || {}), month])].sort().reverse();
     if (!months.slice(0, 3).includes(month)) return said('held', { reason: 'month_not_kept' });
     const rows = Object.entries(at(ROOTS.history) || {}) as [string, Json][];
-    const found = phone === 'គ្មានលេខ' ? undefined : rows.filter(([, row]) => row.phone === phone && row.scanDate === scanDate && row.isClosed !== true).sort(([x], [y]) => x < y ? -1 : 1)[0];
+    const found = phone === 'គ្មានលេខ' ? undefined : rows.filter(([, row]) => row.phone === phone && row.scanDate === scanDate && (row.isClosed === true) === closed).sort(([x], [y]) => x < y ? -1 : 1)[0];
     const targetId = found ? found[0] : item.newTargetId, row = found?.[1], list = Object.values(row?.barcodes || {}) as Json[];
     const settled = row?.pricePending?.phase === 'settled' && ['committed', 'compensated'].includes(row.pricePending.outcome);
     if (row && (row.pricePending != null && !settled || ['scanPending', 'clearClaim', 'restoreClaim', 'restoreClaimId', 'restoreClaimToken', 'restoreAddedCodes', 'trashClaim', 'trashClaimAt'].some((mark) => row[mark] != null)
         || list.some((barcode) => barcode.trashClaim != null || barcode.trashClaimAt != null))) return said('busy', { reason: 'row_active' });
     const time = new Date(birth + 7 * 3600000).toISOString().slice(11, 19) + ` (${scanDate})`;
-    const barcode = { code, scanIntent: opId, time, cod, dod, locker, isClosed: false, isDeducted: false, isFromDeletion: false, createdAt: birth, ...(item.src ? { src: item.src } : {}) };
-    const barcodes = [...list, barcode], sum = (key: string) => Math.round(barcodes.reduce((all, one) => all + (Number(one[key]) || 0), 0) * 100) / 100;
-    const staged = { ...(row || { createdAt: birth, phone }), id: targetId, barcodes, count: barcodes.length, barcode: code, time, scanDate, isCalled: false, isClosed: false, cod: sum('cod'), dod: sum('dod'), price: Math.round((sum('cod') + sum('dod')) * 100) / 100,
-        scanPending: { intent: opId, actorUid, code, birth, slot: String(barcodes.length - 1), payloadHash }, closedAt: null };
+    const barcode = { code, scanIntent: opId, time, cod, dod, locker, isClosed: closed, isDeducted: false, isFromDeletion: false, createdAt: birth, ...(closed ? { closedAt } : {}), ...(item.src ? { src: item.src } : {}) };
+    const barcodes = [...list, barcode], sum = (key: string) => Math.round(barcodes.reduce((all, one) => all + (Number(one[key]) || 0), 0) * 100) / 100, allClosed = barcodes.every((one) => one.isClosed === true);
+    const staged = { ...(row || { createdAt: birth, phone }), id: targetId, barcodes, count: barcodes.length, barcode: code, time, scanDate, isCalled: false, isClosed: allClosed, cod: sum('cod'), dod: sum('dod'), price: Math.round((sum('cod') + sum('dod')) * 100) / 100,
+        scanPending: { intent: opId, actorUid, code, birth, slot: String(barcodes.length - 1), payloadHash }, closedAt: allClosed ? Math.max(...barcodes.map((one) => Number(one.closedAt) || 0)) : null };
     const bucket = at(ROOTS.monthly, month) || { codDollar: 0, dodDollar: 0, totalCount: 0 }, ring = (Object.entries(bucket.ops || {}) as [string, number][]).sort((x, y) => y[1] - x[1]);
-    const prepared = { ...base, phase: 'prepared', targetId, payloadHash, phone, locker, closedAt: 0 }, plus = (by: number) => ({ '.sv': { increment: by } });
+    const prepared = { ...base, phase: 'prepared', targetId, payloadHash, phone, locker, closedAt }, plus = (by: number) => ({ '.sv': { increment: by } });
     const steps: [string[], Json][][] = [
         known ? [] : [[['zoew_scan_operations', opId], base], [['zoew_scan_pending', opId], actorUid]],
         claimed ? [] : [[['zoew_barcode_registry', registryKey], owner]],
@@ -676,6 +706,19 @@ function commitScan(shop: Shop, actorUid: string, item: Json): Json {
             ...[[ROOTS.daily, scanDate], [ROOTS.monthly, month]].flatMap((book) => [[[...book, 'codDollar'], plus(cod)], [[...book, 'dodDollar'], plus(dod)], [[...book, 'totalCount'], plus(1)]] as [string[], Json][])]
     ];
     shop.atomic(() => { for (const step of steps) if (step.length) shop.write(actorUid, step); });
+    let report = inspectScan(shop, prepared, item.pickupEpoch, now);
+    if (!report.holderVerified) throw new Error('Lab scan commit holder unverified ' + code);
+    const after = (path: string, value: Json) => { try { shop.write(actorUid, [[segments(path), value]]); } catch (e) { if (!(e instanceof Refused)) throw e; } };
+    if (closed) {
+        if (!report.collectedSaved) after(`${ROOTS.collected}/${shopDay(closedAt)}/${registryKey}`, { c: cod, d: dod });
+        const pickup = at(ROOTS.pickup, scanDate) || {}, meta = pickup.pickupRevision !== undefined || pickup.pickupResetEpoch !== undefined, rev = meta ? pickup.pickupRevision : 0, epoch = meta ? pickup.pickupResetEpoch : 0;
+        if (!report.pickupSaved && !report.pickupResetCancelled && Number.isInteger(rev) && Number.isInteger(epoch) && (!meta || rev >= 1)) {
+            const keys = { ...(pickup.pickedUpBarcodes || {}), [registryKey]: phone === 'គ្មានលេខ' ? '__item_' + targetId : phone.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 64) } as Json;
+            const phones = Object.values(keys).reduce((all: Json, one: Json) => ({ ...all, [one]: (all[one] || 0) + 1 }), {});
+            after(`${ROOTS.pickup}/${scanDate}`, { pickupRevision: rev + 1, pickupResetEpoch: epoch, packagesPickedUp: Object.keys(keys).length, pickedUpPhones: phones, pickedUpBarcodes: keys, ...(pickup.pickupResetApplied ? { pickupResetApplied: pickup.pickupResetApplied } : {}) });
+        }
+        report = inspectScan(shop, prepared, item.pickupEpoch, now);
+    }
     return said('applied', { replayed: false, code, registryKey, targetId, itemId: targetId, scanDate, merged: !!row, barcode, ...report });
 }
 
@@ -714,7 +757,7 @@ function supabaseTransport(device: Device, cfg: Json): Json {
         }
         if ((fn === 'zoe_scan_commit_v3' || fn === 'zoe_pickup_cleanup_v1') && !lab.oldServer) {
             if (args.p_expected_tenant !== 'tenant-' + shop.name) throw new SbRpcError('tenant-mismatch', 'PT409', 409, '');
-            const startSeq = shop.seq, one = (item: Json) => fn === 'zoe_scan_commit_v3' ? commitScan(shop, caller, item) : cleanupPickup(shop, caller, item, now);
+            const startSeq = shop.seq, one = (item: Json) => fn === 'zoe_scan_commit_v3' ? commitScan(shop, caller, item, now) : cleanupPickup(shop, caller, item, now);
             const results = args.p_items.map((item: Json) => { try { return one(item); } catch (e: Json) { if (!(e instanceof Refused)) throw e; return { opId: item.opId, status: 'failed', code: '42501', message: e.message }; } });
             return { ok: true, startSeq, seq: shop.seq, now, docs: docs((key) => shop.docs.get(key)!.s > startSeq).sort((x, y) => x.s - y.s), results };
         }

@@ -15,7 +15,7 @@ import type { ZtoListFailure, ZtoListPull, ZtoPalmQuery } from './zto-list-fetch
 type ZtoSession = ReturnType<typeof captureZtoSession>;
 type ZtoPalmPageTask = { page: number; tabs: string[]; first?: boolean };
 type ZtoPalmCandidate = ZtoWireRow & { barcode: string };
-type ZtoPalmEvidence = { from?: unknown; arrivals?: unknown; ztoClosed?: unknown; signedAt?: unknown; returnedAt?: unknown; sentOutAt?: unknown; misplacedAt?: unknown };
+type ZtoPalmEvidence = { from?: unknown; arrivals?: unknown; ztoClosed?: unknown; signedAt?: unknown; returnedAt?: unknown; sentOutAt?: unknown; misplacedAt?: unknown; leftAt?: unknown };
 type ZtoPalmPull = ZtoListPull & { unverified: string[]; failedPages: number[]; candidates: number };
 export const ZTO_PALM_LIST_MAX_PAGES = 1000;
 export const ZTO_PALM_LIST_TABS = ['3', '5'];
@@ -338,7 +338,8 @@ function collectZtoPalmRows(out: ZtoPalmPull, candidate: ZtoPalmCandidate, found
     }
     if (typeof found.returnedAt === 'string' && found.returnedAt) {
         const sentOut = found.sentOutAt === found.returnedAt;
-        out.returned.push({ barcode: candidate.barcode, at: found.returnedAt, misplaced: !sentOut && found.misplacedAt === found.returnedAt, sentOut });
+        out.returned.push({ barcode: candidate.barcode, at: found.returnedAt, misplaced: !sentOut && found.misplacedAt === found.returnedAt, sentOut,
+            ...(typeof found.leftAt === 'string' && found.leftAt ? { leftAt: found.leftAt } : {}) });
     }
 }
 

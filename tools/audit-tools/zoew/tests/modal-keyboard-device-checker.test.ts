@@ -18,7 +18,7 @@ simple(parse(source, { ecmaVersion: 'latest' }), {
         if (['observeAuditBridge', 'openApp'].includes(node.id.name)) bridgeFunctions.push(source.slice(node.start, node.end));
     },
     VariableDeclarator(node: any) {
-        if (['curve', 'glideOf', 'smooth', 'frozen', 'GLIDE_TRIES', 'createdGlideOk', 'RECORD', 'PROBE_CREATED_GLIDE'].includes(node.id.name)) declarations[node.id.name] = source.slice(node.init.start, node.init.end);
+        if (['curve', 'glideOf', 'smooth', 'visibleMs', 'frozen', 'GLIDE_TRIES', 'createdGlideOk', 'RECORD', 'PROBE_CREATED_GLIDE'].includes(node.id.name)) declarations[node.id.name] = source.slice(node.init.start, node.init.end);
     },
     IfStatement(node: any) {
         const body = source.slice(node.consequent.start, node.consequent.end);
@@ -267,6 +267,31 @@ it('A831 ៖ គាំងកណ្តាលចលនា ➜ វាស់ម្�
     expect([frozen(jump), frozen(slowJump), frozen(motion()), frozen(landscapeDense())]).toEqual([false, false, false, false]);
     expect([jump, slowJump].map((record) => evaluate('smooth(glideOf(record))', { record }))).toEqual([false, false]);
     expect(evaluate('GLIDE_TRIES', {})).toBe(3);
+});
+
+// ម៉ាស៊ីនគូរ ១០០ms/ស៊ុម (ក្រោមពាក់កណ្តាលចលនា) ៖ ផ្លូវខ្លីដល់ ±១px មុនចលនាចប់ ➜ សល់ស៊ុមកណ្តាល ១ ➜ ក្រហមក្លែងក្លាយ ទោះ App រអិលត្រឹមត្រូវ
+it('A1112 ៖ ស៊ុមរាល់ ១០០ms លើផ្លូវខ្លី ➜ កំណត់ត្រាពិតរបស់ checker ត្រូវវាស់ម្តងទៀត មិនវិនិច្ឆ័យ', () => {
+    const slowFrames = { frames: [[12, 33], [28, 33], [79, 33], [179, 53.3], [278, 59], [378, 60], [462, 60], [478, 60], [495, 60], [512, 60], [528, 60], [545, 60], [562, 60]].map(([t, top]) => ({ t, top, pan: 0, scroll: 0 })), running: 0 };
+    expect(evaluate('smooth(glideOf(record))', { record: slowFrames })).toBe(false);
+    expect(evaluate('frozen(glideOf(record))', { record: slowFrames })).toBe(true);
+});
+const painted = (curve: number[], ms: number, dist: number, every: number, phase: number) => ({ running: 0, frames: Array.from({ length: Math.ceil((ms + 300) / every) + 2 }, (_, i) => {
+    const t = Math.round(i * every);
+    return { t, top: Math.round((33 + dist * app.glideCurveAt(curve, Math.min(1, Math.max(0, (t - every - phase) / ms))).progress) * 10) / 10, pan: 0, scroll: 0 };
+}) });
+it.each([['iOS', 'MODAL_GLIDE_CURVE', 'MODAL_GLIDE_MS'], ['Android', 'MODAL_GLIDE_ANDROID_CURVE', 'MODAL_GLIDE_ANDROID_MS']])('A1112 ៖ ខ្សែកោងពិត %s គ្រប់ចម្ងាយ និងគ្រប់ល្បឿនគូរ ➜ រលូន ឬវាស់ម្តងទៀត មិនដែលចោទ App', (_name, curve, ms) => {
+    const blamed: string[] = [];
+    for (const dist of [8, 12, 20, 27, 39, 40, 60, 90, 152, 300]) for (let every = 16; every <= 300; every += 4) for (let phase = 0; phase < every; phase += 5) {
+        const g = evaluate('glideOf(record)', { record: painted(app[curve], app[ms], dist, every, phase) });
+        if (!evaluate('smooth(g)', { g }) && !evaluate('frozen(g)', { g })) blamed.push(`${dist}px · ${every}ms · +${phase}: ${JSON.stringify(g)}`);
+    }
+    expect(blamed.length, blamed.slice(0, 4).join('\n')).toBe(0);
+});
+it('A1112 ៖ លោតមួយស៊ុមលើចម្ងាយណាក៏ដោយ នៅតែវិនិច្ឆ័យភ្លាម (ស៊ុម ≤ ៥០ms) ហើយធ្លាក់', () => {
+    for (const dist of [8, 27, 40, 152, 300]) for (const every of [16, 33, 50]) {
+        const g = evaluate('glideOf(record)', { record: { running: 0, frames: Array.from({ length: 12 }, (_, i) => ({ t: i * every, top: i < 4 ? 33 : 33 + dist, pan: 0, scroll: 0 })) } });
+        expect([evaluate('smooth(g)', { g }), evaluate('frozen(g)', { g })], `${dist}px · ${every}ms`).toEqual([false, false]);
+    }
 });
 
 // ព្រឹត្តិការណ៍ និងនាឡិកាក្លែងរត់ openApp ពិត; មិនមែន browser ឬការបន្តពូជកំហុស tablet ទេ។

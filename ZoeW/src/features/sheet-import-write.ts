@@ -52,51 +52,50 @@ type SheetWriteEnv = {
 export const SHEET_IMPORT_TIMEOUT_MS = 30000;
 
 async function preparedSheetWrite_(kind: SheetWriteKind, payload: object, env: SheetWriteEnv) {
-    const current = env.current || function () { return true; };
-    const responseCurrent = env.responseCurrent || current;
-    const fail = function (code: string, unknown = false) { return Object.assign(new Error(code), { outcomeUnknown: !!unknown }); };
-    const hash = async function (value: unknown) {
-        const bytes = await env.crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(value)));
+    var current = env.current || function () { return true; };
+    var responseCurrent = env.responseCurrent || current;
+    var fail = function (code: string, unknown = false) { return Object.assign(new Error(code), { outcomeUnknown: !!unknown }); };
+    var hash = async function (value: unknown) {
+        var bytes = await env.crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(value)));
         return Array.from(new Uint8Array(bytes)).map(function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
     };
-    let dispatched = false;
-    let priorPending = false;
+    var dispatched = false;
+    var priorPending = false;
     try {
         if (!current()) throw fail('IMPORT_SESSION_CHANGED');
         if (!env.storage) throw fail('IMPORT_CLIENT_STORAGE_HOLD');
-        const scopeHash = await hash({ scope: env.scope });
-        const inputHash = await hash({ kind: kind, source: payload });
+        var scopeHash = await hash({ scope: env.scope });
+        var inputHash = await hash({ kind: kind, source: payload });
         if (!current()) throw fail('IMPORT_SESSION_CHANGED');
-        for (let pendingIndex = 0; pendingIndex < env.storage.length; pendingIndex++) {
-            const pendingKey = env.storage.key(pendingIndex);
+        for (var pendingIndex = 0; pendingIndex < env.storage.length; pendingIndex++) {
+            var pendingKey = env.storage.key(pendingIndex);
             if (!pendingKey || pendingKey.indexOf('zoe_sheet_pending_v1_') !== 0) continue;
-            let prior: SheetWriteRecord | null;
+            var prior: SheetWriteRecord | null;
             try { prior = JSON.parse(env.storage.getItem(pendingKey) as string); } catch (err) { throw fail('IMPORT_CLIENT_STORAGE_HOLD'); }
             if (!prior || prior.v !== 1 || !prior.intent || ['pending', 'done'].indexOf(prior.state) < 0) throw fail('IMPORT_CLIENT_STORAGE_HOLD');
             if (prior.state === 'pending' && prior.scopeHash === scopeHash && prior.kind === kind && (!prior.inputHash || prior.inputHash === inputHash)) priorPending = true;
         }
-        const status = await env.rpc('status');
+        var status = await env.rpc('status');
         if (!current()) throw fail('IMPORT_SESSION_CHANGED');
         if (!status || status.writeProtocol !== 1 || !/^[a-f0-9]{64}$/.test(status.writeScope as string)) throw fail('IMPORT_UPGRADE_REQUIRED');
-        const prefix = 'zoe_sheet_pending_v1_' + await hash({ scope: env.scope, writer: status.writeScope, kind: kind, source: payload }) + '_';
+        var prefix = 'zoe_sheet_pending_v1_' + await hash({ scope: env.scope, writer: status.writeScope, kind: kind, source: payload }) + '_';
         if (!current()) throw fail('IMPORT_SESSION_CHANGED');
-        const pending: { key: string; raw: string; saved: SheetWriteRecord }[] = [];
-        for (let i = 0; i < env.storage.length; i++) {
-            const key = env.storage.key(i);
+        var pending: { key: string; raw: string; saved: SheetWriteRecord }[] = [];
+        for (var i = 0; i < env.storage.length; i++) {
+            var key = env.storage.key(i);
             if (!key || key.indexOf(prefix) !== 0) continue;
-            const raw = env.storage.getItem(key);
-            let saved: SheetWriteRecord | null;
+            var raw = env.storage.getItem(key), saved: SheetWriteRecord | null;
             try { saved = JSON.parse(raw as string); } catch (err) { throw fail('IMPORT_CLIENT_STORAGE_HOLD'); }
             if (!saved || saved.v !== 1 || ['pending', 'done'].indexOf(saved.state) < 0 || saved.scopeHash !== scopeHash || saved.kind !== kind || saved.inputHash && saved.inputHash !== inputHash || !saved.intent || typeof saved.intent.id !== 'string' || key !== prefix + saved.intent.id) throw fail('IMPORT_CLIENT_STORAGE_HOLD');
             pending.push({ key: key, raw: raw as string, saved: saved });
         }
         pending.sort(function (a, b) { return a.saved.intent.preparedAt - b.saved.intent.preparedAt || a.saved.intent.id.localeCompare(b.saved.intent.id); });
-        let entry = pending[0];
+        var entry = pending[0];
         if (!entry) {
-            const prepared = await env.rpc('prepare', { kind: kind, payload: payload });
+            var prepared = await env.rpc('prepare', { kind: kind, payload: payload });
             if (!current()) throw fail('IMPORT_SESSION_CHANGED');
             if (!prepared || prepared.protocol !== 1 || !prepared.intent || prepared.intent.kind !== kind || !/^[0-9a-f-]{36}$/i.test(prepared.intent.id)) throw fail('IMPORT_PREPARE_UNREADABLE');
-            const created = { v: 1, state: 'pending', scopeHash: scopeHash, inputHash: inputHash, kind: kind, intent: prepared.intent };
+            var created = { v: 1, state: 'pending', scopeHash: scopeHash, inputHash: inputHash, kind: kind, intent: prepared.intent };
             entry = { key: prefix + prepared.intent.id, raw: JSON.stringify(created), saved: created };
             env.storage.setItem(entry.key, entry.raw);
             if (env.storage.getItem(entry.key) !== entry.raw) throw fail('IMPORT_CLIENT_STORAGE_HOLD');
@@ -104,25 +103,25 @@ async function preparedSheetWrite_(kind: SheetWriteKind, payload: object, env: S
         if (!current()) throw fail('IMPORT_SESSION_CHANGED');
         if (env.storage.getItem(entry.key) !== entry.raw) throw fail('IMPORT_CLIENT_STORAGE_HOLD');
         dispatched = true;
-        const result = await env.rpc('execute', { kind: kind, payload: payload, intent: entry.saved.intent });
+        var result = await env.rpc('execute', { kind: kind, payload: payload, intent: entry.saved.intent });
         if (!responseCurrent()) throw fail('IMPORT_SESSION_CHANGED', true);
-        const receipt = result && result.importReceipt;
+        var receipt = result && result.importReceipt;
         if (!receipt || receipt.v !== 1 || receipt.id !== entry.saved.intent.id || receipt.sourceHash !== entry.saved.intent.sourceHash || typeof receipt.revision !== 'string' || typeof receipt.current !== 'boolean' || result.importCurrent !== receipt.current) throw fail('IMPORT_REPLY_UNREADABLE', true);
         if (!receipt.current) {
-            const fresh = await env.rpc('status');
+            var fresh = await env.rpc('status');
             if (!responseCurrent()) throw fail('IMPORT_SESSION_CHANGED', true);
             result.currentStatus = fresh;
         }
         if (env.storage.getItem(entry.key) !== entry.raw) throw fail('IMPORT_CLIENT_STORAGE_HOLD', true);
         entry.saved.state = 'done';
-        const completed = JSON.stringify(entry.saved);
+        var completed = JSON.stringify(entry.saved);
         env.storage.setItem(entry.key, completed);
         if (env.storage.getItem(entry.key) !== completed) throw fail('IMPORT_CLIENT_STORAGE_HOLD', true);
         return result;
     } catch (err) {
         if (dispatched || priorPending) (err as SheetWriteFailure).outcomeUnknown = true;
-        const code = err && (err as SheetWriteFailure).message ? (err as SheetWriteFailure).message : String(err);
-        const text = /^(?:Error: )?ពាក្យសម្ងាត់មិនត្រឹមត្រូវ$/.test(code) ? 'ពាក្យសម្ងាត់មិនត្រឹមត្រូវ'
+        var code = err && (err as SheetWriteFailure).message ? (err as SheetWriteFailure).message : String(err);
+        var text = /^(?:Error: )?ពាក្យសម្ងាត់មិនត្រឹមត្រូវ$/.test(code) ? 'ពាក្យសម្ងាត់មិនត្រឹមត្រូវ'
             : !(err && (err as SheetWriteFailure).outcomeUnknown) && code === 'ឧបករណ៍ក្រៅបណ្ដាញ — សូមភ្ជាប់អ៊ីនធឺណិតជាមុនសិន' ? 'ឧបករណ៍ក្រៅបណ្ដាញ — សូមភ្ជាប់អ៊ីនធឺណិតជាមុនសិន'
             : /STORAGE/.test(code) ? 'មិនអាចរក្សាភស្តុតាងសង្គ្រោះក្នុងឧបករណ៍។ បានផ្អាកការសរសេរ; សូមរក្សាទិន្នន័យ និងពិនិត្យការផ្ទុក។'
             : /STALE|SHEET_CHANGED|TARGET_CHANGED|SOURCE_CHANGED/.test(code) ? 'Sheet ឬឯកសារបានផ្លាស់ប្ដូរក្រោយការពិនិត្យ។ បានផ្អាកប្រតិបត្តិការដើម; សូមផ្ទៀងផ្ទាត់ទិន្នន័យមុនប្រតិបត្តិការថ្មី។'
@@ -134,15 +133,14 @@ async function preparedSheetWrite_(kind: SheetWriteKind, payload: object, env: S
 
 export async function forgetCompletedSheetWrites_(storage: Storage | null, scope: string, kind: SheetWriteKind, cryptoApi: Crypto, current?: SheetWriteCurrent) {
     if (!storage) throw new Error('IMPORT_CLIENT_STORAGE_HOLD');
-    const bytes = await cryptoApi.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify({ scope: scope })));
-    const scopeHash = Array.from(new Uint8Array(bytes)).map(function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
+    var bytes = await cryptoApi.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify({ scope: scope })));
+    var scopeHash = Array.from(new Uint8Array(bytes)).map(function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
     if (current && !current()) throw new Error('IMPORT_SESSION_CHANGED');
-    const remove: { key: string; raw: string | null }[] = [];
-    for (let i = 0; i < storage.length; i++) {
-        const key = storage.key(i);
+    var remove: { key: string; raw: string | null }[] = [];
+    for (var i = 0; i < storage.length; i++) {
+        var key = storage.key(i);
         if (!key || key.indexOf('zoe_sheet_pending_v1_') !== 0) continue;
-        const raw = storage.getItem(key);
-        let saved: SheetWriteRecord | null;
+        var raw = storage.getItem(key), saved: SheetWriteRecord | null;
         try { saved = JSON.parse(raw as string); } catch (err) { throw new Error('IMPORT_CLIENT_STORAGE_HOLD'); }
         if (saved && saved.v === 1 && saved.state === 'done' && saved.scopeHash === scopeHash && saved.kind === kind) remove.push({ key: key, raw: raw });
     }

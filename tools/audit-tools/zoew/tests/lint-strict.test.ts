@@ -45,6 +45,14 @@ describe('ESLint តឹងលើកូដ App ដែល ship', () => {
         expect(off).toEqual(['no-control-regex', 'no-empty', 'preserve-caught-error']);
     });
 
+    it('WEB_TWIN មានតែឯកសារដែលត្រូវដូច tools/zto-import/Index.html គ្រប់ byte', () => {
+        const listed = [.../WEB_TWIN = \[([\s\S]*?)\]/.exec(CONFIG)![1]!.matchAll(/'ZoeW\/([^']+)'/g)].map((hit) => hit[1]!);
+        const twin = readFileSync(resolve(TESTS, 'helpers/sheet-import-protocol.cjs'), 'utf8');
+        expect(listed).toEqual(['src/features/sheet-import-write.ts']);
+        expect(twin).toContain("'ZoeW/src/features/sheet-import'+part+'.ts'");
+        expect(twin).toContain('both actual staged client helpers must be byte-identical');
+    });
+
     it('ការលើកលែង no-useless-assignment មានតែឯកសារជាប់សោ ZTO ហើយបញ្ជីមានតែរួញ', () => {
         const listed = [.../LOCKED_WITH_DEAD_STORE = \[([\s\S]*?)\]/.exec(CONFIG)![1]!.matchAll(/'ZoeW\/([^']+)'/g)].map((hit) => hit[1]!);
         const locks = readFileSync(resolve(TESTS, 'zto-lock.test.ts'), 'utf8');

@@ -17,6 +17,7 @@ const LOCKED_WITH_DEAD_STORE = [
     'ZoeW/src/features/zto-palm-pull.ts', 'ZoeW/src/features/zto-palm-session.ts', 'ZoeW/src/features/zto-signed-sweep.ts',
     'ZoeW/src/services/lookup-request.ts'
 ];
+const WEB_TWIN = ['ZoeW/src/features/sheet-import-write.ts'];
 const EMPTY_HANDLER = ':matches(ArrowFunctionExpression, FunctionExpression)[body.type="BlockStatement"][body.body.length=0]';
 const QUIET_ONLY = 'use quietly(zone) from src/core/quiet.ts: an empty rejection handler hides the failure';
 
@@ -104,6 +105,12 @@ export default tseslint.config(
         basePath: REPO,
         files: LOCKED_WITH_DEAD_STORE,
         rules: { 'no-useless-assignment': 'off' }
+    },
+
+    {
+        basePath: REPO,
+        files: WEB_TWIN,
+        rules: { 'no-var': 'off', 'prefer-const': 'off' }
     },
 
     {

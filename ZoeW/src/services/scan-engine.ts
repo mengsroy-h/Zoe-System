@@ -2,7 +2,7 @@ import { createScratchCanvas } from '../platform/document-io';
 import { scanState, uiState } from '../core/state';
 import { sessionUserActionAllowed } from '../core/session-verification';
 import { elapsedSince } from '../core/elapsed';
-import { getCoverCropRect } from './camera';
+import { getCoverCropRect } from './camera-crop';
 import { NATIVE_SCAN_QR_FORMAT_NAMES, SCAN_FORMAT_NAMES, buildReaderOptions, nativeScanResults, pickScanCode, scanQrReader } from './scan-formats';
 import { elementOf, searchByPhone, triggerScanAction, showToast } from '../core/app-calls';
 

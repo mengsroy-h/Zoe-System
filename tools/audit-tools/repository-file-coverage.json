@@ -2551,6 +2551,9 @@
     "ZoeW/src/services/app-lock-state.ts": {
       "policy": "zoew-app"
     },
+    "ZoeW/src/services/camera-crop.ts": {
+      "policy": "zoew-app"
+    },
     "ZoeW/src/services/camera-stream.ts": {
       "policy": "zoew-app"
     },

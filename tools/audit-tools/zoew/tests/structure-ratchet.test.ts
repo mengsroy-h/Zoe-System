@@ -58,7 +58,7 @@ const CORE_TYPES: Record<string, string[]> = {
     'core/state.ts': ['domain/parcel.ts', 'domain/phone-match.ts', 'domain/statistics.ts', 'features/customer-table-rows.ts', 'services/backend-types.ts', 'ui/view-types.ts'],
     'core/view-state.ts': ['ui/view-types.ts']
 };
-const LOOPS = [5, 4, 4, 4, 3, 2, 2, 2, 2, 2];
+const LOOPS = [5, 4, 4, 4, 2, 2, 2, 2, 2];
 
 const CASTS: Record<string, number> = { app: 64, core: 19, domain: 52, features: 227, platform: 13, services: 214, sw: 3, ui: 3 };
 

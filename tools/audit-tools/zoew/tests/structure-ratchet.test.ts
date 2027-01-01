@@ -74,8 +74,7 @@ const OLD_LONG: Record<string, string> = {
     'services/supabase-write-recovery.ts › recoverWrites': 'សង្គ្រោះការសរសេររបស់ Supabase',
     'services/supabase-write-recovery.ts › recoverWrites › running': 'ខាងក្នុង ៖ ជុំសង្គ្រោះមួយ',
     'services/supabase-sdk.ts › createAuth': 'closure នៃការចូលគណនី Supabase',
-    'services/supabase-sdk.ts › createSupabaseSdk': 'closure នៃ SDK Supabase',
-    'services/supabase-transport.ts › createSupabaseTransport': 'closure នៃ HTTP និង realtime Supabase'
+    'services/supabase-sdk.ts › createSupabaseSdk': 'closure នៃ SDK Supabase'
 };
 
 type Tree = Map<string, string>;

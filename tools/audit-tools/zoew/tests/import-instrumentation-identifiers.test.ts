@@ -32,7 +32,8 @@ function all(code: string): string {
 describe('ឈ្មោះ binding ក្នុង import harness (compile និងអត្ថបទ)', () => {
     it('បំពាក់ការសង្កេតក្នុង bundle បច្ចុប្បន្នដោយមិន execute', () => {
         const result = all(raw);
-        expect(result).toContain('__observeTransportCall(() => ' + transform.transportClientIdentifier(raw) + '.auth.getSession())');
+        expect(result).toContain('__observeTransportCall(() => ' + transform.transportClientIdentifier(raw) + '.auth.initialize()');
+        expect(result).toContain('__observeTransportCall(() => p.client.auth.getSession())');
         expect(result).toContain('__observeSweep(runZtoStatusSweep(false))');
         expect(() => new Script(result)).not.toThrow(); // Parse ប៉ុណ្ណោះ។
     });
@@ -41,7 +42,7 @@ describe('ឈ្មោះ binding ក្នុង import harness (compile និ
         const unrelated = '\nfunction unrelatedClient() { return client.auth.getSession(); }\n';
         const renamed = raw.replace(transportPattern, block => block.replace(new RegExp('\\b' + local + '\\b', 'g'), 'transportFixtureClient')) + unrelated;
         const result = all(renamed);
-        expect(result).toContain('__observeTransportCall(() => transportFixtureClient.auth.getSession())');
+        expect(result).toContain('__observeTransportCall(() => transportFixtureClient.auth.initialize()');
         expect(result).toContain(unrelated);
         expect(() => new Script(result)).not.toThrow();
     });

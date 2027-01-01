@@ -13,7 +13,7 @@ const FILES = filesOfKind(__dirname, 'code') as string[];
 const SUITE = readFileSync(path.join(__dirname, '../../zoew-suite-test.js'), 'utf8');
 const COUNT = Number(/\['code', '1\/(\d+)'\]/.exec(SUITE)?.[1]);
 const CEILING = Number(/ZOEWSUITE_STEP_TIMEOUT_MS \|\| (\d+)/.exec(SUITE)?.[1]) / 1000;
-// វាស់លើម៉ាស៊ីន ៤ CPU យឺត ៖ ១២២ ឯកសារ · តេស្ត ៥៤៧ វិ. · ពេលរត់ ២៤៣ វិ. ➜ បើក worker និង import ៣.៤ វិ./ឯកសារ (A1113)
+// វាស់លើម៉ាស៊ីន ៤ CPU យឺត ៖ ១២២ ឯកសារ · តេស្ត ៥៤៧ វិ. · ពេលរត់ ២៤៣ វិ. ➜ បើក worker និង import ៣.៤ វិ./ឯកសារ (A1117)
 const FILE_START_SECONDS = 3.4;
 const WORKERS = 4;
 const wallSeconds = (files: string[]) => files.reduce((sum, file) => sum + secondsOf(file) + FILE_START_SECONDS, 0) / WORKERS;
@@ -25,7 +25,7 @@ it.each([1, 2, 6, COUNT])('%i shard ➜ រាល់ឯកសារម្តង�
     expect(shardFiles([...FILES].reverse(), count)).toEqual(shards);
 });
 
-it('A1113 ៖ ម៉ាស៊ីនយឺតនៅតែរត់ shard នីមួយៗចប់មុនពិដានយ៉ាងតិច ១៥% ➜ លើស = បន្ថែម shard ⛔ មិនដំឡើងពិដាន', () => {
+it('A1117 ៖ ម៉ាស៊ីនយឺតនៅតែរត់ shard នីមួយៗចប់មុនពិដានយ៉ាងតិច ១៥% ➜ លើស = បន្ថែម shard ⛔ មិនដំឡើងពិដាន', () => {
     expect(CEILING).toBe(240);
     expect(Math.max(...shardFiles(FILES, COUNT).map(wallSeconds))).toBeLessThan(CEILING * 0.85);
 });

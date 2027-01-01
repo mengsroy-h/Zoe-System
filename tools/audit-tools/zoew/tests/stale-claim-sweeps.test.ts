@@ -11,6 +11,8 @@ import { clearStaleRestoreMarkers, dropStaleRestoreMarkers, staleRestoreMarkerSw
 import { activeRestoreClaims } from '../../../../ZoeW/src/domain/restore-claim';
 import { activeClearHistoryClaims, clearHistoryClaimValid, isActiveClearHistoryClaim, releaseStaleClearHistoryClaim, staleClearClaimSweeps } from '../../../../ZoeW/src/domain/clear-claim';
 import { releaseBarcodesInRegistry, releaseRegistryKeys } from '../../../../ZoeW/src/domain/registry';
+import { acceptFixtureSession } from './helpers/accepted-session';
+import { cleanupServerRead } from './helpers/cleanup-server-read';
 
 const NOW = 1800000000000, HISTORY = 'zoew_scan_history_cod_dod/', TRASH = 'zoew_recently_deleted_cod_dod/';
 const server = new Map<string, any>(), writes: string[] = [];
@@ -112,6 +114,58 @@ describe('សញ្ញាស្តារដែលគ្មានម្ចាស�
         expect(dropStaleRestoreMarkers(row() as any)).toBe(false);
         await settle();
         expect(writes).toEqual([HISTORY + 'row1']);
+    });
+});
+
+describe('សញ្ញាស្តារ ៖ ទូរស័ព្ទទើបភ្ជាប់វិញ ហើយធុងសំរាមក្នុងម៉ាស៊ីននៅចាស់ (A1108)', () => {
+    // SDK Firebase ពិត ៖ `get()` លើផ្លូវដែលមាន listener ឆ្លើយពីច្បាប់ចម្លងក្នុងម៉ាស៊ីន មិនសួរ Server ទេ។
+    const cached = new Map<string, any>();
+    let asked: string[] = [];
+    const sweep = async () => { clearStaleRestoreMarkers(row() as any); await vi.waitFor(() => expect(staleRestoreMarkerSweeps.size).toBe(0)); };
+    const markers = () => { const live = server.get(HISTORY + 'row1'); return [live.restoreClaimId, live.restoreClaimToken, live.restoreAddedCodes]; };
+    beforeEach(() => {
+        cached.clear();
+        firebaseState.firebaseConfig = { databaseURL: 'https://sweep.firebaseio.com' } as any;
+        firebaseState.auth = { currentUser: { uid: 'owner', getIdToken: async () => 'tok' } } as any;
+        firebaseState.fb = { ...sdk(), ref: (_db: unknown, path: string) => ({ path, toString: () => 'https://sweep.firebaseio.com/' + path }),
+            get: async (ref: { path: string }) => answer(cached.get(ref.path)) } as any;
+        acceptFixtureSession();
+        asked = []; vi.stubGlobal('fetch', vi.fn(cleanupServerRead((path) => copy(server.get(path)), (path) => { asked.push(path); })));
+        server.set(HISTORY + 'row1', row());
+    });
+    afterEach(() => { firebaseState.firebaseConfig = null as any; });
+
+    it.each([['កំពុងស្តារ', {}], ['ZTO បដិសេធ ហើយកំពុងលុបចោល', { restoreBlocked: true }]])('Server នៅកាន់ការស្តារ (%s) ➜ សញ្ញានៅដដែល', async (_title, more) => {
+        cached.set(TRASH + 'src1', { id: 'src1' });
+        server.set(TRASH + 'src1', { id: 'src1', restoreClaim: { token: 'tok', targetId: 'row1' }, ...more });
+        await sweep();
+        expect([markers(), writes, asked, captured]).toEqual([['src1', 'tok', ['A']], [], [TRASH + 'src1'], []]);
+    });
+
+    it('Server គ្មានការស្តារហើយ តែក្នុងម៉ាស៊ីននៅឃើញ ➜ ដោះតាម Server', async () => {
+        cached.set(TRASH + 'src1', { id: 'src1', restoreClaim: { token: 'tok', targetId: 'row1' } });
+        await sweep();
+        expect([markers(), writes, asked]).toEqual([[undefined, undefined, undefined], [HISTORY + 'row1'], [TRASH + 'src1']]);
+    });
+
+    it.each<[string, () => unknown, number]>([
+        ['Server បដិសេធ', async () => new Response('null', { status: 403 }), 1],
+        ['Server រវល់', async () => new Response('null', { status: 503 }), 0],
+        ['បណ្តាញយឺតហួសកំណត់', async () => { throw new Error('Transaction outcome read timed out'); }, 0],
+        ['ដាច់អ៊ីនធឺណិត', async () => { throw new TypeError('Failed to fetch'); }, 0]
+    ])('%s ➜ មិនដោះ ហើយសាកម្តងទៀតបាន', async (_title, reply, reports) => {
+        vi.stubGlobal('fetch', vi.fn(reply));
+        await sweep();
+        expect([markers(), writes, captured.length]).toEqual([['src1', 'tok', ['A']], [], reports]);
+        vi.stubGlobal('fetch', vi.fn(cleanupServerRead((path) => copy(server.get(path)))));
+        await sweep();
+        expect(writes).toEqual([HISTORY + 'row1']);
+    });
+
+    it('ចេញពីគណនីពេលកំពុងអាន ➜ មិនដោះ និងមិនរាយការណ៍កំហុស', async () => {
+        vi.stubGlobal('fetch', vi.fn(async () => { firebaseState.authGeneration++; throw new Error('Connection session changed'); }));
+        await sweep();
+        expect([markers(), writes, captured]).toEqual([['src1', 'tok', ['A']], [], []]);
     });
 });
 

@@ -167,7 +167,7 @@ function cookieFixture(root, { project, firebasePort, supabaseUrl, supabaseKey }
 // បង្អាក់ write មុនទៅដល់ server ឬបង្អាក់ ACK ក្រោយ server commit។ មិនជំនួស DB/transaction/លុយឡើយ។
 async function networkGate(ctx, backend, expectedTenant, { restoreProof = false } = {}) {
     const transport = installMoneyTransportTrace(ctx);
-    const state = { mode: '', hits: 0, releases: [], responseIds: new Map(), closed: false, match: null, boundaries: [] };
+    const state = { mode: '', hits: 0, releases: [], responseIds: new Map(), closed: false, match: null, boundaries: [], sockets: [], trashHeld: false, trashHits: 0 };
     const record = (stage, operations) => state.boundaries.push({ stage, operations: JSON.parse(JSON.stringify(operations)) });
     const hold = () => new Promise((resolve) => state.releases.push(resolve));
     const moving = (p) => /^zoew_(?:scan_history|recently_deleted)_cod_dod(?:\/|$)/.test(p);
@@ -220,6 +220,22 @@ async function networkGate(ctx, backend, expectedTenant, { restoreProof = false 
     } else {
         await ctx.routeWebSocket(/127\.0\.0\.1:9000\/\.ws/, (socket) => {
             const server = socket.connectToServer();
+            // បណ្តាញយឺត ៖ ពីធុងសំរាមទៅ គ្រប់សារពី server រង់ចាំតាមលំដាប់ដើម ខណៈប្រវត្តិដែលមកមុនបានដល់ហើយ។
+            const lateTrash = { queue: null, frames: 0, parts: [] };
+            state.sockets.push(lateTrash);
+            lateTrash.flush = () => { const queue = lateTrash.queue || []; lateTrash.queue = null; for (const message of queue) { try { socket.send(message); } catch (_) {} } };
+            const heldBack = (message) => {
+                if (lateTrash.queue) { lateTrash.queue.push(message); return true; }
+                if (!state.trashHeld) return false;
+                const text = String(message);
+                if (!lateTrash.frames && /^\d{1,5}$/.test(text)) { lateTrash.frames = Number(text); lateTrash.parts = []; return false; }
+                if (lateTrash.frames) { lateTrash.parts.push(text); if (--lateTrash.frames) return false; }
+                const whole = lateTrash.parts.length ? lateTrash.parts.splice(0).join('') : text;
+                let body; try { body = JSON.parse(whole).d.b; } catch (_) { return false; }
+                if (!body || !String(body.p || '').replace(/^\//, '').startsWith('zoew_recently_deleted_cod_dod')) return false;
+                lateTrash.queue = [message]; state.trashHits++;
+                return true;
+            };
             socket.onMessage(async (message) => {
                 let data; try { data = JSON.parse(String(message)); } catch (_) {}
                 const d = data && data.d;
@@ -233,6 +249,7 @@ async function networkGate(ctx, backend, expectedTenant, { restoreProof = false 
                 try { server.send(message); } catch (_) {}
             });
             server.onMessage(async (message) => {
+                if (heldBack(message)) return;
                 let data; try { data = JSON.parse(String(message)); } catch (_) {}
                 const operations = data && data.d && state.responseIds.get(data.d.r);
                 if (data && data.d) state.responseIds.delete(data.d.r);
@@ -245,6 +262,8 @@ async function networkGate(ctx, backend, expectedTenant, { restoreProof = false 
         arm(mode, match = null) { assert.equal(state.releases.length, 0); state.mode = mode; state.hits = 0; state.closed = false; state.match = match; state.boundaries = []; },
         async hit() { const until = Date.now() + 8000; while (!state.hits && Date.now() < until) await sleep(30); assert.ok(state.hits, 'ការចាក់បណ្តាញត្រូវបាញ់ write ពិត (' + state.mode + ')'); },
         release(closed = false) { state.closed = closed; state.mode = ''; state.match = null; state.responseIds.clear(); state.releases.splice(0).forEach((r) => r(closed)); },
+        holdTrash() { state.trashHeld = true; state.trashHits = 0; },
+        releaseTrash() { state.trashHeld = false; state.sockets.forEach((held) => held.flush()); return state.trashHits; },
         get hits() { return state.hits; },
         evidence() { return JSON.parse(JSON.stringify({ backend, expectedTenant: backend === 'supabase' ? expectedTenant : undefined, mode: state.mode, hits: state.hits, boundaries: state.boundaries, transport: transport.snapshot() })); }
     };
@@ -936,7 +955,11 @@ async function restoreFlows({ devices, read, write, dateKey, monthKey, knownCode
         return { steps, duplicateCalls, interruptions, expectation: revenue };
     }
     if (authMode !== 'sheet') {
-        for (const [index, phase] of ['claim', 'prepared'].entries()) {
+        // `reconnect` (A1108) ៖ ZTO បដិសេធហើយ តែមុនឧបករណ៍ A លុបបន្ថែមចោល ឧបករណ៍ B ភ្ជាប់វិញដោយប្រវត្តិដល់មុនធុងសំរាម
+        // ➜ B ឃើញសញ្ញាស្តារ តែច្បាប់ចម្លងធុងសំរាមរបស់វានៅចាស់ (គ្មាន claim) ⛔ មិនត្រូវដោះសញ្ញា (barcode នៅទាំងប្រវត្តិ និងធុងសំរាម)។
+        // Supabase អាន server រាល់ដង ➜ គ្មានច្បាប់ចម្លងចាស់។
+        const phases = ['claim', 'prepared', ...(backend === 'firebase' ? ['reconnect'] : [])];
+        for (const [index, phase] of phases.entries()) {
             const sourceId = 'sign_race_' + authMode + '_' + tag + '_' + phase;
             const targetId = sourceId + '_neighbor';
             const code = String(900000000000000 + Number(site) * 1000 + 900 + index * 10 + (authMode === 'palm' ? 50 : 0));
@@ -980,7 +1003,7 @@ async function restoreFlows({ devices, read, write, dateKey, monthKey, knownCode
             assert.equal(r2(claimed.zoew_daily_revenue_cod_dod[dateKey].codDollar), revenue.day(dateKey).codDollar, 'មុន finalize មិនត្រូវបូក COD');
             assert.equal(r2(claimed.zoew_daily_revenue_cod_dod[dateKey].dodDollar), revenue.day(dateKey).dodDollar, 'មុន finalize មិនត្រូវបូក DOD');
             assert.equal(claimed.zoew_daily_revenue_cod_dod[dateKey].totalCount, revenue.day(dateKey).totalCount, 'មុន finalize មិនត្រូវបូកចំនួន');
-            if (phase === 'prepared') {
+            if (phase !== 'claim') {
                 const prepared = claimed.zoew_scan_history_cod_dod[targetId];
                 assert.equal(prepared.restoreClaimId, trashId, 'gate ត្រូវចាប់ history prepare ពិត');
                 assert.deepEqual(Object.values(prepared.barcodes).map((b) => b.code).sort(), [code, neighborCode].sort());
@@ -988,6 +1011,28 @@ async function restoreFlows({ devices, read, write, dateKey, monthKey, knownCode
             fixture.world.parcels.get(code).signedAt = upstreamStamp(Date.now() - 10000);
             await observeSign(devices[0], code);
             gates[0].release();
+            if (phase === 'reconnect') {
+                const target = 'zoew_scan_history_cod_dod/' + targetId, source = 'zoew_recently_deleted_cod_dod/' + trashId;
+                gates[0].arm('before', (op) => op.path === target && !!op.value && !op.value.restoreClaimId);
+                await gates[0].hit();
+                gates[1].holdTrash();
+                await devices[1].page.evaluate(() => fb.goOnline(db));
+                const asked = () => gates[1].evidence().transport.events.some((e) => e.phase === 'http-response' && e.path === source && e.at >= since);
+                const since = Date.now(), until = since + 8000;
+                let held = null;
+                for (;;) {
+                    held = await read();
+                    if (held.zoew_scan_history_cod_dod[targetId].restoreClaimId !== trashId || asked() || Date.now() >= until) break;
+                    await sleep(50);
+                }
+                const checked = asked();
+                if (checked) { await sleep(300); held = await read(); }
+                assert.equal(held.zoew_recently_deleted_cod_dod[trashId].restoreClaim?.targetId, targetId, 'reconnect ៖ ការស្តារត្រូវនៅកាន់ claim ពេលឧបករណ៍ B មកដល់');
+                assert.equal(held.zoew_scan_history_cod_dod[targetId].restoreClaimId, trashId, 'reconnect ៖ ឧបករណ៍ដែលទើបភ្ជាប់វិញមិនត្រូវដោះសញ្ញាស្តារដែលនៅរស់');
+                assert.ok(checked, 'reconnect ៖ ឧបករណ៍ B ត្រូវពិនិត្យធុងសំរាមពិតនៅ server');
+                assert.ok(gates[1].releaseTrash() > 0, 'reconnect ៖ ទិន្នន័យធុងសំរាមត្រូវពន្យារពិត');
+                gates[0].release();
+            }
             await verify('sign-after-' + phase + '/cancelled', code, 'trash', true);
             const cancelled = await read();
             const frozen = cancelled.zoew_recently_deleted_cod_dod[trashId];

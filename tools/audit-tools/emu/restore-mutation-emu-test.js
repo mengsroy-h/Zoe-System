@@ -773,7 +773,7 @@ async function serverFenceScenario(mode) {
         DB_LISTENER_KEY_DELETED: 'deleted', dbListenerViewIsStale: () => false,
         DB_OP_TIMEOUT_MS: mode === 'late' ? 100 : 2000, RESTORE_CLAIM_LEASE_MS: 120000, getServerNow: () => Date.now()
     });
-    const names = new Set(['clearStaleRestoreMarkers', 'itemHasRestoreMarkers', 'isActiveRestoreClaim', 'dbOp', 'dbOpStalled', 'withTimeout']);
+    const names = new Set(['clearStaleRestoreMarkers', 'itemHasRestoreMarkers', 'isActiveRestoreClaim', 'dbOp', 'dbOpStalled', 'withTimeout', 'readRestoreServerNode', 'txRestUrl', 'cleanupReadFailureTransient']);
     vm.runInContext(moduleRuntime(ROOT, SOURCE, [{ path: 'src/services/row-operation-lock.ts', expose: ['rowOperationActive'] }]).code, context);
     vm.runInContext(FNS.filter((node) => names.has(node.id.name)).map((node) => SOURCE.slice(node.start, node.end)).join('\n'), context);
     // ⛔ `dbOp` ពិតហៅ `probeDatabaseLiveness()` ពេលព្យួរ (ការវាស់ភាពរស់ ៖ `emu/app-network-e2e-test`) ➜ stub «មិនវាស់»

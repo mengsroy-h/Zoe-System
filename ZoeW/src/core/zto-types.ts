@@ -20,6 +20,8 @@ export interface ZtoWireScan extends ZtoWireRow {
 export interface ZtoReturnedScan {
     barcode: string;
     at: string;
+    leftAt?: string;
+    sentLaterAt?: string;
     misplaced?: boolean;
     problemAt?: string;
     sentOut?: boolean;

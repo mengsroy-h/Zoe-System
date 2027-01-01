@@ -26,6 +26,7 @@ export function ztoReturnedKindOf(entry: ZtoReturnedEntry): ZtoReturnedKind {
 export function ztoReturnedTargets(returned: unknown, dataToScan: DeletedParcelRow[] = dataState.scanHistory, signedCodes?: unknown, terminalTrash = false): ZtoReturnedTarget[] {
     const signed = new Set((Array.isArray(signedCodes) ? signedCodes : []).map((code) => pickupBarcodeKey(code)));
     const backAt = new Map<string, number>();
+    const leftAt = new Map<string, number>();
     const kindOf = new Map<string, ZtoReturnedKind>();
     const problemAt = new Map<string, number>();
     const unverified = new Set<string>();
@@ -37,6 +38,7 @@ export function ztoReturnedTargets(returned: unknown, dataToScan: DeletedParcelR
         if (!entry || !key || !at || signed.has(key)) continue;
         if (backAt.has(key) && at <= Number(backAt.get(key))) continue;
         backAt.set(key, at);
+        leftAt.set(key, typeof entry.leftAt === 'string' ? ztoScanStampMillis(entry.leftAt) : 0);
         kindOf.set(key, ztoReturnedKindOf(entry));
         problemAt.set(key, typeof entry.problemAt === 'string' ? ztoScanStampMillis(entry.problemAt) : 0);
         if (entry.sentUnverified === true) unverified.add(key);
@@ -54,13 +56,13 @@ export function ztoReturnedTargets(returned: unknown, dataToScan: DeletedParcelR
             const b = item.barcodes[j];
             const decisionRow = terminalTrash && (!!trashZtoTerminalDecision(item) || trashZtoStatusEnrichment(item));
             if (!b || !decisionRow && b.isClosed) continue;
-            const at = backAt.get(pickupBarcodeKey(b.code));
+            const key = pickupBarcodeKey(b.code);
             const counts = (stamp: unknown): stamp is number => decisionRow ? Number.isSafeInteger(stamp) && stamp > 0 && stamp <= getServerNow() && stamp <= 9007199254740990 && stamp >= barcodeReturnBasis(b, item.createdAt) : barcodeReturnCounts(b, item.createdAt, stamp);
-            if (!counts(at)) continue;
+            const at = [backAt.get(key), leftAt.get(key)].find(counts);
+            if (!at) continue;
             codes.push(b.code as string);
             returnedAt.set(b.code as string, at);
-            const key = pickupBarcodeKey(b.code);
-            const kind = kindOf.get(key);
+            const kind = at === backAt.get(key) ? kindOf.get(key) : 'sent';
             const wrongPlace = problemAt.get(key);
             const earlier = kind === 'misplaced' && wrongPlace && !counts(wrongPlace);
             kinds.set(b.code as string, earlier ? (unverified.has(key) ? 'left' : 'sent') : kind);
@@ -111,7 +113,7 @@ export function removeReturnedZtoBarcodes(returned: unknown, dataToScan: Deleted
     const entries: ZtoReturnedEntry[] = Array.isArray(returned) ? returned : [];
     for (const entry of entries) {
         const key = pickupBarcodeKey(entry?.barcode);
-        if (found.has(key) && ztoScanStampMillis(entry?.at) === found.get(key)) ztoReturnsOwed.set(key, { entry, noted: getServerNow(), db: firebaseState.db });
+        if (found.has(key) && [entry?.at, entry?.leftAt].some((at) => ztoScanStampMillis(at) === found.get(key))) ztoReturnsOwed.set(key, { entry, noted: getServerNow(), db: firebaseState.db });
     }
     const queued = claimReturnedParcels(targets);
     const removedEarlier = ztoReturnedTargets(returned, (Array.isArray(dataState.deletedItems) ? dataState.deletedItems : [])

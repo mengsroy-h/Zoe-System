@@ -37,11 +37,19 @@ const plans: [string, Omit<DayPlan, 'backend'>][] = [
     ['ហាងលាយ ៖ ZTO Cookie លើទូរស័ព្ទ A · ទូរស័ព្ទផ្សេងគ្មាន ZTO', { mode: 'cookie', mixed: true }]
 ];
 
+const FLAGS = ['edits', 'taps', 'clocks', 'full', 'edge', 'visits', 'again', 'wipes', 'tabs', 'more', 'mixed'] as const;
+/** «លាយចៃដន្យ» ៖ លេខថ្ងៃជ្រើសរបៀប Lookup និងលក្ខខណ្ឌ 11 មុខដោយខ្លួនឯង ➜ ការប៉ះគ្នារវាងលក្ខខណ្ឌដែលផែនការខាងលើមិនដាក់ជាមួយគ្នា។ */
+export function mixOf(seed: number): Omit<DayPlan, 'backend'> {
+    const plan: Omit<DayPlan, 'backend'> = { mode: (['local', 'palm', 'cookie'] as const)[seed % 3] }, picks = Math.imul(seed, 2654435761) >>> 0;
+    FLAGS.forEach((flag, bit) => { if (picks >>> bit & 1 && !(flag === 'mixed' && plan.mode === 'local')) plan[flag] = true; });
+    return plan;
+}
+
 export const randomDays = (backend: DayPlan['backend']) => describe(backend, () => {
-    it.each(plans)(`ថ្ងៃ ${SEEDS[0]}…${SEEDS[SEEDS.length - 1]} · %s ➜ លុយ ចំនួន កន្លែង និងអេក្រង់ ត្រូវគ្រប់ទូរស័ព្ទ`, async (_name, plan) => {
+    it.each([...plans, ['លាយចៃដន្យ', mixOf] as const])(`ថ្ងៃ ${SEEDS[0]}…${SEEDS[SEEDS.length - 1]} · %s ➜ លុយ ចំនួន កន្លែង និងអេក្រង់ ត្រូវគ្រប់ទូរស័ព្ទ`, async (_name, plan) => {
         const wrong: string[] = [];
         for (const seed of SEEDS) {
-            const day = await randomDay(seed, { backend, ...plan }, script);
+            const day = await randomDay(seed, { backend, ...(typeof plan === 'function' ? plan(seed) : plan) }, script);
             expect(day.done.length, 'ថ្ងៃមានការងារពិត').toBeGreaterThan(10);
             for (const text of day.wrong) wrong.push(`seed ${seed} ៖ ${text}`);
         }

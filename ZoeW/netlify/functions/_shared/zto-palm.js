@@ -284,7 +284,7 @@ function misplacedReason(value) {
 }
 
 function trackingVerdict(upstream, barcode, site) {
-    const out = { ztoClosed: null, ztoArrivalAt: null, ztoSignedAt: null, ztoReturnedAt: null, ztoMisplacedAt: null, ztoSentOutAt: null };
+    const out = { ztoClosed: null, ztoArrivalAt: null, ztoSignedAt: null, ztoReturnedAt: null, ztoMisplacedAt: null, ztoSentOutAt: null, ztoLeftAt: null };
     if (!Array.isArray(upstream.result) || !trackingCode(site)) return out;
     const code = trackingCode(barcode);
     const rows = upstream.result.filter((row) => trackingCode(row?.mail?.mailNo) === code);
@@ -313,8 +313,10 @@ function trackingVerdict(upstream, barcode, site) {
         out.ztoClosed = true;
         out.ztoSignedAt = signed;
     } else if (rows[0].mail.isSign === 0 && arrival && (!signed || signed < arrival)) out.ztoClosed = false;
-    if (returned && returned >= arrival && (!signed || returned > signed) && out.ztoClosed !== true) out.ztoReturnedAt = returned;
-    else if (sentOut && arrival && sentOut >= arrival && (!signed || sentOut > signed) && out.ztoClosed !== true) {
+    if (returned && returned >= arrival && (!signed || returned > signed) && out.ztoClosed !== true) {
+        out.ztoReturnedAt = returned;
+        if (sentOut > returned) out.ztoLeftAt = sentOut;
+    } else if (sentOut && arrival && sentOut >= arrival && (!signed || sentOut > signed) && out.ztoClosed !== true) {
         out.ztoReturnedAt = sentOut;
         if (problems.some((at) => at >= arrival && at <= sentOut)) out.ztoMisplacedAt = sentOut;
         else out.ztoSentOutAt = sentOut;
@@ -1306,10 +1308,10 @@ function trackEvidence(upstream, barcode, site) {
         ztoClosed = false;
     }
     const back = returned && returned >= arrival && (!signed || returned > signed) ? returned : '';
-    const leftAt = !back && sentOut && arrival && sentOut >= arrival && (!signed || sentOut > signed) && ztoClosed !== true ? sentOut : '';
-    const sentOutAt = leftAt && !problems.some((at) => at >= arrival && at <= leftAt) ? leftAt : '';
+    const sent = !back && sentOut && arrival && sentOut >= arrival && (!signed || sentOut > signed) && ztoClosed !== true ? sentOut : '';
+    const sentOutAt = sent && !problems.some((at) => at >= arrival && at <= sent) ? sent : '';
     return { kind: 'ok', tracks, ztoClosed, signedAt: ztoClosed === true ? signed : '', siteName,
-        returnedAt: back || leftAt, misplacedAt: sentOutAt ? '' : leftAt, sentOutAt };
+        returnedAt: back || sent, misplacedAt: sentOutAt ? '' : sent, sentOutAt, leftAt: back && sentOut > back ? sentOut : '' };
 }
 
 async function palmTrackJob(barcode, session, keys, deps, tally) {
@@ -1387,7 +1389,7 @@ function trackReport(evidence, barcode, range, signedEnd) {
     }
     const signedAt = evidence.ztoClosed === true && evidence.signedAt >= range.start && evidence.signedAt <= signedEnd ? evidence.signedAt : '';
     return { barcode, arrivals, ztoClosed: evidence.ztoClosed, signedAt, returnedAt: evidence.returnedAt,
-        misplacedAt: evidence.misplacedAt, sentOutAt: evidence.sentOutAt,
+        misplacedAt: evidence.misplacedAt, sentOutAt: evidence.sentOutAt, leftAt: evidence.leftAt,
         from: palmOrigin({}, evidence.tracks.map((entry) => ({ ...entry.track, time: entry.time }))) };
 }
 

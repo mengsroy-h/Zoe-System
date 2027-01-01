@@ -33,7 +33,7 @@ import type { ZtoPlacedEntry, ZtoRows, ZtoStatusEntry } from './zto-status-queue
 type ZtoSignedOwner = { signatures: string[]; open: { signature: string; signIdentity: string; side: number }[]; signature: string };
 type ZtoSignedOwners = ReturnType<typeof captureZtoSignedAnswerOwners>;
 type ZtoSignedSweep = { closed: number; flipped: number; more: boolean; keys: Set<string>; signedCodes: string[] | null; signedRange: ZtoDayRange | null; readRange: ZtoDayRange | null };
-export type ZtoStatusAnswer = { closed: boolean | null; signedAt?: string | number; returnedAt?: string; sentOut?: boolean; misplaced?: boolean };
+export type ZtoStatusAnswer = { closed: boolean | null; signedAt?: string | number; returnedAt?: string; leftAt?: string; sentOut?: boolean; misplaced?: boolean };
 type ZtoListFailure = { notConfigured?: unknown; listReason?: unknown } | null | undefined;
 export const ZTO_STATUS_SWEEP_BATCH = 10;
 export const ZTO_SIGNED_SWEEP_GAP_MS = 2 * 60 * 1000;
@@ -411,6 +411,7 @@ export async function checkZtoStatusForBarcode(cfg: LookupConfig, code: string) 
     if (typeof data.ztoReturnedAt === 'string' && data.ztoReturnedAt) answer.returnedAt = data.ztoReturnedAt;
     if (answer.returnedAt && data.ztoSentOutAt === answer.returnedAt) answer.sentOut = true;
     else if (answer.returnedAt && data.ztoMisplacedAt === answer.returnedAt) answer.misplaced = true;
+    else if (answer.returnedAt && typeof data.ztoLeftAt === 'string' && data.ztoLeftAt) answer.leftAt = data.ztoLeftAt;
     return answer;
 }
 

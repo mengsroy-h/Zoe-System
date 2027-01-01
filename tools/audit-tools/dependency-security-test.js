@@ -127,7 +127,7 @@ ok('basic-ftp floor control ៖ missing root demand ទោះ ambient fixed ក�
 ok('basic-ftp floor control ៖ missing transitive demand ទោះ ambient fixed ក៏បដិសេធ', !basicFtpFloor(ftpRequired, {}, ['6.2.1']));
 ok('basic-ftp floor control ៖ ambient fixed មិនអនុម័ត selected absence', !basicFtpFloor(ftpAbsent, {}, ['6.2.1']));
 
-for (const [name, floor] of [['@opentelemetry/core', '2.8.0'], ['uuid', '11.1.1'], ['@modelcontextprotocol/sdk', '1.32.0'], ['fast-uri', '3.1.9'], ['ip-address', '10.7.4'], ['zod', '4.6.6'], ['cross-spawn', '7.1.2'], ['tar', '8.2.0'], ['ws', '8.23.4'], ['hono', '4.13.28']]) {
+for (const [name, floor] of [['@opentelemetry/core', '2.8.0'], ['uuid', '11.1.1'], ['@modelcontextprotocol/sdk', '1.32.0'], ['fast-uri', '3.1.9'], ['ip-address', '10.7.4'], ['zod', '4.6.6'], ['cross-spawn', '7.1.2'], ['tar', '8.2.0'], ['ws', '8.23.4'], ['hono', '4.13.28'], ['js-yaml', '4.3.3']]) {
     const versions = Object.entries(provisionLock && provisionLock.packages || {})
         .filter(([rel]) => rel.endsWith('/' + name) && !rel.endsWith('/@types/' + name)).map(([, value]) => value.version);
     // firebase-tools 16 លែងប្រើ uuid ➜ គ្មាន consumer = គ្មានកំណែចាស់ · មាន consumer តែគ្មានកំណែ = ក្រហម

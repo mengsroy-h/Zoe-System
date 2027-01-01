@@ -169,13 +169,16 @@ async function settleImportPickup(handle: PendingScanHandle, operation: ScanOper
     const recorded = handle.record.pickupEpoch;
     const epoch = recorded === undefined ? 0 : recorded;
     const key = pickupBarcodeKey(operation.code);
+    let triedAt: number | undefined;
     for (let attempt = 0; attempt < SCAN_IMPORT_PICKUP_TRIES_MAX; attempt++) {
         const context = await capturePickupContext(operation.scanDate);
         if (!operationCurrent(handle, operation)) return false;
         if (context.epoch !== epoch) return recorded !== undefined;
+        if (context.revision === triedAt && !context.presentKeys.includes(key)) return false;
         const holder = await readHolder();
         if (!holder) return false;
         if (context.presentKeys.includes(key)) return true;
+        triedAt = context.revision;
         await dbOp(commitPickupMarks(operation.scanDate, [{ key, phoneKey: getPickupPhoneKey(holder.item), closed: true }], false, true, undefined, context, true));
         if (!operationCurrent(handle, operation)) return false;
     }

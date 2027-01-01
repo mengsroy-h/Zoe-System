@@ -1,9 +1,9 @@
 /** ឧបករណ៍វាស់ថ្ងៃចៃដន្យចាប់កំហុសបាន (`helpers/random-days.ts`)។ ថ្ងៃខ្លួនវា ៖ `random-shop-days-firebase.test.ts` · `random-shop-days-supabase.test.ts`។ */
 import { describe, expect, it } from 'vitest';
-import { daysOfCode, script } from './helpers/random-day-plans';
+import { daysOfCode, mixOf, script } from './helpers/random-day-plans';
 import { finishRestores, pressAgain, randomDay, randomDayScript } from './helpers/random-days';
 import { ROOTS, ShopLab } from './helpers/shop-lab';
-import { TASKS, fromScene, prepareScene } from './helpers/shop-scenes';
+import { TASKS, fromScene, prepareScene, scanIn } from './helpers/shop-scenes';
 
 describe('ឧបករណ៍វាស់ចាប់កំហុសបាន', () => {
     it.each(['firebase', 'supabase'] as const)('%s ៖ ការកែលុយដោយស្ងាត់លើ Server ➜ ក្រហម', async (backend) => {
@@ -54,6 +54,32 @@ const seam = 'e.state === "saving" || !isBarcodeAlreadyUsed(e.code)';
         lab.close();
         expect(counts).toEqual([3, 1]);
     }, 60_000);
+    // A1114 ៖ ក្នុង browser ពិត tab ទី ២ ឮ `storage` ហើយប្តូរហាងតាម · lab ដែលមិនប្រាប់វា ➜ App បោះទិន្នន័យចោលពេល Config មិនមែនរបស់ខ្លួន ហើយអេក្រង់ចាស់ជាប់ (ព្រមានខុស)
+    it.each(['firebase', 'supabase'] as const)('%s ៖ ផ្ទាំងទី ២ លើទូរស័ព្ទដដែលប្តូរហាងតាម ហើយពេលត្រឡប់វិញ ឃើញអ្វីដែលទូរស័ព្ទផ្សេងធ្វើនៅចន្លោះ', async (backend) => {
+        const lab = new ShopLab(backend, script, 1), phone = await lab.open('A'), tab = await lab.open('A+'), other = await lab.open('B');
+        const shown = () => tab.app.dataState.scanHistory.flatMap((row: { barcodes: { code: string }[] }) => row.barcodes.map((one) => one.code)).sort();
+        const scan = (device: typeof phone, code: string) => lab.finish(device.start('scan ' + code, (app) => scanIn(app, code, '0960001010', '5', '1')));
+        await scan(other, 'KH90000001');
+        await lab.run(5000);
+        const before = shown();
+        await phone.moveTo('project', 'b');
+        await lab.run(20_000);
+        const away = shown();
+        await scan(other, 'KH90000002');
+        await lab.run(5000);
+        const late = shown();
+        await phone.moveTo('project', 'a');
+        await lab.run(20_000);
+        const back = shown();
+        lab.close();
+        expect({ before, away, late, back }).toEqual({ before: ['KH90000001'], away: [], late: [], back: ['KH90000001', 'KH90000002'] });
+    }, 120_000);
+    it('«លាយចៃដន្យ» ៖ លេខថ្ងៃដដែល ➜ លក្ខខណ្ឌដដែល · គ្រប់លក្ខខណ្ឌចេញ · ហាងគ្មាន ZTO មិនលាយ', () => {
+        const all = Array.from({ length: 300 }, (_, seed) => mixOf(seed + 1));
+        expect(mixOf(5108)).toEqual({ mode: 'cookie', clocks: true, edge: true, visits: true, wipes: true, tabs: true, more: true, mixed: true });
+        expect([...new Set(all.flatMap((plan) => Object.keys(plan)))].sort()).toEqual(['again', 'clocks', 'edge', 'edits', 'full', 'mixed', 'mode', 'more', 'tabs', 'taps', 'visits', 'wipes']);
+        expect(all.filter((plan) => plan.mode === 'local' && plan.mixed)).toEqual([]);
+    });
     it('ថ្ងៃក្នុង CI តាមកូដ App ៖ កូដដដែល ➜ ថ្ងៃដដែល · កូដប្តូរមួយតួ ➜ ថ្ងៃថ្មី', () => {
         const { files, seeds } = daysOfCode();
         expect(files).toBeGreaterThan(200);

@@ -419,6 +419,8 @@ runall_judge() {  # <i> — សាលក្រមដូច run() ជាជួរ
             J_V[$i]=PASS
             if [ "$n" -gt 0 ]; then J_TEXT[$i]="PASS  ($n)"; else J_TEXT[$i]="PASS"; fi
         fi
+    elif [ "$rc" -gt 128 ]; then
+        J_V[$i]=FAIL; J_TEXT[$i]="*** FAIL *** (ដាច់ដោយសញ្ញា $((rc - 128)) · exit $rc)"; J_SHOW[$i]=1
     else
         J_V[$i]=FAIL; J_TEXT[$i]="*** FAIL ***"; J_SHOW[$i]=1
     fi

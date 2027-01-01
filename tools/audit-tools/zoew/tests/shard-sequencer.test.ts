@@ -1,6 +1,6 @@
 // @vitest-environment node
 /**
- * CI រត់តេស្តកូដ ៦ shard ដាច់គ្នា ៖ រាល់ឯកសារត្រូវរត់ម្តងគត់ · shard ណាមួយមិនយឺតជាងគេឆ្ងាយ
+ * CI រត់តេស្តកូដ ៧ shard ដាច់គ្នា ៖ រាល់ឯកសារត្រូវរត់ម្តងគត់ · shard ណាមួយមិនយឺតជាងគេឆ្ងាយ
  * (ធ្លាប់លើសពិដាន ២៤០ វិនាទី ព្រោះឯកសារយឺតៗធ្លាក់ចូល shard តែមួយ)។
  */
 import path from 'node:path';
@@ -17,9 +17,9 @@ it.each([1, 2, 6, 7])('%i shard ➜ រាល់ឯកសារម្តងគ�
     expect(shardFiles([...FILES].reverse(), count)).toEqual(shards);
 });
 
-it('៦ shard របស់ CI ➜ shard យឺតជាងគេមិនលើស ៥% នៃមធ្យម', () => {
-    const seconds = shardFiles(FILES, 6).map((files: string[]) => files.reduce((sum, file) => sum + secondsOf(file), 0));
-    const even = seconds.reduce((sum, one) => sum + one, 0) / 6;
+it('៧ shard របស់ CI ➜ shard យឺតជាងគេមិនលើស ៥% នៃមធ្យម', () => {
+    const seconds = shardFiles(FILES, 7).map((files: string[]) => files.reduce((sum, file) => sum + secondsOf(file), 0));
+    const even = seconds.reduce((sum, one) => sum + one, 0) / 7;
     expect(Math.max(...seconds)).toBeLessThan(even * 1.05);
 });
 

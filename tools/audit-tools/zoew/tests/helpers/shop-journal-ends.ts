@@ -41,8 +41,8 @@ function scanned(lab: ShopLab, scope: string) {
     });
 }
 
-/** ការងារពីរក្រុម ➜ ឯកសារតេស្តពីរក្នុង backend មួយ ដើម្បីរត់ស្របគ្នា។ */
-export const REMOVE = Object.keys(WORK).slice(0, 2), CLEAR = Object.keys(WORK).slice(2);
+/** ការងារបីក្រុម ➜ ឯកសារតេស្តបីក្នុង backend មួយ ដើម្បីរត់ស្របគ្នា។ */
+export const REMOVE = Object.keys(WORK).slice(0, 1), REMOVE_PICKED = Object.keys(WORK).slice(1, 2), CLEAR = Object.keys(WORK).slice(2);
 
 export function interruptedWorkEnds(backend: Backend, titles: string[], script = bundleApp()) {
     const scenes = new Map<string, Prepared>();

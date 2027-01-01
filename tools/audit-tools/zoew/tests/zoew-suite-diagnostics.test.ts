@@ -135,6 +135,21 @@ it('zoew-suite៖ តេស្តធ្លាក់ម្នាក់ៗមា�
     } finally { run.cleanup(); }
 });
 
+it.each([
+    ['ឯកសារថ្មីយឺត ៦០ វិនាទី គ្មានក្នុងបញ្ជី', 'brand-new-slow.test.ts', 60, 1],
+    ['ឯកសារថ្មី ៥៩ វិនាទី', 'brand-new-slow.test.ts', 59, 0],
+    ['ឯកសារយឺតដែលមានក្នុងបញ្ជី', Object.keys(requireReal('../slow-seconds.json'))[0], 300, 0],
+    ['report គ្មានម៉ោង', 'brand-new-slow.test.ts', NaN, 0]
+])('zoew-suite៖ %s ➜ %s %d វិនាទី ៖ exit %d', async (_name, file, seconds, code) => {
+    const run = await runDiagnostic('passed', false, undefined, (root) => ({ stdout: '', stderr: '',
+        testResults: [{ name: root + '/tools/audit-tools/zoew/tests/' + file, startTime: 1000, endTime: 1000 + seconds * 1000, assertionResults: [{ status: 'passed', failureMessages: [] }] }] }));
+    try {
+        expect(run.code).toBe(code);
+        expect(run.logs.includes('slow-seconds.json')).toBe(code === 1);
+        if (code) expect(run.logs).toContain(file + ' ៖ ' + seconds + ' វិនាទី');
+    } finally { run.cleanup(); }
+});
+
 it('zoew-suite៖ បរិបទមានព្រំដែន តែបញ្ជីឯកសារធ្លាក់នៅគ្រប់ និង input ខុសមិនបោះ error', async () => {
     const source = readFileSync(new URL('../../zoew-suite-test.js', import.meta.url), 'utf8');
     const detail = vm.runInNewContext(source.slice(source.indexOf('function failureDetail('), source.indexOf('\nfunction vitestReport('))

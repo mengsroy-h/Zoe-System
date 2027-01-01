@@ -15,6 +15,8 @@ const START_MS = 20000;
 const STOP_MS = 5000;
 const SHOWN_MAX = 12;
 
+// ⛔ អ្នកមើលមិនត្រូវ `process.exit()` ក្រោយ `session.disconnect()` ៖ thread មេដោះ session ក្រោយ ហើយឆ្លើយត្រឡប់មក thread នេះ។ បើ thread នេះ
+//    កំពុងបំផ្លាញផ្នែក inspector របស់វា ➜ Node abort ស្ងាត់ (exit 134) ម្តងៗ ទោះ checker ចប់ត្រឹមត្រូវ។ process មេបិទ thread នេះដោយខ្លួនឯង។
 const WATCH = `
 const { workerData } = require('node:worker_threads');
 const { Session } = require('node:inspector');
@@ -36,12 +38,13 @@ session.on('Debugger.paused', ({ params }) => {
 });
 session.post('Debugger.enable');
 session.post('Debugger.setPauseOnExceptions', { state: 'all' }, () => { Atomics.store(state, 0, 1); });
+let reported = false;
 setInterval(() => {
-    if (Atomics.load(state, 1) !== 1) return;
+    if (reported || Atomics.load(state, 1) !== 1) return;
+    reported = true;
     port.postMessage([...seen]);
     session.disconnect();
     Atomics.store(state, 0, 2);
-    process.exit(0);
 }, 5);
 `;
 

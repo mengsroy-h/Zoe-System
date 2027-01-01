@@ -212,6 +212,15 @@ function vitestReport(file, started) {
     return report;
 }
 
+// ⛔ shard ស្មើគ្នាតែពេលឯកសារយឺតមានក្នុង `zoew/slow-seconds.json` ៖ ឯកសារដែលភ្លេចរាប់ជា ១ វិនាទី ➜ shard របស់វាលើសពិដានម្តងៗ។
+//    ច្បាប់ដាក់ចាប់ពី ១០ វិនាទី · ធ្លាក់តែពី ៦០ វិនាទី ➜ ម៉ាស៊ីនយឺតមិនធ្វើឲ្យក្រហមក្លែង។
+const UNLISTED_MAX_SECONDS = 60;
+function unlistedSlowFiles(report) {
+    const listed = JSON.parse(fs.readFileSync(path.join(__dirname, 'zoew', 'slow-seconds.json'), 'utf8'));
+    return report.testResults.map((suite) => ({ name: path.basename(String(suite.name || '')), seconds: Math.round((suite.endTime - suite.startTime) / 1000) }))
+        .filter((one) => one.seconds >= UNLISTED_MAX_SECONDS && !listed[one.name]);
+}
+
 // ក្រុមដំណើរការនេះជាកម្មសិទ្ធិរបស់ជំហានតែមួយ។ កុំសម្លាប់តាមឈ្មោះ ឬ PID ដែលរកពីខាងក្រៅ។
 function runStep(command, args, options) {
     return new Promise((resolve) => {
@@ -355,6 +364,7 @@ if (isReactSource && hasModules && !missing.length && !fail) {
         else if (step === 'test') {
             try {
                 const report = vitestReport(reportFile, started);
+                for (const one of unlistedSlowFiles(report)) bad('ឯកសារតេស្តយឺតគ្មានក្នុង tools/audit-tools/zoew/slow-seconds.json ➜ shard មិនស្មើ', one.name + ' ៖ ' + one.seconds + ' វិនាទី');
                 if (report.numPassedTests > 0) ok('npm run test · ' + secs + 's · ' + report.numPassedTests + '/' + report.numTotalTests + ' assertions');
                 if (report.numPendingTests + report.numTodoTests > 0) {
                     skippedTests += report.numPendingTests + report.numTodoTests;

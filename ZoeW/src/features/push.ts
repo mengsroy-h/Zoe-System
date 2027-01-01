@@ -125,7 +125,7 @@ export function resetPushScheduleSession() {
 }
 
 function readSaved(): PushSaved {
-    let raw: Partial<Record<keyof PushSaved, unknown>> | null = null;
+    let raw: Partial<Record<keyof PushSaved, unknown>> | null;
     try { raw = JSON.parse(safeStoreGet(appLocalStore, PUSH_STATE_KEY) || 'null'); } catch (e) { raw = null; }
     return {
         on: !!(raw && raw.on === true),
@@ -318,7 +318,7 @@ export function refreshPushStatus() {
     if (uiState.pushStatus === 'busy') return;
     const saved = readSaved();
     if (support === 'web') {
-        let permission = 'default';
+        let permission: string;
         try { permission = Notification.permission; } catch (e) { permission = 'default'; }
         if (permission === 'denied') { setStatus('denied'); return; }
         setStatus(saved.on && permission === 'granted' ? 'on' : offStatus(saved));
@@ -772,7 +772,7 @@ export function syncExpirySchedule(force?: boolean): Promise<boolean> {
 }
 
 export function consumePushOpenRequest(): boolean {
-    let wants = false;
+    let wants: boolean;
     try {
         const params = new URLSearchParams(window.location.search || '');
         wants = params.get(PUSH_OPEN_PARAM) === '1';

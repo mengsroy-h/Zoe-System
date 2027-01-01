@@ -245,7 +245,7 @@ export async function settleStuckPriceOperations() {
             if (!handle || handle.marker.token !== operation.marker.token) return null;
             const phase = (must(row, 'row').pricePending as PriceOperationMarker).phase;
             const protocol = priceOperationProtocol(handle.marker);
-            let done = null;
+            let done;
             if (protocol === 'v2') {
                 const finished = await finishPriceOperation(handle, current, phase);
                 done = finished === 'pending' || finished === 'elsewhere' ? null : finished;

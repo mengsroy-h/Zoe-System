@@ -134,7 +134,7 @@ export async function enrollBiometricRecord(pin: string): Promise<BiometricRecor
     if (!credential) return null;
     const created = credential as PublicKeyCredential;
     const credentialId = bytesToB64(created.rawId);
-    let ext: NonNullable<PrfResults> = {};
+    let ext: NonNullable<PrfResults>;
     try {
         ext = created.getClientExtensionResults() || {};
     } catch (e) {

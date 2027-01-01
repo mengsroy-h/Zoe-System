@@ -95,7 +95,7 @@ export function triggerScanAction(barcode: unknown, report?: ScanReport, manual?
     if (!sessionUserActionAllowed('scan')) return;
     if (uiState.isModalOpen) return;
 
-    let cleanBarcode = latinDigits(String(barcode || '')).trim();
+    const cleanBarcode = latinDigits(String(barcode || '')).trim();
     if (!cleanBarcode) return;
 
     if (uiState.entryScanMode === 'phone') {
@@ -235,7 +235,7 @@ function pendingScanRefused(opened: PendingScanSession) {
 
 function readTypedScan(isSkip: boolean) {
     let phone = isSkip ? "គ្មានលេខ" : normalizeStoredPhone(fieldValue('modalPhoneInput'));
-    let rawLocker = fieldValue('modalLockerInput').trim();
+    const rawLocker = fieldValue('modalLockerInput').trim();
     let locker = rawLocker;
     const badField = fieldHasBadInput('modalCodInput') ? 'modalCodInput' : (fieldHasBadInput('modalDodInput') ? 'modalDodInput' : null);
     if (badField) {

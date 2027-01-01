@@ -4,9 +4,12 @@ import { scanState, uiState } from '../core/state';
 import { LIVE_SCAN_BACKOFF, LIVE_SCAN_MAX_INTERVAL_MS, LIVE_SCAN_MIN_INTERVAL_MS, confirmLiveScan, processScannedCode, scheduleScanFrame, startZxingVideoScan, takeFreshVideoFrame } from './scan-engine';
 import { nativeScanResults, pickScanCode } from './scan-formats';
 import { onScanVideoPause, showCameraClosedBox, stopCurrentStream } from './camera-stream';
+import { getCoverCropRect } from './camera-crop';
 import { endAppLockExcuse, noteAppLockExcuse } from './app-lock-state';
 import type { ScanDetector, ScanVideoTrack } from '../core/state';
 import { quietFailure, quietly } from '../core/quiet';
+
+export { getCoverCropRect };
 
 export const BLANK_VIDEO_POSTER = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 
@@ -150,23 +153,6 @@ export function toggleTorch() {
             scanState.torchOn = nextState;
         })
         .catch(quietly('camera'));
-}
-
-export function getCoverCropRect(videoElement: Pick<HTMLVideoElement, 'videoWidth' | 'videoHeight'>, container: Element | null) {
-    const vw = videoElement.videoWidth, vh = videoElement.videoHeight;
-    const cw = container ? container.clientWidth : 0, ch = container ? container.clientHeight : 0;
-    if (!vw || !vh || !cw || !ch) return { sx: 0, sy: 0, sWidth: vw, sHeight: vh };
-    const videoRatio = vw / vh;
-    const containerRatio = cw / ch;
-    let sWidth, sHeight;
-    if (videoRatio > containerRatio) {
-        sHeight = vh;
-        sWidth = Math.round(vh * containerRatio);
-    } else {
-        sWidth = vw;
-        sHeight = Math.round(vw / containerRatio);
-    }
-    return { sx: Math.round((vw - sWidth) / 2), sy: Math.round((vh - sHeight) / 2), sWidth, sHeight };
 }
 
 export function startFastNativeScan(videoElement: HTMLVideoElement) {

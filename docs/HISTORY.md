@@ -93,6 +93,29 @@
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
 
+### ZoeW [2.50.339] — 2027-01-01 · 🧹 ESLint តឹងលើកូដ App ទាំងអស់ · transport Supabase បំបែកជា function តូច · វដ្ត import តិចជាងមុន
+
+**ZoeW** (`zoew-v602` ➜ `zoew-v603`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ គ្មាន SQL · rules Firebase · Function · env · package ថ្មី · ឯកសារជាប់សោមិនប៉ះ។
+
+#### អ្វីដែលខុសពីមុន
+
+- អ្នកប្រើមិនឃើញអ្វីខុសពីមុនទេ ៖ រូបរាង អក្សរ លុយ និងច្បាប់អាជីវកម្មដដែល។ កំណែនេះកែតែរចនាសម្ព័ន្ធកូដ។
+- **ESLint** ៖ `src/core` · `domain` · `features` · `services` · `ui` បើកច្បាប់ដែលធ្លាប់បិទ (`prefer-const` · `no-var` · `no-unused-vars` · `no-useless-escape` · `no-useless-assignment` · `prefer-rest-params` · `no-explicit-any` · `no-empty-object-type` · `no-unsafe-function-type` · `no-cond-assign`)។ `src/app` · `platform` · `sw` ៖ `no-explicit-any` និង `no-unused-vars` ជា error។ នៅបិទតែ `no-control-regex` (សោ RTDB បដិសេធតួអក្សរបញ្ជាដោយចេតនា) និង `preserve-caught-error` (`cause` អាចនាំទិន្នន័យអតិថិជនទៅ Sentry)។ ឯកសារជាប់សោ ZTO ៧ ទុកដដែល (`LOCKED_WITH_DEAD_STORE`)។ `src/features/sheet-import-write.ts` ទុក `var` ដដែល (`WEB_TWIN`) ព្រោះ `preparedSheetWrite_()` ត្រូវដូច `tools/zto-import/Index.html` គ្រប់ byte (`sheet-import-protocol.test.ts`)។
+- **`any` ក្នុងកូដ App = 0** (`ANY_ALLOWED` ទទេ) ៖ `scanOperationValid()` · `registryPurgeReceiptValid()` ទទួល `unknown` · `scanConfirmedBarcodes()` ត្រឡប់ `ParcelBarcode[]`។ ការប្រែតែមួយនៃលទ្ធផល ៖ កំណត់ត្រាដែល `id` ជាបញ្ជីមួយធាតុ (App មិនដែលសរសេរ) ត្រូវបដិសេធ ព្រោះ validator ពិនិត្យថា `id` ជាអក្សរមុន regex (មុននេះ regex បំប្លែងបញ្ជីទៅអក្សរ ហើយទទួល)។ `money-core.js` បង្កើតឡើងវិញ។
+- **`createSupabaseTransport()`** 299 ➜ 131 បន្ទាត់ ៖ `rpc` · `restoreSession` · `signIn` · `signOut` · `subscribe` · `onSession` · storage event · `readAccount` · `writeAccount` ជា function កម្រិតម៉ូឌុល ដែលអាន state តាម getter (`p.live`)។ តួដូចមុនគ្រប់ token ក្រោយដកបុព្វបទ `p.`។
+- **`createAuth()`** (Supabase) 215 ➜ 124 បន្ទាត់ ៖ `setUser` · `applyAccount` · `verifyAccountNow` · `_signIn` · `_signOut` ជា function កម្រិតម៉ូឌុល ដែលអាន និងសរសេរ state តាម getter/setter (`c.st`)។ តួដូចមុនគ្រប់ token ក្រោយដកបុព្វបទ `c.`។
+- **វដ្ត import** 10 ➜ 9 ៖ `getCoverCropRect()` ផ្លាស់ទៅ `src/services/camera-crop.ts` (ដដែលគ្រប់ token)។
+
+#### អ្នកយាម
+
+- checker ដែលអានអត្ថបទកូដ ត្រូវកែតាម ៖ `clock-hygiene.js` (ឈ្មោះ function ថ្មី) · `emu/import-paired-sdk-test.js` (លំនាំបំពាក់ការសង្កេត · hash ថ្មីក្នុង `repository-file-coverage.json`) · `scan-remove-mode-test.js` (parameter ទី ៣ តាមឈ្មោះ ជំនួស `arguments[2]`)។
+- `lint-strict.test.ts` · `domain-strict-check.test.ts` (`any` = 0) · `scan-protocol-shape.test.ts` · `registry-purge-proof.test.ts` (`id` ជាបញ្ជី) · `structure-ratchet.test.ts` (`OLD_LONG` · `START.functions` 8 · `LOOPS`) · `import-instrumentation-identifiers.test.ts` · `clock-hygiene.js` · `network-timeout-test.js` · `split-equivalence.mjs`។
+
+#### សកម្មភាពដែលត្រូវធ្វើដោយដៃ
+
+- Deploy ZoeW ហើយ Update ទូរស័ព្ទទាំងអស់របស់ហាង។
+- សាកលើទូរស័ព្ទពិតម្តង ៖ ចូល · ចេញ · ស្កេនមួយកញ្ចប់លើហាង Supabase (transport និងការចូលគណនីប្តូររចនាសម្ព័ន្ធ)។
+
 ### ZoeW [2.50.338] — 2026-12-31 · 🔎 ស្វែងរកលេខទូរស័ព្ទច្បាស់ · ការបង្គត់សេនតែមួយច្បាប់ · TypeScript តឹងគ្រប់ឯកសារ · កញ្ចប់លែងស្ទួនពេលស្តារ · លុបជួរធំលឿនជាងមុន (A1096–A1101 · A1107 · A1108)
 
 **ZoeW** (`zoew-v601` ➜ `zoew-v602`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ Supabase ៖ migration ថ្មី ២ (`20270101073000_zoe_eval_lookup_perf.sql` · `20270101073100_zoe_purge_check_once.sql`)។ គ្មាន rules Firebase · Function · env · package ថ្មី។ **ឯកសារជាប់សោប្រែ** តាមសំណើម្ចាស់ (ផ្នែក ២) ៖ បញ្ជី ZTO និងកាយវិការ។
@@ -2630,7 +2653,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `emu/app-writes-rules-test` | — | ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `emu/crud-rules-flow` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `emu/import-paired-ci-runner` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៩ |
-| `emu/import-paired-sdk-test` | ផ្នែក ២ | ផ្នែក ៩ |
+| `emu/import-paired-sdk-test` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៩ |
 | `emu/ledger-revert-emu-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៤ · ផ្នែក ៩ |
 | `emu/license-seat-rules-test` | — | ផ្នែក ១ · ផ្នែក ៥ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `emu/manual-adjust-sdk-test` | ផ្នែក ១ · ផ្នែក ២ | — |
@@ -2703,7 +2726,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `module-runtime-scope-test` | — | ផ្នែក ៩ |
 | `money-checker-truthfulness-test` | ផ្នែក ២ | ផ្នែក ៩ |
 | `money-cookie-blob` | ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
-| `money-core` | ផ្នែក ២ | ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
+| `money-core` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `money-guardian-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `money-multidevice-core` | ផ្នែក ២ | ផ្នែក ៩ |
 | `money-operation-trace` | ផ្នែក ២ | ផ្នែក ៩ |
@@ -2714,7 +2737,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `monthly-report-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៥ · ផ្នែក ៩ |
 | `netlify-config-scope-test` | ផ្នែក ២ | ផ្នែក ២ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `network-pressure-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៧ |
-| `network-timeout-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៩ |
+| `network-timeout-test` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៩ |
 | `offline-shell-test` | — | ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៩ |
 | `owned-rtdb-command` | ផ្នែក ២ | ផ្នែក ៩ |
 | `page-nav-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៦ · ផ្នែក ៨ · ផ្នែក ៩ |
@@ -2752,7 +2775,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `scan-engine-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៦ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `scan-month-fixture-date-test` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៩ |
 | `scan-month-orchestration-test` | ផ្នែក ២ | ផ្នែក ៩ |
-| `scan-remove-mode-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ៨ · ផ្នែក ៩ |
+| `scan-remove-mode-test` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `sdk-offline-boot-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `sdk-surface` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៩ |
 | `secret-hygiene` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៥ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
@@ -3025,6 +3048,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/license-seat-seller.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/license-seat-stage.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/license-secure-issuance.test.ts` | — | ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/lint-strict.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/list-paging.test.tsx` | — | ផ្នែក ៧ |
 | `tools/audit-tools/zoew/tests/list-render-scope.test.tsx` | — | ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/list-text-fit-browser.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
@@ -3195,6 +3219,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/registry-claim-proven.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/registry-flush-scale.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/registry-purge-large-group-native.test.ts` | — | ផ្នែក ៨ |
+| `tools/audit-tools/zoew/tests/registry-purge-proof.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/registry-release-outcomes.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/registry-session-race.test.ts` | — | ផ្នែក ៧ · ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/relocated-checker-paths.test.ts` | — | ផ្នែក ៩ |
@@ -3242,7 +3267,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/scan-operation-recovery.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/scan-operation-save.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/scan-price-admission.test.ts` | — | ផ្នែក ៨ |
-| `tools/audit-tools/zoew/tests/scan-protocol-shape.test.ts` | ផ្នែក ២ | — |
+| `tools/audit-tools/zoew/tests/scan-protocol-shape.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/scan-qr.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/scan-queue-fault-fuzz.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/scan-queue-fill-refused.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | — |
@@ -3278,7 +3303,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/shard-sequencer.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/sheet-import-drop.test.tsx` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/sheet-import-input-validation.test.ts` | — | ផ្នែក ៩ |
-| `tools/audit-tools/zoew/tests/sheet-import-protocol.test.ts` | — | ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/sheet-import-protocol.test.ts` | ផ្នែក ១ | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/sheet-list-pull-flow.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/sheet-lookup-freshness.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/shop-answers-shown.test.ts` | ផ្នែក ២ | — |

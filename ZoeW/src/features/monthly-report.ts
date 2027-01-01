@@ -165,7 +165,7 @@ export function buildMonthlyReport(ym: unknown): MonthlyReport {
 }
 
 export function monthlyReportFilenameBase() {
-    return ('ZoeW_report_' + (uiState.monthlyReportMonth || 'month')).replace(/[^a-zA-Z0-9_\-]/g, '');
+    return ('ZoeW_report_' + (uiState.monthlyReportMonth || 'month')).replace(/[^a-zA-Z0-9_-]/g, '');
 }
 
 export function monthlyReportRows(report: MonthlyReport) {
@@ -326,7 +326,7 @@ export function applyCurrentFilter() {
     if (uiState.currentFilterMode === 'custom') titleText = uiState.customFilterDate;
     if (uiState.currentFilterMode === 'all') titleText = "ទាំងអស់";
 
-    let filteredData = getFilteredDataByDate();
+    const filteredData = getFilteredDataByDate();
 
     viewState.selectedFilterTitle = titleText;
     renderHistory(filteredData, 'filter|' + uiState.currentFilterMode + '|' + (uiState.currentFilterMode === 'custom' ? uiState.customFilterDate : ''));

@@ -24,7 +24,7 @@ export function requestPinBeforeConfig(targetAction: PinAction | null, promptKey
     securityState.pinFlowGeneration++;
     securityState.pinTargetAction = targetAction || openConfigModal;
     applyPinPromptText(promptKey);
-    let savedPin = safeStoreGet(appLocalStore, 'zoew_security_pin_hash');
+    const savedPin = safeStoreGet(appLocalStore, 'zoew_security_pin_hash');
     if (!savedPin) {
         viewState.pinSetupError = '';
         openModalHelper('pinSetupModal');
@@ -49,7 +49,7 @@ export async function saveNewSecurityPin(event?: { preventDefault?(): void } | n
     if (securityState.isVerifyingPin) return;
     const isCurrent = capturePinFlow('pinSetupModal');
     if (!isCurrent() || safeStoreGet(appLocalStore, 'zoew_security_pin_hash')) return;
-    let pinVal = fieldValue('newSecurityPinInput').trim();
+    const pinVal = fieldValue('newSecurityPinInput').trim();
     const confirmVal = fieldValue('confirmSecurityPinInput').trim();
     if (!pinVal) {
         pinSetupProblem('សូមវាយ PIN ថ្មី (យ៉ាងតិច ៦ ខ្ទង់)', 'newSecurityPinInput');
@@ -117,9 +117,9 @@ export async function verifySecurityPin() {
     const isCurrent = capturePinFlow();
     if (!isCurrent()) return;
 
-    let enteredPin = fieldValue('securityPinInput').trim();
+    const enteredPin = fieldValue('securityPinInput').trim();
     setFieldValue('securityPinInput', '');
-    let savedPin = safeStoreGet(appLocalStore, 'zoew_security_pin_hash');
+    const savedPin = safeStoreGet(appLocalStore, 'zoew_security_pin_hash');
 
     const secondsLeft = appLockLockoutSecondsLeft();
     if (secondsLeft > 0) {
@@ -134,7 +134,7 @@ export async function verifySecurityPin() {
         if (verified) {
             await completePinUnlock(enteredPin, isCurrent, savedPin);
         } else {
-            let failCount = (parseInt(safeStoreGet(appLocalStore, 'zoew_pin_fail_count') || '0') || 0) + 1;
+            const failCount = (parseInt(safeStoreGet(appLocalStore, 'zoew_pin_fail_count') || '0') || 0) + 1;
             if (failCount >= 5) {
                 safeStoreSet(appLocalStore, 'zoew_pin_lockout_until', (Date.now() + 60000).toString());
                 safeStoreSet(appLocalStore, 'zoew_pin_fail_count', '0');

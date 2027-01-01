@@ -104,7 +104,7 @@ export async function saveBarcodeOrigins(entries: unknown) {
     for (const [itemId, wanted] of byItem) {
         if (!current()) return written;
         tried++;
-        let result = null;
+        let result;
         try {
             result = await dbOp(api.runTransaction(api.ref<ParcelRow>(targetDb, 'zoew_scan_history_cod_dod/' + itemId),
                 (snapshotItem) => applyBarcodeOrigins(snapshotItem, wanted)), 'Origin write stalled');

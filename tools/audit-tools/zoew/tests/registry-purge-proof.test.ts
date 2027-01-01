@@ -52,6 +52,11 @@ describe('registry purge proof ៖ payload ពេញលេញ និង receipt 
         expect(registryPurgeReceiptValid(value)).toBe(false);
         expect(registryPurgeReceiptMatches(receipt(), value)).toBe(false);
     });
+    it('id ជាបញ្ជីមួយធាតុ ➜ បដិសេធ (regex បំប្លែងបញ្ជីទៅអក្សរ)', () => {
+        const value: any = { ...receipt(), id: [receipt().id] };
+        expect(registryPurgeReceiptValid(value)).toBe(false);
+        expect(registryPurgeReceiptMatches(value, value)).toBe(false);
+    });
     it('legacy birth0 អនុញ្ញាត ប៉ុន្តែ scan birth0 និង extra field មិនអនុញ្ញាត', () => {
         const legacy = { ...receipt(), birth: 0, rowBirth: 0 };
         expect(registryPurgeIntent(ops([legacy]))).not.toBeNull();

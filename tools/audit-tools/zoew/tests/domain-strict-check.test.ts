@@ -55,7 +55,7 @@ describe('domain-strict-check', { timeout: 60000 }, () => {
             'features/auto-lookup', 'features/lookup-api', 'features/zto-list-sync', 'features/zto-palm-login', 'features/zto-status', 'services/zto-shop-sweep', 'services/zto-sweep-lane',
             'app/behaviors/chrome-autohide', 'app/behaviors/panel-motion', 'app/behaviors/phone-search', 'app/behaviors/pull-to-refresh', 'ui/page-nav', 'sw/sw']));
         expect(chosen.filter((name) => name.startsWith('domain/'))).toHaveLength(readdirSync(path.resolve(__dirname, '../../../../ZoeW/src/domain')).filter((file) => file.endsWith('.ts')).length);
-        expect(Object.values(ANY_ALLOWED as Record<string, { count: number }>).reduce((sum, entry) => sum + entry.count, 0)).toBeLessThanOrEqual(3);
+        expect(Object.values(ANY_ALLOWED as Record<string, { count: number }>).reduce((sum, entry) => sum + entry.count, 0)).toBe(0);
     });
 
     it.each(MUTANTS)('$name ➜ ក្រហម', ({ file, overlay, expected }) => {

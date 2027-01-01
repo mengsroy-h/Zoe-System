@@ -61,7 +61,7 @@ export function searchByPhone() {
         return;
     }
     const wanted = phoneQueryDigits(typed);
-    let searched = dataState.scanHistory.filter(item => {
+    const searched = dataState.scanHistory.filter(item => {
         if (!item.phone) return false;
         if (!wanted.length) return item.phone.includes(phoneQuery);
         return phoneHasDigits(item.phone, wanted);

@@ -25,10 +25,7 @@ export const STRICT_FLAGS = ['strict', 'strictNullChecks', 'noImplicitAny', 'use
 /** ជម្រើសដែល `strict` បើកជំនួស ៖ បិទតែពេលសរសេរ `false` ត្រង់ៗ។ */
 const STRICT_FAMILY = ['strictNullChecks', 'noImplicitAny', 'useUnknownInCatchVariables'];
 
-export const ANY_ALLOWED = {
-    'domain/registry-purge-proof': { count: 1, why: 'registryPurgeReceiptValid() ពិនិត្យរូបរាងទិន្នន័យឆៅដោយខ្លួនឯង' },
-    'domain/scan-protocol': { count: 2, why: 'scanOperationValid() ពិនិត្យរូបរាងដោយខ្លួនឯង · scanConfirmedBarcodes() ឲ្យ features/export.ts អានចំនួនប្រាក់' }
-};
+export const ANY_ALLOWED = {};
 
 export function strictOptions(configFile = CONFIG) {
     const read = ts.readConfigFile(configFile, ts.sys.readFile);

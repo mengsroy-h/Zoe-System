@@ -55,7 +55,7 @@ export function sanitizePhoneNumber(phoneStr: string | null | undefined) {
 
 export function normalizeStoredPhone(phoneStr: unknown) {
     if (!phoneStr) return '';
-    return String(phoneStr).split(/[\/,]/).map(normalizeOneStoredPhone).filter(Boolean).join('/');
+    return String(phoneStr).split(/[/,]/).map(normalizeOneStoredPhone).filter(Boolean).join('/');
 }
 
 export function normalizeOneStoredPhone(part: string) {

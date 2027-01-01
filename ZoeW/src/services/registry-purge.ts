@@ -165,7 +165,7 @@ export async function purgeTrashWithRegistry(source: PurgeSource, isCurrent = ()
         }
         const certificate = purgeCertificateOf(receipts);
         const fields = Object.keys(authoritative as DeletedParcelRow).filter(key => key !== 'barcodes');
-        if (!certificate || !fields.length || fields.some(key => !text(key, 768) || /[.#$\[\]\/]/.test(key))) return false;
+        if (!certificate || !fields.length || fields.some(key => !text(key, 768) || /[.#$[\]/]/.test(key))) return false;
         const updates: Record<string, unknown> = {};
         for (const receipt of receipts) {
             updates[TRASH_ROOT + '/' + sourceId + '/barcodes/' + receipt.slot] = null;

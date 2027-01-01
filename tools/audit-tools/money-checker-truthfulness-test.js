@@ -420,9 +420,39 @@ async function shopDayGuards() {
         delete orphan.zoew_scan_history_cod_dod.b;
         check('⛔ revenue-fuzz ៖ ledger ថ្ងៃផ្សេងនៅមានប្រាក់ តែគ្មានកញ្ចប់ ➜ អថេរឃើញ', measure(orphan, '__invariantEveryDay').strayDays.length === 1);
     });
-    check('revenue-fuzz ៖ ការពិនិត្យក្រោយ op នីមួយៗហៅអថេរគ្រប់ថ្ងៃ ហើយឈប់ពេល `strayDays` មាន',
-        /window\.__invariantEveryDay\(k\), seed\._dateKey\)/.test(fuzz) && /if \(inv\.strayDays\.length\) \{ broke = /.test(fuzz)
-        && /if \(inv\.strayMonths\.length\) \{ broke = /.test(fuzz));
+    // ⛔ រត់កូដអានពិតក្រោយ op (មិនមែនតែរកអក្សរ) ៖ អានក្រោយស្ងប់ · មិនស្ងប់ ➜ រាយការណ៍ · លុយខុសនៅខណៈស្ងប់ ➜ អ្នកឃ្លាំមើលចាប់ · កណ្តាលប្រតិបត្តិការ ➜ មិនចោទ (A1111)
+    try {
+        const settle = fuzzNodes.find((n) => n.type === 'VariableDeclarator' && n.id.type === 'ObjectPattern' && n.id.properties.some((p) => p.key.name === 'unsettled'));
+        const call = settle.init.argument, loop = fuzz.slice(settle.end);
+        const readAfter = async (restAt) => {
+            let clock = 0;
+            const window = { __atRest: () => clock >= restAt, __busy: () => ({ cleanup: 1 }), __invariantEveryDay: (day) => ({ day, at: clock }), __watch: { restBroken: 'R' } };
+            return vm.runInNewContext('(' + fuzz.slice(call.arguments[0].start, call.arguments[0].end) + ')',
+                { window, performance: { now: () => clock }, JSON, Promise, setTimeout: (done, ms) => { clock += ms; Promise.resolve().then(done); } })('2026-12-22');
+        };
+        const calm = await readAfter(0), later = await readAfter(300), never = await readAfter(Infinity);
+        check('⛔ revenue-fuzz ៖ ការពិនិត្យក្រោយ op នីមួយៗហៅអថេរគ្រប់ថ្ងៃ តែក្រោយប្រតិបត្តិការចប់ · មិនចប់ ➜ រាយការណ៍ មិនអានលេខពាក់កណ្តាល',
+            calm.inv.day === '2026-12-22' && later.inv.at >= 300 && later.restBroken === 'R' && never.unsettled === '{"cleanup":1}' && !never.inv
+            && fuzz.slice(call.arguments[1].start, call.arguments[1].end) === 'seed._dateKey', JSON.stringify({ calm, later, never }));
+        check('⛔ revenue-fuzz ៖ ឈប់ពេលមិនស្ងប់ · `strayDays` · `strayMonths` · លុយខុសនៅខណៈស្ងប់',
+            ['unsettled', 'inv.strayDays.length', 'inv.strayMonths.length', 'restBroken'].every((when) => loop.includes('if (' + when + ') { broke = ')));
+
+        const assigned = (name) => { const set = fuzzNodes.find((n) => n.type === 'AssignmentExpression' && n.left.type === 'MemberExpression' && n.left.property.name === name); return fuzz.slice(set.start, set.end); };
+        const off = fuzzNodes.find((n) => n.type === 'VariableDeclarator' && n.id.name === 'moneyOff');
+        const good = { expectCod: 5, gotCod: 5, expectDod: 2, gotDod: 2, expectCount: 1, gotCount: 1, strayDays: [], strayMonths: [] };
+        const watch = (inv, busy) => {
+            const world = { window: { __invariantEveryDay: () => inv }, db: {}, setTimeout: () => {}, Object,
+                nativeWriteRecoveryState: () => ({ pending: busy.pending || 0 }), cleanupInFlight: { size: busy.cleanup || 0 }, restoreInFlight: { size: busy.restore || 0 } };
+            vm.runInNewContext('const ' + fuzz.slice(off.start, off.end) + ';' + ['__busy', '__atRest', '__watch', '__watchRest'].map(assigned).join(';') + ";window.__watchRest('2026-12-22')", world);
+            return world.window.__watch;
+        };
+        const wrong = [{ gotCod: 4 }, { gotDod: 1 }, { gotCount: 0 }, { strayDays: [{}] }, { strayMonths: [{}] }].map((part) => ({ ...good, ...part }));
+        check('⛔ revenue-fuzz អ្នកឃ្លាំមើល ៖ COD · DOD · ចំនួន · ថ្ងៃផ្សេង · ខែ ខុសនៅខណៈស្ងប់ ➜ ចាប់បានគ្រប់ប្រភេទ', wrong.every((inv) => watch(inv, {}).restBroken === inv));
+        check('⛔ revenue-fuzz អ្នកឃ្លាំមើល ៖ ខុសកណ្តាលការសរសេរ · ការសម្អាត/ដក · ការស្តារ ➜ រាប់ មិនចោទ · លុយត្រូវ ➜ ស្ងាត់',
+            [{ pending: 1 }, { cleanup: 1 }, { restore: 1 }].every((busy) => { const seen = watch(wrong[4], busy); return seen.midway === 1 && !seen.restBroken; })
+            && watch(good, {}).midway === 0 && !watch(good, {}).restBroken);
+        check('revenue-fuzz អ្នកឃ្លាំមើល ៖ ចាប់ផ្តើមលើទំព័រនីមួយៗ មុន op ទី ១', /window\.__watchRest\(k\), seed\._dateKey\);\s+const r = rng\(/.test(fuzz));
+    } catch (e) { check('revenue-fuzz ការអានក្រោយ op នីមួយៗ', false, e.message); }
 
     // ⛔ op `ztoFinal` ដែល «ឧបករណ៍ផ្សេង» យក Barcode ទៅមុន ➜ គ្មានការសរសេរ ➜ ប្រភេទនោះមិនទាន់បានសាក ត្រូវសាកម្តងទៀត
     try {

@@ -15,7 +15,7 @@ export function scanTransportIntent(ops: unknown): ScanTransportIntent | null {
     if (!Array.isArray(ops) || ![2, 3, 10].includes(ops.length)) return null;
     const entries = new Map<string, ScanTransportOp>();
     for (const op of ops) {
-        if (!op || !Array.isArray(op.p) || !op.p.length || op.p.some((part: unknown) => typeof part !== 'string' || !part || /[.#$\[\]\/]/.test(part))) return null;
+        if (!op || !Array.isArray(op.p) || !op.p.length || op.p.some((part: unknown) => typeof part !== 'string' || !part || /[.#$[\]/]/.test(part))) return null;
         const keys = Object.keys(op).sort().join(',');
         if (op.k === 'set' ? keys !== 'k,p,v' : op.k === 'inc' ? keys !== 'd,k,p' : true) return null;
         const path = op.p.join('/');

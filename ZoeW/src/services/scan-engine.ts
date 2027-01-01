@@ -2,7 +2,7 @@ import { createScratchCanvas } from '../platform/document-io';
 import { scanState, uiState } from '../core/state';
 import { sessionUserActionAllowed } from '../core/session-verification';
 import { elapsedSince } from '../core/elapsed';
-import { getCoverCropRect } from './camera';
+import { getCoverCropRect } from './camera-crop';
 import { NATIVE_SCAN_QR_FORMAT_NAMES, SCAN_FORMAT_NAMES, buildReaderOptions, nativeScanResults, pickScanCode, scanQrReader } from './scan-formats';
 import { elementOf, searchByPhone, triggerScanAction, showToast } from '../core/app-calls';
 
@@ -310,7 +310,7 @@ export function startZxingVideoScan(videoElement: HTMLVideoElement) {
 export function processScannedCode(code: string) {
     if (!sessionUserActionAllowed('scan')) return;
     if (uiState.isModalOpen || uiState.drawerOpen || uiState.notifyDrawerOpen || !code) return;
-    let currentTime = Date.now();
+    const currentTime = Date.now();
     if (code !== scanState.lastScannedCode || elapsedSince(scanState.lastScanTime) > 2500) {
         scanState.lastScannedCode = code;
         scanState.lastScanTime = currentTime;

@@ -83,6 +83,12 @@ ZoeW ប្រើ React + TypeScript ក្នុង `src/**` សម្រាប
 និងរក្សាទុកដូចមុន លើសេណារីយ៉ូចៃដន្យដដែល)។ function ថ្មីមិនលើស ២០០ បន្ទាត់ ហើយ function ចាស់ដែលវែងជាងនេះមានហេតុផលម្តងមួយក្នុង `OLD_LONG` (`structure-ratchet.test.ts`) ៖
 កាយវិការនៅតំបន់ហាម ត្រូវសាកលើទូរស័ព្ទពិត · រោងចក្រ closure នៃ transaction និងការសង្គ្រោះកាន់ state ឯកជនរួមគ្នា ហើយការទាញវាចេញនឹងបើក state នោះឲ្យកូដផ្សេងប៉ះ។
 
+រោងចក្រ closure របស់ Supabase `createSupabaseTransport()` · `createAuth()` · `createSupabaseSdk()` បំបែកដោយមិនបើក state ៖ function កម្រិតម៉ូឌុល (`sbTransport*` · `sbAuth*` · `sbIdTokenResult` · `sbDatabaseOf`)
+ទទួល context ដែលមាន type (`TransportParts` · `AuthCore`) ហើយអាន ឬសរសេរ `let` ក្នុង factory តាម getter/setter តែប៉ុណ្ណោះ (`p.live` · `c.st`)។ តួរបស់វាដដែលគ្រប់ token ក្រោយដកបុព្វបទ `p.` · `c.`។
+
+ESLint ៖ កូដ `src` ទាំងអស់បើកច្បាប់ `recommended` របស់ ESLint និង typescript-eslint។ នៅបិទតែ `no-control-regex` (សោ RTDB បដិសេធតួអក្សរបញ្ជាដោយចេតនា) និង `preserve-caught-error`
+(`cause` អាចនាំទិន្នន័យអតិថិជនទៅ Sentry)។ ឯកសារជាប់សោទុក `no-empty` (`LOCKED_WITH_EMPTY_CATCH`) និង `no-useless-assignment` (`LOCKED_WITH_DEAD_STORE`) ៖ បញ្ជីរួញបាន តែរីកមិនបាន (`lint-strict.test.ts`)។
+
 ### ការបង្គត់ប្រាក់
 
 `src/core/money.ts` ជាកន្លែងតែមួយដែលបង្គត់ជាសេន ៖ `roundMoney()` (ដុល្លារ) · `moneyCents()` (សេនគត់)។ កន្លះសេនបង្គត់ចេញពីសូន្យ តាមអត្ថបទទសភាគ ដូច `round(numeric, 2)` របស់ PostgreSQL ៖

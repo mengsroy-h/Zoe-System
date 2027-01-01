@@ -25,11 +25,11 @@ export function updateDailyScheduleStats(filteredList: ParcelRow[], isSearchScop
         if (barcodes === null || item.pricePending && priceValueUnproven(item)) { projectionUnknown = true; return []; }
         return item.scanPending ? [{ ...item, barcodes, count: barcodes.length }] : [item];
     });
-    let selectedAllPackages = 0;
-    let selectedClosedCount = 0;
-    let selectedPackagesPickedUpCount = 0;
-    let codTotal = 0;
-    let dodTotal = 0;
+    let selectedAllPackages: number;
+    let selectedClosedCount: number;
+    let selectedPackagesPickedUpCount: number;
+    let codTotal: number;
+    let dodTotal: number;
 
     const targetDateKey = getFilterTargetDateKey();
     const statsScoped = !isSearchScoped && (!!targetDateKey || uiState.currentFilterMode === 'all');
@@ -89,12 +89,12 @@ export function updateDailyScheduleStats(filteredList: ParcelRow[], isSearchScop
     codTotal = roundMoney(codTotal);
     dodTotal = roundMoney(dodTotal);
 
-    let combinedTotalDollar = roundMoney(codTotal + dodTotal);
-    let codRiel = Math.round(codTotal * dataState.exchangeRateRiel);
-    let dodRiel = Math.round(dodTotal * dataState.exchangeRateRiel);
-    let totalRiel = Math.round(combinedTotalDollar * dataState.exchangeRateRiel);
+    const combinedTotalDollar = roundMoney(codTotal + dodTotal);
+    const codRiel = Math.round(codTotal * dataState.exchangeRateRiel);
+    const dodRiel = Math.round(dodTotal * dataState.exchangeRateRiel);
+    const totalRiel = Math.round(combinedTotalDollar * dataState.exchangeRateRiel);
 
-    let filteredRemainingCount = filteredList.reduce((sum, item) => {
+    const filteredRemainingCount = filteredList.reduce((sum, item) => {
         if (item.barcodes && Array.isArray(item.barcodes)) {
             return sum + item.barcodes.filter(b => !b.isClosed).length;
         }
@@ -120,7 +120,7 @@ export function updateDailyScheduleStats(filteredList: ParcelRow[], isSearchScop
 
 export function submitManualBarcode() {
     if (uiState.isModalOpen) return;
-    let scannedCode = fieldValue('hwScannerInput').trim();
+    const scannedCode = fieldValue('hwScannerInput').trim();
     if (scannedCode) {
         setFieldValue('hwScannerInput', '');
         triggerScanAction(scannedCode);

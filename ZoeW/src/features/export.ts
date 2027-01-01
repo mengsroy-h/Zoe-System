@@ -127,7 +127,7 @@ export function getCurrentFilterLabel() {
 
 export function getExportFilenameBase() {
     const label = (uiState.currentFilterMode === 'custom' ? uiState.customFilterDate : uiState.currentFilterMode) || 'data';
-    return `ZoeW_${label}_${getFormattedDate()}`.replace(/[^a-zA-Z0-9_\-]/g, '');
+    return `ZoeW_${label}_${getFormattedDate()}`.replace(/[^a-zA-Z0-9_-]/g, '');
 }
 
 export function buildExportRows() {

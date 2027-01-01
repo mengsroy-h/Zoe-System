@@ -265,7 +265,7 @@ function getZoneDateKey(ms, dayOffset) {
 
 function canonicalBarcodeRegistryKey(code) {
         const normalized = String(code || '').trim().toUpperCase();
-        return normalized.replace(/[%.#$\[\]\/\x00-\x1F\x7F]/g, (character) => '%' + character.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0'));
+        return normalized.replace(/[%.#$[\]/\x00-\x1F\x7F]/g, (character) => '%' + character.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0'));
     }
 
 function scanProtocolText(value, maximum) {
@@ -286,14 +286,14 @@ function isRecord(value) {
     }
 
 function scanOperationValid(value) {
-        if (!value || typeof value !== 'object' || Array.isArray(value) || value.v !== 2
-            || !/^scan_[a-f0-9]{32}$/.test(value.id) || !scanProtocolText(value.actorUid, 2048)
+        if (!isRecord(value) || value.v !== 2
+            || typeof value.id !== 'string' || !/^scan_[a-f0-9]{32}$/.test(value.id) || !scanProtocolText(value.actorUid, 2048)
             || !scanProtocolText(value.scope, 2048) || !scanProtocolText(value.code, 256)
             || !scanProtocolText(value.registryKey, 768) || value.registryKey !== canonicalBarcodeRegistryKey(value.code) || !scanProtocolInteger(value.birth, 1)
-            || !/^\d{4}-\d{2}-\d{2}$/.test(value.scanDate) || value.month !== value.scanDate.slice(0, 7)
+            || typeof value.scanDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value.scanDate) || value.month !== value.scanDate.slice(0, 7)
             || !scanProtocolMoney(value.cod) || !scanProtocolMoney(value.dod) || value.count !== 1
             || value.monthToken !== 'op_m' + value.id.slice(5)
-            || !['admitted', 'prepared', 'committed', 'cancelled'].includes(value.phase)) return false;
+            || typeof value.phase !== 'string' || !['admitted', 'prepared', 'committed', 'cancelled'].includes(value.phase)) return false;
         const fields = ['v', 'id', 'actorUid', 'scope', 'code', 'registryKey', 'birth', 'scanDate', 'month', 'cod', 'dod', 'count', 'monthToken', 'phase'];
         if (['targetId', 'payloadHash', 'phone', 'locker', 'closedAt'].some(key => value[key] !== undefined) || value.phase === 'prepared' || value.phase === 'committed') {
             if (!scanProtocolText(value.targetId, 128) || !/^[a-zA-Z0-9_-]+$/.test(value.targetId)

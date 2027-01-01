@@ -90,7 +90,7 @@ export function flushPendingHistoryPatches() {
             else pendingHistoryPatches.set(itemId, entry);
         };
         if (rowOperationActive(target)) { holdBusyPatch(); done(); return; }
-        let started: Promise<HistoryPatchResult> | null = null;
+        let started: Promise<HistoryPatchResult> | null;
         try {
             started = patchHistoryItemFields(target, entry.fields, entry.previousFields, null,
                 { retryOnDisconnect: attempts < HISTORY_PATCH_RETRY_MAX, queuedSuccessToast: entry.successToast, preserveQueuedFields: true, onRowBusy: holdBusyPatch });

@@ -32,7 +32,7 @@ const SRC = APP + '/src/';
 const MAX_LINES = 200;
 const RELEASE_LINES = 150;
 const UPPER_LAYER = /^(app|features|ui)\//;
-const START = { domain: { files: 0, imports: 0, names: 0 }, services: { files: 1, imports: 3, names: 5 }, functions: 13 };
+const START = { domain: { files: 0, imports: 0, names: 0 }, services: { files: 1, imports: 3, names: 5 }, functions: 8 };
 
 type Allowed = Record<string, { names: string[]; why: string }>;
 
@@ -58,7 +58,7 @@ const CORE_TYPES: Record<string, string[]> = {
     'core/state.ts': ['domain/parcel.ts', 'domain/phone-match.ts', 'domain/statistics.ts', 'features/customer-table-rows.ts', 'services/backend-types.ts', 'ui/view-types.ts'],
     'core/view-state.ts': ['ui/view-types.ts']
 };
-const LOOPS = [5, 4, 4, 4, 3, 2, 2, 2, 2, 2];
+const LOOPS = [5, 4, 4, 4, 2, 2, 2, 2, 2];
 
 const CASTS: Record<string, number> = { app: 64, core: 19, domain: 52, features: 227, platform: 13, services: 214, sw: 3, ui: 3 };
 
@@ -72,10 +72,7 @@ const OLD_LONG: Record<string, string> = {
     'services/supabase-transaction.ts › runTransaction': 'transaction របស់ Supabase',
     'services/supabase-transaction.ts › runTransaction › run': 'ខាងក្នុង ៖ តួរបស់ transaction',
     'services/supabase-write-recovery.ts › recoverWrites': 'សង្គ្រោះការសរសេររបស់ Supabase',
-    'services/supabase-write-recovery.ts › recoverWrites › running': 'ខាងក្នុង ៖ ជុំសង្គ្រោះមួយ',
-    'services/supabase-sdk.ts › createAuth': 'closure នៃការចូលគណនី Supabase',
-    'services/supabase-sdk.ts › createSupabaseSdk': 'closure នៃ SDK Supabase',
-    'services/supabase-transport.ts › createSupabaseTransport': 'closure នៃ HTTP និង realtime Supabase'
+    'services/supabase-write-recovery.ts › recoverWrites › running': 'ខាងក្នុង ៖ ជុំសង្គ្រោះមួយ'
 };
 
 type Tree = Map<string, string>;

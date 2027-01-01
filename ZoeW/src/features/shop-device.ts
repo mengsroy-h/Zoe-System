@@ -128,7 +128,7 @@ export async function setShopDeviceLabel(closer: string, value: unknown): Promis
     if (Array.from(label).length > SHOP_DEVICE_LABEL_MAX) return 'invalid';
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return 'offline';
     const tenant = shopTenantOf(sdk, account);
-    let saved = false;
+    let saved: boolean;
     try {
         saved = await (sdk as LabelSdk).setShopDeviceLabel(account as BackendAuth, closer, label);
     } catch {

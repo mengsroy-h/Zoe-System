@@ -1,6 +1,6 @@
 import { canonicalBarcodeRegistryKey } from './barcode-key';
 import { TRASH_CONSUMPTIONS_ROOT, purgeCertificateOf, trashConsumptionSame, type TrashConsumption } from './trash-generation';
-import { fieldsOf } from '../core/check';
+import { fieldsOf, isRecord } from '../core/check';
 
 export const REGISTRY_RELEASES_ROOT = 'zoew_registry_releases';
 export const REGISTRY_PURGE_MAX_WRITES = 500;
@@ -20,11 +20,12 @@ const FIELDS: Array<keyof RegistryPurgeReceipt> = ['v', 'id', 'kind', 'actorUid'
 const text = (value: unknown, maximum: number): value is string => typeof value === 'string' && value.length > 0 && value.length <= maximum;
 const integer = (value: unknown, minimum = 0): value is number => Number.isSafeInteger(value) && value >= minimum && value <= 9007199254740990;
 
-export function registryPurgeReceiptValid(value: any): value is RegistryPurgeReceipt {
-    const fields = value?.v === 2 ? [...FIELDS, 'generation'] : FIELDS;
-    return !!value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length === fields.length
+export function registryPurgeReceiptValid(value: unknown): value is RegistryPurgeReceipt {
+    if (!isRecord(value)) return false;
+    const fields = value.v === 2 ? [...FIELDS, 'generation'] : FIELDS;
+    return Object.keys(value).length === fields.length
         && fields.every(key => Object.prototype.hasOwnProperty.call(value, key)) && (value.v === 1 || value.v === 2 && integer(value.generation))
-        && (value.kind === 'scan' ? /^scan_[a-f0-9]{32}$/.test(value.id) && integer(value.birth, 1)
+        && typeof value.id === 'string' && (value.kind === 'scan' ? /^scan_[a-f0-9]{32}$/.test(value.id) && integer(value.birth, 1)
             : value.kind === 'legacy' && /^release_[a-f0-9]{32}$/.test(value.id) && integer(value.birth) && value.actorUid === value.releasedBy)
         && text(value.actorUid, 2048) && text(value.releasedBy, 2048) && text(value.scope, 2048)
         && text(value.code, 256) && text(value.registryKey, 768) && value.registryKey === canonicalBarcodeRegistryKey(value.code)
@@ -42,7 +43,7 @@ function parseRegistryPurgeIntent(ops: unknown): RegistryPurgeIntent | null {
     const entries = new Map<string, unknown>();
     for (const op of ops) {
         if (!op || typeof op !== 'object' || Array.isArray(op) || Object.keys(op).sort().join(',') !== 'k,p,v' || op.k !== 'set'
-            || !Array.isArray(op.p) || !op.p.length || op.p.some((part: unknown) => typeof part !== 'string' || !part || /[.#$\[\]\/]/.test(part))) return null;
+            || !Array.isArray(op.p) || !op.p.length || op.p.some((part: unknown) => typeof part !== 'string' || !part || /[.#$[\]/]/.test(part))) return null;
         const path = op.p.join('/');
         if (entries.has(path)) return null;
         entries.set(path, op.v);

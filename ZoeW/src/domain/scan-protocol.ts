@@ -60,15 +60,15 @@ export function scanLedgerIncrementSafe(value: number, delta: number) {
     return next <= SCAN_LEDGER_MAX_MONEY && scanStoredMoney(next) && scanProtocolInteger(wanted) && moneyCents(next) === wanted;
 }
 
-export function scanOperationValid(value: any): value is ScanOperation {
-    if (!value || typeof value !== 'object' || Array.isArray(value) || value.v !== 2
-        || !/^scan_[a-f0-9]{32}$/.test(value.id) || !scanProtocolText(value.actorUid, 2048)
+export function scanOperationValid(value: unknown): value is ScanOperation {
+    if (!isRecord(value) || value.v !== 2
+        || typeof value.id !== 'string' || !/^scan_[a-f0-9]{32}$/.test(value.id) || !scanProtocolText(value.actorUid, 2048)
         || !scanProtocolText(value.scope, 2048) || !scanProtocolText(value.code, 256)
         || !scanProtocolText(value.registryKey, 768) || value.registryKey !== canonicalBarcodeRegistryKey(value.code) || !scanProtocolInteger(value.birth, 1)
-        || !/^\d{4}-\d{2}-\d{2}$/.test(value.scanDate) || value.month !== value.scanDate.slice(0, 7)
+        || typeof value.scanDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value.scanDate) || value.month !== value.scanDate.slice(0, 7)
         || !scanProtocolMoney(value.cod) || !scanProtocolMoney(value.dod) || value.count !== 1
         || value.monthToken !== 'op_m' + value.id.slice(5)
-        || !['admitted', 'prepared', 'committed', 'cancelled'].includes(value.phase)) return false;
+        || typeof value.phase !== 'string' || !['admitted', 'prepared', 'committed', 'cancelled'].includes(value.phase)) return false;
     const fields = ['v', 'id', 'actorUid', 'scope', 'code', 'registryKey', 'birth', 'scanDate', 'month', 'cod', 'dod', 'count', 'monthToken', 'phase'];
     if (['targetId', 'payloadHash', 'phone', 'locker', 'closedAt'].some(key => value[key] !== undefined) || value.phase === 'prepared' || value.phase === 'committed') {
         if (!scanProtocolText(value.targetId, 128) || !/^[a-zA-Z0-9_-]+$/.test(value.targetId)
@@ -109,7 +109,7 @@ export function scanPendingSlot(row: ParcelRow | null | undefined): string | nul
     return barcode?.code === marker.code && barcode?.createdAt === marker.birth && barcode?.scanIntent === marker.intent ? marker.slot : null;
 }
 
-export function scanConfirmedBarcodes(row: ParcelRow | null | undefined): any[] | null {
+export function scanConfirmedBarcodes(row: ParcelRow | null | undefined): ParcelBarcode[] | null {
     const slot = scanPendingSlot(row);
     if (slot === null) return null;
     return Object.entries(row?.barcodes || {}).filter(([key]) => key !== slot).map(([, barcode]) => barcode);

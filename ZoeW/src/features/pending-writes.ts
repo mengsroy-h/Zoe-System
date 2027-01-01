@@ -91,7 +91,7 @@ export async function resolveScanEvidence() {
         showToast('⚠️ មិនទាន់ភ្ជាប់ហាង — មិនអាច' + SCAN_EVIDENCE_EXIT_LABEL + 'បានទេ');
         return false;
     }
-    let count = 0;
+    let count: number;
     try { count = retainedPendingScans().length; } catch (e) { count = 1; }
     if (!count) {
         showToast('ℹ️ គ្មានភស្តុតាងស្កេនរង់ចាំទេ');

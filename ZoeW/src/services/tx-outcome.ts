@@ -78,7 +78,7 @@ export function txSameValue(a: unknown, b: unknown) {
 }
 
 export function txRestUrl(ref: { toString(): string } | null | undefined) {
-    let raw = '';
+    let raw: string;
     try {
         raw = ref && typeof ref.toString === 'function' ? String(ref.toString()) : '';
     } catch (e) {
@@ -164,7 +164,7 @@ export async function txResolveOutcome(restUrl: string, sentValue: unknown, prio
             continue;
         }
         if (!current()) break;
-        let witnessed = null;
+        let witnessed;
         try {
             witnessed = typeof witness === 'function' ? witness(server, priorValue) : null;
         } catch (e) {

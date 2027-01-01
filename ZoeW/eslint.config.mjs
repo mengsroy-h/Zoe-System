@@ -12,6 +12,11 @@ const LOCKED_WITH_EMPTY_CATCH = [
     'ZoeW/src/features/zto-palm-pull.ts', 'ZoeW/src/features/zto-palm-session.ts',
     'ZoeW/src/services/zto-shop-sweep.ts', 'ZoeW/src/services/zto-sweep-lane.ts'
 ];
+const LOCKED_WITH_DEAD_STORE = [
+    'ZoeW/src/features/zto-import-rows.ts', 'ZoeW/src/features/zto-list-fetch.ts', 'ZoeW/src/features/zto-list-sync.ts',
+    'ZoeW/src/features/zto-palm-pull.ts', 'ZoeW/src/features/zto-palm-session.ts', 'ZoeW/src/features/zto-signed-sweep.ts',
+    'ZoeW/src/services/lookup-request.ts'
+];
 const EMPTY_HANDLER = ':matches(ArrowFunctionExpression, FunctionExpression)[body.type="BlockStatement"][body.body.length=0]';
 const QUIET_ONLY = 'use quietly(zone) from src/core/quiet.ts: an empty rejection handler hides the failure';
 
@@ -26,10 +31,15 @@ export default tseslint.config(
         plugins: { 'react-hooks': reactHooks },
         rules: {
             ...reactHooks.configs.recommended.rules,
-            '@typescript-eslint/no-explicit-any': 'off',
-            '@typescript-eslint/no-unused-vars': ['warn', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
+            '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_', caughtErrors: 'none' }],
             'no-empty': ['error', { allowEmptyCatch: true }]
         }
+    },
+
+    {
+        basePath: REPO,
+        files: ['tools/audit-tools/zoew/tests/**/*.{ts,tsx}'],
+        rules: { '@typescript-eslint/no-explicit-any': 'off' }
     },
 
     {
@@ -38,19 +48,10 @@ export default tseslint.config(
         extends: [js.configs.recommended, ...tseslint.configs.recommended],
         languageOptions: { ecmaVersion: 2023, globals: { ...globals.browser, ZoeErrors: 'readonly', ZoeLicense: 'readonly', XLSX: 'readonly', ZXingWASM: 'readonly', Sentry: 'readonly', BarcodeDetector: 'readonly' } },
         rules: {
-            '@typescript-eslint/no-explicit-any': 'off',
-            '@typescript-eslint/no-unused-vars': 'off',
-            '@typescript-eslint/no-empty-object-type': 'off',
-            '@typescript-eslint/no-unsafe-function-type': 'off',
+            '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_', caughtErrors: 'none', ignoreRestSiblings: true }],
+            'prefer-const': ['error', { ignoreReadBeforeAssign: true }],
             'no-empty': 'off',
-            'no-cond-assign': 'off',
             'no-control-regex': 'off',
-            'no-useless-escape': 'off',
-            'prefer-const': 'off',
-            'no-var': 'off',
-            'prefer-spread': 'off',
-            'prefer-rest-params': 'off',
-            'no-useless-assignment': 'off',
             'preserve-caught-error': 'off',
             'no-redeclare': 'error',
             'no-dupe-keys': 'error',
@@ -69,8 +70,7 @@ export default tseslint.config(
     {
         basePath: REPO,
         files: ['ZoeW/src/app/behaviors/**/*.ts'],
-        languageOptions: { globals: { ZoeLicense: 'readonly' } },
-        rules: { 'prefer-const': 'off', '@typescript-eslint/no-unused-vars': 'off' }
+        languageOptions: { globals: { ZoeLicense: 'readonly' } }
     },
 
     {
@@ -78,7 +78,7 @@ export default tseslint.config(
         files: ['ZoeW/src/sw/**/*.ts'],
         extends: [js.configs.recommended, ...tseslint.configs.recommended],
         languageOptions: { ecmaVersion: 2023, globals: globals.serviceworker },
-        rules: { '@typescript-eslint/no-explicit-any': 'off', '@typescript-eslint/no-unused-vars': 'off' }
+        rules: { '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_', caughtErrors: 'none' }] }
     },
 
     {
@@ -98,6 +98,12 @@ export default tseslint.config(
         basePath: REPO,
         files: LOCKED_WITH_EMPTY_CATCH,
         rules: { 'no-empty': 'off' }
+    },
+
+    {
+        basePath: REPO,
+        files: LOCKED_WITH_DEAD_STORE,
+        rules: { 'no-useless-assignment': 'off' }
     },
 
     {

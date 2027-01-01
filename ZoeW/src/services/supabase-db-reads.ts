@@ -65,7 +65,7 @@ export function attachDbReads(db: SupabaseDatabase, live: LiveState, transport: 
         for (const d of docs) {
             if (typeof d.s === 'number' && d.s > 0) putAnsweredDoc(d);
         }
-        let node: SbNode = null;
+        let node: SbNode;
         if (path.length === 1) {
             const out = Object.create(null);
             for (const d of docs) if (d.v !== null && d.v !== undefined) out[d.k] = d.v;

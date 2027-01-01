@@ -281,7 +281,7 @@ function createAuth(app: SupabaseApp, env: SupabaseEnv): WiredAuth {
         const session = lostWhileRestoring ? null : restored;
         setUser(session);
         if (session) {
-            let cached: ReturnType<typeof transport.readAccount> = null;
+            let cached: ReturnType<typeof transport.readAccount>;
             try { cached = transport.readAccount(); } catch (e) { cached = null; }
             if (cached && cached.uid === session.user.id && cached.row && cached.row.tenant_id) applyAccount(cached.row, false);
         }
@@ -398,7 +398,7 @@ export function createSupabaseSdk(makeTransport: (config: BackendConfig) => Supa
             const current = () => !!app && !!auth && apps.includes(app) && app._auth === auth && auth.currentUser === user;
             if (!current()) throw new Error(SB_SESSION_ENDED_TEXT);
             let token = '';
-            let claimsToken = '';
+            let claimsToken: string;
             try {
                 token = await user.getIdToken();
                 claimsToken = token;

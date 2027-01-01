@@ -180,7 +180,7 @@ export function sbFetchWithCeiling(fetchImpl: FetchLike, input: RequestInfo | UR
 export function sbRefreshRefusalIsFinal(status: number, text: string) {
     if (status === 401) return true;
     if (status < 400 || status >= 500 || SB_REFRESH_PASSING_STATUSES.indexOf(status) !== -1) return false;
-    let body: Partial<Record<'error_code' | 'code' | 'error' | 'msg', unknown>> | null = null;
+    let body: Partial<Record<'error_code' | 'code' | 'error' | 'msg', unknown>> | null;
     try { body = JSON.parse(text); } catch (e) { body = null; }
     return !!body && [body.error_code, body.code, body.error, body.msg].some((mark) => typeof mark === 'string' && !!mark);
 }
@@ -213,7 +213,7 @@ export function sbFrontDoorFailure(status: number, code: string) {
 }
 
 export function rpcErrorFrom(status: number, text: string) {
-    let body: Partial<Record<'code' | 'message' | 'details', unknown>> | null = null;
+    let body: Partial<Record<'code' | 'message' | 'details', unknown>> | null;
     try { body = JSON.parse(text); } catch (e) { body = null; }
     const code = body && typeof body.code === 'string' ? body.code : '';
     const message = body && typeof body.message === 'string' ? body.message : ('HTTP ' + status);
@@ -278,7 +278,7 @@ export function createSupabaseTransport(config: BackendConfig, deps?: TransportD
     const onStorage = (e: StorageEvent) => {
         if (!e || !boundUid || boundEnded || (e.key !== SB_AUTH_STORAGE_KEY && e.key !== null)) return;
         if (e.storageArea && localArea && e.storageArea !== localArea) return;
-        let next: StoredSession | null = null;
+        let next: StoredSession | null;
         try { next = e.key === null ? null : JSON.parse(e.newValue || 'null'); } catch (err) { next = null; }
         if (!isForeign(next)) return;
         noteForeignSession(toSession(next));
@@ -513,7 +513,7 @@ export function createSupabaseTransport(config: BackendConfig, deps?: TransportD
             }, 20000).catch(() => null);
             if (!res) return { status: 0, body: { ok: false, code: 'account-outcome-unknown' } };
             if (res.status === 429) return { status: res.status, body: { ok: false, code: 'rate-limited' } };
-            let parsed: { ok?: unknown; code?: unknown } | null = null;
+            let parsed: { ok?: unknown; code?: unknown } | null;
             try { parsed = JSON.parse(res.text); } catch (e) { parsed = null; }
             const matchesContract = parsed && parsed.ok === res.ok && typeof parsed.code === 'string' && parsed.code.length > 0;
             const unreadableCode = res.ok || res.status >= 500 ? 'account-outcome-unknown' : 'bad-response';

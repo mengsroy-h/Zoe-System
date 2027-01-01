@@ -41,7 +41,7 @@ export function createLocalWriteJournal<Row extends WriteJournalBase = WriteJour
             for (let i = 0; i < target.length; i++) {
                 const name = target.key(i);
                 if (!name || !name.startsWith(prefix)) continue;
-                let row = null;
+                let row;
                 try { row = JSON.parse(target.getItem(name) || 'null'); } catch (e) { row = null; }
                 if (!row || row.v !== 1 || row.scope !== scope || row.topic !== topic || !/^[A-Za-z0-9_-]{16,64}$/.test(row.opId)
                     || !Array.isArray(row.ops) || !row.ops.length || !Number.isFinite(row.sentAfter) || row.sentAfter < 0) continue;

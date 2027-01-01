@@ -173,7 +173,7 @@ export function probeDatabaseLiveness(reason?: string): Promise<boolean | null> 
     const probe: Promise<boolean | null> = new Promise<boolean | null>((resolve) => {
         const timer = setTimeout(() => resolve(documentIsHidden() || dbLivenessWaitOverdue(startedAt) ? null : false), DB_LIVENESS_PROBE_TIMEOUT_MS);
         const answered = (alive: boolean | null) => { clearTimeout(timer); resolve(alive); };
-        let started: Promise<unknown> | null = null;
+        let started: Promise<unknown> | null;
         try { started = probeSdk.get(probeSdk.ref(probeDb, DB_LIVENESS_PROBE_PATH)); } catch (e) { answered(null); return; }
         Promise.resolve(started).then(() => answered(true), (error: CaughtFailure) => answered(
             /^(?:database\/)?permission_denied$/i.test(String(error && (error.code || error.message) || '')) ? true : null

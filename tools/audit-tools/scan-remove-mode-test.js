@@ -73,7 +73,7 @@ if (REACT_BUNDLE) {
         !/scanRemove(?:Barcode|Phone|Locker|Cod|Dod)Text[^\n]{0,100}innerHTML/.test(app));
 }
 ok('ការរំលង native confirm ត្រូវចងនឹង in-flight item និង barcode ដូចគ្នា',
-    /arguments\[2\]\s*===\s*'scan-confirmed'/.test(app) &&
+    /function removeSingleBarcode\(itemId, barcodeCode, (\w+)\) \{\s*const confirmedByScan = \1\s*===\s*'scan-confirmed'/.test(app) &&
     /scanRemoveInFlight\.itemId\s*===\s*itemId/.test(app) &&
     /scanRemoveInFlight\.barcodeCode\s*===\s*barcodeCode/.test(app));
 ok('មានសោទប់ confirm/scan ស្ទួន និងផ្លូវ late commit ដោះសោ',

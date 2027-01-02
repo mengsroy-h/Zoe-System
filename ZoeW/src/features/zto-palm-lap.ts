@@ -155,8 +155,9 @@ function settleZtoPalmRipe(completeServerAt: number, asked: ZtoStatusEntry[], fa
     const waits = settleZtoPalmWaits(ripe);
     for (const key of [...ztoPalmProofs.keys()]) if (!ripe.has(key)) ztoPalmProofs.delete(key);
     const unproven = new Set(ztoPalmRipeUnproven(ripe).map((entry) => entry.key));
+    const left = asked.filter((entry) => unproven.has(entry.key)).length;
     if (!unproven.size) ztoPalmRipe.tries = 0;
-    else if (asked.length) ztoPalmRipe.tries = failed || asked.some((entry) => unproven.has(entry.key)) ? ztoPalmRipe.tries + 1 : 0;
+    else if (asked.length) ztoPalmRipe.tries = failed || left === asked.length ? ztoPalmRipe.tries + 1 : Math.min(1, left);
     const unheard = [...unproven].some((key) => elapsedSince(ztoPalmWaitOf(key)?.at) > ZTO_SIGNED_FRESH_MS);
     if (!completeServerAt || unheard) return settleZtoSignedRead(0);
     const reads = [...ztoPalmProofs.values(), ...waits];

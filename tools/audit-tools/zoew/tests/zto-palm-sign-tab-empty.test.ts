@@ -287,6 +287,26 @@ describe.each(['firebase', 'supabase'] as Backend[])('%s · palm · tab Sign ទ
         expect(money()).toEqual(counted(6));
     }, LONG);
 
+    it('លុយ ៖ ZTO យឺត (អានបាន 8 ក្នុង 30 កញ្ចប់) ហើយកញ្ចប់ 130 គ្រប់ 7 ថ្ងៃព្រមគ្នា ➜ App សួរបន្តរហូតអានគ្រប់កញ្ចប់ក្នុង 12 នាទី មុនពេលរង់ចាំផុត', async () => {
+        await start(130);
+        phones[0].kill();
+        lab.now += 7 * DAY - 20 * MINUTE;
+        const signs = [5, 66, 129, 130], read = new Set<string>();
+        for (const n of signs) zto.scan(code(n), 'sign');
+        lab.now += HOUR;
+        answers(/tracks=/, (text) => {
+            const body = JSON.parse(text), evidence = body.evidence.slice(0, 8);
+            evidence.forEach((one: any) => read.add(one.barcode));
+            return JSON.stringify({ ...body, evidence, unverified: body.evidence.slice(8).map((one: any) => one.barcode), unverifiedReasons: ['palm:budget'] });
+        });
+        refuse(/status=1/, () => false);
+        await reopen();
+        await use(12);
+        expect(read.size).toBe(130);
+        expect(closed()).toEqual(signs.map(code));
+        expect(money()).toEqual(counted(126));
+    }, LONG);
+
     it('ZTO មិនស្គាល់កញ្ចប់ (អីវ៉ាន់ក្នុងស្រុក/បញ្ចូលដោយដៃ) ➜ មិនធ្វើឲ្យកញ្ចប់ផ្សេងជាប់ · ចេញតាម 7 ថ្ងៃដដែល', async () => {
         await start(6, (n) => n !== 5);
         phones[0].kill();

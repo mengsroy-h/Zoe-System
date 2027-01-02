@@ -165,7 +165,7 @@ paths:
 - A batch without an answer and each barcode the Function left unread (slow ZTO) go back as a retry (`ztoPalmLapLeft` value `true`) and wait `ZTO_PALM_LAP_RETRY_MS`,
   doubling up to the lap; barcodes not yet asked in this lap never wait for them, and the next lap asks retries first ⛔ never the same tail cut every lap, never a
   whole lap again because of one of them. As many failed batches as `ZTO_PALM_LAP_CONCURRENCY` end the round; a ripe barcode without an answer is asked again on
-  the same doubling wait ⛔ never on every round. Only a code of the Palm shape enters the lap ⛔ a short local code would block 🔄.
+  the same doubling wait, which starts over whenever a round proved some of those it asked ⛔ never on every round. Only a code of the Palm shape enters the lap ⛔ a short local code would block 🔄.
 - Guards: `tools/audit-tools/zoew/tests/zto-palm-return-batch.test.ts` · `tools/audit-tools/zoew/tests/zto-palm-sign-tab-empty.test.ts`.
 
 ## ZTO Lookup

@@ -32,7 +32,7 @@ const LOCK: Record<string, string> = {
     'src/features/zto-import-preview.ts': 'f032a3d6ff5828f279e4b7adfaf01b1a11b7127a485a1b4609a594426e9953c9',
     'src/features/zto-import-text.ts': '588acbcb86106e7bae6d45d56ce427d494333e89fe01315b38379e627d901182',
     'src/features/zto-palm-pull.ts': 'a83b156829ce22270e10436747f8d35e25dc215a1082642ceb5137e8ac891d01',
-    'src/features/zto-palm-lap.ts': 'e65630636fb70bdf6cc1719d6b88428137c21d18ee50bbca7cd3c0641a812275',
+    'src/features/zto-palm-lap.ts': '3a12ff1d497c86366bf5eb2a4c91c475af966da0a30afafbfd7947887471be1a',
     'src/features/zto-palm-waits.ts': '2800e9192dee79c7ad71cc8f33ff2030b9069dddf053e7114c30b888e34b6bf9',
     'src/features/zto-signed-hold.ts': '604ba73b178c4dacc42ab640ea80522c2ecd64fa279f86e9331c7b3ea506b84e',
     'src/features/zto-status-queue.ts': '0448e46db5f6371dff4da28ad4900f156c45eaba42539e15fcb4c45df45b4570',

@@ -84,7 +84,8 @@ function planZtoPalmLap(entries: ZtoStatusEntry[], ripe: ZtoStatusEntry[], force
 }
 
 function ztoPalmSignStanding(entry: ZtoStatusEntry, found: ZtoPalmEvidence | undefined) {
-    if (!found || found.ztoClosed !== true) return 'unsigned';
+    if (!found || found.ztoClosed === false) return 'unsigned';
+    if (found.ztoClosed !== true) return Array.isArray(found.arrivals) && found.arrivals.length ? 'undecided' : 'unsigned';
     const at = ztoSignedTimeMillis(found.signedAt, serverClockIsTrustworthy() ? getServerNow() : Infinity);
     return entry.open || at >= (Number(entry.since) || 0) ? 'signed' : 'undecided';
 }

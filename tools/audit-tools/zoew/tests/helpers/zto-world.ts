@@ -43,6 +43,8 @@ export class ZtoWorld {
     signTabEmpty = false;
     /** ZTO ទទួល Sign ហើយ តែបង្ហាញក្នុងបញ្ជី និង track ក្រោយពេលនេះ (ms) ➜ App និង Function មិនអាចពឹងលើ «ZTO មិនទាន់ Sign» ដើម្បីផ្ញើម្តងទៀត។ */
     signLag = 0;
+    /** ZTO ឆ្លើយមិនស៊ីគ្នាលើកញ្ចប់ទាំងនេះ ៖ `flag` = សញ្ញា Sign មុនផ្លូវដឹក · `track` = ផ្លូវដឹកមុនសញ្ញា Sign · `time` = ម៉ោងអានមិនបាន។ */
+    readonly unsure = new Map<string, 'flag' | 'track' | 'time'>();
     asked: Record<string, number> = {};
     /** ពិបត្តិពេលទូរស័ព្ទមួយហៅ Function លើកទី `call` (មុន ឬក្រោយ ZTO ទទួល)។ */
     webFaults: WebFault[] = [];
@@ -196,9 +198,9 @@ export class ZtoWorld {
             return reply({ status: true, statusCode: 'SYS000', result: this.page(rows, body, (row) => ({ billCode: row.code, billStatus: '5', consigneeMobile: row.parcel.phone, cod: String(row.parcel.cod), dod: String(row.parcel.dod) }), 'list') });
         }
         if (at === '/zto/locus/v1/queryTrackInfo') {
-            const code = String(body.mailNos), parcel = this.parcels.get(code), seen = parcel?.scans.filter((scan) => this.shown(scan)) || [];
-            return reply({ status: true, statusCode: 'SYS000', result: seen.length ? [{ mail: { mailNo: code, isSign: this.signedAt(code) ? 1 : 0 },
-                tracks: seen.map((scan) => ({ mailNo: code, action: TRACK_CODE[scan.kind], siteCode: scan.site, siteName: 'សាខាសាកល្បង', time: stampOf(scan.at), ...(scan.kind === 'misplaced' ? { problemReason: 'ទីតាំងមិនត្រឹមត្រូវ' } : {}) })) }] : [] });
+            const code = String(body.mailNos), parcel = this.parcels.get(code), seen = parcel?.scans.filter((scan) => this.shown(scan)) || [], unsure = this.unsure.get(code);
+            return reply({ status: true, statusCode: 'SYS000', result: seen.length ? [{ mail: { mailNo: code, isSign: (unsure && unsure !== 'time' ? unsure === 'flag' : this.signedAt(code)) ? 1 : 0 },
+                tracks: seen.filter((scan) => unsure !== 'flag' || scan.kind !== 'sign').map((scan) => ({ mailNo: code, action: TRACK_CODE[scan.kind], siteCode: scan.site, siteName: 'សាខាសាកល្បង', time: unsure === 'time' ? 'ម៉ោងចម្លែក' : stampOf(scan.at), ...(scan.kind === 'misplaced' ? { problemReason: 'ទីតាំងមិនត្រឹមត្រូវ' } : {}) })) }] : [] });
         }
         const signed = this.signCall(at, body, init);
         if (signed) return signed;

@@ -22,6 +22,7 @@ export type ZtoPalmEvidence = { from?: unknown; arrivals?: unknown; ztoClosed?: 
 type ZtoPalmPull = ZtoListPull & { unverified: string[]; failedPages: number[]; candidates: number };
 export const ZTO_PALM_LIST_MAX_PAGES = 1000;
 export const ZTO_PALM_LIST_TABS = ['3', '5'];
+const ZTO_PALM_NO_TRACK_REASONS = ['palm:track-empty', 'palm:track-result'];
 export const ZTO_PALM_LIST_CONCURRENCY = 8;
 export const ZTO_PALM_LIST_PAGE_TRIES_MAX = 3;
 export const ZTO_PALM_TRACK_BATCH = 30;
@@ -186,7 +187,7 @@ export async function readZtoPalmTracks(cfg: LookupConfig, batch: string[]) {
     const body = await fetchZtoListPage(cfg, getZoneDateKey(now, -ZTO_SIGNED_SWEEP_MAX_DAYS), getZoneDateKey(now, 0), 1, undefined, { tracks: batch });
     absorbZtoPalmEvidence(found, body, batch);
     const reasons = body && Array.isArray(body.unverifiedReasons) ? body.unverifiedReasons.map(String) : [];
-    const answered = reasons.length > 0 && reasons.every((reason) => reason.startsWith('palm:track-'));
+    const answered = reasons.length > 0 && reasons.every((reason) => ZTO_PALM_NO_TRACK_REASONS.includes(reason));
     const trackless = new Set((answered && Array.isArray(body?.unverified) ? body.unverified : []).map((code) => String(code).toUpperCase()));
     return { found, trackless };
 }

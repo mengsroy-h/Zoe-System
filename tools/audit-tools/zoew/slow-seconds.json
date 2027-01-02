@@ -27,7 +27,7 @@
   "remove-interruptions-supabase.test.ts": 60,
   "close-journal-ends.test.ts": 56,
   "lone-phone-firebase.test.ts": 55,
-  "zto-palm-sign-tab-empty.test.ts": 55,
+  "zto-palm-sign-tab-empty.test.ts": 61,
   "lone-phone-supabase.test.ts": 54,
   "static-checker-contracts.test.ts": 52,
   "setup-lookup.test.tsx": 51,

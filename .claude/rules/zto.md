@@ -151,7 +151,8 @@ paths:
 - What a track says is acted on at once: returned ➜ row «ZTO returned»; signed ➜ the close path of the sign list (`closeZtoSignedEntries()`, one copy for both
   doors) with the Sign time of the track, sharing the `ZTO_STATUS_SWEEP_BATCH` of the round (the rest goes back into the lap); a bar entry signed ➜ its verdict
   turns `true` ⛔ never for a Sign older than the barcode's restore. A track is the current state ➜ an open barcode it calls Signed closes also when that Sign is older than
-  the restore or has no time, and is never «not signed» for the age rule (`ztoPalmSignStanding()`).
+  the restore or has no time, and is never «not signed» for the age rule (`ztoPalmSignStanding()`); neither is a track that arrived here while its Sign flag and
+  its scans disagree (`ztoClosed: null`), nor one that cannot be read (only `ZTO_PALM_NO_TRACK_REASONS` mean «no track»).
 - `ztoSignedCompleteAt` on Palm is stamped here (`settleZtoPalmRipe()`), never by the list read: only when the list was complete **and** each barcode past its
   origin hold has a track read after the latest ripe moment that says not signed, or that ZTO answered without a track. A barcode signed but not yet closed, unread or
   refused ➜ no stamp, the age rule keeps waiting. Proofs are kept per barcode (`ztoPalmProofs`, ≤ `ZTO_SIGNED_FRESH_MS`), so a shop with more ripe barcodes than one

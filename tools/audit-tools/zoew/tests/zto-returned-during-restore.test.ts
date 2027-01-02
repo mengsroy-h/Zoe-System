@@ -35,16 +35,14 @@ describe.each(['firebase', 'supabase'] as Backend[])('%s', (backend) => {
         await lab.run(2 * MINUTE);
     }
 
-    it.each([
-        ['cookie', 'ត្រឡប់', ['return']], ['cookie', 'បញ្ជូនចេញ', ['send']], ['cookie', 'ខុសទីតាំង', ['misplaced', 'send']], ['palm', 'ត្រឡប់', ['return']],
-    ] as ['palm' | 'cookie', string, ZtoScan[]][])('%s · %s ពេលជួរជាប់ការស្តារ 2 ថ្ងៃ ➜ បញ្ចប់ការស្តារ ➜ ចេញក្នុង 1 ម៉ោង · លុយដក 1 ដង', async (mode, _name, scans) => {
-        await start(mode);
+    /** ទូរស័ព្ទ A បិទកណ្តាលការស្តារ ➜ ជួរជាប់ 2 ថ្ងៃ ➜ ZTO ស្កេន ➜ ទូរស័ព្ទ B បញ្ចប់ការស្តារ។ */
+    async function heldWhile(scans: ZtoScan[]) {
         expect([placeOf(FIRST), placeOf(SECOND_CODE), money()]).toEqual([['history'], ['delete'], [30, 3, 3]]);
-        const [bin] = rows('trash')[0];
+        const [bin] = rows('trash')[0], held = () => rows('history').some(([, row]) => row.restoreClaimId !== undefined);
         A.restore(bin);
-        await lab.run(MINUTE, () => rows('history').some(([, row]) => row.restoreClaimId !== undefined));
+        await lab.run(MINUTE, held);
         A.kill();
-        expect(rows('history').some(([, row]) => row.restoreClaimId !== undefined), 'ការស្តារជាប់កណ្តាលទី').toBe(true);
+        expect(held(), 'ការស្តារជាប់កណ្តាលទី').toBe(true);
         for (const scan of scans) { zto.scan(FIRST, scan); lab.now += SECOND; }
         await lab.run(65 * MINUTE);
         expect(placeOf(FIRST), 'ជួរជាប់ ➜ មិនប៉ះ').toEqual(['history']);
@@ -52,7 +50,23 @@ describe.each(['firebase', 'supabase'] as Backend[])('%s', (backend) => {
         await lab.run(70 * MINUTE);
         await lab.finish(B.restore(bin));
         zto.backToList(B);
-        expect(rows('history').some(([, row]) => row.restoreClaimId !== undefined), 'ការស្តារចប់').toBe(false);
+        expect(held(), 'ការស្តារចប់').toBe(false);
+    }
+
+    it.each([
+        ['cookie', ['sign', 'return']], ['cookie', ['return', 'sign']], ['palm', ['sign', 'return']], ['palm', ['return', 'sign']],
+    ] as ['palm' | 'cookie', ZtoScan[]][])('%s · %s ពេលជួរជាប់ ➜ Sign ឈ្នះ ៖ បិទជា «យករួច» · លុយមិនដក', async (mode, scans) => {
+        await start(mode);
+        await heldWhile(scans);
+        await lab.run(3 * HOUR);
+        expect([placeOf(FIRST), money()]).toEqual([['pickup'], [30, 3, 3]]);
+    }, 120_000);
+
+    it.each([
+        ['cookie', 'ត្រឡប់', ['return']], ['cookie', 'បញ្ជូនចេញ', ['send']], ['cookie', 'ខុសទីតាំង', ['misplaced', 'send']], ['palm', 'ត្រឡប់', ['return']],
+    ] as ['palm' | 'cookie', string, ZtoScan[]][])('%s · %s ពេលជួរជាប់ការស្តារ 2 ថ្ងៃ ➜ បញ្ចប់ការស្តារ ➜ ចេញក្នុង 1 ម៉ោង · លុយដក 1 ដង', async (mode, _name, scans) => {
+        await start(mode);
+        await heldWhile(scans);
         await lab.run(65 * MINUTE);
         expect([placeOf(FIRST), placeOf(SECOND_CODE), money()]).toEqual([['returned'], ['history'], [20, 2, 2]]);
         if (mode === 'palm') return;

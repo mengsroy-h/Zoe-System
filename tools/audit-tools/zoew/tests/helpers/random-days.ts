@@ -89,6 +89,7 @@ class RandomDay {
     private scans = 0;
     private visits = 0;
     private readonly looks: Record<string, number[]> = {};
+    private readonly calm: [number, boolean][] = [];
     private readonly scope: string;
 
     constructor(readonly seed: number, readonly plan: DayPlan, script: ReturnType<typeof bundleApp>) {
@@ -176,7 +177,12 @@ class RandomDay {
     private modeOf(name: string): ZtoMode { return !this.plan.mixed || name[0] === 'A' || (this.seed + name.charCodeAt(0)) % 3 === 0 ? this.mode : 'local'; }
 
     /** ពេលទូរស័ព្ទនីមួយៗកំពុងបើក ➜ រាប់ការប្រើ App ក្រោយទូរស័ព្ទ ZTO បាត់។ */
-    private look() { for (const name of this.names) if (this.phones[name] && !this.phones[name].dead && !this.asleep.has(name)) (this.looks[name] ||= []).push(this.now); }
+    private look() { if (this.zto) this.calm.push([this.now, !this.zto.down && !this.zto.rejected && !this.zto.blur]); for (const name of this.names) if (this.phones[name] && !this.phones[name].dead && !this.asleep.has(name)) (this.looks[name] ||= []).push(this.now); }
+    /** ទូរស័ព្ទ ZTO បើក ហើយ ZTO ឆ្លើយធម្មតា ទាំងមុន និងក្រោយពេលនេះ ➜ App ត្រូវដឹងការ Sign មុនដកលុយ (ក្រៅពីនេះ ការរង់ចាំមានពិដាន 30 នាទី)។ */
+    private ztoClear(at: number) {
+        const next = this.calm.findIndex(([time]) => time >= at), around = this.calm.slice(Math.max(0, next - 1), next + 1);
+        return next > 0 && around.every(([time, calm]) => calm && this.names.some((name) => this.modeOf(name) === this.mode && this.looks[name]?.includes(time)));
+    }
     /** ទូរស័ព្ទ ZTO បាត់លើស ៧ ថ្ងៃ ហើយទូរស័ព្ទមួយប្រើ App គ្រប់ ២៤ ម៉ោង (ចន្លោះមួយរាប់មិនលើស ១២ ម៉ោង) ➜ ហាងលែងជារបៀប ZTO។ */
     private ztoLeft(at: number) {
         const last = Math.max(0, ...this.names.filter((name) => this.modeOf(name) === this.mode).flatMap((name) => this.looks[name] || []).filter((seen) => seen <= at));
@@ -398,8 +404,10 @@ class RandomDay {
             this.zto.down = this.zto.rejected = this.zto.blur = false;
             this.closeModals();
             if (this.mode === 'palm') for (const name of names) if (this.modeOf(name) === 'palm') await this.zto.loginAgain(phones[name]);
+            this.look();
             await lab.run(60 * MINUTE);
         }
+        this.look();
         for (let turn = 0; this.plan.more && turn < 5; turn++) for (const name of names) {
             const app = phones[name].app;
             if (!app.scanQueueState.rows.length) continue;
@@ -413,6 +421,7 @@ class RandomDay {
         await lab.run(35 * MINUTE);
         for (const name of names) phones[name].app.requestDailyArchive();
         await lab.run(20000);
+        this.look();
     }
 
     async judge() {
@@ -584,6 +593,7 @@ class RandomDay {
             // App សួរ ZTO អំពីកញ្ចប់ក្នុងធុងដែលចូលក្នុង 30 ថ្ងៃចុងក្រោយប៉ុណ្ណោះ (`ZTO_SIGNED_SWEEP_MAX_DAYS`)
             if (where === 'trash' && row.trashReason === 'returned' && gone && !stamp && back - entered < 30 * DAY && row.deletedAt - back < 7 * DAY) say('ត្រឡប់ តែគ្មានត្រា');
             if (where === 'trash' && one.ztoSignedAt && row.restoreBlocked !== true) say('Sign រួច តែនៅស្តារបាន');
+            if (where === 'trash' && row.trashReason === 'returned' && seen && signed >= entered && signed < row.deletedAt - 30 * MINUTE && this.ztoClear(row.deletedAt)) say('ដកលុយក្រោយ ZTO Sign');
             if (where === 'history' && one.isClosed && one.closedAt && this.now - one.closedAt > 4 * HOUR && (this.mode === 'cookie' || seen)) say('បិទយូរហើយ តែមិន Cleanup');
         }
         for (const name of this.names) {

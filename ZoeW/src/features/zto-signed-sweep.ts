@@ -17,6 +17,7 @@ import { captureZtoSession, getZtoPickupVerdict, saveZtoPickupStatus, setZtoPick
 import { showToast } from '../ui/toast';
 import { autoLookupInFlight } from './auto-lookup-state';
 import { applyBarcodeCloseChange } from './barcode-ops';
+import { barcodeHoldMs } from './known-origin';
 import { trashZtoTerminalDecision } from './zto-final-marks';
 import { fetchZtoSignedCodes, ZTO_LIST_CLIENT_MAX_PAGES } from './zto-list-fetch';
 import { ztoListPositiveCount, ztoListReasonIsDefinitive } from './zto-list-model';
@@ -210,7 +211,7 @@ function ztoSignedEntryAbandonRipe(entry: ZtoStatusEntry, dataToScan: ZtoRows) {
     const b = item && Array.isArray(item.barcodes) ? item.barcodes.find((x) => x && x.code === entry.code) : null;
     if (!b) return false;
     const now = getServerNow();
-    return barcodeAbandonIsRipe(b, (item as DeletedParcelRow).createdAt || parseTimestampFromId((item as DeletedParcelRow).id) || now, now);
+    return barcodeAbandonIsRipe(b, (item as DeletedParcelRow).createdAt || parseTimestampFromId((item as DeletedParcelRow).id) || now, now, barcodeHoldMs(item as DeletedParcelRow, b));
 }
 
 function ztoOlderSignIsUndecided(entry: ZtoStatusEntry, dataToScan: ZtoRows) {
@@ -378,7 +379,9 @@ export async function closeZtoSignedBarcodes(cfg: LookupConfig, entries: ZtoStat
         const at = signedTimes.get(entry.key);
         return !at || at >= (Number(entry.since) || 0);
     };
-    const older = new Set(open.filter((entry) => signedKeys.has(entry.key) && !signedFor(entry) && ztoOlderSignIsUndecided(entry, dataToScan)).map((entry) => entry.key));
+    const clipped = !lookupApiIsPalm(cfg) && range.from <= getZoneDateKey(getServerNow(), -ZTO_SIGNED_SWEEP_MAX_DAYS);
+    const unseen = (entry: ZtoStatusEntry) => signedKeys.has(entry.key) ? !signedFor(entry) : clipped && getZoneDateKey(entry.since, 0) < range.from;
+    const older = new Set(open.filter((entry) => unseen(entry) && ztoOlderSignIsUndecided(entry, dataToScan)).map((entry) => entry.key));
     const closes = await closeZtoSignedEntries({ cfg, history: dataToScan, force, owners, older }, open.filter((entry) => signedFor(entry) || older.has(entry.key)), (key) => signedRawTimes.get(key));
     if (!closes) return ztoSignedSweepNothing();
     let finished = closes.finished;

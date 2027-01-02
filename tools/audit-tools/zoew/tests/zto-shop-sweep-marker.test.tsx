@@ -324,8 +324,11 @@ describe('ZTO-M2 ៖ ឧបករណ៍គ្មាន ZTO រង់ចាំក
         advance(12 * 60 * MIN);
         expect(zto.ztoAbandonCleanupIsHeld(NOW - DAY), 'ព្រឹកថ្មី ➜ រង់ចាំ').toBe(true);
         zto.clearZtoPickupStatusStore();
-        advance(6 * DAY);
-        expect(zto.ztoAbandonCleanupIsHeld(NOW - DAY), 'ហាងឈប់ប្រើ ZTO លើស 7 ថ្ងៃ ➜ មិនរង់ចាំ').toBe(false);
+        advance(8 * DAY);
+        expect(zto.ztoAbandonCleanupIsHeld(NOW - DAY), 'ហាងឈប់សម្រាកលើសមួយសប្តាហ៍ ➜ រង់ចាំទូរស័ព្ទ ZTO').toBe(true);
+        zto.clearZtoPickupStatusStore();
+        advance(22 * DAY);
+        expect(zto.ztoAbandonCleanupIsHeld(NOW - DAY), 'ហាងឈប់ប្រើ ZTO លើស 30 ថ្ងៃ ➜ មិនរង់ចាំ').toBe(false);
     });
 
     it('rules មិនទាន់ Publish (`permission_denied`) ➜ B ដកធម្មតា (គ្មាន toast ដាច់ · គ្មានការរង់ចាំ)', async () => {
@@ -368,7 +371,7 @@ describe('ការពិនិត្យប្រឆាំង ៖ សញ្ញ�
     it('ZTO_SHOP_SWEEP_ACTIVE_MS ៖ ការរង់ចាំតែពេលឧបករណ៍ ZTO អានថ្មីៗ (≥ ពិដានវគ្គ + ចន្លោះសរសេរ · ≤ ២ ម៉ោង ➜ ឧបករណ៍ ZTO បាត់ មិនពន្យាររាប់ថ្ងៃ)', () => {
         expect(M.ZTO_SHOP_SWEEP_ACTIVE_MS).toBeGreaterThanOrEqual(HOLD_MAX + M.ZTO_SHOP_SWEEP_MARK_GAP_MS);
         expect(M.ZTO_SHOP_SWEEP_ACTIVE_MS).toBeLessThanOrEqual(2 * 60 * MIN);
-        expect(M.ZTO_SHOP_SWEEP_KEPT_MS, 'ហាងឈប់ប្រើ ZTO ➜ សញ្ញាចាស់លែងមានន័យក្នុង 7 ថ្ងៃ').toBe(7 * DAY);
+        expect(M.ZTO_SHOP_SWEEP_KEPT_MS, 'ហាងឈប់សម្រាក (ទូរស័ព្ទ ZTO បិទ) នៅរង់ចាំ · ហាងឈប់ប្រើ ZTO ➜ សញ្ញាចាស់លែងមានន័យក្នុង 30 ថ្ងៃ').toBe(30 * DAY);
     });
 
     it('ឧបករណ៍ ZTO មិនអានជាង ២ ម៉ោង ហើយ B បើក App ខ្លីៗរៀងរាល់ម៉ោង ➜ ដក (មិនរង់ចាំរាប់ថ្ងៃ)', async () => {

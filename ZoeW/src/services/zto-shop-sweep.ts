@@ -6,7 +6,7 @@ import type { CaughtFailure } from './backend-types';
 export const ZTO_SHOP_SWEEP_PATH = 'zoew_settings/zto_signed_sweep';
 export const ZTO_SHOP_SWEEP_MARK_GAP_MS = 5 * 60 * 1000;
 export const ZTO_SHOP_SWEEP_ACTIVE_MS = 60 * 60 * 1000;
-export const ZTO_SHOP_SWEEP_KEPT_MS = 7 * 24 * 60 * 60 * 1000;
+export const ZTO_SHOP_SWEEP_KEPT_MS = 30 * 24 * 60 * 60 * 1000;
 
 type SweepMarkWire = { activeAt?: unknown; completeAt?: unknown } | null | undefined;
 

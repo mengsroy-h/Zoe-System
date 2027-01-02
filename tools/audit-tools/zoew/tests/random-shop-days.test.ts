@@ -23,7 +23,7 @@ const seam = 'e.state === "saving" || !isBarcodeAlreadyUsed(e.code)';
         const days = [];
         for (const seed of [1, 2, 3, 4]) days.push(await randomDay(seed, { backend, mode: 'palm', sign: true }, script, (_shop, _daily, zto) => { const last = zto!.sentScans.findLast((one) => one.kind === 'sign'); if (last) zto!.sentScans.push({ ...last }); }));
         expect(days.reduce((sum, day) => sum + day.signs, 0), 'App ផ្ញើ Sign ពិត').toBeGreaterThan(4);
-        for (const day of days) expect(day.wrong.filter((text) => !text.includes('ត្រូវ Sign ច្រើនដងក្នុង ZTO'))).toEqual([]);
+        for (const day of days) expect(day.wrong, 'ក្រហមតែព្រោះ Sign ពីរដង').toEqual(day.wrong.filter((text) => text.includes('ត្រូវ Sign ច្រើនដងក្នុង ZTO')));
         expect(days.filter((day) => day.signs).every((day) => day.wrong.length === 1)).toBe(true);
     }, 120_000);
     // ទូរស័ព្ទបិទ App ភ្លាមក្រោយយកជួរក្នុងធុងសំរាម មុនសរសេរប្រវត្តិ ➜ សញ្ញានៅតែក្នុងធុងសំរាម ➜ «បុគ្គលិក» ត្រូវចុច «⏳🔄» លើវាដែរ

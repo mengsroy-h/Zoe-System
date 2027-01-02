@@ -1630,6 +1630,15 @@
     "tools/audit-tools/zoew/scripts/split-trace-cases/import-zto-rows.mjs": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/scripts/split-trace-cases/pickup-intent-tracker.mjs": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/scripts/split-trace-cases/recover-writes.mjs": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/scripts/split-trace-cases/supabase-transaction.mjs": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/scripts/theme-check.mjs": {
       "policy": "zoew-self-verification"
     },

@@ -303,7 +303,7 @@ describe('ជួរក្នុងទូរស័ព្ទពេលបើក App
     const counter = (opId: string, extra: any = {}) => row(opId, { ops: [{ k: 'inc', p: ['zoew_settings', 'counter'], d: 1 }], ...extra });
     const plain = (opId: string, extra: any = {}) => row(opId, { ops: [{ k: 'cas', p: RATE.split('/'), x: null, v: 4200 }], ...extra });
     const money = (opId: string, extra: any = {}, intent: any = {}) => { const base = moneyRow(extra); return { ...base, opId: opId.padEnd(20, '_'), intent: { ...base.intent, ...intent } }; };
-    const money10 = (opId: string, extra: any = {}, intent: any = {}) => ({ ...money(opId, extra, intent), ops: [{ k: 'cas', p: [D, DAY], x: { cod: 10 }, v: { cod: 13, ops: ['op_m'] } }] });
+    const money10 = (opId: string, extra: any = {}, intent: any = {}) => ({ ...money(opId, extra, intent), ops: [{ k: 'cas', p: [D, DAY], x: { cod: 10 }, v: { cod: 13, ops: { 0: 'op_m' } } }] });
     const make: Record<string, (opId: string, extra?: any) => any> = { 'លុយ': money10, 'ចំនួនបូក': counter, 'តម្លៃធម្មតា': plain };
     const short = (id: string) => { const name = id.replace(/_+$/, ''); return name.length === 2 ? name : 'ថ្មី'; };
     const seen = (t: any) => [t.writes().map(short).join('+'), t.rows.map((one: any) => short(one.opId) + ' ' + one.stage + (one.uncertain ? '?' : '')).join('+'),
@@ -428,5 +428,42 @@ describe('ជួរលុបធុងសំរាមចាស់ពេលបើ�
     ])('%s ➜ សួរតែប៉ុណ្ណោះ មិនផ្ញើឡើងវិញ', async (_name, extra, kept) => {
         for (const [status, expected] of [['applied', ['សួរ', '', 0, 0]], ['unknown', ['សួរ', kept, 1, 0]], ['odd', ['សួរ', kept, 1, 1]], ['net', ['សួរ', kept, 0, 0]]] as Array<[string, any[]]>)
             expect(await recover(extra, status, 'applied'), status).toEqual(expected);
+    });
+});
+
+describe('ជួរច្រើនក្នុងជុំសង្គ្រោះមួយ', () => {
+    const NOTE = 'zoew_settings/note';
+    const third = () => row('third', { ops: [{ k: 'set', p: NOTE.split('/'), v: 'y' }] });
+    const names = (ids: string[]) => ids.map((id) => id.replace(/_+$/, ''));
+    const kept = (t: any) => names(t.rows.map((one: any) => one.opId));
+
+    it('ជួរមួយចប់ ➜ ជួរបន្ទាប់ដំណើរការតាមលំដាប់ ហើយលុយចុះម្តងគត់', async () => {
+        const t = await boot({ rows: [row('first'), moneyRow(), third()] });
+        await pass(10);
+        expect(names(t.writes()).slice(0, 3)).toEqual(['first', 'money', 'third']);
+        expect(t.writes().length).toBe(4);
+        expect([t.state(), kept(t), t.docs.get(RATE), t.docs.get(D + '/' + DAY), t.docs.get(NOTE)]).toEqual([IDLE, [], 4200, { cod: 13, ops: { 0: 'op_m' } }, 'y']);
+    });
+
+    it('ជួរដែលទប់នៅចន្លោះ ➜ មិនបញ្ឈប់ជួរបន្ទាប់ ហើយលុយរង់ចាំទាំងមូល មិនចុះពាក់កណ្តាល', async () => {
+        const t = await boot({ rows: [row('first'), moneyRow(), heldRow(), third()] });
+        await pass(10);
+        expect(names(t.writes())).toEqual(['first', 'money', 'third']);
+        expect([t.state(), kept(t), t.docs.get(RATE), t.docs.get(D + '/' + DAY), t.docs.get(NOTE)]).toEqual([[2, false, 0], ['money', 'held'], 4200, { cod: 10 }, 'y']);
+    });
+
+    it('session ប្តូរខណៈជួរទីមួយកំពុងផ្ញើ ➜ ជុំឈប់ភ្លាម ជួរក្រោយមិនប៉ះ រួចចុះម្តងគត់ពេលត្រឡប់មកវិញ', async () => {
+        const hold = gate();
+        const t = await boot({ rows: [row('first'), moneyRow(), third()], hold, holdOn: (args) => args.p_op_id.startsWith('first') });
+        expect([t.state(), names(t.writes())]).toEqual([BUSY, ['first']]);
+        t.db.setTenantTopic('zoe:B');
+        await pass(10);
+        hold.open();
+        await pass(10);
+        expect([names(t.writes()), t.docs.get(D + '/' + DAY), t.docs.get(NOTE)]).toEqual([['first'], { cod: 10 }, 'x']);
+        t.back();
+        await pass(RETRY * 3);
+        expect([t.state(), kept(t), t.docs.get(RATE), t.docs.get(D + '/' + DAY), t.docs.get(NOTE)]).toEqual([IDLE, [], 4200, { cod: 13, ops: { 0: 'op_m' } }, 'y']);
+        expect(names(t.writes()).filter((id) => id === 'money' || id === 'third')).toEqual(['money', 'third']);
     });
 });

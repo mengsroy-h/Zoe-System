@@ -81,10 +81,15 @@ ZoeW ប្រើ React + TypeScript ក្នុង `src/**` សម្រាប
 
 ការបំបែកពិនិត្យដោយឧបករណ៍ពីរ ៖ `split-equivalence.mjs` (ប្រកាសដែលផ្លាស់កន្លែងត្រូវដដែលគ្រប់ token) និង `split-trace.mjs` (function ដែលបំបែកខាងក្នុងត្រូវហៅ រង់ចាំ
 និងរក្សាទុកដូចមុន លើសេណារីយ៉ូចៃដន្យដដែល)។ function ថ្មីមិនលើស ២០០ បន្ទាត់ ហើយ function ចាស់ដែលវែងជាងនេះមានហេតុផលម្តងមួយក្នុង `OLD_LONG` (`structure-ratchet.test.ts`) ៖
-កាយវិការនៅតំបន់ហាម ត្រូវសាកលើទូរស័ព្ទពិត · រោងចក្រ closure នៃ transaction និងការសង្គ្រោះកាន់ state ឯកជនរួមគ្នា ហើយការទាញវាចេញនឹងបើក state នោះឲ្យកូដផ្សេងប៉ះ។
+កាយវិការនៅតំបន់ហាម ត្រូវសាកលើទូរស័ព្ទពិត · `createNativeWriteRecovery()` និង `pickupIntentTracker()` ៖ state ក្នុង object មួយ ធ្វើឲ្យ JS ពេលបើក App លើសកម្រិត (`bundle-split.test.ts`) ព្រោះឈ្មោះ property មិនត្រូវបានបង្រួម។
 
 រោងចក្រ closure របស់ Supabase `createSupabaseTransport()` · `createAuth()` · `createSupabaseSdk()` បំបែកដោយមិនបើក state ៖ function កម្រិតម៉ូឌុល (`sbTransport*` · `sbAuth*` · `sbIdTokenResult` · `sbDatabaseOf`)
 ទទួល context ដែលមាន type (`TransportParts` · `AuthCore`) ហើយអាន ឬសរសេរ `let` ក្នុង factory តាម getter/setter តែប៉ុណ្ណោះ (`p.live` · `c.st`)។ តួរបស់វាដដែលគ្រប់ token ក្រោយដកបុព្វបទ `p.` · `c.`។
+
+កូដលុយរបស់ Supabase ៖ `runTransaction()` ➜ `sbTxRun()` · `recoverWrites()` ➜ `sbRecoverRunning()` (តួទាំងមូល ហៅដូច IIFE ចាស់)។
+⛔ មិនបន្ថែម `await` លើផ្លូវដែលចម្លើយ server ត្រូវបានអនុវត្ត ៖ `await` លើ function async ថ្មីមួយ ពន្យាកូដបន្ទាប់ ១ microtask ហើយ echo របស់ server អាចមកដល់មុន (`supabase-zto-import-perf.test.ts`)។
+function ដែលហៅពីចន្លោះ ត្រូវជា function ធម្មតា ឬជាតួទាំងមូលដែលហៅដូច IIFE ចាស់ (`sbTxRun` · `sbRecoverRunning`)។ `split-trace.mjs` ធៀបដានកូដចាស់ និងថ្មី (`supabase-transaction` · `recover-writes`)
+តែមិនឃើញលំដាប់ microtask ក្នុងជំហានតែមួយទេ ➜ តេស្តឥរិយាបថពិតនៅតែចាំបាច់។
 
 ESLint ៖ កូដ `src` ទាំងអស់បើកច្បាប់ `recommended` របស់ ESLint និង typescript-eslint។ នៅបិទតែ `no-control-regex` (សោ RTDB បដិសេធតួអក្សរបញ្ជាដោយចេតនា) និង `preserve-caught-error`
 (`cause` អាចនាំទិន្នន័យអតិថិជនទៅ Sentry)។ ឯកសារជាប់សោទុក `no-empty` (`LOCKED_WITH_EMPTY_CATCH`) និង `no-useless-assignment` (`LOCKED_WITH_DEAD_STORE`) ៖ បញ្ជីរួញបាន តែរីកមិនបាន (`lint-strict.test.ts`)។

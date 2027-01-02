@@ -32,7 +32,7 @@ const SRC = APP + '/src/';
 const MAX_LINES = 200;
 const RELEASE_LINES = 150;
 const UPPER_LAYER = /^(app|features|ui)\//;
-const START = { domain: { files: 0, imports: 0, names: 0 }, services: { files: 1, imports: 3, names: 5 }, functions: 8 };
+const START = { domain: { files: 0, imports: 0, names: 0 }, services: { files: 1, imports: 3, names: 5 }, functions: 4 };
 
 type Allowed = Record<string, { names: string[]; why: string }>;
 
@@ -68,11 +68,7 @@ const OLD_LONG: Record<string, string> = {
     'app/behaviors/chrome-autohide.ts › setupChromeAutoHide': 'តំបន់ហាម (`forbidden-zone-lock`)',
     'app/behaviors/pull-to-refresh.ts › setupIOSPullToRefresh': 'តំបន់ហាម (`forbidden-zone-lock`)',
     'domain/pickup.ts › pickupIntentTracker': 'តាមដានការបិទមួយរហូតមានភស្តុតាង',
-    'services/native-write-recovery.ts › createNativeWriteRecovery': 'closure នៃ journal សង្គ្រោះ Firebase',
-    'services/supabase-transaction.ts › runTransaction': 'transaction របស់ Supabase',
-    'services/supabase-transaction.ts › runTransaction › run': 'ខាងក្នុង ៖ តួរបស់ transaction',
-    'services/supabase-write-recovery.ts › recoverWrites': 'សង្គ្រោះការសរសេររបស់ Supabase',
-    'services/supabase-write-recovery.ts › recoverWrites › running': 'ខាងក្នុង ៖ ជុំសង្គ្រោះមួយ'
+    'services/native-write-recovery.ts › createNativeWriteRecovery': 'closure នៃ journal សង្គ្រោះ Firebase'
 };
 
 type Tree = Map<string, string>;

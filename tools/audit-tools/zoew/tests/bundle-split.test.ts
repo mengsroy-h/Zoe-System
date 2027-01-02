@@ -39,7 +39,7 @@ it('ឯកសារចម្បង និងផលបូកពេលបើក Ap
     for (const name of start) importsOf(name).forEach((next) => start.add(next));
     expect(start.size).toBeGreaterThanOrEqual(4);
     expect([...start]).toEqual(expect.arrayContaining([one('engine'), one('react')]));
-    expect([one('health-check'), one('sheet-import'), one('supabase-backend')].filter((name) => start.has(name))).toEqual([]);
+    expect([one('health-check'), one('sheet-import'), one('lookup-settings'), one('supabase-backend')].filter((name) => start.has(name))).toEqual([]);
     expect(kb([one('index')])).toBeLessThan(ENTRY_MAX_KB);
     expect(kb([...start])).toBeLessThan(START_MAX_KB);
 });
@@ -47,7 +47,7 @@ it('ឯកសារចម្បង និងផលបូកពេលបើក Ap
 it('ផ្ទាំងពេលក្រោយស្ថិតក្នុងសំបក offline ហើយយោងទៅឯកសារដែលមានពិត', () => {
     const shell = readFileSync(path.join(dir, 'sw.js'), 'utf8');
     const core = [...shell.matchAll(/\[(?:["'`][^"'`]*["'`],?)+\]/g)].map((hit) => hit[0]).find((list) => list.includes('./index.html')) || '';
-    for (const name of [one('health-check'), one('sheet-import')]) {
+    for (const name of [one('health-check'), one('sheet-import'), one('lookup-settings')]) {
         expect(core).toContain('./assets/' + name);
         importsOf(name).forEach((next) => expect(files).toContain(next));
     }

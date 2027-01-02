@@ -56,7 +56,7 @@ import { cancelApkUpdate, startApkUpdate } from '../features/apk-update';
 import { showMoreHistoryRows } from '../ui/history-render';
 import { clearNotifications, togglePush } from '../features/push';
 import { submitLoginForm, drawerConfigFlow, drawerLockerSettingsFlow, drawerLookupApiFlow, drawerCustomerTableFlow, drawerBiometricFlow, drawerAuthFlow, promptLogout, cancelLogout, confirmLogout } from '../features/drawer-flows';
-import { healthScreen, sheetScreen } from './later-screens';
+import { healthScreen, lookupScreen, sheetScreen } from './later-screens';
 
 type RegisteredAction = (...args: never[]) => unknown;
 type CallableAction = (...args: unknown[]) => unknown;
@@ -122,7 +122,7 @@ export const ACTION_REGISTRY: Record<string, RegisteredAction> = Object.freeze({
     drawerCustomerTableFlow,
     drawerDiscardPendingWritesFlow,
     drawerLockerSettingsFlow,
-    drawerLookupApiFlow,
+    drawerLookupApiFlow: () => lookupScreen.run(drawerLookupApiFlow),
     drawerResolveScanEvidenceFlow,
     drawerResolvePriceOperationsFlow,
     drawerSheetImportFlow: onSheet('drawerSheetImportFlow'),
@@ -208,7 +208,7 @@ export const ACTION_REGISTRY: Record<string, RegisteredAction> = Object.freeze({
     setCallMark,
     setEntryScanMode,
     setThemePreference,
-    startNextStepZto,
+    startNextStepZto: () => lookupScreen.run(startNextStepZto),
     showMoreHistoryRows,
     showMoreTrashRows,
     startApkUpdate,

@@ -12,7 +12,6 @@ import { PinSetupModal } from './modals/PinSetupModal';
 import { ChangePinModal } from './modals/ChangePinModal';
 import { ConfigModal } from './modals/ConfigModal';
 import { ConfigQrScanModal } from './modals/ConfigQrScanModal';
-import { LookupApiConfigModal } from './modals/LookupApiConfigModal';
 import { ExchangeRateModal } from './modals/ExchangeRateModal';
 import { LoginModal } from './modals/LoginModal';
 import { ManualAdjustModal } from './modals/ManualAdjustModal';
@@ -48,7 +47,7 @@ import { AskModal } from './modals/AskModal';
 import { ToastContainer } from './ToastContainer';
 import { PdfExportPrintArea } from './PdfExportPrintArea';
 import { LazyWindow } from './LazyWindow';
-import { healthScreen, sheetScreen } from '../later-screens';
+import { healthScreen, lookupScreen, sheetScreen } from '../later-screens';
 
 export function AppShell() {
     return (
@@ -67,7 +66,7 @@ export function AppShell() {
             <ChangePinModal />
             <ConfigModal />
             <ConfigQrScanModal />
-            <LookupApiConfigModal />
+            <LazyWindow screen={lookupScreen} show={(parts) => <parts.LookupApiConfigModal />} />
             <LazyWindow screen={sheetScreen} show={(parts) => <parts.SheetImportModal />} />
             <ExchangeRateModal />
             <LoginModal />

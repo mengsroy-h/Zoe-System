@@ -159,8 +159,8 @@ ESLint ៖ កូដ `src` ទាំងអស់បើកច្បាប់ `rec
 - **សំបកស្នូល** (`cache.addAll` — atomic) ៖ `index.html` · `guide.html` ·
   bundle និង CSS ដែលមាន hash · helper · engine ស្កេន
 - **សំបកស្រេចចិត្ត** ៖ SheetJS · manifest · រូបតំណាង
-- **ឯកសារពេលបើក App** ៖ `index` (អេក្រង់) · `engine` (លុយ និងទិន្នន័យ ៖ core · domain · services · platform) · `react`។ ផ្ទាំង «នាំចូល Excel» និង
-  «ពិនិត្យសុខភាព» ផ្ទុកពេល App ទំនេរ (`src/app/later-screens.ts`) ហើយនៅក្នុងសំបក offline ដដែល។ កម្រិតទំហំ ៖ `bundle-split.test.ts`។
+- **ឯកសារពេលបើក App** ៖ `index` (អេក្រង់) · `engine` (លុយ និងទិន្នន័យ ៖ core · domain · services · platform) · `react`។ ផ្ទាំង «នាំចូល Excel» ·
+  «API ស្វែងរកអតិថិជន» និង «ពិនិត្យសុខភាព» ផ្ទុកពេល App ទំនេរ (`src/app/later-screens.ts`) ហើយនៅក្នុងសំបក offline ដដែល។ កម្រិតទំហំ ៖ `bundle-split.test.ts`។
 - **សំបក backend** ៖ chunk `supabase-backend` (`__BACKEND_SHELL__`) ដំឡើងតែពេល cache មុនធ្លាប់ប្រើវា ➜ ហាង Firebase មិនទាញវា
 - ⛔ `.map` **មិនចូល cache** (វាធំ ហើយមានតែ devtools ទេដែលសុំ)
 - រាល់ការទាញដែលចាក់ចូល cache (install · ធ្វើឲ្យស្រស់ · cache miss) ប្រើ `cache: 'no-cache'` ➜ HTTP cache ចាស់លើឧបករណ៍មិនពុល

@@ -110,7 +110,7 @@ paths:
 - It closes open barcodes found there through `autoCloseBarcodeFromZto()` and flips closed barcodes found there without a server Sign
   stamp to `true` without `/detail` — a sign row older than the barcode's restore (`barcodeSignBasis()`, the basis of the stamp writer
   `applyZtoFinalMarks()`) is no evidence for it: no close, no flip, `/detail` (the current state) decides ⛔ never close or flip on a sign the
-  stamp writer refuses (a `true` without a stamp hides the barcode from the bar and locks reopen for good) — saved once per read (`deferSave`: a save per flip serialises the whole store each time): when the
+  stamp writer refuses (a `true` without a stamp hides the barcode from the bar and locks reopen for good) · an **open** barcode past its origin hold whose only sign row is older (`ztoOlderSignIsUndecided()`) is asked alone before the age rule may take it: Signed now ➜ closes, no money moved · not Signed ➜ the age rule goes on · no answer ➜ the read is not complete ⛔ never deduct it on the list alone — saved once per read (`deferSave`: a save per flip serialises the whole store each time): when the
   read carries the sign time (Cookie `signedRows` `at` ➜ an exact stamp) every one without a local `true` verdict (`signedStale` ⛔ never
   only this device's `false` verdicts — a device yielding its turn learns the sign only from the reader's stamp); without it (Palm) only
   this device's `false` verdicts ⛔ never an observation stamp on a barcode this device never measured (the Palm 2-hour cleanup would
@@ -150,10 +150,11 @@ paths:
   ⛔ never behind an open dialog, never one request per barcode (single reads took hours to reach the last parcel).
 - What a track says is acted on at once: returned ➜ row «ZTO returned»; signed ➜ the close path of the sign list (`closeZtoSignedEntries()`, one copy for both
   doors) with the Sign time of the track, sharing the `ZTO_STATUS_SWEEP_BATCH` of the round (the rest goes back into the lap); a bar entry signed ➜ its verdict
-  turns `true` ⛔ never for a Sign older than the barcode's restore.
+  turns `true` ⛔ never for a Sign older than the barcode's restore. A track is the current state ➜ an open barcode it calls Signed closes also when that Sign is older than
+  the restore or has no time, and is never «not signed» for the age rule (`ztoPalmSignStanding()`).
 - `ztoSignedCompleteAt` on Palm is stamped here (`settleZtoPalmRipe()`), never by the list read: only when the list was complete **and** each barcode past its
-  origin hold has a track read after the latest ripe moment that says not signed, or that ZTO answered without a track. A barcode signed without a time, unread or
-  refused ➜ no stamp, the age rule keeps waiting. Proofs are kept per barcode (`ztoPalmRipe`, ≤ `ZTO_SIGNED_FRESH_MS`), so a shop with more ripe barcodes than one
+  origin hold has a track read after the latest ripe moment that says not signed, or that ZTO answered without a track. A barcode signed but not yet closed, unread or
+  refused ➜ no stamp, the age rule keeps waiting. Proofs are kept per barcode (`ztoPalmProofs`, ≤ `ZTO_SIGNED_FRESH_MS`), so a shop with more ripe barcodes than one
   round holds finishes over several; ripe barcodes are asked first, also while hidden or on a weak line.
 - A failed batch ends the lap and waits `ZTO_PALM_LAP_RETRY_MS`, doubling up to the lap; a ripe barcode without an answer is asked again on the same doubling wait
   ⛔ never on every round.

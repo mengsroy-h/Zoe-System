@@ -68,14 +68,22 @@ it('App ពិត ៖ ចាកចេញមុនផ្ទុក ➜ មិន�
     const later = await import('../../../../ZoeW/src/app/later-screens');
     later.resetHealthCheck();
     later.clearSheetImportSession();
-    expect([later.healthScreen.ready(), later.sheetScreen.ready()]).toEqual([null, null]);
+    expect([later.healthScreen.ready(), later.lookupScreen.ready(), later.sheetScreen.ready()]).toEqual([null, null, null]);
     (await import('../../../../ZoeW/src/app/lifecycle/app-calls')).connectAppCalls();
     const { ACTION_REGISTRY } = await import('../../../../ZoeW/src/app/action-registry');
     const { modalIsOpen } = await import('../../../../ZoeW/src/core/modals');
+    const { closeModal } = await import('../../../../ZoeW/src/ui/modal');
     const { AppShell } = await import('../../../../ZoeW/src/app/components/AppShell');
     const react = await import('react');
     const freshRoot = (await import('react-dom/client')).createRoot(document.body.appendChild(document.createElement('div')));
     await react.act(async () => freshRoot.render(<AppShell />));
+    for (const name of ['drawerLookupApiFlow', 'startNextStepZto']) {
+        expect(document.getElementById('lookupApiConfigModal') === null, name).toBe(name === 'drawerLookupApiFlow');
+        (ACTION_REGISTRY[name] as () => void)();
+        await vi.waitFor(() => expect(modalIsOpen('pinSetupModal'), name).toBe(true), 5000);
+        expect(document.querySelectorAll('#lookupApiConfigModal'), 'ប្រអប់កំណត់ ZTO ចូល DOM មុនផ្ទាំង PIN').toHaveLength(1);
+        closeModal('pinSetupModal');
+    }
     expect(document.getElementById('healthCheckModal')).toBeNull();
     (ACTION_REGISTRY.openHealthCheck as () => void)();
     await vi.waitFor(() => expect(modalIsOpen('healthCheckModal')).toBe(true), 5000);
@@ -99,6 +107,6 @@ it('ផ្ទុកជាមុនពេល App ទំនេរ ➜ ការច
     expect(later.healthScreen.ready()).toBeNull();
     later.prefetchLaterScreens(alive);
     idle.shift()!();
-    await vi.waitFor(() => expect([later.healthScreen.ready(), later.sheetScreen.ready()].every(Boolean)).toBe(true));
+    await vi.waitFor(() => expect([later.healthScreen.ready(), later.lookupScreen.ready(), later.sheetScreen.ready()].every(Boolean)).toBe(true));
     alive.dispose();
 });

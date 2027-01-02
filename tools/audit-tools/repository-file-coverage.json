@@ -7424,6 +7424,9 @@
     "ZoeW/src/app/screens/sheet-import.ts": {
       "policy": "zoew-app"
     },
+    "ZoeW/src/app/screens/lookup-settings.ts": {
+      "policy": "zoew-app"
+    },
     "ZoeW/src/app/screens/health-check.ts": {
       "policy": "zoew-app"
     },

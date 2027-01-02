@@ -35,9 +35,9 @@ describe.each(['firebase', 'supabase'] as Backend[])('%s · palm · tab Sign ទ
     /** កែចម្លើយរបស់ Function មុនដល់ App (ឧ. ZTO ថា Sign តែគ្មានម៉ោង) ឬឃាត់វាសិន។ */
     const answers = (kind: RegExp, change: (text: string) => string | Promise<string>) => {
         const web = lab.web!;
-        lab.web = async (device, url, init) => {
-            const reply = await web(device, url, init);
-            return kind.test(url.search) ? new Response(await change(await reply.text()), { status: reply.status, headers: reply.headers }) : reply;
+        lab.web = (device, url, init) => {
+            const asked = web(device, url, init);
+            return asked && kind.test(url.search) ? asked.then(async (reply) => new Response(await change(await reply.text()), { status: reply.status, headers: reply.headers })) : asked;
         };
     };
     async function start(parcels: number, known: (n: number) => boolean = () => true, beforeLogin?: () => Promise<void>, mode: 'palm' | 'cookie' = 'palm') {

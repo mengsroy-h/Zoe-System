@@ -10,7 +10,7 @@ import { captureZtoSession, saveZtoPickupStatus, setZtoPickupVerdict, ztoSignedT
 import { ZTO_PALM_TRACK_BATCH, readZtoPalmTracks, ztoPalmCode, ztoPalmEach, ztoPalmReturnedScan } from './zto-palm-pull';
 import { removeReturnedZtoBarcodes } from './zto-returned';
 import { ZTO_SIGNED_FRESH_MS, ZTO_STATUS_SWEEP_BATCH, closeZtoSignedEntries, settleZtoSignedRead, ztoSignedCloseRetryIsHeld, ztoUserIsActive } from './zto-signed-sweep';
-import { ztoPalmLap, ztoPalmRipe } from './zto-status-reset';
+import { ztoPalmLap, ztoPalmLapLeft, ztoPalmProofs, ztoPalmRipe } from './zto-status-reset';
 import { autoLookupInFlight } from './auto-lookup-state';
 import type { LookupConfig } from '../services/lookup-types';
 import type { ZtoReturnedScan } from '../core/zto-types';
@@ -61,19 +61,20 @@ function ripeZtoPalmEntries(open: ZtoStatusEntry[]) {
 function ztoPalmRipeUnproven(ripe: Map<string, ZtoPalmRipeEntry>) {
     const needed = Math.max(0, ...[...ripe.values()].map((one) => one.ripeAt));
     return [...ripe.values()].filter(({ entry }) => {
-        const proof = ztoPalmRipe.proofs.get(entry.key);
+        const proof = ztoPalmProofs.get(entry.key);
         return !proof || proof.serverAt < needed || elapsedSince(proof.at) > ZTO_SIGNED_FRESH_MS;
     }).map((one) => one.entry);
 }
 
 function planZtoPalmLap(entries: ZtoStatusEntry[], ripe: ZtoStatusEntry[], force: boolean) {
     const wanted = force || !(documentIsHidden() || linkIsFrugal());
-    if (wanted && (ztoReturnLapIsDue(ztoPalmLap.at, ztoPalmLap.fails) || force && !ztoPalmLap.left.size)) {
+    if (wanted && (ztoReturnLapIsDue(ztoPalmLap.at, ztoPalmLap.fails) || force && !ztoPalmLapLeft.size)) {
         ztoPalmLap.at = Date.now();
-        ztoPalmLap.left = new Set(entries.map((entry) => entry.key));
+        ztoPalmLapLeft.clear();
+        entries.forEach((entry) => ztoPalmLapLeft.add(entry.key));
     }
     const named = new Map<string, ZtoStatusEntry>();
-    for (const entry of ripe.concat(wanted ? entries.filter((one) => ztoPalmLap.left.has(one.key)) : [])) {
+    for (const entry of ripe.concat(wanted ? entries.filter((one) => ztoPalmLapLeft.has(one.key)) : [])) {
         const name = ztoPalmCode(entry.code) === entry.code ? entry.code.toUpperCase() : '';
         if (name && !named.has(name) && !ztoSignedCloseRetryIsHeld(entry.key)) named.set(name, entry);
     }
@@ -111,7 +112,7 @@ async function readZtoPalmLap(sweep: ZtoPalmLapSweep, batches: ZtoStatusEntry[][
     const clock = captureClockOperation();
     await ztoPalmEach(batches, ZTO_PALM_LAP_CONCURRENCY, async (batch) => {
         if (round.failed || !session.current() || navigator.onLine === false || autoLookupInFlight.size > 0) return;
-        batch.forEach((entry) => ztoPalmLap.left.delete(entry.key));
+        batch.forEach((entry) => ztoPalmLapLeft.delete(entry.key));
         const at = Date.now(), serverAt = getServerClockBounds()?.lowerMs || 0;
         const answer = await readZtoPalmTracks(sweep.cfg, batch.map((entry) => entry.code)).catch(() => null);
         if (!session.current()) return;
@@ -123,7 +124,7 @@ async function readZtoPalmLap(sweep: ZtoPalmLapSweep, batches: ZtoStatusEntry[][
         sweep.owners.refresh();
         for (const entry of batch) {
             const name = entry.code.toUpperCase(), found = answer.found.get(name), standing = ztoPalmSignStanding(entry, found);
-            if ((found || answer.trackless.has(name)) && serverAt && clock.current() && standing === 'unsigned') ztoPalmRipe.proofs.set(entry.key, { at, serverAt });
+            if ((found || answer.trackless.has(name)) && serverAt && clock.current() && standing === 'unsigned') ztoPalmProofs.set(entry.key, { at, serverAt });
             if (found) noteZtoPalmAnswer(sweep, round, entry, found, standing);
         }
     });
@@ -132,12 +133,12 @@ async function readZtoPalmLap(sweep: ZtoPalmLapSweep, batches: ZtoStatusEntry[][
 
 function settleZtoPalmRipe(completeServerAt: number, asked: ZtoStatusEntry[], failed: boolean) {
     const ripe = ripeZtoPalmEntries([]);
-    for (const key of [...ztoPalmRipe.proofs.keys()]) if (!ripe.has(key)) ztoPalmRipe.proofs.delete(key);
+    for (const key of [...ztoPalmProofs.keys()]) if (!ripe.has(key)) ztoPalmProofs.delete(key);
     const unproven = new Set(ztoPalmRipeUnproven(ripe).map((entry) => entry.key));
     if (!unproven.size) ztoPalmRipe.tries = 0;
     else if (asked.length) ztoPalmRipe.tries = failed || asked.some((entry) => unproven.has(entry.key)) ? ztoPalmRipe.tries + 1 : 0;
     if (!completeServerAt || unproven.size) return settleZtoSignedRead(0);
-    const proofs = [...ztoPalmRipe.proofs.values()];
+    const proofs = [...ztoPalmProofs.values()];
     settleZtoSignedRead(Math.min(completeServerAt, ...proofs.map((proof) => proof.serverAt)), Math.min(Date.now(), ...proofs.map((proof) => proof.at)));
 }
 
@@ -154,7 +155,7 @@ export async function sweepZtoPalmLap(sweep: ZtoPalmLapSweep, open: ZtoStatusEnt
     if (!await readZtoPalmLap(sweep, batches, round)) return null;
     if (round.failed) {
         ztoPalmLap.fails++;
-        ztoPalmLap.left.clear();
+        ztoPalmLapLeft.clear();
     }
     if (round.keys.size) saveZtoPickupStatus();
     if (round.returned.length) removeReturnedZtoBarcodes(round.returned, history, sweep.signedCodes);
@@ -162,7 +163,7 @@ export async function sweepZtoPalmLap(sweep: ZtoPalmLapSweep, open: ZtoStatusEnt
     const closes = await closeZtoSignedEntries({ cfg, history, force, owners, limit: Math.max(0, ZTO_STATUS_SWEEP_BATCH - sweep.closed) }, signed, (key) => round.signed.get(key)?.at || undefined);
     if (!closes) return null;
     closes.keys.forEach((key) => out.keys.add(key));
-    if (!closes.finished) signed.filter((entry) => !closes.keys.has(entry.key)).forEach((entry) => ztoPalmLap.left.add(entry.key));
+    if (!closes.finished) signed.filter((entry) => !closes.keys.has(entry.key)).forEach((entry) => ztoPalmLapLeft.add(entry.key));
     settleZtoPalmRipe(sweep.completeServerAt, asked, round.failed);
     return { ...out, closed: closes.closed, flipped: round.flipped, more: closes.more };
 }

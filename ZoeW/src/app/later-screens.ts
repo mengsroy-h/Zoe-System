@@ -3,6 +3,7 @@ import type { LifecycleScope } from '../platform/lifecycle-scope';
 import { quietly } from '../core/quiet';
 
 export const sheetScreen = lazyScreen('sheetImport', () => import('./screens/sheet-import'));
+export const lookupScreen = lazyScreen('lookupSettings', () => import('./screens/lookup-settings'));
 export const healthScreen = lazyScreen('healthCheck', () => import('./screens/health-check'));
 
 export const clearSheetImportSession = (): void => sheetScreen.ready()?.clearSheetImportSession();
@@ -13,7 +14,7 @@ const LATER_SCREENS_IDLE_MAX_MS = 4000;
 const LATER_SCREENS_FALLBACK_MS = 1500;
 
 export function loadLaterScreens(): Promise<void> {
-    return Promise.all([sheetScreen.load(), healthScreen.load()]).then(() => undefined);
+    return Promise.all([sheetScreen.load(), lookupScreen.load(), healthScreen.load()]).then(() => undefined);
 }
 
 export function prefetchLaterScreens(scope: LifecycleScope): void {

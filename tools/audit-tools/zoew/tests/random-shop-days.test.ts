@@ -77,8 +77,9 @@ const seam = 'e.state === "saving" || !isBarcodeAlreadyUsed(e.code)';
     it('«លាយចៃដន្យ» ៖ លេខថ្ងៃដដែល ➜ លក្ខខណ្ឌដដែល · គ្រប់លក្ខខណ្ឌចេញ · ហាងគ្មាន ZTO មិនលាយ', () => {
         const all = Array.from({ length: 300 }, (_, seed) => mixOf(seed + 1));
         expect(mixOf(5108)).toEqual({ mode: 'cookie', clocks: true, edge: true, visits: true, wipes: true, tabs: true, more: true, mixed: true });
-        expect([...new Set(all.flatMap((plan) => Object.keys(plan)))].sort()).toEqual(['again', 'clocks', 'edge', 'edits', 'full', 'mixed', 'mode', 'more', 'tabs', 'taps', 'visits', 'wipes']);
+        expect([...new Set(all.flatMap((plan) => Object.keys(plan)))].sort()).toEqual(['again', 'blank', 'clocks', 'edge', 'edits', 'full', 'mixed', 'mode', 'more', 'tabs', 'taps', 'visits', 'wipes']);
         expect(all.filter((plan) => plan.mode === 'local' && plan.mixed)).toEqual([]);
+        expect(all.filter((plan) => plan.mode !== 'palm' && plan.blank)).toEqual([]);
     });
     it('ថ្ងៃក្នុង CI តាមកូដ App ៖ កូដដដែល ➜ ថ្ងៃដដែល · កូដប្តូរមួយតួ ➜ ថ្ងៃថ្មី', () => {
         const { files, seeds } = daysOfCode();

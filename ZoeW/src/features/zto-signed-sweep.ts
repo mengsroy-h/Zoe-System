@@ -285,7 +285,10 @@ export async function closeZtoSignedEntries({ cfg, history, force, owners, limit
             if (!owners.current(entry.key)) { out.finished = false; continue; }
             if (undecided && probe?.closed !== true) {
                 if (probe?.closed === false) setZtoPickupVerdict(entry.code, false);
-                else out.finished = false;
+                else {
+                    ztoSignedCloseFailedAt.set(entry.key, Date.now());
+                    out.finished = false;
+                }
                 continue;
             }
             if (probe && probe.closed === true && probe.signedAt) signedAt = probe.signedAt;

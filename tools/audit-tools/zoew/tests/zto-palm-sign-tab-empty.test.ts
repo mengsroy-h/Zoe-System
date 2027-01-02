@@ -188,6 +188,32 @@ describe.each(['firebase', 'supabase'] as Backend[])('%s · palm · tab Sign ទ
         expect(money()).toEqual(counted(12));
     }, LONG);
 
+    it('Cookie · Sign ចាស់ជាងការស្តារ តែ ZTO ឆ្លើយមិនច្បាស់លើកញ្ចប់នោះ ➜ លុយមិនត្រូវដក · សួរម្តងទៀតរៀងរាល់ 2 នាទី ⛔ មិនមែនរាល់ជុំ · ZTO ឆ្លើយវិញ ➜ បិទ', async () => {
+        const rowOf = (root: 'history' | 'trash', n: number) => Object.entries(lab.shop().raw(ROOTS[root]) as Record<string, any>).find(([, row]) => values(row.barcodes).some((one) => one.code === code(n)))![0];
+        let unclear = true, asked = 0;
+        await start(3, () => true, async () => {
+            await lab.finish(phones[0].start('remove', (app) => app.removeSingleBarcode(rowOf('history', 2), code(2))));
+            zto.scan(code(2), 'sign');
+            lab.now += 5 * MINUTE;
+            await lab.finish(phones[0].restore(rowOf('trash', 2)));
+            policy('cookie', 2);
+            await zto.arm(phones[0], 'cookie');
+            phones[0].kill();
+            answers(/barcode=KH20000002.*status=1/, (text) => { asked++; return unclear ? JSON.stringify({ ...JSON.parse(text), ztoClosed: null }) : text; });
+            lab.now += 7 * DAY + HOUR;
+            phones[0] = await lab.open('A');
+        }, 'cookie');
+        await use(6);
+        expect(find(2).map((one) => [one.at, !!one.isClosed])).toEqual([['history', false]]);
+        expect(money()).toEqual(counted());
+        expect(asked).toBeGreaterThanOrEqual(3);
+        expect(asked).toBeLessThanOrEqual(8);
+        unclear = false;
+        await use(6);
+        expect(find(2).map((one) => [!!one.isClosed, one.reason === 'returned'])).toEqual([[true, false]]);
+        expect(money()).toEqual(counted(2));
+    }, LONG);
+
     it('ចម្លើយ ZTO មកយឺត ៖ បុគ្គលិកបើកកញ្ចប់វិញពេល ZTO កំពុងឆ្លើយ ➜ ចម្លើយចាស់មិនចាក់សោវា · Sign បិទវាក្នុង 12 នាទី', async () => {
         await start(20);
         const row = () => Object.entries(lab.shop().raw(ROOTS.history) as Record<string, any>).find(([, one]) => values(one.barcodes)[0].code === code(6))![0];

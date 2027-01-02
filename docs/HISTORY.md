@@ -92,6 +92,30 @@
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
 
+### ZoeW [2.50.341] — 2027-01-02 · 🧩 transaction និងការសង្គ្រោះការសរសេររបស់ Supabase បំបែកជា function តូច ដោយលុយចេញដូចមុនគ្រប់ជំហាន
+
+**ZoeW** (`zoew-v604` ➜ `zoew-v605`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ គ្មាន SQL · rules Firebase · Function · env · package ថ្មី · ឯកសារជាប់សោមិនប៉ះ។
+
+#### អ្វីដែលខុសពីមុន
+
+- អ្នកប្រើមិនឃើញអ្វីខុសពីមុនទេ ៖ រូបរាង អក្សរ លុយ និងច្បាប់អាជីវកម្មដដែល។ សារក្នុង App នៅជាសារ ZTO ផ្ញើចេញរបស់ 2.50.340 ព្រោះកំណែនេះគ្មានអ្វីថ្មីសម្រាប់អ្នកប្រើ។
+- **`runTransaction()`** (Supabase) 238 ➜ 7 បន្ទាត់ ៖ តួទៅ `sbTxRun()` ហើយ `sbTxQueueEarly()` · `sbTxCommitted()` · `sbTxLostConflict()` · `sbTxReleaseGate()` ជា function ធម្មតា (មិន async)។ ⛔ មិនបន្ថែម `await` ណាមួយ ៖ ការសាកលើកដំបូងដាក់រង្វិលផ្ញើក្នុង function async ដាច់ ហើយ `await` បន្ថែមមួយនោះឲ្យ echo របស់ server មកដល់មុន `applyWriteResult()` ➜ App ទាញទិន្នន័យឡើងវិញ ១ ដងឥតប្រយោជន៍ (`supabase-zto-import-perf.test.ts` ចាប់បាន ហើយកូដចាស់ឆ្លង)។
+- **`recoverWrites()`** (Supabase) 210 ➜ 45 បន្ទាត់ ៖ ជុំសង្គ្រោះទៅ `sbRecoverRunning()` ដែលហៅដូច IIFE ចាស់ (ចំនួន `await` ដដែល)។
+- `createNativeWriteRecovery()` (Firebase) និង `pickupIntentTracker()` នៅដដែល ៖ ការបំបែកដែលសាកបានធ្វើឲ្យ JS ពេលបើក App លើសកម្រិត `bundle-split.test.ts` (1681.7 KB ធៀប 1680 · main 1679.0) ព្រោះឈ្មោះ property នៃ state មិនត្រូវបានបង្រួម ➜ App បើកយឺតជាងមុន ➜ មិនយក។ ករណី `pickup-intent-tracker` របស់ `split-trace.mjs` ត្រៀមសម្រាប់ការបំបែកលើកក្រោយ។
+- `OLD_LONG` 8 ➜ 4។
+
+#### អ្នកយាម
+
+- `split-trace.mjs` ករណីថ្មី ៖ `supabase-transaction` · `recover-writes` (កូដចាស់ និងថ្មីរត់សេណារីយ៉ូចៃដន្យដូចគ្នា ហើយដានដូចគ្នាគ្រប់ព្រឹត្តិការណ៍) · `pickup-intent-tracker` · `split-equivalence.mjs` (ប្រកាសដែលផ្លាស់កន្លែងដដែលគ្រប់ token · ឈ្មោះចងទៅប្រភពដដែល)។
+- `supabase-write-recovery.test.ts` ៖ ជួរច្រើនក្នុងជុំមួយ (ជួរបន្ទាប់នៅដំណើរការ · ជួរដែលទប់មិនបញ្ឈប់ជួរក្រោយ ហើយលុយរង់ចាំទាំងមូល · session ប្តូរពាក់កណ្តាលជុំ) ៖ ឆ្លងទាំងលើកូដចាស់ និងថ្មី។
+- `supabase-zto-import-perf.test.ts` · `bundle-split.test.ts` · `structure-ratchet.test.ts` (`OLD_LONG` · `START.functions` 4)។
+- `clock-hygiene.js` ៖ ត្រា `sentAt=Date.now()` ឥឡូវនៅក្នុង `sbTxRun()` (ហេតុផលដដែល)។
+
+#### សកម្មភាពដែលត្រូវធ្វើដោយដៃ
+
+- មុន Merge សាកលើទូរស័ព្ទពិតតាមតំណ Deploy Preview របស់ PR លើហាង Supabase ៖ ស្កេនបញ្ចូល · «យករួច» ទាំងជួរ និងខ្លះ · បើកវិញ · «កែទឹកប្រាក់/កញ្ចប់» · បិទ Internet រួចធ្វើម្តង រួចបើកវិញ · បិទ App ពេលកំពុងរក្សាទុក រួចបើកវិញ ➜ លុយប្រចាំថ្ងៃ និងប្រចាំខែប្រែម្តងគត់។
+- ក្រោយ Merge ៖ Deploy ZoeW ហើយ Update ទូរស័ព្ទទាំងអស់របស់ហាង។
+
 ### ZoeW [2.50.340] — 2027-01-01 · 📤 កញ្ចប់ដែល ZTO ត្រឡប់មុនបញ្ចូល ហើយផ្ញើចេញក្រោយ ចូលធុងសំរាមភ្លាម (A1087 · A1113–A1115)
 
 **ZoeW** (`zoew-v603` ➜ `zoew-v604`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ គ្មាន SQL · rules Firebase · env · package ថ្មី។ **Function ប្រែ** ៖ `zto-order-detail` (Netlify និង Supabase Singapore)។ **ឯកសារជាប់សោប្រែ** តាមសំណើម្ចាស់ (ផ្នែក ២)។
@@ -2925,6 +2949,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/breadcrumb-redaction-copy.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/browser-clock-fixture-contract.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/build-checker-freshness.test.ts` | ផ្នែក ១ | ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/bundle-split.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/camera-acquisition-owner.test.ts` | ផ្នែក ១ | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/chrome-autohide-intent.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/claim-clock-boundaries.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |

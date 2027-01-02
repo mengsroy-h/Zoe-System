@@ -53,7 +53,10 @@ afterEach(() => {
     vi.useRealTimers();
 });
 
-async function fixture(mode: Mode, pageOf: (request: Request) => Page, provider = 'firebase') {
+/** ZTO Palm ឆ្លើយលើកញ្ចប់ផ្ទាល់ ៖ មកដល់សាខា មិនទាន់ចុះហត្ថលេខា។ */
+const unsignedTrack = (code: string) => [{ mail: { mailNo: code, isSign: 0 }, tracks: [{ mailNo: code, action: '3', siteCode: '12345', siteName: 'សាខាសាកល្បង', time: '2026-10-23 10:00:00' }] }];
+
+async function fixture(mode: Mode, pageOf: (request: Request) => Page, provider = 'firebase', trackOf: (code: string) => unknown = unsignedTrack) {
     const token = tokenForSite('12345');
     const options = provider === 'firebase' ? { databaseURL: 'https://audit.firebaseio.com' } : { supabaseUrl: 'https://audit.invalid' };
     appLocalStore.setItem('zoew_firebase_config', JSON.stringify(options));
@@ -79,6 +82,10 @@ async function fixture(mode: Mode, pageOf: (request: Request) => Page, provider 
         }
         if (url.pathname === '/zto/system/v1/doLogin') return json({ status: true, result: { token: 'synthetic-palm-token', countryCode: 'KH', siteCode: '12345' } });
         const sent = JSON.parse(String(init?.body || '{}'));
+        if (url.pathname === '/zto/locus/v1/queryTrackInfo') {
+            const track = trackOf(String(sent.mailNos));
+            return json(track === undefined ? { status: false } : { status: true, statusCode: 'SYS000', result: track });
+        }
         const isPalm = url.pathname === '/zto/dispatch/v1/queryDispatchList';
         const request: Request = { mode: isPalm ? 'palm' : 'cookie', page: sent.pageNum || 1,
             signed: isPalm || sent.condition?.scanTypeCode === '05', site: sent.condition?.scanSiteCode || '12345' };
@@ -111,6 +118,14 @@ it.each(profiles)('F04 $mode/$provider/$shape រក្សា completeness ត�
     expect(ztoState.ztoSignedCompleteAt > 0).toBe(shape === 'empty');
     expect(world.requests.some((request) => request.signed)).toBe(true);
     expect(dataState.scanHistory[0]).toMatchObject({ count: 1, cod: 5, dod: 0, isClosed: false });
+});
+
+it.each(['firebase', 'supabase'])('F04 palm/%s បញ្ជីទទេតែម្យ៉ាង មិនមែនភស្តុតាង ៖ ZTO មិនឆ្លើយលើកញ្ចប់ហួសពេល ➜ ការសម្អាតនៅរង់ចាំ', async (provider) => {
+    const world = await fixture('palm', () => ({ rows: [] }), provider, () => undefined);
+    await runZtoStatusSweep(false);
+    expect(world.requests.some((request) => request.signed)).toBe(true);
+    expect(ztoState.ztoSignedCompleteAt).toBe(0);
+    expect(ztoAbandonCleanupIsHeld(NOW - 1)).toBe(true);
 });
 
 it.each(['cookie', 'palm'] as const)('F04 %s valid Signed និង identified non-Sign នៅតែពេញលេញ', async (mode) => {

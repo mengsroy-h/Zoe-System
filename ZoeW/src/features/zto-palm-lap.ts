@@ -1,0 +1,169 @@
+import { captureClockOperation, getServerClockBounds, getServerNow, serverClockIsTrustworthy } from '../core/clock';
+import { elapsedSince } from '../core/elapsed';
+import { dataState } from '../core/state';
+import { barcodeAbandonBasis, barcodeAbandonIsRipe, barcodeSignBasis, parseTimestampFromId } from '../domain/barcode';
+import { memoBarcodeHold } from '../domain/cleanup';
+import { pickupBarcodeKey } from '../domain/pickup-marks';
+import { documentIsHidden } from '../platform/document-io';
+import { linkIsFrugal } from '../services/network';
+import { captureZtoSession, saveZtoPickupStatus, setZtoPickupVerdict, ztoSignedTimeMillis } from '../services/zto-verdicts';
+import { ZTO_PALM_TRACK_BATCH, readZtoPalmTracks, ztoPalmCode, ztoPalmEach, ztoPalmReturnedScan } from './zto-palm-pull';
+import { removeReturnedZtoBarcodes } from './zto-returned';
+import { ZTO_SIGNED_FRESH_MS, ZTO_STATUS_SWEEP_BATCH, closeZtoSignedEntries, settleZtoSignedRead, ztoSignedCloseRetryIsHeld, ztoUserIsActive } from './zto-signed-sweep';
+import { ztoPalmLap, ztoPalmRipe } from './zto-status-reset';
+import { autoLookupInFlight } from './auto-lookup-state';
+import type { LookupConfig } from '../services/lookup-types';
+import type { ZtoReturnedScan } from '../core/zto-types';
+import type { ZtoPalmEvidence } from './zto-palm-pull';
+import type { captureZtoSignedAnswerOwners } from './zto-signed-sweep';
+import type { ZtoRows, ZtoStatusEntry } from './zto-status-queue';
+
+export const ZTO_RETURN_LAP_ACTIVE_MS = 10 * 60 * 1000;
+export const ZTO_RETURN_LAP_IDLE_MS = 30 * 60 * 1000;
+export const ZTO_PALM_LAP_BATCHES_MAX = 4;
+export const ZTO_PALM_LAP_CONCURRENCY = 2;
+export const ZTO_PALM_LAP_RETRY_MS = 60 * 1000;
+
+type ZtoPalmLapSweep = {
+    readonly cfg: LookupConfig; readonly history: ZtoRows; readonly force: boolean;
+    readonly signedCodes: string[]; readonly closed: number; readonly completeServerAt: number;
+    readonly owners: ReturnType<typeof captureZtoSignedAnswerOwners>;
+};
+type ZtoPalmRipeEntry = { entry: ZtoStatusEntry; ripeAt: number };
+type ZtoPalmLapRound = { readonly mine: Set<string>; keys: Set<string>; signed: Map<string, { entry: ZtoStatusEntry; at: string }>; returned: ZtoReturnedScan[]; flipped: number; failed: boolean };
+
+export function ztoReturnLapIsDue(at: number, fails = 0) {
+    const lapMs = ztoUserIsActive() ? ZTO_RETURN_LAP_ACTIVE_MS : ZTO_RETURN_LAP_IDLE_MS;
+    return elapsedSince(at) >= (fails ? Math.min(lapMs, ztoPalmRetryWaitMs(fails)) : lapMs);
+}
+
+function ztoPalmRetryWaitMs(fails: number) {
+    return fails ? Math.min(ZTO_RETURN_LAP_ACTIVE_MS, ZTO_PALM_LAP_RETRY_MS * 2 ** (fails - 1)) : 0;
+}
+
+function ripeZtoPalmEntries(open: ZtoStatusEntry[]) {
+    const now = getServerNow();
+    const known = new Map(open.map((entry) => [entry.key, entry]));
+    const ripe = new Map<string, ZtoPalmRipeEntry>();
+    for (const item of Array.isArray(dataState.scanHistory) ? dataState.scanHistory : []) {
+        if (!item || !item.id || !Array.isArray(item.barcodes)) continue;
+        const parentAt = item.createdAt || parseTimestampFromId(item.id) || now;
+        const holdOf = memoBarcodeHold(item);
+        for (const b of item.barcodes) {
+            const code = ztoPalmCode(b && b.code), key = pickupBarcodeKey(code);
+            if (!key || !barcodeAbandonIsRipe(b, parentAt, now, holdOf(b))) continue;
+            ripe.set(key, { entry: known.get(key) || { key, code, since: barcodeSignBasis(b, item) }, ripeAt: barcodeAbandonBasis(b, parentAt) + holdOf(b) });
+        }
+    }
+    return ripe;
+}
+
+function ztoPalmRipeUnproven(ripe: Map<string, ZtoPalmRipeEntry>) {
+    const needed = Math.max(0, ...[...ripe.values()].map((one) => one.ripeAt));
+    return [...ripe.values()].filter(({ entry }) => {
+        const proof = ztoPalmRipe.proofs.get(entry.key);
+        return !proof || proof.serverAt < needed || elapsedSince(proof.at) > ZTO_SIGNED_FRESH_MS;
+    }).map((one) => one.entry);
+}
+
+function planZtoPalmLap(entries: ZtoStatusEntry[], ripe: ZtoStatusEntry[], force: boolean) {
+    const wanted = force || !(documentIsHidden() || linkIsFrugal());
+    if (wanted && (ztoReturnLapIsDue(ztoPalmLap.at, ztoPalmLap.fails) || force && !ztoPalmLap.left.size)) {
+        ztoPalmLap.at = Date.now();
+        ztoPalmLap.left = new Set(entries.map((entry) => entry.key));
+    }
+    const named = new Map<string, ZtoStatusEntry>();
+    for (const entry of ripe.concat(wanted ? entries.filter((one) => ztoPalmLap.left.has(one.key)) : [])) {
+        const name = ztoPalmCode(entry.code) === entry.code ? entry.code.toUpperCase() : '';
+        if (name && !named.has(name) && !ztoSignedCloseRetryIsHeld(entry.key)) named.set(name, entry);
+    }
+    const due = [...named.values()];
+    return Array.from({ length: Math.min(ZTO_PALM_LAP_BATCHES_MAX, Math.ceil(due.length / ZTO_PALM_TRACK_BATCH)) },
+        (_, i) => due.slice(i * ZTO_PALM_TRACK_BATCH, (i + 1) * ZTO_PALM_TRACK_BATCH));
+}
+
+function ztoPalmSignStanding(entry: ZtoStatusEntry, found: ZtoPalmEvidence | undefined) {
+    if (!found || found.ztoClosed !== true) return 'unsigned';
+    const at = ztoSignedTimeMillis(found.signedAt, serverClockIsTrustworthy() ? getServerNow() : Infinity);
+    if (!at) return entry.since ? 'unknown' : 'signed';
+    return at >= (Number(entry.since) || 0) ? 'signed' : 'earlier';
+}
+
+function noteZtoPalmAnswer(sweep: ZtoPalmLapSweep, round: ZtoPalmLapRound, entry: ZtoStatusEntry, found: ZtoPalmEvidence, standing: string) {
+    if (!round.mine.has(entry.key) || !sweep.owners.current(entry.key)) return;
+    if (standing === 'signed' && entry.open) {
+        round.signed.set(entry.key, { entry, at: String(found.signedAt || '') });
+        return;
+    }
+    if (standing === 'signed') {
+        setZtoPickupVerdict(entry.code, true, String(found.signedAt || '') || undefined, true);
+        round.flipped++;
+    } else if (found.ztoClosed === true) return;
+    else {
+        const back = entry.open ? ztoPalmReturnedScan(entry.code, found) : null;
+        if (back) round.returned.push(back);
+        setZtoPickupVerdict(entry.code, entry.open && found.ztoClosed !== false ? null : false, undefined, true);
+    }
+    round.keys.add(entry.key);
+}
+
+async function readZtoPalmLap(sweep: ZtoPalmLapSweep, batches: ZtoStatusEntry[][], round: ZtoPalmLapRound) {
+    const session = captureZtoSession();
+    const clock = captureClockOperation();
+    await ztoPalmEach(batches, ZTO_PALM_LAP_CONCURRENCY, async (batch) => {
+        if (round.failed || !session.current() || navigator.onLine === false || autoLookupInFlight.size > 0) return;
+        batch.forEach((entry) => ztoPalmLap.left.delete(entry.key));
+        const at = Date.now(), serverAt = getServerClockBounds()?.lowerMs || 0;
+        const answer = await readZtoPalmTracks(sweep.cfg, batch.map((entry) => entry.code)).catch(() => null);
+        if (!session.current()) return;
+        if (!answer) {
+            round.failed = true;
+            return;
+        }
+        ztoPalmLap.fails = 0;
+        sweep.owners.refresh();
+        for (const entry of batch) {
+            const name = entry.code.toUpperCase(), found = answer.found.get(name), standing = ztoPalmSignStanding(entry, found);
+            if ((found || answer.trackless.has(name)) && serverAt && clock.current() && (standing === 'unsigned' || standing === 'earlier')) ztoPalmRipe.proofs.set(entry.key, { at, serverAt });
+            if (found) noteZtoPalmAnswer(sweep, round, entry, found, standing);
+        }
+    });
+    return session.current();
+}
+
+function settleZtoPalmRipe(completeServerAt: number, asked: ZtoStatusEntry[], failed: boolean) {
+    const ripe = ripeZtoPalmEntries([]);
+    for (const key of [...ztoPalmRipe.proofs.keys()]) if (!ripe.has(key)) ztoPalmRipe.proofs.delete(key);
+    const unproven = new Set(ztoPalmRipeUnproven(ripe).map((entry) => entry.key));
+    if (!unproven.size) ztoPalmRipe.tries = 0;
+    else if (asked.length) ztoPalmRipe.tries = failed || asked.some((entry) => unproven.has(entry.key)) ? ztoPalmRipe.tries + 1 : 0;
+    if (!completeServerAt || unproven.size) return settleZtoSignedRead(0);
+    const proofs = [...ztoPalmRipe.proofs.values()];
+    settleZtoSignedRead(Math.min(completeServerAt, ...proofs.map((proof) => proof.serverAt)), Math.min(Date.now(), ...proofs.map((proof) => proof.at)));
+}
+
+export async function sweepZtoPalmLap(sweep: ZtoPalmLapSweep, open: ZtoStatusEntry[], bar: ZtoStatusEntry[]) {
+    const { cfg, history, force, owners } = sweep;
+    const out = { keys: new Set<string>(), closed: 0, flipped: 0, more: false };
+    const round: ZtoPalmLapRound = { mine: new Set(open.concat(bar).map((entry) => entry.key)), keys: out.keys, signed: new Map(), returned: [], flipped: 0, failed: false };
+    const listed = new Set(sweep.signedCodes.map((code) => pickupBarcodeKey(code)));
+    const ripe = elapsedSince(ztoPalmRipe.askedAt) >= ztoPalmRetryWaitMs(ztoPalmRipe.tries) ? ztoPalmRipeUnproven(ripeZtoPalmEntries(open)) : [];
+    const batches = planZtoPalmLap(open.concat(bar).filter((entry) => !listed.has(entry.key)), ripe, force);
+    const ripeKeys = new Set(ripe.map((entry) => entry.key));
+    const asked = batches.flat().filter((entry) => ripeKeys.has(entry.key));
+    if (asked.length) ztoPalmRipe.askedAt = Date.now();
+    if (!await readZtoPalmLap(sweep, batches, round)) return null;
+    if (round.failed) {
+        ztoPalmLap.fails++;
+        ztoPalmLap.left.clear();
+    }
+    if (round.keys.size) saveZtoPickupStatus();
+    if (round.returned.length) removeReturnedZtoBarcodes(round.returned, history, sweep.signedCodes);
+    const signed = [...round.signed.values()].map((one) => one.entry);
+    const closes = await closeZtoSignedEntries({ cfg, history, force, owners, limit: Math.max(0, ZTO_STATUS_SWEEP_BATCH - sweep.closed) }, signed, (key) => round.signed.get(key)?.at || undefined);
+    if (!closes) return null;
+    closes.keys.forEach((key) => out.keys.add(key));
+    if (!closes.finished) signed.filter((entry) => !closes.keys.has(entry.key)).forEach((entry) => ztoPalmLap.left.add(entry.key));
+    settleZtoPalmRipe(sweep.completeServerAt, asked, round.failed);
+    return { ...out, closed: closes.closed, flipped: round.flipped, more: closes.more };
+}

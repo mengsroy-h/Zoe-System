@@ -60,6 +60,8 @@
 - **↩️ ផ្លូវ Palm ត្រឡប់ទៅ Netlify**៖ ZoeKeyGen ↩️ ➜ ស្កេន និង Sign ដោយមិន Login ➜ ⚡ ប្តូរមក Singapore វិញ។ ⛔ អ្វីដែលហាមពេលផ្លូវ = Singapore (rollback · Revert · ប្តូរ env ឬសោ) ៖ [ZTO Palm](zoew/ZTO-PALM.md)។
 - **🔐 ចំនួន Key ក្នុង ZoeKeyGen (A1039)**៖ Load Signing Key ➜ «សកម្ម» និង «ជិតផុត» ត្រូវនឹង Key ពិត។
 
+- **✍️ បញ្ជី «ចុះហត្ថលេខា» របស់ ZTO Palm ឆ្លើយទទេ (A1120)**៖ បើក App ZTO Palm ផ្លូវការ ➜ tab «ចុះហត្ថលេខា» នៃថ្ងៃនេះ ➜ មានកញ្ចប់ដែលទើប Sign ឬអត់? មាន ➜ សំណើរបស់ Function ខុសពី App ផ្លូវការ (ឧ. វាល `status`) ហើយអាចកែឲ្យបិទក្នុង ២០ វិនាទីវិញ · អត់ ➜ ការពិនិត្យជាបាច់ ១០ នាទីជាផ្លូវចម្បង។
+
 ### 🔧 Rollout និងការកំណត់ដែលនៅបើក
 
 - 🧾 **ហាង Firebase ពិត (rules ចុងក្រោយ Publish រួច)**៖ `node provision.js verify --all` ➜ រាយ Project ដែលខ្វះ rules ឬរបៀបស្តារ (A1040) ➜ `node provision.js restore-policy …` + target Netlify តាម [ZTO setup](zoew/ZTO-SETUP-KH.md#សិទ្ធិស្តារ-palm-និង-cookie-ដែល-db-ផ្ទៀងបាន)។
@@ -88,9 +90,30 @@
 - **Backup ស្វ័យប្រវត្តិ — ម្ចាស់ស្នើទុកសិន**៖ ម្ចាស់រៀបចំ secrets/Run workflow/restore rehearsal ដោយខ្លួនឯង។ Full DB/private-state backup និង drain នៅជាលក្ខខណ្ឌមុន hosted authority/migration cutover។
 - **Repo Private — ម្ចាស់ធ្វើដោយខ្លួនឯង**៖ ប្ដូរក្រោយគម្រោងកែសម្រួលរួច (ឥឡូវ Public · Secret scanning និង Push protection បើក)។
 - **Palm protocol ក្នុងប្រវត្តិ git — មិនកំពុងអនុវត្ត**៖ replacement bundle មិនទាន់ផ្ទៀងថាប្រើបាន ហើយមិនមាន rewrite/force-push ក្នុងការងារនេះ។ មុនបន្ត ត្រូវសំណើថ្មីពីម្ចាស់ និង candidate ដែលគ្រប head ចុងក្រោយ ព្រមទាំងផ្ទៀង refs/tree/diff និង exact leases ដើម្បីរក្សា production និង release ចាស់។ GitHub hidden PR refs/cache នៅត្រូវ provider ដោះស្រាយដាច់ដោយឡែក។
-- **សមត្ថភាព — ការសម្រេចម្ចាស់**៖ ពេលអ្នកប្រើកើន ហើយ Firebase · Supabase ឬ Netlify ពេញ ឬមានបន្ទុកច្រើន ម្ចាស់ប្ដូរទៅគម្រោងបង់ប្រាក់ (Blaze · Pro · credit); បច្ចុប្បន្នធ្វើតែភាពត្រឹមត្រូវ គ្មានការប្ដូរកូដដើម្បីសន្សំ egress ឬ invocation។ នៅបើក ៖ ឧបករណ៍ចុះឈ្មោះ Push ជិត ៥០០០ ➜ ម្ចាស់ដាក់ env `PUSH_SUBS_TOTAL_MAX` (≤ ១០០០០០) ហើយ Deploy (`?op=config` ➜ `subsMax`) · ការអានកញ្ចប់បើកម៉ោងម្តង (ត្រូវការសម្រាប់ការរកឃើញស្កេនត្រឡប់ Palm) និងជម្រើស leader សាខា នៅដដែលតាមការសម្រេចនេះ (តំបន់ LOCK)។
+- **សមត្ថភាព — ការសម្រេចម្ចាស់**៖ ពេលអ្នកប្រើកើន ហើយ Firebase · Supabase ឬ Netlify ពេញ ឬមានបន្ទុកច្រើន ម្ចាស់ប្ដូរទៅគម្រោងបង់ប្រាក់ (Blaze · Pro · credit); បច្ចុប្បន្នធ្វើតែភាពត្រឹមត្រូវ គ្មានការប្ដូរកូដដើម្បីសន្សំ egress ឬ invocation។ នៅបើក ៖ ឧបករណ៍ចុះឈ្មោះ Push ជិត ៥០០០ ➜ ម្ចាស់ដាក់ env `PUSH_SUBS_TOTAL_MAX` (≤ ១០០០០០) ហើយ Deploy (`?op=config` ➜ `subsMax`) · ការអានកញ្ចប់បើករបស់ Palm ទៅជាបាច់ ៣០ កញ្ចប់ក្នុងមួយសំណើ (A1119) ➜ សំណើតិចជាងការអានម្តងមួយកញ្ចប់ · ជម្រើស leader សាខា នៅដដែលតាមការសម្រេចនេះ (តំបន់ LOCK)។
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
+
+### ZoeW [2.50.342] — 2027-01-02 · ↩️ App ដឹងការស្កេនត្រឡប់ និងការចុះហត្ថលេខារបស់ ZTO Palm ក្នុង ១០ នាទី (A1119 · A1120)
+
+**ZoeW** (`zoew-v605` ➜ `zoew-v606`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ គ្មាន SQL · rules Firebase · Function · env · package ថ្មី។ **ឯកសារជាប់សោប្រែ** តាមសំណើម្ចាស់ (ផ្នែក ២)។
+
+#### អ្វីដែលខុសពីមុន
+
+- **ស្កេនត្រឡប់ ➜ ធុងសំរាម លឿន** ៖ ZTO Palm ស្កេនត្រឡប់ ➜ កញ្ចប់ចូលធុងសំរាម «ត្រឡប់» ហើយប្រាក់កាត់ម្តង ក្នុង ១០ នាទីពេលកំពុងប្រើ App (៣០ នាទីពេលបើកទុកចោល)។ មុននេះ វាស់លើហាងពិតបាន ៥ នាទី ដល់ ៦ ម៉ោងកន្លះ។
+- **ចុះហត្ថលេខា ➜ «យករួច» លឿន** ៖ កញ្ចប់ដែល ZTO Sign រួច បិទដោយម៉ោង Sign ពិត ទោះបញ្ជី «ចុះហត្ថលេខា» របស់ ZTO ឆ្លើយទទេ។ មុននេះ App ត្រូវរង់ចាំវេនសួរម្តងមួយកញ្ចប់។
+- **លុយត្រូវការពារនៅថ្ងៃទី ៨ (ចិន ថ្ងៃទី ១១)** ៖ App កាត់ប្រាក់កញ្ចប់ហួសពេលទុក តែក្រោយ ZTO ឆ្លើយលើកញ្ចប់នោះផ្ទាល់ថាមិនទាន់ Sign។ មុននេះ បញ្ជីទទេគ្រប់គ្រាន់ឲ្យ App ចាត់ទុកថាគ្មានអ្នកណា Sign ➜ កញ្ចប់ដែលអតិថិជនយករួចអាចទៅ «ត្រឡប់» ហើយកាត់ប្រាក់។
+- **របារ «ZTO មិនទាន់បិទ»** ដកកញ្ចប់ចេញជាបាច់ ពេល ZTO មានហត្ថលេខា មិនចាំវេនម្តង ១០។
+- អ្វីដែលមិនប្រែ ៖ ចំនួនប្រាក់ដែលកាត់ ស្លាក «ZTO ស្កេនត្រឡប់រួច» ច្បាប់ ៧ និង ១០ ថ្ងៃ និងការស្តារ។ ZTO Cookie ៖ ប្រែតែចន្លោះអានបញ្ជីត្រឡប់ ពី ១ ម៉ោង មក ១០ នាទី (៣០ នាទីពេលបើកទុកចោល)។
+
+#### អ្នកយាម
+
+- `zto-palm-return-batch.test.ts` (ថ្មី) · `zto-palm-sign-tab-empty.test.ts` (ថ្មី) · `zto-signed-cadence.test.tsx` · `zto-lock.test.ts` · `clock-hygiene.js`។
+
+#### សកម្មភាពដែលត្រូវធ្វើដោយដៃ
+
+- Update ទូរស័ព្ទទាំងអស់របស់ហាង ➜ ស្កេនត្រឡប់កញ្ចប់ ១ ក្នុង ZTO Palm ហើយប្រើ App ធម្មតា ➜ ក្នុង ១០ នាទី វាចូលធុងសំរាម «ត្រឡប់» មានស្លាក «ZTO ស្កេនត្រឡប់រួច»។ Sign កញ្ចប់ ១ ទៀត ➜ វាបិទ «យករួច»។
+- មើល tab «ចុះហត្ថលេខា» ក្នុង App ZTO Palm ផ្លូវការ (📌 «បញ្ជី «ចុះហត្ថលេខា» របស់ ZTO Palm ឆ្លើយទទេ»)។
 
 ### ZoeW [2.50.341] — 2027-01-02 · 🧩 transaction និងការសង្គ្រោះការសរសេររបស់ Supabase បំបែកជា function តូច ដោយលុយចេញដូចមុនគ្រប់ជំហាន
 
@@ -1424,6 +1447,18 @@ iPhone ៖ ផ្ទាំង Sign លេចមកដោយរលាយ (មិ�
 App បិទ ឬបណ្តាញដាច់ពេលការសម្អាតស្វ័យប្រវត្តិទើបចាប់ផ្តើមលើថ្ងៃ ឬខែដែលគ្មាន ring ➜ បើកវិញ ការស្កេន និងការរក្សាទុកដំណើរការធម្មតា (មុននេះ ៖ ហាង Firebase ពេលឧបករណ៍ផ្សេងស្កេនថ្ងៃនោះមុនបើកវិញ ឬឧបករណ៍គ្មាន Web Locks ➜ រាល់ការសរសេរ «រង់ចាំផ្ទៀងផ្ទាត់» រហូតម្ចាស់ចុច ☰ ឧបករណ៍ ➜ «លុបការសរសេររង់ចាំ» · ហាង Supabase ៖ ការផ្ញើម្តងទៀតត្រូវបដិសេធ ឬបើកវិញក្រោយ ២៤ ម៉ោងហើយថ្ងៃនោះប្រែ ➜ ដូចគ្នា)។ អ្នកយាម ៖ `tools/audit-tools/zoew/tests/cleanup-anchor-recovery.test.ts` (ថ្មី ១៣ ករណី · `cleanupLedgerPrior()` · `commitDailyRevenueDelta()` ពិត · Firebase `withTransactionOutcomeResolution` + native write recovery · Supabase adapter ពិត) ៖ `main` `d91ae18` FAIL ៦ · វិធី `txAdvisory` (`ad6b0cb`) FAIL ៧ លើ ១១ ករណីដំបូង · ក្រោយកែ 13/13។ សកម្មភាពដោយដៃ ៖ គ្មាន។ ជួរ anchor ដែល 2.50.264 កត់រួចលើឧបករណ៍សាកល្បង មានរាងដូចគ្នា ➜ បើក 2.50.265 ម្តង ➜ recovery ដោះស្រាយដោយខ្លួនឯង។ ករណីដែលនៅសល់ (ការសរសេរ ledger ផ្សេងគណនាលើ anchor ហើយ anchor មិនដែលចុះ ហើយឧបករណ៍ផ្សេងប្តូរថ្ងៃនោះមុនបើកវិញ) នៅ HOLD ដូចមុន ➜ «លុបការសរសេររង់ចាំ»។
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
+
+### 2027-01-02 · Audit ទាំងមូលតាមសំណើម្ចាស់ ៖ ការត្រឡប់យឺត និងបញ្ជីចុះហត្ថលេខាទទេរបស់ ZTO Palm (ZoeW 2.50.342 · A1119 · A1120)
+
+សំណើម្ចាស់គម្រោង ៖ audit ទាំង project ហើយកែចន្លោះ; តេស្ត «បិទស្វ័យប្រវត្តតាម ZTO» និង «ស្កេនត្រឡប់ ➜ ធុងសំរាម មានត្រា «ត្រឡប់» · ZTO ស្កេនត្រឡប់រួច» តាមដំណើរប្រើប្រចាំថ្ងៃ។ សំណើនេះជាមូលដ្ឋាននៃការប៉ះឯកសារជាប់សោ។ ម្ចាស់បញ្ជាក់ក្នុងសន្ទនាដដែល ៖ «កញ្ចប់ត្រឡប់លុយដកត្រូវហើយ» ➜ វិធីកាត់ប្រាក់មិនប៉ះ។
+
+- **A1119 · ស្កេនត្រឡប់ ត្រូវចាំដល់ ៦ ម៉ោងកន្លះ (Medium · Palm)** ៖ វាស់លើហាងពិត (អានប៉ុណ្ណោះ) ៖ ពីម៉ោងស្កេនត្រឡប់ដល់ម៉ោងចូលធុងសំរាម = 258–393 នាទី (12-31) · 252–286 (01-01) · 5–40 (01-02)។ មូលហេតុ ៖ Palm សួរម្តងមួយកញ្ចប់ ១០ ក្នុងមួយជុំ ហើយកញ្ចប់នីមួយៗត្រូវសួរម្តងទៀតតែក្រោយ ១ ម៉ោង ➜ ហាង ៧០ កញ្ចប់ត្រូវការ App បើកជាប់។ **កែ** ៖ `sweepZtoPalmLap()` អានផ្លូវដឹកនៃកញ្ចប់បើកទាំងអស់តាម `tracks=` ៣០ ក្នុងមួយសំណើ។
+- **A1120 · បញ្ជី «ចុះហត្ថលេខា» របស់ Palm ឆ្លើយពេញ តែទទេ (High · លុយ)** ៖ កំណត់ហេតុ Supabase (ទំហំចម្លើយប៉ុណ្ណោះ) ៖ ចម្លើយ `signed=1` ទាំងអស់ពេញមួយថ្ងៃ 190–196 byte ខណៈ database មានត្រា Sign 10 · 18 · 37 · 64 · 57 កញ្ចប់ក្នុង ៥ ថ្ងៃចុងក្រោយ ➜ ការសន្និដ្ឋានពីទំហំ មិនមែនពីខ្លឹមសារ។ ផល ៖ (១) បិទតាម ZTO យឺត (12 ជួរក្នុង ៥ ថ្ងៃ យឺត ២ នាទី ដល់ ៦ ម៉ោង) (២) បញ្ជីទទេដែល «ពេញ» ដោះការរង់ចាំនៃច្បាប់ ៧ ថ្ងៃ ➜ កញ្ចប់ Sign រួចអាចចូល «ត្រឡប់» ហើយកាត់ប្រាក់។ ទិន្នន័យពិតឥឡូវ ៖ 0 ករណី (71 កញ្ចប់បើក គ្មានហួសពេល · លុយត្រូវនឹងជួរ 100%)។ **កែ** ៖ track ដែលបង្ហាញ Sign បិទកញ្ចប់ និងដកពីរបារ; លើ Palm ត្រា «ពេញលេញ» កើតតែពេលកញ្ចប់ហួសពេលនីមួយៗមានចម្លើយផ្ទាល់ថាមិនទាន់ Sign ក្រោយម៉ោងហួសពេល។
+- **អ្នកយាម** ៖ `zto-palm-return-batch.test.ts` · `zto-palm-sign-tab-empty.test.ts` ដើរ App ពិត និង Function ពិតលើ backend ទាំង ២ ជាមួយ ZTO ក្លែង។ លើកូដមុនកែ 10 ក្នុង 12 ករណីនៃឯកសារទីពីរក្រហម រួមទាំងករណីលុយ; ២ ករណីបន្ថែមក្រោយ ៖ Sign ២៤ កញ្ចប់ព្រមគ្នាបិទក្នុង ៣ នាទី · ១៣០ កញ្ចប់ហួសពេលព្រមគ្នា ដោយទូរស័ព្ទទី ២ គ្មាន ZTO ➜ កាត់តែ ១២៧ ដែលមិនទាន់ Sign។
+- **`LOCK`** ៖ ឯកសារថ្មី `zto-palm-lap.ts` · ប្តូរ `zto-palm-pull.ts` · `zto-signed-sweep.ts` (រង្វិលបិទដកជា `closeZtoSignedEntries()` ខ្លឹមសារដដែល) · `zto-status.ts` · `zto-status-reset.ts`។ `zto-signed-cadence.test.tsx` ប្តូរការរំពឹងតែចន្លោះអានបញ្ជីត្រឡប់ Cookie (១ ម៉ោង ➜ ១០ នាទី)។ `zto-signed-malformed-completeness.test.ts` ៖ បញ្ជី Palm ទទេដោះការរង់ចាំតែពេល track ឆ្លើយថាមិនទាន់ Sign ហើយមានករណីថ្មី ២ ដែលក្រហមលើកូដចាស់ (ZTO មិនឆ្លើយលើកញ្ចប់ ➜ នៅរង់ចាំ)។ `zto-sweep-lane.test.ts` ៖ បន្ថែមតែការតភ្ជាប់ពេលទុកតាមប្រភព។
+- **ថ្ងៃចៃដន្យ (តេស្ត)** ៖ seed 7202805 ក្រហមខុស ៖ ចៅក្រមរាប់សារចំនួនកញ្ចប់ដែល App បង្ហាញត្រូវ ➜ កែ `random-days.ts` មិនប៉ះ App។
+- **ពិនិត្យហើយគ្មានកំហុសថ្មី** ៖ Service Worker · ការជូនដំណឹង និង Push · ការភ្ជាប់ listener និង realtime · transport · transaction និងការសង្គ្រោះការសរសេរ Supabase · ការស្តារ · ការលុបធុងសំរាម។ ទិន្នន័យពិត ៖ barcode ស្ទួន 0 · លុយខុស 0 · សោចុះឈ្មោះឯកោ 1 (ដឹងរួច)។
+- **ដែនកំណត់** ៖ ZTO ពិត និងទូរស័ព្ទពិតមិនបានសាក។ App Palm ផ្លូវការផ្ញើវាល `status: 0` ក្នុងសំណើបញ្ជី ចំណែក Function មិនផ្ញើ ➜ មូលហេតុដែលអាច តែមិនទាន់ផ្ទៀង ហើយមិនត្រូវកែដោយស្មាន។
 
 ### 2027-01-02 · ឧបករណ៍ធៀបកូដបំបែក ៖ class ក្លែង និងចម្លើយបាត់ (ឧបករណ៍ · A1118)
 
@@ -3559,6 +3594,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/zto-palm-race.test.tsx` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/zto-palm-refresh-other-branch.test.tsx` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/zto-palm-refresh.test.tsx` | ផ្នែក ១ | ផ្នែក ៨ · ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/zto-palm-return-batch.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/zto-palm-returned.test.tsx` | ផ្នែក ១ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/zto-palm-route.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/zto-palm-server.test.ts` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
@@ -3568,6 +3604,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/zto-palm-sign-e2e.test.tsx` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/zto-palm-sign-latency.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/zto-palm-sign-server.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/zto-palm-sign-tab-empty.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/zto-palm-sign.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/zto-palm-signed-short-page.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/zto-palm-store.pg.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
@@ -3590,7 +3627,8 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/zto-shop-day.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/zto-shop-sweep-marker.test.tsx` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/zto-sign-evidence-refresh.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
-| `tools/audit-tools/zoew/tests/zto-signed-cadence.test.tsx` | — | ផ្នែក ៨ · ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/zto-signed-cadence.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/zto-signed-malformed-completeness.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/zto-signed-mismatch-age.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/zto-signed-mismatch.test.tsx` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/zto-signed-more-cadence.test.tsx` | ផ្នែក ២ | — |
@@ -3604,7 +3642,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/zto-source-lock.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/zto-stale-bar.test.tsx` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/zto-status-lifecycle-answer.test.ts` | — | ផ្នែក ៩ |
-| `tools/audit-tools/zoew/tests/zto-sweep-lane.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/zto-sweep-lane.test.ts` | ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/zto-sweep-page-shapes.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/zto-sweep-prefetch.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/zto-terminal-decision-ui.test.tsx` | ផ្នែក ២ | — |

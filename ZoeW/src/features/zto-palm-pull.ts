@@ -1,21 +1,24 @@
+import { getServerNow } from '../core/clock';
 import { elapsedSince } from '../core/elapsed';
 import { shopScope } from '../core/shop-scope';
 import { appLocalStore, safeStoreGet, safeStoreSet } from '../core/storage';
 import { ZTO_PALM_PAGES_KEY } from '../core/storage-keys';
+import { getZoneDateKey } from '../core/timezone';
 import { viewState } from '../core/view-state';
 import { ztoIdentityTargetTrusted } from '../platform/native';
 import { buildLookupRequestHeaders, ztoIdToken } from '../services/lookup-request';
 import { captureZtoSession } from '../services/zto-verdicts';
 import { buildZtoListApiUrl, fetchZtoListPage } from './zto-list-fetch';
 import { ztoListPositiveCount } from './zto-list-model';
-import type { ZtoListBody, ZtoWireRow } from '../core/zto-types';
+import { ZTO_SIGNED_SWEEP_MAX_DAYS } from './zto-status-queue';
+import type { ZtoListBody, ZtoReturnedScan, ZtoWireRow } from '../core/zto-types';
 import type { LookupConfig, MaybeLookupConfig } from '../services/lookup-types';
 import type { ZtoListFailure, ZtoListPull, ZtoPalmQuery } from './zto-list-fetch';
 
 type ZtoSession = ReturnType<typeof captureZtoSession>;
 type ZtoPalmPageTask = { page: number; tabs: string[]; first?: boolean };
 type ZtoPalmCandidate = ZtoWireRow & { barcode: string };
-type ZtoPalmEvidence = { from?: unknown; arrivals?: unknown; ztoClosed?: unknown; signedAt?: unknown; returnedAt?: unknown; sentOutAt?: unknown; misplacedAt?: unknown; leftAt?: unknown };
+export type ZtoPalmEvidence = { from?: unknown; arrivals?: unknown; ztoClosed?: unknown; signedAt?: unknown; returnedAt?: unknown; sentOutAt?: unknown; misplacedAt?: unknown; leftAt?: unknown };
 type ZtoPalmPull = ZtoListPull & { unverified: string[]; failedPages: number[]; candidates: number };
 export const ZTO_PALM_LIST_MAX_PAGES = 1000;
 export const ZTO_PALM_LIST_TABS = ['3', '5'];
@@ -54,12 +57,12 @@ export async function fetchZtoPalmPage(cfg: LookupConfig, from: string, to: stri
     throw failure || new Error('ZTO_LIST_FAILED');
 }
 
-function ztoPalmCode(value: unknown) {
+export function ztoPalmCode(value: unknown) {
     const code = typeof value === 'string' ? value.trim() : '';
     return /^[A-Za-z0-9_-]{6,64}$/.test(code) ? code : '';
 }
 
-async function ztoPalmEach<Item>(items: Item[], limit: number, run: (item: Item) => Promise<void>) {
+export async function ztoPalmEach<Item>(items: Item[], limit: number, run: (item: Item) => Promise<void>) {
     let next = 0;
     let stop: unknown = null;
     const worker = async () => {
@@ -170,6 +173,24 @@ function absorbZtoPalmCandidates(run: ZtoPalmRun, body: ZtoListBody, tabs: strin
     }
 }
 
+function absorbZtoPalmEvidence(evidence: Map<string, ZtoPalmEvidence>, body: ZtoListBody | null, batch: string[]) {
+    for (const found of body && Array.isArray(body.evidence) ? body.evidence : []) {
+        const code = ztoPalmCode(found && found.barcode);
+        if (code && batch.indexOf(code) !== -1) evidence.set(code.toUpperCase(), found);
+    }
+}
+
+export async function readZtoPalmTracks(cfg: LookupConfig, batch: string[]) {
+    const now = getServerNow();
+    const found = new Map<string, ZtoPalmEvidence>();
+    const body = await fetchZtoListPage(cfg, getZoneDateKey(now, -ZTO_SIGNED_SWEEP_MAX_DAYS), getZoneDateKey(now, 0), 1, undefined, { tracks: batch });
+    absorbZtoPalmEvidence(found, body, batch);
+    const reasons = body && Array.isArray(body.unverifiedReasons) ? body.unverifiedReasons.map(String) : [];
+    const answered = reasons.length > 0 && reasons.every((reason) => reason.startsWith('palm:track-'));
+    const trackless = new Set((answered && Array.isArray(body?.unverified) ? body.unverified : []).map((code) => String(code).toUpperCase()));
+    return { found, trackless };
+}
+
 async function trackZtoPalmBatch(run: ZtoPalmRun, batch: string[]) {
     let body: ZtoListBody | null = null;
     try {
@@ -179,10 +200,7 @@ async function trackZtoPalmBatch(run: ZtoPalmRun, batch: string[]) {
         if (!ztoPalmPageRetryable(e)) throw e;
     }
     if (!run.out.siteName && body && typeof body.siteName === 'string' && body.siteName) run.out.siteName = body.siteName;
-    for (const found of body && Array.isArray(body.evidence) ? body.evidence : []) {
-        const code = ztoPalmCode(found && found.barcode);
-        if (code && batch.indexOf(code) !== -1) run.evidence.set(code.toUpperCase(), found);
-    }
+    absorbZtoPalmEvidence(run.evidence, body, batch);
 }
 
 function lastZtoPalmPage(counts: Record<string, number>) {
@@ -325,6 +343,13 @@ async function retryZtoPalmEvidence(run: ZtoPalmRun) {
     return pending;
 }
 
+export function ztoPalmReturnedScan(barcode: string, found: ZtoPalmEvidence): ZtoReturnedScan | null {
+    if (typeof found.returnedAt !== 'string' || !found.returnedAt) return null;
+    const sentOut = found.sentOutAt === found.returnedAt;
+    return { barcode, at: found.returnedAt, misplaced: !sentOut && found.misplacedAt === found.returnedAt, sentOut,
+        ...(typeof found.leftAt === 'string' && found.leftAt ? { leftAt: found.leftAt } : {}) };
+}
+
 function collectZtoPalmRows(out: ZtoPalmPull, candidate: ZtoPalmCandidate, found: ZtoPalmEvidence) {
     const from = typeof candidate.from === 'string' && candidate.from ? candidate.from : (typeof found.from === 'string' ? found.from : '');
     const base = { barcode: candidate.barcode, phone: candidate.phone, cod: candidate.cod, dod: candidate.dod };
@@ -336,11 +361,8 @@ function collectZtoPalmRows(out: ZtoPalmPull, candidate: ZtoPalmCandidate, found
         out.signed.push(candidate.barcode);
         out.signedRows.push(Object.assign({}, base, { at: found.signedAt, from: from }));
     }
-    if (typeof found.returnedAt === 'string' && found.returnedAt) {
-        const sentOut = found.sentOutAt === found.returnedAt;
-        out.returned.push({ barcode: candidate.barcode, at: found.returnedAt, misplaced: !sentOut && found.misplacedAt === found.returnedAt, sentOut,
-            ...(typeof found.leftAt === 'string' && found.leftAt ? { leftAt: found.leftAt } : {}) });
-    }
+    const back = ztoPalmReturnedScan(candidate.barcode, found);
+    if (back) out.returned.push(back);
 }
 
 export async function fetchZtoPalmListAllPages(cfg: LookupConfig, from: string, to: string): Promise<ZtoPalmPull> {

@@ -144,8 +144,10 @@ class RandomDay {
             this.epochs.set(day, { epoch, at: this.now });
             for (const life of this.lives.values()) if (life.day === day && life.closed) { life.unsure = life.where === 'trash' && LEFT_SHOP.test(life.reason); life.cleared = true; }
         }
-        this.gaps.push([this.lab.now, this.trueGaps()]);
+        this.noteGaps();
     }
+    /** ចំនួនខ្វះអាស្រ័យលើទូរស័ព្ទណាបើក និងទំហំផ្ទុកដែរ ➜ គណនាឡើងវិញពេលវាប្តូរ ទោះគ្មានការសរសេរលើ Server (ពេលកំពុងបើក `phones` នៅជាទូរស័ព្ទចាស់ដែលបិទ)។ */
+    private noteGaps() { this.gaps.push([this.lab.now, this.trueGaps()]); }
     /** ការលុបអចិន្ត្រៃយ៍ ៖ បុគ្គលិកចុច ឬហួសពេលរក្សាទុក (30 ថ្ងៃ · «ត្រឡប់» 2 ថ្ងៃ) ប៉ុណ្ណោះ។ */
     private judgePurge(life: Life) {
         const kept = this.now - life.deletedAt, least = life.reason === 'returned' ? RETURNED_KEPT_MS : KEPT_MS;
@@ -180,6 +182,7 @@ class RandomDay {
     private async open(name: string) {
         this.lab.faults = [];
         const phone = this.phones[name] = await this.lab.open(name);
+        this.noteGaps();
         if (this.zto) await this.zto.arm(phone, this.modeOf(name)); else phone.disk.set('zoew_lookup_api_config', JSON.stringify({ shop: this.scope, enabled: true, url: 'https://script.google.com/macros/s/LAB/exec' + (this.plan.more ? '?code={barcode}&key=k' : ''), phoneField: 'phone', codField: 'cod', dodField: 'dod' }));
     }
 
@@ -336,7 +339,7 @@ class RandomDay {
             }
             if (this.roll() < .2 && names.length - asleep.size > 1) { const name = this.pick(names.filter((one) => !asleep.has(one))); this.phones[name].kill(); asleep.set(name, step + 1 + Math.floor(this.roll() * 5)); this.done.push(name + ' បិទ App'); }
             if (plan.clocks && this.roll() < .12) { const name = this.pick(names); lab.wallSkew.set(name, this.skew()); this.done.push(`${name} នាឡិកាខុស ${lab.wallSkew.get(name)! / HOUR} ម៉ោង`); }
-            if (plan.full && this.roll() < .2) { const name = this.pick(names); if (!lab.fullPhones.delete(name)) lab.fullPhones.add(name); this.done.push(`${name} ${lab.fullPhones.has(name) ? 'ពេញទំហំ' : 'មានទំហំ'}`); }
+            if (plan.full && this.roll() < .2) { const name = this.pick(names); if (!lab.fullPhones.delete(name)) lab.fullPhones.add(name); this.noteGaps(); this.done.push(`${name} ${lab.fullPhones.has(name) ? 'ពេញទំហំ' : 'មានទំហំ'}`); }
             if (plan.edge && this.roll() < .25) await lab.run(this.pick([20, 60, 150]) * MINUTE);
             if (plan.visits && this.roll() < .2) await this.visit();
             this.look();

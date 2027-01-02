@@ -2482,6 +2482,9 @@
     "ZoeW/src/features/zto-list-sync.ts": {
       "policy": "zoew-app"
     },
+    "ZoeW/src/features/zto-palm-lap.ts": {
+      "policy": "zoew-app"
+    },
     "ZoeW/src/features/zto-palm-login.ts": {
       "policy": "zoew-app"
     },
@@ -4666,6 +4669,9 @@
     "tools/audit-tools/zoew/tests/zto-palm-refresh.test.tsx": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/zto-palm-return-batch.test.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/zto-palm-returned.test.tsx": {
       "policy": "zoew-self-verification"
     },
@@ -4688,6 +4694,9 @@
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/zto-palm-sign-server.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/zto-palm-sign-tab-empty.test.ts": {
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/zto-palm-sign.test.tsx": {

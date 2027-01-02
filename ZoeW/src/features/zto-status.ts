@@ -24,6 +24,7 @@ import { refreshZtoAutoCloseUi, ZTO_FAST_MODE_HINT, ZTO_OPEN_RECHECK_MS, ztoAuto
 import { autoCloseBarcodeFromZto, captureZtoSignedAnswerOwners, checkZtoStatusForBarcode, closeZtoSignedBarcodes, ZTO_SIGNED_SWEEP_ACTIVE_MS, ZTO_STATUS_SWEEP_BATCH, ztoAbandonHoldIsActive, ztoOldestOpenStamp, ztoOpenSinceDay, ztoSignedLivePollWanted, ztoSignedNetworkAllowed, ztoSignedSweepCadenceMs, ztoSignedSweepIsDue, ztoSignedSweepWaitIsNormal, ztoUserIsActive } from './zto-signed-sweep';
 import { ztoBarWalk, ztoReturnedOwed, ztoReturnedTrashAskedAt, ztoSignedTimeProbeAt, ztoStatusAskedAt } from './zto-status-reset';
 import { renderZtoSyncModalList, renderZtoSyncViews, ztoSyncModalIsOpen } from './zto-sync-bar';
+import { sweepZtoPalmLap, ztoReturnLapIsDue } from './zto-palm-lap';
 import { settleZtoReturnedOwed, ztoReturnedOwedRange, ztoReturnedStanding } from './zto-returned-standing';
 import { captureZtoStatusAnswerOwner, chooseZtoDetailWork, collectZtoSweepRows } from './zto-status-work';
 import type { ZtoDayRange, ZtoReturnedRead } from '../core/zto-types';
@@ -201,25 +202,37 @@ async function sweepZtoReturned(sweep: ZtoSweep, targets: ZtoSignedTargets, sign
     return true;
 }
 
+function noteZtoSignedRead(sweep: ZtoSweep, read: { closed: number; flipped: number; more: boolean; keys: Set<string> }) {
+    sweep.autoClosed += read.closed;
+    sweep.measured += Math.max(read.closed + read.flipped, read.keys.size);
+    sweep.signedMore = sweep.signedMore || read.more;
+    read.keys.forEach((key) => sweep.signedKeys.add(key));
+    if (!read.closed && !read.flipped) return;
+    renderZtoSyncViews(sweep.history, sweep.trash);
+    scheduleZtoFinalMarks();
+}
+
 async function sweepZtoSigned(sweep: ZtoSweep, targets: ZtoSignedTargets) {
-    const { cfg, session, force, history, trash } = sweep;
+    const { cfg, session, force, history } = sweep;
     const terminal = targets.pending.filter((entry) => entry.terminalDecision);
     const stale = sweep.rows.closed.filter((entry) => !entry.signed && getZtoPickupVerdict(entry.code, entry.candidate)?.closed !== true).concat(terminal);
     const returnedSince = targets.returned.concat(terminal).reduce((oldest, entry) => !oldest || entry.since < oldest ? entry.since : oldest, 0);
     if (!session.current() || !ztoSignedNetworkAllowed(force)) return false;
     const signed = await closeZtoSignedBarcodes(cfg, targets.entries, history, force, stale, returnedSince, targets.owners);
     if (!session.current()) return false;
-    sweep.autoClosed += signed.closed;
-    sweep.measured += signed.closed + signed.flipped;
-    sweep.signedMore = signed.more;
-    sweep.signedKeys = signed.keys;
+    noteZtoSignedRead(sweep, signed);
     if (signed.readRange && (!ztoReturnedOwed.from || signed.readRange.from < ztoReturnedOwed.from)) ztoReturnedOwed.from = signed.readRange.from;
-    if (signed.closed || signed.flipped) {
-        renderZtoSyncViews(history, trash);
-        scheduleZtoFinalMarks();
+    if (!signed.signedCodes) return true;
+    if (lookupApiIsPalm(cfg)) {
+        if (!targets.owners) return true;
+        const lap = await sweepZtoPalmLap({ cfg, history, force, signedCodes: signed.signedCodes, closed: signed.closed, completeServerAt: signed.completeServerAt, owners: targets.owners },
+            targets.entries, targets.pending.filter((entry) => !entry.terminalDecision));
+        if (!lap) return false;
+        noteZtoSignedRead(sweep, lap);
+        return true;
     }
-    const listsWanted = !!(targets.entries.length || targets.returned.length && signed.signedRange) && !lookupApiIsPalm(cfg);
-    if (!signed.signedCodes || !listsWanted || !ztoStatusNetworkAllowed(force) || elapsedSince(ztoState.ztoReturnedSweepAt) < ZTO_OPEN_RECHECK_MS) return true;
+    if (!targets.entries.length && !(targets.returned.length && signed.signedRange)) return true;
+    if (!ztoStatusNetworkAllowed(force) || !ztoReturnLapIsDue(ztoState.ztoReturnedSweepAt)) return true;
     return sweepZtoReturned(sweep, targets, signed.signedCodes, signed.signedRange);
 }
 

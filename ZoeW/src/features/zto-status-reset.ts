@@ -13,6 +13,8 @@ export const ztoStatusAskedAt = new Map<string, number>();
 export const ztoReturnedTrashAskedAt = new Map<string, number>();
 export const ztoBarWalk = { from: 0 };
 export const ztoReturnedOwed = { from: '', partials: 0 };
+export const ztoPalmLap = { at: 0, fails: 0, left: new Set<string>() };
+export const ztoPalmRipe = { askedAt: 0, tries: 0, proofs: new Map<string, { at: number; serverAt: number }>() };
 
 export function clearZtoPickupStatusStore() {
     ztoState.ztoSessionGeneration++;
@@ -40,6 +42,8 @@ export function clearZtoPickupStatusStore() {
     ztoReturnedTrashAskedAt.clear();
     ztoBarWalk.from = 0;
     Object.assign(ztoReturnedOwed, { from: '', partials: 0 });
+    Object.assign(ztoPalmLap, { at: 0, fails: 0, left: new Set<string>() });
+    Object.assign(ztoPalmRipe, { askedAt: 0, tries: 0, proofs: new Map() });
     ztoState.ztoSignedSplitAt = 0;
     ztoState.ztoSignedSplitFrom = '';
     ztoState.ztoSignedMismatchFrom = '';

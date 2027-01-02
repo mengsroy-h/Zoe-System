@@ -138,6 +138,8 @@ async function boot(name: string, opts: { email?: string; palmSite?: string; act
     if (opts.palmSite) cfg.palmAccount = { siteCode: opts.palmSite };
     local.setItem('zoew_lookup_api_config', JSON.stringify(cfg));
     const state = await import('../../../../ZoeW/src/core/state');
+    const { barcodeHoldMs } = await import('../../../../ZoeW/src/features/known-origin');
+    (await import('../../../../ZoeW/src/core/app-calls')).registerAppCalls({ barcodeHoldMs } as any);
     const zto = await import('../../../../ZoeW/src/features/zto-status');
     const marks = await import('../../../../ZoeW/src/features/zto-final-marks');
     const lane: any = await import('../../../../ZoeW/src/services/zto-sweep-lane').catch(() => null);

@@ -34,6 +34,8 @@ export class ZtoWorld {
     /** ZTO ដាច់ (`down`) ឬបដិសេធការចូល (`rejected`)។ */
     down = false;
     rejected = false;
+    /** tab «ចុះហត្ថលេខា» របស់ ZTO Palm ឆ្លើយទទេ ទោះមានកញ្ចប់ Sign (ដូចដែលវាស់នៅហាងពិត) · track របស់កញ្ចប់នីមួយៗនៅត្រឹមត្រូវ។ */
+    signTabEmpty = false;
     asked: Record<string, number> = {};
     private blobs = new Map<string, { value: string; etag: string }>();
     private tokens = new Map<string, string>();
@@ -134,7 +136,7 @@ export class ZtoWorld {
         if (at === '/scan/page/scan') return this.scanPage(body);
         if (at === '/scan/get/order/detail') return this.detail(body.billCode);
         if (at === '/zto/dispatch/v1/queryDispatchList') {
-            const rows = this.scans('sign', body.signSiteDateFrom, body.signSiteDateTo).filter((row) => this.signedAt(row.code) === row.at);
+            const rows = this.signTabEmpty ? [] : this.scans('sign', body.signSiteDateFrom, body.signSiteDateTo).filter((row) => this.signedAt(row.code) === row.at);
             return reply({ status: true, statusCode: 'SYS000', result: this.page(rows, body, (row) => ({ billCode: row.code, billStatus: '5', consigneeMobile: row.parcel.phone, cod: String(row.parcel.cod), dod: String(row.parcel.dod) }), 'list') });
         }
         if (at === '/zto/locus/v1/queryTrackInfo') {

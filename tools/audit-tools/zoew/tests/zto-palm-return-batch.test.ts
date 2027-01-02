@@ -1,0 +1,155 @@
+/**
+ * ↩️ ព្រឹកពិតរបស់ហាង ZTO Palm ៖ កញ្ចប់បើក ~70 · បុគ្គលិកស្កេនត្រឡប់ក្នុង ZTO Palm · រួចបើក ZoeW ប្រើតែ 2–3 នាទី។
+ *   App ពិត + Function ពិត (`helpers/zto-world.ts`) ➜ កញ្ចប់ត្រឡប់ទាំងអស់ត្រូវចូលធុងសំរាមមានត្រា ហើយលុយដកម្តង ក្នុងការបើកលើកនោះ
+ *   ⛔ មិនមែនរង់ចាំវេនសួរម្តងមួយកញ្ចប់ (10 កញ្ចប់/20 វិនាទី · ម៉ោងម្តង) ដែលធ្វើឲ្យកញ្ចប់នៅបើកជាច្រើនម៉ោង។
+ */
+import { afterEach, describe, expect, it } from 'vitest';
+import { type Backend, type Device, ENTRY, LAB_DAY, LAB_NOW, ROOTS, ShopLab, bundleApp } from './helpers/shop-lab';
+import { scanIn } from './helpers/shop-scenes';
+import { ZTO_ENTRY, ZTO_SITE, ZtoWorld } from './helpers/zto-world';
+
+const script = bundleApp(undefined, ENTRY + ZTO_ENTRY), SECOND = 1000, MINUTE = 60 * SECOND, HOUR = 60 * MINUTE, LONG = 240_000;
+const OPEN = 70;
+const values = (record: unknown) => Object.values(record || {}).filter(Boolean) as any[];
+
+describe.each(['firebase', 'supabase'] as Backend[])('%s · palm', (backend) => {
+    let lab: ShopLab, zto: ZtoWorld, phones: Device[];
+    afterEach(() => lab?.close());
+    const code = (n: number) => 'KH' + String(20000000 + n);
+    const now = () => LAB_NOW + lab.now;
+    const money = () => { const book = lab.shop().raw(`${ROOTS.daily}/${LAB_DAY}`); return [book.codDollar, book.dodDollar, book.totalCount]; };
+    const parcelsIn = (root: 'history' | 'trash') => values(lab.shop().raw(ROOTS[root])).flatMap((row) => values(row.barcodes).map((one) => ({ ...one, reason: row.trashReason })));
+    const trashed = () => parcelsIn('trash').map((one) => one.code).sort();
+    const asked = (kind: RegExp) => lab.trace.filter((line) => line.includes('web zto-order-detail') && kind.test(line)).length;
+    const use = async (minutes: number) => { for (let turn = 0; turn < minutes * 2; turn++) { phones[0].app.noteZtoUserActivity(); await lab.run(30 * SECOND); } };
+    const left = (gone: number[]) => { expect(trashed()).toEqual(gone.map(code).sort()); expect(money()).toEqual([(OPEN - gone.length) * 10, OPEN - gone.length, OPEN - gone.length]); };
+    async function open(parcels: number, mode: 'palm' | 'cookie' = 'palm') {
+        lab = new ShopLab(backend, script, 7);
+        zto = new ZtoWorld(lab);
+        lab.shop().seed('zoew_restore_policy/shop', { v: 1, mode, scope: backend === 'firebase' ? 'https://shop-a.firebaseio.com' : 'https://shopaabcdefghijklmnop.supabase.co#tenant-a', branch: ZTO_SITE, epoch: 1 });
+        phones = [await lab.open('A')];
+        for (let n = 1; n <= parcels; n++) {
+            zto.arrive(code(n), '09600' + (10000 + n), 10, 1, now() - HOUR);
+            await lab.finish(phones[0].start('scan', (app) => scanIn(app, code(n), '09600' + (10000 + n), '10', '1')));
+        }
+        await zto.arm(phones[0], mode);
+        zto.backToList(phones[0]);
+        await lab.run(6 * MINUTE);
+    }
+
+    const reopen = async () => { phones[0] = await lab.open('A'); await zto.arm(phones[0], 'palm'); };
+    const refuse = (kind: RegExp, times: number) => {
+        const web = lab.web!, seen = { refused: 0 };
+        lab.web = (device, url, init) => kind.test(url.search) && seen.refused < times ? (seen.refused++, Promise.resolve(new Response('{}', { status: 503 }))) : web(device, url, init);
+        return seen;
+    };
+
+    it('ស្កេនត្រឡប់ពេល App បិទ ➜ បើក App 2 នាទី ➜ ទាំង 13 ចូលធុងមានត្រា ដកលុយម្តង', async () => {
+        await open(OPEN);
+        left([]);
+        phones[0].kill();
+        lab.now += 40 * MINUTE;
+        const back = Array.from({ length: 13 }, (_, i) => 3 + i * 5);
+        for (const n of back) { zto.scan(code(n), 'return'); lab.now += 20 * SECOND; }
+        lab.now += 10 * MINUTE;
+        await reopen();
+        await lab.run(2 * MINUTE);
+        left(back);
+        expect(parcelsIn('trash').every((one) => one.reason === 'returned')).toBe(true);
+        await lab.run(MINUTE);
+        expect(parcelsIn('trash').every((one) => one.ztoReturnedAt > 0), 'ត្រា «ZTO ស្កេនត្រឡប់រួច»').toBe(true);
+    }, LONG);
+
+    it('App កំពុងប្រើ ហើយទើបសួរ ZTO រួច ➜ ស្កេនត្រឡប់ · ផ្ញើចេញ · ខុសទីតាំង ចូលធុងក្នុង 12 នាទី តាមត្រាត្រូវប្រភេទ · ត្រឡប់ហើយមកដល់វិញ ➜ នៅហាង', async () => {
+        await open(OPEN);
+        await use(2);
+        zto.scan(code(5), 'return'); zto.scan(code(66), 'send'); zto.scan(code(33), 'misplaced'); zto.scan(code(7), 'return'); zto.scan(code(8), 'sign');
+        lab.now += SECOND;
+        zto.scan(code(33), 'send'); zto.scan(code(7), 'arrive');
+        await use(12);
+        left([5, 33, 66]);
+        await use(1);
+        const stamp = (n: number) => parcelsIn('trash').find((one) => one.code === code(n));
+        expect(stamp(5)).toMatchObject({ ztoReturnedAt: expect.any(Number) });
+        expect(stamp(66)).toMatchObject({ ztoSentOutAt: expect.any(Number) });
+        expect(stamp(33)).toMatchObject({ ztoMisplacedAt: expect.any(Number) });
+        expect(parcelsIn('history').filter((one) => one.isClosed).map((one) => one.code), 'Sign ➜ បិទ មិនមែនត្រឡប់').toEqual([code(8)]);
+    }, LONG);
+
+    it('ZTO Cookie ៖ App កំពុងប្រើ ហើយទើបអានបញ្ជីត្រឡប់រួច ➜ ត្រឡប់ · ផ្ញើចេញ ចូលធុងក្នុង 12 នាទី · សំណើតិចជាង 3 ជុំ', async () => {
+        await open(OPEN, 'cookie');
+        await use(2);
+        zto.scan(code(5), 'return'); zto.scan(code(66), 'send'); zto.scan(code(8), 'sign');
+        const before = asked(/returned=1/);
+        await use(12);
+        left([5, 66]);
+        await use(1);
+        const stamp = (n: number) => parcelsIn('trash').find((one) => one.code === code(n));
+        expect(stamp(5)).toMatchObject({ reason: 'returned', ztoReturnedAt: expect.any(Number) });
+        expect(stamp(66)).toMatchObject({ reason: 'returned', ztoSentOutAt: expect.any(Number) });
+        expect(asked(/returned=1/) - before).toBeLessThanOrEqual(2);
+    }, LONG);
+
+    it('ផ្ទាំងនៅបើកជាប់ (បុគ្គលិកកំពុង Sign) ➜ ការត្រឡប់នៅតែចូលធុង', async () => {
+        await open(OPEN);
+        await use(1);
+        phones[0].app.uiState.isModalOpen = true;
+        zto.scan(code(40), 'return');
+        await use(12);
+        left([40]);
+    }, LONG);
+
+    it('ម៉ោងប្រើ 1 ➜ សំណើតិច ៖ 30 កញ្ចប់ក្នុងសំណើមួយ ⛔ មិនមែនសំណើមួយក្នុងមួយកញ្ចប់', async () => {
+        await open(OPEN);
+        const before = [asked(/status=1/), asked(/tracks=/)];
+        await use(60);
+        expect(asked(/status=1/) - before[0], 'សំណើម្តងមួយកញ្ចប់').toBeLessThan(10);
+        expect(asked(/tracks=/) - before[1], 'សំណើជាបាច់ ៖ 3 × ≤ 7 ជុំ').toBeLessThanOrEqual(21);
+        left([]);
+    }, LONG);
+
+    it('ការអានជាបាច់បរាជ័យ ➜ សាកម្តងទៀតក្នុងប៉ុន្មាននាទី · បរាជ័យរហូត ➜ ផ្លូវសួរម្តងមួយកញ្ចប់នៅធ្វើការ', async () => {
+        await open(OPEN);
+        phones[0].kill();
+        lab.now += 2 * HOUR;
+        zto.scan(code(50), 'return');
+        const seen = refuse(/tracks=/, 2);
+        await reopen();
+        await use(4);
+        expect(seen.refused).toBe(2);
+        left([50]);
+        refuse(/tracks=/, Infinity);
+        zto.scan(code(51), 'return');
+        lab.now += HOUR + MINUTE;
+        const calls = asked(/tracks=/);
+        await use(20);
+        left([50, 51]);
+        expect(asked(/tracks=/) - calls).toBe(0);
+    }, LONG);
+
+    it('បញ្ជី Sign អានមិនបាន ➜ ការអានជាបាច់មិនដកកញ្ចប់ណាឡើយ', async () => {
+        await open(OPEN);
+        phones[0].kill();
+        lab.now += 30 * MINUTE;
+        zto.scan(code(9), 'return');
+        refuse(/signed=1/, Infinity);
+        await reopen();
+        const calls = asked(/tracks=/);
+        await use(3);
+        expect(asked(/tracks=/) - calls).toBe(0);
+        left([]);
+    }, LONG);
+
+    it('កញ្ចប់បើក 200 ➜ ទាំងអស់ត្រូវបានពិនិត្យក្នុងប៉ុន្មាននាទីដំបូង (≤ 4 សំណើក្នុងមួយជុំ)', async () => {
+        await open(200);
+        phones[0].kill();
+        lab.now += 20 * MINUTE;
+        for (const n of [1, 90, 199]) zto.scan(code(n), 'return');
+        await reopen();
+        const calls = asked(/tracks=/);
+        await use(3);
+        expect(trashed()).toEqual([1, 90, 199].map(code).sort());
+        expect(asked(/tracks=/) - calls).toBe(7);
+        expect(money()).toEqual([1970, 197, 197]);
+    }, LONG);
+});

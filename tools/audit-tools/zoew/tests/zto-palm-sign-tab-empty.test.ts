@@ -160,6 +160,24 @@ describe.each(['firebase', 'supabase'] as Backend[])('%s · palm · tab Sign ទ
         expect(asked(/tracks=/) - calls).toBeLessThanOrEqual(12);
     }, LONG);
 
+    it('លុយ ៖ បញ្ជី Sign ដាច់រហូត ហើយកញ្ចប់ 70 គ្រប់ 7 ថ្ងៃព្រមគ្នា ➜ កញ្ចប់ដែល Sign រួចបិទជា «យករួច» ក្នុង 6 នាទី មុនច្បាប់ 7 ថ្ងៃដើរ', async () => {
+        await start(70);
+        phones[0].kill();
+        lab.now += 7 * DAY - 20 * MINUTE;
+        const signs = [1, 25, 50, 69];
+        for (const n of signs) zto.scan(code(n), 'sign');
+        lab.now += HOUR;
+        refuse(/signed=1/, () => false);
+        refuse(/status=1/, () => false);
+        await reopen();
+        await use(6);
+        expect(closed()).toEqual(signs.map(code));
+        expect(money(), 'មិនទាន់ដកអ្វី').toEqual(counted());
+        await use(40);
+        for (const n of signs) expect(find(n).map((one) => [!!one.isClosed, one.reason === 'returned']), code(n)).toEqual([[true, false]]);
+        expect(money()).toEqual(counted(66));
+    }, LONG);
+
     it('លុយ ៖ ZTO ឆ្លើយ «គ្មានផ្លូវដឹក» លើកញ្ចប់ដែលវាធ្លាប់ស្គាល់ពេលគ្រប់ 7 ថ្ងៃ ➜ មិនមែនភស្តុតាង «មិនទាន់ Sign» ៖ រង់ចាំ · ផ្លូវដឹកមកវិញ ➜ បិទជា «យករួច»', async () => {
         await start(6);
         phones[0].kill();

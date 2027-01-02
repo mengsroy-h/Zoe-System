@@ -222,15 +222,15 @@ async function sweepZtoSigned(sweep: ZtoSweep, targets: ZtoSignedTargets) {
     if (!session.current()) return false;
     noteZtoSignedRead(sweep, signed);
     if (signed.readRange && (!ztoReturnedOwed.from || signed.readRange.from < ztoReturnedOwed.from)) ztoReturnedOwed.from = signed.readRange.from;
-    if (!signed.signedCodes) return true;
     if (lookupApiIsPalm(cfg)) {
-        if (!targets.owners) return true;
-        const lap = await sweepZtoPalmLap({ cfg, history, force, signedCodes: signed.signedCodes, closed: signed.closed, completeServerAt: signed.completeServerAt, owners: targets.owners },
+        if (!targets.owners || ztoState.ztoSignedOff) return true;
+        const lap = await sweepZtoPalmLap({ cfg, history, force, signedCodes: signed.signedCodes || [], closed: signed.closed, completeServerAt: signed.completeServerAt, owners: targets.owners },
             targets.entries, targets.pending.filter((entry) => !entry.terminalDecision));
         if (!lap) return false;
         noteZtoSignedRead(sweep, lap);
         return true;
     }
+    if (!signed.signedCodes) return true;
     if (!targets.entries.length && !(targets.returned.length && signed.signedRange)) return true;
     if (!ztoStatusNetworkAllowed(force) || !ztoReturnLapIsDue(ztoState.ztoReturnedSweepAt)) return true;
     return sweepZtoReturned(sweep, targets, signed.signedCodes, signed.signedRange);

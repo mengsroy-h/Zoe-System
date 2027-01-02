@@ -39,7 +39,7 @@ export class ZtoWorld {
     /** ZTO ដាច់ (`down`) ឬបដិសេធការចូល (`rejected`)។ */
     down = false;
     rejected = false;
-    /** ZTO ដើរមិនស្អាត ៖ ផ្លូវដឹកនៃកញ្ចប់ខ្លះដាច់ ទទេ ម៉ោងអានមិនបាន ឬមិនស៊ីគ្នានឹងសញ្ញា Sign — ប្តូរវេនរៀងរាល់ 90 វិនាទី។ */
+    /** ZTO ដើរមិនស្អាត ៖ ផ្លូវដឹកនៃកញ្ចប់ខ្លះដាច់ ទទេ ម៉ោងអានមិនបាន ឬមិនស៊ីគ្នានឹងសញ្ញា Sign — ប្តូរវេនរៀងរាល់ 90 វិនាទី; បញ្ជី «ចុះហត្ថលេខា» ដាច់ 10 នាទីម្តងឆ្លាស់គ្នា។ */
     blur = false;
     blurred = 0;
     /** tab «ចុះហត្ថលេខា» របស់ ZTO Palm ឆ្លើយទទេ ទោះមានកញ្ចប់ Sign (ដូចដែលវាស់នៅហាងពិត) · track របស់កញ្ចប់នីមួយៗនៅត្រឹមត្រូវ។ */
@@ -197,6 +197,7 @@ export class ZtoWorld {
         if (at === '/scan/page/scan') return this.scanPage(body);
         if (at === '/scan/get/order/detail') return this.detail(body.billCode);
         if (at === '/zto/dispatch/v1/queryDispatchList') {
+            if (this.blur && Math.floor(this.now / 600_000) % 2) return reply({}, 503);
             const rows = this.signTabEmpty ? [] : this.scans('sign', body.signSiteDateFrom, body.signSiteDateTo).filter((row) => this.signedAt(row.code) === row.at);
             return reply({ status: true, statusCode: 'SYS000', result: this.page(rows, body, (row) => ({ billCode: row.code, billStatus: '5', consigneeMobile: row.parcel.phone, cod: String(row.parcel.cod), dod: String(row.parcel.dod) }), 'list') });
         }

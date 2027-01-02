@@ -23,7 +23,7 @@ const LOCK: Record<string, string> = {
     'netlify/functions/_shared/zto-order-detail-core.cjs': '66aad0900df862fa96b93e848f9bc0086b17b5d32901a8ffc2c4a6c145d49985',
     'netlify/functions/zto-order-detail.mjs': '4d04fb7f59cecf411b3c2d697e0d8f568a3f666191271ff9996b60f175a99bca',
     'src/features/zto-list-sync.ts': '4e759e94c24c6656b147d1fd5cb65c7f5c4ad7479f943b458e100026f1f0b01b',
-    'src/features/zto-status.ts': '44283ddead1babbf8af81ede1da293cc55f30fbb854fb125fe113135c123f737',
+    'src/features/zto-status.ts': 'f5a4731cf55421524e467d070c3fda16c8a752962c936e0dd53a00e3e1e2195c',
     'src/features/zto-palm-session.ts': 'c072d3df322fecfa31fa649b23f7f17d6bdba0e106616e7665e388c8b4ace13c',
     'src/features/zto-list-model.ts': '816f90f48a812201b07c05a337249a26f6f8765e35895d973822475657eb537d',
     'src/features/zto-list-fetch.ts': '04c07569e0b26e07a0024655777bd16fbe213c5b506fba3e45c4e8132f3c41c3',

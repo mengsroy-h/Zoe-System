@@ -221,17 +221,39 @@ describe.each(['firebase', 'supabase'] as Backend[])('%s · palm', (backend) => 
         expect(trashed()).toEqual([12, 33].map(code));
     }, LONG);
 
-    it('បញ្ជី Sign អានមិនបាន ➜ ការអានជាបាច់មិនដកកញ្ចប់ណាឡើយ', async () => {
+    it('បញ្ជី Sign របស់ ZTO ដាច់រហូត ➜ ត្រឡប់ចូលធុង និង Sign បិទជា «យករួច» ក្នុង 12 នាទីដដែល ⛔ មិនមែនរង់ចាំវេនម្តងមួយកញ្ចប់ (~1 ម៉ោង)', async () => {
         await open(OPEN);
-        phones[0].kill();
-        lab.now += 30 * MINUTE;
-        zto.scan(code(9), 'return');
+        await use(2);
         refuse(/signed=1/, Infinity);
-        await reopen();
+        for (const n of [5, 40, 66]) zto.scan(code(n), 'return');
+        for (const n of [8, 33]) zto.scan(code(n), 'sign');
         const calls = asked(/tracks=/);
-        await use(3);
-        expect(asked(/tracks=/) - calls).toBe(0);
+        await use(12);
+        left([5, 40, 66]);
+        expect(parcelsIn('history').filter((one) => one.isClosed).map((one) => one.code).sort(), 'Sign ➜ បិទ មិនដកលុយ').toEqual([8, 33].map(code));
+        expect(asked(/tracks=/) - calls, '3 សំណើ × ≤ 2 ជុំ').toBeLessThanOrEqual(6);
+        await use(48);
+        expect(asked(/tracks=/) - calls, '3 សំណើ × ≤ 7 ជុំក្នុង 1 ម៉ោង').toBeLessThanOrEqual(21);
+        left([5, 40, 66]);
+    }, LONG);
+
+    it('ZTO ដាច់ទាំងស្រុង 30 នាទី (បញ្ជី និងបាច់) ➜ សំណើបាច់ ≤ 12 · ZTO មកវិញ ➜ ត្រឡប់ចូលធុងក្នុង 12 នាទី', async () => {
+        await open(OPEN);
+        await use(2);
+        zto.scan(code(5), 'return');
+        const web = lab.web!, seen = { tracks: 0 };
+        let down = true;
+        lab.web = (device, url, init) => {
+            if (!down || !/signed=1|tracks=|status=1/.test(url.search)) return web(device, url, init);
+            if (/tracks=/.test(url.search)) seen.tracks++;
+            return Promise.resolve(new Response('{}', { status: 503 }));
+        };
+        await use(30);
         left([]);
+        expect(seen.tracks).toBeLessThanOrEqual(12);
+        down = false;
+        await use(12);
+        left([5]);
     }, LONG);
 
     it('កញ្ចប់បើក 200 ➜ ទាំងអស់ត្រូវបានពិនិត្យក្នុងប៉ុន្មាននាទីដំបូង (≤ 4 សំណើក្នុងមួយជុំ)', async () => {

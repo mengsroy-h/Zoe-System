@@ -144,7 +144,8 @@ paths:
 
 ### Palm lap
 
-- `sweepZtoPalmLap()` runs right after a measured sign read, under the gate of that read, and asks ZTO for the track of every open barcode and every bar entry
+- `sweepZtoPalmLap()` runs right after each try to read the sign list, under the gate of that read, also when ZTO did not answer the list whole (each track proves itself;
+  skipped only while `ztoSignedOff`) ⛔ never only behind a whole list, and asks ZTO for the track of every open barcode and every bar entry
   the list did not name: `tracks=`, `ZTO_PALM_TRACK_BATCH` barcodes per request, at most `ZTO_PALM_LAP_BATCHES_MAX` requests a round and
   `ZTO_PALM_LAP_CONCURRENCY` at a time. One lap per `ZTO_RETURN_LAP_ACTIVE_MS` while staff use the App, `ZTO_RETURN_LAP_IDLE_MS` otherwise, every press of 🔄
   ⛔ never behind an open dialog, never one request per barcode (single reads took hours to reach the last parcel).

@@ -28,7 +28,7 @@ const plans: [string, Omit<DayPlan, 'backend'>][] = [
     ['ប្តូរហាងទៅមក · ចុចជាប់គ្នា', { visits: true, taps: true }],
     ['លេខដដែលលើទូរស័ព្ទពីរ · ស្កេនឡើងវិញក្រោយដក លុប ឬលុបអចិន្ត្រៃយ៍', { again: true }],
     ['លុបប្រវត្តិទាំងអស់ · Reset អ្នកយក · ស្កេនឡើងវិញ', { wipes: true, again: true }],
-    ['ZTO Palm', { mode: 'palm' }],
+    ['ZTO Palm · បញ្ជី «ចុះហត្ថលេខា» ឆ្លើយទទេ', { mode: 'palm', blank: true }],
     ['ZTO Cookie', { mode: 'cookie' }],
     ['ជួរ «📥» · បញ្ជី Sheet · ស្កេនដក · Locker · ទូរស័ព្ទភ្ញៀវ លើ ២ ផ្ទាំង', { more: true, tabs: true, taps: true }],
     ['ZTO Palm · បញ្ជី ZTO · ជួរ «📥» · ស្កេនដក · លេខដដែល', { mode: 'palm', more: true, again: true }],
@@ -37,11 +37,11 @@ const plans: [string, Omit<DayPlan, 'backend'>][] = [
     ['ហាងលាយ ៖ ZTO Cookie លើទូរស័ព្ទ A · ទូរស័ព្ទផ្សេងគ្មាន ZTO', { mode: 'cookie', mixed: true }]
 ];
 
-const FLAGS = ['edits', 'taps', 'clocks', 'full', 'edge', 'visits', 'again', 'wipes', 'tabs', 'more', 'mixed'] as const;
-/** «លាយចៃដន្យ» ៖ លេខថ្ងៃជ្រើសរបៀប Lookup និងលក្ខខណ្ឌ 11 មុខដោយខ្លួនឯង ➜ ការប៉ះគ្នារវាងលក្ខខណ្ឌដែលផែនការខាងលើមិនដាក់ជាមួយគ្នា។ */
+const FLAGS = ['edits', 'taps', 'clocks', 'full', 'edge', 'visits', 'again', 'wipes', 'tabs', 'more', 'mixed', 'blank'] as const;
+/** «លាយចៃដន្យ» ៖ លេខថ្ងៃជ្រើសរបៀប Lookup និងលក្ខខណ្ឌ 12 មុខដោយខ្លួនឯង ➜ ការប៉ះគ្នារវាងលក្ខខណ្ឌដែលផែនការខាងលើមិនដាក់ជាមួយគ្នា។ */
 export function mixOf(seed: number): Omit<DayPlan, 'backend'> {
     const plan: Omit<DayPlan, 'backend'> = { mode: (['local', 'palm', 'cookie'] as const)[seed % 3] }, picks = Math.imul(seed, 2654435761) >>> 0;
-    FLAGS.forEach((flag, bit) => { if (picks >>> bit & 1 && !(flag === 'mixed' && plan.mode === 'local')) plan[flag] = true; });
+    FLAGS.forEach((flag, bit) => { if (picks >>> bit & 1 && !(flag === 'mixed' && plan.mode === 'local') && !(flag === 'blank' && plan.mode !== 'palm')) plan[flag] = true; });
     return plan;
 }
 

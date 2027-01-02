@@ -108,6 +108,20 @@ describe.each(['firebase', 'supabase'] as Backend[])('%s · palm', (backend) => 
         left([]);
     }, LONG);
 
+    it('អេក្រង់បិទ (App នៅខាងក្រោយ) 1 ម៉ោង ➜ គ្មានសំណើជាបាច់ · បើកអេក្រង់វិញ ➜ ត្រឡប់ចូលធុងក្នុង 4 នាទី', async () => {
+        await open(OPEN);
+        Object.defineProperty((phones[0] as any).window.document, 'hidden', { configurable: true, get: () => hidden });
+        let hidden = true;
+        zto.scan(code(50), 'return');
+        const calls = asked(/tracks=/);
+        for (let turn = 0; turn < 60; turn++) { phones[0].app.scheduleZtoStatusSweep(1500); await lab.run(MINUTE); }
+        expect(asked(/tracks=/) - calls).toBe(0);
+        hidden = false;
+        phones[0].app.scheduleZtoStatusSweep(1500);
+        await use(4);
+        left([50]);
+    }, LONG);
+
     it('ការអានជាបាច់បរាជ័យ ➜ សាកម្តងទៀតក្នុងប៉ុន្មាននាទី · បរាជ័យរហូត ➜ ផ្លូវសួរម្តងមួយកញ្ចប់នៅធ្វើការ', async () => {
         await open(OPEN);
         phones[0].kill();
@@ -125,6 +139,18 @@ describe.each(['firebase', 'supabase'] as Backend[])('%s · palm', (backend) => 
         await use(20);
         left([50, 51]);
         expect(asked(/tracks=/) - calls).toBe(0);
+    }, LONG);
+
+    it('App កំពុងប្រើ ហើយទើបសួររួច (ផ្លូវម្តងមួយកញ្ចប់មិនទាន់ដល់វេន) ៖ ជុំដែលបរាជ័យសាកម្តងទៀតក្នុង 4 នាទី ⛔ មិនរង់ចាំជុំ 10 នាទីបន្ទាប់', async () => {
+        await open(OPEN);
+        await use(2);
+        zto.scan(code(50), 'return');
+        const seen = refuse(/tracks=/, 2);
+        for (let minute = 0; minute < 12 && !seen.refused; minute++) await use(1);
+        expect(seen.refused).toBe(2);
+        left([]);
+        await use(4);
+        left([50]);
     }, LONG);
 
     it('បញ្ជី Sign អានមិនបាន ➜ ការអានជាបាច់មិនដកកញ្ចប់ណាឡើយ', async () => {

@@ -85,8 +85,7 @@ function planZtoPalmLap(entries: ZtoStatusEntry[], ripe: ZtoStatusEntry[], force
 function ztoPalmSignStanding(entry: ZtoStatusEntry, found: ZtoPalmEvidence | undefined) {
     if (!found || found.ztoClosed !== true) return 'unsigned';
     const at = ztoSignedTimeMillis(found.signedAt, serverClockIsTrustworthy() ? getServerNow() : Infinity);
-    if (!at) return entry.since ? 'unknown' : 'signed';
-    return at >= (Number(entry.since) || 0) ? 'signed' : 'earlier';
+    return entry.open || at >= (Number(entry.since) || 0) ? 'signed' : 'undecided';
 }
 
 function noteZtoPalmAnswer(sweep: ZtoPalmLapSweep, round: ZtoPalmLapRound, entry: ZtoStatusEntry, found: ZtoPalmEvidence, standing: string) {
@@ -124,7 +123,7 @@ async function readZtoPalmLap(sweep: ZtoPalmLapSweep, batches: ZtoStatusEntry[][
         sweep.owners.refresh();
         for (const entry of batch) {
             const name = entry.code.toUpperCase(), found = answer.found.get(name), standing = ztoPalmSignStanding(entry, found);
-            if ((found || answer.trackless.has(name)) && serverAt && clock.current() && (standing === 'unsigned' || standing === 'earlier')) ztoPalmRipe.proofs.set(entry.key, { at, serverAt });
+            if ((found || answer.trackless.has(name)) && serverAt && clock.current() && standing === 'unsigned') ztoPalmRipe.proofs.set(entry.key, { at, serverAt });
             if (found) noteZtoPalmAnswer(sweep, round, entry, found, standing);
         }
     });

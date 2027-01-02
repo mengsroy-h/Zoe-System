@@ -31,18 +31,28 @@ describe.each(['firebase', 'supabase'] as Backend[])('%s · palm · tab Sign ទ
         const web = lab.web!;
         lab.web = (device, url, init) => kind.test(url.search) && !until() ? Promise.resolve(new Response('{}', { status: 503 })) : web(device, url, init);
     };
-    async function start(parcels: number, known: (n: number) => boolean = () => true) {
+    const policy = (mode: string, epoch: number) => lab.shop().seed('zoew_restore_policy/shop', { v: 1, mode, scope: backend === 'firebase' ? 'https://shop-a.firebaseio.com' : 'https://shopaabcdefghijklmnop.supabase.co#tenant-a', branch: ZTO_SITE, epoch });
+    /** កែចម្លើយរបស់ Function មុនដល់ App (ឧ. ZTO ថា Sign តែគ្មានម៉ោង) ឬឃាត់វាសិន។ */
+    const answers = (kind: RegExp, change: (text: string) => string | Promise<string>) => {
+        const web = lab.web!;
+        lab.web = async (device, url, init) => {
+            const reply = await web(device, url, init);
+            return kind.test(url.search) ? new Response(await change(await reply.text()), { status: reply.status, headers: reply.headers }) : reply;
+        };
+    };
+    async function start(parcels: number, known: (n: number) => boolean = () => true, beforeLogin?: () => Promise<void>, mode: 'palm' | 'cookie' = 'palm') {
         lab = new ShopLab(backend, script, 7);
         zto = new ZtoWorld(lab);
         zto.signTabEmpty = true;
         open = parcels;
-        lab.shop().seed('zoew_restore_policy/shop', { v: 1, mode: 'palm', scope: backend === 'firebase' ? 'https://shop-a.firebaseio.com' : 'https://shopaabcdefghijklmnop.supabase.co#tenant-a', branch: ZTO_SITE, epoch: 1 });
+        policy(beforeLogin ? 'local' : mode, 1);
         phones = [await lab.open('A')];
         for (let n = 1; n <= parcels; n++) {
             if (known(n)) zto.arrive(code(n), '09600' + (10000 + n), 10, 1, now() - HOUR, 'Shopee SHPE');
             await lab.finish(phones[0].start('scan', (app) => scanIn(app, code(n), '09600' + (10000 + n), '10', '1')));
         }
-        await zto.arm(phones[0], 'palm');
+        if (beforeLogin) await beforeLogin();
+        await zto.arm(phones[0], mode);
         zto.backToList(phones[0]);
         await lab.run(6 * MINUTE);
     }
@@ -131,6 +141,70 @@ describe.each(['firebase', 'supabase'] as Backend[])('%s · palm · tab Sign ទ
         expect(parcelsIn('trash').length).toBe(6);
         expect(money()).toEqual(counted(6));
         expect(asked(/tracks=/) - calls).toBeLessThanOrEqual(4);
+    }, LONG);
+
+    it.each([['palm', ''], ['palm', 'គ្មានម៉ោង Sign'], ['cookie', '']] as const)('លុយ · %s %s ៖ ហាងស្តារកញ្ចប់ដែល ZTO Sign រួច មុនភ្ជាប់ ZTO · App បិទផុត 7 ថ្ងៃ ➜ បិទជា «យករួច» មិនមែន «ត្រឡប់» · កញ្ចប់ផ្សេងចេញតាម 7 ថ្ងៃដដែល', async (mode, timeless) => {
+        const again = [2, 23, 44];
+        const rowOf = (root: 'history' | 'trash', n: number) => Object.entries(lab.shop().raw(ROOTS[root]) as Record<string, any>).find(([, row]) => values(row.barcodes).some((one) => one.code === code(n)))![0];
+        await start(45, () => true, async () => {
+            for (const n of again) {
+                await lab.finish(phones[0].start('remove', (app) => app.removeSingleBarcode(rowOf('history', n), code(n))));
+                zto.scan(code(n), 'sign');
+                lab.now += 5 * MINUTE;
+                await lab.finish(phones[0].restore(rowOf('trash', n)));
+                expect(find(n).map((one) => [one.at, !!one.isClosed, one.restoredAt > 0]), 'លក្ខខណ្ឌដើម ៖ ស្តាររួច នៅបើក').toEqual([['history', false, true]]);
+            }
+            policy(mode, 2);
+            await zto.arm(phones[0], mode);
+            phones[0].kill();
+            expect(closed(), 'លក្ខខណ្ឌដើម ៖ App បិទមុនដឹង Sign').toEqual([]);
+            if (timeless) answers(/tracks=/, (text) => text.replace(/"signedAt":"[^"]+"/g, '"signedAt":""'));
+            lab.now += 7 * DAY + HOUR;
+            phones[0] = await lab.open('A');
+        }, mode);
+        await use(6);
+        for (const n of again) expect(find(n).map((one) => [!!one.isClosed, one.reason === 'returned']), code(n)).toEqual([[true, false]]);
+        expect(parcelsIn('trash').filter((one) => one.reason === 'returned').length).toBe(42);
+        expect(money()).toEqual(counted(42));
+    }, LONG);
+
+    it.each(['palm', 'cookie'] as const)('លុយ · %s ៖ Sign ចាស់នៅក្នុងបញ្ជី ZTO តែកញ្ចប់មកដល់សាខាម្តងទៀត និងបានស្តារ ➜ គ្រប់ 7 ថ្ងៃ ត្រឡប់ ដកលុយម្តង ⛔ មិនជាប់ មិនបិទ', async (mode) => {
+        const rowOf = (root: 'history' | 'trash', n: number) => Object.entries(lab.shop().raw(ROOTS[root]) as Record<string, any>).find(([, row]) => values(row.barcodes).some((one) => one.code === code(n)))![0];
+        await start(12, () => true, async () => {
+            await lab.finish(phones[0].start('remove', (app) => app.removeSingleBarcode(rowOf('history', 5), code(5))));
+            zto.scan(code(5), 'sign');
+            lab.now += 5 * MINUTE;
+            zto.scan(code(5), 'arrive');
+            lab.now += 5 * MINUTE;
+            await lab.finish(phones[0].restore(rowOf('trash', 5)));
+            policy(mode, 2);
+            await zto.arm(phones[0], mode);
+            phones[0].kill();
+            lab.now += 7 * DAY + HOUR;
+            phones[0] = await lab.open('A');
+        }, mode);
+        await use(6);
+        expect(parcelsIn('trash').map((one) => [one.code, one.reason, !!one.isClosed]).sort()).toEqual(Array.from({ length: 12 }, (_, i) => [code(i + 1), 'returned', false]));
+        expect(money()).toEqual(counted(12));
+    }, LONG);
+
+    it('ចម្លើយ ZTO មកយឺត ៖ បុគ្គលិកបើកកញ្ចប់វិញពេល ZTO កំពុងឆ្លើយ ➜ ចម្លើយចាស់មិនចាក់សោវា · Sign បិទវាក្នុង 12 នាទី', async () => {
+        await start(20);
+        const row = () => Object.entries(lab.shop().raw(ROOTS.history) as Record<string, any>).find(([, one]) => values(one.barcodes)[0].code === code(6))![0];
+        const set = (close: boolean) => lab.finish(phones[0].start('set', (app) => app.applyBarcodeCloseChange(row(), code(6), close, { showModal: false })));
+        await set(true);
+        await use(3);
+        zto.scan(code(6), 'sign');
+        let held = 0, free = () => {};
+        const gate = new Promise<void>((done) => { free = done; });
+        answers(/tracks=/, async (text) => { if (text.includes(code(6)) && !held++) await gate; return text; });
+        for (let minute = 0; minute < 12 && !held; minute++) await use(1);
+        expect(held, 'លក្ខខណ្ឌដើម ៖ ចម្លើយកំពុងជាប់').toBe(1);
+        await set(false);
+        free();
+        await use(12);
+        expect(closed()).toEqual([code(6)]);
+        expect(money()).toEqual(counted());
     }, LONG);
 
     it('Sign 24 កញ្ចប់ពេល App បិទ ➜ បិទទាំងអស់ក្នុង 3 នាទី (≤ 10 ក្នុងមួយជុំ) មិនរង់ចាំជុំ 10 នាទីបន្ទាប់', async () => {

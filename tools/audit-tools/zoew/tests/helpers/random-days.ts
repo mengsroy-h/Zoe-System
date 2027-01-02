@@ -9,7 +9,7 @@ import { scanIn } from './shop-scenes';
 import { ZTO_ENTRY, ZTO_SITE, type ZtoMode, ZtoWorld } from './zto-world';
 
 type Json = any;
-export type DayPlan = { backend: Backend; mode?: ZtoMode; steps?: number; edits?: boolean; taps?: boolean; clocks?: boolean; full?: boolean; edge?: boolean; visits?: boolean; again?: boolean; wipes?: boolean; tabs?: boolean; more?: boolean; mixed?: boolean };
+export type DayPlan = { backend: Backend; mode?: ZtoMode; steps?: number; edits?: boolean; taps?: boolean; clocks?: boolean; full?: boolean; edge?: boolean; visits?: boolean; again?: boolean; wipes?: boolean; tabs?: boolean; more?: boolean; mixed?: boolean; blank?: boolean };
 export type DayResult = { seed: number; wrong: string[]; done: string[]; trace: string[] };
 type Life = { code: string; birth: number; where: '' | 'history' | 'trash'; reason: string; cod: number; dod: number; closed: boolean; closedAt: number; phone: string; day: string; gone: boolean; back: number; lost: boolean; row: string; deletedAt: number; cleared: boolean; unsure: boolean };
 type Edit = { cod: number; dod: number; count: number; day: string; from: number; by: string; saved: boolean; refused: boolean };
@@ -95,6 +95,7 @@ class RandomDay {
         this.lab = new ShopLab(plan.backend, script, seed);
         this.shop = this.lab.shop();
         this.zto = this.mode === 'local' ? null : new ZtoWorld(this.lab);
+        if (this.zto) this.zto.signTabEmpty = !!plan.blank;
         const scope = this.scope = plan.backend === 'firebase' ? 'https://shop-a.firebaseio.com' : 'https://shopaabcdefghijklmnop.supabase.co#tenant-a';
         this.shop.seed('zoew_restore_policy/shop', { v: 1, mode: this.mode, scope, branch: this.zto ? ZTO_SITE : '', epoch: 1 });
         if (plan.edge) this.lab.now = this.pick([Date.UTC(2026, 11, 31, 14, 0), Date.UTC(2026, 11, 31, 16, 40), Date.UTC(2026, 8, 30, 16, 30), Date.UTC(2026, 8, 20, 16, 50)]) - LAB_NOW;

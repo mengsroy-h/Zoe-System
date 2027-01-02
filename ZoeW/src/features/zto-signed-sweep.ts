@@ -33,7 +33,7 @@ import type { ZtoPlacedEntry, ZtoRows, ZtoStatusEntry } from './zto-status-queue
 type ZtoSignedOwner = { signatures: string[]; open: { signature: string; signIdentity: string; side: number }[]; signature: string };
 type ZtoSignedOwners = ReturnType<typeof captureZtoSignedAnswerOwners>;
 type ZtoSignedSweep = { closed: number; flipped: number; more: boolean; keys: Set<string>; signedCodes: string[] | null; signedRange: ZtoDayRange | null; readRange: ZtoDayRange | null; completeServerAt: number };
-type ZtoSignedCloses = { readonly cfg: LookupConfig; readonly history: ZtoRows; readonly force: boolean | undefined; readonly owners: ZtoSignedOwners; readonly limit?: number };
+type ZtoSignedCloses = { readonly cfg: LookupConfig; readonly history: ZtoRows; readonly force: boolean | undefined; readonly owners: ZtoSignedOwners; readonly limit?: number; readonly older?: ReadonlySet<string> };
 export type ZtoStatusAnswer = { closed: boolean | null; signedAt?: string | number; returnedAt?: string; leftAt?: string; sentOut?: boolean; misplaced?: boolean };
 type ZtoListFailure = { notConfigured?: unknown; listReason?: unknown } | null | undefined;
 export const ZTO_STATUS_SWEEP_BATCH = 10;
@@ -208,6 +208,11 @@ function ztoSignedEntryAbandonRipe(entry: ZtoStatusEntry, dataToScan: ZtoRows) {
     return barcodeAbandonIsRipe(b, (item as DeletedParcelRow).createdAt || parseTimestampFromId((item as DeletedParcelRow).id) || now, now);
 }
 
+function ztoOlderSignIsUndecided(entry: ZtoStatusEntry, dataToScan: ZtoRows) {
+    const verdict = getZtoPickupVerdict(entry.code, entry.candidate);
+    return ztoSignedEntryAbandonRipe(entry, dataToScan) && !(verdict?.closed === false && !ztoOpenRecheckIsDue(verdict));
+}
+
 export function ztoSignedCloseIsHeld(key: unknown, force?: boolean, candidate?: ScanImportCandidate) {
     if (force) return false;
     const verdict = getZtoPickupVerdict(key, candidate);
@@ -251,7 +256,7 @@ export function settleZtoSignedRead(completeServerAt: number, completeAt = Date.
     markZtoShopSweep(completeServerAt);
 }
 
-export async function closeZtoSignedEntries({ cfg, history, force, owners, limit = ZTO_STATUS_SWEEP_BATCH }: ZtoSignedCloses, entries: ZtoStatusEntry[], signedAtOf: (key: string) => string | number | undefined) {
+export async function closeZtoSignedEntries({ cfg, history, force, owners, limit = ZTO_STATUS_SWEEP_BATCH, older }: ZtoSignedCloses, entries: ZtoStatusEntry[], signedAtOf: (key: string) => string | number | undefined) {
     const session = captureZtoSession();
     const out = { closed: 0, more: false, finished: true, keys: new Set<string>() };
     let tried = 0;
@@ -271,12 +276,18 @@ export async function closeZtoSignedEntries({ cfg, history, force, owners, limit
         }
         if (navigator.onLine === false) { out.finished = false; break; }
         tried++;
-        let signedAt = signedAtOf(entry.key);
-        if (!signedAt && ztoSignMayPrecedeToday(entry, history) && ztoSignedNetworkAllowed(force)) {
-            const probe = await checkZtoStatusForBarcode(cfg, entry.code).catch(() => null);
+        const undecided = !!older?.has(entry.key);
+        let signedAt = undecided ? undefined : signedAtOf(entry.key);
+        if (undecided || !signedAt && ztoSignMayPrecedeToday(entry, history) && ztoSignedNetworkAllowed(force)) {
+            const probe = ztoSignedNetworkAllowed(force) ? await checkZtoStatusForBarcode(cfg, entry.code).catch(() => null) : null;
             if (!session.current()) return null;
             owners.refresh();
             if (!owners.current(entry.key)) { out.finished = false; continue; }
+            if (undecided && probe?.closed !== true) {
+                if (probe?.closed === false) setZtoPickupVerdict(entry.code, false);
+                else out.finished = false;
+                continue;
+            }
             if (probe && probe.closed === true && probe.signedAt) signedAt = probe.signedAt;
         }
         const done = await autoCloseBarcodeFromZto(entry, history, owners.identity(entry.key), signedAt);
@@ -359,7 +370,8 @@ export async function closeZtoSignedBarcodes(cfg: LookupConfig, entries: ZtoStat
         const at = signedTimes.get(entry.key);
         return !at || at >= (Number(entry.since) || 0);
     };
-    const closes = await closeZtoSignedEntries({ cfg, history: dataToScan, force, owners }, open.filter(signedFor), (key) => signedRawTimes.get(key));
+    const older = new Set(open.filter((entry) => signedKeys.has(entry.key) && !signedFor(entry) && ztoOlderSignIsUndecided(entry, dataToScan)).map((entry) => entry.key));
+    const closes = await closeZtoSignedEntries({ cfg, history: dataToScan, force, owners, older }, open.filter((entry) => signedFor(entry) || older.has(entry.key)), (key) => signedRawTimes.get(key));
     if (!closes) return ztoSignedSweepNothing();
     let finished = closes.finished;
     out.closed = closes.closed;

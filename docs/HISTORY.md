@@ -109,6 +109,7 @@
 - `split-trace.mjs` ករណីថ្មី ៖ `supabase-transaction` · `recover-writes` (កូដចាស់ និងថ្មីរត់សេណារីយ៉ូចៃដន្យដូចគ្នា ហើយដានដូចគ្នាគ្រប់ព្រឹត្តិការណ៍) · `pickup-intent-tracker` · `split-equivalence.mjs` (ប្រកាសដែលផ្លាស់កន្លែងដដែលគ្រប់ token · ឈ្មោះចងទៅប្រភពដដែល)។
 - `supabase-write-recovery.test.ts` ៖ ជួរច្រើនក្នុងជុំមួយ (ជួរបន្ទាប់នៅដំណើរការ · ជួរដែលទប់មិនបញ្ឈប់ជួរក្រោយ ហើយលុយរង់ចាំទាំងមូល · session ប្តូរពាក់កណ្តាលជុំ) ៖ ឆ្លងទាំងលើកូដចាស់ និងថ្មី។
 - `supabase-zto-import-perf.test.ts` · `bundle-split.test.ts` · `structure-ratchet.test.ts` (`OLD_LONG` · `START.functions` 4)។
+- `clock-hygiene.js` ៖ ត្រា `sentAt=Date.now()` ឥឡូវនៅក្នុង `sbTxRun()` (ហេតុផលដដែល)។
 
 #### សកម្មភាពដែលត្រូវធ្វើដោយដៃ
 

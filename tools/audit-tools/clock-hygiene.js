@@ -195,7 +195,7 @@ const LOCAL_CLOCK_SITES = [
     { fn: 'restartQueuedSign', property: 'at', expression: 'Date.now()', reason: 'ត្រាប្រវត្តិការងារនិងការផ្ទៀងក្នុងឧបករណ៍; មិនមែនម៉ោង Sign ឬ retention/លុយ។' },
     { fn: 'restartQueuedSign', property: 'archivedAt', expression: 'Date.now()', reason: 'ត្រាផ្លាស់ទៅសង្គ្រោះ local ប៉ុណ្ណោះ; មិនលុបរូប ឬបញ្ជាក់អាយុសំណើ Server។' },
     { fn: 'createServerClock', expression: 'wallNow=Date.now()', reason: 'ពេលឧបករណ៍ទទួលចម្លើយ Server ៖ គណនា offset និងប្រៀបនាឡិកាពីរ ➜ នេះជាអ្នកផ្តល់ getServerNow() មិនមែនអ្នកប្រើ។ មិនសម្រេចលុយ ឬ retention។' },
-    { fn: 'runTransaction', expression: 'sentAt=Date.now()', reason: 'ត្រាចាប់ផ្តើមការរង់ចាំលទ្ធផល transaction របស់ Supabase វាស់តាម elapsedSince() ៖ ជួនយកអាយុពី zoe_now របស់ Server មុនផ្ញើឡើងវិញ។ អាយុ op សម្រេចដោយម៉ោង Server។' },
+    { fn: 'sbTxRun', expression: 'sentAt=Date.now()', reason: 'ត្រាចាប់ផ្តើមការរង់ចាំលទ្ធផល transaction របស់ Supabase វាស់តាម elapsedSince() ៖ ជួនយកអាយុពី zoe_now របស់ Server មុនផ្ញើឡើងវិញ។ អាយុ op សម្រេចដោយម៉ោង Server។' },
     { fn: 'createPickupResetRpc', expression: 'wallStarted=Date.now()', reason: 'ពេលឧបករណ៍ផ្ញើ RPC Reset «យករួច» ៖ បញ្ជូនទៅ noteServerTime() ដើម្បីគណនា offset នាឡិកា server ពីការទៅមក។ មិនសម្រេចលុយ ឬ retention។' },
     { fn: 'createDocsCacheLink', expression: 'lastCacheSaveAt=Date.now()', reason: 'ត្រាពេលរក្សាទុក cache ឯកសារចុងក្រោយ ក្នុង memory ប៉ុណ្ណោះ វាស់ដោយ elapsedSince() សម្រាប់ចន្លោះរវាងការរក្សាទុក (នាឡិកាថយក្រោយ ➜ Infinity ➜ រក្សាទុកឆាប់ជាង)។ មិនប៉ះ retention ឬលុយ។' },
     { fn: 'createWriteSlot', property: 'queuedAt', expression: 'Date.now()', reason: 'ត្រាពេលចូលជួររង់ចាំសរសេរ ក្នុង memory ប៉ុណ្ណោះ វាស់ដោយ elapsedSince() សម្រាប់ឲ្យអ្នករង់ចាំយូរបានវេន (នាឡិកាថយក្រោយ ➜ Infinity ➜ បានវេនមុន)។ មិនសម្រេចលុយ ឬ retention។' },

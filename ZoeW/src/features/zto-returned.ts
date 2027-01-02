@@ -1,7 +1,7 @@
 import { dataState, firebaseState } from '../core/state';
 import { cleanupClockIsTrustworthy, getServerNow } from '../core/clock';
 import { shopScopePending } from '../core/shop-scope';
-import { ztoScanStampMillis } from '../core/timezone';
+import { getZoneDateKey, ztoScanStampMillis } from '../core/timezone';
 import { barcodeReturnBasis, barcodeReturnCounts, itemHasRestoreMarkers } from '../domain/barcode';
 import { claimAndCleanupItem } from '../domain/cleanup';
 import { pickupBarcodeKey } from '../domain/pickup-marks';
@@ -70,6 +70,16 @@ export function ztoReturnedTargets(returned: unknown, dataToScan: DeletedParcelR
         if (codes.length) out.push({ itemId: String(item.id), codes, returnedAt, kinds });
     }
     return out;
+}
+
+export function ztoReturnStillOpenSince(returned: unknown, dataToScan: DeletedParcelRow[], signedCodes: unknown) {
+    const rows = (Array.isArray(dataToScan) ? dataToScan : []).map((item) => {
+        if (!item || !item.clearClaim && !itemHasRestoreMarkers(item)) return item;
+        const { clearClaim: _clearing, restoreClaimId: _claim, restoreClaimToken: _token, ...row } = item;
+        return row;
+    });
+    const stamps = ztoReturnedTargets(returned, rows, signedCodes).flatMap((target) => [...target.returnedAt.values()]);
+    return stamps.length ? getZoneDateKey(stamps.reduce((oldest, at) => Math.min(oldest, at)), 0) : '';
 }
 
 function owedReturnTargets() {

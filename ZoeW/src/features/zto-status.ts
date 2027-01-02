@@ -7,7 +7,7 @@ import { getZoneDateKey } from '../core/timezone';
 import { pickupBarcodeKey } from '../domain/pickup-marks';
 import { lookupApiIsPalm } from '../services/lookup-mode';
 import { requestPinBeforeConfig } from './pin';
-import { removeReturnedZtoBarcodes } from './zto-returned';
+import { removeReturnedZtoBarcodes, ztoReturnStillOpenSince } from './zto-returned';
 import { scheduleZtoFinalMarks } from './zto-final-marks';
 import { anyDbListenerViewIsStale, emptyViewMessage } from '../services/listener-health';
 import { linkIsFrugal } from '../services/network';
@@ -191,7 +191,7 @@ async function sweepZtoReturned(sweep: ZtoSweep, targets: ZtoSignedTargets, sign
     if (!session.current()) return false;
     const standing = await ztoReturnedStanding(cfg, back, history);
     if (!session.current()) return false;
-    if (standing.checked) settleZtoReturnedOwed(back);
+    if (standing.checked) settleZtoReturnedOwed(back, ztoReturnStillOpenSince(standing.returned, history, signedCodes));
     if (targets.entries.length) {
         removeReturnedZtoBarcodes(standing.returned, history, signedCodes);
         return true;

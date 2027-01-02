@@ -19,10 +19,10 @@ export function ztoReturnedOwedRange(oldestOpen: number): ZtoDayRange {
     return { from: ztoReturnedOwed.from > floor ? ztoReturnedOwed.from : floor, to: range.to };
 }
 
-export function settleZtoReturnedOwed(back: ZtoReturnedRead) {
+export function settleZtoReturnedOwed(back: ZtoReturnedRead, stillOpenSince: string) {
     const states = [back.state, back.sentState];
     if (states.includes('failed') || states.includes('partial') && ++ztoReturnedOwed.partials < ZTO_RETURNED_PARTIAL_TRIES_MAX) return;
-    Object.assign(ztoReturnedOwed, { from: '', partials: 0 });
+    Object.assign(ztoReturnedOwed, { from: stillOpenSince, partials: 0 });
 }
 
 async function ztoSentAfterArrival(cfg: LookupConfig, arrived: Map<string, number>, from: string) {

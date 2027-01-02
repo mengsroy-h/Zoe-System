@@ -26,7 +26,6 @@ import { submitActivationKey, repairSeatEnrollmentIdentity, prepareSeatEnrollmen
 import { openLockerPicker, saveLockerSettings, selectCustomLocker } from '../features/locker';
 import { cancelLocationChange, confirmLocationChange } from '../features/locker-assign';
 import { saveLookupApiConfig, selectLookupMode, testLookupApiConfig } from '../features/lookup-config';
-import { startNextStepZto } from '../features/next-step';
 import { connectSharedZtoPalm, disconnectZtoPalm, submitZtoPalmLogin } from '../features/zto-palm-login';
 import { exportMonthlyReportAsExcel, exportMonthlyReportAsPDF, renderMonthlyReport } from '../features/monthly-report';
 import { decodeImageFile, searchByPhone } from '../features/phone-suggest';
@@ -55,17 +54,22 @@ import { checkForAppUpdate, openNotifyDrawer, toggleNotifyGroup } from '../featu
 import { cancelApkUpdate, startApkUpdate } from '../features/apk-update';
 import { showMoreHistoryRows } from '../ui/history-render';
 import { clearNotifications, togglePush } from '../features/push';
-import { submitLoginForm, drawerConfigFlow, drawerLockerSettingsFlow, drawerLookupApiFlow, drawerCustomerTableFlow, drawerBiometricFlow, drawerAuthFlow, promptLogout, cancelLogout, confirmLogout } from '../features/drawer-flows';
+import { submitLoginForm, drawerConfigFlow, drawerLockerSettingsFlow, drawerCustomerTableFlow, drawerBiometricFlow, drawerAuthFlow, promptLogout, cancelLogout, confirmLogout } from '../features/drawer-flows';
 import { healthScreen, lookupScreen, sheetScreen } from './later-screens';
 
 type RegisteredAction = (...args: never[]) => unknown;
 type CallableAction = (...args: unknown[]) => unknown;
 
 type SheetParts = NonNullable<ReturnType<typeof sheetScreen.ready>>;
+type LookupParts = NonNullable<ReturnType<typeof lookupScreen.ready>>;
 type HealthParts = NonNullable<ReturnType<typeof healthScreen.ready>>;
 
 function onSheet(name: Exclude<keyof SheetParts, 'SheetImportModal'>): RegisteredAction {
     return (...args) => sheetScreen.run((parts) => { parts[name](...args); });
+}
+
+function onLookup(name: Exclude<keyof LookupParts, 'LookupApiConfigModal'>): RegisteredAction {
+    return () => lookupScreen.run((parts) => { parts[name](); });
 }
 
 function onHealth(name: Exclude<keyof HealthParts, 'HealthCheckModal'>): RegisteredAction {
@@ -122,7 +126,7 @@ export const ACTION_REGISTRY: Record<string, RegisteredAction> = Object.freeze({
     drawerCustomerTableFlow,
     drawerDiscardPendingWritesFlow,
     drawerLockerSettingsFlow,
-    drawerLookupApiFlow: () => lookupScreen.run(drawerLookupApiFlow),
+    drawerLookupApiFlow: onLookup('drawerLookupApiFlow'),
     drawerResolveScanEvidenceFlow,
     drawerResolvePriceOperationsFlow,
     drawerSheetImportFlow: onSheet('drawerSheetImportFlow'),
@@ -208,7 +212,7 @@ export const ACTION_REGISTRY: Record<string, RegisteredAction> = Object.freeze({
     setCallMark,
     setEntryScanMode,
     setThemePreference,
-    startNextStepZto: () => lookupScreen.run(startNextStepZto),
+    startNextStepZto: onLookup('startNextStepZto'),
     showMoreHistoryRows,
     showMoreTrashRows,
     startApkUpdate,

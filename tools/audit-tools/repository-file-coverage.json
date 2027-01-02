@@ -4741,6 +4741,9 @@
     "tools/audit-tools/zoew/tests/zto-returned-cleanup.test.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/zto-returned-during-restore.test.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/zto-returned-evidence-age.test.ts": {
       "policy": "zoew-self-verification"
     },

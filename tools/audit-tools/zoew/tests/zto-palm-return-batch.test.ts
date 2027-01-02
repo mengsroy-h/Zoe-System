@@ -153,6 +153,74 @@ describe.each(['firebase', 'supabase'] as Backend[])('%s · palm', (backend) => 
         left([50]);
     }, LONG);
 
+    /** Function អានមិនទាន់គ្រប់បាច់ ៖ លេខដែល `cut` ជ្រើស ចេញជា `unverified` ជំនួសភស្តុតាង។ */
+    const unread = (reason: string, cut: (codes: string[]) => string[]) => {
+        const web = lab.web!, lost = new Set<string>();
+        lab.web = (device, url, init) => {
+            const asking = web(device, url, init), codes = url.searchParams.get('tracks')?.split(',');
+            return asking && codes ? asking.then(async (reply) => {
+                const body = await reply.json(), gone = cut(codes);
+                gone.forEach((one) => lost.add(one));
+                return new Response(JSON.stringify({ ...body, evidence: body.evidence.filter((one: any) => !gone.includes(one.barcode)), unverified: gone, unverifiedReasons: gone.length ? [reason] : [] }), { status: reply.status, headers: { 'Content-Type': 'application/json' } });
+            }) : asking;
+        };
+        return lost;
+    };
+
+    it('ZTO យឺត ៖ Function អានទាន់តែ 20 ក្នុង 30 កញ្ចប់ ➜ កញ្ចប់ដែលសល់អានក្នុងនាទីបន្ទាប់ ⛔ មិនត្រូវកាត់ដដែលរាល់ជុំ', async () => {
+        await open(OPEN);
+        await use(2);
+        const lost = unread('palm:budget', (codes) => codes.slice(20));
+        for (let minute = 0; minute < 12 && !lost.size; minute++) await use(1);
+        const n = Number([...lost].at(-1)!.slice(2)) - 20000000, calls = asked(/tracks=/);
+        zto.scan(code(n), 'return');
+        await use(14);
+        left([n]);
+        expect(asked(/tracks=/) - calls).toBeLessThanOrEqual(12);
+    }, LONG);
+
+    it.each([['កញ្ចប់មួយដែល ZTO ឆ្លើយមិនអាចអានបានរហូត', false], ['សំណើមួយក្នុងបីដែលដាច់រហូត', true]] as const)('%s ➜ កញ្ចប់ផ្សេងនៅតែត្រឡប់ទាន់ពេល ⛔ មិនអានទាំងហាងឡើងវិញរៀងរាល់នាទី', async (_name, broken) => {
+        await open(OPEN);
+        const calls = { all: 0 }, web = lab.web!;
+        if (!broken) unread('palm:track-time', (codes) => codes.filter((one) => one === code(50)));
+        const next = lab.web!;
+        lab.web = (device, url, init) => {
+            const codes = url.searchParams.get('tracks');
+            if (codes) calls.all++;
+            return codes && broken && codes.includes(code(50)) ? Promise.resolve(new Response('{}', { status: 503 })) : (codes ? next : web)(device, url, init);
+        };
+        await use(30);
+        expect(calls.all, '30 នាទី ៖ 4 ជុំ × 3 សំណើ + ការសាកដែលថយញឹក').toBeLessThanOrEqual(24);
+        zto.scan(code(5), 'return');
+        await use(12);
+        left([5]);
+    }, LONG);
+
+    it('កញ្ចប់បើក 200 · មួយអានមិនបានរហូត ➜ គ្រប់កញ្ចប់ផ្សេងនៅតែត្រូវពិនិត្យរាល់ 10 នាទី ⛔ មិនរង់ចាំពេលសម្រាករបស់កញ្ចប់នោះ', async () => {
+        await open(200);
+        unread('palm:track-time', (codes) => codes.filter((one) => one === code(150)));
+        await use(25);
+        const back = [5, 35, 65, 95, 125, 155, 185];
+        for (const n of back) zto.scan(code(n), 'return');
+        await use(13);
+        expect(trashed()).toEqual(back.map(code));
+    }, LONG);
+
+    it('ហាងមានអីវ៉ាន់ក្នុងស្រុកលេខខ្លី (មិនមែនទម្រង់ ZTO) ➜ ចុច 🔄 រាល់លើក អានកញ្ចប់ទាំងអស់ភ្លាម ⛔ មិនរង់ចាំជុំ 10 នាទី', async () => {
+        await open(OPEN);
+        await lab.finish(phones[0].start('scan', (app) => scanIn(app, 'AB123', '0960012345', '10', '1')));
+        zto.backToList(phones[0]);
+        for (let minute = 0, calls = asked(/tracks=/); minute < 31 && asked(/tracks=/) === calls; minute++) await use(1);
+        await use(1);
+        for (const n of [33, 12]) {
+            zto.scan(code(n), 'return');
+            await lab.finish(phones[0].start('recheck', (app) => app.recheckZtoPickupStatus()));
+            await use(1);
+            expect(trashed(), 'ចុច 🔄').toContain(code(n));
+        }
+        expect(trashed()).toEqual([12, 33].map(code));
+    }, LONG);
+
     it('បញ្ជី Sign អានមិនបាន ➜ ការអានជាបាច់មិនដកកញ្ចប់ណាឡើយ', async () => {
         await open(OPEN);
         phones[0].kill();

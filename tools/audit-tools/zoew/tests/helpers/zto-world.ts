@@ -39,6 +39,9 @@ export class ZtoWorld {
     /** ZTO ដាច់ (`down`) ឬបដិសេធការចូល (`rejected`)។ */
     down = false;
     rejected = false;
+    /** ZTO ដើរមិនស្អាត ៖ ផ្លូវដឹកនៃកញ្ចប់ខ្លះដាច់ ទទេ ម៉ោងអានមិនបាន ឬមិនស៊ីគ្នានឹងសញ្ញា Sign — ប្តូរវេនរៀងរាល់ 90 វិនាទី។ */
+    blur = false;
+    blurred = 0;
     /** tab «ចុះហត្ថលេខា» របស់ ZTO Palm ឆ្លើយទទេ ទោះមានកញ្ចប់ Sign (ដូចដែលវាស់នៅហាងពិត) · track របស់កញ្ចប់នីមួយៗនៅត្រឹមត្រូវ។ */
     signTabEmpty = false;
     /** ZTO ទទួល Sign ហើយ តែបង្ហាញក្នុងបញ្ជី និង track ក្រោយពេលនេះ (ms) ➜ App និង Function មិនអាចពឹងលើ «ZTO មិនទាន់ Sign» ដើម្បីផ្ញើម្តងទៀត។ */
@@ -198,7 +201,11 @@ export class ZtoWorld {
             return reply({ status: true, statusCode: 'SYS000', result: this.page(rows, body, (row) => ({ billCode: row.code, billStatus: '5', consigneeMobile: row.parcel.phone, cod: String(row.parcel.cod), dod: String(row.parcel.dod) }), 'list') });
         }
         if (at === '/zto/locus/v1/queryTrackInfo') {
-            const code = String(body.mailNos), parcel = this.parcels.get(code), seen = parcel?.scans.filter((scan) => this.shown(scan)) || [], unsure = this.unsure.get(code);
+            const code = String(body.mailNos), parcel = this.parcels.get(code), seen = parcel?.scans.filter((scan) => this.shown(scan)) || [], turn = this.blur ? Math.imul(Number(code.replace(/\D/g, '').slice(-8)) + Math.floor(this.now / 90_000), 2654435761) >>> 28 : -1;
+            const unsure = this.unsure.get(code) || (turn === 7 ? 'time' : turn > 7 && turn < 10 && this.signedAt(code) ? turn === 8 ? 'flag' : 'track' : undefined);
+            if (unsure || turn >= 0 && turn < 7) this.blurred++;
+            if (turn >= 0 && turn < 5) return reply({}, 503);
+            if (turn === 5 || turn === 6) return reply({ status: true, statusCode: 'SYS000', result: [] });
             return reply({ status: true, statusCode: 'SYS000', result: seen.length ? [{ mail: { mailNo: code, isSign: (unsure && unsure !== 'time' ? unsure === 'flag' : this.signedAt(code)) ? 1 : 0 },
                 tracks: seen.filter((scan) => unsure !== 'flag' || scan.kind !== 'sign').map((scan) => ({ mailNo: code, action: TRACK_CODE[scan.kind], siteCode: scan.site, siteName: 'សាខាសាកល្បង', time: unsure === 'time' ? 'ម៉ោងចម្លែក' : stampOf(scan.at), ...(scan.kind === 'misplaced' ? { problemReason: 'ទីតាំងមិនត្រឹមត្រូវ' } : {}) })) }] : [] });
         }

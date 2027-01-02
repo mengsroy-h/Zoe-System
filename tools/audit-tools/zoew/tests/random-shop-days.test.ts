@@ -26,6 +26,11 @@ const seam = 'e.state === "saving" || !isBarcodeAlreadyUsed(e.code)';
         for (const day of days) expect(day.wrong, 'ក្រហមតែព្រោះ Sign ពីរដង').toEqual(day.wrong.filter((text) => text.includes('ត្រូវ Sign ច្រើនដងក្នុង ZTO')));
         expect(days.filter((day) => day.signs).every((day) => day.wrong.length === 1)).toBe(true);
     }, 120_000);
+    it('ZTO ដើរមិនស្អាត (ផ្លូវដឹកដាច់ ទទេ ឬមិនស៊ីគ្នា) កើតពិតក្នុងថ្ងៃ «បញ្ជីទទេ» ➜ លុយនៅត្រូវ', async () => {
+        let blurred = 0;
+        for (const seed of [1, 2, 3, 4]) expect((await randomDay(seed, { backend: 'firebase', mode: 'palm', blank: true }, script, (_shop, _daily, zto) => { blurred += zto!.blurred; })).wrong).toEqual([]);
+        expect(blurred).toBeGreaterThan(20);
+    }, 120_000);
     // ទូរស័ព្ទបិទ App ភ្លាមក្រោយយកជួរក្នុងធុងសំរាម មុនសរសេរប្រវត្តិ ➜ សញ្ញានៅតែក្នុងធុងសំរាម ➜ «បុគ្គលិក» ត្រូវចុច «⏳🔄» លើវាដែរ
     it.each(['firebase', 'supabase'] as const)('%s ៖ ការស្តារដែលទុកចោលមុនដល់ប្រវត្តិ ➜ បុគ្គលិកបញ្ចប់វា មុនវាស់', async (backend) => {
         const scene = await prepareScene(backend, TASKS.restore, 'លុបកញ្ចប់ដែលយករួច', script), rows = (lab: ShopLab, root: string) => Object.values(lab.shop().raw(root) || {}) as { restoreClaim?: unknown }[];

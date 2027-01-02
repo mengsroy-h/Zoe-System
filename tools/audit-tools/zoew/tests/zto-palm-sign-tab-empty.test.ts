@@ -160,6 +160,32 @@ describe.each(['firebase', 'supabase'] as Backend[])('%s · palm · tab Sign ទ
         expect(asked(/tracks=/) - calls).toBeLessThanOrEqual(12);
     }, LONG);
 
+    it('លុយ ៖ ZTO ឆ្លើយ «គ្មានផ្លូវដឹក» លើកញ្ចប់ដែលវាធ្លាប់ស្គាល់ពេលគ្រប់ 7 ថ្ងៃ ➜ មិនមែនភស្តុតាង «មិនទាន់ Sign» ៖ រង់ចាំ · ផ្លូវដឹកមកវិញ ➜ បិទជា «យករួច»', async () => {
+        await start(6);
+        phones[0].kill();
+        lab.now += 5 * DAY;
+        await reopen();
+        await use(3);
+        expect(values(lab.shop().raw(ROOTS.history)).filter((row) => Object.values(row.origins || {}).some(Boolean)).length, 'ZoeW ចាំប្រភពពី ZTO').toBe(6);
+        phones[0].kill();
+        lab.now += 2 * DAY - 20 * MINUTE;
+        zto.scan(code(3), 'sign');
+        lab.now += HOUR;
+        let lost = true;
+        answers(/tracks=/, (text) => {
+            const body = JSON.parse(text), evidence = body.evidence.filter((one: any) => !lost || one.barcode !== code(3)), gone = evidence.length < body.evidence.length;
+            return JSON.stringify(gone ? { ...body, evidence, unverified: [code(3)], unverifiedReasons: ['palm:track-empty'] } : body);
+        });
+        refuse(/status=1/, () => !lost);
+        await reopen();
+        await use(12);
+        expect(money(), 'មិនទាន់ដកអ្វី').toEqual(counted());
+        lost = false;
+        await use(12);
+        expect(find(3).map((one) => [!!one.isClosed, one.reason === 'returned'])).toEqual([[true, false]]);
+        expect(money()).toEqual(counted(5));
+    }, LONG);
+
     it('ZTO មិនស្គាល់កញ្ចប់ (អីវ៉ាន់ក្នុងស្រុក/បញ្ចូលដោយដៃ) ➜ មិនធ្វើឲ្យកញ្ចប់ផ្សេងជាប់ · ចេញតាម 7 ថ្ងៃដដែល', async () => {
         await start(6, (n) => n !== 5);
         phones[0].kill();

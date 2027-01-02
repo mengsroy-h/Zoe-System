@@ -154,11 +154,13 @@ paths:
   the restore or has no time, and is never «not signed» for the age rule (`ztoPalmSignStanding()`); neither is a track that arrived here while its Sign flag and
   its scans disagree (`ztoClosed: null`), nor one that cannot be read (only `ZTO_PALM_NO_TRACK_REASONS` mean «no track»).
 - `ztoSignedCompleteAt` on Palm is stamped here (`settleZtoPalmRipe()`), never by the list read: only when the list was complete **and** each barcode past its
-  origin hold has a track read after the latest ripe moment that says not signed, or that ZTO answered without a track. A barcode signed but not yet closed, unread or
+  origin hold has a track read after the latest ripe moment that says not signed, or that ZTO answered without a track (⛔ no proof for a barcode whose origin ZTO gave before). A barcode signed but not yet closed, unread or
   refused ➜ no stamp, the age rule keeps waiting. Proofs are kept per barcode (`ztoPalmProofs`, ≤ `ZTO_SIGNED_FRESH_MS`), so a shop with more ripe barcodes than one
   round holds finishes over several; ripe barcodes are asked first, also while hidden or on a weak line.
-- A failed batch ends the lap and waits `ZTO_PALM_LAP_RETRY_MS`, doubling up to the lap; a ripe barcode without an answer is asked again on the same doubling wait
-  ⛔ never on every round.
+- A batch without an answer and each barcode the Function left unread (slow ZTO) go back as a retry (`ztoPalmLapLeft` value `true`) and wait `ZTO_PALM_LAP_RETRY_MS`,
+  doubling up to the lap; barcodes not yet asked in this lap never wait for them, and the next lap asks retries first ⛔ never the same tail cut every lap, never a
+  whole lap again because of one of them. As many failed batches as `ZTO_PALM_LAP_CONCURRENCY` end the round; a ripe barcode without an answer is asked again on
+  the same doubling wait ⛔ never on every round. Only a code of the Palm shape enters the lap ⛔ a short local code would block 🔄.
 - Guards: `tools/audit-tools/zoew/tests/zto-palm-return-batch.test.ts` · `tools/audit-tools/zoew/tests/zto-palm-sign-tab-empty.test.ts`.
 
 ## ZTO Lookup

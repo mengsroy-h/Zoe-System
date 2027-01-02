@@ -326,12 +326,13 @@ class RandomDay {
     }
     private scanAtZto() {
         const zto = this.zto!, open = this.held().filter((one) => !one.closed).map((one) => one.code), known = [...zto.parcels.keys()], code = open.length && this.roll() < .8 ? this.pick(open) : known.length ? this.pick(known) : '';
-        const what = this.pick(['sign', 'sign', 'sign', 'return', 'send', 'misplaced', 'arrive', 'down', 'reject'] as const);
-        if (what === 'down') zto.down = !zto.down;
+        const what = this.pick(['sign', 'sign', 'sign', 'return', 'send', 'misplaced', 'arrive', 'down', 'reject', ...(this.plan.blank ? ['blur', 'blur'] as const : [])] as const);
+        if (what === 'blur') zto.blur = !zto.blur;
+        else if (what === 'down') zto.down = !zto.down;
         else if (what === 'reject') zto.rejected = !zto.rejected;
         else if (!code) return;
         else if (what === 'misplaced') { zto.scan(code, 'misplaced'); this.lab.now += 1000; zto.scan(code, 'send'); } else zto.scan(code, what);
-        this.done.push(`ZTO ${what} ${what === 'down' || what === 'reject' ? '' : code}`);
+        this.done.push(`ZTO ${what} ${what === 'down' || what === 'reject' || what === 'blur' ? '' : code}`);
     }
 
     async play() {
@@ -394,7 +395,7 @@ class RandomDay {
         for (const name of names) if (phones[name].dead) await this.open(name);
         for (let turn = 0; turn < 4; turn++) { await lab.run(12 * MINUTE); lab.now += this.pick([1, 25, 26]) * HOUR; await lab.run(3 * MINUTE); this.look(); }
         if (this.zto) {
-            this.zto.down = this.zto.rejected = false;
+            this.zto.down = this.zto.rejected = this.zto.blur = false;
             this.closeModals();
             if (this.mode === 'palm') for (const name of names) if (this.modeOf(name) === 'palm') await this.zto.loginAgain(phones[name]);
             await lab.run(60 * MINUTE);

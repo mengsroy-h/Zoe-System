@@ -13,10 +13,10 @@ export const ztoStatusAskedAt = new Map<string, number>();
 export const ztoReturnedTrashAskedAt = new Map<string, number>();
 export const ztoBarWalk = { from: 0 };
 export const ztoReturnedOwed = { from: '', partials: 0 };
-export const ztoPalmLap = { at: 0, fails: 0 };
-export const ztoPalmLapLeft = new Set<string>();
+export const ztoPalmLap = { at: 0, fails: 0, failedAt: 0 };
+export const ztoPalmLapLeft = new Map<string, boolean>();
 export const ztoPalmRipe = { askedAt: 0, tries: 0 };
-export const ztoPalmProofs = new Map<string, { at: number; serverAt: number }>();
+export const ztoPalmProofs = new Map<string, { at: number; serverAt: number; trackless: boolean }>();
 
 export function clearZtoPickupStatusStore() {
     ztoState.ztoSessionGeneration++;
@@ -44,7 +44,7 @@ export function clearZtoPickupStatusStore() {
     ztoReturnedTrashAskedAt.clear();
     ztoBarWalk.from = 0;
     Object.assign(ztoReturnedOwed, { from: '', partials: 0 });
-    Object.assign(ztoPalmLap, { at: 0, fails: 0 });
+    Object.assign(ztoPalmLap, { at: 0, fails: 0, failedAt: 0 });
     ztoPalmLapLeft.clear();
     Object.assign(ztoPalmRipe, { askedAt: 0, tries: 0 });
     ztoPalmProofs.clear();

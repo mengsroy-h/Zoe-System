@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { appLocalStore } from '../../../../ZoeW/src/core/storage';
 import { dataState, firebaseState, uiState, ztoState } from '../../../../ZoeW/src/core/state';
 import { clearCustomerDataTableCache } from '../../../../ZoeW/src/features/customer-table';
+import { abandonZtoSignedHolds } from '../../../../ZoeW/src/features/zto-signed-hold';
 import { clearZtoPickupStatusStore, runZtoStatusSweep, ztoAbandonCleanupIsHeld } from '../../../../ZoeW/src/features/zto-status';
 
 const require = createRequire(import.meta.url);
@@ -120,12 +121,34 @@ it.each(profiles)('F04 $mode/$provider/$shape រក្សា completeness ត�
     expect(dataState.scanHistory[0]).toMatchObject({ count: 1, cod: 5, dod: 0, isClosed: false });
 });
 
-it.each(['firebase', 'supabase'])('F04 palm/%s បញ្ជីទទេតែម្យ៉ាង មិនមែនភស្តុតាង ៖ ZTO មិនឆ្លើយលើកញ្ចប់ហួសពេល ➜ ការសម្អាតនៅរង់ចាំ', async (provider) => {
+const heldAlone = () => [...abandonZtoSignedHolds(dataState.scanHistory[0], dataState.scanHistory[0]!.createdAt as number, NOW)];
+
+it.each(['firebase', 'supabase'])('F04 palm/%s បញ្ជីទទេតែម្យ៉ាង មិនមែនភស្តុតាង ៖ ZTO មិនឆ្លើយលើកញ្ចប់ហួសពេល ➜ កញ្ចប់នោះរង់ចាំ 30 នាទីនៃការសួរ (App ដេករាប់បាន 10 នាទី) · ចាកចេញ ➜ ភ្លេច', async (provider) => {
     const world = await fixture('palm', () => ({ rows: [] }), provider, () => undefined);
-    await runZtoStatusSweep(false);
+    const at = async (minutes: number) => { vi.setSystemTime(NOW + minutes * 60_000); await runZtoStatusSweep(true); return heldAlone(); };
+    expect(await at(0)).toEqual([CODE]);
     expect(world.requests.some((request) => request.signed)).toBe(true);
-    expect(ztoState.ztoSignedCompleteAt).toBe(0);
-    expect(ztoAbandonCleanupIsHeld(NOW - 1)).toBe(true);
+    for (const minute of [30, 38, 46]) expect(await at(minute), 'នាទី ' + minute).toEqual([CODE]);
+    expect(await at(51)).toEqual([]);
+    const stored = appLocalStore.getItem('zoew_zto_palm_waits_v1');
+    clearZtoPickupStatusStore();
+    expect([JSON.parse(stored!).waits[CODE] > 30 * 60_000, appLocalStore.getItem('zoew_zto_palm_waits_v1')]).toEqual([true, null]);
+    expect(await at(52)).toEqual([CODE]);
+});
+
+it.each(['firebase', 'supabase'])('F04 palm/%s ZTO ឆ្លើយថាមិនទាន់ Sign ➜ កញ្ចប់នោះឈប់រង់ចាំ · បញ្ជី Sign បិទនៅ Server ➜ មិនរង់ចាំ', async (provider) => {
+    let silent = true;
+    await fixture('palm', () => ({ rows: [] }), provider, (code) => silent ? undefined : unsignedTrack(code));
+    await runZtoStatusSweep(false);
+    expect(heldAlone()).toEqual([CODE]);
+    ztoState.ztoSignedOff = true;
+    expect(heldAlone()).toEqual([]);
+    ztoState.ztoSignedOff = false;
+    vi.setSystemTime(NOW + 5 * 60_000);
+    silent = false;
+    await runZtoStatusSweep(true);
+    expect(heldAlone()).toEqual([]);
+    expect(ztoAbandonCleanupIsHeld(NOW - 1)).toBe(false);
 });
 
 it.each(['cookie', 'palm'] as const)('F04 %s valid Signed និង identified non-Sign នៅតែពេញលេញ', async (mode) => {

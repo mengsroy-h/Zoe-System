@@ -2491,6 +2491,9 @@
     "ZoeW/src/features/zto-palm-pull.ts": {
       "policy": "zoew-app"
     },
+    "ZoeW/src/features/zto-palm-waits.ts": {
+      "policy": "zoew-app"
+    },
     "ZoeW/src/features/zto-palm-session.ts": {
       "policy": "zoew-app"
     },

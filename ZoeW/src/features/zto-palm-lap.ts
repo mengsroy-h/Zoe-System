@@ -9,6 +9,7 @@ import { linkIsFrugal } from '../services/network';
 import { captureZtoSession, saveZtoPickupStatus, setZtoPickupVerdict, ztoSignedTimeMillis } from '../services/zto-verdicts';
 import { barcodeOrigin } from './known-origin';
 import { ZTO_PALM_TRACK_BATCH, readZtoPalmTracks, ztoPalmCode, ztoPalmEach, ztoPalmReturnedScan } from './zto-palm-pull';
+import { noteZtoPalmWait, settleZtoPalmWaits, tickZtoPalmWaits, ztoPalmWaitOf } from './zto-palm-waits';
 import { removeReturnedZtoBarcodes } from './zto-returned';
 import { ZTO_SIGNED_FRESH_MS, ZTO_STATUS_SWEEP_BATCH, closeZtoSignedEntries, settleZtoSignedRead, ztoSignedCloseRetryIsHeld, ztoUserIsActive } from './zto-signed-sweep';
 import { ztoPalmLap, ztoPalmLapLeft, ztoPalmProofs, ztoPalmRipe } from './zto-status-reset';
@@ -31,7 +32,7 @@ type ZtoPalmLapSweep = {
     readonly owners: ReturnType<typeof captureZtoSignedAnswerOwners>;
 };
 type ZtoPalmRipeEntry = { entry: ZtoStatusEntry; ripeAt: number; traced: boolean };
-type ZtoPalmLapRound = { readonly mine: Set<string>; keys: Set<string>; signed: Map<string, { entry: ZtoStatusEntry; at: string }>; returned: ZtoReturnedScan[]; flipped: number; failed: number; missed: boolean };
+type ZtoPalmLapRound = { readonly mine: Set<string>; readonly aged: Map<string, ZtoPalmRipeEntry>; keys: Set<string>; signed: Map<string, { entry: ZtoStatusEntry; at: string }>; returned: ZtoReturnedScan[]; flipped: number; failed: number; missed: boolean };
 
 export function ztoReturnLapIsDue(at: number) {
     return elapsedSince(at) >= (ztoUserIsActive() ? ZTO_RETURN_LAP_ACTIVE_MS : ZTO_RETURN_LAP_IDLE_MS);
@@ -60,9 +61,9 @@ function ripeZtoPalmEntries(open: ZtoStatusEntry[]) {
 
 function ztoPalmRipeUnproven(ripe: Map<string, ZtoPalmRipeEntry>) {
     const needed = Math.max(0, ...[...ripe.values()].map((one) => one.ripeAt));
-    return [...ripe.values()].filter(({ entry, traced }) => {
+    return [...ripe.values()].filter(({ entry }) => {
         const proof = ztoPalmProofs.get(entry.key);
-        return !proof || proof.trackless && traced || proof.serverAt < needed || elapsedSince(proof.at) > ZTO_SIGNED_FRESH_MS;
+        return !proof || proof.serverAt < needed || elapsedSince(proof.at) > ZTO_SIGNED_FRESH_MS;
     }).map((one) => one.entry);
 }
 
@@ -88,11 +89,18 @@ function planZtoPalmLap(entries: ZtoStatusEntry[], ripe: ZtoStatusEntry[], force
         (_, i) => due.slice(i * ZTO_PALM_TRACK_BATCH, (i + 1) * ZTO_PALM_TRACK_BATCH));
 }
 
-function ztoPalmSignStanding(entry: ZtoStatusEntry, found: ZtoPalmEvidence | undefined) {
-    if (!found || found.ztoClosed === false) return 'unsigned';
-    if (found.ztoClosed !== true) return Array.isArray(found.arrivals) && found.arrivals.length ? 'undecided' : 'unsigned';
+function ztoPalmSignStanding(entry: ZtoStatusEntry, found: ZtoPalmEvidence) {
+    if (found.ztoClosed === false) return 'unsigned';
+    if (found.ztoClosed !== true) return 'undecided';
     const at = ztoSignedTimeMillis(found.signedAt, serverClockIsTrustworthy() ? getServerNow() : Infinity);
     return entry.open || at >= (Number(entry.since) || 0) ? 'signed' : 'undecided';
+}
+
+function noteZtoPalmRipe(key: string, standing: string, at: number, serverAt: number) {
+    if (standing !== 'unsigned') ztoPalmProofs.delete(key);
+    if (!serverAt) return;
+    if (standing === 'unsigned') ztoPalmProofs.set(key, { at, serverAt });
+    noteZtoPalmWait(key, standing === 'unsigned' ? null : { at, serverAt, signed: standing === 'signed' });
 }
 
 function noteZtoPalmAnswer(sweep: ZtoPalmLapSweep, round: ZtoPalmLapRound, entry: ZtoStatusEntry, found: ZtoPalmEvidence, standing: string) {
@@ -129,10 +137,11 @@ async function readZtoPalmLap(sweep: ZtoPalmLapSweep, batches: ZtoStatusEntry[][
         }
         sweep.owners.refresh();
         for (const entry of batch) {
-            const name = entry.code.toUpperCase(), found = answer.found.get(name), standing = ztoPalmSignStanding(entry, found);
-            if ((found || answer.trackless.has(name)) && serverAt && clock.current() && standing === 'unsigned') ztoPalmProofs.set(entry.key, { at, serverAt, trackless: !found });
+            const name = entry.code.toUpperCase(), found = answer.found.get(name), trackless = answer.trackless.has(name), one = round.aged.get(entry.key);
+            const standing = found ? ztoPalmSignStanding(entry, found) : trackless && !one?.traced ? 'unsigned' : 'undecided';
+            if (one) noteZtoPalmRipe(entry.key, standing, at, clock.current() ? serverAt : 0);
             if (found) noteZtoPalmAnswer(sweep, round, entry, found, standing);
-            else if (!answer.trackless.has(name)) {
+            else if (!trackless) {
                 round.missed = true;
                 ztoPalmLapLeft.set(entry.key, true);
             }
@@ -143,21 +152,25 @@ async function readZtoPalmLap(sweep: ZtoPalmLapSweep, batches: ZtoStatusEntry[][
 
 function settleZtoPalmRipe(completeServerAt: number, asked: ZtoStatusEntry[], failed: boolean) {
     const ripe = ripeZtoPalmEntries([]);
+    const waits = settleZtoPalmWaits(ripe);
     for (const key of [...ztoPalmProofs.keys()]) if (!ripe.has(key)) ztoPalmProofs.delete(key);
     const unproven = new Set(ztoPalmRipeUnproven(ripe).map((entry) => entry.key));
     if (!unproven.size) ztoPalmRipe.tries = 0;
     else if (asked.length) ztoPalmRipe.tries = failed || asked.some((entry) => unproven.has(entry.key)) ? ztoPalmRipe.tries + 1 : 0;
-    if (!completeServerAt || unproven.size) return settleZtoSignedRead(0);
-    const proofs = [...ztoPalmProofs.values()];
-    settleZtoSignedRead(Math.min(completeServerAt, ...proofs.map((proof) => proof.serverAt)), Math.min(Date.now(), ...proofs.map((proof) => proof.at)));
+    const unheard = [...unproven].some((key) => elapsedSince(ztoPalmWaitOf(key)?.at) > ZTO_SIGNED_FRESH_MS);
+    if (!completeServerAt || unheard) return settleZtoSignedRead(0);
+    const reads = [...ztoPalmProofs.values(), ...waits];
+    settleZtoSignedRead(Math.min(completeServerAt, ...reads.map((read) => read.serverAt)), Math.min(Date.now(), ...reads.map((read) => read.at)));
 }
 
 export async function sweepZtoPalmLap(sweep: ZtoPalmLapSweep, open: ZtoStatusEntry[], bar: ZtoStatusEntry[]) {
     const { cfg, history, force, owners } = sweep;
     const out = { keys: new Set<string>(), closed: 0, flipped: 0, more: false };
-    const round: ZtoPalmLapRound = { mine: new Set(open.concat(bar).map((entry) => entry.key)), keys: out.keys, signed: new Map(), returned: [], flipped: 0, failed: 0, missed: false };
+    tickZtoPalmWaits(ZTO_SIGNED_FRESH_MS);
+    const aged = ripeZtoPalmEntries(open);
+    const round: ZtoPalmLapRound = { mine: new Set(open.concat(bar).map((entry) => entry.key)), aged, keys: out.keys, signed: new Map(), returned: [], flipped: 0, failed: 0, missed: false };
     const listed = new Set(sweep.signedCodes.map((code) => pickupBarcodeKey(code)));
-    const ripe = elapsedSince(ztoPalmRipe.askedAt) >= ztoPalmRetryWaitMs(ztoPalmRipe.tries) ? ztoPalmRipeUnproven(ripeZtoPalmEntries(open)) : [];
+    const ripe = elapsedSince(ztoPalmRipe.askedAt) >= ztoPalmRetryWaitMs(ztoPalmRipe.tries) ? ztoPalmRipeUnproven(aged) : [];
     const batches = planZtoPalmLap(open.concat(bar).filter((entry) => !listed.has(entry.key)), ripe, force);
     const ripeKeys = new Set(ripe.map((entry) => entry.key));
     const asked = batches.flat().filter((entry) => ripeKeys.has(entry.key));

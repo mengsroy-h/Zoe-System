@@ -5,6 +5,7 @@ import { viewState } from '../core/view-state';
 import { createScanImportProofCache } from '../services/scan-import-proof';
 import { forgetZtoVerdicts, ztoPickupVerdictSeenAt } from '../services/zto-verdicts';
 import { ztoListSignedEvidence, ztoListSignedProbe } from './zto-list-model';
+import { forgetZtoPalmWaits } from './zto-palm-waits';
 import { renderZtoSyncBanner } from './zto-sync-bar';
 
 export const ztoSignedCloseFailedAt = new Map<string, number>();
@@ -16,7 +17,7 @@ export const ztoReturnedOwed = { from: '', partials: 0 };
 export const ztoPalmLap = { at: 0, fails: 0, failedAt: 0 };
 export const ztoPalmLapLeft = new Map<string, boolean>();
 export const ztoPalmRipe = { askedAt: 0, tries: 0 };
-export const ztoPalmProofs = new Map<string, { at: number; serverAt: number; trackless: boolean }>();
+export const ztoPalmProofs = new Map<string, { at: number; serverAt: number }>();
 
 export function clearZtoPickupStatusStore() {
     ztoState.ztoSessionGeneration++;
@@ -48,6 +49,7 @@ export function clearZtoPickupStatusStore() {
     ztoPalmLapLeft.clear();
     Object.assign(ztoPalmRipe, { askedAt: 0, tries: 0 });
     ztoPalmProofs.clear();
+    forgetZtoPalmWaits();
     ztoState.ztoSignedSplitAt = 0;
     ztoState.ztoSignedSplitFrom = '';
     ztoState.ztoSignedMismatchFrom = '';

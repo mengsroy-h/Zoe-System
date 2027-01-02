@@ -152,12 +152,16 @@ paths:
 - What a track says is acted on at once: returned ➜ row «ZTO returned»; signed ➜ the close path of the sign list (`closeZtoSignedEntries()`, one copy for both
   doors) with the Sign time of the track, sharing the `ZTO_STATUS_SWEEP_BATCH` of the round (the rest goes back into the lap); a bar entry signed ➜ its verdict
   turns `true` ⛔ never for a Sign older than the barcode's restore. A track is the current state ➜ an open barcode it calls Signed closes also when that Sign is older than
-  the restore or has no time, and is never «not signed» for the age rule (`ztoPalmSignStanding()`); neither is a track that arrived here while its Sign flag and
-  its scans disagree (`ztoClosed: null`), nor one that cannot be read (only `ZTO_PALM_NO_TRACK_REASONS` mean «no track»).
+  the restore or has no time, and is never «not signed» for the age rule (`ztoPalmSignStanding()`); neither is any track without a verdict (`ztoClosed: null`: its Sign flag and its
+  scans disagree, or it never arrived at this branch ➜ another branch of the shop may have signed it), nor one that cannot be read (only
+  `ZTO_PALM_NO_TRACK_REASONS` mean «no track»).
 - `ztoSignedCompleteAt` on Palm is stamped here (`settleZtoPalmRipe()`), never by the list read: only when the list was complete **and** each barcode past its
-  origin hold has a track read after the latest ripe moment that says not signed, or that ZTO answered without a track (⛔ no proof for a barcode whose origin ZTO gave before). A barcode signed but not yet closed, unread or
-  refused ➜ no stamp, the age rule keeps waiting. Proofs are kept per barcode (`ztoPalmProofs`, ≤ `ZTO_SIGNED_FRESH_MS`), so a shop with more ripe barcodes than one
-  round holds finishes over several; ripe barcodes are asked first, also while hidden or on a weak line.
+  origin hold was answered after the latest ripe moment. «Not signed», or no track at all (⛔ no proof for a barcode whose origin ZTO gave before), is its proof
+  (`ztoPalmProofs`, ≤ `ZTO_SIGNED_FRESH_MS`); any other answer deletes an older proof and makes that barcode alone wait (`zto-palm-waits.ts` ➜ `abandonZtoSignedHolds()`):
+  no verdict ➜ `ZTO_ABANDON_HOLD_MAX_MS` of sweeping time (`tickZtoPalmWaits()`: a pause counts at most `ZTO_SIGNED_FRESH_MS`; kept on the device under
+  `ZTO_PALM_WAITS_KEY`, so short visits add up; logout forgets it); Signed ➜ until it is closed or ZTO says otherwise
+  ⛔ never the whole shop for one barcode. A ripe barcode nobody answered (a failed batch, not asked yet) ➜ no stamp, the shop waits. Both are kept per barcode, so a
+  shop with more ripe barcodes than one round holds finishes over several; ripe barcodes are asked first, also while hidden or on a weak line.
 - A batch without an answer and each barcode the Function left unread (slow ZTO) go back as a retry (`ztoPalmLapLeft` value `true`) and wait `ZTO_PALM_LAP_RETRY_MS`,
   doubling up to the lap; barcodes not yet asked in this lap never wait for them, and the next lap asks retries first ⛔ never the same tail cut every lap, never a
   whole lap again because of one of them. As many failed batches as `ZTO_PALM_LAP_CONCURRENCY` end the round; a ripe barcode without an answer is asked again on

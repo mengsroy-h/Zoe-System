@@ -1618,6 +1618,9 @@
     "tools/audit-tools/zoew/scripts/split-trace-cases/palm-list-pages.mjs": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/scripts/split-trace-cases/supabase-tx-lost-reply.mjs": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/scripts/split-trace-cases/zto-status-sweep.mjs": {
       "policy": "zoew-self-verification"
     },

@@ -7,6 +7,7 @@
  * `split-equivalence.mjs` បញ្ជាក់ប្រកាសដែលគ្រាន់តែផ្លាស់កន្លែង (ដដែលគ្រប់ token)។ function ដែលបំបែក **ខាងក្នុង** មាន token ខុស ➜ ត្រូវធៀបឥរិយាបថដោយឧបករណ៍នេះ។
  * ករណីនីមួយៗ (`split-trace-cases/<ឈ្មោះ>.mjs`) ប្រាប់ ៖ `entry` · `world(w)` = ព្រំដែនក្លែង (ឈ្មោះដែលមិនរាយ ➜ កូដពិតរបស់កំណែនោះ) · `run(entry, w)` · `final(g)`។
  * `tools` ៖ អត្ថបទ object ដែលមើលឃើញអថេររបស់ម៉ូឌុល (`w.tools`) ៖ សម្រាប់អាន ឬប្តូរ state ខាងក្នុងពេលកំពុងរត់។
+ * class ក្នុង `world` ទៅដល់កូដដោយមិនរុំ (`new` និង `instanceof` ត្រូវដំណើរការ)។ ដានដែលមានកំហុសរបស់ពិភពក្លែងផ្ទាល់ (`broken`) ➜ ❌ ទោះកូដពីរកំណែដូចគ្នា ៖ វាមិនមែនភស្តុតាង។
  *   w.pick(ឈ្មោះ, ជម្រើស…) ៖ ចម្លើយចៃដន្យតាម seed និងការហៅ (មិនអាស្រ័យលំដាប់) · w.wait(ms) ៖ ពេលក្លែង
  * `--mutants` ៖ បំប្លែងកូដមុនម្តងមួយកន្លែង (ត្រឡប់លក្ខខណ្ឌ · លុប statement) ➜ ដានត្រូវខុស; ចំនួនដែលមិនចាប់បាន ប្រាប់ថាសេណារីយ៉ូខ្វះត្រង់ណា។
  */
@@ -67,6 +68,15 @@ function show(value, depth = 0, seen = new Set()) {
     return '{' + Object.keys(value).map((key) => key + ':' + inner(value[key])).join(',') + '}';
 }
 
+const isClass = (value) => typeof value === 'function' && /^class\b/.test(Function.prototype.toString.call(value));
+
+/**
+ * កំហុសដែលកើតពីពិភពក្លែងខ្លួនឯង (ឈ្មោះបាត់ · class ហៅខុស · សេណារីយ៉ូមិនចប់) ៖ កូដពីរកំណែធ្លាក់ដូចគ្នា ➜ «ដានដូចគ្នា» ដោយគ្មានផ្លូវពិតណាត្រូវបានធៀប
+ * ហើយ `--mutants` រាប់សេណារីយ៉ូមិនចប់ថា «ចាប់បាន» គ្រប់កន្លែង។
+ */
+const WORLD_FAULT = /cannot be invoked without 'new'|is not a (?:function|constructor)|is not defined|Cannot (?:read|set) properties of|^\d+ មិនចប់$/;
+const END = /^\d+ ((?:ចប់|បោះ) .*)$/s;
+
 /** ពិភពក្លែងមួយ seed ៖ ចម្លើយគិតពី hash នៃ (seed · ឈ្មោះ · លេខការហៅ) ➜ កូដពីរកំណែទទួលចម្លើយដូចគ្នា។ */
 function createWorld(seed) {
     const lines = [], counts = new Map(), waiting = [];
@@ -102,7 +112,7 @@ export async function traceOf(code, one, seed) {
     const w = createWorld(seed);
     const given = one.world(w), g = {};
     for (const [name, value] of Object.entries(given)) {
-        g[name] = typeof value !== 'function' || one.quiet?.includes(name) ? value : function (...args) {
+        g[name] = typeof value !== 'function' || isClass(value) || one.quiet?.includes(name) ? value : function (...args) {
             w.log(name + '(' + args.map((arg) => show(arg)).join(', ') + ')');
             return value.apply(this, args);
         };
@@ -181,7 +191,8 @@ export async function compareCase(before, after, one, { seeds = 300, mutants = f
         const gap = firstDifference(a, b, one.lane);
         if (gap) differ.push({ seed, ...gap });
     }
-    const result = { differ, distinct: new Set(traces.map((lines) => lines.join('\n'))).size, lines: traces.reduce((sum, lines) => sum + lines.length, 0), real: old.map((decl) => decl.names[0]) };
+    const result = { differ, distinct: new Set(traces.map((lines) => lines.join('\n'))).size, lines: traces.reduce((sum, lines) => sum + lines.length, 0), real: old.map((decl) => decl.names[0]),
+        ends: [...new Set(traces.flatMap((lines) => lines.map((line) => END.exec(line)?.[1]).filter(Boolean)))].sort(), broken: [...new Set(traces.flat().filter((line) => WORLD_FAULT.test(line)))] };
     if (!mutants) return result;
     const target = old.find((decl) => decl.names.includes(one.entry));
     result.survivors = []; result.mutants = 0;
@@ -210,10 +221,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.ar
         const result = await compareCase(before, after, one, { seeds: Number(flag('seeds') || 300), mutants: process.argv.includes('--mutants') });
         if (process.argv.includes('--real')) console.log('  កូដពិត ៖ ' + result.real.join(' · '));
         for (const one of result.differ.slice(0, 5)) console.error('  FAIL  ' + name + ' seed ' + one.seed + ' បន្ទាត់ ' + one.at + '\n    មុន   ៖ ' + one.was + '\n    ក្រោយ ៖ ' + one.now);
+        for (const line of result.broken.slice(0, 5)) console.error('  FAIL  ' + name + ' ពិភពក្លែងខូច ៖ ' + line);
         for (const one of result.survivors || []) console.log('  មិនចាប់ ៖ ' + one.line + ' ' + one.what + ' ៖ ' + one.was);
-        console.log((result.differ.length ? '❌ ' : '✅ ') + name + ' ៖ ' + one.entry + ' · ' + result.distinct + ' ដានខុសៗគ្នា · ' + result.lines + ' ព្រឹត្តិការណ៍ · ខុស ' + result.differ.length
+        console.log((result.differ.length || result.broken.length ? '❌ ' : '✅ ') + name + ' ៖ ' + one.entry + ' · ' + result.distinct + ' ដានខុសៗគ្នា · ' + result.lines + ' ព្រឹត្តិការណ៍ · លទ្ធផល ' + result.ends.length + ' បែប · ខុស ' + result.differ.length
             + (result.mutants ? ' · ចាប់ការបំប្លែង ' + (result.mutants - result.survivors.length) + '/' + result.mutants : ''));
-        if (result.differ.length) bad++;
+        if (result.differ.length || result.broken.length) bad++;
     }
     process.exit(bad ? 1 : 0);
 }

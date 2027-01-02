@@ -6,19 +6,21 @@
  */
 import { type Backend, type Device, ENTRY, type FaultKind, LAB_NOW, ROOTS, type Shop, ShopLab, bundleApp, canonical } from './shop-lab';
 import { scanIn } from './shop-scenes';
-import { ZTO_ENTRY, ZTO_SITE, type ZtoMode, ZtoWorld } from './zto-world';
+import { SIGN_ENTRY, ZTO_ENTRY, ZTO_SITE, type ZtoMode, ZtoWorld } from './zto-world';
 
 type Json = any;
-export type DayPlan = { backend: Backend; mode?: ZtoMode; steps?: number; edits?: boolean; taps?: boolean; clocks?: boolean; full?: boolean; edge?: boolean; visits?: boolean; again?: boolean; wipes?: boolean; tabs?: boolean; more?: boolean; mixed?: boolean; blank?: boolean };
-export type DayResult = { seed: number; wrong: string[]; done: string[]; trace: string[] };
+export type DayPlan = { backend: Backend; mode?: ZtoMode; steps?: number; edits?: boolean; taps?: boolean; clocks?: boolean; full?: boolean; edge?: boolean; visits?: boolean; again?: boolean; wipes?: boolean; tabs?: boolean; more?: boolean; mixed?: boolean; blank?: boolean; sign?: boolean };
+/** `signs` = ចំនួនស្កេន Sign ដែល App ផ្ញើដល់ ZTO។ */
+export type DayResult = { seed: number; wrong: string[]; done: string[]; trace: string[]; signs: number };
 type Life = { code: string; birth: number; where: '' | 'history' | 'trash'; reason: string; cod: number; dod: number; closed: boolean; closedAt: number; phone: string; day: string; gone: boolean; back: number; lost: boolean; row: string; deletedAt: number; cleared: boolean; unsure: boolean };
 type Edit = { cod: number; dod: number; count: number; day: string; from: number; by: string; saved: boolean; refused: boolean };
 
 const MINUTE = 60_000, HOUR = 60 * MINUTE, DAY = 24 * HOUR;
-const CUTS: FaultKind[] = ['cut-before', 'cut-after', 'close-before', 'close-after'];
+const CUTS: Exclude<FaultKind, 'project' | 'account'>[] = ['cut-before', 'cut-after', 'close-before', 'close-after'];
 const LEFT_SHOP = /^(remove|returned)$/;
 const WORK = ['scan', 'close', 'close', 'open', 'toggle', 'remove', 'remove', 'remove', 'delete', 'restore', 'restore', 'purge', 'price', 'phone', 'adjust'];
 const AGAIN = ['rescan', 'rescan', 'rescan', 'clash', 'clash', 'purge', 'remove'], WIPES = ['clear', 'reset', 'reset', 'close', 'open'];
+const SIGNS = ['sign', 'sign', 'sign', 'sign', 'sign'];
 const MORE = ['queue', 'queue', 'queue', 'locker', 'locker', 'locker', 'call', 'call', 'scanout', 'scanout', 'list', 'list'], SHEET_HOST = 'script.google.com';
 const KEPT_MS = 30 * DAY, RETURNED_KEPT_MS = 2 * DAY;
 const list = (record: unknown) => Object.values(record || {}).filter(Boolean) as Json[];
@@ -27,24 +29,24 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 const dayOf = (at: number) => new Date(at + 7 * HOUR).toISOString().slice(0, 10);
 const dice = (seed: number) => () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 
-export const randomDayScript = (edit?: (code: string) => string) => bundleApp(undefined, ENTRY + ZTO_ENTRY
-    + `export { modalIsOpen } from './src/core/modals'; export { buildMonthlyReport } from './src/features/monthly-report'; export { requestDailyArchive } from './src/services/db-listeners';
+export const randomDayScript = (edit?: (code: string) => string) => bundleApp(undefined, ENTRY + ZTO_ENTRY + SIGN_ENTRY
+    + `export { buildMonthlyReport } from './src/features/monthly-report'; export { requestDailyArchive } from './src/services/db-listeners';
 export { updateDailyScheduleStats } from './src/features/daily-stats'; export { buildExportRows } from './src/features/export'; export { getFilteredDataByDate } from './src/domain/date-filter'; export { resetPickupStats } from './src/features/pickup-reset-flow';
 export { importScanQueue, retryScanQueueLookups, scanQueueState } from './src/features/scan-queue'; export { confirmLocationChange, handleLockerScan } from './src/features/locker-assign'; export { handleCallAction, openCallMarkModal, setCallMark } from './src/features/entry-ops';
 export { pullSheetListToScanQueue } from './src/features/sheet-list-pull'; export { handleRemoveScan } from './src/features/scan-remove';`, edit);
 
-export async function randomDay(seed: number, plan: DayPlan, script = randomDayScript(), spoil?: (shop: Shop, daily: string) => void): Promise<DayResult> {
+export async function randomDay(seed: number, plan: DayPlan, script = randomDayScript(), spoil?: (shop: Shop, daily: string, zto: ZtoWorld | null) => void): Promise<DayResult> {
     const day = new RandomDay(seed, plan, script);
     try {
         await day.play();
         await day.evening();
-        if (spoil) { spoil(day.lab.shop(), ROOTS.daily); await day.lab.run(5000); }
+        if (spoil) { spoil(day.lab.shop(), ROOTS.daily, day.zto); await day.lab.run(5000); }
         await day.judge();
     } catch (error) {
         day.wrong.push('ថ្ងៃមិនចប់ ៖ ' + String((error as Error)?.message || error).slice(0, 300));
     }
     day.lab.close();
-    return { seed, wrong: day.wrong, done: day.done, trace: day.lab.trace };
+    return { seed, wrong: day.wrong, done: day.done, trace: day.lab.trace, signs: (day.zto?.sentScans || []).filter((one) => one.kind === 'sign').length };
 }
 
 /** បុគ្គលិកចុច «⏳🔄» ៖ បញ្ចប់ការស្តារដែលទូរស័ព្ទមួយទុកចោលកណ្តាលទី (សញ្ញានៅជួរប្រវត្តិ ឬនៅតែក្នុងធុងសំរាម)។ */
@@ -71,7 +73,7 @@ class RandomDay {
     readonly done: string[] = [];
     readonly lab: ShopLab;
     private readonly shop: Shop;
-    private readonly zto: ZtoWorld | null;
+    readonly zto: ZtoWorld | null;
     private readonly mode: ZtoMode;
     private readonly roll: () => number;
     private readonly names: string[];
@@ -96,6 +98,7 @@ class RandomDay {
         this.shop = this.lab.shop();
         this.zto = this.mode === 'local' ? null : new ZtoWorld(this.lab);
         if (this.zto) this.zto.signTabEmpty = !!plan.blank;
+        if (plan.sign) this.zto?.allowSign();
         const scope = this.scope = plan.backend === 'firebase' ? 'https://shop-a.firebaseio.com' : 'https://shopaabcdefghijklmnop.supabase.co#tenant-a';
         this.shop.seed('zoew_restore_policy/shop', { v: 1, mode: this.mode, scope, branch: this.zto ? ZTO_SITE : '', epoch: 1 });
         if (plan.edge) this.lab.now = this.pick([Date.UTC(2026, 11, 31, 14, 0), Date.UTC(2026, 11, 31, 16, 40), Date.UTC(2026, 8, 30, 16, 30), Date.UTC(2026, 8, 20, 16, 50)]) - LAB_NOW;
@@ -182,6 +185,7 @@ class RandomDay {
 
     private async open(name: string) {
         this.lab.faults = [];
+        if (this.zto) this.zto.clearFaults();
         const phone = this.phones[name] = await this.lab.open(name);
         this.noteGaps();
         if (this.zto) await this.zto.arm(phone, this.modeOf(name)); else phone.disk.set('zoew_lookup_api_config', JSON.stringify({ shop: this.scope, enabled: true, url: 'https://script.google.com/macros/s/LAB/exec' + (this.plan.more ? '?code={barcode}&key=k' : ''), phoneField: 'phone', codField: 'cod', dodField: 'dod' }));
@@ -189,10 +193,11 @@ class RandomDay {
 
     /** ការងារមួយរបស់បុគ្គលិកម្នាក់ (អាចចុច 2–3 ដងជាប់គ្នា)។ */
     private job(phone: Device, same = '') {
-        const have = this.held(), bin = this.rows('trash'), menu = [...WORK, ...(this.plan.edits ? ['adjust', 'adjust', 'adjust', 'price', 'price', 'price'] : []), ...(this.plan.again ? AGAIN : []), ...(this.plan.wipes ? WIPES : []), ...(this.plan.more ? MORE : [])];
+        const have = this.held(), bin = this.rows('trash'), menu = [...WORK, ...(this.plan.edits ? ['adjust', 'adjust', 'adjust', 'price', 'price', 'price'] : []), ...(this.plan.again ? AGAIN : []), ...(this.plan.wipes ? WIPES : []), ...(this.signs(phone.name) ? SIGNS : []), ...(this.plan.more ? MORE : [])];
         let what = same ? 'scan' : have.length < 2 && !(this.plan.again && this.lives.size > 2 && this.roll() < .5) ? 'scan' : this.pick(menu);
         if ((what === 'restore' || what === 'purge') && !bin.length) what = have.length ? 'remove' : 'scan';
-        const at = have.length ? this.pick(have) : { id: 'none', code: 'none', closed: false }, trash = bin.length ? this.pick(bin)[0] : 'none';
+        const unpicked = what === 'sign' ? have.filter((one) => !one.closed) : [];
+        const at = unpicked.length ? this.pick(unpicked) : have.length ? this.pick(have) : { id: 'none', code: 'none', closed: false }, trash = bin.length ? this.pick(bin)[0] : 'none';
         const cod = String(5 + Math.floor(this.roll() * 40)), dod = String(Math.floor(this.roll() * 6)), number = '09600010' + (10 + Math.floor(this.roll() * 5));
         const taps = this.plan.taps ? this.pick([1, 2, 2, 3]) : 1, gap = this.pick([0, 0, 1, 90, 400, 1500]);
         const tap = (press: () => Json) => pressAgain(phone, press, taps, gap);
@@ -216,6 +221,15 @@ class RandomDay {
                 case 'locker': app.uiState.activeLocker = this.lockerOf(taps + +cod); return tap(() => { app.handleLockerScan(at.code); if (app.uiState.pendingLockerCode) app.confirmLocationChange(); return new Promise<void>((done) => phone.later(3000, done)); });
                 case 'call': app.openCallMarkModal(at.id); return tap(() => +cod % 3 ? app.setCallMark(+cod % 3 === 1 ? 'no-answer' : '') : app.handleCallAction(at.id));
                 case 'close': case 'open': return tap(() => app.applyBarcodeCloseChange(at.id, at.code, what === 'close', { showModal: false }));
+                case 'sign': {
+                    // បុគ្គលិកភាគច្រើន Sign ពេល ZTO ដំណើរការ · ម្តងម្កាលពេល ZTO ដាច់
+                    if (this.roll() < .8) this.zto!.down = this.zto!.rejected = false;
+                    if (this.roll() < .4) this.zto!.failWeb(phone, 1 + Math.floor(this.roll() * 9), this.pick(CUTS));
+                    // ZTO ម្តងម្កាលបង្ហាញ Sign យឺត 4 នាទី · Server ម្តងម្កាលងាប់ ឬយឺតកណ្តាលការ Sign
+                    this.zto!.signLag = this.roll() < .5 ? 0 : 4 * MINUTE;
+                    if (this.roll() < .3) this.zto!.failServer(phone, 1 + Math.floor(this.roll() * 22), this.pick(['before', 'after', 'slow'] as const));
+                    return tap(() => this.zto!.signInApp(phone, at.id, at.code));
+                }
                 case 'toggle': return tap(() => app.toggleCloseStatus(at.id));
                 case 'remove': return tap(() => app.removeSingleBarcode(at.id, at.code));
                 case 'delete': return tap(() => app.deleteSingleItem(at.id));
@@ -245,6 +259,8 @@ class RandomDay {
             }
         });
     }
+    /** ទូរស័ព្ទនេះ Sign ក្នុង App បាន (ZTO Palm)។ */
+    private signs(name: string) { return !!this.plan.sign && this.modeOf(name) === 'palm'; }
     private lockerOf(n: number) { return 'A' + (1 + n % 9); }
     /** ជួរ «📥» ៖ ស្កេនជាប់ៗគ្នា ➜ App រកលេខទូរស័ព្ទ និងលុយពី Lookup ➜ «📥 បញ្ចូល»។ */
     private async queue(phone: Device, app: Json, number: string, cod: number, dod: number, tap: (press: () => Json) => Json) {
@@ -328,6 +344,7 @@ class RandomDay {
             const phone = this.phones[this.pick(awake)];
             lab.downMs = this.pick([1500, 4000, 45000]);
             lab.faults = this.roll() < .4 ? [{ device: phone.name, call: 1 + Math.floor(this.roll() * 20), how: this.pick(CUTS) }] : [];
+            if (this.zto) this.zto.clearFaults();
             if (this.zto && this.roll() < .55) this.scanAtZto();
             const jobs = [this.job(phone)];
             if (plan.again && awake.length > 1 && / scan /.test(this.done[this.done.length - 1]) && this.roll() < .6) { const code = this.done[this.done.length - 1].split(' ')[2], other = this.phones[this.pick(awake.filter((name) => name !== phone.name))]; await lab.run(this.pick([0, 0, 40, 300, 3000])); jobs.push(this.job(other, code)); }
@@ -373,6 +390,7 @@ class RandomDay {
         const { lab, names, phones } = this;
         lab.fullPhones.clear();
         lab.faults = [];
+        if (this.zto) this.zto.clearFaults();
         for (const name of names) if (phones[name].dead) await this.open(name);
         for (let turn = 0; turn < 4; turn++) { await lab.run(12 * MINUTE); lab.now += this.pick([1, 25, 26]) * HOUR; await lab.run(3 * MINUTE); this.look(); }
         if (this.zto) {
@@ -547,6 +565,11 @@ class RandomDay {
     private judgeZto() {
         const zto = this.zto!, last = (code: string, kind: string) => Math.max(0, ...zto.parcels.get(code)!.scans.filter((scan) => scan.kind === kind && scan.at <= this.now).map((scan) => scan.at));
         const signs = (code: string) => zto.parcels.get(code)!.scans.filter((scan) => scan.kind === 'sign'), byStaff = new Set(this.done.filter((line) => / (close|toggle) /.test(line)).map((line) => line.split(' ')[2])), toggled = this.done.some((line) => line.includes(' toggle '));
+        // កញ្ចប់មកដល់ម្តង ➜ App ផ្ញើស្កេន Sign យ៉ាងច្រើនម្តង ទោះខ្សែដាច់ App បិទ ឬទូរស័ព្ទពីរ
+        for (const [code, { scans }] of zto.parcels) {
+            const turns = zto.sentScans.filter((sent) => sent.code === code && sent.kind === 'sign').map((sent) => scans.filter((scan) => scan.kind === 'arrive' && Math.floor(scan.at / 1000) * 1000 <= sent.at).length);
+            if (new Set(turns).size !== turns.length) this.wrong.push(`${code} ត្រូវ Sign ច្រើនដងក្នុង ZTO`);
+        }
         for (const where of ['history', 'trash'] as const) for (const [, row] of this.rows(where)) for (const one of list(row.barcodes)) {
             if (!zto.parcels.has(one.code)) continue;
             const basis = Math.max(+one.restoredAt || 0, +row.restoredAt || 0), signed = zto.signedAt(one.code), home = last(one.code, 'return'), entered = Math.max(+one.createdAt || 0, basis), back = home && home >= last(one.code, 'arrive') && Math.floor(home / 1000) * 1000 >= entered ? home : Math.max(home, last(one.code, 'send')), stamp = Math.max(+one.ztoReturnedAt || 0, +one.ztoSentOutAt || 0, +one.ztoMisplacedAt || 0);
@@ -557,7 +580,8 @@ class RandomDay {
             if (one.ztoSignedAt && one.ztoSignedExact === true && !signs(one.code).some((scan) => Math.abs(Math.floor(scan.at / 1000) * 1000 - one.ztoSignedAt) < 1000)) say('ពេល Sign ខុសពី ZTO');
             if (one.isClosed && !byStaff.has(one.code) && !toggled && !signs(one.code).length) say('បិទដោយគ្មានអ្នកបិទ');
             if (where === 'trash' && row.trashReason === 'pickup' && this.mode === 'palm' && !signs(one.code).length && !this.ztoLeft(row.deletedAt)) say('Palm Cleanup មុន Sign');
-            if (where === 'trash' && row.trashReason === 'returned' && gone && !stamp && row.deletedAt - back < 7 * DAY) say('ត្រឡប់ តែគ្មានត្រា');
+            // App សួរ ZTO អំពីកញ្ចប់ក្នុងធុងដែលចូលក្នុង 30 ថ្ងៃចុងក្រោយប៉ុណ្ណោះ (`ZTO_SIGNED_SWEEP_MAX_DAYS`)
+            if (where === 'trash' && row.trashReason === 'returned' && gone && !stamp && back - entered < 30 * DAY && row.deletedAt - back < 7 * DAY) say('ត្រឡប់ តែគ្មានត្រា');
             if (where === 'trash' && one.ztoSignedAt && row.restoreBlocked !== true) say('Sign រួច តែនៅស្តារបាន');
             if (where === 'history' && one.isClosed && one.closedAt && this.now - one.closedAt > 4 * HOUR && (this.mode === 'cookie' || seen)) say('បិទយូរហើយ តែមិន Cleanup');
         }

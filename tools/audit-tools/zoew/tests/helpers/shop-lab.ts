@@ -15,6 +15,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import vm from 'node:vm';
 import { canonicalBarcodeRegistryKey } from '../../../../../ZoeW/src/domain/barcode-key';
+import { type Vault, indexedDbOf, nextTurn } from './phone-vault';
 import { ServerRefusal, cleanupPickup, purge } from './shop-lab-rpc';
 
 export type Backend = 'firebase' | 'supabase';
@@ -55,6 +56,7 @@ function placed(node: Json, segs: string[], value: Json): Json {
     return Object.keys(out).length ? out : null;
 }
 
+/** ច្បាប់ចម្លងថ្មីនៃទិន្នន័យ ដូចដែល SDK ឲ្យ ៖ object និង array ថ្មីគ្រប់កម្រិត ➜ អ្នកហៅមិនចាំបាច់ `clone` ម្តងទៀត។ */
 function served(node: Json): Json {
     if (!node || typeof node !== 'object') return node ?? null;
     const keys = Object.keys(node), list = keys.every((key) => /^(?:0|[1-9]\d*)$/.test(key)), top = list ? Math.max(...keys.map(Number)) : 0;
@@ -105,7 +107,7 @@ export class Shop {
     unproven: string[] = [];
     sheetScans = new Set<string>();
     constructor(readonly name: string, private now: () => number, private locked = () => false) {}
-    get(at: string) { return clone(served(dig(this.tree, segments(at)))); }
+    get(at: string) { return served(dig(this.tree, segments(at))); }
     raw(at: string) { return dig(this.tree, segments(at)); }
     seed(at: string, value: Json) { this.commit([[segments(at), normal(value)]]); }
     copy(from: Shop) { this.tree = clone(from.tree); this.seq = from.seq; this.docs = new Map(clone([...from.docs])); this.ops = new Map(clone([...from.ops])); this.sheetScans = new Set(from.sheetScans); }
@@ -247,6 +249,8 @@ export class ShopLab {
     refusesPairs = false;
     /** ផ្លូវ `/.netlify/functions/*` (ឧ. ZTO ក្លែង ➜ `zto-world.ts`) · `null` = មិនមែនរបស់វា ➜ «Failed to fetch»។ */
     web: null | ((device: Device, url: URL, init: Json) => Promise<Response> | null) = null;
+    /** ជួរ Sign ក្នុង App (IndexedDB របស់ទូរស័ព្ទនីមួយៗ) · `null` = ទូរស័ព្ទគ្មាន IndexedDB ➜ App មិនឲ្យ Sign។ */
+    vaults: Map<string, Vault> | null = null;
     /** ID token ដែល Function ពិតផ្ទៀងផ្ទាត់បាន (`null` = token សាមញ្ញរបស់ហាងសាកល្បង)។ */
     idToken: null | ((device: Device, uid: string) => string) = null;
     private held = 0;
@@ -360,6 +364,8 @@ export class Device {
         for (const shop of this.lab.shops.values()) for (const wake of [...shop.watchers]) if ((wake as Json).device === this) shop.watchers.delete(wake);
         this.window.happyDOM.close().catch(() => {});
         for (const key of [...this.held.keys()]) this.leave(key, (turn) => turn.device === this);
+        const vault = this.lab.vaults?.get(this.phone);
+        if (vault) nextTurn(vault);
     }
     private get held() { if (!this.lab.locks.has(this.phone)) this.lab.locks.set(this.phone, new Map()); return this.lab.locks.get(this.phone)!; }
     private grant(key: string) {
@@ -498,16 +504,21 @@ export class Device {
             const at = decodeURIComponent(url.pathname).replace(/^\//, '').replace(/\.json$/, '');
             return this.exchange('rest', at, undefined, () => ({ body: page(lab.shop(host[1]).get(at), url.searchParams) }), () => new TypeError('Failed to fetch'), () => true).then((out) => new Response(JSON.stringify(out.body), { status: 200 }));
         };
-        const quiet = () => {};
+        const quiet = () => {}, mine: Json = {}, own = (bytes: Uint8Array) => mine.own(bytes) as Uint8Array;
         const shared = { setTimeout: setLater, clearTimeout: stop, setInterval: every, clearInterval: stop, fetch: fetchRest, queueMicrotask, requestAnimationFrame: () => 0, cancelAnimationFrame: quiet, confirm: () => true, alert: quiet };
         Object.assign(w, shared, { ZoeErrors: errors, ZoeLicense: license });
         const context: Json = vm.createContext({ window: w, document: w.document, navigator: w.navigator, location: w.location, localStorage: local, sessionStorage: session, Date: LabDate,
-            performance: { now: () => lab.now, mark: quiet, measure: quiet }, crypto: { getRandomValues: bytes, randomUUID: uuid, subtle: lab.web ? { digest, encrypt: (...args: Json[]) => lab.hold((webcrypto.subtle as Json).encrypt(...args)), decrypt: (...args: Json[]) => lab.hold((webcrypto.subtle as Json).decrypt(...args)) } : { digest } }, console: { log: quiet, warn: quiet, info: quiet, debug: quiet, error: quiet },
+            performance: { now: () => lab.now, mark: quiet, measure: quiet }, crypto: { getRandomValues: bytes, randomUUID: uuid, subtle: lab.web ? { digest, encrypt: (...args: Json[]) => lab.hold((webcrypto.subtle as Json).encrypt(...args)).then((out: Json) => own(new Uint8Array(out)).buffer), decrypt: (...args: Json[]) => lab.hold((webcrypto.subtle as Json).decrypt(...args)) } : { digest } }, console: { log: quiet, warn: quiet, info: quiet, debug: quiet, error: quiet },
             URL, URLSearchParams, Response, Request, Headers, TextEncoder, TextDecoder, AbortController, AbortSignal, DOMException, Blob, atob, btoa, structuredClone, Event: w.Event, CustomEvent: w.CustomEvent,
             HTMLElement: w.HTMLElement, Element: w.Element, Node: w.Node, MutationObserver: w.MutationObserver, ...shared, ZoeErrors: errors, ZoeLicense: license, innerWidth: 390, innerHeight: 800,
             addEventListener: w.addEventListener.bind(w), removeEventListener: w.removeEventListener.bind(w), matchMedia: w.matchMedia.bind(w),
             __labToast: (msg: Json) => lab.say(this, 'toast ' + String(msg)), __labTransport: (cfg: Json) => supabaseTransport(this, cfg) });
         vm.runInContext('Math.random=__random', Object.assign(context, { __random: random }));
+        Object.assign(mine, { own: vm.runInContext('(bytes) => Uint8Array.from(bytes)', context) });
+        if (lab.vaults) {
+            if (!lab.vaults.has(this.phone)) lab.vaults.set(this.phone, { rows: new Map(), line: [] });
+            context.indexedDB = indexedDbOf(this, lab.vaults.get(this.phone)!, own, () => lab.fullPhones.has(this.phone));
+        }
         lab.script.runInContext(context);
         this.app = context.APP;
         const absent = (WANTED.get(lab.script) || []).filter((name) => this.app[name] === undefined);
@@ -559,7 +570,7 @@ function firebaseSdk(device: Device): Json {
             if (!one.live || !one.loaded || one.ref.app !== ref.app || one.ref.path && !(ref.path + '/').startsWith(one.ref.path + '/')) continue;
             const below = segments(ref.path).slice(segments(one.ref.path).length), held = normal(one.value);
             if (one.ref.limits && (!below.length || dig(held, below.slice(0, 1)) === null)) continue;
-            return clone(served(dig(held, below)));
+            return served(dig(held, below));
         }
         return null;
     };
@@ -629,7 +640,8 @@ function firebaseSdk(device: Device): Json {
                 one.stop = () => { one.live = false; device.linkEvents.delete(tell); listeners.delete(one); };
                 return one.stop;
             }
-            const shop = shopOf(ref.app), deliver = () => { if (!one.live || !device.up) return; const value = pick(ref, shop.get(ref.path)), text = JSON.stringify(value); if (one.loaded && one.text === text) return; one.loaded = true; one.text = text; one.value = value; callback(snap(ref, value)); };
+            // `placed()` មិនកែ object ចាស់ទេ ➜ object ដដែល = ទិន្នន័យដដែល
+            const shop = shopOf(ref.app), deliver = () => { if (!one.live || !device.up) return; const raw = shop.raw(ref.path); if (one.loaded && one.raw === raw) return; one.raw = raw; const value = pick(ref, shop.get(ref.path)), text = JSON.stringify(value); if (one.loaded && one.text === text) return; one.loaded = true; one.text = text; one.value = value; callback(snap(ref, value)); };
             const wake = () => device.later(lab.delay('watch ' + ref.path), deliver), off = device.watch(shop, wake);
             one.deliver = deliver;
             device.linkEvents.add(wake); listeners.add(one); wake();

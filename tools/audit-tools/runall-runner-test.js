@@ -600,6 +600,9 @@ for (const part of suiteParts) {
 
 // ZTO evidence មាន Vitest workers ផ្ទាល់ខ្លួន; fixture នេះមិនរត់ App ឬ network ទេ។
 {
+    const parts = [...runall.matchAll(/^run "ZTO\/native evidence[^"]*" node tools\/audit-tools\/zoew\/scripts\/zto-ci-evidence\.mjs --part=(\d+\/\d+)$/gm)].map(match => match[1]);
+    ok('⛔ ZTO evidence មានគ្រប់ផ្នែក មិនស្ទួន ហើយមានយ៉ាងតិច ២ (បញ្ជីទាំងមូលលើសពិដាន ៣០០ វិនាទីលើ runner យឺត)', parts.length >= 2
+        && parts.every((part, index) => part === (index + 1) + '/' + parts.length), parts);
     const evidenceCase = newCase([
         ['tools/audit-tools/zoew/scripts/zto-ci-evidence.mjs', { ms: 900 }],
         ['tools/audit-tools/supabase-money-multishop-test.js', { ms: 900 }]
@@ -1319,10 +1322,10 @@ async function sectionSix() {
             return /createPgHarness/.test(source) ? 'postgres' : /chromium\.launch\(/.test(source) ? 'browser' : '';
         };
         const misplaced = planned.filter((job) => { const want = evidenceOf(job); return want && job.id !== 'zoew-suite-test' && coverage[0].groupOf.get(job.label) !== want; }).map((job) => job.label);
-        const suiteGroups = allJobs.filter((l) => /^zoew-suite \d+\/13 /.test(l)).map((l) => coverage[0].groupOf.get(l));
-        ok('⛔ ក្រុមត្រូវតាមប្រភព ៖ Postgres ពិត ➜ postgres · Chromium ➜ browser · suite ២/១២ ➜ browser · ១៣ ➜ postgres',
+        const suiteGroups = allJobs.filter((l) => /^zoew-suite \d+\/14 /.test(l)).map((l) => coverage[0].groupOf.get(l));
+        ok('⛔ ក្រុមត្រូវតាមប្រភព ៖ Postgres ពិត ➜ postgres · Chromium ➜ browser · suite ២/១៣ ➜ browser · ១៤ ➜ postgres',
             misplaced.length === 0 && planned.filter((job) => evidenceOf(job) === 'postgres').length >= 5 && planned.filter((job) => evidenceOf(job) === 'browser').length >= 25
-            && suiteGroups.join() === 'code,browser,code,code,code,code,code,code,code,code,code,browser,postgres', { misplaced, suiteGroups });
+            && suiteGroups.join() === 'code,browser,code,code,code,code,code,code,code,code,code,code,browser,postgres', { misplaced, suiteGroups });
         // ⛔ ការនាំចូល `--provider=native` មិនបើក Postgres ហើយ fsync ក្នុង ៣ វិនាទី ➜ មិនរត់ក្បែរ Postgres ពិត; បើបើកទាំងពីរ backend ត្រូវចូល postgres។
         const pairedGroup = (...args) => String(shardProbe('runall_group node tools/audit-tools/emu/import-paired-ci-runner.js ' + args.join(' ')).stdout || '').trim();
         const nativeImports = allJobs.filter((l) => /^emu\/import-native-/.test(l));

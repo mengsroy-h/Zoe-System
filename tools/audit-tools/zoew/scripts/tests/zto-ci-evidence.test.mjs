@@ -4,7 +4,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
-import { selectTests, validateReport, requireSuccessfulRun, evidenceSourceRoot } from '../zto-ci-evidence.mjs';
+import { evidencePart, filesOfPart, selectTests, validateReport, requireSuccessfulRun, evidenceSourceRoot } from '../zto-ci-evidence.mjs';
 
 const files = ['../tools/audit-tools/zoew/tests/native/zto-cors.test.ts', '../tools/audit-tools/zoew/tests/zto-signed-sync.test.tsx'];
 function report() {
@@ -62,6 +62,21 @@ test('បញ្ជីតេស្តទទេ ឬខ្វះ zto-signed-sync �
     assert.throws(() => validateReport(only([]), [], process.cwd()), /បញ្ជីតេស្តទទេ/);
     assert.throws(() => validateReport(only([files[0]]), [files[0]], process.cwd()), /ខ្វះ zto-signed-sync/);
 });
+test('--part ៖ គ្រប់ឯកសារម្តងគត់ · ទម្រង់ខុសធ្លាក់ · ផ្នែកដែលគ្មាន zto-signed-sync នៅវាស់បាន តែបញ្ជីពេញត្រូវមានវា', () => {
+    const many = Array.from({ length: 31 }, (_, i) => `../tools/audit-tools/zoew/tests/zto-file-${i}.test.ts`).concat(files).sort();
+    for (const n of [1, 2, 3]) {
+        const parts = Array.from({ length: n }, (_, i) => filesOfPart(many, { k: i + 1, n }));
+        assert.ok(parts.every(part => part.length > 0));
+        assert.deepEqual(parts.flat().sort(), many);
+    }
+    assert.deepEqual(evidencePart([]), { k: 1, n: 1 });
+    assert.deepEqual(evidencePart(['--part=2/2']), { k: 2, n: 2 });
+    for (const wrong of ['--part', '--part=', '--part=0/2', '--part=3/2', '--part=1/0', '--part=1/2x', '--part=a/b']) assert.throws(() => evidencePart([wrong]), /--part/);
+    const half = { ...report(), numTotalTests: 1, numPassedTests: 1, testResults: report().testResults.slice(0, 1) };
+    assert.deepEqual(validateReport(half, [files[0]], process.cwd(), files), { files: 1, tests: 1, pending: 0, todo: 0 });
+    assert.throws(() => validateReport(half, [files[0]], process.cwd(), [files[0]]), /ខ្វះ zto-signed-sync/);
+    assert.throws(() => validateReport(half, files, process.cwd(), files), /គ្រប់ឯកសារ/);
+});
 test('របាយការណ៍បៃតងមិនអាចលាក់ exit ខុស ឬ signal', () => {
     assert.doesNotThrow(() => requireSuccessfulRun({ status: 0, signal: null }));
     for (const result of [{ status: 1 }, { status: null, signal: 'SIGTERM' }, { status: 0, signal: 'SIGTERM' }, { status: 0, error: new Error('spawn') }]) {
@@ -84,11 +99,11 @@ test('CLI ពិតរក្សា exit 1 រហូតដល់ child និង�
     const body = source.slice(source.indexOf(marker) + marker.length).replace(/}\s*$/, '');
     for (const [childStatus, validReport] of [[0, true], [1, true], [0, false]]) {
         const writes = [];
-        const fakeProcess = { env: {}, execPath: 'synthetic-node', exitCode: 86 };
+        const fakeProcess = { env: {}, argv: ['node', 'evidence'], execPath: 'synthetic-node', exitCode: 86 };
         const data = report();
         if (!validReport) data.success = false;
         const context = { path, assert, JSON, process: fakeProcess, console: { log() {} }, evidenceSourceRoot: () => '/synthetic/source/ZoeW',
-            mkdirSync() {}, rmSync() {}, walk: () => files, selectTests, requireSuccessfulRun, validateReport,
+            mkdirSync() {}, rmSync() {}, walk: () => files, evidencePart, filesOfPart, selectTests, requireSuccessfulRun, validateReport,
             spawnSync: () => ({ status: childStatus, signal: null }), readFileSync: () => JSON.stringify(data),
             writeFileSync: (file) => writes.push(file) };
         if (childStatus === 0 && validReport) {

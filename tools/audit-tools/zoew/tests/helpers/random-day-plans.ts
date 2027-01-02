@@ -33,15 +33,16 @@ const plans: [string, Omit<DayPlan, 'backend'>][] = [
     ['ជួរ «📥» · បញ្ជី Sheet · ស្កេនដក · Locker · ទូរស័ព្ទភ្ញៀវ លើ ២ ផ្ទាំង', { more: true, tabs: true, taps: true }],
     ['ZTO Palm · បញ្ជី ZTO · ជួរ «📥» · ស្កេនដក · លេខដដែល', { mode: 'palm', more: true, again: true }],
     ['ZTO Cookie · បញ្ជី ZTO · ជួរ «📥» · ប្តូរហាងទៅមក', { mode: 'cookie', more: true, visits: true }],
+    ['ZTO Palm · Sign ក្នុង App ពេលខ្សែដាច់ ឬ App បិទ · ទូរស័ព្ទច្រើន', { mode: 'palm', sign: true }],
     ['ហាងលាយ ៖ ZTO Palm លើទូរស័ព្ទ A · ទូរស័ព្ទផ្សេងគ្មាន ZTO', { mode: 'palm', mixed: true }],
     ['ហាងលាយ ៖ ZTO Cookie លើទូរស័ព្ទ A · ទូរស័ព្ទផ្សេងគ្មាន ZTO', { mode: 'cookie', mixed: true }]
 ];
 
-const FLAGS = ['edits', 'taps', 'clocks', 'full', 'edge', 'visits', 'again', 'wipes', 'tabs', 'more', 'mixed', 'blank'] as const;
-/** «លាយចៃដន្យ» ៖ លេខថ្ងៃជ្រើសរបៀប Lookup និងលក្ខខណ្ឌ 12 មុខដោយខ្លួនឯង ➜ ការប៉ះគ្នារវាងលក្ខខណ្ឌដែលផែនការខាងលើមិនដាក់ជាមួយគ្នា។ */
+const FLAGS = ['edits', 'taps', 'clocks', 'full', 'edge', 'visits', 'again', 'wipes', 'tabs', 'more', 'mixed', 'blank', 'sign'] as const;
+/** «លាយចៃដន្យ» ៖ លេខថ្ងៃជ្រើសរបៀប Lookup និងលក្ខខណ្ឌ 13 មុខដោយខ្លួនឯង ➜ ការប៉ះគ្នារវាងលក្ខខណ្ឌដែលផែនការខាងលើមិនដាក់ជាមួយគ្នា។ */
 export function mixOf(seed: number): Omit<DayPlan, 'backend'> {
     const plan: Omit<DayPlan, 'backend'> = { mode: (['local', 'palm', 'cookie'] as const)[seed % 3] }, picks = Math.imul(seed, 2654435761) >>> 0;
-    FLAGS.forEach((flag, bit) => { if (picks >>> bit & 1 && !(flag === 'mixed' && plan.mode === 'local') && !(flag === 'blank' && plan.mode !== 'palm')) plan[flag] = true; });
+    FLAGS.forEach((flag, bit) => { if (picks >>> bit & 1 && !(flag === 'mixed' && plan.mode === 'local') && !((flag === 'blank' || flag === 'sign') && plan.mode !== 'palm')) plan[flag] = true; });
     return plan;
 }
 
@@ -50,7 +51,8 @@ export const randomDays = (backend: DayPlan['backend']) => describe(backend, () 
         const wrong: string[] = [];
         for (const seed of SEEDS) {
             const day = await randomDay(seed, { backend, ...(typeof plan === 'function' ? plan(seed) : plan) }, script);
-            expect(day.done.length, 'ថ្ងៃមានការងារពិត').toBeGreaterThan(10);
+            // 14 ជំហាន ៖ ជំហានដែលទូរស័ព្ទទាំងអស់បិទ មិនមានការងារ ➜ យ៉ាងតិចពាក់កណ្តាល
+            expect(day.done.length, 'ថ្ងៃមានការងារពិត').toBeGreaterThanOrEqual(7);
             for (const text of day.wrong) wrong.push(`seed ${seed} ៖ ${text}`);
         }
         expect(wrong).toEqual([]);

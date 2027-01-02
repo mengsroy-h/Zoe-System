@@ -19,6 +19,13 @@ const seam = 'e.state === "saving" || !isBarcodeAlreadyUsed(e.code)';
         for (const seed of [1, 2, 3]) wrong.push(...(await randomDay(seed, plan, forgets)).wrong);
         expect(wrong.some((text) => text.includes('បាត់ពីជួរ «📥»'))).toBe(true);
     }, 120_000);
+    it.each(['firebase', 'supabase'] as const)('%s ៖ បុគ្គលិក Sign ក្នុង App ពិត · ZTO ទទួលស្កេន Sign ដដែលពីរដង ➜ ក្រហម', async (backend) => {
+        const days = [];
+        for (const seed of [1, 2, 3, 4]) days.push(await randomDay(seed, { backend, mode: 'palm', sign: true }, script, (_shop, _daily, zto) => { const last = zto!.sentScans.findLast((one) => one.kind === 'sign'); if (last) zto!.sentScans.push({ ...last }); }));
+        expect(days.reduce((sum, day) => sum + day.signs, 0), 'App ផ្ញើ Sign ពិត').toBeGreaterThan(4);
+        for (const day of days) expect(day.wrong.filter((text) => !text.includes('ត្រូវ Sign ច្រើនដងក្នុង ZTO'))).toEqual([]);
+        expect(days.filter((day) => day.signs).every((day) => day.wrong.length === 1)).toBe(true);
+    }, 120_000);
     // ទូរស័ព្ទបិទ App ភ្លាមក្រោយយកជួរក្នុងធុងសំរាម មុនសរសេរប្រវត្តិ ➜ សញ្ញានៅតែក្នុងធុងសំរាម ➜ «បុគ្គលិក» ត្រូវចុច «⏳🔄» លើវាដែរ
     it.each(['firebase', 'supabase'] as const)('%s ៖ ការស្តារដែលទុកចោលមុនដល់ប្រវត្តិ ➜ បុគ្គលិកបញ្ចប់វា មុនវាស់', async (backend) => {
         const scene = await prepareScene(backend, TASKS.restore, 'លុបកញ្ចប់ដែលយករួច', script), rows = (lab: ShopLab, root: string) => Object.values(lab.shop().raw(root) || {}) as { restoreClaim?: unknown }[];
@@ -77,9 +84,9 @@ const seam = 'e.state === "saving" || !isBarcodeAlreadyUsed(e.code)';
     it('«លាយចៃដន្យ» ៖ លេខថ្ងៃដដែល ➜ លក្ខខណ្ឌដដែល · គ្រប់លក្ខខណ្ឌចេញ · ហាងគ្មាន ZTO មិនលាយ', () => {
         const all = Array.from({ length: 300 }, (_, seed) => mixOf(seed + 1));
         expect(mixOf(5108)).toEqual({ mode: 'cookie', clocks: true, edge: true, visits: true, wipes: true, tabs: true, more: true, mixed: true });
-        expect([...new Set(all.flatMap((plan) => Object.keys(plan)))].sort()).toEqual(['again', 'blank', 'clocks', 'edge', 'edits', 'full', 'mixed', 'mode', 'more', 'tabs', 'taps', 'visits', 'wipes']);
+        expect([...new Set(all.flatMap((plan) => Object.keys(plan)))].sort()).toEqual(['again', 'blank', 'clocks', 'edge', 'edits', 'full', 'mixed', 'mode', 'more', 'sign', 'tabs', 'taps', 'visits', 'wipes']);
         expect(all.filter((plan) => plan.mode === 'local' && plan.mixed)).toEqual([]);
-        expect(all.filter((plan) => plan.mode !== 'palm' && plan.blank)).toEqual([]);
+        expect(all.filter((plan) => plan.mode !== 'palm' && (plan.blank || plan.sign))).toEqual([]);
     });
     it('ថ្ងៃក្នុង CI តាមកូដ App ៖ កូដដដែល ➜ ថ្ងៃដដែល · កូដប្តូរមួយតួ ➜ ថ្ងៃថ្មី', () => {
         const { files, seeds } = daysOfCode();

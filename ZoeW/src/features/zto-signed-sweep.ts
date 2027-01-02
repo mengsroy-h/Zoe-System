@@ -217,9 +217,10 @@ function ztoSignedEntryAbandonRipe(entry: ZtoStatusEntry, dataToScan: ZtoRows) {
     return barcodeAbandonIsRipe(b, (item as DeletedParcelRow).createdAt || parseTimestampFromId((item as DeletedParcelRow).id) || now, now, barcodeHoldMs(item as DeletedParcelRow, b));
 }
 
-function ztoOlderSignIsUndecided(entry: ZtoStatusEntry, dataToScan: ZtoRows) {
+function ztoOlderSignIsUndecided(entry: ZtoStatusEntry, dataToScan: ZtoRows, listed: boolean) {
     const verdict = getZtoPickupVerdict(entry.code, entry.candidate);
-    return ztoSignedEntryAbandonRipe(entry, dataToScan) && !(verdict?.closed === false && !ztoOpenRecheckIsDue(verdict));
+    const answered = verdict?.closed === false || !listed && verdict?.closed === null;
+    return ztoSignedEntryAbandonRipe(entry, dataToScan) && !(answered && !ztoOpenRecheckIsDue(verdict));
 }
 
 export function ztoSignedCloseIsHeld(key: unknown, force?: boolean, candidate?: ScanImportCandidate) {
@@ -334,7 +335,8 @@ export async function closeZtoSignedBarcodes(cfg: LookupConfig, entries: ZtoStat
     ztoState.ztoSignedSweepAt = Date.now();
     const readClock = captureClockOperation();
     const readServerAt = getServerClockBounds()?.lowerMs || 0;
-    const range = ztoSignedSweepRange(ztoOldestOpenStamp(Array.isArray(dataToScan) ? dataToScan : dataState.scanHistory), !open.length);
+    const oldestOpen = ztoOldestOpenStamp(Array.isArray(dataToScan) ? dataToScan : dataState.scanHistory);
+    const range = ztoSignedSweepRange(oldestOpen, !open.length);
     if (returnedSince) range.from = ztoOpenSinceDay(returnedSince, range.from);
     let signed = null;
     try {
@@ -385,9 +387,9 @@ export async function closeZtoSignedBarcodes(cfg: LookupConfig, entries: ZtoStat
         const at = signedTimes.get(entry.key);
         return !at || at >= (Number(entry.since) || 0);
     };
-    const wide = !lookupApiIsPalm(cfg) && range.from <= getZoneDateKey(getServerNow(), -ZTO_SIGNED_SWEEP_LOOKBACK_DAYS);
-    const unseen = (entry: ZtoStatusEntry) => signedKeys.has(entry.key) ? !signedFor(entry) : wide && ztoSignMayPrecede(entry, dataToScan, range.from);
-    const older = new Map(open.filter((entry) => unseen(entry) && ztoOlderSignIsUndecided(entry, dataToScan)).map((entry) => [entry.key, signedKeys.has(entry.key)]));
+    const wideFrom = lookupApiIsPalm(cfg) ? '' : ztoOpenSinceDay(oldestOpen, getZoneDateKey(getServerNow(), -ZTO_SIGNED_SWEEP_LOOKBACK_DAYS));
+    const unseen = (entry: ZtoStatusEntry) => signedKeys.has(entry.key) ? !signedFor(entry) : ztoSignMayPrecede(entry, dataToScan, wideFrom);
+    const older = new Map(open.filter((entry) => unseen(entry) && ztoOlderSignIsUndecided(entry, dataToScan, signedKeys.has(entry.key))).map((entry) => [entry.key, signedKeys.has(entry.key)]));
     const closes = await closeZtoSignedEntries({ cfg, history: dataToScan, force, owners, older }, open.filter((entry) => signedFor(entry) || older.has(entry.key)), (key) => signedRawTimes.get(key));
     if (!closes) return ztoSignedSweepNothing();
     let finished = closes.finished;

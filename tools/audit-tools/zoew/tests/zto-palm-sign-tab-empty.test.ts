@@ -523,6 +523,40 @@ describe.each(['firebase', 'supabase'] as Backend[])('%s · palm · tab Sign ទ
         expect(money()).toEqual(counted(6));
     }, LONG);
 
+    it('លុយ · Cookie ៖ ហាងបិទ App 40 ថ្ងៃ មានលេខ 24 ដែល ZTO មិនស្គាល់នៅខាងមុខ ➜ App សួរលេខនីមួយៗម្តង ហើយដល់វេនកញ្ចប់ Sign រួចក្នុងប៉ុន្មាននាទី', async () => {
+        await start(26, (n) => n > 24, undefined, 'cookie');
+        phones[0].kill();
+        zto.scan(code(26), 'sign');
+        lab.now += 40 * DAY;
+        phones[0] = await lab.open('A');
+        await zto.arm(phones[0], 'cookie');
+        const before = asked(/status=1/);
+        await use(6);
+        expect(closed()).toEqual([code(26)]);
+        expect(parcelsIn('trash').filter((one) => one.reason === 'returned').length).toBe(25);
+        expect(asked(/status=1/) - before).toBeLessThanOrEqual(30);
+    }, LONG);
+
+    it.each(['palm', 'cookie'] as const)('លុយ · %s ៖ ដក ➜ ZTO Sign ➜ ស្តារវិញ 3 ថ្ងៃក្រោយ ➜ App បើក 5 នាទីមុនគ្រប់ 7 ថ្ងៃ (បញ្ជីវែងអានរួចមុនកញ្ចប់ហួសពេល) ហើយ ZTO ដាច់ 15 នាទី ➜ បិទ «យករួច» មិនដកលុយ', async (mode) => {
+        const rowOf = (root: 'history' | 'trash', n: number) => Object.entries(lab.shop().raw(ROOTS[root]) as Record<string, any>).find(([, row]) => values(row.barcodes).some((one) => one.code === code(n)))![0];
+        await start(1, () => true, async () => {
+            await lab.finish(phones[0].start('remove', (app) => app.removeSingleBarcode(rowOf('history', 1), code(1))));
+            zto.scan(code(1), 'sign');
+            lab.now += 3 * DAY;
+            await lab.finish(phones[0].restore(rowOf('trash', 1)));
+            policy(mode, 2);
+            await zto.arm(phones[0], mode);
+            phones[0].kill();
+            expect(closed(), 'លក្ខខណ្ឌដើម ៖ App បិទមុនដឹង Sign').toEqual([]);
+            lab.now += find(1)[0].restoredAt + 7 * DAY - 5 * MINUTE - now();
+            const back = now() + 15 * MINUTE;
+            refuse(/barcode=.*status=1|tracks=/, () => now() > back);
+            phones[0] = await lab.open('A');
+        }, mode);
+        await use(24);
+        expect(find(1).map((one) => [!!one.isClosed, one.reason === 'returned'])).toEqual([[true, false]]);
+    }, LONG);
+
     it('ទូរស័ព្ទ ZTO មិនបើកវិញ ➜ B រង់ចាំតែ 30 នាទី រួចច្បាប់ 7 ថ្ងៃដើរធម្មតា', async () => {
         await start(6);
         phones[0].kill();

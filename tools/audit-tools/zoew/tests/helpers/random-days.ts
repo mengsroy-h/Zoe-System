@@ -506,9 +506,9 @@ class RandomDay {
         const recent = this.recentDays();
         return Object.entries(book || {}).filter(([day]) => recent.has(day)).flatMap(([day, record]) => Object.entries(record as Json).map(([code, leaf]: Json) => `${day} ${code} ${leaf.c}/${leaf.d}`)).sort();
     }
-    /** កំណត់ហេតុចប់ · មិនជាប់សោ · គ្មានព្យុះការហៅ · គ្មានសារព្រមានចំនួនខុស · គ្មាន error ដែលគ្មានអ្នកចាប់។ */
+    /** កំណត់ហេតុចប់ · មិនជាប់សោ · គ្មានព្យុះការហៅ · មិនសួរ ZTO លើកញ្ចប់ដដែលញឹក (សួរឡើងវិញលឿនបំផុតរាល់ 2 នាទី) · គ្មានសារព្រមានចំនួនខុស · គ្មាន error ដែលគ្មានអ្នកចាប់។ */
     private judgePhones() {
-        const { trace } = this.lab, calls: Record<string, number> = {};
+        const { trace } = this.lab, calls: Record<string, number> = {}, questions: Record<string, number[]> = {};
         for (const name of this.names) {
             const app = this.phones[name].app, cleanup = app.readCleanupJournal(), pickup = app.readPickupJournal(), state = app.firebaseState.fb?.recoveryState?.(app.firebaseState.db);
             if (cleanup.length || pickup.length) this.wrong.push(`${name} កំណត់ហេតុមិនចប់ ៖ cleanup ${cleanup.length} · pickup ${pickup.length}`);
@@ -517,6 +517,8 @@ class RandomDay {
         for (const line of trace) {
             const call = /^(\d+) (\w+) #\d+ /.exec(line);
             if (call) { const minute = call[2] + '@' + Math.floor(+call[1] / MINUTE); calls[minute] = (calls[minute] || 0) + 1; }
+            const ask = /^(\d+) (\w+) .*web zto-order-detail\?(?:barcode=(\w+)&status=1|\S*[?&]tracks=([^&\s]+))/.exec(line);
+            for (const code of ask ? decodeURIComponent(ask[3] || ask[4]).split(',') : []) (questions[ask![2] + ' ' + code] ||= []).push(+ask![1]);
             if (/ threw /.test(line)) this.wrong.push('error គ្មានអ្នកចាប់ ៖ ' + line.slice(0, 160));
             // Firebase ផ្លាស់កញ្ចប់ពីរជំហាន ➜ ទូរស័ព្ទបិទនៅចន្លោះលើស 5 នាទី = App ប្រាប់លេខកញ្ចប់ (ពិត) · ការកែលុយ = កំហុសលាក់ លើ backend ទាំងពីរ
             if ((this.plan.backend === 'firebase' ? / toast .*🛠️ App បានជួសជុលលុយ/ : / toast .*(🛠️ App បានជួសជុលលុយ|App មិនកែដោយស្មានទេ)/).test(line)) this.wrong.push('លុយធ្លាប់ខុស (App ជួសជុល ឬរង់ចាំ) ៖ ' + line.slice(0, 200));
@@ -525,6 +527,10 @@ class RandomDay {
                 const at = +line.split(' ')[0], gap = this.gaps.reduce((last, [when, state]) => when <= at ? state : last, {} as Record<string, number>);
                 if ((gap[alarm[1]] || 0) !== +alarm[2].replace('−', '-')) this.wrong.push('ការព្រមានចំនួនខុស ៖ ' + line.slice(0, 160));
             }
+        }
+        for (const [who, at] of Object.entries(questions)) {
+            const often = Math.max(...at.map((from) => at.filter((one) => one >= from && one < from + 30 * MINUTE).length));
+            if (often > 20) this.wrong.push(`សួរ ZTO លើកញ្ចប់ដដែល ${often} ដងក្នុង 30 នាទី ៖ ${who}`);
         }
         const busiest = Math.max(0, ...Object.values(calls));
         if (busiest > (this.plan.more ? 520 : 260)) this.wrong.push(`ហៅ Server ${busiest} ដងក្នុង 1 នាទី`);

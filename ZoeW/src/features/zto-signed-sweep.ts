@@ -12,7 +12,7 @@ import { lookupApiIsPalm } from '../services/lookup-mode';
 import { addZtoIdentityHeader, buildLookupRequestHeaders, ZTO_AUTO_LOOKUP_TIMEOUT_MS } from '../services/lookup-request';
 import { fetchWithTimeout, linkIsFrugal } from '../services/network';
 import { rowOperationActive } from '../services/row-operation-lock';
-import { markZtoShopSweep, ztoShopSweepHolds } from '../services/zto-shop-sweep';
+import { markZtoShopSweep, ztoShopSweepHolds, ztoShopSweepRests } from '../services/zto-shop-sweep';
 import { captureZtoSession, getZtoPickupVerdict, saveZtoPickupStatus, setZtoPickupVerdict, storedZtoVerdict, ztoSignedTimeMillis, ztoVerdictCandidate } from '../services/zto-verdicts';
 import { showToast } from '../ui/toast';
 import { autoLookupInFlight } from './auto-lookup-state';
@@ -49,6 +49,7 @@ export const ZTO_SIGNED_FRESH_MS = 10 * 60 * 1000;
 export const ZTO_ABANDON_HOLD_MAX_MS = 30 * 60 * 1000;
 export const ZTO_SIGNED_CLOSE_RETRY_MS = 2 * 60 * 1000;
 export const ZTO_ABANDON_RESUME_GAP_MS = 5 * 60 * 1000;
+export const ZTO_SHOP_OPENING_GAP_MS = 4 * 60 * 60 * 1000;
 
 export function collectTerminalTrashBarcodesForZtoStatus(trashToScan: ZtoRows = dataState.deletedItems): ZtoPlacedEntry[] {
     if (!cleanupClockIsTrustworthy() || shopScopePending()) return [];
@@ -162,8 +163,12 @@ function ztoLocalSweepGuards() {
 export function ztoAbandonCleanupIsHeld(ripeAt?: number) {
     if (ztoState.ztoSignedOff) return false;
     let sharedRipeHeld = false;
+    let resumeGap = ZTO_ABANDON_RESUME_GAP_MS;
     if (!ztoLocalSweepGuards()) {
-        if (!ztoShopSweepHolds(ripeAt)) return false;
+        if (!ztoShopSweepHolds(ripeAt)) {
+            if (!ztoShopSweepRests()) return false;
+            resumeGap = ZTO_SHOP_OPENING_GAP_MS;
+        }
         const bounds = getServerClockBounds();
         sharedRipeHeld = !bounds || bounds.lowerMs - (ripeAt as number) <= ZTO_ABANDON_HOLD_MAX_MS;
     } else {
@@ -176,7 +181,7 @@ export function ztoAbandonCleanupIsHeld(ripeAt?: number) {
             return true;
         }
     }
-    const resumed = !!ztoState.ztoAbandonCheckedAt && elapsedSince(ztoState.ztoAbandonCheckedAt) > ZTO_ABANDON_RESUME_GAP_MS;
+    const resumed = !!ztoState.ztoAbandonCheckedAt && elapsedSince(ztoState.ztoAbandonCheckedAt) > resumeGap;
     ztoState.ztoAbandonCheckedAt = Date.now();
     if (!ztoState.ztoAbandonHoldSince || resumed) ztoState.ztoAbandonHoldSince = Date.now();
     return sharedRipeHeld || elapsedSince(ztoState.ztoAbandonHoldSince) <= ZTO_ABANDON_HOLD_MAX_MS;

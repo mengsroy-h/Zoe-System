@@ -6,6 +6,7 @@ import type { CaughtFailure } from './backend-types';
 export const ZTO_SHOP_SWEEP_PATH = 'zoew_settings/zto_signed_sweep';
 export const ZTO_SHOP_SWEEP_MARK_GAP_MS = 5 * 60 * 1000;
 export const ZTO_SHOP_SWEEP_ACTIVE_MS = 60 * 60 * 1000;
+export const ZTO_SHOP_SWEEP_KEPT_MS = 7 * 24 * 60 * 60 * 1000;
 
 type SweepMarkWire = { activeAt?: unknown; completeAt?: unknown } | null | undefined;
 
@@ -78,6 +79,12 @@ export function ztoShopSweepHolds(ripeAt: unknown): boolean {
     const bounds = getServerClockBounds();
     if (bounds && bounds.lowerMs - shop.activeAt > ZTO_SHOP_SWEEP_ACTIVE_MS) return false;
     return typeof ripeAt === 'number' && isFinite(ripeAt);
+}
+
+export function ztoShopSweepRests(): boolean {
+    const shop = ztoState.ztoShopSweep;
+    const bounds = getServerClockBounds();
+    return shop.state === 'ok' && !!shop.activeAt && !!bounds && bounds.lowerMs - shop.activeAt <= ZTO_SHOP_SWEEP_KEPT_MS;
 }
 
 export function markZtoShopSweep(completeAt: number) {

@@ -422,6 +422,44 @@ describe.each(['firebase', 'supabase'] as Backend[])('%s · palm · tab Sign ទ
         expect(money()).toEqual(counted());
     }, LONG);
 
+    it.each(['palm', 'cookie'] as const)('លុយ · %s ៖ Sign ពេលល្ងាចក្រោយបិទ App · ព្រឹកឡើង ទូរស័ព្ទ B គ្មាន ZTO បើកមុន A 5 នាទី ➜ B មិនដកលុយ · A បិទ Sign ទាំង 3 · កញ្ចប់ផ្សេងចេញធម្មតា', async (mode) => {
+        await start(20, () => true, undefined, mode);
+        phones[0].kill();
+        lab.now += 7 * DAY - 3 * HOUR;
+        phones[0] = await lab.open('A');
+        await zto.arm(phones[0], mode);
+        await use(3);
+        phones[0].kill();
+        const signs = [2, 9, 20];
+        for (const n of signs) zto.scan(code(n), 'sign');
+        lab.now += 12 * HOUR;
+        phones[1] = await lab.open('B');
+        await lab.run(5 * MINUTE);
+        expect(parcelsIn('trash'), 'B រង់ចាំទូរស័ព្ទ ZTO').toEqual([]);
+        phones[0] = await lab.open('A');
+        await zto.arm(phones[0], mode);
+        await use(8);
+        expect(closed()).toEqual(signs.map(code));
+        expect(parcelsIn('trash').filter((one) => one.reason === 'returned').length).toBe(17);
+        expect(money()).toEqual(counted(17));
+    }, LONG);
+
+    it('ទូរស័ព្ទ ZTO មិនបើកវិញ ➜ B រង់ចាំតែ 30 នាទី រួចច្បាប់ 7 ថ្ងៃដើរធម្មតា', async () => {
+        await start(6);
+        phones[0].kill();
+        lab.now += 7 * DAY - 3 * HOUR;
+        await reopen();
+        await use(3);
+        phones[0].kill();
+        lab.now += 12 * HOUR;
+        phones[1] = await lab.open('B');
+        await lab.run(25 * MINUTE);
+        expect(parcelsIn('trash')).toEqual([]);
+        await lab.run(10 * MINUTE);
+        expect(parcelsIn('trash').filter((one) => one.reason === 'returned').length).toBe(6);
+        expect(money()).toEqual(counted(6));
+    }, LONG);
+
     it('លុយ ៖ 130 កញ្ចប់គ្រប់ 7 ថ្ងៃព្រមគ្នា · ទូរស័ព្ទ B គ្មាន ZTO ➜ B មិនដកកញ្ចប់ដែល A មិនទាន់ពិនិត្យ · Sign ទាំង 3 បិទជា «យករួច»', async () => {
         await start(130);
         phones[0].kill();

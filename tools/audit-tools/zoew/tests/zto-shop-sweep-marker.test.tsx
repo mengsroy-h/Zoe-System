@@ -9,7 +9,8 @@ import { acceptFixtureSession, configureFixtureBackend } from './helpers/accepte
  * ច្បាប់ ៖ ឧបករណ៍ ZTO សរសេរសញ្ញាហាង `zoew_settings/zto_signed_sweep` = `{ activeAt, completeAt }` (ម៉ោង Server · រៀងរាល់
  * `ZTO_SHOP_SWEEP_MARK_GAP_MS` យ៉ាងច្រើនម្តង) ក្រោយការអានដែលវាស់បាន · `completeAt` = ពេលចាប់ផ្តើមការអានពេញលេញ។ ឧបករណ៍គ្មាន ZTO
  * រង់ចាំ ពេលសញ្ញាសកម្ម (`activeAt` ក្នុង `ZTO_SHOP_SWEEP_ACTIVE_MS`) ហើយ `completeAt` មុនពេលកញ្ចប់ផុតកំណត់ ➜ ≤ `ZTO_ABANDON_HOLD_MAX_MS`
- * ក្នុងមួយវគ្គ (មិនជាប់រហូត)។ គ្មានសញ្ញា · សញ្ញាចាស់ · rules មិនទាន់ Publish (`permission_denied`) ➜ សម្អាតធម្មតា។
+ * ក្នុងមួយវគ្គ (មិនជាប់រហូត)។ សញ្ញាចាស់ជាងនេះ តែក្នុង `ZTO_SHOP_SWEEP_KEPT_MS` (ហាងបើកព្រឹក ៖ ទូរស័ព្ទ ZTO មិនទាន់បើក) ➜ រង់ចាំ 30 នាទីម្តង
+ * ការបិទបើក App ខ្លីៗមិនចាប់ផ្តើមរាប់ឡើងវិញ។ គ្មានសញ្ញា · សញ្ញាចាស់ជាង `ZTO_SHOP_SWEEP_KEPT_MS` · rules មិនទាន់ Publish (`permission_denied`) ➜ សម្អាតធម្មតា។
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -290,9 +291,9 @@ describe('ZTO-M2 ៖ ឧបករណ៍គ្មាន ZTO រង់ចាំក
         expect(abandoned('n')).toBe(true);
     });
 
-    it('ទិសផ្ទុយ ៖ សញ្ញាចាស់ជាង ZTO_SHOP_SWEEP_ACTIVE_MS ➜ B ដកភ្លាម · ក្នុងពិដាន ➜ រង់ចាំ', async () => {
-        const active = M.ZTO_SHOP_SWEEP_ACTIVE_MS;
-        expect(typeof active === 'number' && active > 0, 'ZTO_SHOP_SWEEP_ACTIVE_MS ត្រូវមាន').toBe(true);
+    it('ទិសផ្ទុយ ៖ សញ្ញាចាស់ជាង ZTO_SHOP_SWEEP_KEPT_MS ➜ B ដកភ្លាម · ក្នុងពិដាន ➜ រង់ចាំ', async () => {
+        const active = M.ZTO_SHOP_SWEEP_KEPT_MS;
+        expect(typeof active === 'number' && active > 0, 'ZTO_SHOP_SWEEP_KEPT_MS ត្រូវមាន').toBe(true);
         dataState.scanHistory = [openItem('o', 'ZTM2000005', 8 * DAY)];
         attach();
         shared = { activeAt: NOW - active - MIN, completeAt: NOW - active - MIN };
@@ -306,6 +307,25 @@ describe('ZTO-M2 ៖ ឧបករណ៍គ្មាន ZTO រង់ចាំក
         asDeviceB();
         await cleanupNow();
         expect(abandoned('p'), 'សញ្ញាក្នុងពិដាន ➜ រង់ចាំ').toBe(false);
+    });
+
+    it('ព្រឹកបើកហាង (ទូរស័ព្ទ ZTO អានចុងក្រោយ 12 ម៉ោងមុន) ➜ B រង់ចាំ 30 នាទីម្តង ទោះបិទបើក App ខ្លីៗ · យប់ថ្មី ➜ រង់ចាំម្តងទៀត', async () => {
+        const marker = (ago: number) => { shared = { activeAt: NOW - ago, completeAt: NOW - ago }; deliver(PATH); };
+        dataState.scanHistory = [openItem('m', 'ZTM2000011', 8 * DAY)];
+        attach();
+        marker(12 * 60 * MIN);
+        asDeviceB();
+        for (const gap of [0, 10, 10, 9]) { advance(gap * MIN); await cleanupNow(); expect(abandoned('m'), 'មុន 30 នាទី').toBe(false); }
+        advance(2 * MIN);
+        await cleanupNow();
+        expect(abandoned('m'), 'ក្រោយ 30 នាទី').toBe(true);
+        expect(zto.ztoAbandonCleanupIsHeld(NOW - DAY), 'កញ្ចប់បន្ទាប់ថ្ងៃដដែល ➜ មិនរង់ចាំម្តងទៀត').toBe(false);
+        expect(zto.ztoAbandonCleanupIsHeld(Date.now() - 29 * MIN), 'ទើបហួសពេលទុក ➜ រង់ចាំដល់ 30 នាទី').toBe(true);
+        advance(12 * 60 * MIN);
+        expect(zto.ztoAbandonCleanupIsHeld(NOW - DAY), 'ព្រឹកថ្មី ➜ រង់ចាំ').toBe(true);
+        zto.clearZtoPickupStatusStore();
+        advance(6 * DAY);
+        expect(zto.ztoAbandonCleanupIsHeld(NOW - DAY), 'ហាងឈប់ប្រើ ZTO លើស 7 ថ្ងៃ ➜ មិនរង់ចាំ').toBe(false);
     });
 
     it('rules មិនទាន់ Publish (`permission_denied`) ➜ B ដកធម្មតា (គ្មាន toast ដាច់ · គ្មានការរង់ចាំ)', async () => {
@@ -348,6 +368,7 @@ describe('ការពិនិត្យប្រឆាំង ៖ សញ្ញ�
     it('ZTO_SHOP_SWEEP_ACTIVE_MS ៖ ការរង់ចាំតែពេលឧបករណ៍ ZTO អានថ្មីៗ (≥ ពិដានវគ្គ + ចន្លោះសរសេរ · ≤ ២ ម៉ោង ➜ ឧបករណ៍ ZTO បាត់ មិនពន្យាររាប់ថ្ងៃ)', () => {
         expect(M.ZTO_SHOP_SWEEP_ACTIVE_MS).toBeGreaterThanOrEqual(HOLD_MAX + M.ZTO_SHOP_SWEEP_MARK_GAP_MS);
         expect(M.ZTO_SHOP_SWEEP_ACTIVE_MS).toBeLessThanOrEqual(2 * 60 * MIN);
+        expect(M.ZTO_SHOP_SWEEP_KEPT_MS, 'ហាងឈប់ប្រើ ZTO ➜ សញ្ញាចាស់លែងមានន័យក្នុង 7 ថ្ងៃ').toBe(7 * DAY);
     });
 
     it('ឧបករណ៍ ZTO មិនអានជាង ២ ម៉ោង ហើយ B បើក App ខ្លីៗរៀងរាល់ម៉ោង ➜ ដក (មិនរង់ចាំរាប់ថ្ងៃ)', async () => {
